@@ -1936,10 +1936,16 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
 void base_face_tick(EntityHandle ped, uint32_t model)
 {
-    static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x481CF55B, 0xE175059E, 0x2E50B2E8, 0x5305781B, 0x180F5310, 0xA544DE32};
+    // only the base kits (they carry the hidden head poly B7D41D28): the game's make-ups preview Lucia's lash kits
+    // (A544DE32 ...) on Jason too, those are shop previews, not a mix-up (0.32.184)
+    static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x2E50B2E8, 0x5305781B};
     static const uint32_t kJason[] = {0xF63C8256, 0x1C25D5E8, 0x025F155A, 0x5D08BCE5};
     const bool jason = model == 0x1545B75D, lucia = model == 0x3F959856;
     if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
+        return;
+    // 0.32.184: never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed
+    // for good (Nico 2026-12-12 19:11)
+    if (in_style_shop() || ms_since_last_preview() < 30000)
         return;
     static uint64_t checked = 0;
     static int tries = 0;
@@ -6226,6 +6232,35 @@ void kept_styles_tick(const vise::Host& host, double dt)
             due.clear();
             start_dressing(ped, model, true);
             return;
+        }
+    }
+    {
+        // 0.32.184: styles holding slots still converted for the other body (both characters wore the same
+        // style at a switch) go off until the slots have their own files again, then on again
+        static std::vector<uint32_t> parked;
+        static uint64_t parked_at = 0, looked = 0;
+        const uint64_t now = GetTickCount64();
+        if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading) {
+            if (parked.empty() && now - looked > 3000) {
+                looked = now;
+                parked = body_fit_stuck_kits(ped);
+                if (!parked.empty()) {
+                    parked_at = now;
+                    for (uint32_t kit : parked)
+                        take_style_off_ped(ped, kit);
+                    g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
+                    log("body fit: %zu worn styles hold models converted for the other body: off until the game's own files are back", parked.size());
+                    start_dressing(ped, model, true);
+                    return;
+                }
+            } else if (!parked.empty() && now - parked_at > 2500 && (!body_fit_any_stuck() || now - parked_at > 15000)) {
+                g_put_on_extra.insert(g_put_on_extra.end(), parked.begin(), parked.end());
+                log("body fit: %zu styles put on again (%s)", parked.size(), body_fit_any_stuck() ? "some slots still busy" : "own files back");
+                parked.clear();
+                looked = now;
+                start_dressing(ped, model, true);
+                return;
+            }
         }
     }
     watch_shop_ped();
