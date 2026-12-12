@@ -1772,10 +1772,16 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
 void base_face_tick(EntityHandle ped, uint32_t model)
 {
-    static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x481CF55B, 0xE175059E, 0x2E50B2E8, 0x5305781B, 0x180F5310, 0xA544DE32};
+    // only the base kits (they carry the hidden head poly B7D41D28): the game's make-ups preview Lucia's lash kits
+    // (A544DE32 ...) on Jason too, those are shop previews, not a mix-up (0.32.184)
+    static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x2E50B2E8, 0x5305781B};
     static const uint32_t kJason[] = {0xF63C8256, 0x1C25D5E8, 0x025F155A, 0x5D08BCE5};
     const bool jason = model == 0x1545B75D, lucia = model == 0x3F959856;
     if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
+        return;
+    // 0.32.184: never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed
+    // for good (Nico 2026-12-12 19:11)
+    if (in_style_shop() || ms_since_last_preview() < 30000)
         return;
     static uint64_t checked = 0;
     static int tries = 0;
