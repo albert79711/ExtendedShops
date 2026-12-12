@@ -1,6 +1,8 @@
 #include "body_fit.hpp"
 
 #include "rig_pairs.hpp"
+#include "appearance_items.hpp"
+#include "kept_styles.hpp"
 
 #include <windows.h>
 
@@ -749,24 +751,42 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
     if (!g_base)
         return 0;
     build_index();
-    std::unordered_set<uint64_t> models;
-    for (const auto& [kit, rec] : g_index) {
+    // model -> (a kit using it, whether that kit is one of the mod's styles); variants take their base kit's parts
+    std::unordered_map<uint64_t, std::pair<uint32_t, bool>> models;
+    for (const auto& [kit, rec0] : g_index) {
+        AppearanceItem it{};
+        const bool mine = describe_style(kit, it);
+        uintptr_t rec = rec0;
         uint32_t cnt = 0;
         uintptr_t pp = 0;
-        if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp || cnt > 32)
+        for (int depth = 0; depth < 4; ++depth) {
+            if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+                break;
+            uint32_t base = 0;
+            if ((cnt && pp) || !rd(rec + 4, base) || !base)
+                break;
+            const uintptr_t b = kit_record(base);
+            if (!b)
+                break;
+            rec = b;
+        }
+        if (!pp || !cnt || cnt > 32)
             continue;
         for (uint32_t i = 0; i < cnt; ++i) {
             uint64_t m = 0;
-            if (rd(pp + size_t(i) * 184 + 8, m) && m)
-                models.insert(m);
+            if (!rd(pp + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            auto [e, fresh] = models.emplace(m, std::make_pair(kit, mine));
+            if (!fresh && mine && !e->second.second)
+                e->second = {kit, true};
         }
     }
     FILE* f = _wfopen(path.c_str(), L"w");
     if (!f)
         return 0;
-    fputs("# part models of the kits in the game's kit store (ExtendedShops for esconvert --kitmodels)\n", f);
-    for (uint64_t m : models)
-        fprintf(f, "%016llX\n", (unsigned long long)m);
+    fputs("# <part model> <kit> <m = one of the mod's styles> (ExtendedShops for esconvert --kitmodels)\n", f);
+    for (const auto& [m, k] : models)
+        fprintf(f, "%016llX %08X %s\n", (unsigned long long)m, k.first, k.second ? "m" : "-");
     fclose(f);
     return models.size();
 }
