@@ -258,6 +258,10 @@ struct Repl {
 // character switch (the slot is loaded before the switch is seen) - Jason had his lashes 9 cm too low.
 bool never_swap(const char* path)
 {
+    // 0.32.191: lashes whose strands could not be converted stand in with Jason's own lashes (rig_pairs.hpp)
+    for (const char* k : {"lashesnatural_fr1_000_", "lashesnatural_fr1_001_", "lashesnatural_fr1_002_", "lashesopen_fr1_001_", "lashesopen_fr1_002_"})
+        if (strstr(path, k))
+            return true;
     if (!strstr(path, "player_story000_"))
         return false;
     for (const char* k : {"lashes", "brows", "beard", "stache", "goatee"})
