@@ -821,7 +821,11 @@ void side_build()
         DeleteObject(g_side_bitmap);
     g_side_bitmap = bmp;
     g_side_size = {w, h};
-    g_side_place = {area.left + screen_w / 40, area.top + (screen_h - h) / 2};
+    // 0.32.185 (Nico 19:13, screenshot): the shop menus put their tag, price and item name in the lower left from
+    // about 62 % of the height down: the panel ends above 59 % (and starts below the menu title, 11 %).
+    const int bottom_max = screen_h * 59 / 100, top_min = screen_h * 11 / 100;
+    const int y = std::max(top_min, std::min((screen_h - h) / 2, bottom_max - h));
+    g_side_place = {area.left + screen_w / 40, area.top + y};
 }
 
 // 0.32.141 (Nico): the logo small in the bottom right while the random look's panel is hidden (for screenshots).
