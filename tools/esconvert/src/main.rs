@@ -109,7 +109,14 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4) -> Result<usize> {
     Ok(n)
 }
 
-const GRILL_NUDGE: [f64; 3] = [0.0, -0.003, 0.0];
+/// Grills: moved forward (-y) on top of the retarget, per model, so that their front lies about 3 mm in front
+/// of the female shop grill teethaccsgrills_fr1_001 (measured against it over the whole arch, 2026-12-12:
+/// mr1_002 and mr1_004 were only 0-2 mm in front at the sides, Nico saw teeth through).
+fn grill_nudge(n: &str) -> [f64; 3] {
+    if !n.starts_with("teethaccsgrills") { return [0.0; 3]; }
+    let y = if n.contains("_mr1_002") { -0.0055 } else if n.contains("_mr1_004") { -0.0050 } else { -0.003 };
+    [0.0, y, 0.0]
+}
 fn mul(a: &M4, b: &M4) -> M4 {
     let mut r = [[0.0; 4]; 4];
     for i in 0..4 { for j in 0..4 { for k in 0..4 { r[i][j] += a[i][k] * b[k][j]; } } }
@@ -174,6 +181,7 @@ fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3]) -> Result<usize> {
     let snapshot = d.clone();
     let r = Res { d: &snapshot, virt };
+    let head = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => EYE };
     let root = 0x5000_0000u64;
     let cnt = r.u16(root, 0x38)? as usize;
     let ptrs = r.q(root, 0x30)?;
@@ -197,7 +205,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 let mut xs = Vec::with_capacity(nb);
                 for k in 0..nb {
                     let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
-                    xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => EYE });
+                    // bones the body skeletons don't have (the face rig: lids, lashes, brows) follow the head
+                    xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => head });
                 }
                 for gi in 0..r.u16(m, 0x10)? as usize {
                     let g = r.q(gp, 8 * gi)?;
@@ -239,12 +248,15 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
                                 let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
-                                let t = xs.get(j).unwrap_or(&EYE);
+                                let t = xs.get(j).unwrap_or(&head);
                                 for col in 0..3 { acc[col] += w * (p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col]); }
                                 wsum += w;
                             }
                         }
-                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else { [p[0], p[1], p[2]] };
+                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else {
+                            let t = &head;
+                            [0, 1, 2].map(|col| p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col])
+                        };
                         let out = [out0[0] + nudge[0], out0[1] + nudge[1], out0[2] + nudge[2]];
                         for c in 0..3 {
                             shift_sum[c] += out[c] - p[c];
@@ -412,6 +424,23 @@ fn run() -> Result<()> {
     };
     let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
 
+    if let Some(nf) = arg(&args, "--scan88") {
+        // developer: every type 88 (strand) entry whose name is not in the given names file, with its boxes
+        let known: std::collections::HashSet<u64> = std::fs::read_to_string(&nf)?.lines().map(|l| name64(l.trim())).collect();
+        let mut rep = String::new();
+        for a in &arcs {
+            for e in &a.entries {
+                if e.ty != Some(88) || known.contains(&e.name) { continue; }
+                let b = match a.read(&exe, e) { Ok(b) => b, Err(_) => continue };
+                if b.len() < 0x70 { continue; }
+                let f = |o: usize| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                rep.push_str(&format!("{:016X} size={} box {:.4} {:.4} {:.4} .. {:.4} {:.4} {:.4} in {}\n", e.name, e.size,
+                    f(0x50), f(0x54), f(0x58), f(0x60), f(0x64), f(0x68), a.label));
+            }
+        }
+        std::fs::write(out.join("scan88.txt"), rep)?;
+        return Ok(());
+    }
     if let Some(fl) = arg(&args, "--find") {
         // developer: where names live, their file type, size; --dump writes the decoded entries
         let dump = args.iter().any(|a| a == "--dump");
@@ -451,14 +480,14 @@ fn run() -> Result<()> {
             }
             if let Ok(b) = b.parse::<u8>() {
                 if b == 1 || b == 2 {
-                    if is_hair {
-                        // the .zdd of a hair style is only a stub: its strand parts are converted instead
-                        let base = n.to_lowercase();
-                        let base = base.strip_suffix("_full").unwrap_or(&base).to_string();
-                        hair.push((base, b));
-                    } else {
-                        jobs.push((n.to_lowercase(), b));
-                    }
+                    // strand parts ("<name without _full><suffix>", type 88): hair, beards, brows
+                    let base = n.to_lowercase();
+                    let base = base.strip_suffix("_full").unwrap_or(&base).to_string();
+                    hair.push((base, b));
+                    // the .zdd of a strand hair style is only a stub (converted anyway: hair accessories such as
+                    // cuffs and bands are real meshes listed as hair)
+                    let _ = is_hair;
+                    jobs.push((n.to_lowercase(), b));
                 }
             }
         }
@@ -515,7 +544,7 @@ fn run() -> Result<()> {
             if !index.contains_key(&name64(&full)) { continue; }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
-                retarget(&mut d, virt, from, to, if n.starts_with("teethaccsgrills") { GRILL_NUDGE } else { [0.0; 3] })?;
+                retarget(&mut d, virt, from, to, grill_nudge(n))?;
                 let path = dir.join(format!("{full}.zdd"));
                 let mut f = std::fs::File::create(&path)?;
                 f.write_all(&rsc8(virt, d.len() - virt))?;

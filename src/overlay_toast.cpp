@@ -28,7 +28,9 @@ struct Text {
     UINT ms;
     ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+    bool big = false;  // 0.32.171: the centered window (bigger text, wider)
 };
+constexpr COLORREF kWarn = RGB(255, 92, 92); // 0.32.171: the part of a line after '\x01', on its own line
 constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;            // UI thread only
@@ -110,26 +112,41 @@ void build(const Text& t)
     const int unit = screen_h / 108; // 10 at 1080p
     const int pad = unit + unit / 2;
     const int logo = unit * 6;
-    HFONT title_font = CreateFontW(-(unit * 21 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+    const int fs = t.big ? 14 : 10; // font scale in tenths
+    HFONT title_font = CreateFontW(-(unit * 21 * fs / 100), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                    ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 / 10), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 * fs / 100), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                   ANTIALIASED_QUALITY, 0, L"Segoe UI");
 
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     // Measure: the line wraps at about a quarter of the screen's width.
-    const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20) : std::max(unit * 26, screen_w / 4);
+    const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20)
+                                : (t.big ? std::max(unit * 50, screen_w * 2 / 5) : std::max(unit * 26, screen_w / 4));
+    // 0.32.171: text after '\x01' is a warning: its own line(s), red
+    std::wstring main_line = t.line, warn_line;
+    if (const size_t cut = t.line.find(L'\x01'); cut != std::wstring::npos) {
+        main_line = t.line.substr(0, cut);
+        warn_line = t.line.substr(cut + 1);
+    }
     const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
     HGDIOBJ old_font = SelectObject(mem, title_font);
     RECT title_r{0, 0, max_text, 0};
     DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     RECT line_r{0, 0, max_text, 0};
-    DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
+    DrawTextW(mem, main_line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
     line_r.right = std::min<LONG>(line_r.right, max_text);
     line_r.bottom = std::min<LONG>(line_r.bottom, screen_h * 3 / 4);
-    const int text_w = std::max(title_r.right, line_r.right);
-    const int text_h = title_r.bottom + unit / 3 + line_r.bottom;
+    RECT warn_r{0, 0, 0, 0};
+    if (!warn_line.empty()) {
+        warn_r = {0, 0, max_text, 0};
+        DrawTextW(mem, warn_line.c_str(), -1, &warn_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        warn_r.right = std::min<LONG>(warn_r.right, max_text);
+    }
+    const int warn_gap = warn_line.empty() ? 0 : unit / 2;
+    const int text_w = std::max({title_r.right, line_r.right, warn_r.right});
+    const int text_h = title_r.bottom + unit / 3 + line_r.bottom + warn_gap + warn_r.bottom;
     const int has_logo = g_logo_size ? 1 : 0;
     const int w = unit / 2 + pad + (has_logo ? logo + pad : 0) + text_w + pad + unit;
     const int h = std::max(logo, text_h) + 2 * pad;
@@ -168,8 +185,13 @@ void build(const Text& t)
     DrawTextW(mem, t.title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
     SelectObject(mem, line_font);
     SetTextColor(mem, kLine);
-    RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, h};
-    DrawTextW(mem, t.line.c_str(), -1, &lr, line_flags);
+    RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, tr.bottom + unit / 3 + line_r.bottom};
+    DrawTextW(mem, main_line.c_str(), -1, &lr, line_flags);
+    if (!warn_line.empty()) {
+        SetTextColor(mem, kWarn);
+        RECT wr{text_x, lr.bottom + warn_gap, text_x + text_w, h};
+        DrawTextW(mem, warn_line.c_str(), -1, &wr, DT_WORDBREAK | DT_NOPREFIX);
+    }
     GdiFlush();
 
     // The logo, scaled to its square by nearest pixel, laid over the panel.
@@ -382,8 +404,54 @@ void build_panel(const Text& t)
     g_panel_place = {area.right - screen_w / 40 - g_size.cx, area.top + top};
 }
 
+// ---- 0.32.171: one centered window (Nico: the restart hint must not go by itself) ----
+constexpr UINT kCenterMsg = WM_APP + 0x55; // lParam = new Text, 0 = hide
+HWND g_center_window = nullptr;
+HBITMAP g_center_bitmap = nullptr;
+SIZE g_center_size{};
+POINT g_center_place{};
+bool g_center_on = false;
+void push_center(bool show)
+{
+    if (!g_center_window)
+        return;
+    if (!show || !g_center_bitmap) {
+        ShowWindow(g_center_window, SW_HIDE);
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, g_center_bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_center_window, screen, &g_center_place, &g_center_size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    SetWindowPos(g_center_window, HWND_TOPMOST, g_center_place.x, g_center_place.y, g_center_size.cx, g_center_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+void build_center(const Text& t)
+{
+    build(t);
+    if (!g_bitmap)
+        return;
+    if (g_center_bitmap)
+        DeleteObject(g_center_bitmap);
+    g_center_bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    g_center_size = g_size;
+    const RECT area = g_area;
+    g_center_place = {area.left + (area.right - area.left - g_size.cx) / 2, area.top + (area.bottom - area.top - g_size.cy) / 2};
+}
+
 void panel_tick()
 {
+    if (g_center_window) {
+        const bool want_c = g_center_on && game_in_front();
+        if ((IsWindowVisible(g_center_window) != FALSE) != want_c)
+            push_center(want_c);
+    }
     if (!g_panel_window)
         return;
     const bool want = g_panel_on && game_in_front();
@@ -900,6 +968,9 @@ DWORD WINAPI ui_thread(void*)
     g_panel_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                      wc.lpszClassName, L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
                                      instance, nullptr);
+    g_center_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                      wc.lpszClassName, L"ExtendedShops note", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                      instance, nullptr);
     g_side_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                                     wc.lpszClassName, L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr,
                                     nullptr, instance, nullptr);
@@ -926,6 +997,16 @@ DWORD WINAPI ui_thread(void*)
         if (msg.message == kMarkMsg) {
             g_mark_on = msg.wParam != 0;
             mark_push(g_mark_on && game_in_front());
+            continue;
+        }
+        if (msg.message == kCenterMsg) {
+            Text* t = reinterpret_cast<Text*>(msg.lParam);
+            g_center_on = t != nullptr;
+            if (t) {
+                build_center(*t);
+                delete t;
+            }
+            push_center(g_center_on && game_in_front());
             continue;
         }
         if (msg.message == kPanelMsg) {
@@ -960,6 +1041,22 @@ DWORD WINAPI ui_thread(void*)
             if (t->key.empty() && last != g_last_shown.end() && t->at - last->second < kCooldownMs)
                 same = true;
             if (same) {
+                // 0.32.160: a keyed message that is up with the same text stays up (a progress line that has not
+                // changed must not run out and fade)
+                bool fading = false;
+                if (!t->key.empty())
+                    for (Slot& sl : g_slots)
+                        if (sl.visible && sl.key == t->key) {
+                            if (sl.step >= 0)
+                                SetTimer(sl.window, kHideTimer, t->ms, nullptr);
+                            else
+                                fading = true;
+                        }
+                if (fading) { // already going: shown again at once (replaces it, fades back in)
+                    g_waiting.push_back(t);
+                    wait_tick();
+                    continue;
+                }
                 delete t;
             } else {
                 g_waiting.push_back(t);
@@ -974,6 +1071,9 @@ DWORD WINAPI ui_thread(void*)
         delete t;
     g_waiting.clear();
     g_window = nullptr;
+    if (g_center_window)
+        DestroyWindow(g_center_window);
+    g_center_window = nullptr;
     if (g_panel_window)
         DestroyWindow(g_panel_window);
     g_panel_window = nullptr;
@@ -1050,6 +1150,27 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
 {
     return post_text(title, lines, seconds, true, "list:" + title); // a newer list replaces the shown one
+}
+
+bool overlay_center(const std::string& title, const std::string& line)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id || !g_window)
+        return false;
+    auto* t = new Text{};
+    t->title = wide(title);
+    t->line = wide(line);
+    t->big = true;
+    if (!PostThreadMessageW(id, kCenterMsg, 0, reinterpret_cast<LPARAM>(t))) {
+        delete t;
+        return false;
+    }
+    return true;
+}
+void overlay_center_hide()
+{
+    if (const DWORD id = g_thread_id.load())
+        PostThreadMessageW(id, kCenterMsg, 0, 0);
 }
 
 bool overlay_panel(const std::string& title, const std::string& lines)

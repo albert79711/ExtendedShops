@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 
 namespace extshops {
@@ -377,7 +378,7 @@ void render(const State& s)
     const int banner_h = W * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int list_h = kVisible * (row_h + row_gap);
-    const int help_h = u * 11;
+    const int help_h = u * 15; // 0.32.168: title + 3 lines + key line without overlap
     const int tabs_h = u * 4;
     const int head_h = u * 7;
     const int foot_h = u * 5;
@@ -516,7 +517,7 @@ void render(const State& s)
                         const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(ch) * 0.62 / ph);
                         const double ox = (pw - cw / scale) / 2.0;
                         for (int yy = 0; yy < ch; ++yy) {
-                            const double tt = std::clamp((yy - ch * 0.34) / (ch * 0.26), 0.0, 1.0);
+                            const double tt = std::clamp((yy - ch * 0.30) / (ch * 0.26), 0.0, 1.0);
                             const double shade = (1.0 - 0.9 * tt) * (on ? 1.0 : 0.5);
                             const int sy = std::min(ph - 1, static_cast<int>(yy / scale));
                             for (int xx = 0; xx < cw; ++xx) {
@@ -578,9 +579,23 @@ void render(const State& s)
                         }
                         // name, badge and the points, on the picture's dark part
                         {
-                            int ty = y0 + ch * 47 / 100;
                             HFONT nf2 = p.font(22, FW_BOLD), bf = p.font(11, FW_BOLD), pf = p.font(13, FW_NORMAL);
+                            HFONT wf = p.font(13, FW_SEMIBOLD);
                             const std::wstring name = wide(card.title);
+                            // 0.32.168 (Nico: "man kann hier nicht alles lesen"): measure the whole text first and
+                            // move it up so the last line (Lite's warning) always ends inside the card
+                            int total = p.measure(nf2, name).cy + u;
+                            if (!card.badge.empty())
+                                total += p.measure(bf, wide(card.badge)).cy;
+                            for (const std::string& b : card.bullets) {
+                                RECT mr{x0 + u * 3, 0, x0 + cw - u, 10000};
+                                total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
+                            }
+                            if (!card.warning.empty()) {
+                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u, 10000};
+                                total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
+                            }
+                            int ty = std::max(y0 + u * 5, std::min(y0 + ch * 47 / 100, y0 + ch - u * 3 / 2 - total));
                             p.text(nf2, kWhite, x0 + u * 3 / 2, ty, name);
                             ty += p.measure(nf2, name).cy;
                             if (!card.badge.empty()) {
@@ -592,10 +607,17 @@ void render(const State& s)
                             ty += u;
                             for (const std::string& b : card.bullets) {
                                 if (ty > y0 + ch - u * 2)
-                                    break;
+                                    break; // only when even the moved-up text does not fit
                                 p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 6 / 10, on ? kAccent : kDim);
                                 RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
                                 ty += p.wrapped(pf, on ? kText : kDim, br, wide(b)) + u / 2;
+                            }
+                            if (!card.warning.empty()) {
+                                // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
+                                constexpr COLORREF kAmber = RGB(255, 184, 77);
+                                ty += u / 2;
+                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u / 2};
+                                p.wrapped(wf, on ? kAmber : RGB(170, 130, 70), wr, L"\x26A0 " + wide(card.warning));
                             }
                         }
                     }
@@ -684,7 +706,11 @@ void render(const State& s)
                 p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
                 const int head_h2 = p.measure(hf, head).cy;
                 RECT tr{bx + u * 2, y + u * 3 / 2 + head_h2 + u / 2, bx + bw - u * 2, y + help_h - u * 4};
-                p.wrapped(tf, kText, tr, wide(card.help));
+                const int used = p.wrapped(tf, kText, tr, wide(card.help));
+                if (!card.warning.empty()) {
+                    RECT wr{tr.left, tr.top + used + u / 2, tr.right, y + help_h - u * 3};
+                    p.wrapped(p.font(14, FW_SEMIBOLD), RGB(255, 184, 77), wr, L"\x26A0 " + wide(card.warning));
+                }
                 const Keys k = keys_for(s.device, s.pad, s.setup);
                 p.text(rf, kAccent, bx + u * 2, y + help_h - u * 3,
                        L"\x2190 \x2192 PICK    " + k.select + L" USE THIS PRESET");
@@ -992,6 +1018,92 @@ void pause_look(const vise::Host& host, bool on)
     SetEnvironmentVariableW(L"EXTSHOPS_GUI_LOOK", on && ok ? L"1" : nullptr);
 }
 
+// 0.32.158 (Nico: arrow down showed the HUD, the character drew a weapon behind the window): the runners (Vodka,
+// LarpCity) turn the keyboard into a pad themselves through GetAsyncKeyState in their own exe, past VISE's pad mask.
+// Like vise-menu, the exe's import of GetAsyncKeyState / GetKeyState is pointed at a filter that answers "not held"
+// while the window is open (this DLL's own calls go to user32 directly). The filter stays in place, inert, when the
+// window is closed; it is taken out at shutdown when nobody hooked over it.
+using KeyStateFn = SHORT(WINAPI*)(int);
+std::atomic<bool> g_key_filter{false};
+std::atomic<KeyStateFn> g_orig_async{nullptr}, g_orig_state{nullptr};
+void** g_slot_async = nullptr;
+void** g_slot_state = nullptr;
+
+SHORT WINAPI filtered_async(int vk)
+{
+    if (g_key_filter.load(std::memory_order_acquire))
+        return 0;
+    const KeyStateFn f = g_orig_async.load(std::memory_order_acquire);
+    return f ? f(vk) : 0;
+}
+SHORT WINAPI filtered_state(int vk)
+{
+    if (g_key_filter.load(std::memory_order_acquire))
+        return 0;
+    const KeyStateFn f = g_orig_state.load(std::memory_order_acquire);
+    return f ? f(vk) : 0;
+}
+
+bool patch_slot(void** slot, void* to)
+{
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old))
+        return false;
+    *slot = to;
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    return true;
+}
+
+void install_key_filter()
+{
+    static bool tried = false;
+    if (tried)
+        return;
+    tried = true;
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    if (!base)
+        return;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress)
+        return;
+    for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
+        if (_stricmp(reinterpret_cast<const char*>(base + imp->Name), "user32.dll") != 0 || !imp->OriginalFirstThunk)
+            continue;
+        auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+        for (; names->u1.AddressOfData; ++names, ++slots) {
+            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal))
+                continue;
+            const char* fn = reinterpret_cast<const char*>(
+                reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name);
+            void** slot = reinterpret_cast<void**>(&slots->u1.Function);
+            if (!g_slot_async && std::strcmp(fn, "GetAsyncKeyState") == 0) {
+                g_orig_async = reinterpret_cast<KeyStateFn>(*slot);
+                if (patch_slot(slot, reinterpret_cast<void*>(&filtered_async)))
+                    g_slot_async = slot;
+            } else if (!g_slot_state && std::strcmp(fn, "GetKeyState") == 0) {
+                g_orig_state = reinterpret_cast<KeyStateFn>(*slot);
+                if (patch_slot(slot, reinterpret_cast<void*>(&filtered_state)))
+                    g_slot_state = slot;
+            }
+        }
+    }
+    log(std::string("keyboard filter for the game: GetAsyncKeyState ") + (g_slot_async ? "yes" : "no") +
+        ", GetKeyState " + (g_slot_state ? "yes" : "no"));
+}
+
+void remove_key_filter()
+{
+    g_key_filter = false;
+    if (g_slot_async && *g_slot_async == reinterpret_cast<void*>(&filtered_async))
+        patch_slot(g_slot_async, reinterpret_cast<void*>(g_orig_async.load()));
+    if (g_slot_state && *g_slot_state == reinterpret_cast<void*>(&filtered_state))
+        patch_slot(g_slot_state, reinterpret_cast<void*>(g_orig_state.load()));
+    g_slot_async = g_slot_state = nullptr;
+}
+
 unsigned g_was = 0;
 uint64_t g_held_since = 0, g_last_repeat = 0;
 double g_after_close = 0.0; // blocking goes on a moment after closing, until the buttons are let go
@@ -1023,6 +1135,7 @@ void gui_start(void (*logf)(const std::string&))
 void gui_stop()
 {
     set_mask(0);
+    remove_key_filter();
     if (g_insert_up_at)
         send_insert(false);
     g_insert_up_at = 0;
@@ -1165,12 +1278,15 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
                 if (b == 0)
                     g_after_close = 0.0;
                 set_mask(0);
+                g_key_filter = false;
             }
         }
         return out;
     }
 
-    // open: the game gets no pad button and no gameplay control
+    // open: the game gets no pad button, no key and no gameplay control
+    install_key_filter();
+    g_key_filter = true;
     set_mask(0xFFFF);
     block_controls(host);
     bool pad_used = false;

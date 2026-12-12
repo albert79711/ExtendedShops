@@ -14,15 +14,15 @@
 namespace extshops {
 namespace {
 
-const wchar_t* kKindKey[kConvKinds] = {L"hair", L"piercings", L"grillz"};
-const char* kKindName[kConvKinds] = {"hair", "piercings", "grillz"};
+const wchar_t* kKindKey[kConvKinds] = {L"hair", L"piercings", L"grillz", L"makeup"};
+const char* kKindName[kConvKinds] = {"hair", "piercings", "grillz", "makeup"};
 
 std::wstring g_dir, g_ini, g_game;
 uintptr_t g_base = 0;
 void (*g_log)(const std::string&) = nullptr;
 int g_count[kConvKinds] = {};
 std::atomic<uint64_t> g_bytes[kConvKinds];
-bool g_want[kConvKinds] = {true, true, true};
+bool g_want[kConvKinds] = {true, true, true, true};
 HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
 std::atomic<bool> g_measuring{false};
@@ -208,10 +208,10 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         fclose(f);
     }
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
-        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]));
+        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " + std::to_string(g_count[3]));
     if (g_game.empty())
         log("game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
-    else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2])
+    else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2] || !g_bytes[3])
         measure_all();
 }
 
@@ -238,7 +238,7 @@ void convert_start()
         if (g_want[k])
             kinds += (kinds.empty() ? L"" : L",") + std::wstring(kKindKey[k]);
     if (kinds.empty()) {
-        notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz)");
+        notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz, make-up)");
         return;
     }
     g_asked = true;
@@ -279,6 +279,56 @@ void convert_shutdown()
         g_proc = nullptr;
     }
 }
+
+namespace {
+// 0.32.171: after a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
+bool g_restart_note = false, g_note_shown = false;
+struct PadRaw { DWORD packet; uint16_t buttons; uint8_t lt, rt; int16_t lx, ly, rx, ry; };
+bool confirm_pressed()
+{
+    using Fn = DWORD(WINAPI*)(DWORD, PadRaw*);
+    static Fn get = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        if (HMODULE m = GetModuleHandleW(L"xinput1_4.dll")) {
+            get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "vise_xinput_get_raw_state")));
+            if (!get)
+                get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "XInputGetState")));
+        }
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (pid != GetCurrentProcessId())
+        return false;
+    bool down = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    PadRaw st{};
+    if (get && get(0, &st) == 0 && (st.buttons & 0x1000))
+        down = true;
+    static bool was = true; // a press that is held when the note comes up does not count
+    const bool press = down && !was;
+    was = down;
+    return press;
+}
+void restart_note_tick()
+{
+    if (!g_restart_note)
+        return;
+    if (!g_note_shown) {
+        g_note_shown = overlay_center("Restart the game now",
+                                      "The fitted styles are ready. Parts the game has loaded right now keep their old "
+                                      "shape until the next start, so restart the game before you use them."
+                                      "\x01Press Enter or A to close this note");
+        confirm_pressed(); // arms the edge
+        return;
+    }
+    if (confirm_pressed()) {
+        overlay_center_hide();
+        g_restart_note = false;
+        log("restart note confirmed");
+    }
+}
+} // namespace
 
 void convert_tick(double dt)
 {
@@ -321,9 +371,10 @@ void convert_tick(double dt)
         g_asked = true;
         ini_set(L"asked", L"1");
         notify(Notice::Action, "convert_offer",
-               "NPC hair, piercings and grillz made for the other body can be fitted to your character from your own "
+               "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from your own "
                "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then Start");
     }
+    restart_note_tick();
     if (!g_proc)
         return;
     unsigned done = 0, total = 0;
@@ -332,12 +383,14 @@ void convert_tick(double dt)
     const bool have = read_progress(done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     static double shown = 0.0;
-    if (have && !ended && (shown += 1.0) >= 2.0) {
+    // 0.32.160 (Nico): the progress stays up the whole time, with the warning to stay out of shops
+    if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
-        const std::string line = state == "converting"
-                                     ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
-                                     : std::string("reading the game files");
-        overlay_show("Fitting styles to the body", line, 2.6f, "convert_progress");
+        const std::string line = (have && state == "converting"
+                                      ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
+                                      : std::string("reading the game files")) +
+                                 "\x01Please don't enter a shop until it is done";
+        overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
         return;
@@ -349,9 +402,13 @@ void convert_tick(double dt)
         " models, " + mb(bytes) + ", " + state);
     if (code == 0) {
         body_fit_reload_converted_later(g_dir + L"converted.txt");
-        notify(Notice::Action, "convert",
-               "Styles fitted to the body: " + std::to_string(total) + " models (" + mb(bytes) + ")" +
-                   (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"));
+        // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
+        overlay_show("Styles fitted to the body",
+                     std::to_string(total) + " models (" + mb(bytes) + ")" +
+                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
+                     8.0f, "convert_progress");
+        g_restart_note = true;
+        g_note_shown = false;
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }
