@@ -367,6 +367,27 @@ fn rsc8v(virt: usize, phys: usize, ver: u8) -> [u8; 16] {
     h
 }
 
+/// Writes a converted file as a whole: a copy next to it, then swapped in, so that the game never streams a half
+/// written file while the conversion runs during play (0.32.203). Falls back to writing in place when the swap is
+/// refused (the game holds the file open); the content then has the same size and layout as before.
+fn write_whole(path: &Path, head: &[u8], body: &[u8]) -> Result<()> {
+    let tmp = path.with_extension("estmp");
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(head)?;
+        f.write_all(body)?;
+    }
+    for i in 0..5 {
+        if std::fs::rename(&tmp, path).is_ok() { return Ok(()); }
+        std::thread::sleep(std::time::Duration::from_millis(40 * (i + 1)));
+    }
+    let _ = std::fs::remove_file(&tmp);
+    let mut f = std::fs::File::create(path)?;
+    f.write_all(head)?;
+    f.write_all(body)?;
+    Ok(())
+}
+
 struct Found { arc: usize, entry: usize }
 
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
@@ -667,6 +688,16 @@ fn run() -> Result<()> {
         println!("{found} {all} {total}");
         return Ok(());
     }
+    // 0.32.204: a marker while files are being written; the mod does not use converted files while it exists
+    // without a running esconvert (the run was cut off: a file may be half written) and converts again
+    let marker = out.join("convert_running.txt");
+    let _ = std::fs::write(&marker, "esconvert is writing converted files\n");
+    #[cfg(windows)]
+    unsafe {
+        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; }
+        let name: Vec<u16> = "Local\\ExtendedShopsEsconvert".encode_utf16().chain(std::iter::once(0)).collect();
+        let _ = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+    }
     let (fd, fv) = read("ambient_femalebody")?;
     let (md, mv) = read("ambient_malebody")?;
     let (female, fnames) = skeleton_full(&fd, fv)?;
@@ -719,9 +750,7 @@ fn run() -> Result<()> {
                 let (_, fb, fa) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, &face)?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
-                let mut f = std::fs::File::create(&path)?;
-                f.write_all(&rsc8(virt, d.len() - virt))?;
-                f.write_all(&d)?;
+                write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
                 Ok(d.len() as u64 + 16)
             })();
             match res {
@@ -750,9 +779,7 @@ fn run() -> Result<()> {
                 let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(*body))?;
                 check_line(&part, *body, &sb, &sa, &t);
                 let path = dir.join(format!("{part}.strands"));
-                let mut f = std::fs::File::create(&path)?;
-                f.write_all(&rsc8v(virt, d.len() - virt, 0x6A))?;
-                f.write_all(&d)?;
+                write_whole(&path, &rsc8v(virt, d.len() - virt, 0x6A), &d)?;
                 Ok(d.len() as u64 + 16)
             })();
             match res {
@@ -772,6 +799,7 @@ fn run() -> Result<()> {
     for l in &lines { txt.push_str(l); txt.push('\n'); }
     std::fs::write(out.join("converted.txt"), txt)?;
     let _ = std::fs::write(out.join("convert_check.txt"), &check);
+    let _ = std::fs::remove_file(&marker);
     progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
     Ok(())
