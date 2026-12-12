@@ -1656,6 +1656,7 @@ bool is_hair_kit(uint32_t kit)
 // 0.32.154 (Nico 17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
 std::atomic<int> g_tie_hair_switch{-1};
 std::atomic<bool> g_tie_hair_keys{false};
+bool g_hair_off_player = false; // 0.32.182: the mod took the own hair off the player for a studio preview
 
 uint32_t tied_hair_item(uint32_t model)
 {
@@ -1737,6 +1738,21 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
             tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
     }
+    if (g_hair_off_player && g_state == Dress::Idle &&
+        (!tied_hair_item(model) || !studio_head_neck_open() || !shop_menu_open())) {
+        // 0.32.182: the visit is over (or the hair untied): the own hair back on the player
+        g_hair_off_player = false;
+        std::vector<uint32_t> real;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            if (g_real_hair_model == model)
+                real = g_real_hair;
+        }
+        g_put_on_extra = real;
+        log("tied-back hair: own hair (%zu kits) back on the player", real.size());
+        start_dressing(ped, model, true);
+        return;
+    }
     if (!g_tied_ms.load(std::memory_order_relaxed) || !tied_hair_item(model) || g_state != Dress::Idle)
         return;
     static uint64_t checked = 0;
@@ -1746,8 +1762,50 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     checked = now;
     const EntityHandle other = shop_ped();
     const bool own_preview_ped = other.valid() && !(other == ped);
-    if (!own_preview_ped && studio_head_neck_open() && shop_menu_open())
-        return; // the studio previews on the player: the tied hair is meant to be there now
+    if (studio_head_neck_open() && shop_menu_open()) {
+        // 0.32.182 (Nico 18:55, Jason's studio: dreads still there although every preview got the Buzz Cut): the
+        // collection the mod edits is not all the ped shows. Kept NPC hair is a kit the mod put on the ped itself,
+        // outside the studio's collection, so it stays. While the hair is tied, take every hair kit that is not the
+        // tied one off the ped that shows the preview (the studio's own ped, else the player); the own hair comes
+        // back when the visit ends (below) or the look check dresses again.
+        // Both peds: the studio's own ped (its kits are not always readable, "NOT readable" in the log at Jason's
+        // studio) and the player; the player's own hair comes back after the visit.
+        for (int which = 0; which < 2; ++which) {
+            const EntityHandle shown = which == 0 ? other : ped;
+            if (!shown.valid() || (which == 0 && !own_preview_ped))
+                continue;
+            std::vector<uint32_t> on, parts;
+            if (!ped_worn_kits(shown, on, parts))
+                continue;
+            const std::vector<uint32_t> tied = tied_hair_kits(model);
+            on.insert(on.end(), parts.begin(), parts.end());
+            std::vector<uint32_t> off;
+            for (uint32_t k : on)
+                if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() &&
+                    std::find(off.begin(), off.end(), k) == off.end())
+                    off.push_back(k);
+            if (off.empty())
+                continue;
+            const bool was = g_dressing.exchange(true);
+            for (uint32_t k : off)
+                remove_kit_from_ped(shown, k);
+            g_dressing = was;
+            static std::string logged[2];
+            std::string list;
+            for (uint32_t k : off) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", k);
+                list += w;
+            }
+            if (list != logged[which]) {
+                logged[which] = list;
+                log("tied-back hair: hair kits taken off the %s:%s", which == 0 ? "studio's ped" : "player", list.c_str());
+            }
+            if (which == 1)
+                g_hair_off_player = true;
+        }
+        return;
+    }
     const std::vector<uint32_t> worn = tied_hair_worn(ped, model);
     if (worn.empty()) {
         if (!tied_hair_in_use() && !shop_menu_open())
