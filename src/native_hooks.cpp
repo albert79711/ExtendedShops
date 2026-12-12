@@ -489,13 +489,16 @@ bool is_head_neck_node(uint32_t studio, uint32_t node)
 {
     // Head & Neck and, for the tattoos on the nape (Nico 2026-12-12 13:23), Back.
     constexpr uint32_t kBackRow = 0x12D4399Au;
-    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0 || node == kBackRow || node == kNpcTattooTabNode + 2)
+    // 0.32.154 (Nico 17:13): and the Piercings row (its zone leaves and the NPC piercing tab).
+    constexpr uint32_t kPiercingRow = 0x9AB9D8BEu, kNpcPiercingTab = 0xE57D5A4Eu;
+    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0 || node == kBackRow || node == kNpcTattooTabNode + 2 ||
+        node == kPiercingRow || node == kNpcPiercingTab)
         return true;
     static std::unordered_map<uint32_t, std::vector<uint32_t>> nodes_of;
     auto it = nodes_of.find(studio);
     if (it == nodes_of.end() || it->second.size() < 3) {
         std::vector<uint32_t> all;
-        for (uint32_t row : {kHeadNeckNode, kBackRow}) {
+        for (uint32_t row : {kHeadNeckNode, kBackRow, kPiercingRow}) {
             std::vector<TabItem> items;
             std::vector<uint32_t> nodes;
             if (g_game_base && items_below(g_game_base, studio, row, items, nodes))

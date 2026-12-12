@@ -178,6 +178,11 @@ bool describe_style(uint32_t key, AppearanceItem& out);
 // 0.32.120: D-pad up (1) / down (2) pressed since the last call while set_tattoo_camera_keys(true), random mode off.
 void set_tattoo_camera_keys(bool on);
 uint32_t take_tattoo_camera_pad();
+// 0.32.154: the studio's tied-back hair, switched from the studio panel (T / L3).
+bool tie_hair_on();
+void set_tie_hair(bool on);
+bool tie_hair_possible(); // the player's model has a tied hairstyle set
+void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).
 bool random_look_on();
