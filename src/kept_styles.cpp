@@ -6173,6 +6173,14 @@ void set_random_loop(bool on, bool from_pad)
 
 void kept_styles_random_loop(bool on) { set_random_loop(on, false); }
 
+void kept_styles_open_panel()
+{
+    g_random.panel = true;
+    g_panel_hidden = false;
+    if (!g_random_on.load())
+        kept_styles_random_mode(true);
+}
+
 void kept_styles_random_mode(bool on)
 {
     if (on == g_random_on.load())

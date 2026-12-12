@@ -101,6 +101,8 @@ void kept_styles_random_loop(bool on); // a new random look every loop_seconds w
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
 // put on; off = the backed-up look again. A backup left from an earlier session is put back once in game.
 void kept_styles_random_mode(bool on);
+// 0.32.144: the menu window's "Open the random look panel": random mode on (if off) and its panel shown.
+void kept_styles_open_panel();
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
