@@ -10,6 +10,8 @@
 //   --scan <out.txt>              write the runner folders that were found, one per line, and quit
 //   --install <folder> <log.txt> [--with-vise]
 //                                 install into <folder> (a runner folder) without a window, and quit
+//   --uninstall <folder> <log.txt> [--remove-settings] [--remove-vise]
+//                                 remove the mod (to the Recycle Bin) without a window, and quit
 //
 // Built with MinGW-w64 (build.sh). Drawing is GDI+, no common controls.
 
@@ -972,6 +974,99 @@ bool install_into(Runner r, bool want_vise, Report report) {
     return all_ok;
 }
 
+
+// ---------------------------------------------------------------------------------------------------------
+// Uninstall. Everything goes to the Recycle Bin, so a mistake can be undone.
+// ---------------------------------------------------------------------------------------------------------
+
+// Sends a file or folder to the Recycle Bin. True if it is gone (or was never there).
+bool recycle(const std::wstring& path, std::wstring& err) {
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    std::wstring from = path;
+    from.push_back(L'\0');  // SHFileOperation wants a double-null-terminated list
+    SHFILEOPSTRUCTW op{};
+    op.wFunc = FO_DELETE;
+    op.pFrom = from.c_str();
+    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
+    int rc = SHFileOperationW(&op);
+    if (rc == 0 && !op.fAnyOperationsAborted && GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    err = L"could not remove it (close the game and try again)";
+    return false;
+}
+
+// Runs VISE's own uninstaller for `dir`. Empty string on success.
+std::wstring uninstall_vise(const std::wstring& dir) {
+    ViseBundle& b = vise_bundle();
+    if (!b.ok) return b.error;
+    std::wstring log = join(b.root, L"uninstall-" + std::to_wstring(GetTickCount64()) + L".log");
+    wchar_t comspec[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
+    std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /s /c \"\"" + join(b.root, L"Install-VISE.cmd") +
+                       L"\" /uninstall \"" + dir + L"\" > \"" + log + L"\" 2>&1\"";
+    int rc = run_hidden(cmd, 300000);
+    if (rc == 0 || rc == 4) return {};
+    std::wstring tail = last_lines(read_file(log), 2);
+    switch (rc) {
+    case 3: return L"the game is running from this folder. Close it and try again";
+    case -1: return L"VISE's uninstaller did not finish";
+    default: return L"VISE's uninstaller failed (code " + std::to_wstring(rc) + L")" + (tail.empty() ? L"" : L": " + tail);
+    }
+}
+
+// Removes ExtendedShops from a runner folder. With `keep_settings` the ini, the kept-styles lists and the
+// converted styles stay, so a later install picks up where the player left off.
+template <class Report>
+bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Report report) {
+    bool all_ok = true;
+    auto remove = [&](const std::wstring& rel, const std::wstring& shown) {
+        std::wstring full = join(r.dir, rel), err;
+        if (GetFileAttributesW(full.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+        if (recycle(full, err)) report(InstallStep{true, shown + L" removed"});
+        else {
+            report(InstallStep{false, shown + L": " + err});
+            all_ok = false;
+        }
+    };
+    remove(L"plugins\\ExtendedShops.asi", L"plugins\\ExtendedShops.asi");
+    remove(L"plugins\\ExtendedShops.asi.old", L"plugins\\ExtendedShops.asi.old");
+    remove(L"plugins\\.disabled\\ExtendedShops.asi", L"plugins\\.disabled\\ExtendedShops.asi");
+    if (keep_settings) {
+        // Only the mod's own program files and logs; the player's files stay.
+        for (const auto& f : g_payload)
+            if (lower(f.rel) != L"plugins\\extendedshops.asi") remove(f.rel, f.rel);
+        remove(L"plugins\\ExtendedShops\\installed.txt", L"plugins\\ExtendedShops\\installed.txt");
+        WIN32_FIND_DATAW fd;
+        HANDLE h = FindFirstFileW(join(r.dir, L"plugins\\ExtendedShops\\*.log").c_str(), &fd);
+        if (h != INVALID_HANDLE_VALUE) {
+            do {
+                std::wstring rel = std::wstring(L"plugins\\ExtendedShops\\") + fd.cFileName;
+                remove(rel, rel);
+            } while (FindNextFileW(h, &fd));
+            FindClose(h);
+        }
+        if (dir_exists(join(r.dir, L"plugins\\ExtendedShops")))
+            report(InstallStep{true, L"Kept your settings and lists in plugins\\ExtendedShops"});
+    } else {
+        remove(L"plugins\\ExtendedShops", L"plugins\\ExtendedShops\\ (settings, lists, logs)");
+        remove(L"mods\\stream\\ExtendedShops", L"mods\\stream\\ExtendedShops\\ (styles fitted to your body)");
+    }
+    if (remove_vise) {
+        if (!r.vise && !r.vise_off) {
+            report(InstallStep{true, L"No VISE here to remove"});
+        } else {
+            report(InstallStep{true, L"Removing VISE with VISE's own uninstaller..."});
+            std::wstring err = uninstall_vise(r.dir);
+            if (err.empty()) report(InstallStep{true, L"VISE removed (vise.ini and your own scripts and plugins stay)"});
+            else {
+                report(InstallStep{false, L"VISE: " + err});
+                all_ok = false;
+            }
+        }
+    }
+    if (all_ok) report(InstallStep{true, L"Everything removed went to the Recycle Bin"});
+    return all_ok;
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // Window
 // ---------------------------------------------------------------------------------------------------------
@@ -989,6 +1084,9 @@ enum HotId {
     HOT_VISE,
     HOT_REPO,
     HOT_VISE_TOGGLE,
+    HOT_UNINSTALL_MODE,
+    HOT_KEEP_TOGGLE,
+    HOT_REMOVE_VISE_TOGGLE,
     HOT_ROW = 1000,
 };
 
@@ -1038,6 +1136,9 @@ struct App {
     RectF list_rect;
 
     bool install_vise = true;  // get VISE from GitHub where it is missing or too old
+    bool uninstall = false;    // the window removes the mod instead of installing it
+    bool keep_settings = true; // uninstall: leave the ini, lists and converted styles
+    bool remove_vise = false;  // uninstall: also run VISE's uninstaller
     bool installing = false, installed = false;
     std::vector<int> install_targets;
     std::vector<InstallLine> lines;
@@ -1254,6 +1355,7 @@ void draw_welcome(Graphics& gc, float W, float H) {
                  {L"Needs", L"a runner on game build 1.0.2.1 and VISE " + widen(kMinVise) +
                                 L" or newer (the installer can get VISE for you)"},
                  {L"Runners", L"tested with LarpCity and Vodka; it should work on every other larp fork too"}});
+
 }
 
 void draw_features(Graphics& gc, float W, float H) {
@@ -1295,12 +1397,15 @@ void draw_features(Graphics& gc, float W, float H) {
 
 int checked_count() {
     int n = 0;
-    for (auto& r : g.runners) n += r.checked;
+    for (auto& r : g.runners) n += r.checked && (!g.uninstall || r.es_installed);
     return n;
 }
 
 void draw_folder(Graphics& gc, float W, float H) {
-    draw_header(gc, W, L"Where should it go?", L"Tick the runner folders to install into. You can pick more than one.");
+    if (g.uninstall)
+        draw_header(gc, W, L"Remove ExtendedShops", L"Tick the runner folders to remove the mod from. Removed files go to the Recycle Bin.");
+    else
+        draw_header(gc, W, L"Where should it go?", L"Tick the runner folders to install into. You can pick more than one.");
     float pad = g.s(28);
     float top = g.s(116);
     float bottom = H - g.s(76) - g.s(58);
@@ -1326,10 +1431,11 @@ void draw_folder(Graphics& gc, float W, float H) {
         float y = g.list_rect.Y + g.s(6) - g.scroll;
         for (size_t i = 0; i < g.runners.size(); ++i, y += row_h) {
             const Runner& r = g.runners[i];
+            bool usable = !g.uninstall || r.es_installed;
             RectF row(g.list_rect.X + g.s(6), y, g.list_rect.Width - g.s(12) - (g.scroll_max > 0 ? g.s(8) : 0), row_h - g.s(4));
             if (row.Y + row.Height < g.list_rect.Y || row.Y > g.list_rect.Y + g.list_rect.Height) continue;
             int id = HOT_ROW + (int)i;
-            bool over = g.hover == id;
+            bool over = usable && g.hover == id;
             if (r.checked || over) box(gc, row, g.s(9), r.checked ? kAccentSoft : kPanel2);
             check_mark(gc, RectF(row.X + g.s(14), row.Y + (row.Height - g.s(22)) / 2, g.s(22), g.s(22)), r.checked, over);
             float tx = row.X + g.s(50);
@@ -1348,9 +1454,12 @@ void draw_folder(Graphics& gc, float W, float H) {
             if (r.running) cx += chip(gc, cx, cy, L"running", kCyan) + g.s(6);
             cx += chip(gc, cx, cy, r.tested ? L"tested" : L"should work, untested", r.tested ? kGreen : kDim) + g.s(6);
             text(gc, r.dir, g_fonts.small.get(), kDim, RectF(tx, row.Y + g.s(38), row.Width - g.s(60), g.s(20)));
+            if (!usable)
+                text(gc, L"ExtendedShops is not installed here", g_fonts.small.get(), kDim,
+                     RectF(row.X + row.Width - g.s(260), row.Y + g.s(38), g.s(250), g.s(20)), StringAlignmentFar);
             RectF hit = row;
             hit.Intersect(g.list_rect);
-            hot(hit, id);
+            if (usable) hot(hit, id);
         }
         gc.ResetClip();
         if (g.scroll_max > 0) {
@@ -1363,6 +1472,20 @@ void draw_folder(Graphics& gc, float W, float H) {
     float by = bottom + g.s(14);
     button(gc, RectF(pad, by, g.s(150), g.s(36)), L"Add a folder...", HOT_ADD, false, !g.scanning);
     button(gc, RectF(pad + g.s(162), by, g.s(130), g.s(36)), L"Search again", HOT_RESCAN, false, !g.scanning);
+    if (g.uninstall) {
+        float ox = pad + g.s(306), ow = (W - pad * 2 - g.s(306)) / 2;
+        RectF k(ox, by - g.s(4), ow - g.s(10), g.s(44)), v(ox + ow, by - g.s(4), ow, g.s(44));
+        check_mark(gc, RectF(k.X, k.Y + (k.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.keep_settings, g.hover == HOT_KEEP_TOGGLE);
+        text(gc, L"Keep my settings, kept styles and fitted styles", g_fonts.small.get(), kText,
+             RectF(k.X + g.s(30), k.Y, k.Width - g.s(30), k.Height), StringAlignmentNear, StringAlignmentCenter);
+        hot(k, HOT_KEEP_TOGGLE);
+        check_mark(gc, RectF(v.X, v.Y + (v.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.remove_vise, g.hover == HOT_REMOVE_VISE_TOGGLE);
+        text(gc, g.remove_vise ? L"Also remove VISE (other mods that need it stop working)" : L"Also remove VISE",
+             g_fonts.small.get(), g.remove_vise ? kAmber : kText, RectF(v.X + g.s(30), v.Y, v.Width - g.s(30), v.Height),
+             StringAlignmentNear, StringAlignmentCenter);
+        hot(v, HOT_REMOVE_VISE_TOGGLE);
+        return;
+    }
     bool need_vise = false;
     for (auto& r : g.runners) need_vise |= r.checked && (!r.vise || r.vise_too_old);
     if (need_vise) {
@@ -1380,11 +1503,19 @@ void draw_folder(Graphics& gc, float W, float H) {
 }
 
 void draw_install(Graphics& gc, float W, float H) {
-    std::wstring sub = g.installing ? L"Copying files..."
-                     : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
-                                        : L"Done. Start the game: ExtendedShops opens its setup window on the first start.";
-    draw_header(gc, W, g.installing ? L"Installing..." : g.failed_runners ? L"Install finished with errors" : L"Installed",
-                sub);
+    std::wstring sub, title;
+    if (g.uninstall) {
+        sub = g.installing ? L"Removing files..."
+            : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
+                               : L"Done. You can get removed files back from the Recycle Bin.";
+        title = g.installing ? L"Removing..." : g.failed_runners ? L"Removal finished with errors" : L"ExtendedShops removed";
+    } else {
+        sub = g.installing ? L"Copying files..."
+            : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
+                               : L"Done. Start the game: ExtendedShops opens its setup window on the first start.";
+        title = g.installing ? L"Installing..." : g.failed_runners ? L"Install finished with errors" : L"Installed";
+    }
+    draw_header(gc, W, title, sub);
     float pad = g.s(28), top = g.s(116), bottom = H - g.s(76) - g.s(58);
     g.log_rect = RectF(pad, top, W - pad * 2, bottom - top);
     box(gc, g.log_rect, g.s(12), kPanel, &kBorder);
@@ -1422,7 +1553,7 @@ void draw_install(Graphics& gc, float W, float H) {
         float by = bottom + g.s(14);
         button(gc, RectF(pad, by, g.s(170), g.s(36)), L"Open plugins folder", HOT_OPEN, false);
         bool need_vise = false;
-        for (int i : g.install_targets) need_vise |= !g.runners[i].vise || g.runners[i].vise_too_old;
+        for (int i : g.install_targets) need_vise |= !g.uninstall && (!g.runners[i].vise || g.runners[i].vise_too_old);
         if (need_vise) button(gc, RectF(pad + g.s(182), by, g.s(118), g.s(36)), L"Get VISE", HOT_VISE, false);
         button(gc, RectF(W - pad - g.s(190), by, g.s(190), g.s(36)), L"ExtendedShops on GitHub", HOT_REPO, false);
     }
@@ -1435,9 +1566,12 @@ void draw_footer(Graphics& gc, float W, float H) {
     Pen line(kBorder, 1);
     gc.DrawLine(&line, PointF(0, fy), PointF(W, fy));
     // Step dots.
-    static const wchar_t* names[PAGE_COUNT] = {L"Welcome", L"Features", L"Folder", L"Install"};
+    static const wchar_t* install_names[PAGE_COUNT] = {L"Welcome", L"Features", L"Folder", L"Install"};
+    static const wchar_t* remove_names[PAGE_COUNT] = {L"Welcome", L"", L"Folder", L"Remove"};
+    const wchar_t* const* names = g.uninstall ? remove_names : install_names;
     float x = g.s(28), cy = fy + g.s(38);
     for (int i = 0; i < PAGE_COUNT; ++i) {
+        if (!names[i][0]) continue;
         bool cur = i == g.page, done = i < g.page;
         SolidBrush dot(cur ? kAccent : done ? Color(255, 140, 60, 110) : kBorder);
         float d = g.s(cur ? 10 : 8);
@@ -1455,9 +1589,13 @@ void draw_footer(Graphics& gc, float W, float H) {
         return;
     }
     bool next_ok = g.page != PAGE_FOLDER || (!g.scanning && checked_count() > 0);
-    button(gc, RectF(rx, by, bw, bh), g.page == PAGE_FOLDER ? L"Install" : L"Next", HOT_NEXT, true, next_ok);
+    button(gc, RectF(rx, by, bw, bh), g.page == PAGE_FOLDER ? (g.uninstall ? L"Remove" : L"Install") : L"Next", HOT_NEXT, true, next_ok);
     if (g.page > PAGE_WELCOME) button(gc, RectF(rx - bw - g.s(12), by, bw, bh), L"Back", HOT_BACK, false);
-    else button(gc, RectF(rx - bw - g.s(12), by, bw, bh), L"Cancel", HOT_CANCEL, false);
+    else {
+        button(gc, RectF(rx - bw - g.s(12), by, bw, bh), L"Cancel", HOT_CANCEL, false);
+        float uw = g.s(150);
+        button(gc, RectF(rx - bw - g.s(24) - uw, by, uw, bh), L"Uninstall...", HOT_UNINSTALL_MODE, false);
+    }
 }
 
 void paint(HDC hdc, const RECT& rc) {
@@ -1522,6 +1660,8 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
         if (!there && old.source == L"picked by you") merged.push_back(old);
     }
     g.runners = std::move(merged);
+    if (g.uninstall)
+        for (auto& r : g.runners) r.checked = r.es_installed;
     g.scanning = false;
     g.scanned_once = true;
     redraw();
@@ -1581,6 +1721,45 @@ void add_folder() {
     redraw();
 }
 
+void start_uninstall() {
+    std::vector<std::pair<int, Runner>> jobs;
+    std::wstring list;
+    for (size_t i = 0; i < g.runners.size(); ++i)
+        if (g.runners[i].checked && g.runners[i].es_installed) {
+            jobs.emplace_back((int)i, g.runners[i]);
+            list += L"\n" + g.runners[i].dir;
+        }
+    if (jobs.empty()) return;
+    std::wstring msg = L"Remove ExtendedShops from:" + list + L"\n\n" +
+                       (g.keep_settings ? L"Your settings and lists stay." : L"Your settings, lists and fitted styles are removed too.") +
+                       (g.remove_vise ? L"\nVISE is removed as well." : L"") + L"\nRemoved files go to the Recycle Bin.";
+    if (MessageBoxW(g.hwnd, msg.c_str(), L"ExtendedShops", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK) return;
+    g.install_targets.clear();
+    for (auto& j : jobs) g.install_targets.push_back(j.first);
+    g.page = PAGE_INSTALL;
+    g.installing = true;
+    g.lines.clear();
+    g.failed_runners = 0;
+    redraw();
+    std::thread([jobs, keep = g.keep_settings, vise = g.remove_vise, hwnd = g.hwnd]() {
+        int failed = 0;
+        for (const auto& [idx, r] : jobs) {
+            bool ok = uninstall_from(r, keep, vise, [&, idx = idx](const InstallStep& s) {
+                auto* line = new InstallLine{idx, s.ok, s.text};
+                PostMessageW(hwnd, WM_APP_STEP, 0, reinterpret_cast<LPARAM>(line));
+            });
+            failed += !ok;
+        }
+        PostMessageW(hwnd, WM_APP_INSTALLED, failed, 0);
+    }).detach();
+}
+
+void set_uninstall_mode(bool on) {
+    g.uninstall = on;
+    // Remove mode ticks the folders that have the mod; install mode goes back to the usual ticks.
+    for (auto& r : g.runners) r.checked = on ? r.es_installed : (r.vise || r.es_installed) && !r.es_newer;
+}
+
 void start_install() {
     std::wstring newer;
     for (auto& r : g.runners)
@@ -1627,15 +1806,28 @@ void on_click(int id) {
     switch (id) {
     case HOT_NEXT:
         if (g.page == PAGE_FOLDER) {
-            start_install();
+            if (g.uninstall) start_uninstall();
+            else start_install();
         } else {
             g.page = Page(g.page + 1);
             if (g.page == PAGE_FOLDER && !g.scanned_once) start_scan();
         }
         break;
     case HOT_BACK:
-        if (g.page > PAGE_WELCOME) g.page = Page(g.page - 1);
+        if (g.uninstall && g.page == PAGE_FOLDER) {
+            set_uninstall_mode(false);
+            g.page = PAGE_WELCOME;
+        } else if (g.page > PAGE_WELCOME) {
+            g.page = Page(g.page - 1);
+        }
         break;
+    case HOT_UNINSTALL_MODE:
+        set_uninstall_mode(true);
+        g.page = PAGE_FOLDER;
+        if (!g.scanned_once) start_scan();
+        break;
+    case HOT_KEEP_TOGGLE: g.keep_settings = !g.keep_settings; break;
+    case HOT_REMOVE_VISE_TOGGLE: g.remove_vise = !g.remove_vise; break;
     case HOT_CANCEL: PostMessageW(g.hwnd, WM_CLOSE, 0, 0); break;
     case HOT_ADD: add_folder(); break;
     case HOT_RESCAN: start_scan(); break;
@@ -1791,6 +1983,27 @@ int run_cli(int argc, wchar_t** argv) {
         append_line(out, L"ExtendedShops " + std::wstring(kVersion) + L" -> " + r.dir);
         bool with_vise = argc >= 5 && std::wstring(argv[4]) == L"--with-vise";
         bool ok = install_into(r, with_vise, [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : L"FAIL ") + s.text); });
+        append_line(out, ok ? L"done" : L"failed");
+        fclose(out);
+        return ok ? 0 : 1;
+    }
+    if (cmd == L"--uninstall" && argc >= 4) {
+        FILE* out = _wfopen(argv[3], L"wb");
+        if (!out) return 2;
+        bool keep = true, vise = false;
+        for (int i = 4; i < argc; ++i) {
+            keep &= std::wstring(argv[i]) != L"--remove-settings";
+            vise |= std::wstring(argv[i]) == L"--remove-vise";
+        }
+        RunnerList list = build_runner_list(false);
+        Runner r;
+        if (!Finder::resolve_pick(list, argv[2], r)) {
+            r.dir = normalize(argv[2]);
+            r.name = L"folder";
+            read_status(r);
+        }
+        append_line(out, L"Removing ExtendedShops from " + r.dir);
+        bool ok = uninstall_from(r, keep, vise, [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : L"FAIL ") + s.text); });
         append_line(out, ok ? L"done" : L"failed");
         fclose(out);
         return ok ? 0 : 1;
