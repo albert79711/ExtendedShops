@@ -1738,6 +1738,44 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
             tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
     }
+    // 0.32.186 (Nico 18:22: "own hairstyle" not reliable, only with a long delay): switched off, the tied kits came
+    // off nothing; the dressing copies the ped, so the short hair stayed beside the own hair. Now, at once: the
+    // tied kits off the player and the studio's ped, then the own hair back on (branch below).
+    static bool last_tied = false;
+    const bool tied_now = tied_hair_item(model) != 0;
+    if (last_tied && !tied_now && g_state == Dress::Idle) {
+        std::vector<uint32_t> kits;
+        const uint32_t item = model == 0x3F959856u ? g_options.tattoo_hair_lucia
+                            : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+        if (item) {
+            kits = kits_of_item(item);
+            if (kits.empty())
+                kits.push_back(item);
+        }
+        std::vector<uint32_t> real;
+        {
+            std::lock_guard<SafeMutex> g(g_tied_mutex);
+            if (g_real_hair_model == model)
+                real = g_real_hair;
+        }
+        std::vector<uint32_t> off;
+        for (uint32_t k : kits)
+            if (std::find(real.begin(), real.end(), k) == real.end())
+                off.push_back(k);
+        const EntityHandle other = shop_ped();
+        const bool was = g_dressing.exchange(true);
+        for (uint32_t k : off) {
+            remove_kit_from_ped(ped, k);
+            if (other.valid() && !(other == ped))
+                remove_kit_from_ped(other, k);
+        }
+        g_dressing = was;
+        g_take_off.insert(g_take_off.end(), off.begin(), off.end());
+        g_hair_off_player = true; // own hair back on right below
+        log("tied-back hair switched off: %zu tied kits taken off the player and the studio's ped", off.size());
+    }
+    if (g_state == Dress::Idle)
+        last_tied = tied_now;
     if (g_hair_off_player && g_state == Dress::Idle &&
         (!tied_hair_item(model) || !studio_head_neck_open() || !shop_menu_open())) {
         // 0.32.182: the visit is over (or the hair untied): the own hair back on the player
