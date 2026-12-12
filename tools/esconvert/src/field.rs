@@ -1,0 +1,230 @@
+//! Face-surface fit (2026-12-12 converter audit).
+//!
+//! The male and female base heads of the game (`head_mr1_base_000_m_full`, `head_fr1_base_000_m_full`) and the
+//! heads of Jason (`player_story000_01_head_mr1_cau_000_m`) and Lucia (`player_story000_00_head_fr1_lat_000_m`)
+//! share one mesh layout: 8983 vertices with the same texture coordinates (the vertex ORDER differs, so they are
+//! paired by their texture coordinate bytes). The skeletons only differ by a move of the head (-9.36 cm), but the
+//! faces do not: chin, jaw line, lips and crown sit up to 2.5 cm apart after that move. A style made for the
+//! other body (beards, brows, lashes, hair, piercings) therefore follows the SURFACE: every point moves like the
+//! nearest head vertices of the base head of its body move onto the played character's head. Points far from the
+//! head (long hair, dread tips) blend into the plain head move so that their shape stays as it is.
+
+use anyhow::{ensure, Context, Result};
+use std::collections::HashMap;
+
+pub type V3 = [f64; 3];
+
+/// One head mesh: positions and a key per vertex (its texture coordinate bytes) to pair it with the other heads.
+pub struct Head {
+    pub pos: Vec<V3>,
+    keys: Vec<Vec<u8>>,
+}
+
+fn rd_u64(d: &[u8], a: usize) -> Result<u64> { Ok(u64::from_le_bytes(d.get(a..a + 8).context("short")?.try_into()?)) }
+fn rd_u32(d: &[u8], a: usize) -> Result<u32> { Ok(u32::from_le_bytes(d.get(a..a + 4).context("short")?.try_into()?)) }
+fn rd_u16(d: &[u8], a: usize) -> Result<u16> { Ok(u16::from_le_bytes(d.get(a..a + 2).context("short")?.try_into()?)) }
+
+/// Reads the first geometry of a head drawable dictionary (decoded resource: virtual block, then physical).
+pub fn read_head(d: &[u8], virt: usize) -> Result<Head> {
+    let at = |p: u64| -> Result<usize> {
+        let o = (p & 0xFFF_FFFF) as usize;
+        let a = match p >> 28 { 5 => o, 6 => virt + o, _ => anyhow::bail!("bad pointer {p:#x}") };
+        ensure!(a < d.len(), "pointer out of range");
+        Ok(a)
+    };
+    let q = |p: u64, o: usize| -> Result<u64> { rd_u64(d, at(p)? + o) };
+    let root = 0x5000_0000u64;
+    let dr = q(q(root, 0x30)?, 0)?;
+    let ml = q(dr, 0x50)?;
+    let m = q(q(ml, 0)?, 0)?;
+    let g = q(q(m, 8)?, 0)?;
+    let vb = q(g, 8)?;
+    let data = q(vb, 0x18)?;
+    let decl = q(vb, 0x40)?;
+    let da = at(decl)?;
+    let mut offs = [0usize; 52];
+    let mut sizes = [0u8; 52];
+    for k in 0..52 {
+        offs[k] = rd_u32(d, da + 4 * k)? as usize;
+        sizes[k] = d[da + 0xD0 + k];
+    }
+    ensure!(sizes[0] == 8, "head position format not supported");
+    let base = at(data)?;
+    let axm = rd_u32(d, base + 0x6C)?;
+    let ax: [usize; 3] = match axm { 0 => [2, 1, 0], 1 => [2, 0, 1], 2 => [0, 1, 2], m => anyhow::bail!("axis order {m}") };
+    let next = (0..52).filter(|&k| sizes[k] != 0 && offs[k] > offs[0]).map(|k| offs[k]).min().context("no slot after positions")?;
+    let n = (next - offs[0]) / 8;
+    let f = |o: usize| -> Result<f64> { Ok(f32::from_bits(rd_u32(d, base + o)?) as f64) };
+    let off = [f(0x60)?, f(0x64)?, f(0x68)?];
+    let sc = [f(0x70)?, f(0x74)?, f(0x78)?];
+    let mut pos = Vec::with_capacity(n);
+    for v in 0..n {
+        let qv = rd_u64(d, base + offs[0] + 8 * v)?;
+        let fa = ((qv >> 8) & 0xFF_FFFF) as f64;
+        let fb = ((((qv >> 32) & 0xFFFF) << 8) | (qv & 0xFF)) as f64;
+        let fc = (qv >> 48) as f64;
+        let fv = [fa * sc[0] + off[0], fb * sc[1] + off[1], fc * sc[2] + off[2]];
+        let mut p = [0.0; 3];
+        for k in 0..3 { p[ax[k]] = fv[k]; }
+        pos.push(p);
+    }
+    // texture coordinate slots (24..30 without 27): the same bytes on every head of this layout
+    let key_slots: Vec<usize> = [28usize, 29, 30, 24, 25, 26].into_iter().filter(|&k| sizes[k] == 4).collect();
+    ensure!(!key_slots.is_empty(), "head without texture coordinates");
+    let mut keys = Vec::with_capacity(n);
+    for v in 0..n {
+        let mut k = Vec::with_capacity(4 * key_slots.len());
+        for &s in &key_slots { k.extend_from_slice(d.get(base + offs[s] + 4 * v..base + offs[s] + 4 * v + 4).context("short")?); }
+        keys.push(k);
+    }
+    let _ = rd_u16;
+    Ok(Head { pos, keys })
+}
+
+/// Uniform grid over the source head's vertices for nearest-neighbour queries.
+struct Grid {
+    cell: f64,
+    lo: V3,
+    map: HashMap<(i32, i32, i32), Vec<u32>>,
+}
+impl Grid {
+    fn new(pts: &[V3], cell: f64) -> Grid {
+        let mut lo = [f64::MAX; 3];
+        for p in pts { for c in 0..3 { lo[c] = lo[c].min(p[c]); } }
+        let mut map: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
+        let mut g = Grid { cell, lo, map: HashMap::new() };
+        for (i, p) in pts.iter().enumerate() { map.entry(g.key(p)).or_default().push(i as u32); }
+        g.map = map;
+        g
+    }
+    fn key(&self, p: &V3) -> (i32, i32, i32) {
+        let f = |c: usize| ((p[c] - self.lo[c]) / self.cell).floor() as i32;
+        (f(0), f(1), f(2))
+    }
+}
+
+fn d2(a: &V3, b: &V3) -> f64 { (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2) }
+
+/// Surface fit from one head onto another (same layout).
+pub struct Field {
+    src: Vec<V3>,
+    dst: Vec<V3>,
+    disp: Vec<V3>,
+    grid: Grid,
+    dgrid: Grid,
+    /// the plain head move (skeleton), used far away from the head
+    pub rigid: V3,
+}
+
+/// Points within NEAR of the head follow the surface fully, beyond FAR only the head move.
+const NEAR: f64 = 0.015;
+const FAR: f64 = 0.05;
+const K: usize = 8;
+
+impl Field {
+    pub fn new(src: &Head, dst: &Head, rigid: V3) -> Result<Field> {
+        ensure!(src.pos.len() == dst.pos.len(), "heads have different layouts ({} / {} vertices)", src.pos.len(), dst.pos.len());
+        let mut by_key: HashMap<&[u8], Vec<usize>> = HashMap::new();
+        for (i, k) in dst.keys.iter().enumerate() { by_key.entry(k.as_slice()).or_default().push(i); }
+        let mut used: HashMap<&[u8], usize> = HashMap::new();
+        let mut s = Vec::with_capacity(src.pos.len());
+        let mut t = Vec::with_capacity(src.pos.len());
+        for (i, k) in src.keys.iter().enumerate() {
+            let c = used.entry(k.as_slice()).or_insert(0);
+            if let Some(j) = by_key.get(k.as_slice()).and_then(|v| v.get(*c)) {
+                s.push(src.pos[i]);
+                t.push(dst.pos[*j]);
+            }
+            *c += 1;
+        }
+        ensure!(s.len() * 10 >= src.pos.len() * 9, "heads could not be paired ({} of {})", s.len(), src.pos.len());
+        // seam vertices share a key: pair them by position as well (a wrong pair would tear the field)
+        let disp: Vec<V3> = s.iter().zip(&t).map(|(a, b)| [b[0] - a[0], b[1] - a[1], b[2] - a[2]]).collect();
+        let grid = Grid::new(&s, 0.01);
+        let dgrid = Grid::new(&t, 0.01);
+        let mut f = Field { src: s, dst: t, disp, grid, dgrid, rigid };
+        // a pair whose move differs a lot from its neighbours is a seam mix-up: use the neighbours' move
+        let n = f.src.len();
+        let mut fixed = f.disp.clone();
+        for i in 0..n {
+            let nb = knn(&f.grid, &f.src, &f.src[i], K + 1);
+            let mut m = [0.0; 3];
+            let mut c = 0.0;
+            for &(j, _) in &nb { if j != i { for k in 0..3 { m[k] += f.disp[j][k]; } c += 1.0; } }
+            if c > 0.0 {
+                for k in 0..3 { m[k] /= c; }
+                if d2(&m, &f.disp[i]) > 0.004f64.powi(2) { fixed[i] = m; }
+            }
+        }
+        f.disp = fixed;
+        Ok(f)
+    }
+
+    /// Where point p (made for the source head) goes on the target head.
+    pub fn map(&self, p: &V3) -> V3 {
+        let nb = knn(&self.grid, &self.src, p, K);
+        if nb.is_empty() { return [p[0] + self.rigid[0], p[1] + self.rigid[1], p[2] + self.rigid[2]]; }
+        let d0 = nb[0].1.sqrt();
+        let mut m = [0.0; 3];
+        let mut ws = 0.0;
+        for &(j, dd) in &nb {
+            let w = 1.0 / (dd + 1e-6);
+            for k in 0..3 { m[k] += w * self.disp[j][k]; }
+            ws += w;
+        }
+        let a = ((FAR - d0) / (FAR - NEAR)).clamp(0.0, 1.0);
+        let mut o = [0.0; 3];
+        for k in 0..3 { o[k] = p[k] + a * m[k] / ws + (1.0 - a) * self.rigid[k]; }
+        o
+    }
+
+    /// Distance of a point to the source head (nearest vertex).
+    pub fn src_dist(&self, p: &V3) -> f64 { knn(&self.grid, &self.src, p, 1).first().map(|x| x.1.sqrt()).unwrap_or(f64::MAX) }
+    /// Distance of a point to the target head (nearest vertex).
+    pub fn dst_dist(&self, p: &V3) -> f64 { knn(&self.dgrid, &self.dst, p, 1).first().map(|x| x.1.sqrt()).unwrap_or(f64::MAX) }
+}
+
+/// k nearest of `pts` (via `g`) to p: (index, squared distance), nearest first. Searches up to 12 cm.
+fn knn(g: &Grid, pts: &[V3], p: &V3, k: usize) -> Vec<(usize, f64)> {
+    let c = g.key(p);
+    let mut best: Vec<(usize, f64)> = Vec::with_capacity(k + 1);
+    for r in 0..12i32 {
+        // ring r: cells with max(|dx|,|dy|,|dz|) == r
+        for dx in -r..=r {
+            for dy in -r..=r {
+                for dz in -r..=r {
+                    if dx.abs().max(dy.abs()).max(dz.abs()) != r { continue; }
+                    if let Some(v) = g.map.get(&(c.0 + dx, c.1 + dy, c.2 + dz)) {
+                        for &i in v {
+                            let dd = d2(p, &pts[i as usize]);
+                            if best.len() < k || dd < best[best.len() - 1].1 {
+                                let at = best.partition_point(|x| x.1 < dd);
+                                best.insert(at, (i as usize, dd));
+                                if best.len() > k { best.pop(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // every point outside ring r is at least r * cell away
+        if best.len() == k && best[k - 1].1 <= (r as f64 * g.cell).powi(2) { break; }
+    }
+    best
+}
+
+/// Self-check of one converted part: how far each point lay from the head it was made for, against how far it
+/// lies from the played character's head after the fit. Points more than 2 cm off the head are left out
+/// (hair lengths). Returns (points checked, 90th percentile and largest difference in mm).
+pub fn check(f: &Field, before: &[V3], after: &[V3]) -> (usize, f64, f64) {
+    let mut e: Vec<f64> = Vec::new();
+    for (a, b) in before.iter().zip(after) {
+        let ds = f.src_dist(a);
+        if ds > 0.02 { continue; }
+        e.push((f.dst_dist(b) - ds).abs() * 1000.0);
+    }
+    if e.is_empty() { return (0, 0.0, 0.0); }
+    e.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let p90 = e[(e.len() * 9 / 10).min(e.len() - 1)];
+    (e.len(), p90, *e.last().unwrap())
+}
