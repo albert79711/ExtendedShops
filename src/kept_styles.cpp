@@ -1767,6 +1767,61 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     start_dressing(ped, model, true);
 }
 
+// 0.32.174: Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
+// "off" list: female lash strands hung 9 cm low across his cheeks (Nico 2026-12-12 18:17). The base face kits of
+// one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
+void base_face_tick(EntityHandle ped, uint32_t model)
+{
+    static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x481CF55B, 0xE175059E, 0x2E50B2E8, 0x5305781B, 0x180F5310, 0xA544DE32};
+    static const uint32_t kJason[] = {0xF63C8256, 0x1C25D5E8, 0x025F155A, 0x5D08BCE5};
+    const bool jason = model == 0x1545B75D, lucia = model == 0x3F959856;
+    if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
+        return;
+    static uint64_t checked = 0;
+    static int tries = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - checked < 3000 || tries >= 3)
+        return;
+    checked = now;
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    const auto has = [&](uint32_t k) { return std::find(on.begin(), on.end(), k) != on.end(); };
+    std::vector<uint32_t> foreign, own_all;
+    const std::vector<uint32_t> lucia_kits(std::begin(kLucia), std::end(kLucia)), jason_kits(std::begin(kJason), std::end(kJason));
+    for (uint32_t k : jason ? lucia_kits : jason_kits)
+        if (has(k))
+            foreign.push_back(k);
+    if (jason)
+        own_all.assign(std::begin(kJason), std::end(kJason));
+    else
+        own_all.assign(std::begin(kLucia), std::end(kLucia));
+    if (foreign.empty())
+        return;
+    ++tries;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        auto& off = g_off[model];
+        const size_t before = off.size();
+        off.erase(std::remove_if(off.begin(), off.end(), [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }), off.end());
+        if (off.size() != before)
+            g_dirty = true;
+    }
+    bool own_on = false;
+    for (uint32_t k : own_all)
+        own_on = own_on || has(k);
+    const std::vector<uint32_t> put = own_on ? std::vector<uint32_t>{}
+                                             : jason ? std::vector<uint32_t>{0x025F155A, 0x5D08BCE5}
+                                                     : std::vector<uint32_t>{0x2E50B2E8, 0x5305781B};
+    for (uint32_t k : foreign)
+        take_style_off_ped(ped, k);
+    g_take_off.insert(g_take_off.end(), foreign.begin(), foreign.end());
+    g_put_on_extra.insert(g_put_on_extra.end(), put.begin(), put.end());
+    log("base face: %zu brows/lash kits of the other character were on %s: taken off, %zu own put back on",
+        foreign.size(), jason ? "Jason" : "Lucia", put.size());
+    start_dressing(ped, model, true);
+}
+
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model)
 {
     if (!filled.tied_hair)
@@ -6011,6 +6066,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     watch_shop_ped();
     tied_hair_tick(ped, model);
+    if (!g_in_loading)
+        base_face_tick(ped, model);
     // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
     // character standing by, a companion): its look is not the mod's.
     if (const EntityHandle other = shop_ped(); other.valid() && model) {

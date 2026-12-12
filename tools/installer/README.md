@@ -12,6 +12,18 @@ player. One window, four steps:
    When a ticked folder lacks VISE 0.4.0+, a tick box (on by default) installs it too.
 4. **Install**: copies the files and shows a line per file. Red lines say what went wrong.
 
+## Uninstall
+
+"Uninstall..." on the first page switches the window to removal. The runner list then ticks the folders that
+have the mod. Options:
+
+- **Keep my settings, kept styles and fitted styles** (on by default): removes `plugins\ExtendedShops.asi`, the
+  payload files, `installed.txt` and the logs. `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay.
+  Off: `plugins\ExtendedShops\` and `mods\stream\ExtendedShops\` go completely.
+- **Also remove VISE** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
+
+Everything removed goes to the Recycle Bin.
+
 ## VISE
 
 VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
@@ -62,4 +74,5 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
 ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # install without a window
+ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-vise]
 ```
