@@ -909,15 +909,40 @@ std::vector<uint32_t> body_fit_last_previewed()
     std::vector<uint32_t> out;
     if (g_prev_times.empty())
         return out;
-    // the shop puts the whole look into a preview, the style looked at FIRST, then the worn ones (a burst)
-    size_t i = g_prev_times.size() - 1;
-    while (i > 0 && g_prev_times[i].second - g_prev_times[i - 1].second <= 150)
-        --i;
-    // 0.32.214: the whole burst, looked-at first (then the next and the previous tile, then the worn look); the
-    // caller takes the first ones that have models (a remove tile such as "Clean Shaven" has none)
-    for (; i < g_prev_times.size(); ++i)
-        if (std::find(out.begin(), out.end(), g_prev_times[i].first) == out.end())
-            out.push_back(g_prev_times[i].first);
+    // bursts (inserts less than 150 ms apart) of the last 60 s, newest last
+    std::vector<std::vector<uint32_t>> bursts;
+    const uint64_t now = GetTickCount64();
+    for (size_t i = 0; i < g_prev_times.size(); ++i) {
+        if (g_prev_times[i].second + 60000 < now)
+            continue;
+        if (bursts.empty() || i == 0 || g_prev_times[i].second - g_prev_times[i - 1].second > 150)
+            bursts.emplace_back();
+        bursts.back().push_back(g_prev_times[i].first);
+    }
+    if (bursts.empty())
+        return out;
+    // 0.32.216: the shop also previews the plain worn look (Nico 23:16: report found only worn kits). Kits in most
+    // bursts are the worn look; the newest burst that starts with something else starts with the tile looked at.
+    std::unordered_map<uint32_t, int> seen;
+    for (const auto& b : bursts) {
+        std::unordered_set<uint32_t> once(b.begin(), b.end());
+        for (uint32_t k : once)
+            ++seen[k];
+    }
+    const int n = int(bursts.size());
+    const auto worn = [&](uint32_t k) { return n >= 3 && seen[k] * 10 >= n * 6; };
+    for (size_t bi = bursts.size(); bi-- > 0;) {
+        const auto& b = bursts[bi];
+        if (b.empty() || worn(b[0]))
+            continue;
+        for (uint32_t k : b)
+            if (!worn(k) && std::find(out.begin(), out.end(), k) == out.end())
+                out.push_back(k);
+        break;
+    }
+    for (uint32_t k : bursts.back()) // then the newest burst as it is (a worn style looked at)
+        if (std::find(out.begin(), out.end(), k) == out.end())
+            out.push_back(k);
     return out;
 }
 void body_fit_material_test(bool on)
@@ -1029,8 +1054,8 @@ void body_fit_note_shop_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_prev_mx);
     g_prev_times.emplace_back(kit, GetTickCount64());
-    if (g_prev_times.size() > 64)
-        g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
+    if (g_prev_times.size() > 2000)
+        g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 1000);
 }
 void body_fit_on_preview(uint32_t kit)
 {

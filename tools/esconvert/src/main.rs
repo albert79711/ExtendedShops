@@ -1073,6 +1073,7 @@ fn run() -> Result<()> {
             }
         }
         let (mut n1, mut n2, mut skipped) = (0usize, 0usize, 0usize);
+        let unplaced = std::cell::RefCell::new(String::from("# type 88 parts near a head that were not placed: <hash> <points> <distance to male / female base head (lowest tenth)>\n"));
         let all = todo.len();
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
             if ti % 50 == 0 { progress(&prog, total, total, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
@@ -1088,10 +1089,14 @@ fn run() -> Result<()> {
                 let mut dm: Vec<f64> = Vec::new();
                 let mut df: Vec<f64> = Vec::new();
                 for q in probe.iter().step_by(step) { dm.push(fm.src_dist(q)); df.push(ff.src_dist(q)); }
-                let med = |v: &mut Vec<f64>| { v.sort_by(|x, y| x.partial_cmp(y).unwrap()); v[v.len() / 4] };
+                let med = |v: &mut Vec<f64>| { v.sort_by(|x, y| x.partial_cmp(y).unwrap()); v[v.len() / 10] };
                 let (qm, qf) = (med(&mut dm), med(&mut df));
-                // the lower quartile of the distances: roots and skin-near points decide
-                let body = if qm < 0.02 && qm < 0.6 * qf { 1u8 } else if qf < 0.02 && qf < 0.6 * qm { 2u8 } else { return Ok(None) };
+                // 0.32.216: the lowest tenth of the distances (roots, skin-near points) decides, up to 3.5 cm (a hair
+                // cap 2-3 cm above the scalp stayed unconverted and floated 9 cm above Lucia's head, Nico 23:02)
+                let body = if qm < 0.035 && qm < 0.6 * qf { 1u8 } else if qf < 0.035 && qf < 0.6 * qm { 2u8 } else {
+                    if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm, female head {:.1} cm\n", e.name, probe.len(), qm * 100.0, qf * 100.0)); }
+                    return Ok(None)
+                };
                 let (from, to) = if body == 1 { (&male, &female) } else { (&female, &male) };
                 let t = head_move(from, to);
                 let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(body))?;
@@ -1113,6 +1118,7 @@ fn run() -> Result<()> {
             jwrite(&format!("a:{:016X}", e.name), &lines, l0, &check.borrow(), c0, bytes - b0, 0);
         }
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
+        let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
     let mut txt = String::from("# converted models (esconvert fit 4): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
