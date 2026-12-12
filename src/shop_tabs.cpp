@@ -403,6 +403,43 @@ TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibli
     return TabResult::Added;
 }
 
+int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
+                    uint32_t kind)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return -1;
+    NodeList list{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, parent, 0, list, at))
+        return -1;
+    uint8_t* const node = node_at(list, at);
+    if (!node || !readable(node, kNodeBytes, true) || keys.empty() || keys.size() > 0xFFFF)
+        return -1;
+    if (reinterpret_cast<const uint16_t*>(node + 0x20)[0] != 0)
+        return 0; // an earlier load of the mod in this game session gave it its children
+    // Never freed: the game reads its tree for the whole session.
+    auto** nodes = static_cast<uint8_t**>(std::calloc(keys.size(), sizeof(void*)));
+    if (!nodes)
+        return -1;
+    size_t n = 0;
+    for (uint32_t key : keys) {
+        auto* child = static_cast<uint8_t*>(std::calloc(1, kNodeBytes + 8));
+        if (!child)
+            break;
+        std::memcpy(child, node, 0x18); // flags and switch of the parent; no children, no items
+        *reinterpret_cast<uint32_t*>(child) = key;
+        *reinterpret_cast<uint32_t*>(child + 4) = kind;
+        *reinterpret_cast<uint32_t*>(child + 8) = 0;
+        nodes[n++] = child;
+    }
+    *reinterpret_cast<uint8_t***>(node + 0x18) = nodes;
+    reinterpret_cast<uint16_t*>(node + 0x20)[1] = static_cast<uint16_t>(n); // capacity first, the count last
+    reinterpret_cast<uint16_t*>(node + 0x20)[0] = static_cast<uint16_t>(n);
+    return static_cast<int>(n);
+}
+
 TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end)
 {
     NodeList roots{};

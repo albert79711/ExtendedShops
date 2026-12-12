@@ -147,6 +147,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
 bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
+bool shop_closed_since_preview(); // 0.32.177: the shop's ped left after the last preview
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();
@@ -156,6 +157,8 @@ uint64_t ms_since_last_preview();
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
+// 0.32.196: a shop purchase / remove just went through: kept styles the game's re-dress left out go back on at once.
+void kept_styles_shop_changed_look();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
 // Research: an NPC make-up or NPC nails were bought within the last seconds.
@@ -184,6 +187,7 @@ uint32_t take_tattoo_camera_pad();
 bool tie_hair_on();
 void set_tie_hair(bool on);
 bool tie_hair_possible(); // the player's model has a tied hairstyle set
+bool take_hair_refresh_request(); // 0.32.189: the studio menu should move off the tile and back (hair switched)
 void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).

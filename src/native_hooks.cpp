@@ -627,6 +627,48 @@ bool is_hair_variant(uint32_t kit)
     return std::binary_search(std::begin(kHairVariantKits), std::end(kHairVariantKits), kit);
 }
 
+// 0.32.180 (Nico 17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
+// 2587FED1 below the tab, holding the group's hairstyles; the tattoo studios' Standard tabs and Lucia's Signature tab
+// have them): the menu shows one tile per group and steps through its hairstyles with up / down itself.
+std::atomic<bool> g_hair_groups{false};
+
+bool hair_group_node(uint32_t node)
+{
+    return g_hair_groups.load(std::memory_order_relaxed) && node >= kHairGroupNodeBase &&
+           node - kHairGroupNodeBase < hair_variant_group_count();
+}
+
+void add_hair_group_nodes()
+{
+    if (!hair_variants_native() || !g_npc_tab.load())
+        return;
+    const bool split = g_variant_tab.load();
+    std::vector<uint32_t> keys[2]; // NPC tab, Variants tab
+    for (size_t i = 0; i < hair_variant_group_count(); ++i) {
+        const std::vector<uint32_t>* g = hair_variant_group(i);
+        if (!g || g->empty())
+            continue;
+        keys[split && is_hair_variant((*g)[0]) ? 1 : 0].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
+    }
+    bool any = false;
+    for (uint32_t type : {kBarberJason, kBarberLucia})
+        for (int t = 0; t < (split ? 2 : 1); ++t) {
+            if (keys[t].empty())
+                continue;
+            const uint32_t tab = t ? kNpcHairVariantTabNode : kNpcTabNode;
+            const int n = add_child_nodes(g_game_base, type, tab, keys[t], kHairGroupNodeKind);
+            any = any || n >= 0;
+            if (g_log) {
+                char line[160];
+                std::snprintf(line, sizeof line, "hair variants: tab %08X of barber %08X: %s %zu variant groups of the "
+                              "game's kind", tab, type, n > 0 ? "gave it" : n == 0 ? "already has its" : "could not give it",
+                              keys[t].size());
+                g_log(line);
+            }
+        }
+    g_hair_groups.store(any);
+}
+
 void add_npc_tab()
 {
     static bool tried = false;
@@ -653,8 +695,12 @@ void add_npc_tab()
         return; // the shop catalog is not loaded yet
     tried = true;
     g_npc_tab.store(added);
-    if (!added || !s.hair_variants_tab)
+    if (!added)
         return;
+    if (!s.hair_variants_tab) {
+        add_hair_group_nodes();
+        return;
+    }
     bool variants = true;
     for (uint32_t type : {kBarberJason, kBarberLucia}) {
         const TabResult r = add_tab_after(g_game_base, type, kNpcTabNode, kNpcHairVariantTabNode);
@@ -667,6 +713,7 @@ void add_npc_tab()
         }
     }
     g_variant_tab.store(variants);
+    add_hair_group_nodes();
 }
 
 // The nail salon's tab of the mod's own for the NPC nails, behind the salon's three.
@@ -821,7 +868,7 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         removed += remove_node(g_game_base, type, kResetLegacyTab) ? 1 : 0;
         for (const ResetAction& a : kResetActions)
-            if (!wanted || a.shop != shop || !reset_entry_ready(a))
+            if (a.node && (!wanted || a.shop != shop || !reset_entry_ready(a)))
                 removed += remove_node(g_game_base, type, a.node) ? 1 : 0;
     }
     if (removed && g_log)
@@ -839,7 +886,7 @@ void add_reset_entry()
         uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
                           kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
-            if (a.shop != shop || !reset_entry_ready(a))
+            if (!a.node || a.shop != shop || !reset_entry_ready(a))
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
@@ -865,7 +912,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     const ResetShop shop = reset_shop_of(type);
     const ResetAction* action = nullptr;
     for (const ResetAction& a : kResetActions)
-        if (a.node == node && a.shop == shop)
+        if (a.node && a.node == node && a.shop == shop)
             action = &a;
     if (!action)
         return false;
@@ -1191,6 +1238,25 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                                                       t->pages, other_models.empty() ? nullptr : &other_models) : 0;
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
+        // 0.32.196: the beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
+        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
+            g_rules->settings().remove_entry) {
+            static bool templated = false;
+            if (!templated) {
+                templated = true;
+                if (const size_t index = virtual_style_index(kBeardOffTile); index != SIZE_MAX)
+                    force_style_template(index, merged[0].item);
+                if (g_log) {
+                    char line[120];
+                    std::snprintf(line, sizeof line, "tile %08X to take beards off in the NPC beard tab: stands on item %08X",
+                                  kBeardOffTile, merged[0].item);
+                    g_log(line);
+                }
+            }
+            SetEntry e = merged[0];
+            e.item = kBeardOffTile;
+            merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+        }
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
         made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
@@ -1285,6 +1351,48 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     return true;
 }
 
+// A variant group node of the NPC hairstyles (0.32.180): its items are the group's hairstyles, each with the item
+// data of the barber's first Special hairstyle (as the NPC tab's tiles).
+void answer_hair_group(NativeCallContext* c, uint32_t type, uint32_t node)
+{
+    const uint64_t asked = c->args[1];
+    c->args[1] = kHairstyleSpecialNode;
+    g_orig_set_entries(c);
+    c->args[1] = asked;
+    auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
+    const std::vector<uint32_t>* kits = hair_variant_group(node - kHairGroupNodeBase);
+    if (!span->entries || !span->count || span->stride != sizeof(SetEntry) || !kits || !g_rules->settings().enabled ||
+        !g_rules->settings().npc_styles) {
+        span->count = 0;
+        return;
+    }
+    set_hair_template(span->entries[0].item);
+    const uint64_t key = ((static_cast<uint64_t>(type) << 32) | node) ^ 0x0400000000000000ull;
+    std::lock_guard<SafeMutex> g(g_merged_mutex);
+    auto it = g_merged.find(key);
+    if (it == g_merged.end()) {
+        std::vector<SetEntry> list;
+        for (uint32_t kit : *kits) {
+            if (!npc_tiles_always())
+                npc_outfit_wanted(kit);
+            SetEntry e = span->entries[0];
+            e.item = kit;
+            list.push_back(e);
+        }
+        it = g_merged.emplace(key, std::move(list)).first;
+        static int lines = 0;
+        if (g_log && lines++ < 12) {
+            char line[140];
+            std::snprintf(line, sizeof line, "hair variants: group node %08X of %08X asked: %zu hairstyles (first %08X)",
+                          node, type, it->second.size(), it->second.empty() ? 0u : it->second[0].item);
+            g_log(line);
+        }
+    }
+    span->entries = it->second.data();
+    span->count = static_cast<uint32_t>(it->second.size());
+    span->stride = sizeof(SetEntry);
+}
+
 void answer_set_entries(NativeCallContext* c)
 {
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
@@ -1307,6 +1415,10 @@ void answer_set_entries(NativeCallContext* c)
     }
     if (answer_npc_kind_tab(c, type, node))
         return;
+    if ((type == kBarberJason || type == kBarberLucia) && hair_group_node(node)) {
+        answer_hair_group(c, type, node);
+        return;
+    }
     // The mod's own hairstyle tabs: NPCs (hairstyles only the mod brings) and Variants (the game's models).
     const bool variant_tab = node == kNpcHairVariantTabNode && (type == kBarberJason || type == kBarberLucia);
     const bool npc_tab = (node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
@@ -1472,6 +1584,9 @@ void answer_set_entries(NativeCallContext* c)
             // 0.32.149: hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
             // them (hair_variants.cpp).
             auto wanted = [&](uint32_t kit) {
+                // 0.32.180: with the game's own variant groups the grouped hairstyles are in the group nodes only.
+                if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
+                    return false;
                 return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
             };
             // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
@@ -1561,7 +1676,7 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
     for (const ResetAction& a : kResetActions)
-        if (a.node == node)
+        if (a.node && a.node == node)
             return;
     struct Made {
         const SetEntry* from = nullptr;

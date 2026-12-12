@@ -1917,14 +1917,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                       {L"remove_tattoos", L"Remove Mod Tattoos"},
                       {L"remove_piercings", L"Remove Mod Piercings"},
                       {L"remove_grillz", L"Remove Mod Grillz"},
-                      {L"remove_nails", L"Remove Mod Nails"}};
+                      {L"remove_nails", L"Remove Mod Nails"},
+                      {L"remove_beard_tile", L"Clean Shaven"}};
         static_assert(std::size(titles) == std::size(extshops::kResetActions));
         size_t i = 0;
         for (const extshops::ResetAction& a : extshops::kResetActions) {
             const auto title = extshops::load_text(g_ini, titles[i].key, titles[i].text);
-            extshops::item_texts_add(a.node, title);
+            if (a.node)
+                extshops::item_texts_add(a.node, title);
             extshops::item_texts_add(extshops::name_label_of(a.item),
-                                     a.shop == extshops::ResetShop::Barber ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
+                                     a.shop == extshops::ResetShop::Barber && a.node ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
             if (a.all_item)
                 extshops::item_texts_add(extshops::name_label_of(a.all_item),
                                          a.item == 0xE57D5A32u ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")
@@ -1942,7 +1944,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
-    extshops::hair_variants_configure(s.hair_variant_tiles, &log_line);
+    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_line);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
                                    extshops::load_text(g_ini, L"hair_variant", L"Variant"));
@@ -1984,7 +1986,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                              extshops::wide_trace_focus_requested(g_dir));
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_line);
-    g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 1, g_ini.c_str()) != 0;
+    g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) != 0; // 0.32.189+: off by default (research done)
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
     extshops::kept_styles_on_random_state(&on_random_state);

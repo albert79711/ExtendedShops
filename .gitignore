@@ -4,3 +4,4 @@ __pycache__/
 tools/bin/
 gamedata_dumps/
 *.log
+dist/

@@ -3,7 +3,10 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdio>
 #include <cstdlib>
+#include <mutex>
+#include <string>
 
 namespace extshops {
 namespace {
@@ -101,16 +104,80 @@ void check_pad_kind()
     g_playstation = sony;
 }
 
+
+// 0.32.195: the last presses (pad buttons and keys), to tell which press made the game run a purchase.
+struct Press {
+    unsigned long long at;
+    char name[12];
+    bool mod; // while the mod's own synthetic keys may be in flight
+};
+std::mutex g_trail_mutex;
+Press g_trail[24];
+unsigned g_trail_n = 0;
+
+void note_press(const char* name)
+{
+    std::lock_guard<std::mutex> g(g_trail_mutex);
+    Press& p = g_trail[g_trail_n++ % 24];
+    p.at = GetTickCount64();
+    std::snprintf(p.name, sizeof p.name, "%s", name);
+    p.mod = GetTickCount64() < g_ignore_keys_until.load();
+}
+
+void trail_tick()
+{
+    static std::atomic<DWORD> owner{0};
+    DWORD expected = 0;
+    const DWORD me = GetCurrentThreadId();
+    if (!owner.compare_exchange_strong(expected, me) && expected != me)
+        return; // one thread reads the presses (input_device_tick is called from two)
+    static WORD pad_was = 0;
+    static bool key_was[256] = {};
+    const GetState get = pad_reader();
+    PadState st{};
+    WORD now = 0;
+    if (get && get(0, &st) == 0)
+        now = st.buttons;
+    static const struct { WORD bit; const char* name; } kPad[] = {
+        {0x0001, "pad up"}, {0x0002, "pad down"}, {0x0004, "pad left"}, {0x0008, "pad right"}, {0x0010, "pad start"},
+        {0x0020, "pad view"}, {0x0040, "pad LS"}, {0x0080, "pad RS"}, {0x0100, "pad LB"}, {0x0200, "pad RB"},
+        {0x1000, "pad A"}, {0x2000, "pad B"}, {0x4000, "pad X"}, {0x8000, "pad Y"}};
+    for (const auto& b : kPad)
+        if ((now & b.bit) && !(pad_was & b.bit))
+            note_press(b.name);
+    pad_was = now;
+    if (!game_is_foreground())
+        return;
+    static const struct { int vk; const char* name; } kKeys[] = {
+        {VK_RETURN, "Enter"}, {VK_SPACE, "Space"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"}, {VK_LEFT, "Left"},
+        {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"}, {'R', "R"},
+        {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}, {VK_LBUTTON, "mouse L"}, {VK_RBUTTON, "mouse R"}};
+    for (const auto& k : kKeys) {
+        const bool down = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
+        if (down && !key_was[k.vk])
+            note_press(k.name);
+        key_was[k.vk] = down;
+    }
+}
+
 } // namespace
+
+bool game_is_foreground()
+{
+    DWORD pid = 0;
+    HWND w = GetForegroundWindow();
+    return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
+}
 
 void input_device_tick()
 {
+    trail_tick();
     static unsigned n = 0;
     if (pad_active()) {
         g_device = 1;
         check_pad_kind();
     }
-    else if ((++n & 1) == 0 && GetForegroundWindow() && GetTickCount64() >= g_ignore_keys_until.load() &&
+    else if ((++n & 1) == 0 && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
              keyboard_or_mouse_active())
         g_device = 0;
 }
@@ -123,6 +190,24 @@ InputDevice last_input_device()
 void input_device_ignore_keys(unsigned ms)
 {
     g_ignore_keys_until = GetTickCount64() + ms;
+}
+
+std::string input_device_recent(unsigned ms)
+{
+    std::lock_guard<std::mutex> g(g_trail_mutex);
+    const unsigned long long now = GetTickCount64();
+    std::string out;
+    const unsigned n = g_trail_n < 24 ? g_trail_n : 24;
+    for (unsigned i = g_trail_n - n; i < g_trail_n; ++i) {
+        const Press& p = g_trail[i % 24];
+        if (now - p.at > ms)
+            continue;
+        char part[48];
+        std::snprintf(part, sizeof part, "%s%s %.1f s ago%s", out.empty() ? "" : ", ", p.name, (now - p.at) / 1000.0,
+                      p.mod ? " (mod key time)" : "");
+        out += part;
+    }
+    return out.empty() ? std::string("none") : out;
 }
 
 PadKind last_pad_kind()

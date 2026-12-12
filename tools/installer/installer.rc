@@ -1,0 +1,36 @@
+// Resources of the ExtendedShops installer. build.sh writes build/installer/payload.bin and app.ico first.
+#include <winver.h>
+#include "resource.h"
+
+IDI_APP ICON "build/installer/app.ico"
+1 24 "installer.manifest"
+
+IDR_PAYLOAD RCDATA "build/installer/payload.bin"
+IDR_RUNNERS RCDATA "runners.txt"
+IDR_BANNER RCDATA "../../docs/images/banner.jpg"
+IDR_LOGO RCDATA "../../assets/logo/logo_128.png"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION ES_VER_COMMA
+PRODUCTVERSION ES_VER_COMMA
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904B0"
+    BEGIN
+      VALUE "CompanyName", "iMex6K"
+      VALUE "FileDescription", "ExtendedShops Setup"
+      VALUE "FileVersion", ES_VER_STR
+      VALUE "ProductName", "ExtendedShops"
+      VALUE "ProductVersion", ES_VER_STR
+      VALUE "LegalCopyright", "GPL-3.0"
+      VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

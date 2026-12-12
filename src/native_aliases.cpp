@@ -1,6 +1,7 @@
 #include "safe_lock.hpp"
 #include <unordered_set>
 #include "native_aliases.hpp"
+#include "input_device.hpp"
 #include "hair_variants.hpp"
 #include "wide_trace.hpp"
 #include "npc_outfits.hpp"
@@ -633,8 +634,18 @@ void detour(NativeCallContext* c)
         on_preview_kit(low(c->args[1]));
         // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
         // game's own calls only; the mod's own dressing puts in exactly what it names).
-        const auto at = reinterpret_cast<uintptr_t>(caller);
-        if (at >= g_game_from && at < g_game_to) {
+        // 0.32.167: LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
+        // are left out (the 0.32.159 test "caller in the game's image" never matched: no variant ever showed).
+        static HMODULE self = [] {
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&other_caller), &m);
+            return m;
+        }();
+        HMODULE from = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(caller), &from);
+        if (from != self) {
             const uint32_t asked = low(c->args[1]);
             const uint32_t put = hair_variant_on_insert(asked);
             if (put != asked)
@@ -666,6 +677,45 @@ void detour(NativeCallContext* c)
         // its outfit is not loaded. The menu makes a tab's list once per session and leaves out every item whose
         // kit does not exist then; loading all ~500 outfits ahead for that cost ~3.4 GB and ended in a failed
         // allocation of the game. The tile's outfit is asked for when the menu binds the tile (item_marks.cpp).
+        // 0.32.186 (Nico 19:16, "Currently sold out" on NPC Hairstyle 268 = 43B1E058): a style no model file of the
+        // mod brings (only NPCs nearby do) was listed while an NPC wore it; once that NPC left, the menu's purchase
+        // check asked again, the kit did not exist any more and the tile read "Sold Out". A style seen in the kit
+        // store this session stays "there".
+        static SafeMutex seen_mutex;
+        static std::unordered_set<uint32_t> seen;
+        if (c->arg_count >= 2 && c->args && c->result && (c->result[0] & 0xFF)) {
+            const uint32_t kit = low(c->args[1]);
+            if (is_virtual_item(kit)) {
+                std::lock_guard<SafeMutex> g(seen_mutex);
+                seen.insert(kit);
+            }
+        }
+        if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF)) {
+            const uint32_t kit = low(c->args[1]);
+            bool was_seen = false;
+            if (is_virtual_item(kit) && !is_reset_item(kit)) {
+                std::lock_guard<SafeMutex> g(seen_mutex);
+                was_seen = seen.count(kit) != 0;
+            }
+            // 0.32.196 (Nico 20:27: Lucia 437 NPC hairstyles, Jason fewer): most NPC hairstyles have no model file
+            // the mod can load (282 of 283 single ones), so a tab listed only those an NPC nearby had brought when
+            // the menu made the list, a different number each time. With npc_tiles_always every NPC style is "there"
+            // (Nico: never leave styles out); its preview shows once an NPC brings the kit.
+            if (!was_seen && npc_tiles_always() && is_virtual_item(kit) && !is_reset_item(kit))
+                was_seen = true;
+            if (was_seen) {
+                c->result[0] = 1;
+                static std::atomic<int> answered{0};
+                const int n = answered.fetch_add(1);
+                if (g_dev_log && (n < 5 || n == 100 || n == 1000)) {
+                    char line[180];
+                    std::snprintf(line, sizeof line, "dev: NPC style %08X is not in the kit store (no model file brings it), "
+                                  "still answered as there so it does not read Sold Out (%d so far)", kit, n + 1);
+                    g_dev_log(line);
+                }
+                return;
+            }
+        }
         if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF) && npc_tiles_always()) {
             const uint32_t kit = low(c->args[1]);
             if (is_virtual_item(kit) && !is_reset_item(kit) && npc_kit_has_model(kit)) {
@@ -770,6 +820,18 @@ void detour(NativeCallContext* c)
         const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
         if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
             note_item_record_type(record[0]);
+        // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
+        if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
+            static std::atomic<uint64_t> last{0};
+            const uint64_t now = GetTickCount64();
+            if (now - last.exchange(now) > 3000) {
+                kept_styles_shop_changed_look();
+                char line[120];
+                std::snprintf(line, sizeof line, "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
+                              static_cast<uint32_t>(record[2] >> 32), record[1] == 0x05A6C39Dull ? "out" : "in");
+                g_dev_log(line + input_device_recent(3000));
+            }
+        }
     }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));

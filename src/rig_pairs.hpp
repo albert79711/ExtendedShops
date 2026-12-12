@@ -22,6 +22,22 @@ inline constexpr RigPair kRigPairs[] = {
     {0xDFA54725485BC544ull, 0xF03D3D45E4FC42A7ull, 2}, // hairlob_fr1_047_straight_l07_non_sf_m_full -> hairlob_mr1_047_straight_l07_non_sf_m_full
     {0xEC6636CFCE8E4CAFull, 0xB843DE45B664C97Aull, 1}, // hairlob_mr1_048_straight_l06_non_sb_m_full -> hairlob_fr1_048_straight_l06_non_sb_m_full
     {0xEF2E5AFA34EB005Bull, 0x21726E0034BB9E9Dull, 2}, // hairpixie_fr1_000_straight_l04_non_sr_n_full -> hairpixie_mr1_000_straight_l04_non_sr_n_full
+    // 0.32.184 by hand: the game's make-ups put Lucia's base lashes (strand parts without known names, so not
+    // converted) on Jason: there Jason's own lashes stand in, and the other way round; same for the base brows
+    {0x8EDB7A29D80DED8Dull, 0xBF639A8546D0B208ull, 2}, // player_story000_00_lashesnatural_fr1_000_full -> player_story000_01_lashesnatural_mr1_000_full
+    {0xBF639A8546D0B208ull, 0x8EDB7A29D80DED8Dull, 1}, // player_story000_01_lashesnatural_mr1_000_full -> player_story000_00_lashesnatural_fr1_000_full
+    {0x45F1A7AE9D081E38ull, 0x349A49614E216AB8ull, 2}, // player_story000_00_browsangle_fr1_000_medium_n_full -> player_story000_01_browsflat_mr1_000_medium_m_full
+    {0x349A49614E216AB8ull, 0x45F1A7AE9D081E38ull, 1}, // player_story000_01_browsflat_mr1_000_medium_m_full -> player_story000_00_browsangle_fr1_000_medium_n_full
+    // 0.32.191 by hand: female lashes whose strand parts have no known names (not converted): Jason's own lashes
+    {0x4538D3EE8D35DB5Dull, 0xBF639A8546D0B208ull, 2}, // lashesnatural_fr1_000_full
+    {0x8C8795C5C6540B56ull, 0xBF639A8546D0B208ull, 2}, // lashesnatural_fr1_001_full
+    {0x05A873DCFDED0933ull, 0xBF639A8546D0B208ull, 2}, // lashesnatural_fr1_002_full
+    {0xF4D6D049C5142F02ull, 0xBF639A8546D0B208ull, 2}, // lashesopen_fr1_001_full
+    {0x0ABB081921A33E3Dull, 0xBF639A8546D0B208ull, 2}, // lashesopen_fr1_002_full
+    // 0.32.194 by hand: the hidden head poly of Lucia's base brow/lash kits (and some hair kits) sat 9 cm low on
+    // Jason and its edges showed as lines over cheek, mouth and temple: the male one stands in, and the other way
+    {0x1A49A1C5BB7DA0A2ull, 0xF1F972A2338A2A96ull, 2}, // scextrahiddenpoly_fr1_001_regular_ws00_full -> scextrahiddenpoly_mr1_000_regular_ws00_full
+    {0xF1F972A2338A2A96ull, 0x1A49A1C5BB7DA0A2ull, 1}, // scextrahiddenpoly_mr1_000_regular_ws00_full -> scextrahiddenpoly_fr1_001_regular_ws00_full
     {0xF03D3D45E4FC42A7ull, 0xDFA54725485BC544ull, 1}, // hairlob_mr1_047_straight_l07_non_sf_m_full -> hairlob_fr1_047_straight_l07_non_sf_m_full
 };
 } // namespace extshops

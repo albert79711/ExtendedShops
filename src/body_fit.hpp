@@ -33,6 +33,8 @@ void body_fit_material_test(bool on);
 // changed just now (they must be taken off and put on again to show it).
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
 void body_fit_on_preview(uint32_t kit);
+std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body
+bool body_fit_any_stuck();
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops

@@ -251,7 +251,24 @@ struct Repl {
     uint32_t type = 4; // streaming module: 4 zdd, 88 hair strands
     uint32_t raw = 0xFFFF, own = 0;
     bool ours = false, failed = false;
+    bool never = false, checked = false; // 0.32.173: a player's own face piece, never swapped (see never_swap)
 };
+// 0.32.173: the base face pieces of Jason and Lucia (lashes, brows, stubble: player_story000_01 = Jason,
+// _00 = Lucia) are on the other character all the time. A copy fitted to the other body ended up on them at a
+// character switch (the slot is loaded before the switch is seen) - Jason had his lashes 9 cm too low.
+bool never_swap(const char* path)
+{
+    // 0.32.191: lashes whose strands could not be converted stand in with Jason's own lashes (rig_pairs.hpp)
+    for (const char* k : {"lashesnatural_fr1_000_", "lashesnatural_fr1_001_", "lashesnatural_fr1_002_", "lashesopen_fr1_001_", "lashesopen_fr1_002_"})
+        if (strstr(path, k))
+            return true;
+    if (!strstr(path, "player_story000_"))
+        return false;
+    for (const char* k : {"lashes", "brows", "beard", "stache", "goatee"})
+        if (strstr(path, k))
+            return true;
+    return false;
+}
 std::vector<Repl> g_repl;
 std::string g_dir_utf8;
 bool replaced_now(uint64_t model, int rig)
@@ -274,35 +291,75 @@ void set_handle(uint32_t str, uint32_t h)
     reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
 }
 // The game's own file handle of a replaced slot, kept beside converted.txt for a hot reload that finds the slot
-// still streaming the converted file.
+// still streaming the converted file. 0.32.184: read once into a map (it was read again per slot: 2 MB x 4,900
+// slots froze the game for seconds after a hot reload) and appended in one write per tick.
+std::unordered_map<uint64_t, uint32_t> g_slots;
+bool g_slots_read = false;
+std::string g_slots_add;
 uint32_t saved_own(uint64_t hash)
 {
-    uint32_t own = 0;
-    if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "r")) {
-        unsigned long long h = 0;
-        unsigned o = 0;
-        while (fscanf(f, "%llx %x", &h, &o) == 2)
-            if (h == hash)
-                own = o;
-        fclose(f);
+    if (!g_slots_read) {
+        g_slots_read = true;
+        if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "r")) {
+            unsigned long long h = 0;
+            unsigned o = 0;
+            while (fscanf(f, "%llx %x", &h, &o) == 2)
+                g_slots[h] = o;
+            fclose(f);
+        }
     }
-    return own;
+    const auto it = g_slots.find(hash);
+    return it == g_slots.end() ? 0 : it->second;
 }
 void save_own(uint64_t hash, uint32_t own)
 {
     if (own < 0x10000) // a loose file (collection 0) is not the game's own: keep what is saved
         return;
+    saved_own(0); // map read first
+    g_slots[hash] = own;
+    char line[40];
+    snprintf(line, sizeof line, "%016llX %08X\n", (unsigned long long)hash, own);
+    g_slots_add += line;
+}
+void flush_slots()
+{
+    if (g_slots_add.empty())
+        return;
     if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "a")) {
-        fprintf(f, "%016llX %08X\n", (unsigned long long)hash, own);
+        fwrite(g_slots_add.data(), 1, g_slots_add.size(), f);
         fclose(f);
     }
+    g_slots_add.clear();
 }
+size_t g_repl_cursor = 0; // 0.32.184: where the last tick's time ran out (0 = a pass is done)
+bool g_repl_pass_on = false;
 // Returns true when a replacement went on (kits fitted with a stand-in model must be dressed again).
-bool repl_tick(int rig)
+bool repl_tick(int rig, double budget_ms = 15.0)
 {
     bool on_now = false;
-    for (Repl& r : g_repl) {
-        const bool want = rig == r.rig && !r.failed;
+    LARGE_INTEGER t0, fq, t1;
+    QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&fq);
+    size_t idx = g_repl_cursor;
+    for (; idx < g_repl.size(); ++idx) {
+        if (budget_ms > 0 && (idx & 15) == 15) {
+            QueryPerformanceCounter(&t1);
+            if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > budget_ms)
+                break;
+        }
+        Repl& r = g_repl[idx];
+        if (r.never && !r.checked) {
+            // left on the converted file by an older build: give the slot its own file back once it is free
+            const uint32_t s0 = str_of(r.hash, r.type);
+            uint32_t h0 = 0;
+            if (s0 != 0xFFFFFFFF && slot_handle(s0, h0)) {
+                r.checked = true;
+                const uint32_t raw = raw_entry((g_dir_utf8 + r.path).c_str());
+                if (raw != 0xFFFF && h0 == raw && (r.own = saved_own(r.hash)) != 0)
+                    r.ours = true;
+            }
+        }
+        const bool want = rig == r.rig && !r.failed && !r.never;
         if (want == r.ours)
             continue;
         const uint32_t str = str_of(r.hash, r.type);
@@ -347,7 +404,16 @@ bool repl_tick(int rig)
         if (g_log)
             g_log(line);
     }
-    return on_now;
+    flush_slots();
+    g_repl_pass_on = g_repl_pass_on || on_now;
+    if (idx < g_repl.size()) {
+        g_repl_cursor = idx; // the rest in the next tick
+        return false;
+    }
+    g_repl_cursor = 0;
+    const bool any = g_repl_pass_on;
+    g_repl_pass_on = false;
+    return any;
 }
 const RigPair* pair_for(uint64_t model, int rig)
 {
@@ -409,8 +475,17 @@ int fit_kit(uint32_t kit, int rig)
             // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
             const bool recolour = !p && g_material && v[0] == own_grill && !set_works(v[0], v[1]);
-            if (!p && !recolour)
+            if (!p && !recolour) {
+                // 0.32.194: what the previewed/worn kits carry (to find the parts that still float), once per model
+                static std::unordered_set<uint64_t> seen;
+                if (g_log && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
+                    char line[160];
+                    std::snprintf(line, sizeof line, "body fit: kit %08X part %u model %016llX left as it is%s", kit, i,
+                                  static_cast<unsigned long long>(v[0]), replaced_now(v[0], rig) ? " (streams a converted file)" : "");
+                    g_log(line);
+                }
                 continue;
+            }
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
             if (g_material && is_grill(n[0]) && !is_converted(n[0]) && !set_works(n[0], n[1]))
                 std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
@@ -609,6 +684,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.rig = uint8_t(rig);
             r.path = path;
             r.type = type;
+            r.never = never_swap(path);
             g_repl.push_back(r);
             continue;
         }
@@ -617,6 +693,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.hash = a;
             r.rig = uint8_t(rig);
             r.path = path;
+            r.never = never_swap(path);
             g_repl.push_back(r);
             continue;
         }
@@ -645,8 +722,74 @@ void body_fit_shutdown()
 {
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
-    repl_tick(0); // slots that are not in use get their own files back
+    g_repl_cursor = 0;
+    repl_tick(0, 0); // slots that are not in use get their own files back (all at once, no time limit)
 }
+// 0.32.184: after a character switch, slots the new character's own styles hold (both wore the same hair) keep
+// the file converted for the other body: Lucia showed Jason's raised hair tie / a box above her head (Nico 19:18).
+// These worn kits must come off until the slots are free; repl_tick then gives the slots their own files back.
+std::string stem_of(const std::string& path)
+{
+    std::string n = path.substr(path.find_last_of('\\') + 1);
+    n = n.substr(0, n.find('.'));
+    if (const size_t pl = n.find('+'); pl != std::string::npos)
+        n.resize(pl);
+    return n;
+}
+std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
+{
+    std::vector<uint32_t> out;
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base || g_repl.empty() || !g_rig)
+        return out;
+    std::vector<std::string> stuck;
+    for (const Repl& r : g_repl)
+        if (r.ours && r.rig != g_rig)
+            stuck.push_back(stem_of(r.path));
+    if (stuck.empty())
+        return out;
+    std::vector<uint32_t> kits, parts;
+    if (!ped_worn_kits(ped, kits, parts))
+        return out;
+    for (uint32_t kit : kits) {
+        const uintptr_t rec = kit_record(kit);
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        if (!rec || !rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp)
+            continue;
+        bool hit = false;
+        for (uint32_t i = 0; i < cnt && i < 16 && !hit; ++i) {
+            uint64_t m = 0;
+            if (!rd(pp + size_t(i) * 184 + 8, m))
+                continue;
+            for (const Repl& r : g_repl) {
+                if (r.hash != m || r.type != 4)
+                    continue;
+                std::string base = stem_of(r.path);
+                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+                    base.resize(base.size() - 5);
+                for (const std::string& st : stuck)
+                    if (st.compare(0, base.size(), base) == 0) {
+                        hit = true;
+                        break;
+                    }
+                break;
+            }
+        }
+        if (hit)
+            out.push_back(kit);
+    }
+    return out;
+}
+bool body_fit_any_stuck()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    for (const Repl& r : g_repl)
+        if (r.ours && r.rig != g_rig)
+            return true;
+    return false;
+}
+
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
@@ -697,7 +840,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         }
     }
     static double since_repl = 2.0;
-    if (!rig && g_base && !g_repl.empty() && (since_repl += dt) >= 2.0) {
+    if (!rig && g_base && !g_repl.empty() && ((since_repl += dt) >= 2.0 || g_repl_cursor)) {
         since_repl = 0.0;
         repl_tick(g_on ? last_rig : 0);
     }
@@ -714,6 +857,10 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             if (g_done.insert(kit).second)
                 fit_kit(kit, rig);
         g_preview_queue.clear();
+    }
+    if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
+        // a pass that ran over several ticks (0.32.184) ended with replacements: the 2 s tick dresses again
+        since = 2.0;
     }
     if (since < 2.0)
         return reload;
