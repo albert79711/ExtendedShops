@@ -3594,6 +3594,7 @@ inline constexpr AppearanceItem kVirtualStyleKits[] = {
     {0xE57D5A37u, StyleGroup::Nails, 18},
     {0xE57D5A3Cu, StyleGroup::Tattoos, 20},
     {0xE57D5A3Du, StyleGroup::Piercings, 0},
+    {0xE57D5A3Eu, StyleGroup::FacialHair, 4},
     {0xE5899B0Au, StyleGroup::Makeup, 14},
     {0xE58F5BDCu, StyleGroup::Tattoos, 24},
     {0xE5AB8ABDu, StyleGroup::Makeup, 13},
