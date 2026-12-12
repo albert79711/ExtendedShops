@@ -2,6 +2,8 @@
 // panels show only the keys of the device in use, switching live). Shared by the tattoo camera and random look panels.
 #pragma once
 
+#include <string>
+
 namespace extshops {
 
 enum class InputDevice { Keyboard = 0, Controller = 1 };
@@ -12,6 +14,8 @@ void input_device_tick();
 // process is the foreground window. Every key read (GetAsyncKeyState) and every synthetic key (SendInput) of the
 // mod must check this first.
 bool game_is_foreground();
+// 0.32.195: the presses of the last ms milliseconds (pad buttons, shop keys), oldest first, for the log.
+std::string input_device_recent(unsigned ms);
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 // 0.32.138: the tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.

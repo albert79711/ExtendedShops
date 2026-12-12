@@ -1,6 +1,7 @@
 #include "safe_lock.hpp"
 #include <unordered_set>
 #include "native_aliases.hpp"
+#include "input_device.hpp"
 #include "hair_variants.hpp"
 #include "wide_trace.hpp"
 #include "npc_outfits.hpp"
@@ -813,6 +814,18 @@ void detour(NativeCallContext* c)
         const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
         if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
             note_item_record_type(record[0]);
+        // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
+        if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
+            static std::atomic<uint64_t> last{0};
+            const uint64_t now = GetTickCount64();
+            if (now - last.exchange(now) > 3000) {
+                kept_styles_shop_changed_look();
+                char line[120];
+                std::snprintf(line, sizeof line, "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
+                              static_cast<uint32_t>(record[2] >> 32), record[1] == 0x05A6C39Dull ? "out" : "in");
+                g_dev_log(line + input_device_recent(3000));
+            }
+        }
     }
     if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
         on_inventory_seen(low(c->args[0]));
