@@ -378,7 +378,7 @@ void render(const State& s)
     const int banner_h = W * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int list_h = kVisible * (row_h + row_gap);
-    const int help_h = u * 11;
+    const int help_h = u * 15; // 0.32.168: title + 3 lines + key line without overlap
     const int tabs_h = u * 4;
     const int head_h = u * 7;
     const int foot_h = u * 5;
@@ -517,7 +517,7 @@ void render(const State& s)
                         const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(ch) * 0.62 / ph);
                         const double ox = (pw - cw / scale) / 2.0;
                         for (int yy = 0; yy < ch; ++yy) {
-                            const double tt = std::clamp((yy - ch * 0.34) / (ch * 0.26), 0.0, 1.0);
+                            const double tt = std::clamp((yy - ch * 0.30) / (ch * 0.26), 0.0, 1.0);
                             const double shade = (1.0 - 0.9 * tt) * (on ? 1.0 : 0.5);
                             const int sy = std::min(ph - 1, static_cast<int>(yy / scale));
                             for (int xx = 0; xx < cw; ++xx) {
@@ -579,9 +579,23 @@ void render(const State& s)
                         }
                         // name, badge and the points, on the picture's dark part
                         {
-                            int ty = y0 + ch * 47 / 100;
                             HFONT nf2 = p.font(22, FW_BOLD), bf = p.font(11, FW_BOLD), pf = p.font(13, FW_NORMAL);
+                            HFONT wf = p.font(13, FW_SEMIBOLD);
                             const std::wstring name = wide(card.title);
+                            // 0.32.168 (Nico: "man kann hier nicht alles lesen"): measure the whole text first and
+                            // move it up so the last line (Lite's warning) always ends inside the card
+                            int total = p.measure(nf2, name).cy + u;
+                            if (!card.badge.empty())
+                                total += p.measure(bf, wide(card.badge)).cy;
+                            for (const std::string& b : card.bullets) {
+                                RECT mr{x0 + u * 3, 0, x0 + cw - u, 10000};
+                                total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
+                            }
+                            if (!card.warning.empty()) {
+                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u, 10000};
+                                total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
+                            }
+                            int ty = std::max(y0 + u * 5, std::min(y0 + ch * 47 / 100, y0 + ch - u * 3 / 2 - total));
                             p.text(nf2, kWhite, x0 + u * 3 / 2, ty, name);
                             ty += p.measure(nf2, name).cy;
                             if (!card.badge.empty()) {
@@ -593,7 +607,7 @@ void render(const State& s)
                             ty += u;
                             for (const std::string& b : card.bullets) {
                                 if (ty > y0 + ch - u * 2)
-                                    break;
+                                    break; // only when even the moved-up text does not fit
                                 p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 6 / 10, on ? kAccent : kDim);
                                 RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
                                 ty += p.wrapped(pf, on ? kText : kDim, br, wide(b)) + u / 2;
@@ -602,8 +616,7 @@ void render(const State& s)
                                 // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
                                 constexpr COLORREF kAmber = RGB(255, 184, 77);
                                 ty += u / 2;
-                                HFONT wf = p.font(13, FW_SEMIBOLD);
-                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u};
+                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u / 2};
                                 p.wrapped(wf, on ? kAmber : RGB(170, 130, 70), wr, L"\x26A0 " + wide(card.warning));
                             }
                         }
