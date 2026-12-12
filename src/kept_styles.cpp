@@ -2259,10 +2259,26 @@ void on_purchase_item_lookup(uint32_t kit)
     g_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
+// 0.32.198 (Nico 20:39, bald Lucia): a purchase is booked into the inventory the shop checked (C0000002 Lucia,
+// C0000003 Jason); around a character switch the played model can already be the other one (20:32:01: Lucia's
+// hair bought into her inventory, noted for Jason). The inventory decides whose purchase it is.
+uint32_t purchase_model()
+{
+    const uint32_t played = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t owner = inv == 0xC0000002u ? 0x3F959856u : inv == 0xC0000003u ? 0x1545B75Du : 0;
+    if (owner && owner != played) {
+        log("purchase in inventory %08X belongs to model %08X (played model %08X): noted for %08X", inv, owner, played,
+            owner);
+        return owner;
+    }
+    return played;
+}
+
 void note_booked_purchase()
 {
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = purchase_model();
     if (kit && model && g_options.remember)
         note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
 }
@@ -2280,7 +2296,7 @@ void on_purchase_applied(bool ok)
     // which take a kept NPC style of the same slot off the list.
     if (GetTickCount64() - g_booked_ms.load(std::memory_order_relaxed) < 10000)
         kit = 0;
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t model = purchase_model();
     if (ok && kit && model && g_options.remember && !is_reset_item(kit))
         note_bought(model, hair_variant_chosen(kit));
 }
