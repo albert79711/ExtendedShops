@@ -205,6 +205,11 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 
 ### Install
 
+> [!TIP]
+> **Easiest way:** run `ExtendedShops-Setup-<version>.exe` from the release. It finds your runner folders by
+> itself (or lets you pick one), checks VISE and copies the files. See [tools/installer](tools/installer/README.md).
+> The steps below are the same thing by hand.
+
 1. Download the latest [release](https://github.com/iMex6K/ExtendedShops/releases/latest) (or build it yourself,
    see [Building](#building)).
 2. Copy the contents of the `bin` folder into your emulator's `bin` folder, the folder with `vise.ini` (on Vodka the
