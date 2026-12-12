@@ -697,13 +697,19 @@ void detour(NativeCallContext* c)
                 std::lock_guard<SafeMutex> g(seen_mutex);
                 was_seen = seen.count(kit) != 0;
             }
+            // 0.32.196 (Nico 20:27: Lucia 437 NPC hairstyles, Jason fewer): most NPC hairstyles have no model file
+            // the mod can load (282 of 283 single ones), so a tab listed only those an NPC nearby had brought when
+            // the menu made the list, a different number each time. With npc_tiles_always every NPC style is "there"
+            // (Nico: never leave styles out); its preview shows once an NPC brings the kit.
+            if (!was_seen && npc_tiles_always() && is_virtual_item(kit) && !is_reset_item(kit))
+                was_seen = true;
             if (was_seen) {
                 c->result[0] = 1;
                 static std::atomic<int> answered{0};
                 const int n = answered.fetch_add(1);
                 if (g_dev_log && (n < 5 || n == 100 || n == 1000)) {
                     char line[180];
-                    std::snprintf(line, sizeof line, "dev: NPC style %08X left the kit store (no model file brings it), "
+                    std::snprintf(line, sizeof line, "dev: NPC style %08X is not in the kit store (no model file brings it), "
                                   "still answered as there so it does not read Sold Out (%d so far)", kit, n + 1);
                     g_dev_log(line);
                 }
