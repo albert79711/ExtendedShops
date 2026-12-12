@@ -207,7 +207,7 @@ fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32
 /// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
 /// before and after.
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3],
-            fit: Option<&Field>, face: &std::collections::HashSet<u32>) -> Result<(usize, Vec<V3>, Vec<V3>)> {
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>)> {
     let mut fit_before: Vec<V3> = Vec::new();
     let mut fit_after: Vec<V3> = Vec::new();
     let snapshot = d.clone();
@@ -238,6 +238,9 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 for k in 0..nb {
                     let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
                     on_face.push(face.contains(&h) || !(from.contains_key(&h) && to.contains_key(&h)));
+                    // 0.32.206: a bone the target skeleton lacks (Lucia's FB_Earring_Alt*: Jason's earrings floated
+                    // behind his head) is bound to its counterpart there
+                    if let (Some(n), true) = (remap.get(&h), bl != 0) { writes.push((r.at(bl)? + 4 * k, n.to_le_bytes().to_vec())); }
                     // bones the body skeletons don't have (the face rig: lids, lashes, brows) follow the head
                     xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => head });
                 }
@@ -388,6 +391,26 @@ fn write_whole(path: &Path, head: &[u8], body: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// The name a drawable dictionary carries for itself ("<name>.#dr" in its virtual block).
+fn drawable_name(b: &[u8]) -> Option<String> {
+    let pos = b.windows(4).position(|w| w == b".#dr")?;
+    let mut st = pos;
+    while st > 0 && (b[st - 1].is_ascii_alphanumeric() || b[st - 1] == b'_' || b[st - 1] == b'+') { st -= 1; }
+    let n = std::str::from_utf8(&b[st..pos]).ok()?.to_lowercase();
+    if n.len() < 6 { None } else { Some(n) }
+}
+
+/// Kind of a style model by its name (as in assets/convert/convert_models.txt): hair, piercings, grillz, makeup.
+fn style_kind(name: &str) -> Option<&'static str> {
+    for tok in name.split('_') {
+        if tok.starts_with("teethaccsgrills") { return Some("grillz"); }
+        if tok.starts_with("piercing") || tok.starts_with("bodypiercing") { return Some("piercings"); }
+        if ["beard", "brows", "lashes", "mustache", "chingoatee", "fingernails", "toenails"].iter().any(|p| tok.starts_with(p)) { return Some("makeup"); }
+        if tok.starts_with("hair") { return Some("hair"); }
+    }
+    None
+}
+
 struct Found { arc: usize, entry: usize }
 
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
@@ -416,7 +439,7 @@ fn run() -> Result<()> {
         let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
         let v = n(3)?;
         let ny: f64 = std::env::var("ES_NUDGE_Y").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        let (verts, _, _) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default())?;
+        let (verts, _, _) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default(), &Default::default())?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -654,6 +677,48 @@ fn run() -> Result<()> {
             }
         }
     }
+    // 0.32.206: --kitmodels <file> = part model hashes of every kit the game holds (written by the mod). Models
+    // missing from the list are found by hash; their name comes from the model file itself ("<name>.#dr").
+    if let Some(kf) = arg(&args, "--kitmodels") {
+        let listed: HashMap<u64, String> = jobs.iter().map(|(n, _)| (name64(n), n.clone())).collect();
+        let mut added = 0usize;
+        // coverage report (Nico 21:49: everything the mod offers must be converted): one line per part model of
+        // the mod's styles: kit, model, name, body tag, status
+        let mut cov = String::from("# esconvert coverage: <kit> <model> <name> <status> (mod styles only)\n");
+        let mut counts: HashMap<&'static str, usize> = HashMap::new();
+        for l in std::fs::read_to_string(&kf).unwrap_or_default().lines() {
+            let mut it = l.split_whitespace();
+            let Some(Ok(h)) = it.next().map(|x| u64::from_str_radix(x, 16)) else { continue };
+            let kit = it.next().unwrap_or("-").to_string();
+            let mine = it.next() == Some("m");
+            let mut note = |name: &str, st: &'static str| {
+                if mine {
+                    cov.push_str(&format!("{kit} {h:016X} {name} {st}\n"));
+                    *counts.entry(st).or_default() += 1;
+                }
+            };
+            if let Some(n) = listed.get(&h) { note(n, "listed"); continue; }
+            let Some(f) = index.get(&h) else { note("-", "not-in-game-files"); continue };
+            let a = &arcs[f.arc];
+            let e = &a.entries[f.entry];
+            if e.ty != Some(4) { note("-", "not-a-model"); continue; }
+            let Ok(b) = a.read(&exe, e) else { note("-", "unreadable"); continue };
+            let Some(name) = drawable_name(&b).filter(|n| name64(n) == h) else { note("-", "no-name"); continue };
+            let body = if name.contains("_fr1_") { 2u8 } else if name.contains("_mr1_") { 1u8 } else { note(&name, "no-body-tag"); continue };
+            let Some(kind) = style_kind(&name) else { note(&name, "not-a-style-kind"); continue };
+            if let Some(want) = &kinds { if !want.iter().any(|w| w == kind) { note(&name, "kind-not-chosen"); continue; } }
+            note(&name, "added");
+            let base = name.strip_suffix("_full").unwrap_or(&name).to_string();
+            hair.push((base, body));
+            jobs.push((name, body));
+            added += 1;
+        }
+        let mut sum: Vec<_> = counts.into_iter().collect();
+        sum.sort();
+        cov.insert_str(0, &format!("# totals: {}\n", sum.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join(" ")));
+        let _ = std::fs::write(out.join("convert_coverage.txt"), cov);
+        eprintln!("kit models: {added} models not in the list added");
+    }
     let strand_parts = |base: &str| -> Vec<String> {
         HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty()).map(|x| format!("{base}{x}"))
             .filter(|n| index.get(&name64(n)).is_some_and(|f| arcs[f.arc].entries[f.entry].ty == Some(88))).collect()
@@ -702,6 +767,26 @@ fn run() -> Result<()> {
     let (md, mv) = read("ambient_malebody")?;
     let (female, fnames) = skeleton_full(&fd, fv)?;
     let (male, mnames) = skeleton_full(&md, mv)?;
+    // bones only one body has -> the other body's counterpart ("_Alt01"/"_Alt02" dropped, earring targets -> earring
+    // roots, the rest of the head -> SKEL_Head); bones away from the head are left as they are
+    let remap_for = |src: &HashMap<u32, String>, dst: &HashMap<u32, String>| -> HashMap<u32, u32> {
+        let by_name: HashMap<&str, u32> = dst.iter().map(|(h, n)| (n.as_str(), *h)).collect();
+        let mut m = HashMap::new();
+        for (h, n) in src {
+            if dst.contains_key(h) { continue; }
+            let alt = n.replace("_Alt01", "").replace("_Alt02", "");
+            let cand = if let Some(x) = by_name.get(alt.as_str()) { Some(*x) }
+                else if n.starts_with("TGT_L_Earring") { by_name.get("FB_Earring_L_Root").copied() }
+                else if n.starts_with("TGT_R_Earring") { by_name.get("FB_Earring_R_Root").copied() }
+                else if n.starts_with("FB_") || n.starts_with("PH_H") || n.contains("Head") { Some(HEAD_BONE) }
+                else { None };
+            if let Some(c) = cand { m.insert(*h, c); }
+        }
+        m
+    };
+    let remap_to_m = remap_for(&fnames, &mnames);
+    let remap_to_f = remap_for(&mnames, &fnames);
+    eprintln!("bones bound anew: {} for Jason, {} for Lucia", remap_to_m.len(), remap_to_f.len());
     let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
     // surface fit: the base head of the body a style was made for -> the played character's own head
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
@@ -747,7 +832,8 @@ fn run() -> Result<()> {
                 let (mut d, virt) = read(&full)?;
                 // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
-                let (_, fb, fa) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, &face)?;
+                let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
+                let (_, fb, fa) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, &face, remap)?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
@@ -795,7 +881,62 @@ fn run() -> Result<()> {
         }
         if hi % 8 == 7 { std::thread::yield_now(); }
     }
-    let mut txt = String::from("# converted models (esconvert fit 2): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    // 0.32.206: strand parts the names list does not know (about 4,000: braids, coils, ties of NPC hair; Nico saw
+    // them 9 cm too low on Jason): every other type 88 resource is placed by its points - the base head they lie on
+    // decides the body - and converted for the other body. Off with --no-all88.
+    if let (Some((fm, ff)), false) = (fits.as_ref(), args.iter().any(|a| a == "--no-all88")) {
+        let done: std::collections::HashSet<u64> = lines.iter().filter_map(|l| l.split_whitespace().nth(2).and_then(|h| u64::from_str_radix(h, 16).ok())).collect();
+        let want_hair = kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
+        let mut todo: Vec<(usize, usize)> = Vec::new();
+        let mut seen: std::collections::HashSet<u64> = Default::default();
+        if want_hair {
+            for (ai, a) in arcs.iter().enumerate() {
+                for (ei, e) in a.entries.iter().enumerate() {
+                    if e.ty == Some(88) && !done.contains(&e.name) && seen.insert(e.name) { todo.push((ai, ei)); }
+                }
+            }
+        }
+        let (mut n1, mut n2, mut skipped) = (0usize, 0usize, 0usize);
+        let all = todo.len();
+        for (ti, (ai, ei)) in todo.into_iter().enumerate() {
+            if ti % 50 == 0 { progress(&prog, total, total, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
+            let a = &arcs[ai];
+            let e = &a.entries[ei];
+            let res = (|| -> Result<Option<(u8, u64)>> {
+                let mut d = a.read(&exe, e)?;
+                let virt = e.virt as usize;
+                let probe = { let mut c = d.clone(); retarget_strands(&mut c, virt, &EYE, None)?.0 };
+                if probe.len() < 4 { return Ok(None); }
+                let step = (probe.len() / 300).max(1);
+                let mut dm: Vec<f64> = Vec::new();
+                let mut df: Vec<f64> = Vec::new();
+                for q in probe.iter().step_by(step) { dm.push(fm.src_dist(q)); df.push(ff.src_dist(q)); }
+                let med = |v: &mut Vec<f64>| { v.sort_by(|x, y| x.partial_cmp(y).unwrap()); v[v.len() / 4] };
+                let (qm, qf) = (med(&mut dm), med(&mut df));
+                // the lower quartile of the distances: roots and skin-near points decide
+                let body = if qm < 0.02 && qm < 0.6 * qf { 1u8 } else if qf < 0.02 && qf < 0.6 * qm { 2u8 } else { return Ok(None) };
+                let (from, to) = if body == 1 { (&male, &female) } else { (&female, &male) };
+                let t = head_move(from, to);
+                let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(body))?;
+                check_line(&format!("{:016X}", e.name), body, &sb, &sa, &t);
+                let dir = out.join("converted").join(format!("r{body}"));
+                std::fs::create_dir_all(&dir)?;
+                write_whole(&dir.join(format!("{:016X}.strands", e.name)), &rsc8v(virt, d.len() - virt, 0x6A), &d)?;
+                Ok(Some((body, d.len() as u64 + 16)))
+            })();
+            match res {
+                Ok(Some((body, z))) => {
+                    bytes += z;
+                    if body == 1 { n1 += 1 } else { n2 += 1 }
+                    lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{:016X}.strands", e.name, e.name));
+                }
+                Ok(None) => skipped += 1,
+                Err(_) => skipped += 1,
+            }
+        }
+        eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
+    }
+    let mut txt = String::from("# converted models (esconvert fit 3): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     for l in &lines { txt.push_str(l); txt.push('\n'); }
     std::fs::write(out.join("converted.txt"), txt)?;
     let _ = std::fs::write(out.join("convert_check.txt"), &check);

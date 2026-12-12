@@ -56,6 +56,7 @@
 #include <cstdio>
 #include <cwchar>
 #include <string>
+#include <set>
 #include <unordered_set>
 #include <vector>
 
@@ -85,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.205";
+constexpr const char* kVersion = "0.32.206";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1704,6 +1705,40 @@ void VISE_CALL on_tick(void*, double dt)
                                      t.wHour, t.wMinute, t.wSecond);
                     std::fclose(f);
                 }
+            }
+        }
+    }
+    // 0.32.206 (Nico 21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
+    // self-check. A style no model file of the mod brings that is missing from the kit store has no load path:
+    // listed in no_load_path.txt (one line per style, rewritten when the list grows) and counted in the log.
+    if (npc_styles) {
+        static double since = 0.0;
+        static std::set<uint32_t> no_path;
+        since += dt;
+        if (since >= 30.0 && extshops::player_in_game(vise::Host(g_host))) {
+            since = 0.0;
+            const size_t before = no_path.size();
+            size_t without_model = 0;
+            auto check = [&](uint32_t kit) {
+                if (extshops::is_reset_item(kit) || extshops::npc_kit_has_model(kit))
+                    return;
+                ++without_model;
+                if (!extshops::kit_in_store_now(kit))
+                    no_path.insert(kit);
+            };
+            for (uint32_t kit : extshops::kVirtualHairKits)
+                check(kit);
+            for (const extshops::AppearanceItem& v : extshops::kVirtualStyleKits)
+                check(v.hash);
+            if (no_path.size() != before) {
+                if (FILE* f = _wfopen((g_dir + L"no_load_path.txt").c_str(), L"w")) {
+                    for (uint32_t kit : no_path)
+                        std::fprintf(f, "%08X%s\n", kit, extshops::is_virtual_hair(kit) ? " hair" : "");
+                    std::fclose(f);
+                }
+                log_line("load path check: " + std::to_string(no_path.size()) + " offered NPC styles were missing from "
+                         "the kit store with no model file the mod can load (no_load_path.txt); " +
+                         std::to_string(without_model) + " styles have no model file of the mod");
             }
         }
     }
