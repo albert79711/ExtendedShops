@@ -809,8 +809,9 @@ ViseBundle& vise_bundle() {
          pos = json.find("\"browser_download_url\"", pos + 1)) {
         std::string u = json_string(json.substr(pos), "browser_download_url");
         std::string name = u.substr(u.find_last_of('/') + 1);
-        if (name.rfind("VISE-Runner-Bundle-", 0) == 0 && name.size() > 21 &&
-            name.compare(name.size() - 21, 21, "-windows-x64.zip") == 0) {
+        const std::string prefix = "VISE-Runner-Bundle-", suffix = "-windows-x64.zip";
+        if (name.size() > prefix.size() + suffix.size() && name.rfind(prefix, 0) == 0 &&
+            name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
             url = u;
             break;
         }
@@ -902,7 +903,7 @@ std::wstring install_vise(const std::wstring& dir) {
     if (rc == 0) return {};
     std::wstring tail = last_lines(read_file(log), 2);
     switch (rc) {
-    case 3: return L"the game is running from this folder: close it and run the installer again";
+    case 3: return L"the game is running from this folder. Close it and run the installer again";
     case 2: return L"the VISE download is incomplete";
     case -1: return L"VISE's installer did not finish";
     default: return L"VISE's installer failed (code " + std::to_wstring(rc) + L")" + (tail.empty() ? L"" : L": " + tail);
@@ -924,7 +925,7 @@ bool install_into(Runner r, bool want_vise, Report report) {
     }
     if (want_vise && (!r.vise || r.vise_too_old || r.vise_off)) {
         if (r.vise_off) {
-            report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off): left as it is"});
+            report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off), so it was left alone"});
         } else {
             report(InstallStep{true, L"Getting the newest VISE from GitHub..."});
             std::wstring err = install_vise(r.dir);
@@ -964,10 +965,10 @@ bool install_into(Runner r, bool want_vise, Report report) {
     if (!r.vise)
         report(InstallStep{false, L"VISE is missing here: ExtendedShops only runs with VISE " + widen(kMinVise) + L" or newer"});
     else if (r.vise_off)
-        report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off): switch it on to use the mod"});
+        report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod"});
     else if (r.vise_too_old)
         report(InstallStep{false, L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) +
-                                      L" is too old: update to " + widen(kMinVise) + L" or newer"});
+                                      L" is too old. The mod needs " + widen(kMinVise) + L" or newer"});
     return all_ok;
 }
 
@@ -1214,8 +1215,8 @@ void bullet_list(Graphics& gc, float x, float& y, float w, const std::vector<std
 
 void draw_header(Graphics& gc, float W, const std::wstring& title, const std::wstring& sub) {
     RectF band(0, 0, W, g.s(96));
-    LinearGradientBrush grad(PointF(0, 0), PointF(W, 0), Color(255, 46, 22, 52), kBg);
-    gc.FillRectangle(&grad, band);
+    SolidBrush flat(Color(255, 30, 20, 38));
+    gc.FillRectangle(&flat, band);
     if (g.logo) gc.DrawImage(g.logo.get(), RectF(g.s(20), g.s(8), g.s(80), g.s(80)));
     text(gc, title, g_fonts.title.get(), kWhite, RectF(g.s(116), g.s(18), W - g.s(140), g.s(34)));
     text(gc, sub, g_fonts.body.get(), kDim, RectF(g.s(117), g.s(54), W - g.s(140), g.s(24)));
@@ -1274,23 +1275,21 @@ void draw_features(Graphics& gc, float W, float H) {
         {L"Random look",
          L"One press gives you a fresh random look from the shops, with your own picks of what may change."},
         {L"Feels like the original",
-         L"No overlay and no cheat menu: it all lives in the real shops. A short setup on the first start, and it "
-         L"steps back when other mods dress your character."},
+         L"Everything happens in the game's own shops, without an overlay or a cheat menu. When another mod dresses "
+         L"your character, ExtendedShops leaves it alone."},
     };
-    float top = g.s(118), pad = g.s(28), gap = g.s(16);
+    // A plain two-column list: title, then its text. No boxes.
+    float top = g.s(124), pad = g.s(40), gap = g.s(40);
     float cw = (W - pad * 2 - gap) / 2;
-    float ch = (H - g.s(76) - top - gap * 2 - g.s(14)) / 3;
+    float rh = (H - g.s(76) - top - g.s(10)) / 3;
     for (int i = 0; i < 6; ++i) {
-        float x = pad + (i % 2) * (cw + gap), y = top + (i / 2) * (ch + gap);
-        RectF r(x, y, cw, ch);
-        box(gc, r, g.s(12), kPanel, &kBorder);
-        SolidBrush bar(i % 2 ? kCyan : kAccent);
-        GraphicsPath p;
-        round_rect_path(p, RectF(x + g.s(14), y + g.s(16), g.s(4), ch - g.s(32)), g.s(2));
-        gc.FillPath(&bar, &p);
-        float tx = x + g.s(32), tw = cw - g.s(48);
-        text(gc, items[i].title, g_fonts.h2.get(), kWhite, RectF(tx, y + g.s(14), tw, g.s(26)));
-        text(gc, items[i].body, g_fonts.body.get(), kText, RectF(tx, y + g.s(44), tw, ch - g.s(54)));
+        float x = pad + (i % 2) * (cw + gap), y = top + (i / 2) * rh;
+        text(gc, items[i].title, g_fonts.h2.get(), kWhite, RectF(x, y, cw, g.s(26)));
+        text(gc, items[i].body, g_fonts.body.get(), kText, RectF(x, y + g.s(30), cw, rh - g.s(40)));
+        if (i / 2 < 2) {
+            Pen sep(kBorder, 1);
+            gc.DrawLine(&sep, PointF(x, y + rh - g.s(14)), PointF(x + cw, y + rh - g.s(14)));
+        }
     }
 }
 
@@ -1373,7 +1372,7 @@ void draw_folder(Graphics& gc, float W, float H) {
         text(gc, g.install_vise
                      ? L"Also install VISE where it is missing or too old (newest official release from GitHub, checked "
                        L"and installed by VISE's own installer)"
-                     : L"VISE is not installed for you: the mod only runs after you install VISE 0.4.0 or newer there.",
+                     : L"VISE will not be installed. The mod runs there only after you install VISE 0.4.0 or newer yourself.",
              g_fonts.small.get(), g.install_vise ? kText : kAmber, RectF(row.X + g.s(30), row.Y, row.Width - g.s(30), row.Height),
              StringAlignmentNear, StringAlignmentCenter);
         hot(row, HOT_VISE_TOGGLE);
@@ -1382,7 +1381,7 @@ void draw_folder(Graphics& gc, float W, float H) {
 
 void draw_install(Graphics& gc, float W, float H) {
     std::wstring sub = g.installing ? L"Copying files..."
-                     : g.failed_runners ? L"Something went wrong: see the red lines below."
+                     : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
                                         : L"Done. Start the game: ExtendedShops opens its setup window on the first start.";
     draw_header(gc, W, g.installing ? L"Installing..." : g.failed_runners ? L"Install finished with errors" : L"Installed",
                 sub);
@@ -1805,7 +1804,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!load_payload()) {
-        MessageBoxW(nullptr, L"This installer is damaged: the mod's files are missing in it. Please download it again.",
+        MessageBoxW(nullptr, L"The mod's files are missing from this installer. Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
         return 1;
     }
