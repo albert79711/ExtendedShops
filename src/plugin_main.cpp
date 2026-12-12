@@ -1056,12 +1056,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                      "Switches Random look on (your look is saved first) and shows its panel at the left: new "
                                      "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
                                      "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
-    if (!setup) {
-        random.rows.push_back(toggle_row("random_mode", "Random look is on",
-                                         "Off: the random look ends and your own look comes back.", g_info_random_on.load(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-    }
     random.rows.push_back(section_row("Settings"));
     random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
                                      std::to_string(g_random.sound) + " %", "50 %"));
