@@ -1702,6 +1702,32 @@ std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
 }
 
 
+// 0.32.189: the kits of the model's tied hairstyle the ped wears, whether the switch is on or not.
+std::vector<uint32_t> tied_hair_worn_any(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> out, on, parts;
+    const uint32_t item = model == 0x3F959856u ? g_options.tattoo_hair_lucia
+                        : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+    if (!item || !ped.valid() || !ped_worn_kits(ped, on, parts))
+        return out;
+    std::vector<uint32_t> kits = kits_of_item(item);
+    if (kits.empty())
+        kits.push_back(item);
+    std::vector<uint32_t> real;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            real = g_real_hair;
+    }
+    for (uint32_t k : kits)
+        if (wears(on, parts, k) && std::find(real.begin(), real.end(), k) == real.end())
+            out.push_back(k);
+    return out;
+}
+
+std::atomic<bool> g_hair_refresh_wanted{false};
+bool take_hair_refresh_request() { return g_hair_refresh_wanted.exchange(false); }
+
 // The stored outfit (wheel portrait, part of the save) is not written while the player wears the tied hair.
 bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
 {
@@ -1738,41 +1764,24 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         log("tied-back hair for Head & Neck of model %08X: item %08X, kits%s; the player's hair kits now:%s", model,
             tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
     }
-    // 0.32.186 (Nico 18:22: "own hairstyle" not reliable, only with a long delay): switched off, the tied kits came
-    // off nothing; the dressing copies the ped, so the short hair stayed beside the own hair. Now, at once: the
-    // tied kits off the player and the studio's ped, then the own hair back on (branch below).
+    // 0.32.186/189: switched off. 0.32.186 took the tied kits off the studio's ped at once, which left it bald
+    // until the next preview (Nico 19:32). Now only the player loses tied kits it wears (the dressing copies the
+    // ped), and the studio's menu moves off the tile and back so its next preview (without the tied hair) dresses
+    // its ped; leftovers are cleaned below once the own hair is there.
     static bool last_tied = false;
     const bool tied_now = tied_hair_item(model) != 0;
     if (last_tied && !tied_now && g_state == Dress::Idle) {
-        std::vector<uint32_t> kits;
-        const uint32_t item = model == 0x3F959856u ? g_options.tattoo_hair_lucia
-                            : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
-        if (item) {
-            kits = kits_of_item(item);
-            if (kits.empty())
-                kits.push_back(item);
+        const std::vector<uint32_t> worn = tied_hair_worn_any(ped, model);
+        if (!worn.empty()) {
+            const bool was = g_dressing.exchange(true);
+            for (uint32_t k : worn)
+                remove_kit_from_ped(ped, k);
+            g_dressing = was;
+            g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
         }
-        std::vector<uint32_t> real;
-        {
-            std::lock_guard<SafeMutex> g(g_tied_mutex);
-            if (g_real_hair_model == model)
-                real = g_real_hair;
-        }
-        std::vector<uint32_t> off;
-        for (uint32_t k : kits)
-            if (std::find(real.begin(), real.end(), k) == real.end())
-                off.push_back(k);
-        const EntityHandle other = shop_ped();
-        const bool was = g_dressing.exchange(true);
-        for (uint32_t k : off) {
-            remove_kit_from_ped(ped, k);
-            if (other.valid() && !(other == ped))
-                remove_kit_from_ped(other, k);
-        }
-        g_dressing = was;
-        g_take_off.insert(g_take_off.end(), off.begin(), off.end());
-        g_hair_off_player = true; // own hair back on right below
-        log("tied-back hair switched off: %zu tied kits taken off the player and the studio's ped", off.size());
+        g_hair_refresh_wanted = true;
+        log("tied-back hair switched off: %zu tied kits taken off the player, studio menu asked to show the own hair",
+            worn.size());
     }
     if (g_state == Dress::Idle)
         last_tied = tied_now;
@@ -1790,6 +1799,42 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         log("tied-back hair: own hair (%zu kits) back on the player", real.size());
         start_dressing(ped, model, true);
         return;
+    }
+    if (!tied_now && g_tied_ms.load(std::memory_order_relaxed) && g_state == Dress::Idle && studio_head_neck_open() &&
+        shop_menu_open()) {
+        // 0.32.189: untied: a tied kit left on the studio's ped beside the own hair comes off; with no other hair
+        // the menu moves once more so the studio dresses its ped again (at most every 2 s, 3 times per switch).
+        static uint64_t last = 0, asked_at = 0;
+        static int asks = 0;
+        const uint64_t t = GetTickCount64();
+        if (t - last >= 500) {
+            last = t;
+            const EntityHandle other = shop_ped();
+            const EntityHandle shown = other.valid() && !(other == ped) ? other : ped;
+            const std::vector<uint32_t> left = tied_hair_worn_any(shown, model);
+            std::vector<uint32_t> on, parts;
+            if (!left.empty() && ped_worn_kits(shown, on, parts)) {
+                on.insert(on.end(), parts.begin(), parts.end());
+                bool other_hair = false;
+                for (uint32_t k : on)
+                    other_hair = other_hair || (is_hair_kit(k) && std::find(left.begin(), left.end(), k) == left.end());
+                if (other_hair) {
+                    const bool was = g_dressing.exchange(true);
+                    for (uint32_t k : left)
+                        remove_kit_from_ped(shown, k);
+                    g_dressing = was;
+                    log("tied-back hair off: %zu tied kits left beside the own hair taken off the %s", left.size(),
+                        shown == ped ? "player" : "studio's ped");
+                } else if (t - asked_at >= 2000 && asks < 3) {
+                    asked_at = t;
+                    ++asks;
+                    g_hair_refresh_wanted = true;
+                    log("tied-back hair off: the studio's ped still shows the tied hair only, menu asked to move again");
+                }
+            } else {
+                asks = 0;
+            }
+        }
     }
     if (!g_tied_ms.load(std::memory_order_relaxed) || !tied_hair_item(model) || g_state != Dress::Idle)
         return;
@@ -1810,13 +1855,21 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         // studio) and the player; the player's own hair comes back after the visit.
         for (int which = 0; which < 2; ++which) {
             const EntityHandle shown = which == 0 ? other : ped;
-            if (!shown.valid() || (which == 0 && !own_preview_ped))
+            // 0.32.189: the player keeps its own hair while the studio previews on a ped of its own: the studio
+            // copies the player's look to that ped at each tile, so a bald player gave a bald preview (Nico 19:32).
+            if (!shown.valid() || (which == 0 && !own_preview_ped) || (which == 1 && own_preview_ped))
                 continue;
             std::vector<uint32_t> on, parts;
             if (!ped_worn_kits(shown, on, parts))
                 continue;
             const std::vector<uint32_t> tied = tied_hair_kits(model);
             on.insert(on.end(), parts.begin(), parts.end());
+            // 0.32.189: only once the tied hair is on: taking the other hair off before would leave the ped bald
+            bool tied_on = false;
+            for (uint32_t k : tied)
+                tied_on = tied_on || std::find(on.begin(), on.end(), k) != on.end();
+            if (!tied_on)
+                continue;
             std::vector<uint32_t> off;
             for (uint32_t k : on)
                 if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() &&
