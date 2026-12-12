@@ -712,6 +712,71 @@ void body_fit_shutdown()
     g_repl_cursor = 0;
     repl_tick(0, 0); // slots that are not in use get their own files back (all at once, no time limit)
 }
+// 0.32.184: after a character switch, slots the new character's own styles hold (both wore the same hair) keep
+// the file converted for the other body: Lucia showed Jason's raised hair tie / a box above her head (Nico 19:18).
+// These worn kits must come off until the slots are free; repl_tick then gives the slots their own files back.
+std::string stem_of(const std::string& path)
+{
+    std::string n = path.substr(path.find_last_of('\\') + 1);
+    n = n.substr(0, n.find('.'));
+    if (const size_t pl = n.find('+'); pl != std::string::npos)
+        n.resize(pl);
+    return n;
+}
+std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
+{
+    std::vector<uint32_t> out;
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base || g_repl.empty() || !g_rig)
+        return out;
+    std::vector<std::string> stuck;
+    for (const Repl& r : g_repl)
+        if (r.ours && r.rig != g_rig)
+            stuck.push_back(stem_of(r.path));
+    if (stuck.empty())
+        return out;
+    std::vector<uint32_t> kits, parts;
+    if (!ped_worn_kits(ped, kits, parts))
+        return out;
+    for (uint32_t kit : kits) {
+        const uintptr_t rec = kit_record(kit);
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        if (!rec || !rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp)
+            continue;
+        bool hit = false;
+        for (uint32_t i = 0; i < cnt && i < 16 && !hit; ++i) {
+            uint64_t m = 0;
+            if (!rd(pp + size_t(i) * 184 + 8, m))
+                continue;
+            for (const Repl& r : g_repl) {
+                if (r.hash != m || r.type != 4)
+                    continue;
+                std::string base = stem_of(r.path);
+                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+                    base.resize(base.size() - 5);
+                for (const std::string& st : stuck)
+                    if (st.compare(0, base.size(), base) == 0) {
+                        hit = true;
+                        break;
+                    }
+                break;
+            }
+        }
+        if (hit)
+            out.push_back(kit);
+    }
+    return out;
+}
+bool body_fit_any_stuck()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    for (const Repl& r : g_repl)
+        if (r.ours && r.rig != g_rig)
+            return true;
+    return false;
+}
+
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
