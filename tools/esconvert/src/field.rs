@@ -86,15 +86,33 @@ struct Grid {
     cell: f64,
     lo: V3,
     map: HashMap<(i32, i32, i32), Vec<u32>>,
+    /// cells within MAX_RING cells of any point (outside: nothing within FAR, answer at once)
+    near: std::collections::HashSet<(i32, i32, i32)>,
+    /// cell offsets of each ring 0..=MAX_RING
+    rings: Vec<Vec<(i32, i32, i32)>>,
 }
+const MAX_RING: i32 = 6;
 impl Grid {
     fn new(pts: &[V3], cell: f64) -> Grid {
         let mut lo = [f64::MAX; 3];
         for p in pts { for c in 0..3 { lo[c] = lo[c].min(p[c]); } }
         let mut map: HashMap<(i32, i32, i32), Vec<u32>> = HashMap::new();
-        let mut g = Grid { cell, lo, map: HashMap::new() };
+        let mut rings: Vec<Vec<(i32, i32, i32)>> = vec![Vec::new(); MAX_RING as usize + 1];
+        for dx in -MAX_RING..=MAX_RING {
+            for dy in -MAX_RING..=MAX_RING {
+                for dz in -MAX_RING..=MAX_RING {
+                    rings[dx.abs().max(dy.abs()).max(dz.abs()) as usize].push((dx, dy, dz));
+                }
+            }
+        }
+        let mut g = Grid { cell, lo, map: HashMap::new(), near: Default::default(), rings };
         for (i, p) in pts.iter().enumerate() { map.entry(g.key(p)).or_default().push(i as u32); }
+        let mut near = std::collections::HashSet::new();
+        for c in map.keys() {
+            for r in &g.rings { for o in r { near.insert((c.0 + o.0, c.1 + o.1, c.2 + o.2)); } }
+        }
         g.map = map;
+        g.near = near;
         g
     }
     fn key(&self, p: &V3) -> (i32, i32, i32) {
@@ -184,25 +202,21 @@ impl Field {
     pub fn dst_dist(&self, p: &V3) -> f64 { knn(&self.dgrid, &self.dst, p, 1).first().map(|x| x.1.sqrt()).unwrap_or(f64::MAX) }
 }
 
-/// k nearest of `pts` (via `g`) to p: (index, squared distance), nearest first. Searches up to 12 cm.
+/// k nearest of `pts` (via `g`) to p: (index, squared distance), nearest first. Searches up to MAX_RING cells
+/// (6 cm); empty when nothing is that close (the caller then uses the plain head move).
 fn knn(g: &Grid, pts: &[V3], p: &V3, k: usize) -> Vec<(usize, f64)> {
     let c = g.key(p);
     let mut best: Vec<(usize, f64)> = Vec::with_capacity(k + 1);
-    for r in 0..12i32 {
-        // ring r: cells with max(|dx|,|dy|,|dz|) == r
-        for dx in -r..=r {
-            for dy in -r..=r {
-                for dz in -r..=r {
-                    if dx.abs().max(dy.abs()).max(dz.abs()) != r { continue; }
-                    if let Some(v) = g.map.get(&(c.0 + dx, c.1 + dy, c.2 + dz)) {
-                        for &i in v {
-                            let dd = d2(p, &pts[i as usize]);
-                            if best.len() < k || dd < best[best.len() - 1].1 {
-                                let at = best.partition_point(|x| x.1 < dd);
-                                best.insert(at, (i as usize, dd));
-                                if best.len() > k { best.pop(); }
-                            }
-                        }
+    if !g.near.contains(&c) { return best; }
+    for (r, ring) in g.rings.iter().enumerate() {
+        for o in ring {
+            if let Some(v) = g.map.get(&(c.0 + o.0, c.1 + o.1, c.2 + o.2)) {
+                for &i in v {
+                    let dd = d2(p, &pts[i as usize]);
+                    if best.len() < k || dd < best[best.len() - 1].1 {
+                        let at = best.partition_point(|x| x.1 < dd);
+                        best.insert(at, (i as usize, dd));
+                        if best.len() > k { best.pop(); }
                     }
                 }
             }
