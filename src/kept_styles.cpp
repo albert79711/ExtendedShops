@@ -372,6 +372,21 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
     }
     if (!ped.valid() || !model)
         return;
+    // 0.32.181: the first inventory questions right after the game is entered held the tick 5 s (HANG WATCH 18:10
+    // and 19:02 local, step "inventory watch", Nico: freeze when entering the game): wait until the game has run
+    // 30 s without a loading screen.
+    {
+        static uint64_t ready_since = 0;
+        const uint64_t now_ms = GetTickCount64();
+        if (loading) {
+            ready_since = 0;
+            return;
+        }
+        if (!ready_since)
+            ready_since = now_ms;
+        if (now_ms - ready_since < 30000)
+            return;
+    }
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
