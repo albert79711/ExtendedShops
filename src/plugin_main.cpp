@@ -85,7 +85,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.156";
+constexpr const char* kVersion = "0.32.159";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -609,7 +609,7 @@ void register_convert_items()
     g_convert_items.clear();
     const char* cp = "extendedshops_convert";
     static std::string labels[extshops::kConvKinds];
-    const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz"};
+    const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz", "Make-up, brows, nails & beards"};
     uint64_t sum = 0;
     for (int k = 0; k < extshops::kConvKinds; ++k) {
         sum += extshops::convert_bytes(k);
@@ -1081,8 +1081,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   g_body_fit != 0, true));
     fit.rows.push_back(section_row("Convert from your game files"));
     {
-        const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz"};
-        static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2"};
+        const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz", "Make-up, brows, nails & beards"};
+        static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2", "conv3"};
         for (int k = 0; k < extshops::kConvKinds; ++k)
             fit.rows.push_back(toggle_row(ids[k], names[k],
                                           std::string("On: \"Start fitting\" converts the ") + names[k] +

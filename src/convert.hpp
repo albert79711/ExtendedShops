@@ -7,7 +7,7 @@
 
 namespace extshops {
 
-enum ConvertKind : int { kConvHair = 0, kConvPiercings = 1, kConvGrillz = 2, kConvKinds = 3 };
+enum ConvertKind : int { kConvHair = 0, kConvPiercings = 1, kConvGrillz = 2, kConvMakeup = 3, kConvKinds = 4 };
 
 void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr_t image_base,
                        void (*log)(const std::string&));

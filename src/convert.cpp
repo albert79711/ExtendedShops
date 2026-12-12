@@ -14,15 +14,15 @@
 namespace extshops {
 namespace {
 
-const wchar_t* kKindKey[kConvKinds] = {L"hair", L"piercings", L"grillz"};
-const char* kKindName[kConvKinds] = {"hair", "piercings", "grillz"};
+const wchar_t* kKindKey[kConvKinds] = {L"hair", L"piercings", L"grillz", L"makeup"};
+const char* kKindName[kConvKinds] = {"hair", "piercings", "grillz", "makeup"};
 
 std::wstring g_dir, g_ini, g_game;
 uintptr_t g_base = 0;
 void (*g_log)(const std::string&) = nullptr;
 int g_count[kConvKinds] = {};
 std::atomic<uint64_t> g_bytes[kConvKinds];
-bool g_want[kConvKinds] = {true, true, true};
+bool g_want[kConvKinds] = {true, true, true, true};
 HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
 std::atomic<bool> g_measuring{false};
@@ -208,10 +208,10 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         fclose(f);
     }
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
-        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]));
+        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " + std::to_string(g_count[3]));
     if (g_game.empty())
         log("game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
-    else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2])
+    else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2] || !g_bytes[3])
         measure_all();
 }
 
@@ -238,7 +238,7 @@ void convert_start()
         if (g_want[k])
             kinds += (kinds.empty() ? L"" : L",") + std::wstring(kKindKey[k]);
     if (kinds.empty()) {
-        notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz)");
+        notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz, make-up)");
         return;
     }
     g_asked = true;
@@ -321,7 +321,7 @@ void convert_tick(double dt)
         g_asked = true;
         ini_set(L"asked", L"1");
         notify(Notice::Action, "convert_offer",
-               "NPC hair, piercings and grillz made for the other body can be fitted to your character from your own "
+               "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from your own "
                "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then Start");
     }
     if (!g_proc)
