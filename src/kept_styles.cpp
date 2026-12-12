@@ -4247,6 +4247,7 @@ std::thread g_pad_thread;
 std::atomic<bool> g_pad_stop{false};
 std::atomic<uint32_t> g_pad_events{0}; // 1 toggle, 2 new look, 4 loop
 std::atomic<uint32_t> g_camera_pad{0}; // 1 next tattoo camera (D-pad up), 2 previous (D-pad down)
+std::atomic<bool> g_report_style{false}; // 0.32.210: a wrong style reported in a shop (R3 + down / Ctrl+Shift+C)
 std::atomic<bool> g_camera_keys{false}; // an NPC tattoo tile has the focus in a studio (tattoo_camera.cpp)
 uint16_t g_my_mask = 0;
 
@@ -4284,6 +4285,15 @@ void keyboard_keys(WORD pad_now)
     const bool now[10] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
                          down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
                          ctrl_shift && down('R'), down(VK_ESCAPE), down('H') && !down(VK_CONTROL), down(VK_DELETE)};
+    // 0.32.210 (Nico): report the style looked at in a shop as wrong (the converter fits it first and repairs it)
+    {
+        static bool rwas = true;
+        const int rk = g_random.report_key;
+        const bool r = rk >= 0 && rk < 3 && ctrl_shift && down(rk == 0 ? 'C' : rk == 1 ? 'X' : 'V');
+        if (r && !rwas && !g_random_on.load(std::memory_order_relaxed) && shop_menu_open())
+            g_report_style = true;
+        rwas = r;
+    }
     const bool on = g_random_on.load(std::memory_order_relaxed);
     const bool menu = on && g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
     const uint64_t t = GetTickCount64();
@@ -4339,6 +4349,8 @@ void pad_thread_main()
             want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
+            else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) && shop_menu_open())
+                g_report_style = true;
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(32);
             else if (o.pad_back && (pressed & o.pad_back) && g_random_on.load(std::memory_order_relaxed))
@@ -6794,6 +6806,11 @@ bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, ou
 
 void kept_styles_redress_now() { g_redress_asked = true; }
 void kept_styles_shop_changed_look() { g_chair_check_at = GetTickCount64() + 1500; }
+void kept_styles_set_report_keys(uint16_t pad, int key)
+{
+    g_random.pad_report = pad;
+    g_random.report_key = key;
+}
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
@@ -7007,6 +7024,7 @@ bool tie_hair_possible()
 
 void set_tie_hair_keys(bool on) { g_tie_hair_keys.store(on, std::memory_order_relaxed); }
 
+bool take_report_style() { return g_report_style.exchange(false); }
 uint32_t take_tattoo_camera_pad()
 {
     return g_camera_pad.exchange(0);

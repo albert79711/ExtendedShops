@@ -692,12 +692,11 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         // game's own files are used until convert.cpp has converted again
         const size_t slash = file.find_last_of(L"\\/");
         const std::wstring marker = (slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1)) + L"convert_running.txt";
+        // 0.32.210: used anyway: esconvert swaps finished files in whole (copy + rename), and the run picks up where
+        // it stopped (its journal); the flag only makes convert.cpp read the list again once that run is done
         g_list_skipped = !fresh && GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES;
-        if (g_list_skipped) {
-            if (g_log)
-                g_log("body fit: the last conversion did not finish (convert_running.txt): converted files not used until it is redone");
-            return;
-        }
+        if (g_list_skipped && g_log)
+            g_log("body fit: the last conversion did not finish (convert_running.txt): it goes on where it stopped");
     }
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
@@ -738,7 +737,69 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         g_log("body fit: " + std::to_string(g_converted.size()) + " converted models and " + std::to_string(g_repl.size()) +
               " converted files listed in converted.txt");
 }
-namespace { std::wstring g_reload_file; std::mutex g_reload_mx; }
+namespace { std::wstring g_reload_file; std::mutex g_reload_mx; std::vector<std::pair<std::string, bool>> g_add_lines; }
+// 0.32.210 (Nico): parts are fitted one by one while esconvert runs: its lines (convert_live.txt) are added to the
+// list as they come. A part already listed is marked fresh (its file was swapped: worn styles using it come off
+// and on once the slot is free); a new one is added.
+void body_fit_add_lines_later(std::vector<std::string> lines, bool renew)
+{
+    std::lock_guard<std::mutex> l(g_reload_mx);
+    for (std::string& x : lines)
+        g_add_lines.emplace_back(std::move(x), renew);
+}
+static bool parse_repl(const char* line, Repl& r)
+{
+    unsigned long long a = 0;
+    unsigned rig = 0, type = 0;
+    char path[300] = {};
+    if (sscanf(line, "replacet %u %llx %u %299[^\r\n]", &type, &a, &rig, path) == 4 && (rig == 1 || rig == 2) &&
+        (type == 4 || type == 88)) {
+        r.type = type;
+    } else if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2)) {
+        r.type = 4;
+    } else {
+        return false;
+    }
+    r.hash = a;
+    r.rig = uint8_t(rig);
+    r.path = path;
+    r.never = never_swap(path);
+    return true;
+}
+static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines) // g_mx held
+{
+    std::unordered_map<uint64_t, size_t> at;
+    at.reserve(g_repl.size() * 2);
+    const auto key = [](uint64_t h, uint32_t type, uint8_t rig) { return h * 31 + uint64_t(type) * 4 + rig; };
+    for (size_t i = 0; i < g_repl.size(); ++i)
+        at[key(g_repl[i].hash, g_repl[i].type, g_repl[i].rig)] = i;
+    size_t added = 0, renewed = 0;
+    for (const auto& [x, renew] : lines) {
+        Repl r;
+        if (!parse_repl(x.c_str(), r))
+            continue;
+        r.fresh = true;
+        const auto it = at.find(key(r.hash, r.type, r.rig));
+        if (it != at.end() && !renew)
+            continue; // the list at the end of a run: only what is still missing
+        if (it == at.end()) {
+            at[key(r.hash, r.type, r.rig)] = g_repl.size();
+            g_repl.push_back(r);
+            ++added;
+        } else {
+            Repl& o = g_repl[it->second];
+            if (o.path != r.path && !o.ours) {
+                o.path = r.path;
+                o.raw = 0xFFFF;
+            }
+            o.failed = false;
+            o.fresh = true;
+            ++renewed;
+        }
+    }
+    if (g_log && (added || renewed))
+        g_log("body fit: " + std::to_string(added) + " newly fitted files added, " + std::to_string(renewed) + " renewed (conversion running)");
+}
 void body_fit_reload_converted_later(const std::wstring& file)
 {
     std::lock_guard<std::mutex> l(g_reload_mx);
@@ -794,6 +855,54 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
         fprintf(f, "%016llX %08X %s\n", (unsigned long long)m, k.first, k.second ? "m" : "-");
     fclose(f);
     return models.size();
+}
+// 0.32.210: the part models of one kit (a style reported in a shop), variants through their base kit; no lock
+std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
+{
+    std::vector<uint64_t> out;
+    if (!g_base)
+        return out;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    auto kit_rec = [&](uint32_t k) -> uintptr_t { const auto it = index.find(k); return it == index.end() ? 0 : it->second; };
+    uintptr_t rec = kit_rec(kit);
+    if (!rec)
+        return out;
+    uint32_t cnt = 0;
+    uintptr_t pp = 0;
+    for (int depth = 0; depth < 4; ++depth) {
+        if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+            break;
+        uint32_t base = 0;
+        if ((cnt && pp) || !rd(rec + 4, base) || !base)
+            break;
+        const uintptr_t b = kit_rec(base);
+        if (!b)
+            break;
+        rec = b;
+    }
+    if (!pp || !cnt || cnt > 32)
+        return out;
+    for (uint32_t i = 0; i < cnt; ++i) {
+        uint64_t m = 0;
+        if (rd(pp + size_t(i) * 184 + 8, m) && m && std::find(out.begin(), out.end(), m) == out.end())
+            out.push_back(m);
+    }
+    return out;
+}
+namespace { std::mutex g_prev_mx; std::vector<std::pair<uint32_t, uint64_t>> g_prev_times; }
+std::vector<uint32_t> body_fit_last_previewed()
+{
+    std::lock_guard<std::mutex> l(g_prev_mx);
+    std::vector<uint32_t> out;
+    if (g_prev_times.empty())
+        return out;
+    // the shop puts the whole look into a preview, the style looked at FIRST, then the worn ones (a burst)
+    size_t i = g_prev_times.size() - 1;
+    while (i > 0 && g_prev_times[i].second - g_prev_times[i - 1].second <= 150)
+        --i;
+    out.push_back(g_prev_times[i].first);
+    return out;
 }
 void body_fit_material_test(bool on)
 {
@@ -900,6 +1009,12 @@ bool body_fit_any_stuck()
 
 void body_fit_on_preview(uint32_t kit)
 {
+    {
+        std::lock_guard<std::mutex> l(g_prev_mx);
+        g_prev_times.emplace_back(kit, GetTickCount64());
+        if (g_prev_times.size() > 64)
+            g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
+    }
     std::lock_guard<std::mutex> l(g_mx);
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
@@ -920,6 +1035,15 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             std::lock_guard<std::mutex> l(g_mx);
             undo_all();
             body_fit_load_converted(file, true); // slots back first, then the new list (game thread)
+        }
+        std::vector<std::pair<std::string, bool>> add;
+        {
+            std::lock_guard<std::mutex> l(g_reload_mx);
+            add.swap(g_add_lines);
+        }
+        if (!add.empty()) {
+            std::lock_guard<std::mutex> l(g_mx);
+            add_lines_now(add);
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
