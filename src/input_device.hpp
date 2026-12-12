@@ -16,6 +16,10 @@ void input_device_tick();
 bool game_is_foreground();
 // 0.32.195: the presses of the last ms milliseconds (pad buttons, shop keys), oldest first, for the log.
 std::string input_device_recent(unsigned ms);
+// 0.32.209: read the presses (called every 4 ms from the random look pad thread).
+void input_device_press_tick();
+// Milliseconds since the last confirm press (pad A, Enter, Space, left mouse button; held counts), -1 = not known.
+long long input_device_ms_since_confirm();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 // 0.32.138: the tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.

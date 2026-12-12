@@ -198,6 +198,7 @@ constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
+bool g_purchase_guard = true; // 0.32.209, ini [ExtendedShops] purchase_guard
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
@@ -851,6 +852,23 @@ void detour(NativeCallContext* c)
             on_purchase_checked(1);
             return;
         }
+        // 0.32.209 (Nico 2026-12-12: beard, make-up, hair, hair colour bought by themselves ~1 s after the tile got
+        // the focus, no button pressed): the check inside a purchase's transaction names the bare inventory
+        // (C0000002 / C0000003, the menu's own checks at highlighting carry 1 or 2 in the high half). In a style
+        // shop such a purchase without a confirm press (pad A, Enter, Space, left click) in the last 2.5 s is refused.
+        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
+            g_purchase_guard && shop_menu_open()) {
+            const long long since = input_device_ms_since_confirm();
+            if (since > 2500) {
+                c->result[0] = 0xB1362542u; // the game's own "not unlocked for purchase": nothing is booked
+                static std::atomic<int> lines{0};
+                if (g_dev_log && lines.fetch_add(1) < 200)
+                    g_dev_log("purchase guard: the shop started a purchase without a confirm press (last one " +
+                              std::to_string(since / 1000) + " s ago; presses: " + input_device_recent(3000) +
+                              "): refused, nothing booked");
+                return;
+            }
+        }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
         const uint32_t error = low(c->result[0]);
@@ -991,6 +1009,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
+void set_purchase_guard(bool on) { g_purchase_guard = on; }
 void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms)
 {
     const uint64_t now = GetTickCount64();
