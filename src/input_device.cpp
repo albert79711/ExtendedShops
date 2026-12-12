@@ -124,13 +124,12 @@ void note_press(const char* name)
     p.mod = GetTickCount64() < g_ignore_keys_until.load();
 }
 
+std::atomic<unsigned long long> g_confirm_at{0};
+std::atomic<unsigned long long> g_trail_alive{0};
+
 void trail_tick()
 {
-    static std::atomic<DWORD> owner{0};
-    DWORD expected = 0;
-    const DWORD me = GetCurrentThreadId();
-    if (!owner.compare_exchange_strong(expected, me) && expected != me)
-        return; // one thread reads the presses (input_device_tick is called from two)
+    g_trail_alive = GetTickCount64();
     static WORD pad_was = 0;
     static bool key_was[256] = {};
     const GetState get = pad_reader();
@@ -143,8 +142,13 @@ void trail_tick()
         {0x0020, "pad view"}, {0x0040, "pad LS"}, {0x0080, "pad RS"}, {0x0100, "pad LB"}, {0x0200, "pad RB"},
         {0x1000, "pad A"}, {0x2000, "pad B"}, {0x4000, "pad X"}, {0x8000, "pad Y"}};
     for (const auto& b : kPad)
-        if ((now & b.bit) && !(pad_was & b.bit))
+        if ((now & b.bit) && !(pad_was & b.bit)) {
             note_press(b.name);
+            if (b.bit == 0x1000)
+                g_confirm_at = GetTickCount64();
+        }
+    if (now & 0x1000)
+        g_confirm_at = GetTickCount64(); // held counts too (the shop may act on the release)
     pad_was = now;
     if (!game_is_foreground())
         return;
@@ -156,6 +160,8 @@ void trail_tick()
         const bool down = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
         if (down && !key_was[k.vk])
             note_press(k.name);
+        if (down && (k.vk == VK_RETURN || k.vk == VK_SPACE || k.vk == VK_LBUTTON))
+            g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
 }
@@ -169,9 +175,19 @@ bool game_is_foreground()
     return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
 }
 
+void input_device_press_tick() { trail_tick(); }
+
+long long input_device_ms_since_confirm()
+{
+    const unsigned long long now = GetTickCount64();
+    if (now - g_trail_alive.load() > 1000)
+        return -1; // nobody reads the presses: unknown
+    const unsigned long long at = g_confirm_at.load();
+    return at ? static_cast<long long>(now - at) : 1LL << 40;
+}
+
 void input_device_tick()
 {
-    trail_tick();
     static unsigned n = 0;
     if (pad_active()) {
         g_device = 1;
