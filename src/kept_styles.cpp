@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "hair_variants.hpp"
 #include "mod_gui.hpp"
 #include "input_device.hpp"
 #include "body_fit.hpp"
@@ -2033,7 +2034,7 @@ void note_booked_purchase()
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (kit && model && g_options.remember)
-        note_bought(model, kit);
+        note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
 }
 
 void on_purchase_applied(bool ok)
@@ -2051,7 +2052,7 @@ void on_purchase_applied(bool ok)
         kit = 0;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (ok && kit && model && g_options.remember && !is_reset_item(kit))
-        note_bought(model, kit);
+        note_bought(model, hair_variant_chosen(kit));
 }
 
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
@@ -3865,6 +3866,8 @@ void keyboard_keys(WORD pad_now)
         g_pad_events.fetch_or(1);
     else if (on && (edge(5) || edge(7)))
         g_pad_events.fetch_or(1); // 0.32.131 (Nico): Backspace / Esc close the random look
+    if (!on && hair_variant_keys() && (edge(0) || edge(1)))
+        hair_variant_pad(edge(0) ? +1 : -1); // 0.32.149: arrow up / down on an NPC hairstyle tile with variants
     if (on) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);
@@ -3936,6 +3939,13 @@ void pad_thread_main()
                     g_camera_pad.fetch_or(2);
             }
 
+        } else if (!g_random_on.load(std::memory_order_relaxed) && hair_variant_keys()) {
+            // 0.32.149 (Nico 16:57): on an NPC hairstyle tile with variants D-pad up / down step through them.
+            want = 0x0003;
+            if (pressed & 0x0001)
+                hair_variant_pad(+1);
+            else if (pressed & 0x0002)
+                hair_variant_pad(-1);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);

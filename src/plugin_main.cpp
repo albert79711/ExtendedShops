@@ -14,6 +14,7 @@
 #include "hook_times.hpp"
 #include "item_tables.hpp"
 #include "tattoo_camera.hpp"
+#include "hair_variants.hpp"
 #include "skeleton_probe.hpp"
 #include "game_dump.hpp"
 #include "body_fit.hpp"
@@ -55,6 +56,7 @@
 #include <cstdio>
 #include <cwchar>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace {
@@ -1580,6 +1582,40 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    if (npc_styles)
+        extshops::hair_variants_tick(vise::Host(g_host));
+    // 0.32.149: hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
+    // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
+    if (npc_styles) {
+        static double since = 0.0;
+        static std::unordered_set<uint32_t> seen;
+        since += dt;
+        if (since >= 15.0 && extshops::player_in_game(vise::Host(g_host))) {
+            since = 0.0;
+            std::vector<uint32_t> fresh;
+            for (uint32_t kit : extshops::unlisted_hair_in_store(g_image_base))
+                if (seen.insert(kit).second)
+                    fresh.push_back(kit);
+            if (!fresh.empty()) {
+                SYSTEMTIME t;
+                GetLocalTime(&t);
+                std::string list;
+                for (uint32_t kit : fresh) {
+                    char w[12];
+                    std::snprintf(w, sizeof w, " %08X", kit);
+                    list += w;
+                }
+                log_line("hairstyles of NPCs nearby that the mod does not list: " + std::to_string(fresh.size()) +
+                         " new (" + std::to_string(seen.size()) + " this session):" + list.substr(0, 400));
+                if (FILE* f = _wfopen((g_dir + L"unlisted_hair.txt").c_str(), L"a")) {
+                    for (uint32_t kit : fresh)
+                        std::fprintf(f, "%08X %04d-%02d-%02d %02d:%02d:%02d\n", kit, t.wYear, t.wMonth, t.wDay,
+                                     t.wHour, t.wMinute, t.wSecond);
+                    std::fclose(f);
+                }
+            }
+        }
+    }
     if (s.developer && g_skeleton_probe) {
         extshops::tick_step("skeleton probe");
         extshops::skeleton_probe_tick(g_image_base, dt, &log_line);
@@ -1815,8 +1851,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
+    extshops::hair_variants_configure(s.hair_variant_tiles, &log_line);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
-                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair);
+                                   extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
+                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"));
     extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", L"Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
         extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));

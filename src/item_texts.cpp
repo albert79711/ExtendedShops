@@ -5,6 +5,7 @@
 #include "appearance_items.hpp"
 #include "shop_tabs.hpp"
 #include "hair_duplicates.hpp"
+#include "hair_variants.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_styles.hpp"
 
@@ -14,6 +15,7 @@
 #include <cstdio>
 #include <iterator>
 #include <mutex>
+#include <unordered_map>
 #include <vector>
 
 namespace extshops {
@@ -42,6 +44,13 @@ struct OwnText {
 };
 std::vector<OwnText> g_texts; // sorted by label; built once, never resized afterwards (the game holds pointers)
 std::atomic<const void*> g_vtable{nullptr};
+struct VariantName {
+    uint32_t label;
+    uint32_t tile;
+    std::string base;
+};
+std::vector<VariantName> g_variant_names;
+constexpr size_t kVariantNameBytes = 96;
 std::atomic<bool> g_ready{false};
 
 // Texts added after the table above was built (tab titles that depend on the game's shop tree). A fixed block,
@@ -91,7 +100,8 @@ uint32_t badge_label() { return kBadgeLabel; }
 uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
-void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups)
+void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups,
+                          const std::string& variant_word)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
@@ -116,17 +126,39 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         texts.push_back({tab, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     char name[48];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
+    // 0.32.149: hairstyles of one 3D model are one tile with variants and count once (Nico 16:57): they share the
+    // number, the tile's name shows the variant shown now (a text buffer of its own, rewritten on each step).
     size_t n = 0;
+    std::unordered_map<uint32_t, size_t> group_number; // tile -> number
     for (uint32_t kit : kVirtualHairKits) {
+        const uint32_t tile = hair_variant_tile(kit);
+        size_t number;
+        if (const auto it = group_number.find(tile); it != group_number.end())
+            number = it->second;
+        else
+            number = group_number[tile] = ++n;
         const auto dup = hair_groups ? std::find_if(std::begin(kHairDuplicates), std::end(kHairDuplicates),
                                                     [&](const HairDuplicate& h) { return h.kit == kit; })
                                      : std::end(kHairDuplicates);
         if (dup != std::end(kHairDuplicates))
-            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", kind_name(StyleGroup::Hair, 0), ++n,
+            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", kind_name(StyleGroup::Hair, 0), number,
                           static_cast<unsigned>(dup->group));
         else
-            std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), ++n);
-        texts.push_back({mix(kit), name, {}});
+            std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), number);
+        const uint32_t count = hair_variant_count(kit);
+        if (count > 1 && tile != kit) {
+            uint32_t k = 0;
+            while (k < count && hair_variant_at(tile, k) != kit)
+                ++k;
+            char full[96];
+            std::snprintf(full, sizeof full, "%s \xC2\xB7 %s %u", name, variant_word.c_str(), k + 1);
+            texts.push_back({mix(kit), full, {}});
+        } else if (count > 1) {
+            texts.push_back({mix(kit), name, {}});
+            g_variant_names.push_back({mix(kit), tile, std::string(name)});
+        } else {
+            texts.push_back({mix(kit), name, {}});
+        }
     }
     struct Counter {
         const char* kind;
@@ -145,6 +177,16 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);
+    // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.
+    for (const VariantName& v : g_variant_names) {
+        const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), v.label,
+                                         [](const OwnText& t, uint32_t l) { return t.label < l; });
+        if (it == g_texts.end() || it->label != v.label)
+            continue;
+        it->words.assign(kVariantNameBytes, ' '); // capacity for every variant's name, never reallocated
+        it->words[0] = 0;
+        hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word);
+    }
     g_ready = true;
 }
 
