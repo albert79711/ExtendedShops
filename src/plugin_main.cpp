@@ -49,6 +49,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstring>
 #include <windows.h>
 
 #include <cstdio>
@@ -844,24 +845,25 @@ struct GuiSwitch {
     bool extshops::RuleSettings::*field;
     const char* label;
     const char* help;
+    bool rec; // the recommended value (preset Immersive)
 };
 const GuiSwitch kGuiSwitches[] = {
     {"enabled", &extshops::RuleSettings::enabled, "ExtendedShops is on",
      "The main switch. Off: the shops sell only what the game sells, and bought NPC styles are not put back on after "
-     "loading a save."},
+     "loading a save.", true},
     {"locked", &extshops::RuleSettings::unlock_locked_styles, "Shops sell locked styles",
-     "Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away."},
+     "Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away.", true},
     {"npc", &extshops::RuleSettings::npc_styles, "Shops sell NPC styles",
      "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game show up "
-     "as extra items in the shops."},
+     "as extra items in the shops.", true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see Body fit)."},
+     "(see Fit to your body).", false},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
-     "keep their prices."},
+     "keep their prices.", true},
     {"every", &extshops::RuleSettings::all_styles_everywhere, "Every shop has every style",
-     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them."},
+     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.", false},
 };
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
@@ -870,6 +872,59 @@ const int kSoundSteps[] = {0, 25, 50, 75, 100};
 const char* kNotifyNames[] = {"Off", "Problems only", "Problems and actions"};
 const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom left"};
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
+
+// 0.32.144 (Nico 2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
+struct GuiPreset {
+    const char* name;
+    const char* help;
+    bool locked, npc, cross, prices, every, convert;
+};
+const GuiPreset kPresets[] = {
+    {"Immersive",
+     "Everything on, NPC styles fitted to your body (converted from your game files in the background). Styles cost money "
+     "and every shop sells its own part of them, like in the game. No styles of the other character.",
+     true, true, false, true, false, true},
+    {"Complete",
+     "Like Immersive, but every style is free, every shop sells everything, and the other character's styles are in "
+     "the shops too.",
+     true, true, true, false, true, true},
+    {"Lite",
+     "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, free, "
+     "the other character's styles included.",
+     true, true, true, false, true, false},
+};
+constexpr int kPresetCount = 3;
+bool g_fresh_ini = false;          // the ini did not exist before this start: a new install
+bool g_convert_on_finish = false;  // the setup's preset wants the styles fitted: started when the setup is done
+
+bool converted_files_present()
+{
+    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return false;
+    char line[128] = {};
+    const bool any = fgets(line, sizeof line, f) && std::strncmp(line, "# converted models deleted", 26) != 0;
+    fclose(f);
+    return any;
+}
+
+// The preset the switches match now, -1 for none (custom).
+int matching_preset()
+{
+    const extshops::RuleSettings& s = g_rules.settings();
+    bool all_conv = true, no_conv = true;
+    for (int k = 0; k < extshops::kConvKinds; ++k) {
+        all_conv = all_conv && extshops::convert_kind_wanted(k);
+        no_conv = no_conv && !extshops::convert_kind_wanted(k);
+    }
+    for (int i = 0; i < kPresetCount; ++i) {
+        const GuiPreset& p = kPresets[i];
+        if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
+            s.prices == p.prices && s.all_styles_everywhere == p.every && g_body_fit != 0 && (p.convert ? all_conv : no_conv))
+            return i;
+    }
+    return -1;
+}
 
 int style_index()
 {
@@ -956,80 +1011,59 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     const extshops::RuleSettings def;
     std::vector<GuiPage> pages;
 
+    {
+        GuiPage start{"Start", "Pick a preset with one click, or set everything yourself.", {}};
+        const int active = matching_preset();
+        static const char* ids[kPresetCount] = {"preset0", "preset1", "preset2"};
+        for (int i = 0; i < kPresetCount; ++i) {
+            std::string label = std::to_string(i + 1) + "   " + kPresets[i].name;
+            if (i == 0)
+                label += "  (recommended)";
+            if (i == active)
+                label += "   \xE2\x9C\x93"; // check mark
+            std::string help = kPresets[i].help;
+            if (kPresets[i].convert)
+                help += setup ? " Fitting starts when the setup is done." : " Fitting starts at once if it has not run yet.";
+            start.rows.push_back(action_row(ids[i], label, help));
+        }
+        start.rows.push_back(action_row("preset3", std::string("4   Custom") + (active < 0 ? "   \xE2\x9C\x93" : ""),
+                                        "Set everything yourself: goes to the next pages, where every setting is explained."));
+        start.rows.push_back(section_row("Now"));
+        start.rows.push_back(info_row("Active preset", active >= 0 ? kPresets[active].name : "Custom"));
+        pages.push_back(std::move(start));
+    }
+
     GuiPage shops{"Shops", "What the barbers, tattoo studios and nail salons sell.", {}};
     for (const GuiSwitch& w : kGuiSwitches)
-        shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), def.*(w.field)));
+        shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
     pages.push_back(std::move(shops));
 
+    // 0.32.144 (Nico): what the random look's own panel sets (style, loop, underwear, categories) is not repeated here,
+    // and the categories page is gone (they are only for the random look: its panel has them)
     GuiPage random{"Random look", "A random look from every style in the game, free. Your own look comes back afterwards.", {}};
+    random.rows.push_back(action_row("random_panel_open", "Open the random look panel",
+                                     "Switches Random look on (your look is saved first) and shows its panel at the left: new "
+                                     "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
+                                     "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
     if (!setup) {
-        random.rows.push_back(toggle_row("random_mode", "Random look",
-                                         "On: your look is saved and a random look is put on. Off: your own look comes back. "
-                                         "Controller: hold R3 + D-pad up.",
-                                         g_info_random_on.load(), false));
+        random.rows.push_back(toggle_row("random_mode", "Random look is on",
+                                         "Off: the random look ends and your own look comes back.", g_info_random_on.load(), false));
         random.rows.back().recommended.clear();
         random.rows.back().changed = false;
-        random.rows.push_back(action_row("random_new", "Put on a new random look now",
-                                         "Rolls a new random look right away (switches Random look on if it is off)."));
-        random.rows.push_back(toggle_row("random_loop", "Change the look on its own",
-                                         "A new random look again and again, every few seconds (see Change every), until "
-                                         "switched off.",
-                                         g_info_random_loop.load(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-        random.rows.push_back(toggle_row("underwear", "Underwear only",
-                                         "Takes the clothes off so tattoos can be seen (they are saved first); off puts them "
-                                         "back on.",
-                                         extshops::kept_styles_underwear_on(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-        random.rows.push_back(section_row("Settings"));
     }
-    {
-        std::string name = extshops::kept_styles_random_style_name() ? extshops::kept_styles_random_style_name() : "Balanced";
-        random.rows.push_back(choice_row("random_style", "Style",
-                                         "How much a random look puts on: Clean, Natural, Balanced, Glam (makeup), Bold, "
-                                         "Inked (tattoos), Punk (piercings) or Wild.",
-                                         name, "Balanced"));
-        random.rows.push_back(choice_row("loop_speed", "Change every",
-                                         "How often \"Change the look on its own\" puts on a new look.",
-                                         std::to_string(extshops::kept_styles_loop_seconds()) + " s", "3 s"));
-        random.rows.push_back(toggle_row("random_panel", "Show the random look panel",
-                                         "A panel at the left edge while Random look is on: what is randomized, style, "
-                                         "loop and its own small menu.",
-                                         g_random.panel, true));
-        random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
-                                         std::to_string(g_random.sound) + " %", "50 %"));
-        random.rows.push_back(choice_row("pad_symbols", "Button symbols",
-                                         "Which controller buttons the mod's panels and this menu show. Automatic: "
-                                         "PlayStation symbols when a PlayStation controller is plugged in.",
-                                         kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
-    }
+    random.rows.push_back(section_row("Settings"));
+    random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
+                                     std::to_string(g_random.sound) + " %", "50 %"));
     pages.push_back(std::move(random));
 
-    GuiPage tags{"Categories", "What \"Everything\" of the random look puts on: the shops' categories.", {}};
-    int on_count = 0;
-    for (int i = 0; i < extshops::kRandomTagCount; ++i)
-        on_count += extshops::kept_styles_random_tag(i) ? 1 : 0;
-    tags.rows.push_back(action_row("tags_all", on_count == extshops::kRandomTagCount ? "Switch all categories off" : "Switch all categories on",
-                                   "All categories in or out of \"Everything\" at once."));
-    tags.rows.push_back(section_row("Everything includes"));
-    for (int i = 0; i < extshops::kRandomTagCount; ++i) {
-        static char ids[extshops::kRandomTagCount][8];
-        snprintf(ids[i], sizeof ids[i], "tag%d", i);
-        tags.rows.push_back(toggle_row(ids[i], extshops::random_tag_title(i),
-                                       std::string("On: a random look of \"Everything\" can put on ") +
-                                           extshops::random_tag_title(i) + ". Off: it stays as it is.",
-                                       extshops::kept_styles_random_tag(i), true));
-    }
-    pages.push_back(std::move(tags));
-
-    GuiPage fit{"Body fit", "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia.", {}};
-    fit.rows.push_back(toggle_row("body_fit", "Use this body's model where the game has one",
-                                  "A style made for the other body (a man's grill on Lucia ...) uses the model for this "
-                                  "body when the game has one: every grill, some piercings and hairstyles.",
+    // 0.32.144 (Nico): named after what it does, with a short explanation
+    GuiPage fit{"Fit to your body", "NPC styles made for a man or a woman, adjusted so they sit right on Jason or Lucia.", {}};
+    fit.rows.push_back(toggle_row("body_fit", "Swap in this body's model",
+                                  "Many NPC hairstyles, piercings and grillz exist only for a male or a female body and float "
+                                  "or sit wrong on the other one. On: where the game has the same style for your body, that "
+                                  "one is used (every grill, some piercings and hairstyles).",
                                   g_body_fit != 0, true));
-    fit.rows.push_back(section_row("Fit from your game files"));
+    fit.rows.push_back(section_row("Convert the rest from your game files"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz"};
         static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2"};
@@ -1059,13 +1093,17 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "The game's own models are used again. A new Start replaces the fitted files."));
     pages.push_back(std::move(fit));
 
-    GuiPage msg{"Messages", "The mod's small message window.", {}};
+    GuiPage msg{"Messages", "The mod's small message window and the buttons it shows.", {}};
     msg.rows.push_back(choice_row("notify", "Messages",
                                   "Off: no messages. Problems only: when something did not work. Problems and actions: "
                                   "also what the mod did (styles put back, a style bought ...).",
                                   kNotifyNames[std::clamp(g_notify_level, 0, 2)], "Problems and actions"));
     msg.rows.push_back(choice_row("corner", "Message corner", "Where the small messages show up on the screen.",
                                   kCornerNames[std::clamp(g_notice_corner, 0, 3)], "Top right"));
+    msg.rows.push_back(choice_row("pad_symbols", "Button symbols",
+                                  "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
+                                  "symbols when a PlayStation controller is plugged in.",
+                                  kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
     msg.rows.push_back(toggle_row("updates", "Look for updates at game start",
                                   "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
                                   "so in a message. Nothing is downloaded.",
@@ -1112,17 +1150,37 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     return pages;
 }
 
-void reset_to_recommended()
+void apply_preset(int i)
 {
-    const extshops::RuleSettings def;
+    if (i < 0 || i >= kPresetCount)
+        return;
+    const GuiPreset& p = kPresets[i];
     auto s = g_rules.settings();
-    for (const GuiSwitch& w : kGuiSwitches)
-        s.*(w.field) = def.*(w.field);
+    s.enabled = true;
+    s.unlock_locked_styles = p.locked;
+    s.npc_styles = p.npc;
+    s.cross_character = p.cross;
+    s.prices = p.prices;
+    s.all_styles_everywhere = p.every;
     apply_settings(s);
     if (g_body_fit != 1)
         on_body_fit(nullptr, 1);
     for (int k = 0; k < extshops::kConvKinds; ++k)
-        extshops::convert_set_kind(k, true);
+        extshops::convert_set_kind(k, p.convert);
+    log_line(std::string("menu window: preset ") + p.name);
+}
+
+void start_fitting_if_needed()
+{
+    if (!extshops::convert_running() && !converted_files_present()) {
+        log_line("menu window: the preset wants the styles fitted, starting");
+        extshops::convert_start();
+    }
+}
+
+void reset_to_recommended()
+{
+    apply_preset(0);
     while (style_index() != 2)
         extshops::kept_styles_random_style_next();
     ini_write(L"Random", L"style", L"balanced");
@@ -1167,6 +1225,9 @@ void finish_setup()
         log_line("menu window: first-start setup finished");
     g_setup_done = true;
     ini_write(L"ExtendedShops", L"setup_done", L"1");
+    if (g_convert_on_finish && matching_preset() >= 0 && kPresets[matching_preset()].convert)
+        start_fitting_if_needed();
+    g_convert_on_finish = false;
     // the setup showed the body fit page: no extra hint about it later
     ini_write(L"Convert", L"asked", L"1");
 }
@@ -1190,6 +1251,30 @@ void gui_do(const extshops::GuiInput& in)
             apply_settings(s);
             return;
         }
+    if (id.rfind("preset", 0) == 0 && id.size() == 7) {
+        const int i = id[6] - '0';
+        if (i == 3) {
+            extshops::gui_set_page(1); // Custom: on to the settings
+        } else {
+            apply_preset(i);
+            if (kPresets[i].convert) {
+                if (extshops::gui_in_setup())
+                    g_convert_on_finish = true;
+                else
+                    start_fitting_if_needed();
+            }
+            if (extshops::gui_in_setup())
+                extshops::gui_set_page(5); // the setup's last page: Start, Shops, Random look, Fit, Messages, Done
+        }
+        g_gui_build_wait = 0.0;
+        return;
+    }
+    if (id == "random_panel_open") {
+        g_info_random_on = true;
+        extshops::kept_styles_open_panel();
+        extshops::gui_close(); // the panel takes the keys
+        return;
+    }
     if (id == "random_mode") {
         const bool on = flip(g_info_random_on.load());
         g_info_random_on = on;
@@ -1298,6 +1383,10 @@ void gui_main_tick(double dt)
             if (in_game >= 6.0) {
                 in_game = -1e9; // once per load of the mod
                 log_line("menu window: first start with the mod, the setup opens");
+                if (g_fresh_ini) {
+                    apply_preset(0); // a new install starts with the recommended preset
+                    g_convert_on_finish = true;
+                }
                 extshops::gui_open(true);
             }
         }
@@ -1661,6 +1750,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
+    g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
     extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
     extshops::wheel_probe_configure(g_dir, &log_line);
     extshops::wide_trace_configure(g_dir);
