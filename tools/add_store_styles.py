@@ -17,8 +17,9 @@ import sys
 
 CATEGORIES = ["864B03AE", "83BC550A", "435C1AA9", "9B1A6338", "1B2AE76C", "B7F3ECA1", "B1B19590"]
 HAIR = "864B03AE"
-# Beard ids from the barber's beard list in character_kits_streamed.zmt that no shop sells; not kits of store 0.
-EXTRA_BEARDS = ["31F5D82C", "9A47AA0A", "A8EF5701", "DE1AC157"]
+# The 4 beard ids of the barber's beard list in character_kits_streamed.zmt that no shop sells (31F5D82C 9A47AA0A
+# A8EF5701 DE1AC157) were taken out in 0.32.211: no kit record and no model in any game file, so nothing can load them.
+EXTRA_BEARDS = []
 
 src, scan, failed = sys.argv[1], sys.argv[2], set(x.strip().upper() for x in sys.argv[3].split(",") if x.strip())
 dumps = []
