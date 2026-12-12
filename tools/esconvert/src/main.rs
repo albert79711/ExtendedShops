@@ -377,7 +377,7 @@ fn run() -> Result<()> {
     let out = PathBuf::from(arg(&args, "--out").context("--out <folder> missing")?);
     let list = PathBuf::from(arg(&args, "--list").context("--list <file> missing")?);
     let measure = args.iter().any(|a| a == "--measure");
-    let prog = out.join("convert_progress.txt");
+    let prog = out.join(if arg(&args, "--findkits").is_some() { "findkits_progress.txt" } else { "convert_progress.txt" });
     #[cfg(windows)]
     unsafe {
         extern "system" { fn GetCurrentProcess() -> isize; fn SetPriorityClass(h: isize, c: u32) -> i32; }
@@ -439,6 +439,49 @@ fn run() -> Result<()> {
             }
         }
         std::fs::write(out.join("scan88.txt"), rep)?;
+        return Ok(());
+    }
+    if let Some(kf) = arg(&args, "--findkits") {
+        // developer (0.32.199): which files hold these kits (NPC styles that only come with NPCs). The per-model
+        // character kit files are named after their model (entry name = model hash); every entry of the same file
+        // type as the reference model's kit file is searched for the kit hashes (u32, 4-aligned).
+        let want: std::collections::HashSet<u32> = std::fs::read_to_string(&kf)?.lines()
+            .filter_map(|l| u32::from_str_radix(l.trim().trim_start_matches("0x"), 16).ok()).collect();
+        let refname = arg(&args, "--ref").unwrap_or_else(|| "g_m_m_m7mara_00".to_string());
+        let mut rep = String::new();
+        let rf = index.get(&name64(&refname)).with_context(|| format!("{refname} not in the game files"))?;
+        let rty = arcs[rf.arc].entries[rf.entry].ty;
+        rep.push_str(&format!("# reference {refname} ty={:?} in {}; {} kits wanted\n", rty, arcs[rf.arc].label, want.len()));
+        let types: Vec<Option<u8>> = match arg(&args, "--types") {
+            Some(t) => t.split(',').filter_map(|x| x.trim().parse::<u8>().ok()).map(Some).collect(),
+            None => vec![rty],
+        };
+        let total: usize = arcs.iter().map(|a| a.entries.iter().filter(|e| types.contains(&e.ty) && e.size < 16 << 20).count()).sum();
+        let mut done = 0usize;
+        let mut found_kits: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        for a in &arcs {
+            for e in &a.entries {
+                if !types.contains(&e.ty) || e.size >= 16 << 20 { continue; }
+                done += 1;
+                if done % 200 == 0 { progress(&out.join("findkits_progress.txt"), done, total, 0, "searching", "kits"); }
+                let b = match a.read(&exe, e) { Ok(b) => b, Err(_) => continue };
+                let mut hits: Vec<u32> = Vec::new();
+                let mut o = 0;
+                while o + 4 <= b.len() {
+                    let v = u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                    if want.contains(&v) && !hits.contains(&v) { hits.push(v); }
+                    o += 4;
+                }
+                if !hits.is_empty() {
+                    for h in &hits { found_kits.insert(*h); }
+                    rep.push_str(&format!("@ {:016X} ty={:?} size={} in {}\n", e.name, e.ty, e.size, a.label));
+                    for h in hits { rep.push_str(&format!("{h:08X}\n")); }
+                }
+            }
+        }
+        rep.push_str(&format!("# {} of {} kits found in {} files searched\n", found_kits.len(), want.len(), done));
+        std::fs::write(out.join("findkits_report.txt"), rep)?;
+        progress(&out.join("findkits_progress.txt"), done, total, 0, "done", "kits");
         return Ok(());
     }
     if let Some(fl) = arg(&args, "--find") {

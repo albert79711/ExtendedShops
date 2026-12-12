@@ -357,6 +357,24 @@ void convert_tick(double dt)
             for (int k = 0; k < kConvKinds; ++k)
                 g_want[k] = saved[k];
     }
+    // developer (0.32.199): esconvert.request holds extra arguments for a research run (e.g. --findkits findkits.txt)
+    if (exists(g_dir + L"esconvert.request")) {
+        wchar_t extra[512] = {};
+        if (FILE* f = _wfopen((g_dir + L"esconvert.request").c_str(), L"r")) {
+            fgetws(extra, 511, f);
+            fclose(f);
+        }
+        DeleteFileW((g_dir + L"esconvert.request").c_str());
+        std::wstring e = extra;
+        while (!e.empty() && (e.back() == L'\n' || e.back() == L'\r'))
+            e.pop_back();
+        if (g_game.empty())
+            g_game = find_game(g_base);
+        if (HANDLE h = launch(e, false)) {
+            CloseHandle(h);
+            log("research run of esconvert started: " + narrow(e));
+        }
+    }
     if (exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
         g_game = find_game(g_base);
