@@ -1119,6 +1119,8 @@ void send_insert(bool down)
     in.ki.wVk = VK_INSERT;
     in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_INSERT, MAPVK_VK_TO_VSC));
     in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (down ? 0 : KEYEVENTF_KEYUP);
+    if (down && !game_in_front())
+        return; // 0.32.177: never type into another program
     SendInput(1, &in, sizeof in);
 }
 
