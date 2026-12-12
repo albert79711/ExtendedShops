@@ -330,12 +330,38 @@ void restart_note_tick()
 }
 } // namespace
 
+// 0.32.200: files converted by an older esconvert (head move only, before the face-surface fit) are converted
+// again once, in the background, 90 s after the game start.
+static void refresh_old_conversion()
+{
+    static bool checked = false;
+    if (checked || g_since_start < 90.0 || g_proc || g_game.empty())
+        return;
+    checked = true;
+    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return;
+    char line[512];
+    bool fit2 = false, any = false;
+    if (fgets(line, sizeof line, f))
+        fit2 = strstr(line, "esconvert fit 2") != nullptr;
+    while (!fit2 && !any && fgets(line, sizeof line, f))
+        any = !strncmp(line, "replace", 7);
+    fclose(f);
+    if (fit2 || !any)
+        return;
+    log("converted styles are from an older converter (head move only): converting them again with the face fit");
+    notify(Notice::Action, "convert", "Fitting styles again with the improved face fit (one time, in the background)");
+    convert_start();
+}
+
 void convert_tick(double dt)
 {
     g_since_start += dt;
     if ((g_poll += dt) < 1.0)
         return;
     g_poll = 0.0;
+    refresh_old_conversion();
     // developer / test triggers
     if (exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
@@ -356,6 +382,24 @@ void convert_tick(double dt)
         if (given)
             for (int k = 0; k < kConvKinds; ++k)
                 g_want[k] = saved[k];
+    }
+    // developer (0.32.199): esconvert.request holds extra arguments for a research run (e.g. --findkits findkits.txt)
+    if (exists(g_dir + L"esconvert.request")) {
+        wchar_t extra[512] = {};
+        if (FILE* f = _wfopen((g_dir + L"esconvert.request").c_str(), L"r")) {
+            fgetws(extra, 511, f);
+            fclose(f);
+        }
+        DeleteFileW((g_dir + L"esconvert.request").c_str());
+        std::wstring e = extra;
+        while (!e.empty() && (e.back() == L'\n' || e.back() == L'\r'))
+            e.pop_back();
+        if (g_game.empty())
+            g_game = find_game(g_base);
+        if (HANDLE h = launch(e, false)) {
+            CloseHandle(h);
+            log("research run of esconvert started: " + narrow(e));
+        }
     }
     if (exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
