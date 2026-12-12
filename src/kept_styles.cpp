@@ -6171,7 +6171,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         for (uint32_t kit : body_fit_tick(ped, model, dt))
             if (std::find(due.begin(), due.end(), kit) == due.end())
                 due.push_back(kit);
-        if (!due.empty() && g_state == Dress::Idle && !shop_menu_open()) {
+        if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
             for (uint32_t kit : due)
                 take_style_off_ped(ped, kit);
             g_put_on_extra.insert(g_put_on_extra.end(), due.begin(), due.end());
@@ -6187,7 +6187,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static std::vector<uint32_t> parked;
         static uint64_t parked_at = 0, looked = 0;
         const uint64_t now = GetTickCount64();
-        if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading) {
+        if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
             if (parked.empty() && now - looked > 3000) {
                 looked = now;
                 parked = body_fit_stuck_kits(ped);
@@ -6464,6 +6464,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running || !g_options.redress_after_load ||
         g_since_look_check < kLookCheckSeconds || shop_menu_open() || remove_tile_shown())
+        return;
+    // 0.32.191: right after a shop menu closes the ped still wears the last preview until the game dresses it back;
+    // a re-dress then copied the preview make-up for good (Nico 2026-12-12 19:41)
+    if (ms_since_last_preview() < 6000)
         return;
     g_since_look_check = 0.0;
     SlowPart t("look check");
