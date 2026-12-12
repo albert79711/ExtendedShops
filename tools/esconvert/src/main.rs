@@ -13,7 +13,10 @@
 //! is FOR). Writes `<out>/converted.txt` (replace lines) and `<out>/convert_progress.txt`
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
+mod field;
+
 use anyhow::{bail, ensure, Context, Result};
+use field::{Field, V3};
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -79,8 +82,10 @@ fn f32_to_f16(v: f32) -> u16 {
 }
 
 /// Moves the strands of a hair part (type 88): the points are half floats x, y, z, w (8 bytes) in the section
-/// between the offsets at words 17 and 18 of the physical block; the two boxes at +0x30 and +0x50 move along.
-fn retarget_strands(d: &mut [u8], virt: usize, t: &M4) -> Result<usize> {
+/// between the offsets at words 17 and 18 of the physical block; the two boxes at +0x30 and +0x50 move along
+/// (with the plain head move `t`). `fit` moves each point (surface fit, see field.rs); without it `t` does.
+/// Returns the points before and after.
+fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> Result<(Vec<V3>, Vec<V3>)> {
     let w = |i: usize| -> Result<usize> {
         let o = virt + 4 * i;
         Ok(u32::from_le_bytes(d.get(o..o + 4).context("short")?.try_into()?) as usize)
@@ -93,12 +98,16 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4) -> Result<usize> {
         o
     };
     let n = (b - a) / 8;
+    let mut before = Vec::with_capacity(n);
+    let mut after = Vec::with_capacity(n);
     for i in 0..n {
         let o = virt + a + 8 * i;
         let mut p = [0.0f64; 3];
         for c in 0..3 { p[c] = f16_to_f32(u16::from_le_bytes([d[o + 2 * c], d[o + 2 * c + 1]])) as f64; }
-        let q = mv(p);
+        let q = match fit { Some(f) => f.map(&p), None => mv(p) };
         for c in 0..3 { d[o + 2 * c..o + 2 * c + 2].copy_from_slice(&f32_to_f16(q[c] as f32).to_le_bytes()); }
+        before.push(p);
+        after.push(q);
     }
     for bo in [0x30usize, 0x40, 0x50, 0x60] {
         let mut p = [0.0f64; 3];
@@ -106,7 +115,7 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4) -> Result<usize> {
         let q = mv(p);
         for c in 0..3 { d[bo + 4 * c..bo + 4 * c + 4].copy_from_slice(&(q[c] as f32).to_le_bytes()); }
     }
-    Ok(n)
+    Ok((before, after))
 }
 
 /// Grills: moved forward (-y) on top of the retarget, per model, so that their front lies about 3 mm in front
@@ -142,7 +151,17 @@ fn inv(m: &M4) -> M4 {
 const EYE: M4 = [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]];
 
 /// Inverse bind matrices of a body fragment (.zft) by bone name hash (joaat at bone +0x1C).
-fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
+fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> { Ok(skeleton_full(d, virt)?.0) }
+
+/// Bones that sit on the head surface (the skin of face, ears, scalp): pieces bound to them follow the face fit.
+/// Teeth, tongue and jaw stay with the skeleton move (grills are measured against the teeth).
+fn face_bone(name: &str) -> bool {
+    const P: [&str; 12] = ["SKEL_Head", "OH_Head", "BM_Head", "PH_Head", "FB_Root", "FB_Earring", "FB_Mask", "EarRig", "EarJaw", "BM_L_Cheek", "BM_R_Cheek", "TGT_"];
+    P.iter().any(|p| name.starts_with(p))
+}
+
+/// Inverse bind matrices and bone names (by name hash).
+fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32, String>)> {
     let r = Res { d, virt };
     let v = &d[..virt];
     let mut off = 0;
@@ -161,15 +180,21 @@ fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
             let invb = r.q(sk, 0x30)?;
             ensure!(invb != 0, "skeleton without inverse bind matrices");
             let mut out = HashMap::new();
+            let mut names = HashMap::new();
             for i in 0..n {
                 let h = r.u32(bp, i * 0x50 + 0x1C)?;
+                if let Ok(np) = r.q(bp, i * 0x50 + 0x30) {
+                    if let Ok(a) = r.at(np) {
+                        if let Some(end) = d[a..].iter().position(|&c| c == 0) { names.insert(h, String::from_utf8_lossy(&d[a..a + end]).into_owned()); }
+                    }
+                }
                 let mut m = [[0.0; 4]; 4];
                 for row in 0..4 { for col in 0..4 { m[row][col] = r.f32(invb, 64 * i + 16 * row + 4 * col)? as f64; } }
                 for row in 0..3 { m[row][3] = 0.0; }
                 m[3][3] = 1.0;
                 out.insert(h, m);
             }
-            return Ok(out);
+            return Ok((out, names));
         }
         off += 16;
     }
@@ -178,7 +203,13 @@ fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
 
 /// Moves a drawable dictionary's vertices from one body to the other. `d` = decoded resource (virtual block,
 /// then physical block).
-fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3]) -> Result<usize> {
+/// `fit` + `face`: vertices bound only to face-surface bones (or to bones the body skeletons lack) follow the
+/// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
+/// before and after.
+fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3],
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>) -> Result<(usize, Vec<V3>, Vec<V3>)> {
+    let mut fit_before: Vec<V3> = Vec::new();
+    let mut fit_after: Vec<V3> = Vec::new();
     let snapshot = d.clone();
     let r = Res { d: &snapshot, virt };
     let head = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => EYE };
@@ -203,8 +234,10 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 let nb = r.u16(m, 0x14)? as usize;
                 let bl = r.q(m, 0x28)?;
                 let mut xs = Vec::with_capacity(nb);
+                let mut on_face = Vec::with_capacity(nb);
                 for k in 0..nb {
                     let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
+                    on_face.push(face.contains(&h) || !(from.contains_key(&h) && to.contains_key(&h)));
                     // bones the body skeletons don't have (the face rig: lids, lashes, brows) follow the head
                     xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => head });
                 }
@@ -228,8 +261,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let base = r.at(data)?;
                     let off = [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64];
                     let sc = [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64];
-                    let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] != 0).collect();
-                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] != 0).collect();
+                    let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] == 4).collect();
+                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4).collect();
                     let mut np = vec![[0.0f64; 3]; n];
                     let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
                     for v in 0..n {
@@ -243,17 +276,24 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         for k in 0..3 { p[ax[k]] = fv[k]; }
                         let mut acc = [0.0f64; 3];
                         let mut wsum = 0.0;
+                        let mut all_face = true;
                         for (ws, is) in wslots.iter().zip(islots.iter()) {
                             for c in 0..4 {
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
                                 let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
                                 let t = xs.get(j).unwrap_or(&head);
+                                all_face &= on_face.get(j).copied().unwrap_or(true);
                                 for col in 0..3 { acc[col] += w * (p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col]); }
                                 wsum += w;
                             }
                         }
-                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else {
+                        let out0 = if let (Some(f), true) = (fit, all_face) {
+                            let q = f.map(&[p[0], p[1], p[2]]);
+                            fit_before.push([p[0], p[1], p[2]]);
+                            fit_after.push(q);
+                            q
+                        } else if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else {
                             let t = &head;
                             [0, 1, 2].map(|col| p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col])
                         };
@@ -307,7 +347,7 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
             }
         }
     }
-    Ok(verts)
+    Ok((verts, fit_before, fit_after))
 }
 
 /// RSC8 head of a loose resource (as the game builds it for packfile entries, 0x28CED60): the two location
@@ -355,11 +395,27 @@ fn run() -> Result<()> {
         let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
         let v = n(3)?;
         let ny: f64 = std::env::var("ES_NUDGE_Y").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        let verts = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0])?;
+        let (verts, _, _) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default())?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
         println!("{verts} vertices");
+        return Ok(());
+    }
+    if args.get(1).map(String::as_str) == Some("fitstrands") {
+        // developer check: fitstrands <src head> <virt> <dst head> <virt> <rigid x> <y> <z> <part> <virt> <out>
+        let n = |i: usize| -> Result<usize> { Ok(args.get(i).context("argument missing")?.parse()?) };
+        let fl = |i: usize| -> Result<f64> { Ok(args.get(i).context("argument missing")?.parse()?) };
+        let s = field::read_head(&std::fs::read(&args[2])?, n(3)?)?;
+        let t = field::read_head(&std::fs::read(&args[4])?, n(5)?)?;
+        let f = Field::new(&s, &t, [fl(6)?, fl(7)?, fl(8)?])?;
+        let mut d = std::fs::read(&args[9])?;
+        let mut m = EYE;
+        for c in 0..3 { m[3][c] = f.rigid[c]; }
+        let (b, a) = retarget_strands(&mut d, n(10)?, &m, Some(&f))?;
+        let old: Vec<V3> = b.iter().map(|p| [p[0] + f.rigid[0], p[1] + f.rigid[1], p[2] + f.rigid[2]]).collect();
+        println!("fit {:?} head move {:?}", field::check(&f, &b, &a), field::check(&f, &b, &old));
+        std::fs::write(&args[11], &d)?;
         return Ok(());
     }
     if args.get(1).map(String::as_str) == Some("strands") {
@@ -368,7 +424,7 @@ fn run() -> Result<()> {
         let v: usize = args[3].parse()?;
         let mut t = EYE;
         t[3][2] = args[4].parse()?;
-        let n = retarget_strands(&mut d, v, &t)?;
+        let n = retarget_strands(&mut d, v, &t, None)?.0.len();
         std::fs::write(&args[5], &d)?;
         println!("{n} points");
         return Ok(());
@@ -424,6 +480,45 @@ fn run() -> Result<()> {
     };
     let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
 
+    if let Some(nf) = arg(&args, "--classify88") {
+        // developer (converter audit): EVERY type 88 entry, which body's head its points lie on (share within 1 cm
+        // of the male / female base head) and where on the face (in male head space). names file = labels.
+        let names: HashMap<u64, String> = std::fs::read_to_string(&nf).unwrap_or_default().lines().map(|l| (name64(l.trim()), l.trim().to_string())).collect();
+        let h = |n: &str| -> Result<field::Head> { let (d, v) = read(n)?; field::read_head(&d, v) };
+        let mbase = h("head_mr1_base_000_m_full+hi")?;
+        let fbase = h("head_fr1_base_000_m_full+hi")?;
+        let fm = Field::new(&mbase, &mbase, [0.0; 3])?;
+        let ff = Field::new(&fbase, &fbase, [0.0; 3])?;
+        let mut rep = String::from("# hash name points near_male near_female rig region mean_xyz(male space)\n");
+        for a in &arcs {
+            for e in &a.entries {
+                if e.ty != Some(88) { continue; }
+                let mut b = match a.read(&exe, e) { Ok(b) => b, Err(_) => continue };
+                let virt = e.virt as usize;
+                let Ok((p, _)) = retarget_strands(&mut b, virt, &EYE, None) else { continue };
+                if p.is_empty() { continue; }
+                let step = (p.len() / 400).max(1);
+                let (mut nm, mut nf, mut c) = (0usize, 0usize, 0usize);
+                let mut mean = [0.0; 3];
+                for q in p.iter().step_by(step) {
+                    c += 1;
+                    if fm.src_dist(q) < 0.01 { nm += 1; }
+                    if ff.src_dist(q) < 0.01 { nf += 1; }
+                    for k in 0..3 { mean[k] += q[k]; }
+                }
+                for k in 0..3 { mean[k] /= c as f64; }
+                let (sm, sf) = (nm as f64 / c as f64, nf as f64 / c as f64);
+                let rig = if sm > 0.5 && sm > sf + 0.2 { "mr1" } else if sf > 0.5 && sf > sm + 0.2 { "fr1" } else if sm.max(sf) > 0.5 { "both" } else { "-" };
+                let mut m = mean;
+                if rig == "fr1" { m[2] += 0.0936; m[1] += 0.0007; }
+                let region = if m[1] > -0.06 || m[2] > 0.745 { "scalp" } else if m[2] < 0.645 { "beard" } else if m[2] < 0.705 && m[2] > 0.68 { "lashes" } else if m[2] >= 0.705 { "brows" } else { "face" };
+                rep.push_str(&format!("{:016X} {} {} {:.2} {:.2} {rig} {region} {:.3} {:.3} {:.3}\n", e.name, names.get(&e.name).map(String::as_str).unwrap_or("-"),
+                    p.len(), sm, sf, mean[0], mean[1], mean[2]));
+            }
+        }
+        std::fs::write(out.join("classify88.txt"), rep)?;
+        return Ok(());
+    }
     if let Some(nf) = arg(&args, "--scan88") {
         // developer: every type 88 (strand) entry whose name is not in the given names file, with its boxes
         let known: std::collections::HashSet<u64> = std::fs::read_to_string(&nf)?.lines().map(|l| name64(l.trim())).collect();
@@ -571,8 +666,37 @@ fn run() -> Result<()> {
     }
     let (fd, fv) = read("ambient_femalebody")?;
     let (md, mv) = read("ambient_malebody")?;
-    let female = skeleton(&fd, fv)?;
-    let male = skeleton(&md, mv)?;
+    let (female, fnames) = skeleton_full(&fd, fv)?;
+    let (male, mnames) = skeleton_full(&md, mv)?;
+    let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
+    // surface fit: the base head of the body a style was made for -> the played character's own head
+    let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
+        match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }
+    };
+    let fits: Option<(Field, Field)> = if args.iter().any(|a| a == "--no-fit") { None } else {
+        let r = (|| -> Result<(Field, Field)> {
+            let h = |n: &str| -> Result<field::Head> { let (d, v) = read(n)?; field::read_head(&d, v).with_context(|| n.to_string()) };
+            let mbase = h("head_mr1_base_000_m_full+hi")?;
+            let fbase = h("head_fr1_base_000_m_full+hi")?;
+            let lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
+            let jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
+            let t1 = head_move(&male, &female);
+            let t2 = head_move(&female, &male);
+            Ok((Field::new(&mbase, &lucia, [t1[3][0], t1[3][1], t1[3][2]])?, Field::new(&fbase, &jason, [t2[3][0], t2[3][1], t2[3][2]])?))
+        })();
+        match r { Ok(f) => Some(f), Err(e) => { eprintln!("surface fit off (heads not readable): {e:#}"); None } }
+    };
+    let fit_for = |body: u8| -> Option<&Field> { fits.as_ref().map(|(a, b)| if body == 1 { a } else { b }) };
+    // self-check: every converted part, measured against the played character's head (see field::check)
+    let mut check = String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n");
+    let mut check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
+        let Some(f) = fit_for(body) else { return };
+        let (n, p90, mx) = field::check(f, before, after);
+        if n == 0 { return; }
+        let old: Vec<V3> = before.iter().map(|p| [0, 1, 2].map(|c| p[0] * t[0][c] + p[1] * t[1][c] + p[2] * t[2][c] + t[3][c])).collect();
+        let (_, op90, omx) = field::check(f, before, &old);
+        check.push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1}{}\n", if p90 > 4.0 { " OUTLIER" } else { "" }));
+    };
     let total = jobs.len() + hair.len();
     let mut lines = Vec::new();
     let mut bytes = 0u64;
@@ -587,7 +711,10 @@ fn run() -> Result<()> {
             if !index.contains_key(&name64(&full)) { continue; }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
-                retarget(&mut d, virt, from, to, grill_nudge(n))?;
+                // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
+                let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
+                let (_, fb, fa) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, &face)?;
+                if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 let mut f = std::fs::File::create(&path)?;
                 f.write_all(&rsc8(virt, d.len() - virt))?;
@@ -617,7 +744,8 @@ fn run() -> Result<()> {
         for part in strand_parts(b) {
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&part)?;
-                retarget_strands(&mut d, virt, &t)?;
+                let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(*body))?;
+                check_line(&part, *body, &sb, &sa, &t);
                 let path = dir.join(format!("{part}.strands"));
                 let mut f = std::fs::File::create(&path)?;
                 f.write_all(&rsc8v(virt, d.len() - virt, 0x6A))?;
@@ -637,9 +765,10 @@ fn run() -> Result<()> {
         }
         if hi % 8 == 7 { std::thread::yield_now(); }
     }
-    let mut txt = String::from("# converted models (esconvert): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 2): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     for l in &lines { txt.push_str(l); txt.push('\n'); }
     std::fs::write(out.join("converted.txt"), txt)?;
+    let _ = std::fs::write(out.join("convert_check.txt"), &check);
     progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
     Ok(())
