@@ -3371,8 +3371,39 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
     // make-up is rolled).
     const bool makeup_rolled = !forced && do_makeup && (!all || roll(1, 100) <= makeup_chance);
-    if (makeup_rolled)
-        add(pick(makeup));
+    if (makeup_rolled) {
+        // 0.32.202 (Nico: the make-ups look too much alike): first a barber make-up tab other than the last roll's
+        // (every tab equally likely, the big one no longer wins nearly every time), then a make-up of it that none of
+        // the last 12 rolls had.
+        static int last_page = -1;
+        static std::vector<uint32_t> recent;
+        std::map<int, std::vector<uint32_t>> by_page;
+        for (const auto* v : {&makeup.npc, &makeup.game})
+            for (uint32_t k : *v) {
+                AppearanceItem d{};
+                if (describe(k, d))
+                    by_page[d.sub_page].push_back(k);
+            }
+        uint32_t chosen = 0;
+        if (!by_page.empty()) {
+            std::vector<int> pages;
+            for (const auto& [pg, list] : by_page)
+                if (pg != last_page || by_page.size() == 1)
+                    pages.push_back(pg);
+            const int pg = pages[static_cast<size_t>(roll(0, static_cast<int>(pages.size()) - 1))];
+            std::vector<uint32_t> fresh;
+            for (uint32_t k : by_page[pg])
+                if (std::find(recent.begin(), recent.end(), k) == recent.end())
+                    fresh.push_back(k);
+            const std::vector<uint32_t>& from = fresh.empty() ? by_page[pg] : fresh;
+            chosen = from[static_cast<size_t>(roll(0, static_cast<int>(from.size()) - 1))];
+            last_page = pg;
+            recent.push_back(chosen);
+            if (recent.size() > 12)
+                recent.erase(recent.begin());
+        }
+        add(chosen ? chosen : pick(makeup));
+    }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted = model != kLuciaModel &&
                               (forced ? forced->beard : all ? g_random.beard : what == RandomWhat::Beard || beard_colour_only);
