@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.219";
+constexpr const char* kVersion = "0.32.220";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 

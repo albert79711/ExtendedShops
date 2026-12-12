@@ -152,6 +152,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
+bool shop_menu_open_for_guard(); // 0.32.220: shop ped still there since the last preview (15 min)
 bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
 bool shop_closed_since_preview(); // 0.32.177: the shop's ped left after the last preview
 

@@ -2115,27 +2115,9 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
 {
     const HookTimer timer(Timed::TextLookup);
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
-    // 0.32.215 (Nico: "Remove Makeup" in Lucia's beard tab): the barber script sets its remove prompt only for make-up
-    // ("Remove Makeup") and nails ("Remove Polish") and leaves it as it is on any other tile (shared.cs func_43AD46),
-    // so it stays from the make-up tab on beards, where F does nothing (func_96B5AF). The label reads empty there.
-    if (e && (label == kRemoveMakeupLabel || label == kRemovePolishLabel) && shop_menu_open()) {
-        int group = -1;
-        const uint32_t on = shop_focus_kit(&group);
-        const int wanted = static_cast<int>(label == kRemoveMakeupLabel ? StyleGroup::Makeup : StyleGroup::Nails);
-        const bool hide = group >= 0 && group != wanted;
-        static std::atomic<uint64_t> last{0};
-        static std::atomic<int> lines{0};
-        const uint64_t what = (uint64_t(label) << 32) ^ on ^ (hide ? 1ull << 63 : 0);
-        if (g_log && (last.exchange(what) != what || lines.load() < 12) && lines.fetch_add(1) < 300) {
-            char line[200];
-            std::snprintf(line, sizeof line, "remove prompt %08X looked up while the player is on %08X (group %d): %s",
-                          label, on, group, hide ? "shown empty (not that kind)" : "left");
-            g_log(line);
-        }
-        if (hide)
-            if (TextEntry* empty = own_text_entry(kEmptyPromptLabel))
-                return empty;
-    }
+    // 0.32.220: 0.32.218 showed "Remove Makeup" empty on tiles of another kind. The label is looked up only once,
+    // when the script makes the prompt (right after a purchase, 23:36:25), not when the tile changes: it hid the
+    // real prompt after a make-up purchase and never reached the leftover one on beards. Taken out again.
     const bool own = !e && is_own_text_label(label);
     if (developer()) {
         // The labels looked up around an NPC style's name, to see what the menu asks for and in which order.
