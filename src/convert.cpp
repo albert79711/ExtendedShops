@@ -114,6 +114,19 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
         log("could not start esconvert.exe (error " + std::to_string(GetLastError()) + ")");
         return nullptr;
     }
+    // 0.32.204: esconvert ends with the game (it kept running after the game was closed and the game would not
+    // start again, Nico 21:28): a job that kills its processes when the game's last handle to it goes
+    static HANDLE job = [] {
+        HANDLE j = CreateJobObjectW(nullptr, nullptr);
+        if (j) {
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
+            li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            SetInformationJobObject(j, JobObjectExtendedLimitInformation, &li, sizeof li);
+        }
+        return j;
+    }();
+    if (job && !AssignProcessToJobObject(job, pi.hProcess))
+        log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) + "): it may outlive the game");
     CloseHandle(pi.hThread);
     if (wait) {
         WaitForSingleObject(pi.hProcess, 120000);
@@ -227,9 +240,10 @@ void convert_set_kind(int k, bool on)
 }
 bool convert_running() { return g_proc != nullptr; }
 
+bool esconvert_running_elsewhere();
 void convert_start()
 {
-    if (g_proc) {
+    if (g_proc || esconvert_running_elsewhere()) {
         notify(Notice::Action, "convert", "Fitting styles to the body is already running");
         return;
     }
@@ -250,7 +264,10 @@ void convert_start()
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    g_proc = launch(L"--kinds " + kinds, false);
+    // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
+    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
+    log("kit models for the converter: " + std::to_string(km));
+    g_proc = launch(L"--kinds " + kinds + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
     g_since_start = 0.0;
     log("started for " + narrow(kinds));
     if (g_proc)
@@ -330,12 +347,39 @@ void restart_note_tick()
 }
 } // namespace
 
+bool esconvert_running_elsewhere()
+{
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ExtendedShopsEsconvert")) {
+        CloseHandle(m);
+        return true;
+    }
+    return false;
+}
 // 0.32.200: files converted by an older esconvert (head move only, before the face-surface fit) are converted
-// again once, in the background, 90 s after the game start.
+// again once, in the background, 90 s after the game start. 0.32.204: so is a conversion that was cut off
+// (convert_running.txt left behind); a run of an earlier mod instance (hot reload) is waited for.
 static void refresh_old_conversion()
 {
-    static bool checked = false;
-    if (checked || g_since_start < 90.0 || g_proc || g_game.empty())
+    static bool checked = false, redone = false, reloaded = false;
+    static double last = 0.0;
+    if (g_since_start < 90.0 || g_proc || g_game.empty() || g_since_start - last < 5.0)
+        return;
+    last = g_since_start;
+    const bool marker = exists(g_dir + L"convert_running.txt");
+    if (marker) {
+        if (redone || esconvert_running_elsewhere())
+            return;
+        redone = checked = true;
+        log("the last conversion did not finish: converting again");
+        notify(Notice::Action, "convert", "Fitting styles again: the last run was cut off (in the background)");
+        convert_start();
+        return;
+    }
+    if (body_fit_list_skipped() && !reloaded && !esconvert_running_elsewhere()) {
+        reloaded = true; // a run of the earlier instance finished: use its list
+        body_fit_reload_converted_later(g_dir + L"converted.txt");
+    }
+    if (checked)
         return;
     checked = true;
     FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
@@ -344,14 +388,14 @@ static void refresh_old_conversion()
     char line[512];
     bool fit2 = false, any = false;
     if (fgets(line, sizeof line, f))
-        fit2 = strstr(line, "esconvert fit 2") != nullptr;
+        fit2 = strstr(line, "esconvert fit 3") != nullptr;
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
-    if (fit2 || !any)
+    if (fit2 || !any || esconvert_running_elsewhere())
         return;
-    log("converted styles are from an older converter (head move only): converting them again with the face fit");
-    notify(Notice::Action, "convert", "Fitting styles again with the improved face fit (one time, in the background)");
+    log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit models)");
+    notify(Notice::Action, "convert", "Fitting styles again: improved fit, more parts (one time, in the background)");
     convert_start();
 }
 
@@ -433,7 +477,7 @@ void convert_tick(double dt)
         const std::string line = (have && state == "converting"
                                       ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
                                       : std::string("reading the game files")) +
-                                 "\x01Please don't enter a shop until it is done";
+                                 "\x01You can keep playing and use shops meanwhile";
         overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
@@ -451,8 +495,9 @@ void convert_tick(double dt)
                      std::to_string(total) + " models (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
                      8.0f, "convert_progress");
-        g_restart_note = true;
-        g_note_shown = false;
+        // 0.32.203 (Nico): no restart: files are replaced whole (esconvert writes a copy and swaps it in), and worn
+        // styles whose models the game still holds go off and on again once those slots are free (body_fit fresh)
+        notify(Notice::Action, "convert", "Worn styles take the fitted shape in a moment, no restart needed");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }
