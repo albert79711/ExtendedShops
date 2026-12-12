@@ -857,7 +857,7 @@ void detour(NativeCallContext* c)
         // (C0000002 / C0000003, the menu's own checks at highlighting carry 1 or 2 in the high half). In a style
         // shop such a purchase without a confirm press (pad A, Enter, Space, left click) in the last 2.5 s is refused.
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
-            g_purchase_guard && shop_menu_open()) {
+            g_purchase_guard && shop_menu_open_for_guard()) {
             const long long since = input_device_ms_since_confirm();
             if (since > 2500) {
                 c->result[0] = 0xB1362542u; // the game's own "not unlocked for purchase": nothing is booked
@@ -868,6 +868,14 @@ void detour(NativeCallContext* c)
                               "): refused, nothing booked");
                 return;
             }
+        }
+        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) && g_dev_log) {
+            // 0.32.220: every purchase the guard let through, with why (the 23:30:29 one left no line at all)
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 200)
+                g_dev_log("purchase guard: purchase let through (guard " + std::string(g_purchase_guard ? "on" : "off") +
+                          ", shop ped there " + (shop_menu_open_for_guard() ? "yes" : "no") + ", confirm press " +
+                          std::to_string(input_device_ms_since_confirm()) + " ms ago)");
         }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
