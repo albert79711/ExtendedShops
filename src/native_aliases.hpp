@@ -23,6 +23,7 @@ int install_alias_hooks(uintptr_t image_base, std::string& details);
 // check that is running on this thread.
 void note_reset_tile_in_purchase(uint32_t tile);
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
+void set_purchase_guard(bool on); // 0.32.209
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_problem_log(void (*log)(const std::string&));
 void set_alias_developer_log(void (*log)(const std::string&));

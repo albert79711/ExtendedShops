@@ -4322,6 +4322,7 @@ void pad_thread_main()
     uint64_t held_since = 0, last_repeat = 0;
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
         Sleep(4);
+        input_device_press_tick();
         const RandomLookOptions o = g_random;
         PadState st{};
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
@@ -4421,9 +4422,7 @@ void pad_thread_start()
             g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
     }
     log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO", g_set_mask ? "yes" : "no (the game sees the buttons)");
-    if (!g_raw_state)
-        return;
-    g_pad_stop = false;
+    g_pad_stop = false; // 0.32.209: runs without a pad too (it reads the keys for the purchase guard)
     g_pad_thread = std::thread(pad_thread_main);
 }
 

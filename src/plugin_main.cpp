@@ -2069,6 +2069,13 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
         }
         extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+        // [ExtendedShops] purchase_guard (0.32.209, default 1): a shop purchase without a confirm press is refused
+        int guard = GetPrivateProfileIntW(L"ExtendedShops", L"purchase_guard", -1, g_ini.c_str());
+        if (guard < 0) {
+            guard = 1;
+            WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
+        }
+        extshops::set_purchase_guard(guard != 0);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
