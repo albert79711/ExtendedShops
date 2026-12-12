@@ -59,6 +59,8 @@ void key_event(WORD vk, bool up)
     in.ki.wVk = vk;
     in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
     in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
+    if (!up && !game_is_foreground())
+        return; // 0.32.177: never type into another program
     SendInput(1, &in, sizeof(INPUT));
 }
 
@@ -335,7 +337,7 @@ void step(const vise::Host& host, int direction)
     // 0.32.130: the blackboard write alone moved no camera (Nico 15:36, log: key written, view unchanged): the
     // anim script reads the key only when the studio focuses a tile. Mode 1 now writes the key AND hops the tile,
     // mode 3 = blackboard only (research).
-    if (g_refresh && GetForegroundWindow()) {
+    if (g_refresh && game_is_foreground()) {
         if (g_mode == 1 || g_mode == 3)
             bb_refresh_start(host, kit, pick);
         if (g_mode != 3)
@@ -439,8 +441,8 @@ void panel_tick()
             g_log(line);
         }
     }
-    const bool hair = studio && on_tile && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
-    bool cam = studio && kit && !random_look_on();
+    const bool hair = studio && on_tile && !shop_closed_since_preview() && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
+    bool cam = studio && kit && !random_look_on() && !shop_closed_since_preview(); // 0.32.177: gone once the studio closes
     std::string head, body, keys;
     if (cam) {
         const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
@@ -553,21 +555,21 @@ void tattoo_camera_tick(const vise::Host& host)
     const int keys[2] = {VK_PRIOR, VK_NEXT};
     const uint32_t pad = take_tattoo_camera_pad();
     for (int i = 0; i < 2; ++i) {
-        const bool down = (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+        const bool down = game_is_foreground() && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
         if ((down && !g_was_down[i]) || (pad & (i == 0 ? 1u : 2u)))
             step(host, i == 0 ? 1 : -1);
         g_was_down[i] = down;
     }
     // 0.32.154: T (keyboard) / L3 (pad) = tied-back hair on / off while the studio ties it (panel shown)
     static bool t_was = false;
-    const bool t = (GetAsyncKeyState('T') & 0x8000) != 0;
+    const bool t = game_is_foreground() && (GetAsyncKeyState('T') & 0x8000) != 0;
     if (g_panel_shown && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
         ((t && !t_was) || (pad & 8u))) {
         set_tie_hair(!tie_hair_on());
         save();
         if (g_log)
             g_log(std::string("tattoo studio: tied-back hair ") + (tie_hair_on() ? "on" : "off") + " (T / L3)");
-        if (g_refresh && GetForegroundWindow())
+        if (g_refresh && game_is_foreground())
             refresh_start(g_focus_kit); // the next preview shows it
     }
     t_was = t;

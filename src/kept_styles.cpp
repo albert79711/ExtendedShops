@@ -2105,6 +2105,13 @@ void watch_shop_ped()
 }
 
 // Whether a shop menu is probably open: a preview lately, and the shop's own ped not gone since.
+// 0.32.177: the shop's own ped vanished after its last preview = the menu was closed (no quiet time: the studio
+// panels stay while the player sits on one tile).
+bool shop_closed_since_preview()
+{
+    return g_shop_ped_gone_ms.load(std::memory_order_relaxed) >= g_last_kit_ms.load(std::memory_order_relaxed);
+}
+
 bool shop_menu_open()
 {
     if (ms_since_last_preview() >= kShopQuietMs)

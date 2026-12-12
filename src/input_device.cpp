@@ -103,6 +103,13 @@ void check_pad_kind()
 
 } // namespace
 
+bool game_is_foreground()
+{
+    DWORD pid = 0;
+    HWND w = GetForegroundWindow();
+    return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
+}
+
 void input_device_tick()
 {
     static unsigned n = 0;
@@ -110,7 +117,7 @@ void input_device_tick()
         g_device = 1;
         check_pad_kind();
     }
-    else if ((++n & 1) == 0 && GetForegroundWindow() && GetTickCount64() >= g_ignore_keys_until.load() &&
+    else if ((++n & 1) == 0 && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
              keyboard_or_mouse_active())
         g_device = 0;
 }
