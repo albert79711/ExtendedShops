@@ -456,6 +456,8 @@ double g_since_watch = 0.0;
 double g_since_save = 0.0;
 std::atomic<bool> g_redress_asked{false};
 std::atomic<bool> g_random_asked{false}; // the menu's random look
+std::atomic<uint32_t> g_clear_asked{0}; // 0.32.161: style groups to take off (panel, X on a category)
+std::atomic<uint32_t> g_clear_zone{0};   // ... only this tattoo zone (0 = all)
 std::atomic<int> g_cam_preset{0}; // 0.32.141: index into kCamPresets
 std::atomic<bool> g_loop_armed{false}; // 0.32.134 (Nico): the Loop row only sets the time, Randomize starts / stops
 std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
@@ -2879,11 +2881,23 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
 
 // Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through
 // the inventory. `keep`: styles that stay (the new roll).
-void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups, const std::vector<uint32_t>& keep)
+void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups, const std::vector<uint32_t>& keep,
+                        uint32_t zone = 0)
 {
     if (!groups)
         return;
-    const auto kept_back = [&](uint32_t k) { return std::find(keep.begin(), keep.end(), k) != keep.end(); };
+    // 0.32.161: zone != 0 = only tattoos of that zone count (the rest counts as kept back)
+    const auto in_zone = [&](uint32_t key) {
+        if (!zone)
+            return true;
+        if (kit_category(key) == zone)
+            return true;
+        for (uint32_t k : kits_of_item(key))
+            if (kit_category(k) == zone)
+                return true;
+        return false;
+    };
+    const auto kept_back = [&](uint32_t k) { return std::find(keep.begin(), keep.end(), k) != keep.end() || !in_zone(k); };
     std::vector<uint32_t> off;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -2913,6 +2927,8 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
         StyleGroup grp{};
         if (style_of_kit(kit, item, grp) && kept_back(item))
             continue;
+        if (zone && kit_category(kit) != zone)
+            continue;
         remove_kit_from_ped(ped, kit);
         if (std::find(g_take_off.begin(), g_take_off.end(), kit) == g_take_off.end())
             g_take_off.push_back(kit); // also out of the copy the next dressing makes
@@ -2928,6 +2944,17 @@ std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint
 
 std::vector<uint32_t> g_restore_inv_off; // 0.32.82: rolled inventory items to unequip after the put-back's load
 uint32_t g_restore_inv_inventory = 0;
+
+// 0.32.161 (Nico): take only one kind off (all make-up, all tattoos ...), the rest stays.
+void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups)
+{
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t zone = g_clear_zone.exchange(0);
+    reset_style_groups(ped, model, inventory, groups, {}, zone);
+    log("random look: groups %X taken off (panel, zone %08X)", groups, zone);
+}
 
 bool restore_look(EntityHandle ped, uint32_t model)
 {
@@ -3840,7 +3867,7 @@ bool game_has_focus()
 }
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[9] = {};
+    static bool was[10] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus() || gui_is_open()) { // 0.32.137: the mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -3849,9 +3876,9 @@ void keyboard_keys(WORD pad_now)
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
-    const bool now[9] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
+    const bool now[10] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
                          down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
-                         ctrl_shift && down('R'), down(VK_ESCAPE), down('H') && !down(VK_CONTROL)};
+                         ctrl_shift && down('R'), down(VK_ESCAPE), down('H') && !down(VK_CONTROL), down(VK_DELETE)};
     const bool on = g_random_on.load(std::memory_order_relaxed);
     const bool menu = on && g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
     const uint64_t t = GetTickCount64();
@@ -3876,6 +3903,8 @@ void keyboard_keys(WORD pad_now)
             g_pad_events.fetch_or(1024);
         if (edge(8))
             g_pad_events.fetch_or(32);
+        if (edge(9) && menu)
+            g_pad_events.fetch_or(2048); // 0.32.161: Delete takes the category off
     }
     std::copy(std::begin(now), std::end(now), std::begin(was));
 }
@@ -3925,8 +3954,10 @@ void pad_thread_main()
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
-            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 : 0));
-            if (menu && (pressed & 0x2000))
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
+            if (menu && (pressed & 0x4000))
+                g_pad_events.fetch_or(2048); // 0.32.161 (Nico): X / square takes the category off
+            else if (menu && (pressed & 0x2000))
                 g_pad_events.fetch_or(1); // 0.32.131 (Nico): B / circle closes the random look while the panel shows
             else if (menu && o.pad_include && (pressed & o.pad_include))
                 g_pad_events.fetch_or(1024);
@@ -4063,6 +4094,8 @@ int tag_group_of(int tag)
             return g;
     return -1;
 }
+// 0.32.161 (Nico): X / square (Delete on the keyboard) on a category row takes that category off. Hair is never
+// taken off (no bald look). zone: one tattoo zone only.
 int group_on_count(int g)
 {
     int n = 0;
@@ -4075,6 +4108,31 @@ struct MenuItem {
     int tag;
 };
 std::atomic<int> g_menu_cursor{0};
+bool category_clear_of(const MenuItem& it, uint32_t& groups, uint32_t& zone)
+{
+    groups = 0;
+    zone = 0;
+    if (it.type == MenuRow::Group) {
+        if (it.tag == 1)
+            groups = group_bit(StyleGroup::FacialHair);
+        else if (it.tag == 2)
+            groups = group_bit(StyleGroup::Tattoos);
+    } else if (it.type == MenuRow::Tag) {
+        const int t = it.tag;
+        if (t == kTagBeard || t == kTagBeardColour)
+            groups = group_bit(StyleGroup::FacialHair);
+        else if (t == 4)
+            groups = group_bit(StyleGroup::Makeup);
+        else if (t >= kTagZoneFirst && t <= kTagZoneLast) {
+            groups = group_bit(StyleGroup::Tattoos);
+            zone = kRandomTags[t].zone;
+        } else if (t == 16)
+            groups = group_bit(StyleGroup::Piercings);
+        else if (t == 17)
+            groups = group_bit(StyleGroup::Grills);
+    }
+    return groups != 0;
+}
 std::vector<MenuItem> menu_rows(bool lucia)
 {
     // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
@@ -4125,6 +4183,13 @@ std::string menu_caption(const MenuItem& it)
         return kStyleText[st];
     }
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
+    case MenuRow::Tag:
+    case MenuRow::Group: {
+        uint32_t gr = 0, zn = 0;
+        if (!category_clear_of(it, gr, zn))
+            return "";
+        return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
+    }
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
     case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
     default: return "";
@@ -5354,6 +5419,18 @@ void random_pad_tick(const vise::Host& host)
         random_message(host, std::string("Random look style: ") + kept_styles_random_style_name());
         return;
     }
+    if (ev & 2048) {
+        const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
+        uint32_t groups = 0, zone = 0;
+        if (category_clear_of(rows[menu_cursor_clamped(rows)], groups, zone)) {
+            g_clear_zone = zone;
+            g_clear_asked.fetch_or(groups);
+            play_sound_cue(SoundCue::Down);
+            log("random look: take off asked in the panel (groups %X, zone %08X)", groups, zone);
+        } else
+            play_sound_cue(SoundCue::Tick);
+        return;
+    }
     if (ev & 1024) {
         // 0.32.102: X on the panel menu's row.
         const bool lucia = g_player_model.load() == kLuciaModel;
@@ -5674,6 +5751,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
             g_restore_asked = false;
         else if (ped.valid() && !loading && g_random_asked.exchange(false))
             apply_random_look(host, ped, model);
+        else if (const uint32_t cg = ped.valid() && !loading ? g_clear_asked.exchange(0) : 0)
+            clear_style_groups(ped, model, cg);
         else if ((check_random_wait(), g_redress_asked.exchange(false)) && ped.valid() && !loading)
             start_dressing(ped, model, true);
         return;
@@ -5823,6 +5902,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (g_random_asked.exchange(false)) {
         apply_random_look(host, ped, model);
+        return;
+    }
+    if (const uint32_t cg = g_clear_asked.exchange(0)) {
+        clear_style_groups(ped, model, cg);
         return;
     }
     check_random_wait();
