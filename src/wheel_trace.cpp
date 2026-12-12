@@ -2,10 +2,13 @@
 #include "safe_lock.hpp"
 #include "wheel_trace.hpp"
 
+#include <windows.h>
+
 #include <MinHook.h>
 #include <array>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 #include <unordered_set>
 #include <utility>
@@ -18,7 +21,8 @@ namespace extshops {
 namespace {
 
 constexpr size_t kSites = std::size(kTraceSites);
-constexpr int kMostLines = 6000;
+constexpr int kMostLines = 20000;
+uintptr_t g_game_lo = 0, g_game_hi = 0; // only calls from the game's own code (its scripts) are logged
 
 Handler g_orig[kSites] = {};
 void (*g_log)(const std::string&) = nullptr;
@@ -31,6 +35,12 @@ uint64_t mix(uint64_t h, uint64_t v) { return (h ^ v) * 0x100000001B3ull; }
 template <size_t I>
 void detour(NativeCallContext* c)
 {
+    const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    static const bool noisy = std::strstr(kTraceSites[I].name, "_GET_PERSCHAR_INDEX_FROM_PED_INDEX") != nullptr;
+    if (noisy || (g_game_hi && (from < g_game_lo || from >= g_game_hi))) { // the mod's own or another plugin's call
+        g_orig[I](c);
+        return;
+    }
     uint64_t a[4] = {};
     const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
     for (int i = 0; i < n && i < 4; ++i)
@@ -69,6 +79,12 @@ int install_wheel_trace(uintptr_t base, void (*log)(const std::string&), std::st
 {
     static const auto detours = make_detours(std::make_index_sequence<kSites>{});
     g_log = log;
+    {
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
+        g_game_lo = base;
+        g_game_hi = base + nt->OptionalHeader.SizeOfImage;
+    }
     int hooked = 0;
     for (size_t i = 0; i < kSites; ++i) {
         const uintptr_t target = base + kTraceSites[i].rva;

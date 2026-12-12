@@ -57,12 +57,25 @@ void set_chosen_pose(uint32_t studio, uint32_t item, uint32_t pose_item)
 
 uint32_t current_studio() { return g_current_studio.load(std::memory_order_relaxed); }
 
+// 0.32.133 (Nico 15:47): the camera picked last stays for every NPC tattoo of the zone (sticky), and the
+// player can switch the whole override off (game camera = the stand-in table only).
+std::atomic<bool> g_pose_override{true};
+std::atomic<uint32_t> g_sticky_pose{0};
+void set_pose_override(bool on) { g_pose_override.store(on, std::memory_order_relaxed); }
+bool pose_override() { return g_pose_override.load(std::memory_order_relaxed); }
+void set_sticky_pose(uint32_t pose_item) { g_sticky_pose.store(pose_item, std::memory_order_relaxed); }
+
 uint32_t pose_stand_in(uint32_t item)
 {
     const uint32_t studio = g_current_studio.load(std::memory_order_relaxed);
     if (!studio)
         return 0;
     std::lock_guard<SafeMutex> g(g_pose_mutex);
+    const auto it0 = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);
+    if (!g_pose_override.load(std::memory_order_relaxed))
+        return it0 == g_pose_stand_ins.end() ? 0 : it0->second;
+    if (const uint32_t sticky = g_sticky_pose.load(std::memory_order_relaxed); sticky && it0 != g_pose_stand_ins.end())
+        return sticky;
     if (const auto chosen = g_chosen_poses.find((uint64_t(studio) << 32) | item); chosen != g_chosen_poses.end())
         return chosen->second;
     const auto it = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);

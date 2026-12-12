@@ -428,7 +428,13 @@ void mod_picture_size(uint32_t& width, uint32_t& height)
 }
 
 void mod_picture_swap_red_blue(bool on) { g_swap_red_blue.store(on); }
+bool mod_picture_swaps_red_blue() { return g_swap_red_blue.load(); }
 
 void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20, 100)); }
+
+bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
+{
+    return decode(file, pixels, width, height);
+}
 
 } // namespace extshops

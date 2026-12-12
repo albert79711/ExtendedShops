@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -24,6 +25,8 @@ void item_tables_tick(uintptr_t image_base);
 bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
+// 0.32.149: hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
+std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
 // Developer: logs which item's UI data holds this picture key (and, when not 0, this texture name beside it).
@@ -43,5 +46,9 @@ size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size
 // costs back. Returns how many entries changed.
 size_t sync_npc_style_costs(bool enabled);
 bool npc_style_has_own_costs(uint32_t key);
+
+// The text labels of an item's UI data: its name and, for piercings, the title ("Nose Ring"; the name is then the
+// metal). False when the item has no UI data.
+bool ui_text_labels(uintptr_t image_base, uint32_t item, uint32_t& name, uint32_t& title);
 
 } // namespace extshops

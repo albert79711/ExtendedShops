@@ -1,0 +1,27 @@
+// ExtendedShops - which input the player used last: keyboard / mouse or controller (0.32.117, Nico 2026-12-12:
+// panels show only the keys of the device in use, switching live). Shared by the tattoo camera and random look panels.
+#pragma once
+
+namespace extshops {
+
+enum class InputDevice { Keyboard = 0, Controller = 1 };
+
+// Polls keyboard, mouse and pad 0 (cheap; call it every tick, any thread that ticks).
+void input_device_tick();
+// The device used last (keyboard until a pad is touched).
+InputDevice last_input_device();
+// 0.32.138: the tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.
+void input_device_ignore_keys(unsigned ms);
+// 0.32.125 (Nico: PlayStation symbols on a PlayStation pad): true when the pad symbols should be PlayStation's.
+// Neither the game (an Xbox build, Xbox prompts) nor LarpCity / Vodka have a setting for it, so: [Random]
+// pad_symbols = auto (a Sony pad, USB vendor 054C, is plugged in) | xbox | playstation. Implemented in pad_type.cpp.
+bool playstation_pad();
+void set_pad_symbols(int mode); // 0 auto, 1 xbox, 2 playstation
+
+// 0.32.126: which controller (a Sony pad among the HID devices = PlayStation, else Xbox). Key names for panels:
+// PlayStation: cross / circle / square / triangle, L1/R1, L3/R3; Xbox: A/B/X/Y, LB/RB, LS/RS (R3 is fine for both).
+enum class PadKind { Xbox = 0, PlayStation = 1 };
+PadKind last_pad_kind();
+const char* pad_confirm_key(); // "A" or the cross sign (UTF-8)
+
+} // namespace extshops

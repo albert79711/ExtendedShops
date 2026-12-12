@@ -11,6 +11,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="License"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
+  <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Tested on LarpCity and Vodka">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.4.0%2B-1f1f2e?style=for-the-badge" alt="VISE 0.4.0+"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
 </p>
@@ -43,8 +44,9 @@ play instead of feeling like a cheat.
   on after loading.
 - 🧹 **Remove Mod Styles:** one tile in the shop takes the mod's styles off again, handy after one tattoo too many.
 - 🤝 **Made to live next to other mods:** when a character editor or trainer dresses your character, ExtendedShops
-  steps back instead of fighting it, and hooks that other mods placed are chained, not replaced. Runs on LarpCity and
-  Vodka.
+  steps back instead of fighting it, and hooks that other mods placed are chained, not replaced.
+- ✅ **Tested on LarpCity and Vodka:** played and tested on both runners with VISE (LarpCity v1.2.6 / CNF and
+  Vodka 0.4.14).
 
 <p align="center">
   <a href="#install">Install</a> · <a href="#your-choice">Your choice</a> · <a href="#settings">Settings</a> · <a href="#known-issues">Known issues</a> · <a href="#found-a-bug">Report a bug</a> · <a href="#for-modders">For modders</a>
@@ -192,7 +194,7 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 
 - **Compatible with other mods:** when a character editor or trainer dresses the player, ExtendedShops stops
   putting its styles back on for that session instead of fighting it, and hooks other mods placed are chained
-- **Runs on LarpCity and Vodka** with VISE
+- **Tested on LarpCity and Vodka** with VISE (LarpCity v1.2.6 / CNF, Vodka 0.4.14)
 
 ## Installation
 
@@ -278,9 +280,13 @@ studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
 ## Settings
 
-In game: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. The page has the main switches (among them **NPC styles cost money**,
-**Varied NPC prices** and **Every shop sells everything**) and two actions:
-**Load the player's look again** (puts kept NPC styles back on now) and **Forget kept NPC styles** (empties the list).
+In game: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops has two pages there:
+
+- **ExtendedShops**: the shop switches (**ExtendedShops is on**, **Shops sell locked styles**, **Shops sell NPC styles**,
+  **Shops sell the other character's styles**, **NPC styles have prices**, **Every shop has every style**) and the random look
+  (**Random look**, **Random look: new look now**, **Random look changes on its own**, **Random look includes a beard**).
+- **ExtendedShops - Debug & Developer**: **Worn styles panel is shown** (lists everything you wear, for bug reports). With
+  `developer=1` in the ini it also has the developer tools (**Dev: ...**).
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
 start.

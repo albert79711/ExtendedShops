@@ -44,4 +44,9 @@ bool npc_style_price_range_on();
 // The one cash price the shops show for an item, 0 when it has none or several.
 uint32_t shown_cash_price(uint32_t item);
 
+// The NPC tattoo whose kit properties (camera, pose) a studio read last, and when: the tile the player is on.
+uint32_t last_camera_tattoo(uint64_t* at_ms);
+// 0.32.76: the kit (or item) whose kit properties any script read last, and when (GetTickCount64 ms).
+uint32_t last_kit_property_read(uint64_t* at_ms);
+
 } // namespace extshops

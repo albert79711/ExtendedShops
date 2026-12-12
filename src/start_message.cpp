@@ -3,6 +3,7 @@
 #include "game_image.hpp"
 #include "hud_card.hpp"
 #include "mod_picture.hpp"
+#include "overlay_toast.hpp"
 
 #include <windows.h>
 
@@ -79,6 +80,9 @@ std::atomic<uint64_t> g_hint_closed_at{0};
 
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
 {
+    // 0.32.18: the mod's own small window over the game when it is there (takes no input, covers nothing).
+    if (overlay_show(title, body, seconds))
+        return true;
     uint64_t show = 0;
     if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show)
         return false;
@@ -133,6 +137,9 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
+    // 0.32.28: the mod's own small window first (Nico: every message in that style), the logo card only without it.
+    if (overlay_show(title, body, seconds))
+        return true;
     if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, log);
         if (log)
@@ -152,7 +159,40 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
         if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0)
             return true;
     }
-    return show_hint(host, title, body, seconds);
+    // 0.32.28: never the hint box here (Nico: no big messages); the mod's own small window instead.
+    return overlay_show(title, body, seconds);
+}
+
+bool show_small(const vise::Host& host, const std::string& title, const std::string& body, float seconds, bool in_shop,
+                const char** how)
+{
+    static const uintptr_t image_base = find_game_image();
+    *how = "";
+    if (overlay_show(title, body, seconds)) {
+        *how = "own window";
+        return true;
+    }
+    if (!in_shop && mod_picture_held() && image_base &&
+        show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), seconds, nullptr)) {
+        *how = "card";
+        return true;
+    }
+    if (overlay_show(title, body, seconds)) {
+        *how = "own window";
+        return true;
+    }
+    uint64_t objective = 0;
+    if (!in_shop && host.resolve_native_name(kShowObjective, &objective) == VISE_OK && objective) {
+        const std::string line = title + ": " + body;
+        vise::NativeCall c;
+        c.push_u64(reinterpret_cast<uint64_t>(line.c_str()));
+        c.push_u32(static_cast<uint32_t>(seconds * 1000.0f));
+        if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0) {
+            *how = "objective line";
+            return true;
+        }
+    }
+    return false;
 }
 
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
@@ -170,6 +210,13 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
+    if (overlay_show(title, body, kShownSeconds)) {
+        done = true;
+        SetEnvironmentVariableW(kShownMark, L"1");
+        if (log)
+            log("start message shown in the mod's own window");
+        return;
+    }
     if (mod_picture_held() && image_base) {
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
         if (id) {
@@ -182,14 +229,8 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             return;
         }
     }
-    uint64_t show = 0;
-    if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show) {
-        done = true;
-        if (log)
-            log("start message: this VISE has no VISE::_SHOW_HINT, nothing shown");
-        return;
-    }
-    const bool shown = show_hint(host, title, body, kShownSeconds);
+    // 0.32.28: without the logo card the mod's own small window (never the hint box: Nico wants small messages).
+    const bool shown = overlay_show(title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds
         return;
@@ -198,7 +239,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
-        log(shown ? "start message shown in the hint box" : "start message: the game did not take the hint");
+        log(shown ? "start message shown in the mod's own window" : "start message: not shown (no card, no own window)");
 }
 
 } // namespace extshops

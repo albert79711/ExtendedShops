@@ -2,6 +2,7 @@
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
+#include "game_image.hpp"
 #include "kept_styles.hpp"
 #include "mod_actions.hpp"
 #include "npc_kit_models.hpp"
@@ -38,6 +39,12 @@ constexpr uint8_t kOutfitIdCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0
 constexpr uint32_t kRequestLoadRva = 0x007A0E80u;
 constexpr uint8_t kRequestLoadCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x78, 0x4C, 0x89, 0xC8, 0x4C, 0x8B, 0x8C, 0x24};
 constexpr uint8_t kRequestOwner = 6;
+// MISC::_RELEASE_OUTFIT_REQUEST(request: 12 bytes in two cells): the handler takes the request's first 8 bytes from
+// the first cell and 4 more from the second, and hands it to the engine's release (0x5DC35A0 -> 0xC3C670), which
+// takes ONE holder entry of that request off the loaded outfit (none found = nothing happens) and lets the outfit
+// go once nobody holds it. Every request the mod made is given back exactly once.
+constexpr uint64_t kReleaseRequestHash = 0x73D9CF64D8561193ull;
+constexpr uint32_t kReleaseRequestRva = 0x03E8EEA0u;
 
 struct ModelInfo {
     uint32_t unknown;
@@ -57,6 +64,10 @@ constexpr double kCheckSeconds = 2.0;
 constexpr double kAskAgainSeconds = 30.0; // the store lost a model's kits (or never got them): ask again, this far apart
 constexpr int kMostAsksPerModel = 5;      // then its kits are taken as not loadable this session
 constexpr size_t kMostAsksPerCheck = 64;  // spreads the loading over a few seconds
+// Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s (Nico
+// 0.32.12: everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
+constexpr size_t kMostAsksPerPreloadCheck = 200;
+constexpr double kPreloadCheckSeconds = 1.0;
 
 bool code_matches(uintptr_t base, uint32_t rva, const uint8_t* code, size_t size)
 {
@@ -73,8 +84,8 @@ size_t kits_in_store(const NpcKitModel& m)
 }
 
 // Asks the game to load the first outfit of a model: that brings all of the model's kits. Returns whether the game
-// took the request (false also when its model data is not there yet).
-bool request_outfit(uintptr_t base, uint64_t model)
+// took the request (false also when its model data is not there yet); the request is written to `taken`.
+bool request_outfit(uintptr_t base, uint64_t model, Request* taken)
 {
     const auto model_info = reinterpret_cast<ModelInfoFn>(base + kModelInfoRva);
     const auto outfit_id = reinterpret_cast<OutfitIdFn>(base + kOutfitIdRva);
@@ -89,8 +100,26 @@ bool request_outfit(uintptr_t base, uint64_t model)
     outfit_id(&id, model, info->outfits[0]);
     Request loading{};
     request_load(&loading, &id, kRequestOwner, zero, on_loaded, on_failed);
-    return loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
+    const bool ok = loading.lo == id.lo && loading.hi == id.hi && (id.lo || id.hi);
+    if (ok && taken)
+        *taken = loading;
+    return ok;
 }
+
+Handler g_release_handler = nullptr;
+
+bool release_request(const Request& r)
+{
+    if (!g_release_handler)
+        return false;
+    uint64_t args[2] = {r.lo, r.hi};
+    uint64_t res[4] = {};
+    NativeCallContext c{args, res, 2, 0};
+    g_release_handler(&c);
+    return true;
+}
+
+std::atomic<bool> g_tiles_always{false};
 
 std::atomic<bool> g_loaded{false};
 std::atomic<size_t> g_styles_there{0};
@@ -98,6 +127,11 @@ std::atomic<size_t> g_styles_there{0};
 // Models whose outfit is wanted: a style of theirs is on a tile the menu shows, in a shop's preview, or kept.
 std::atomic<uint8_t> g_wanted[std::size(kNpcKitModels)];
 std::atomic<uint32_t> g_wanted_count{0};
+std::atomic<uint64_t> g_wanted_ms[std::size(kNpcKitModels)]; // last time a style of the model was wanted
+// Script thread only: the requests the mod made per model and not given back yet; models never given back.
+std::vector<Request> g_held[std::size(kNpcKitModels)];
+uint8_t g_pinned[std::size(kNpcKitModels)];  // a kept style's model (or a face tattoo model without tiles_always)
+uint8_t g_evicted[std::size(kNpcKitModels)]; // over max_models this round: not needed although wanted lately
 
 // Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
 size_t model_of_kit(uint32_t kit)
@@ -115,13 +149,24 @@ size_t model_of_kit(uint32_t kit)
     return it != index.end() && it->first == kit ? it->second : SIZE_MAX;
 }
 
+// Whether a style of the model was wanted lately enough to keep (or ask for) its outfit.
+bool wanted_lately(size_t i, const NpcOutfitWishes& wishes, uint64_t now)
+{
+    if (!g_wanted[i].load(std::memory_order_relaxed))
+        return false;
+    const uint64_t at = g_wanted_ms[i].load(std::memory_order_relaxed);
+    return wishes.keep_seconds <= 0 || (at && now - at < static_cast<uint64_t>(wishes.keep_seconds) * 1000u);
+}
+
 // Whether a model's outfit is to be loaded: on demand, or all of them ahead (ini preload_npc_outfits).
-bool needed(size_t i, const NpcOutfitWishes& wishes)
+bool needed(size_t i, const NpcOutfitWishes& wishes, uint64_t now)
 {
     const NpcKitModel& m = kNpcKitModels[i];
-    if (wishes.all && g_wanted[i].load(std::memory_order_relaxed))
-        return true;
     if (wishes.all && wishes.preload)
+        return true;
+    if (g_pinned[i])
+        return true;
+    if (wishes.all && !g_evicted[i] && wanted_lately(i, wishes, now))
         return true;
     return !wishes.all && wishes.face_tattoos && m.face_tattoos;
 }
@@ -131,9 +176,16 @@ bool needed(size_t i, const NpcOutfitWishes& wishes)
 void npc_outfit_wanted(uint32_t kit)
 {
     const size_t i = model_of_kit(kit);
-    if (i != SIZE_MAX && !g_wanted[i].exchange(1, std::memory_order_relaxed))
+    if (i == SIZE_MAX)
+        return;
+    g_wanted_ms[i].store(GetTickCount64(), std::memory_order_relaxed);
+    if (!g_wanted[i].exchange(1, std::memory_order_relaxed))
         g_wanted_count.fetch_add(1, std::memory_order_relaxed);
 }
+
+void set_npc_tiles_always(bool on) { g_tiles_always.store(on, std::memory_order_relaxed); }
+bool npc_tiles_always() { return g_tiles_always.load(std::memory_order_relaxed); }
+bool npc_kit_has_model(uint32_t kit) { return model_of_kit(kit) != SIZE_MAX; }
 
 bool npc_outfits_loaded(size_t* styles)
 {
@@ -161,7 +213,12 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                 log("NPC outfits: code does not match this game build, left alone");
             return;
         }
+        if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
+            g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
+        else if (log)
+            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the session");
     }
+    const uint64_t now_ms = GetTickCount64();
     clock += dt;
     since_check += dt;
     // The kept styles first: the game builds the character wheel's portraits while a save loads, and a style whose
@@ -176,8 +233,14 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         if (wishes.all && since_fast >= 0.25) {
             since_fast = 0.0;
             size_t missing = 0, asked_now = 0;
+            // Pinned (never given back): the models of the kept styles, and without tiles_always the face tattoo
+            // models (their tiles need their kits when the lists are made).
+            for (size_t i = 0; i < kModels; ++i)
+                g_pinned[i] = !npc_tiles_always() && wishes.face_tattoos && kNpcKitModels[i].face_tattoos;
             for (const uint32_t kit : kept_style_kits()) {
                 npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
+                if (const size_t mi = model_of_kit(kit); mi != SIZE_MAX)
+                    g_pinned[mi] = 1;
                 if (kit_in_store_now(kit))
                     continue;
                 ++missing;
@@ -186,9 +249,11 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                     bool holds = false;
                     for (size_t k = 0; k < m.kit_count && !holds; ++k)
                         holds = kNpcModelKits[m.first_kit + k] == kit;
-                    if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0))
+                    if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0) || g_held[i].size() >= 8)
                         continue;
-                    if (request_outfit(base, m.model)) {
+                    Request taken{};
+                    if (request_outfit(base, m.model, &taken)) {
+                        g_held[i].push_back(taken);
                         fast_asked_at[i] = clock;
                         ++asked_now;
                         if (log && !fast_told[i]) {
@@ -211,15 +276,62 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     static uint32_t wanted_seen = 0;
     const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
-    if (since_check < kCheckSeconds && !(wanted_now != wanted_seen && since_check >= 0.2))
+    const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
+    const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
+    const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
+    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2))
         return;
     wanted_seen = wanted_now;
     since_check = 0.0;
 
+    // At most max_models outfits held on demand: those wanted longest ago go first (never the pinned ones, never a
+    // model wanted within the last 5 s).
+    {
+        std::vector<std::pair<uint64_t, size_t>> lately;
+        for (size_t i = 0; i < kModels; ++i) {
+            g_evicted[i] = 0;
+            if (wishes.all && !wishes.preload && !g_pinned[i] && wanted_lately(i, wishes, now_ms))
+                lately.emplace_back(g_wanted_ms[i].load(std::memory_order_relaxed), i);
+        }
+        if (wishes.max_models > 0 && lately.size() > static_cast<size_t>(wishes.max_models)) {
+            std::sort(lately.begin(), lately.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+            for (size_t k = static_cast<size_t>(wishes.max_models); k < lately.size(); ++k)
+                if (now_ms - lately[k].first >= 5000)
+                    g_evicted[lately[k].second] = 1;
+        }
+    }
+    // Outfits no longer needed are given back to the game (their memory with them).
+    if (g_release_handler) {
+        size_t models_given = 0, requests_given = 0, held = 0;
+        for (size_t i = 0; i < kModels; ++i) {
+            if (g_held[i].empty())
+                continue;
+            if (needed(i, wishes, now_ms)) {
+                ++held;
+                continue;
+            }
+            for (const Request& r : g_held[i])
+                requests_given += release_request(r) ? 1 : 0;
+            g_held[i].clear();
+            ++models_given;
+            asks[i] = 0;
+            asked_at[i] = 0.0;
+            if (!g_evicted[i] && !wanted_lately(i, wishes, now_ms))
+                g_wanted[i].store(0, std::memory_order_relaxed); // the next wish counts as new (asked at once)
+        }
+        if (models_given && log) {
+            char line[200];
+            std::snprintf(line, sizeof line,
+                          "NPC outfits: %zu outfits given back to the game (%zu requests; not wanted for %d s or over %d), %zu held now",
+                          models_given, requests_given, wishes.keep_seconds, wishes.max_models, held);
+            log(line);
+        }
+    }
+
     size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
     for (size_t i = 0; i < kModels; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
-        if (!needed(i, wishes))
+        if (!needed(i, wishes, now_ms))
             continue;
         const size_t there = kits_in_store(m);
         count += there;
@@ -239,9 +351,11 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             ++given_up;
             continue;
         }
-        if (asked >= kMostAsksPerCheck || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
+        if (asked >= most_asks || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
             continue;
-        if (request_outfit(base, m.model)) {
+        Request taken{};
+        if (request_outfit(base, m.model, &taken)) {
+            g_held[i].push_back(taken);
             asked_at[i] = clock;
             ++asks[i];
             ++asked;
@@ -252,7 +366,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         bool waiting = false;
         for (size_t i = 0; i < kModels && !waiting; ++i) {
             const NpcKitModel& m = kNpcKitModels[i];
-            if (needed(i, wishes) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
+            if (needed(i, wishes, now_ms) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
                 waiting = true;
         }
         g_loaded.store(!waiting, std::memory_order_relaxed);

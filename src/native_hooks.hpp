@@ -29,7 +29,13 @@ struct HookReport {
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&));
 void remove_hooks();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).
+// The studio list node asked for last (log lines).
+uint32_t last_studio_node();
+// 0.32.105: the studio list asked for last is one of the mod's NPC tattoo tabs (every tile there is an NPC tattoo).
+bool studio_npc_tattoo_tab_open();
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
+// Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
+bool studio_head_neck_open();
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);
@@ -63,6 +69,8 @@ void set_face_camera(int choice);
 
 // Research ([Developer] wheel_trace=1): must be set before the hooks are installed.
 void set_wheel_trace(bool on);
+// Research ([Developer] wide_trace=1, see wide_trace.hpp): must be set before the hooks are installed.
+void set_wide_trace(bool on);
 // [Developer] logo_fallback=0: the logo's tiles only ever get the stand-in picture's asset entry.
 void set_logo_fallback(bool on);
 // [Developer] pin_logo_slots=0: the mod takes no hold of its own on the game's picture slots lent to the logo.
@@ -71,5 +79,8 @@ void set_pin_logo_slots(bool on);
 // the logo's key is unknown to the game's asset list and the mod answers the tile's picture reference, loaded test and
 // size query for it itself.
 void set_logo_own_entry(bool on);
+
+// The words of a text label (the game's or the mod's own), false when unknown. Script thread.
+bool game_text(uint32_t label, std::string& out);
 
 } // namespace extshops

@@ -19,10 +19,23 @@ struct NpcOutfitWishes {
     bool all = false;          // the feature is on (ini npc_outfits): a model is loaded once a style of it is wanted
     bool face_tattoos = false; // with `all` off: the models that hold face tattoos, ahead (ini face_tattoos)
     bool preload = false;      // every model ahead, as before 0.29 (ini preload_npc_outfits)
+    // 0.32.15: an outfit loaded on demand is given back to the game (MISC::_RELEASE_OUTFIT_REQUEST) once none of its
+    // styles was wanted for keep_seconds, and at most max_models are held on demand (the oldest wish goes first).
+    // Kept styles and, with face_tattoos, the face tattoo models are never given back. 0 = keep for the session.
+    int keep_seconds = 90;
+    int max_models = 60;
 };
 
+// 0.32.15 (ini npc_tiles_always): MISC::_DOES_KIT_EXIST says "there" for every NPC style a model brings, loaded or
+// not, so the shop lists hold all NPC styles from the start without all ~500 outfits loaded (that took ~3.4 GB and
+// ended in a failed 110 MB allocation of the game, crashes 2026-12-11 23:43 and 2026-12-12 10:05).
+void set_npc_tiles_always(bool on);
+bool npc_tiles_always();
+// Whether a model the mod can load brings this kit (the kit can be in the store on demand).
+bool npc_kit_has_model(uint32_t kit);
+
 // A style is shown on a tile, previewed or kept: the outfit of the model that brings its kit is asked for and kept
-// for the session. Any thread.
+// while it is wanted (see keep_seconds). Any thread.
 void npc_outfit_wanted(uint32_t kit);
 
 // From the plugin tick (game script thread).

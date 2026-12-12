@@ -12,6 +12,8 @@ namespace extshops {
 RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old_ini);
 // Writes the switches the vise-menu page changes.
 void save_switches(const std::wstring& ini_path, const RuleSettings& s);
+// 0.32.54: every ini switch as "key = 1/0" lines, for the debug page's mod info.
+std::string describe_switches(const RuleSettings& s);
 
 // The real hairstyle every NPC hairstyle borrows its item entries from ([Templates] hair). Kept so that bought NPC
 // hairstyles have entries right after loading a save, before a barber was opened.

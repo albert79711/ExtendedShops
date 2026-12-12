@@ -1,0 +1,24 @@
+// ExtendedShops - short messages to the player when the mod does something they should know about, or runs into
+// a problem (0.32.18). Same look as the mod's other messages: a game message card with the mod's logo, the hint box
+// inside a shop's menu (start_message.cpp).
+//
+// ini [ExtendedShops] notifications: 0 none, 1 problems only, 2 problems and notable actions (default).
+// The same message (by its key) at most once a minute; one message at a time, the next after the last has gone.
+#pragma once
+
+#include <vise.hpp>
+
+#include <string>
+
+namespace extshops {
+
+enum class Notice { Problem = 1, Action = 2 };
+
+void notify_configure(int level, const std::string& title, void (*log)(const std::string&));
+// Any thread. `key` groups repeats of one message.
+void notify(Notice kind, const char* key, const std::string& text);
+// Script thread, every tick: shows what is waiting once the player is in the game.
+// `in_shop`: a shop's menu is open (actions wait until it is closed, problems go to the hint box).
+void notify_tick(const vise::Host& host, double dt, bool in_shop);
+
+} // namespace extshops

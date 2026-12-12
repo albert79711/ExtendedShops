@@ -17,9 +17,11 @@
 #include "kept_styles.hpp"
 #include "mod_picture.hpp"
 #include "wheel_trace.hpp"
+#include "wide_trace.hpp"
 #include "native_aliases.hpp"
 #include "npc_outfits.hpp"
 #include "hair_duplicates.hpp"
+#include "hair_variants.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
@@ -46,6 +48,8 @@ void set_pin_logo_slots(bool on);
 void set_logo_own_entry(bool on);
 bool g_wheel_trace = false; // [Developer] wheel_trace=1: research trace of the character natives
 void set_wheel_trace(bool on) { g_wheel_trace = on; }
+bool g_wide_trace = false; // [Developer] wide_trace=1: research trace of ~2900 natives, runs on a request file
+void set_wide_trace(bool on) { g_wide_trace = on; }
 
 namespace {
 
@@ -320,6 +324,8 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
 // over about 400 models, and keeping ~500 outfits loaded ended in a game error once (0.28.0).
 void want_list_outfit(const AppearanceItem& style)
 {
+    if (npc_tiles_always())
+        return; // 0.32.15: the tiles are there without their kits; a tile asks for its outfit when it is bound
     if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
         !g_rules->settings().list_outfits_body_tattoos)
         return;
@@ -473,6 +479,42 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
 constexpr uint32_t kHeadNeckNode = 0x3F83FAF0u;
 constexpr uint32_t kHeadSignatureNode = 0x75BFC66Bu;
 std::atomic<uint32_t> g_last_studio_node{0};
+// Whether the studio list asked for last is one of Head & Neck's or Back's (the game's tabs, the NPC tab, the other
+// character's tab): the player's hair is tied back there for the previews (kept_styles.cpp, ini tattoo_hair).
+std::atomic<bool> g_head_neck_open{false};
+
+// Script thread, tree lock held. The nodes below the Head & Neck row of the studio, read once per studio (the mod's
+// own tabs are added to the tree before the first list is asked).
+bool is_head_neck_node(uint32_t studio, uint32_t node)
+{
+    // Head & Neck and, for the tattoos on the nape (Nico 2026-12-12 13:23), Back.
+    constexpr uint32_t kBackRow = 0x12D4399Au;
+    // 0.32.154 (Nico 17:13): and the Piercings row (its zone leaves and the NPC piercing tab).
+    constexpr uint32_t kPiercingRow = 0x9AB9D8BEu, kNpcPiercingTab = 0xE57D5A4Eu;
+    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0 || node == kBackRow || node == kNpcTattooTabNode + 2 ||
+        node == kPiercingRow || node == kNpcPiercingTab)
+        return true;
+    static std::unordered_map<uint32_t, std::vector<uint32_t>> nodes_of;
+    auto it = nodes_of.find(studio);
+    if (it == nodes_of.end() || it->second.size() < 3) {
+        std::vector<uint32_t> all;
+        for (uint32_t row : {kHeadNeckNode, kBackRow, kPiercingRow}) {
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            if (g_game_base && items_below(g_game_base, studio, row, items, nodes))
+                all.insert(all.end(), nodes.begin(), nodes.end());
+        }
+        if (all.empty())
+            return false;
+        it = nodes_of.insert_or_assign(studio, std::move(all)).first;
+    }
+    return std::find(it->second.begin(), it->second.end(), node) != it->second.end();
+}
+void note_studio_node(uint32_t studio, uint32_t node)
+{
+    g_last_studio_node.store(node);
+    g_head_neck_open.store(is_head_neck_node(studio, node), std::memory_order_relaxed);
+}
 
 // NPC face tattoos the game has loaded right now (they come with certain NPCs, so this grows while playing).
 std::vector<uint32_t> loaded_face_tattoos()
@@ -1102,7 +1144,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
         // Studios: Head & Neck (~70 models) and Piercings (~26) too; the body zones would want hundreds of models
         // together (0.28.0 crashed with 517), their tiles still come as the kits get loaded.
-        if ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode)))
+        if (!npc_tiles_always() && ((barber && t->group >= 0) || (studio && (head || t->node == kNpcPiercingTabNode))))
             for (const SetEntry& e : made.list)
                 npc_outfit_wanted(e.item);
         if (g_log) {
@@ -1179,7 +1221,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         }
     }
     if (studio)
-        g_last_studio_node.store(node);
+        note_studio_node(type, node);
     g_list_type.store(type, std::memory_order_relaxed);
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
     span->entries = made.list.empty() ? nullptr : made.list.data();
@@ -1279,9 +1321,10 @@ void answer_set_entries(NativeCallContext* c)
     if (tattoo_studio) {
         set_current_studio(type);
         face_list = node == kHeadSignatureNode && g_last_studio_node.load() == kHeadNeckNode;
-        g_last_studio_node.store(node);
+        note_studio_node(type, node);
     } else if (style_shop) {
         set_current_studio(0);
+        g_head_neck_open.store(false, std::memory_order_relaxed);
     }
     if (style_shop)
         on_style_shop_visit();
@@ -1371,7 +1414,11 @@ void answer_set_entries(NativeCallContext* c)
             // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
             // the others; the game's own hairstyles are in neither.
             const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
-            auto wanted = [&](uint32_t kit) { return !split || is_hair_variant(kit) == variant_tab; };
+            // 0.32.149: hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
+            // them (hair_variants.cpp).
+            auto wanted = [&](uint32_t kit) {
+                return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
+            };
             // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
             if (g_rules->settings().compare_hair)
                 for (const HairDuplicate& h : kHairDuplicates)
@@ -1383,7 +1430,8 @@ void answer_set_entries(NativeCallContext* c)
                     }
             for (uint32_t kit : kVirtualHairKits)
                 if (wanted(kit) && have.insert(kit).second) {
-                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
+                    if (!npc_tiles_always())
+                        npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
                     SetEntry e = model;
                     e.item = kit;
                     merged.push_back(e);
@@ -1573,6 +1621,24 @@ bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
 // Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
+bool studio_head_neck_open()
+{
+    return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed);
+}
+
+uint32_t last_studio_node() { return g_last_studio_node.load(); }
+
+bool studio_npc_tattoo_tab_open()
+{
+    if (!current_studio())
+        return false;
+    const uint32_t node = g_last_studio_node.load();
+    for (const NpcKindTab& k : kNpcKindTabs)
+        if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
+            return true;
+    return false;
+}
+
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {
     const uint32_t node = g_last_studio_node.load();
@@ -1581,13 +1647,60 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
             row = k.row;
     std::vector<uint32_t> out;
-    if (!row || !g_game_base || (studio != kTattooJason && studio != kTattooLucia))
+    if (!g_game_base || (studio != kTattooJason && studio != kTattooLucia))
         return out;
+    if (!row) {
+        // 0.32.79: the game's own tabs of a zone (face tattoos also sit in Head & Neck's Signature list, Nico
+        // 2026-12-12 13:15: nothing happened there): the row whose tree holds the list.
+        std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
+        for (const NpcKindTab& k : kNpcKindTabs) {
+            if (!k.studio || k.row == 0x9AB9D8BEu || row)
+                continue;
+            if (k.row == node) {
+                row = k.row;
+                break;
+            }
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            if (items_below(g_game_base, studio, k.row, items, nodes) &&
+                std::find(nodes.begin(), nodes.end(), node) != nodes.end())
+                row = k.row;
+        }
+    }
+    if (!row)
+        return out;
+    // 0.32.117 (Nico 2026-12-12 14:37, Head & Neck): cameras 1-5 look the same, 7/8, 14-16 and 17-22 too. The items
+    // that showed a camera already shown by an earlier one are left out (more once the log names them).
+    static const std::unordered_set<uint32_t> kSameCamera = {
+        0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au, // = 1CFB2342 (face)
+        0xB18CFC9Au, 0x07D29494u,                           // = 803DEA88 (head, side)
+        0xAC0E3A97u, 0xB7795155u, 0x331E200Du,              // = 9BB799EA
+        0x444BC268u, 0xF2FB1FC8u,                           // = 9BB799EA (Nico 16:20: head 11-13 same)
+        0x5E9126DFu,                                        // = 4C22F5F4 (Nico 16:20: head 3, 4 same)
+        // Nico 16:21 torso (studio 3C360116 list 45557246..): 2/3, 10/11, 15/16 same
+        0x2C5831D5u, 0x9B42FC5Fu, 0xAE661BC6u,
+        // Nico 16:23 back (list 213E2D8D..): 2/3, 6/7, 9/10/11, 14/15/16 same
+        0x48631FE8u, 0x6D7538A3u, 0x35FD3442u, 0x443CD0C1u, 0x1A63FCE2u, 0x56583771u,
+        // Nico 16:27 right arm (list 8EE7147F..): 6/7, 14/15 same
+        0xE428623Eu, 0x137F69C0u,
+        // Nico 16:27 legs (leg group list 5E207E49..): 10/11/12, 27/28 same
+        0x012EB1E9u, 0x7D5EAA53u, 0xF71E3EA2u,
+        0x9BB799EAu, // = 4C22F5F4 (Nico 16:46: head 3/10 same)
+        // Nico 16:49 torso groups (0.32.142 list): 2/5/9/14/16, 1/6, 4/7/12/15, 3/11, 10/13
+        0xA8397FADu, 0x6D38D6EBu, 0x2DE69034u, 0x66CCE573u, 0x57581772u, 0xD5D5EF33u, 0xDF069D18u, 0x229A0EF7u,
+        0xECE9ACBBu, 0x9C22F740u,
+        // Nico 16:51 back groups: 2/4/6/9, 5/8/10
+        0xCC1648A1u, 0xECAD5F25u, 0xDCDDCFEEu, 0x5D2EADACu, 0xC324FEBAu,
+        // Nico 16:45 left arm (list 41236719..): 5/12/17, 7/14 same
+        0x04DB3EFDu, 0xB5B742A6u, 0x3D0F4686u,
+        0x8B1E5C97u, // Nico 16:29 back legs: camera 22 broken (11/12, 27/28 = the pairs above)
+    };
     if (row == kHeadNeckRow) {
         // Right brow bar (the default at Jason's), left and right beauty mark studs (left / right cheek), Medusa
         // stud, nose stud, then the four head positions (Wings, Double Dollars, L Script, Wasted).
         for (uint32_t face : {0x1CFB2342u, 0xC92FF404u, 0x1A6C4856u, 0x81A63180u, 0x2BED3F5Au})
-            out.push_back(face);
+            if (!kSameCamera.count(face))
+                out.push_back(face);
     }
     static const std::unordered_map<uint32_t, uint32_t> of_item = [] {
         std::unordered_map<uint32_t, uint32_t> m;
@@ -1595,18 +1708,40 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
             m.emplace(p.key, p.position);
         return m;
     }();
+    // The rows whose cameras (and poses: lying on the back or the belly) fit: the row itself first, then its
+    // neighbours (Nico 2026-12-12: NPC tattoos of "legs front" that sit on the back of the leg).
+    static const std::vector<std::vector<uint32_t>> kRowGroups = {
+        {0x3F83FAF0u, 0x70A61001u, 0x12D4399Au},                                         // head & neck, torso, back
+        {0x70A61001u, 0x12D4399Au, 0x3F83FAF0u, 0x0B11EA18u, 0xD3205979u},               // torso / back
+        {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                             // arms
+        {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
+    };
+    // 0.32.93 (Nico 2026-12-12 13:40): only the cameras of the tile's own zone, no neighbour zones.
+    // 0.32.120 (Nico 14:52): the legs need cameras from the front AND the back: the leg rows share their cameras
+    // (the borrowed game tattoo also turns the ped). Other zones keep their own.
+    std::vector<uint32_t> rows{row};
+    if (std::find(kRowGroups[3].begin(), kRowGroups[3].end(), row) != kRowGroups[3].end())
+        for (uint32_t r : kRowGroups[3])
+            if (r != row)
+                rows.push_back(r);
     std::unordered_set<uint32_t> positions;
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
-    for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
-        std::vector<TabItem> items;
-        std::vector<uint32_t> nodes;
-        items_below(g_game_base, type, row, items, nodes);
-        for (const TabItem& item : items) {
-            const auto p = of_item.find(item.item);
-            if (p != of_item.end() && positions.insert(p->second).second)
-                out.push_back(item.item);
+    for (uint32_t r : rows)
+        for (uint32_t type : {studio, studio == kTattooJason ? kTattooLucia : kTattooJason}) {
+            std::vector<TabItem> items;
+            std::vector<uint32_t> nodes;
+            items_below(g_game_base, type, r, items, nodes);
+            for (const TabItem& item : items) {
+                const auto p = of_item.find(item.item);
+                if (kSameCamera.count(item.item)) {
+                    if (p != of_item.end())
+                        positions.insert(p->second); // its position's camera is shown by an earlier item
+                    continue;
+                }
+                if (p != of_item.end() && positions.insert(p->second).second)
+                    out.push_back(item.item);
+            }
         }
-    }
     return out;
 }
 
@@ -1865,6 +2000,26 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     }
     return e;
 }
+
+// The words of a text label as the game (or the mod, for its own labels) would show them; false: unknown label or the
+// lookup is not hooked. For the worn-styles list (worn_styles.cpp).
+} // namespace
+bool game_text(uint32_t label, std::string& out)
+{
+    out.clear();
+    if (!g_orig_text_lookup || !label)
+        return false;
+    uint64_t selector = 0xFFFFFFFEA5B67FD4ull; // the "any table" id the shop menus pass
+    const TextEntry* e = detour_text_lookup(&selector, label, false, nullptr);
+    if (!e || !e->words)
+        return false;
+    char words[97] = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got);
+    out = words;
+    return !out.empty();
+}
+namespace {
 
 // ---- the mod's alert (alert_dialog.cpp) ----------------------------------------------------------------------------
 
@@ -2506,6 +2661,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)
         install_wheel_trace(image_base, g_log, r.details);
+    if (g_wide_trace && g_log)
+        install_wide_trace(image_base, g_log, r.details);
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {
         r.details += std::string("enabling the hooks failed: ") + MH_StatusToString(applied) + "\n";

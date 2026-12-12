@@ -58,7 +58,7 @@ jobs:
           grep -Eq 'bool developer = false;' src/style_rules.hpp || { echo "::error::developer default is not false in src/style_rules.hpp"; exit 1; }
 
       - name: Install MinGW-w64
-        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix zip
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix zip python3-pil
 
       - name: Build ExtendedShops.asi
         run: ./build.sh
@@ -69,10 +69,6 @@ jobs:
           rustup target add x86_64-pc-windows-gnu
           cargo build --release --locked --target x86_64-pc-windows-gnu --manifest-path tools/esconvert/Cargo.toml \
             --config 'target.x86_64-pc-windows-gnu.linker="x86_64-w64-mingw32-gcc-posix"'
-
-      - name: Build installer (when the source has one)
-        if: hashFiles('installer/build.sh') != ''
-        run: bash installer/build.sh
 
       - name: Assemble zip
         run: |
@@ -85,13 +81,21 @@ jobs:
           [[ -f assets/convert/convert_models.txt ]] && cp assets/convert/convert_models.txt "$d/bin/plugins/ExtendedShops/"
           exe=tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe
           [[ -f "$exe" ]] && cp "$exe" "$d/bin/plugins/ExtendedShops/"
-          # Installer output (installer/dist/*) goes to the zip's top level.
-          if [[ -d installer/dist ]]; then cp -r installer/dist/. "$d/"; fi
           cp README.md LICENSE THIRD_PARTY_NOTICES.md "$d/"
+          # Installer (when the source has one): packs exactly the zip's bin folder; the Setup exe goes to the
+          # zip's top level and is also attached to the release on its own.
+          if [[ -f tools/installer/build.sh ]]; then
+            bash tools/installer/build.sh "$PWD/$d/bin"
+            cp "build/ExtendedShops-Setup-$VERSION.exe" "$d/"
+            cp "build/ExtendedShops-Setup-$VERSION.exe" dist/
+          fi
           # No ExtendedShops.ini on purpose: unzipping over an install would wipe the user's settings.
           # The mod writes a new ini with the defaults (developer = 0) on its first start.
           (cd dist && zip -r9 "ExtendedShops-$VERSION.zip" "ExtendedShops-$VERSION")
           (cd dist && sha256sum "ExtendedShops-$VERSION.zip" > "ExtendedShops-$VERSION.zip.sha256")
+          if [[ -f "dist/ExtendedShops-Setup-$VERSION.exe" ]]; then
+            (cd dist && sha256sum "ExtendedShops-Setup-$VERSION.exe" > "ExtendedShops-Setup-$VERSION.exe.sha256")
+          fi
           unzip -l "dist/ExtendedShops-$VERSION.zip"
 
       - name: Publish release
@@ -103,5 +107,7 @@ jobs:
           args=(--target "$(git rev-parse HEAD)" --title "ExtendedShops $VERSION")
           if [[ -n "$NOTES" ]]; then args+=(--notes "$NOTES"); else args+=(--generate-notes); fi
           [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease) || args+=(--latest)
-          gh release create "$TAG" "${args[@]}" \
-            "dist/ExtendedShops-$VERSION.zip" "dist/ExtendedShops-$VERSION.zip.sha256"
+          files=("dist/ExtendedShops-$VERSION.zip" "dist/ExtendedShops-$VERSION.zip.sha256")
+          setup="dist/ExtendedShops-Setup-$VERSION.exe"
+          [[ -f "$setup" ]] && files+=("$setup" "$setup.sha256")
+          gh release create "$TAG" "${args[@]}" "${files[@]}"
