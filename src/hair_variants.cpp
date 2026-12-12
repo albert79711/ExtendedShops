@@ -2,6 +2,7 @@
 
 #include "hair_duplicates.hpp"
 #include "input_device.hpp"
+#include "game_calls.hpp"
 #include "kept_styles.hpp"
 #include "npc_outfits.hpp"
 #include "virtual_items.hpp"
@@ -69,6 +70,8 @@ void key_event(WORD vk, bool up)
     in.ki.wVk = vk;
     in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
     in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
+    if (!up && !game_is_foreground())
+        return; // 0.32.177: never type into another program
     SendInput(1, &in, sizeof(INPUT));
 }
 
@@ -186,7 +189,19 @@ uint32_t hair_variant_on_insert(uint32_t kit)
     if (now - g_last_insert_ms.load(std::memory_order_relaxed) >= 80)
         g_last_insert.store(kit, std::memory_order_relaxed);
     g_last_insert_ms.store(now, std::memory_order_relaxed);
-    return hair_variant_chosen(kit);
+    const uint32_t put = hair_variant_chosen(kit);
+    if (put != kit && g_log) {
+        static int lines = 0;
+        if (lines++ < 40) {
+            char line[160];
+            std::snprintf(line, sizeof line, "hair variants: preview of tile %08X gets variant %08X (kit in the game's "
+                          "kit store: %s)", kit, put, kit_in_store_now(put) ? "yes" : "NO, its outfit is asked for");
+            g_log(line);
+        }
+        if (!kit_in_store_now(put))
+            npc_outfit_wanted(put);
+    }
+    return put;
 }
 
 void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, const std::string& base,
