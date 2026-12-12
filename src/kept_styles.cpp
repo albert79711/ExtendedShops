@@ -2020,8 +2020,44 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         own_all.assign(std::begin(kJason), std::end(kJason));
     else
         own_all.assign(std::begin(kLucia), std::end(kLucia));
-    if (foreign.empty())
+    if (foreign.empty()) {
+        // 0.32.215 (Nico 23:14: Lucia without eyebrows with many make-ups): after a make-up purchase the game dressed
+        // her again from the inventory and her base brows + lashes kits (2E50B2E8, 5305781B) were gone (worn list
+        // 23:12:56). The game sells no brows: no own base brows kit and no NPC brows on = the own base brows back.
+        static int brow_tries = 0;
+        static uint64_t brow_first = 0;
+        if (!brow_first || now - brow_first > 120000) {
+            brow_first = now;
+            brow_tries = 0;
+        }
+        const uint32_t brows_a = jason ? 0xF63C8256u : 0x2E50B2E8u, brows_b = jason ? 0x025F155Au : 0xAACA11B0u;
+        const uint32_t lash_a = jason ? 0x1C25D5E8u : 0x5305781Bu, lash_b = jason ? 0x5D08BCE5u : 0xD76E68C3u;
+        bool brows_on = has(brows_a) || has(brows_b);
+        for (uint32_t k : on) {
+            AppearanceItem a{};
+            if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows)
+                brows_on = true;
+        }
+        if (brows_on || brow_tries >= 3)
+            return;
+        ++brow_tries;
+        std::vector<uint32_t> put{jason ? 0x025F155Au : 0x2E50B2E8u};
+        if (!has(lash_a) && !has(lash_b))
+            put.push_back(lash_a == 0x1C25D5E8u ? 0x5D08BCE5u : 0x5305781Bu);
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            auto& off = g_off[model];
+            const size_t before = off.size();
+            off.erase(std::remove_if(off.begin(), off.end(), [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }), off.end());
+            if (off.size() != before)
+                g_dirty = true;
+        }
+        g_put_on_extra.insert(g_put_on_extra.end(), put.begin(), put.end());
+        log("base face: %s wore no eyebrows (own base brows kit gone, no NPC brows): %zu own base kits put back on",
+            jason ? "Jason" : "Lucia", put.size());
+        start_dressing(ped, model, true);
         return;
+    }
     ++tries;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -2169,8 +2205,45 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 }
 
 
+// 0.32.215: the tile the player is on in a style shop = the first style kit of a new preview collection (the shop
+// builds a new collection per highlighted tile, the looked-at style first, the worn look after it; log 23:10).
+namespace {
+std::atomic<uint32_t> g_focus_kit{0};
+std::atomic<uint64_t> g_focus_ms{0};
+void note_focus_kit(uint32_t coll, uint32_t kit)
+{
+    static SafeMutex m;
+    static uint32_t recent[32] = {};
+    static unsigned at = 0;
+    std::lock_guard<SafeMutex> g(m);
+    for (uint32_t c : recent)
+        if (c == coll)
+            return;
+    recent[at++ % 32] = coll;
+    AppearanceItem a{};
+    if (is_reset_item(kit) || is_virtual_item(kit) || describe(kit, a)) {
+        g_focus_kit.store(kit, std::memory_order_relaxed);
+        g_focus_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    }
+}
+} // namespace
+
+uint32_t shop_focus_kit(int* group)
+{
+    const uint32_t kit = g_focus_kit.load(std::memory_order_relaxed);
+    if (group) {
+        AppearanceItem a{};
+        *group = kit && describe(kit, a) ? static_cast<int>(a.group) : -1;
+        if (is_reset_item(kit) && *group < 0)
+            *group = -2; // a remove tile without a known group
+    }
+    return kit;
+}
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
+    if (coll && kit && in_style_shop())
+        note_focus_kit(coll, kit);
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
         g_grill_previewed = true;
     } else if (kit && !is_virtual_item(kit)) {
@@ -6658,7 +6731,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
             if (use_up_ready() && pass == 1) {
                 int gone = 0, kept_owned = 0;
                 for (const AppearanceItem& other : kVirtualStyleKits)
-                    if (other.group == a.group && other.hash != mark && owned_style(inv, other.hash)) {
+                    // 0.32.215: count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
+                    // the game to use up all of them again (151 calls at 23:12:24, the tile's tick did not follow)
+                    if (other.group == a.group && other.hash != mark && inventory_item_count(inv, other.hash) > 0) {
                         log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was bought after it)",
                             other.hash, mark);
                         const bool asked = use_up_inventory_item(inv, other.hash);
