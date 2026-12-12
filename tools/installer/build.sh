@@ -52,6 +52,6 @@ IFS=. read -r v1 v2 v3 v4 <<<"$version.0.0.0"
 "$CXX" -O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"" \
     installer.cpp build/installer/installer.res -o "$root/build/ExtendedShops-Setup-$version.exe" \
     -static -static-libgcc -static-libstdc++ \
-    -lgdiplus -lwinhttp -lshell32 -lole32 -luuid -lcomdlg32
+    -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32
 "$STRIP" "$root/build/ExtendedShops-Setup-$version.exe"
 echo "built build/ExtendedShops-Setup-$version.exe"

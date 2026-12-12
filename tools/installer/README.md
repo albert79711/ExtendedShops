@@ -8,7 +8,18 @@ player. One window, four steps:
 3. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add a folder..." for any other folder. Each row shows the runner, its VISE version (or "VISE missing" /
    "too old"), an installed ExtendedShops version and whether the runner is running.
+   Rows say "tested" (LarpCity, Vodka: `tested` lines in runners.txt) or "should work, untested" (other larp forks).
+   When a ticked folder lacks VISE 0.4.0+, a tick box (on by default) installs it too.
 4. **Install**: copies the files and shows a line per file. Red lines say what went wrong.
+
+## VISE
+
+VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
+or one older than 0.4.0, it asks the GitHub API for the newest release, downloads the
+`VISE-Runner-Bundle-<ver>-windows-x64.zip`, unpacks it (Windows' `tar.exe`, PowerShell as fallback), checks every
+file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"`.
+That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
+with `xinput1_4.dll.off` is left alone.
 
 The mod's files are built into the .exe, so it is a single download.
 
@@ -50,5 +61,5 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
-ExtendedShops-Setup.exe --install <folder> log.txt    # install without a window
+ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # install without a window
 ```

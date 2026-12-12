@@ -8,7 +8,8 @@
 //
 // Command line (for scripts and tests):
 //   --scan <out.txt>              write the runner folders that were found, one per line, and quit
-//   --install <folder> <log.txt>  install into <folder> (a runner folder) without a window, and quit
+//   --install <folder> <log.txt> [--with-vise]
+//                                 install into <folder> (a runner folder) without a window, and quit
 //
 // Built with MinGW-w64 (build.sh). Drawing is GDI+, no common controls.
 
@@ -23,6 +24,7 @@
 #include <shobjidl.h>
 #include <tlhelp32.h>
 #include <winhttp.h>
+#include <bcrypt.h>
 
 #include <algorithm>
 #include <atomic>
@@ -56,6 +58,7 @@ const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/instal
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 const char* const kMinVise = "0.4.0";
+const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
 std::wstring widen(const std::string& s) {
     if (s.empty()) return {};
@@ -234,6 +237,7 @@ struct RunnerList {
     std::vector<std::pair<std::wstring, std::wstring>> exes;  // lower-case exe name, shown name
     std::vector<std::wstring> looks;
     std::vector<std::wstring> subs;
+    std::set<std::wstring> tested;  // lower-case exe names the mod is known to work with
 
     void add_text(const std::string& text) {
         std::wstring all = widen(text);
@@ -260,6 +264,8 @@ struct RunnerList {
                 if (!known) exes.emplace_back(exe, name);
             } else if (kind == L"look") {
                 if (std::find(looks.begin(), looks.end(), rest) == looks.end()) looks.push_back(rest);
+            } else if (kind == L"tested") {
+                tested.insert(lower(rest));
             } else if (kind == L"sub") {
                 if (std::find(subs.begin(), subs.end(), rest) == subs.end()) subs.push_back(rest);
             }
@@ -321,6 +327,7 @@ struct Runner {
     bool allstyles = false;   // the old AllStyles.asi is still there
     bool running = false;
     bool checked = false;
+    bool tested = false;      // the mod is known to work with this runner (runners.txt "tested")
 };
 
 // The mod's version as stored in its .asi: a lone "0.32.158"-style string (nothing else in the file looks like
@@ -433,6 +440,7 @@ private:
         r.name = name ? *name : exe;
         r.source = source;
         r.running = running;
+        r.tested = list_.tested.count(lower(exe)) > 0;
         found_.push_back(r);
     }
 
@@ -622,6 +630,286 @@ bool write_file_atomic(const std::wstring& target, const void* data, size_t size
     return false;
 }
 
+
+// ---------------------------------------------------------------------------------------------------------
+// VISE (MIT, github.com/letilav0/VISE): the official Windows release bundle is downloaded when a runner needs
+// it, its SHA256SUMS.txt is checked, and VISE's own Install-VISE.cmd installs it (it keeps vise.ini, user
+// scripts and plugins, backs up a foreign xinput1_4.dll and writes its own install manifest).
+// ---------------------------------------------------------------------------------------------------------
+
+// GET over HTTPS. Into `body` when `save_to` is empty, else into that file. Follows redirects.
+bool http_get(const std::wstring& url, const wchar_t* extra_headers, std::string* body, const std::wstring& save_to,
+              std::wstring& err) {
+    URL_COMPONENTS uc{};
+    uc.dwStructSize = sizeof uc;
+    wchar_t host[256], path[2048];
+    uc.lpszHostName = host;
+    uc.dwHostNameLength = 256;
+    uc.lpszUrlPath = path;
+    uc.dwUrlPathLength = 2048;
+    if (!WinHttpCrackUrl(url.c_str(), 0, 0, &uc)) {
+        err = L"bad address " + url;
+        return false;
+    }
+    HINTERNET s = WinHttpOpen(L"ExtendedShops-Installer", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                              WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!s)
+        s = WinHttpOpen(L"ExtendedShops-Installer", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME,
+                        WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!s) {
+        err = L"no internet access (" + std::to_wstring(GetLastError()) + L")";
+        return false;
+    }
+    WinHttpSetTimeouts(s, 10000, 10000, 15000, 30000);
+    HINTERNET c = WinHttpConnect(s, host, uc.nPort, 0);
+    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+                                         uc.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0)
+                    : nullptr;
+    bool ok = false;
+    if (r && WinHttpSendRequest(r, extra_headers ? extra_headers : WINHTTP_NO_ADDITIONAL_HEADERS, extra_headers ? (DWORD)-1L : 0,
+                                WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(r, nullptr)) {
+        DWORD status = 0, len = sizeof status;
+        WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
+                            &status, &len, WINHTTP_NO_HEADER_INDEX);
+        if (status != 200) {
+            err = L"the server answered " + std::to_wstring(status);
+        } else {
+            HANDLE f = INVALID_HANDLE_VALUE;
+            if (!save_to.empty()) f = CreateFileW(save_to.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+            if (!save_to.empty() && f == INVALID_HANDLE_VALUE) {
+                err = L"can't write " + save_to;
+            } else {
+                ok = true;
+                std::vector<char> buf(1 << 16);
+                DWORD got = 0;
+                uint64_t total = 0;
+                while (WinHttpReadData(r, buf.data(), (DWORD)buf.size(), &got) && got > 0) {
+                    total += got;
+                    if (total > (300ull << 20)) {
+                        ok = false;
+                        err = L"download too large";
+                        break;
+                    }
+                    if (f != INVALID_HANDLE_VALUE) {
+                        DWORD w = 0;
+                        if (!WriteFile(f, buf.data(), got, &w, nullptr) || w != got) {
+                            ok = false;
+                            err = L"can't write " + save_to;
+                            break;
+                        }
+                    } else if (body) {
+                        body->append(buf.data(), got);
+                    }
+                }
+                if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+            }
+        }
+    } else {
+        err = L"download failed (network error " + std::to_wstring(GetLastError()) + L")";
+    }
+    if (r) WinHttpCloseHandle(r);
+    if (c) WinHttpCloseHandle(c);
+    WinHttpCloseHandle(s);
+    return ok;
+}
+
+std::string sha256_file(const std::wstring& path) {
+    std::string out;
+    BCRYPT_ALG_HANDLE alg = nullptr;
+    BCRYPT_HASH_HANDLE h = nullptr;
+    if (BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0) return out;
+    if (BCryptCreateHash(alg, &h, nullptr, 0, nullptr, 0, 0) == 0) {
+        HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (f != INVALID_HANDLE_VALUE) {
+            std::vector<unsigned char> buf(1 << 16);
+            DWORD got = 0;
+            bool ok = true;
+            while (ReadFile(f, buf.data(), (DWORD)buf.size(), &got, nullptr) && got > 0) ok &= BCryptHashData(h, buf.data(), got, 0) == 0;
+            CloseHandle(f);
+            unsigned char digest[32];
+            if (ok && BCryptFinishHash(h, digest, 32, 0) == 0) {
+                static const char hex[] = "0123456789abcdef";
+                for (unsigned char b : digest) {
+                    out += hex[b >> 4];
+                    out += hex[b & 15];
+                }
+            }
+        }
+        BCryptDestroyHash(h);
+    }
+    BCryptCloseAlgorithmProvider(alg, 0);
+    return out;
+}
+
+// Runs a command line without a window and returns its exit code (-1 if it could not start or timed out).
+int run_hidden(std::wstring cmdline, DWORD timeout_ms) {
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmdline.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi))
+        return -1;
+    DWORD wait = WaitForSingleObject(pi.hProcess, timeout_ms);
+    DWORD code = (DWORD)-1;
+    if (wait == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+    else TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return wait == WAIT_OBJECT_0 ? (int)code : -1;
+}
+
+std::wstring system_dir() {
+    wchar_t buf[MAX_PATH];
+    UINT n = GetSystemDirectoryW(buf, MAX_PATH);
+    return std::wstring(buf, n);
+}
+
+std::wstring last_lines(const std::string& text, int count) {
+    std::vector<std::string> lines;
+    std::string cur;
+    for (char ch : text) {
+        if (ch == '\n') {
+            while (!cur.empty() && (cur.back() == '\r' || cur.back() == ' ')) cur.pop_back();
+            if (!cur.empty()) lines.push_back(cur);
+            cur.clear();
+        } else {
+            cur += ch;
+        }
+    }
+    if (!cur.empty()) lines.push_back(cur);
+    std::string out;
+    for (size_t i = lines.size() > (size_t)count ? lines.size() - count : 0; i < lines.size(); ++i) out += (out.empty() ? "" : " / ") + lines[i];
+    return widen(out);
+}
+
+struct ViseBundle {
+    bool tried = false;
+    bool ok = false;
+    std::wstring root;     // extracted bundle folder with Install-VISE.cmd
+    std::string version;
+    std::wstring error;
+};
+
+// Downloads, unpacks and checks the newest VISE release once per installer run.
+ViseBundle& vise_bundle() {
+    static ViseBundle b;
+    if (b.tried) return b;
+    b.tried = true;
+    std::string json;
+    std::wstring err;
+    if (!http_get(std::wstring(L"https://api.github.com") + kViseApiPath, L"Accept: application/vnd.github+json\r\n", &json,
+                  L"", err)) {
+        b.error = L"could not ask GitHub for the newest VISE: " + err;
+        return b;
+    }
+    b.version = json_string(json, "tag_name");
+    if (!b.version.empty() && (b.version[0] == 'v' || b.version[0] == 'V')) b.version.erase(0, 1);
+    std::string url;
+    for (size_t pos = json.find("\"browser_download_url\""); pos != std::string::npos;
+         pos = json.find("\"browser_download_url\"", pos + 1)) {
+        std::string u = json_string(json.substr(pos), "browser_download_url");
+        std::string name = u.substr(u.find_last_of('/') + 1);
+        const std::string prefix = "VISE-Runner-Bundle-", suffix = "-windows-x64.zip";
+        if (name.size() > prefix.size() + suffix.size() && name.rfind(prefix, 0) == 0 &&
+            name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) {
+            url = u;
+            break;
+        }
+    }
+    if (url.empty()) {
+        b.error = L"the newest VISE release has no Windows bundle";
+        return b;
+    }
+    if (compare_versions(b.version, kMinVise) < 0) {
+        b.error = L"the newest VISE release (" + widen(b.version) + L") is older than " + widen(kMinVise);
+        return b;
+    }
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    std::wstring work = join(tmp, L"ExtendedShops-Setup\\vise-" + std::to_wstring(GetTickCount64()));
+    make_dirs(work);
+    std::wstring zip = join(work, L"vise.zip"), out = join(work, L"x");
+    make_dirs(out);
+    if (!http_get(widen(url), nullptr, nullptr, zip, err)) {
+        b.error = L"VISE download failed: " + err;
+        return b;
+    }
+    // Windows 10/11 ship bsdtar, which unpacks zip files; PowerShell as a fallback.
+    int rc = run_hidden(L"\"" + join(system_dir(), L"tar.exe") + L"\" -xf \"" + zip + L"\" -C \"" + out + L"\"", 120000);
+    std::string stem = url.substr(url.find_last_of('/') + 1);
+    stem.resize(stem.size() - 4);
+    std::wstring root = join(out, widen(stem));
+    if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
+    if (rc != 0 || !file_exists(join(root, L"Install-VISE.cmd"))) {
+        run_hidden(L"\"" + join(system_dir(), L"WindowsPowerShell\\v1.0\\powershell.exe") +
+                       L"\" -NoProfile -NonInteractive -Command \"Expand-Archive -LiteralPath '" + zip +
+                       L"' -DestinationPath '" + out + L"' -Force\"",
+                   180000);
+        root = join(out, widen(stem));
+        if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
+    }
+    if (!file_exists(join(root, L"Install-VISE.cmd")) || !file_exists(join(root, L"vise_core.dll")) ||
+        !file_exists(join(root, L"xinput1_4.dll"))) {
+        b.error = L"the VISE download could not be unpacked";
+        return b;
+    }
+    // Every file listed in SHA256SUMS.txt must match, and the three that matter must be listed.
+    std::string sums = read_file(join(root, L"SHA256SUMS.txt"));
+    int checked = 0, must = 0;
+    size_t start = 0;
+    while (start < sums.size()) {
+        size_t end = sums.find('\n', start);
+        if (end == std::string::npos) end = sums.size();
+        std::string line = sums.substr(start, end - start);
+        start = end + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.size() < 67) continue;
+        std::string hash = line.substr(0, 64), rel = line.substr(64);
+        while (!rel.empty() && (rel[0] == ' ' || rel[0] == '*')) rel.erase(0, 1);
+        if (rel.find("..") != std::string::npos || rel.find(':') != std::string::npos) {
+            b.error = L"the VISE download has a bad file list";
+            return b;
+        }
+        std::wstring wrel = widen(rel);
+        std::replace(wrel.begin(), wrel.end(), L'/', L'\\');
+        std::string got = sha256_file(join(root, wrel));
+        for (auto& ch : hash) ch = (char)tolower((unsigned char)ch);
+        if (got != hash) {
+            b.error = L"the VISE download is damaged (" + wrel + L" does not match its checksum)";
+            return b;
+        }
+        ++checked;
+        must += rel == "Install-VISE.cmd" || rel == "vise_core.dll" || rel == "xinput1_4.dll";
+    }
+    if (checked == 0 || must < 3) {
+        b.error = L"the VISE download has no usable SHA256SUMS.txt";
+        return b;
+    }
+    b.root = root;
+    b.ok = true;
+    return b;
+}
+
+// Installs or updates VISE in `dir` with VISE's own installer. Returns an empty string on success.
+std::wstring install_vise(const std::wstring& dir) {
+    ViseBundle& b = vise_bundle();
+    if (!b.ok) return b.error;
+    std::wstring log = join(b.root, L"install-" + std::to_wstring(GetTickCount64()) + L".log");
+    wchar_t comspec[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
+    std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /s /c \"\"" + join(b.root, L"Install-VISE.cmd") +
+                       L"\" /install \"" + dir + L"\" > \"" + log + L"\" 2>&1\"";
+    int rc = run_hidden(cmd, 300000);
+    if (rc == 0) return {};
+    std::wstring tail = last_lines(read_file(log), 2);
+    switch (rc) {
+    case 3: return L"the game is running from this folder. Close it and run the installer again";
+    case 2: return L"the VISE download is incomplete";
+    case -1: return L"VISE's installer did not finish";
+    default: return L"VISE's installer failed (code " + std::to_wstring(rc) + L")" + (tail.empty() ? L"" : L": " + tail);
+    }
+}
+
 struct InstallStep {
     bool ok;
     std::wstring text;
@@ -629,22 +917,37 @@ struct InstallStep {
 
 // Copies the mod into one runner folder. `report` gets one line per step.
 template <class Report>
-bool install_into(const Runner& r, Report report) {
+bool install_into(Runner r, bool want_vise, Report report) {
     bool all_ok = true;
     if (!dir_exists(r.dir)) {
         report(InstallStep{false, L"Folder not found: " + r.dir});
         return false;
     }
+    if (want_vise && (!r.vise || r.vise_too_old || r.vise_off)) {
+        if (r.vise_off) {
+            report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off), so it was left alone"});
+        } else {
+            report(InstallStep{true, L"Getting the newest VISE from GitHub..."});
+            std::wstring err = install_vise(r.dir);
+            read_status(r);
+            if (err.empty()) report(InstallStep{true, L"VISE " + widen(r.vise_version) + L" installed (by VISE's own installer)"});
+            else {
+                report(InstallStep{false, L"VISE: " + err});
+                all_ok = false;
+            }
+        }
+    }
+    bool files_ok = true;
     for (const auto& f : g_payload) {
         std::wstring err;
         if (write_file_atomic(join(r.dir, f.rel), f.data, f.size, err)) {
             report(InstallStep{true, f.rel});
         } else {
             report(InstallStep{false, f.rel + L": " + err});
-            all_ok = false;
+            all_ok = files_ok = false;
         }
     }
-    if (all_ok) {
+    if (files_ok) {
         std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
         std::wstring err;
         write_file_atomic(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), stamp.data(), stamp.size(), err);
@@ -662,10 +965,10 @@ bool install_into(const Runner& r, Report report) {
     if (!r.vise)
         report(InstallStep{false, L"VISE is missing here: ExtendedShops only runs with VISE " + widen(kMinVise) + L" or newer"});
     else if (r.vise_off)
-        report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off): switch it on to use the mod"});
+        report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod"});
     else if (r.vise_too_old)
         report(InstallStep{false, L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) +
-                                      L" is too old: update to " + widen(kMinVise) + L" or newer"});
+                                      L" is too old. The mod needs " + widen(kMinVise) + L" or newer"});
     return all_ok;
 }
 
@@ -685,6 +988,7 @@ enum HotId {
     HOT_OPEN,
     HOT_VISE,
     HOT_REPO,
+    HOT_VISE_TOGGLE,
     HOT_ROW = 1000,
 };
 
@@ -733,6 +1037,7 @@ struct App {
     float scroll = 0, scroll_max = 0;
     RectF list_rect;
 
+    bool install_vise = true;  // get VISE from GitHub where it is missing or too old
     bool installing = false, installed = false;
     std::vector<int> install_targets;
     std::vector<InstallLine> lines;
@@ -910,8 +1215,8 @@ void bullet_list(Graphics& gc, float x, float& y, float w, const std::vector<std
 
 void draw_header(Graphics& gc, float W, const std::wstring& title, const std::wstring& sub) {
     RectF band(0, 0, W, g.s(96));
-    LinearGradientBrush grad(PointF(0, 0), PointF(W, 0), Color(255, 46, 22, 52), kBg);
-    gc.FillRectangle(&grad, band);
+    SolidBrush flat(Color(255, 30, 20, 38));
+    gc.FillRectangle(&flat, band);
     if (g.logo) gc.DrawImage(g.logo.get(), RectF(g.s(20), g.s(8), g.s(80), g.s(80)));
     text(gc, title, g_fonts.title.get(), kWhite, RectF(g.s(116), g.s(18), W - g.s(140), g.s(34)));
     text(gc, sub, g_fonts.body.get(), kDim, RectF(g.s(117), g.s(54), W - g.s(140), g.s(24)));
@@ -946,7 +1251,9 @@ void draw_welcome(Graphics& gc, float W, float H) {
                 {{L"plugins\\ExtendedShops.asi", L"the mod, loaded by VISE"},
                  {L"plugins\\ExtendedShops\\", L"its pictures and tools (" + std::to_wstring(extra) +
                                                     L" files); settings and logs land here too"},
-                 {L"Needs", L"a runner on game build 1.0.2.1 with VISE " + widen(kMinVise) + L" or newer next to it"}});
+                 {L"Needs", L"a runner on game build 1.0.2.1 and VISE " + widen(kMinVise) +
+                                L" or newer (the installer can get VISE for you)"},
+                 {L"Runners", L"tested with LarpCity and Vodka; it should work on every other larp fork too"}});
 }
 
 void draw_features(Graphics& gc, float W, float H) {
@@ -968,23 +1275,21 @@ void draw_features(Graphics& gc, float W, float H) {
         {L"Random look",
          L"One press gives you a fresh random look from the shops, with your own picks of what may change."},
         {L"Feels like the original",
-         L"No overlay and no cheat menu: it all lives in the real shops. A short setup on the first start, and it "
-         L"steps back when other mods dress your character."},
+         L"Everything happens in the game's own shops, without an overlay or a cheat menu. When another mod dresses "
+         L"your character, ExtendedShops leaves it alone."},
     };
-    float top = g.s(118), pad = g.s(28), gap = g.s(16);
+    // A plain two-column list: title, then its text. No boxes.
+    float top = g.s(124), pad = g.s(40), gap = g.s(40);
     float cw = (W - pad * 2 - gap) / 2;
-    float ch = (H - g.s(76) - top - gap * 2 - g.s(14)) / 3;
+    float rh = (H - g.s(76) - top - g.s(10)) / 3;
     for (int i = 0; i < 6; ++i) {
-        float x = pad + (i % 2) * (cw + gap), y = top + (i / 2) * (ch + gap);
-        RectF r(x, y, cw, ch);
-        box(gc, r, g.s(12), kPanel, &kBorder);
-        SolidBrush bar(i % 2 ? kCyan : kAccent);
-        GraphicsPath p;
-        round_rect_path(p, RectF(x + g.s(14), y + g.s(16), g.s(4), ch - g.s(32)), g.s(2));
-        gc.FillPath(&bar, &p);
-        float tx = x + g.s(32), tw = cw - g.s(48);
-        text(gc, items[i].title, g_fonts.h2.get(), kWhite, RectF(tx, y + g.s(14), tw, g.s(26)));
-        text(gc, items[i].body, g_fonts.body.get(), kText, RectF(tx, y + g.s(44), tw, ch - g.s(54)));
+        float x = pad + (i % 2) * (cw + gap), y = top + (i / 2) * rh;
+        text(gc, items[i].title, g_fonts.h2.get(), kWhite, RectF(x, y, cw, g.s(26)));
+        text(gc, items[i].body, g_fonts.body.get(), kText, RectF(x, y + g.s(30), cw, rh - g.s(40)));
+        if (i / 2 < 2) {
+            Pen sep(kBorder, 1);
+            gc.DrawLine(&sep, PointF(x, y + rh - g.s(14)), PointF(x + cw, y + rh - g.s(14)));
+        }
     }
 }
 
@@ -1041,6 +1346,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (r.es_installed)
                 cx += chip(gc, cx, cy, r.es_version.empty() ? L"ExtendedShops installed" : L"ExtendedShops " + widen(r.es_version) + L" installed", kAccent) + g.s(6);
             if (r.running) cx += chip(gc, cx, cy, L"running", kCyan) + g.s(6);
+            cx += chip(gc, cx, cy, r.tested ? L"tested" : L"should work, untested", r.tested ? kGreen : kDim) + g.s(6);
             text(gc, r.dir, g_fonts.small.get(), kDim, RectF(tx, row.Y + g.s(38), row.Width - g.s(60), g.s(20)));
             RectF hit = row;
             hit.Intersect(g.list_rect);
@@ -1060,17 +1366,22 @@ void draw_folder(Graphics& gc, float W, float H) {
     bool need_vise = false;
     for (auto& r : g.runners) need_vise |= r.checked && (!r.vise || r.vise_too_old);
     if (need_vise) {
-        RectF warn(pad + g.s(310), by - g.s(2), W - pad * 2 - g.s(310) - g.s(130), g.s(40));
-        text(gc, L"A ticked folder has no usable VISE. The mod is copied anyway, but runs only after you install VISE "
-                 L"0.4.0 or newer there.",
-             g_fonts.small.get(), kAmber, warn, StringAlignmentNear, StringAlignmentCenter);
-        button(gc, RectF(W - pad - g.s(118), by, g.s(118), g.s(36)), L"Get VISE", HOT_VISE, false);
+        RectF row(pad + g.s(306), by - g.s(4), W - pad * 2 - g.s(306), g.s(44));
+        bool over = g.hover == HOT_VISE_TOGGLE;
+        check_mark(gc, RectF(row.X, row.Y + (row.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.install_vise, over);
+        text(gc, g.install_vise
+                     ? L"Also install VISE where it is missing or too old (newest official release from GitHub, checked "
+                       L"and installed by VISE's own installer)"
+                     : L"VISE will not be installed. The mod runs there only after you install VISE 0.4.0 or newer yourself.",
+             g_fonts.small.get(), g.install_vise ? kText : kAmber, RectF(row.X + g.s(30), row.Y, row.Width - g.s(30), row.Height),
+             StringAlignmentNear, StringAlignmentCenter);
+        hot(row, HOT_VISE_TOGGLE);
     }
 }
 
 void draw_install(Graphics& gc, float W, float H) {
     std::wstring sub = g.installing ? L"Copying files..."
-                     : g.failed_runners ? L"Something went wrong: see the red lines below."
+                     : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
                                         : L"Done. Start the game: ExtendedShops opens its setup window on the first start.";
     draw_header(gc, W, g.installing ? L"Installing..." : g.failed_runners ? L"Install finished with errors" : L"Installed",
                 sub);
@@ -1291,10 +1602,10 @@ void start_install() {
     redraw();
     std::vector<std::pair<int, Runner>> jobs;
     for (int i : g.install_targets) jobs.emplace_back(i, g.runners[i]);
-    std::thread([jobs, hwnd = g.hwnd]() {
+    std::thread([jobs, want_vise = g.install_vise, hwnd = g.hwnd]() {
         int failed = 0;
         for (const auto& [idx, r] : jobs) {
-            bool ok = install_into(r, [&, idx = idx](const InstallStep& s) {
+            bool ok = install_into(r, want_vise, [&, idx = idx](const InstallStep& s) {
                 auto* line = new InstallLine{idx, s.ok, s.text};
                 PostMessageW(hwnd, WM_APP_STEP, 0, reinterpret_cast<LPARAM>(line));
             });
@@ -1328,6 +1639,7 @@ void on_click(int id) {
     case HOT_CANCEL: PostMessageW(g.hwnd, WM_CLOSE, 0, 0); break;
     case HOT_ADD: add_folder(); break;
     case HOT_RESCAN: start_scan(); break;
+    case HOT_VISE_TOGGLE: g.install_vise = !g.install_vise; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
     case HOT_OPEN:
@@ -1477,7 +1789,8 @@ int run_cli(int argc, wchar_t** argv) {
             read_status(r);
         }
         append_line(out, L"ExtendedShops " + std::wstring(kVersion) + L" -> " + r.dir);
-        bool ok = install_into(r, [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : L"FAIL ") + s.text); });
+        bool with_vise = argc >= 5 && std::wstring(argv[4]) == L"--with-vise";
+        bool ok = install_into(r, with_vise, [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : L"FAIL ") + s.text); });
         append_line(out, ok ? L"done" : L"failed");
         fclose(out);
         return ok ? 0 : 1;
@@ -1491,7 +1804,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!load_payload()) {
-        MessageBoxW(nullptr, L"This installer is damaged: the mod's files are missing in it. Please download it again.",
+        MessageBoxW(nullptr, L"The mod's files are missing from this installer. Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
         return 1;
     }
