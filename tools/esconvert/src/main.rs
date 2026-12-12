@@ -551,12 +551,15 @@ fn run() -> Result<()> {
             Some(t) => t.split(',').filter_map(|x| x.trim().parse::<u8>().ok()).map(Some).collect(),
             None => vec![rty],
         };
-        let total: usize = arcs.iter().map(|a| a.entries.iter().filter(|e| types.contains(&e.ty) && e.size < 16 << 20).count()).sum();
+        let all = arg(&args, "--types").as_deref() == Some("all");
+        let maxsize: u64 = arg(&args, "--maxsize").and_then(|m| m.parse().ok()).unwrap_or(16 << 20);
+        let pick = |e: &Entry| -> bool { (if all { e.ty.is_some_and(|t| t != 0) && e.ty != rty } else { types.contains(&e.ty) }) && e.size < maxsize };
+        let total: usize = arcs.iter().map(|a| a.entries.iter().filter(|e| pick(e)).count()).sum();
         let mut done = 0usize;
         let mut found_kits: std::collections::HashSet<u32> = std::collections::HashSet::new();
         for a in &arcs {
             for e in &a.entries {
-                if !types.contains(&e.ty) || e.size >= 16 << 20 { continue; }
+                if !pick(e) { continue; }
                 done += 1;
                 if done % 200 == 0 { progress(&out.join("findkits_progress.txt"), done, total, 0, "searching", "kits"); }
                 let b = match a.read(&exe, e) { Ok(b) => b, Err(_) => continue };
