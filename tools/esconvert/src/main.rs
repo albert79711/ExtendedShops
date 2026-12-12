@@ -207,7 +207,9 @@ fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32
 /// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
 /// before and after.
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3],
-            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>)> {
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>)> {
+    let mut all_before: Vec<V3> = Vec::new();
+    let mut all_after: Vec<V3> = Vec::new();
     let mut fit_before: Vec<V3> = Vec::new();
     let mut fit_after: Vec<V3> = Vec::new();
     let snapshot = d.clone();
@@ -307,6 +309,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                             hi[c] = hi[c].max(out[c]);
                         }
                         shift_n += 1;
+                        all_before.push([p[0], p[1], p[2]]);
+                        all_after.push(out);
                         np[v] = out;
                     }
                     if n == 0 { continue; }
@@ -350,7 +354,23 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
             }
         }
     }
-    Ok((verts, fit_before, fit_after))
+    Ok((verts, fit_before, fit_after, all_before, all_after))
+}
+
+/// 0.32.210 repair score of a converted part (styles reported in a shop): every point within 6 cm of the head it
+/// was made for should keep its distance to the skin on the played character's head (an earring floating behind
+/// the head, a bun inside the face break that). Mean difference in mm, a point that left the head's reach counts 60.
+fn repair_score(f: &Field, before: &[V3], after: &[V3]) -> f64 {
+    let step = (before.len() / 4000).max(1);
+    let (mut sum, mut n) = (0.0f64, 0usize);
+    for (a, b) in before.iter().zip(after).step_by(step) {
+        let ds = f.src_dist(a);
+        if ds > 0.06 { continue; }
+        let dd = f.dst_dist(b);
+        sum += if dd > 0.06 { 60.0 } else { (dd - ds).abs() * 1000.0 };
+        n += 1;
+    }
+    if n == 0 { 0.0 } else { sum / n as f64 }
 }
 
 /// RSC8 head of a loose resource (as the game builds it for packfile entries, 0x28CED60): the two location
@@ -439,7 +459,7 @@ fn run() -> Result<()> {
         let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
         let v = n(3)?;
         let ny: f64 = std::env::var("ES_NUDGE_Y").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        let (verts, _, _) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default(), &Default::default())?;
+        let (verts, ..) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default(), &Default::default())?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -755,8 +775,10 @@ fn run() -> Result<()> {
     }
     // 0.32.204: a marker while files are being written; the mod does not use converted files while it exists
     // without a running esconvert (the run was cut off: a file may be half written) and converts again
+    // 0.32.210: --only-priority = a short run for styles reported in a shop (convert_priority.txt): no marker
+    let only = args.iter().any(|a| a == "--only-priority");
     let marker = out.join("convert_running.txt");
-    let _ = std::fs::write(&marker, "esconvert is writing converted files\n");
+    if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
     #[cfg(windows)]
     unsafe {
         extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; }
@@ -807,24 +829,138 @@ fn run() -> Result<()> {
     };
     let fit_for = |body: u8| -> Option<&Field> { fits.as_ref().map(|(a, b)| if body == 1 { a } else { b }) };
     // self-check: every converted part, measured against the played character's head (see field::check)
-    let mut check = String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n");
-    let mut check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
+    let check = std::cell::RefCell::new(String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n"));
+    let check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
         let Some(f) = fit_for(body) else { return };
         let (n, p90, mx) = field::check(f, before, after);
         if n == 0 { return; }
         let old: Vec<V3> = before.iter().map(|p| [0, 1, 2].map(|c| p[0] * t[0][c] + p[1] * t[1][c] + p[2] * t[2][c] + t[3][c])).collect();
         let (_, op90, omx) = field::check(f, before, &old);
-        check.push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1}{}\n", if p90 > 4.0 { " OUTLIER" } else { "" }));
+        check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1}{}\n", if p90 > 4.0 { " OUTLIER" } else { "" }));
     };
     let total = jobs.len() + hair.len();
     let mut lines = Vec::new();
     let mut bytes = 0u64;
     let mut failed = 0usize;
-    for (i, (n, body)) in jobs.iter().enumerate() {
-        progress(&prog, i, total, bytes, "converting", n);
+    // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
+    // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
+    // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
+    let jhead = format!("# esconvert journal fit 3 kinds={} fit={} all88={}",
+        arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
+    let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
+    let mut jdone: std::collections::HashSet<String> = Default::default();
+    {
+        let old = if only || args.iter().any(|a| a == "--fresh") { String::new() } else { std::fs::read_to_string(&jpath).unwrap_or_default() };
+        let mut it = old.lines();
+        if it.next() == Some(jhead.as_str()) {
+            let (mut seen_l, mut seen_c): (std::collections::HashSet<String>, std::collections::HashSet<String>) = Default::default();
+            for l in it {
+                if let Some(x) = l.strip_prefix("L ") { if seen_l.insert(x.to_string()) { lines.push(x.to_string()); } }
+                else if let Some(x) = l.strip_prefix("C ") { if seen_c.insert(x.to_string()) { let mut c = check.borrow_mut(); c.push_str(x); c.push('\n'); } }
+                else if let Some(x) = l.strip_prefix("D ") {
+                    let mut w = x.split(' ');
+                    if let (Some(k), Some(b), Some(f)) = (w.next(), w.next(), w.next()) {
+                        if jdone.insert(k.to_string()) { bytes += b.parse::<u64>().unwrap_or(0); failed += f.parse::<usize>().unwrap_or(0); }
+                    }
+                }
+            }
+            eprintln!("resuming: {} parts already converted", jdone.len());
+        } else {
+            let _ = std::fs::write(&jpath, format!("{jhead}\n"));
+        }
+    }
+    let mut journal = std::fs::OpenOptions::new().append(true).create(true).open(&jpath)?;
+    // 0.32.210: convert_live.txt = the converted.txt lines of every part done in this run, for the mod to use at once
+    // (parts become fitted one by one during the run); a resumed run starts it with the parts done before
+    let live_path = out.join("convert_live.txt");
+    {
+        let mut t = String::new();
+        for l in &lines { t.push_str(l); t.push('\n'); }
+        let _ = std::fs::write(&live_path, t);
+    }
+    let mut live = std::fs::OpenOptions::new().append(true).create(true).open(&live_path)?;
+    // one unit finished: its new lines (from index l0 of lines, c0 of check) + done mark, in one write
+    let mut jwrite = |key: &str, lines: &[String], l0: usize, chk: &str, c0: usize, b: u64, f: usize| {
+        let mut t = String::new();
+        for l in &lines[l0..] { t.push_str("L "); t.push_str(l); t.push('\n'); }
+        for l in chk[c0..].lines() { t.push_str("C "); t.push_str(l); t.push('\n'); }
+        t.push_str(&format!("D {key} {b} {f}\n"));
+        let _ = journal.write_all(t.as_bytes());
+        if l0 < lines.len() {
+            let mut v = String::new();
+            for l in &lines[l0..] { v.push_str(l); v.push('\n'); }
+            let _ = live.write_all(v.as_bytes());
+        }
+    };
+    // 0.32.210 (Nico): styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
+    let nj = jobs.len();
+    let model_unit: HashMap<u64, usize> = jobs.iter().enumerate().map(|(i, (n, _))| (name64(n), i)).collect();
+    let prio_path = out.join("convert_priority.txt");
+    let mut prio_read = 0usize;
+    let mut queue: std::collections::VecDeque<usize> = Default::default();
+    let mut taken = vec![false; total];
+    let mut next = 0usize;
+    let mut step = 0usize;
+    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>, reported: &mut std::collections::HashSet<usize>| {
+        let Ok(t) = std::fs::read_to_string(&prio_path) else { return };
+        if t.len() < prio_read { prio_read = 0; }
+        let Some(rest) = t.get(prio_read..) else { return };
+        let Some(end) = rest.rfind('\n') else { return };
+        for l in rest[..end].lines() {
+            let Some(Ok(h)) = l.split_whitespace().next().map(|x| u64::from_str_radix(x, 16)) else { continue };
+            match model_unit.get(&h) {
+                Some(&i) => { queue.push_front(nj + i); queue.push_front(i); reported.insert(i); eprintln!("reported in a shop: {} first", jobs[i].0); }
+                None => eprintln!("reported in a shop: model {h:016X} is not one this run converts"),
+            }
+        }
+        prio_read += end + 1;
+    };
+    let mut reported: std::collections::HashSet<usize> = Default::default();
+    let mut redo: std::collections::HashSet<usize> = Default::default();
+    let face_all: std::collections::HashSet<u32> = face.iter().copied().chain(male.keys().copied()).chain(female.keys().copied()).collect();
+    let no_remap: HashMap<u32, u32> = HashMap::new();
+    loop {
+        poll_prio(&mut queue, &mut reported);
+        let u = if let Some(u) = queue.pop_front() { u } else if only { break } else {
+            while next < total && taken[next] { next += 1; }
+            if next >= total { break; }
+            next
+        };
+        if taken[u] && !reported.contains(&(u % nj.max(1))) { continue; }
+        if taken[u] && reported.contains(&(u % nj.max(1))) && !redo.insert(u) { continue; }
+        taken[u] = true;
+        step += 1;
+        if u < nj {
+    let i = u;
+    let (n, body) = (&jobs[i].0, &jobs[i].1);
+        progress(&prog, step, total, bytes, "converting", n);
+        let key = format!("m:{body}:{n}");
+        if jdone.contains(&key) && !reported.contains(&i) { continue; }
+        let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = if *body == 1 { (&male, &female) } else { (&female, &male) };
         let dir = out.join("converted").join(format!("r{body}"));
         std::fs::create_dir_all(&dir)?;
+        // a style reported in a shop: four ways, the one that keeps the distances to the skin best is used
+        let mut variant = 0usize;
+        if reported.contains(&i) {
+            if let (Some(f), Ok((d0, virt))) = (fit_for(*body), read(n)) {
+                let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
+                let base_fit = if n.starts_with("teethaccsgrills") { None } else { Some(f) };
+                let mut sc = [f64::MAX; 4];
+                for v in 0..4 {
+                    let (fit, facev, rm) = match v { 1 => (Some(f), &face_all, remap), 2 => (None, &face, remap), 3 => (base_fit, &face, &no_remap), _ => (base_fit, &face, remap) };
+                    let mut d = d0.clone();
+                    if let Ok((_, _, _, ab, aa)) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, facev, rm) { sc[v] = repair_score(f, &ab, &aa); }
+                }
+                // the normal way unless another one is clearly better (1 mm)
+                variant = (1..4).filter(|&v| sc[v] + 1.0 < sc[0]).min_by(|&a, &b| sc[a].partial_cmp(&sc[b]).unwrap()).unwrap_or(0);
+                const NAMES: [&str; 4] = ["normal", "whole-surface-fit", "head-move-only", "no-bone-rebinding"];
+                let line = format!("{n} body {body}: {} (mean skin distance error mm: normal {:.1}, whole surface {:.1}, head move {:.1}, no rebinding {:.1})\n",
+                    NAMES[variant], sc[0], sc[1], sc[2], sc[3]);
+                eprint!("repair: {line}");
+                if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(out.join("reported_styles.txt")) { let _ = f.write_all(line.as_bytes()); }
+            }
+        }
         for s in ["", "+hi", "+lo"] {
             let full = format!("{n}{s}");
             if !index.contains_key(&name64(&full)) { continue; }
@@ -833,7 +969,8 @@ fn run() -> Result<()> {
                 // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
                 let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
-                let (_, fb, fa) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, &face, remap)?;
+                let (fit, facev, remap) = match variant { 1 => (fit_for(*body), &face_all, remap), 2 => (None, &face, remap), 3 => (fit, &face, &no_remap), _ => (fit, &face, remap) };
+                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, facev, remap)?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
@@ -850,11 +987,16 @@ fn run() -> Result<()> {
                 }
             }
         }
+        jwrite(&key, &lines, l0, &check.borrow(), c0, bytes - b0, failed - f0);
         if i % 8 == 7 { std::thread::yield_now(); }
-    }
+        } else {
     // hair: the strands follow the head bone (male and female heads differ by a move, no turn)
-    for (hi, (b, body)) in hair.iter().enumerate() {
-        progress(&prog, jobs.len() + hi, total, bytes, "converting", b);
+        let hi = u - nj;
+        let (b, body) = (&hair[hi].0, &hair[hi].1);
+        progress(&prog, step, total, bytes, "converting", b);
+        let key = format!("h:{body}:{b}");
+        if jdone.contains(&key) && !reported.contains(&hi) { continue; }
+        let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = if *body == 1 { (&male, &female) } else { (&female, &male) };
         let t = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => { eprintln!("{b}: head bone missing"); failed += 1; continue; } };
         let dir = out.join("converted").join(format!("r{body}"));
@@ -862,7 +1004,19 @@ fn run() -> Result<()> {
         for part in strand_parts(b) {
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&part)?;
-                let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(*body))?;
+                let mut use_fit = fit_for(*body);
+                if let (true, Some(f)) = (reported.contains(&hi), fit_for(*body)) {
+                    let mut c = d.clone();
+                    let (rb, ra) = retarget_strands(&mut c, virt, &t, None)?;
+                    let mut c2 = d.clone();
+                    let (fb, fa) = retarget_strands(&mut c2, virt, &t, Some(f))?;
+                    let (sr, sf) = (repair_score(f, &rb, &ra), repair_score(f, &fb, &fa));
+                    if sr + 1.0 < sf { use_fit = None; }
+                    let line = format!("{part} body {body}: {} (mean skin distance error mm: surface fit {sf:.1}, head move {sr:.1})\n", if use_fit.is_some() { "surface-fit" } else { "head-move-only" });
+                    eprint!("repair: {line}");
+                    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(out.join("reported_styles.txt")) { let _ = f.write_all(line.as_bytes()); }
+                }
+                let (sb, sa) = retarget_strands(&mut d, virt, &t, use_fit)?;
                 check_line(&part, *body, &sb, &sa, &t);
                 let path = dir.join(format!("{part}.strands"));
                 write_whole(&path, &rsc8v(virt, d.len() - virt, 0x6A), &d)?;
@@ -879,12 +1033,14 @@ fn run() -> Result<()> {
                 }
             }
         }
+        jwrite(&key, &lines, l0, &check.borrow(), c0, bytes - b0, failed - f0);
         if hi % 8 == 7 { std::thread::yield_now(); }
+        }
     }
     // 0.32.206: strand parts the names list does not know (about 4,000: braids, coils, ties of NPC hair; Nico saw
     // them 9 cm too low on Jason): every other type 88 resource is placed by its points - the base head they lie on
     // decides the body - and converted for the other body. Off with --no-all88.
-    if let (Some((fm, ff)), false) = (fits.as_ref(), args.iter().any(|a| a == "--no-all88")) {
+    if let (Some((fm, ff)), false) = (fits.as_ref(), only || args.iter().any(|a| a == "--no-all88")) {
         let done: std::collections::HashSet<u64> = lines.iter().filter_map(|l| l.split_whitespace().nth(2).and_then(|h| u64::from_str_radix(h, 16).ok())).collect();
         let want_hair = kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
         let mut todo: Vec<(usize, usize)> = Vec::new();
@@ -892,7 +1048,7 @@ fn run() -> Result<()> {
         if want_hair {
             for (ai, a) in arcs.iter().enumerate() {
                 for (ei, e) in a.entries.iter().enumerate() {
-                    if e.ty == Some(88) && !done.contains(&e.name) && seen.insert(e.name) { todo.push((ai, ei)); }
+                    if e.ty == Some(88) && !done.contains(&e.name) && !jdone.contains(&format!("a:{:016X}", e.name)) && seen.insert(e.name) { todo.push((ai, ei)); }
                 }
             }
         }
@@ -902,6 +1058,7 @@ fn run() -> Result<()> {
             if ti % 50 == 0 { progress(&prog, total, total, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
             let a = &arcs[ai];
             let e = &a.entries[ei];
+            let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
             let res = (|| -> Result<Option<(u8, u64)>> {
                 let mut d = a.read(&exe, e)?;
                 let virt = e.virt as usize;
@@ -933,13 +1090,32 @@ fn run() -> Result<()> {
                 Ok(None) => skipped += 1,
                 Err(_) => skipped += 1,
             }
+            jwrite(&format!("a:{:016X}", e.name), &lines, l0, &check.borrow(), c0, bytes - b0, 0);
         }
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
     }
     let mut txt = String::from("# converted models (esconvert fit 3): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    if only {
+        // a short run: the list of the last full run stays, its lines for these models are replaced
+        let key = |l: &str| -> Option<(String, String)> {
+            let w: Vec<&str> = l.split_whitespace().collect();
+            match w.first() { Some(&"replace") if w.len() >= 3 => Some((w[1].into(), w[2].into())), Some(&"replacet") if w.len() >= 4 => Some((w[2].into(), w[3].into())), _ => None }
+        };
+        let new: std::collections::HashSet<(String, String)> = lines.iter().filter_map(|l| key(l)).collect();
+        let old = std::fs::read_to_string(out.join("converted.txt")).unwrap_or_default();
+        for l in old.lines().skip(1) {
+            if key(l).is_some_and(|k| new.contains(&k)) { continue; }
+            txt.push_str(l); txt.push('\n');
+        }
+    }
     for l in &lines { txt.push_str(l); txt.push('\n'); }
-    std::fs::write(out.join("converted.txt"), txt)?;
-    let _ = std::fs::write(out.join("convert_check.txt"), &check);
+    write_whole(&out.join("converted.txt"), &[], txt.as_bytes())?;
+    if !only { let _ = std::fs::write(out.join("convert_check.txt"), check.borrow().as_str()); }
+    drop(jwrite);
+    drop(journal);
+    let _ = std::fs::remove_file(&jpath); // complete: the next run starts fresh
+    drop(live);
+    let _ = std::fs::remove_file(&live_path); // the mod has the list now
     let _ = std::fs::remove_file(&marker);
     progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());

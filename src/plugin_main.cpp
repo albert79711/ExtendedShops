@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.207";
+constexpr const char* kVersion = "0.32.210";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -228,6 +228,9 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
+    // 0.32.210 (Nico): report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
+    g_random.pad_report = buttons(L"pad_report", L"down");
+    g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
     // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
@@ -876,6 +879,10 @@ const int kSoundSteps[] = {0, 25, 50, 75, 100};
 const char* kNotifyNames[] = {"Off", "Problems only", "Problems and actions"};
 const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom left"};
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
+// 0.32.210: "report a wrong style" buttons (with R3 held) and keys
+const std::pair<const char*, uint16_t> kReportPads[] = {{"R3 + D-pad down", 0x0002}, {"R3 + Y / triangle", 0x8000}, {"R3 + X / square", 0x4000}, {"Off", 0}};
+const wchar_t* kReportPadIni[] = {L"down", L"y", L"x", L"none"};
+const char* kReportKeys[] = {"Ctrl + Shift + C", "Ctrl + Shift + X", "Ctrl + Shift + V", "Off"};
 
 // 0.32.144 (Nico 2026-12-12 16:36): one-click presets on the menu's start page; Immersive is preselected.
 struct GuiPreset {
@@ -1108,6 +1115,20 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                       "Converts the chosen styles from your own game files in the background at low "
                                       "priority; you can keep playing. Progress shows here and in the small window. Run it "
                                       "again after a game update."));
+    }
+    {
+        int rp = 3;
+        for (int i = 0; i < 4; ++i)
+            if (kReportPads[i].second == g_random.pad_report)
+                rp = i;
+        fit.rows.push_back(section_row("Report a wrong style"));
+        fit.rows.push_back(choice_row("report_pad", "Controller (in a shop)",
+                                      "A style that still looks wrong (floating earring, hair in the face): look at it in the "
+                                      "shop and press this. It is fitted first, the converter tries several ways and keeps "
+                                      "the one that sits best; listed in plugins\\ExtendedShops\\reported_styles.txt.",
+                                      kReportPads[rp].first, "R3 + D-pad down"));
+        fit.rows.push_back(choice_row("report_key", "Keyboard (in a shop)", "The same on the keyboard.",
+                                      kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
     }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
                                   "The game's own models are used again. A new Start replaces the fitted files."));
@@ -1438,6 +1459,19 @@ void gui_do(const extshops::GuiInput& in)
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
         extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_line);
         ini_write(L"ExtendedShops", L"notifications", std::to_wstring(g_notify_level));
+    } else if (id == "report_pad") {
+        int rp = 3;
+        for (int i = 0; i < 4; ++i)
+            if (kReportPads[i].second == g_random.pad_report)
+                rp = i;
+        rp = (rp + (dir < 0 ? 3 : 1)) % 4;
+        g_random.pad_report = kReportPads[rp].second;
+        ini_write(L"Random", L"pad_report", kReportPadIni[rp]);
+        extshops::kept_styles_set_report_keys(g_random.pad_report, g_random.report_key);
+    } else if (id == "report_key") {
+        g_random.report_key = (g_random.report_key + (dir < 0 ? 3 : 1)) % 4;
+        ini_write(L"Convert", L"report_key", std::to_wstring(g_random.report_key));
+        extshops::kept_styles_set_report_keys(g_random.pad_report, g_random.report_key);
     } else if (id == "corner") {
         g_notice_corner = (g_notice_corner + (dir < 0 ? 3 : 1)) % 4;
         extshops::overlay_set_corner(g_notice_corner);
