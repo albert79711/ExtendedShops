@@ -4160,7 +4160,7 @@ void random_panel_tick()
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
                             (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0)) : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
-    const int every_ms = std::max(3, g_random.loop_seconds) * 1000;
+    const int every_ms = std::max(1, g_random.loop_seconds) * 1000;
     const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;
     static int last_q = -2;
     if (state == last && left_q == last_q)
@@ -4183,7 +4183,7 @@ void random_panel_tick()
     // The menu rows, a window of them around the cursor.
     const std::vector<MenuItem> rows = menu_rows(lucia);
     const int cur = menu_cursor_clamped(rows);
-    constexpr int kVisible = 12;
+    constexpr int kVisible = 22; // 0.32.151 (Nico): every category visible while closed
     const int total = static_cast<int>(rows.size());
     const int first = std::clamp(cur - kVisible / 2, 0, std::max(0, total - kVisible));
     std::string menu;
@@ -4199,14 +4199,14 @@ void random_panel_tick()
             else if (g_random_loop.load())
                 menu += "[" + sel + "c|\xE2\x96\xA0 Stop loop|running\n";
             else
-                menu += "[" + sel + "o|\xE2\x96\xB6 Start loop|every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s\n";
+                menu += "[" + sel + "o|\xE2\x96\xB6 Start loop|every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s\n";
             break;
         case MenuRow::Save: menu += "[" + sel + "b|Save this look|\n"; break;
         case MenuRow::Previous: menu += "[" + sel + "b|Previous look|\n"; break;
         case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
         case MenuRow::Style: menu += "[" + sel + "v|Style|" + random_style_title(g_random_style.load()) + "\n"; break;
         case MenuRow::Loop:
-            menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(3, g_random.loop_seconds)) + " s"
+            menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
                                                                   : std::string("Off")) + "\n";
             break;
         case MenuRow::Camera: menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n"; break;
@@ -4223,8 +4223,12 @@ void random_panel_tick()
             const TagGroup& g = kTagGroups[it.tag];
             const int n = g.last - g.first + 1, on_n = group_on_count(it.tag);
             const bool open = (g_group_open.load() >> it.tag) & 1u;
-            (void)n;
-            menu += "[" + sel + (on_n ? "c" : "o") + "|" + g.title + "|" + (open ? "\xE2\x96\xBE" : "\xE2\x96\xB8") + "\n";
+            // 0.32.151 (Nico): groups stand out: bold-looking title in capitals, how many are on, the arrow
+            std::string title = g.title;
+            for (char& ch : title)
+                ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            menu += "[" + sel + (on_n ? "c" : "o") + "|" + title + "|" + std::to_string(on_n) + "/" + std::to_string(n) + "  " +
+                    (open ? "\xE2\x96\xBE" : "\xE2\x96\xB8") + "\n";
             break;
         }
         }
@@ -5281,9 +5285,10 @@ bool menu_value_change(int dir)
     }
     case MenuRow::Loop: {
         // 0.32.134 (Nico): Off, then 3 .. 60 s second by second; nothing starts here (Randomize starts the loop)
-        int now = g_loop_armed.load() ? std::max(3, g_random.loop_seconds) : 2;
-        now = std::clamp(now + dir, 2, 60);
-        if (now < 3) {
+        // 0.32.151 (Nico): down to 1 s
+        int now = g_loop_armed.load() ? std::max(1, g_random.loop_seconds) : 0;
+        now = std::clamp(now + dir, 0, 60);
+        if (now < 1) {
             g_loop_armed = false;
             if (g_random_loop.load())
                 set_random_loop(false, true);
@@ -5561,7 +5566,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         // Not while a shop menu is open or a look is still loading; the first roll comes right after switching on.
         double& since = g_loop_since;
         since += dt;
-        const double every = std::max(3, g_random.loop_seconds);
+        const double every = std::max(1, g_random.loop_seconds);
         g_loop_left_ms = static_cast<int>(std::clamp(every - since, 0.0, every) * 1000.0);
         if (since >= every && g_state == Dress::Idle && !shop_menu_open() &&
             !g_random_asked.load(std::memory_order_relaxed)) {
@@ -6225,7 +6230,7 @@ void set_random_loop(bool on, bool from_pad)
         g_restore_asked = false;
     }
     g_random_loop = on;
-    log("random look loop %s (every %d s)%s", on ? "on" : "off", std::max(3, g_random.loop_seconds),
+    log("random look loop %s (every %d s)%s", on ? "on" : "off", std::max(1, g_random.loop_seconds),
         from_pad ? " on the controller" : "");
     if (g_random_state_changed)
         g_random_state_changed(g_random_on.load(), on);
@@ -6347,10 +6352,10 @@ void kept_styles_set_random_tag(int i, bool on)
 }
 void kept_styles_tags_loaded() { sync_inc_from_tags(); }
 
-int kept_styles_loop_seconds() { return std::max(3, g_random.loop_seconds); }
+int kept_styles_loop_seconds() { return std::max(1, g_random.loop_seconds); }
 void kept_styles_set_loop_seconds(int seconds)
 {
-    g_random.loop_seconds = std::clamp(seconds, 3, 3600);
+    g_random.loop_seconds = std::clamp(seconds, 1, 3600);
     play_sound_cue(SoundCue::Tick);
     log("random look: loop every %d s", g_random.loop_seconds);
 }
