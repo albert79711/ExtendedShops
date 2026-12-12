@@ -572,10 +572,13 @@ void tattoo_camera_tick(const vise::Host& host)
         save();
         if (g_log)
             g_log(std::string("tattoo studio: tied-back hair ") + (tie_hair_on() ? "on" : "off") + " (T / L3)");
-        if (g_refresh && game_is_foreground())
-            refresh_start(g_focus_kit); // the next preview shows it
+        // 0.32.189: on: move at once; off: the hair tick takes the tied kits off the player first, then asks
+        if (tie_hair_on() && g_refresh && game_is_foreground() && !g_r.stage)
+            refresh_start(g_focus_kit ? g_focus_kit : g_focus_key); // the next preview shows it
     }
     t_was = t;
+    if (take_hair_refresh_request() && g_refresh && game_is_foreground() && !g_r.stage && current_studio())
+        refresh_start(g_focus_kit ? g_focus_kit : g_focus_key);
     // 0.32.138 (Nico 16:08): no sticky zone camera and no H / X reset any more; each NPC tattoo keeps its own pick.
 }
 

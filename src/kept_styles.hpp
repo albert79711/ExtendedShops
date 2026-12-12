@@ -183,6 +183,7 @@ uint32_t take_tattoo_camera_pad();
 bool tie_hair_on();
 void set_tie_hair(bool on);
 bool tie_hair_possible(); // the player's model has a tied hairstyle set
+bool take_hair_refresh_request(); // 0.32.189: the studio menu should move off the tile and back (hair switched)
 void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).
