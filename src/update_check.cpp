@@ -1,6 +1,7 @@
 #include "update_check.hpp"
 
 #include "notify.hpp"
+#include "overlay_toast.hpp"
 
 #include <windows.h>
 #include <winhttp.h>
@@ -24,6 +25,13 @@ std::string g_version;
 void (*g_log)(const std::string&) = nullptr;
 HANDLE g_thread = nullptr;
 std::atomic<bool> g_stop{false};
+std::atomic<bool> g_manual{false}; // 0.32.158: "Check for updates now" in the menu: every outcome gets a message
+
+void tell(const std::string& line)
+{
+    if (g_manual.load())
+        overlay_show("ExtendedShops", line, 5.0f, "update-now");
+}
 std::mutex g_handle_lock;
 HINTERNET g_session = nullptr; // closed by stop() to abort a pending request
 
@@ -136,20 +144,25 @@ DWORD WINAPI worker(void*)
     if (!fetch(body, status)) {
         if (!g_stop)
             log("GitHub not reachable (offline or timeout, error " + std::to_string(GetLastError()) + "), skipped");
+        if (!g_stop)
+            tell("Update check: GitHub could not be reached");
         return 0;
     }
     SetEnvironmentVariableW(kDoneEnv, L"1");
     if (status == 404) {
         log("no release on GitHub yet");
+        tell("Update check: no release on GitHub yet");
         return 0;
     }
     if (status != 200) {
         log("GitHub answered " + std::to_string(status) + " (rate limit or outage), skipped");
+        tell("Update check: GitHub did not answer, try again later");
         return 0;
     }
     const std::string tag = json_string(body, "tag_name");
     if (tag.empty() || parts(tag).empty()) {
         log("could not read the release tag, skipped");
+        tell("Update check: the answer could not be read");
         return 0;
     }
     const int cmp = compare_versions(tag, g_version);
@@ -160,6 +173,9 @@ DWORD WINAPI worker(void*)
             shown.erase(0, 1);
         notify(Notice::Problem, "update",
                "Version " + shown + " is available on GitHub (you have " + g_version + ")");
+        tell("Version " + shown + " is available on GitHub (you have " + g_version + ")");
+    } else {
+        tell("ExtendedShops is up to date (" + g_version + ", latest release " + tag + ")");
     }
     return 0;
 }
@@ -190,6 +206,24 @@ void update_check_start(const std::string& version, void (*log_fn)(const std::st
     g_thread = CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr);
     if (!g_thread)
         log("could not start the thread");
+}
+
+void update_check_now(const std::string& version, void (*log_fn)(const std::string&))
+{
+    g_version = version;
+    g_log = log_fn;
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread, 0) != WAIT_OBJECT_0)
+            return; // one is running
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    g_manual = true;
+    g_stop = false;
+    log("asked from the menu");
+    g_thread = CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr);
+    if (!g_thread)
+        tell("Update check could not start");
 }
 
 void update_check_stop()

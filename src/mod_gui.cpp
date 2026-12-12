@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <mutex>
 
 namespace extshops {
@@ -1004,6 +1005,92 @@ void pause_look(const vise::Host& host, bool on)
     SetEnvironmentVariableW(L"EXTSHOPS_GUI_LOOK", on && ok ? L"1" : nullptr);
 }
 
+// 0.32.158 (Nico: arrow down showed the HUD, the character drew a weapon behind the window): the runners (Vodka,
+// LarpCity) turn the keyboard into a pad themselves through GetAsyncKeyState in their own exe, past VISE's pad mask.
+// Like vise-menu, the exe's import of GetAsyncKeyState / GetKeyState is pointed at a filter that answers "not held"
+// while the window is open (this DLL's own calls go to user32 directly). The filter stays in place, inert, when the
+// window is closed; it is taken out at shutdown when nobody hooked over it.
+using KeyStateFn = SHORT(WINAPI*)(int);
+std::atomic<bool> g_key_filter{false};
+std::atomic<KeyStateFn> g_orig_async{nullptr}, g_orig_state{nullptr};
+void** g_slot_async = nullptr;
+void** g_slot_state = nullptr;
+
+SHORT WINAPI filtered_async(int vk)
+{
+    if (g_key_filter.load(std::memory_order_acquire))
+        return 0;
+    const KeyStateFn f = g_orig_async.load(std::memory_order_acquire);
+    return f ? f(vk) : 0;
+}
+SHORT WINAPI filtered_state(int vk)
+{
+    if (g_key_filter.load(std::memory_order_acquire))
+        return 0;
+    const KeyStateFn f = g_orig_state.load(std::memory_order_acquire);
+    return f ? f(vk) : 0;
+}
+
+bool patch_slot(void** slot, void* to)
+{
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_READWRITE, &old))
+        return false;
+    *slot = to;
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    return true;
+}
+
+void install_key_filter()
+{
+    static bool tried = false;
+    if (tried)
+        return;
+    tried = true;
+    auto* base = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
+    if (!base)
+        return;
+    auto* dos = reinterpret_cast<IMAGE_DOS_HEADER*>(base);
+    auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+    const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress)
+        return;
+    for (auto* imp = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); imp->Name; ++imp) {
+        if (_stricmp(reinterpret_cast<const char*>(base + imp->Name), "user32.dll") != 0 || !imp->OriginalFirstThunk)
+            continue;
+        auto* names = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->OriginalFirstThunk);
+        auto* slots = reinterpret_cast<IMAGE_THUNK_DATA*>(base + imp->FirstThunk);
+        for (; names->u1.AddressOfData; ++names, ++slots) {
+            if (IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal))
+                continue;
+            const char* fn = reinterpret_cast<const char*>(
+                reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name);
+            void** slot = reinterpret_cast<void**>(&slots->u1.Function);
+            if (!g_slot_async && std::strcmp(fn, "GetAsyncKeyState") == 0) {
+                g_orig_async = reinterpret_cast<KeyStateFn>(*slot);
+                if (patch_slot(slot, reinterpret_cast<void*>(&filtered_async)))
+                    g_slot_async = slot;
+            } else if (!g_slot_state && std::strcmp(fn, "GetKeyState") == 0) {
+                g_orig_state = reinterpret_cast<KeyStateFn>(*slot);
+                if (patch_slot(slot, reinterpret_cast<void*>(&filtered_state)))
+                    g_slot_state = slot;
+            }
+        }
+    }
+    log(std::string("keyboard filter for the game: GetAsyncKeyState ") + (g_slot_async ? "yes" : "no") +
+        ", GetKeyState " + (g_slot_state ? "yes" : "no"));
+}
+
+void remove_key_filter()
+{
+    g_key_filter = false;
+    if (g_slot_async && *g_slot_async == reinterpret_cast<void*>(&filtered_async))
+        patch_slot(g_slot_async, reinterpret_cast<void*>(g_orig_async.load()));
+    if (g_slot_state && *g_slot_state == reinterpret_cast<void*>(&filtered_state))
+        patch_slot(g_slot_state, reinterpret_cast<void*>(g_orig_state.load()));
+    g_slot_async = g_slot_state = nullptr;
+}
+
 unsigned g_was = 0;
 uint64_t g_held_since = 0, g_last_repeat = 0;
 double g_after_close = 0.0; // blocking goes on a moment after closing, until the buttons are let go
@@ -1035,6 +1122,7 @@ void gui_start(void (*logf)(const std::string&))
 void gui_stop()
 {
     set_mask(0);
+    remove_key_filter();
     if (g_insert_up_at)
         send_insert(false);
     g_insert_up_at = 0;
@@ -1177,12 +1265,15 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
                 if (b == 0)
                     g_after_close = 0.0;
                 set_mask(0);
+                g_key_filter = false;
             }
         }
         return out;
     }
 
-    // open: the game gets no pad button and no gameplay control
+    // open: the game gets no pad button, no key and no gameplay control
+    install_key_filter();
+    g_key_filter = true;
     set_mask(0xFFFF);
     block_controls(host);
     bool pad_used = false;
