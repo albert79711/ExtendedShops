@@ -6604,7 +6604,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
         if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
             if (parked.empty() && now - looked > 3000) {
                 looked = now;
-                parked = body_fit_stuck_kits(ped);
+                // 0.32.219: at most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
+                static std::unordered_map<uint32_t, int> park_tries;
+                parked.clear();
+                for (uint32_t kit : body_fit_stuck_kits(ped))
+                    if (park_tries[kit]++ < 3)
+                        parked.push_back(kit);
                 if (!parked.empty()) {
                     parked_at = now;
                     for (uint32_t kit : parked)
@@ -6622,6 +6627,40 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 start_dressing(ped, model, true);
                 return;
             }
+        }
+    }
+    {
+        // 0.32.219: in a shop the parking above is off, so a style shown in the preview kept the OLD shape after
+        // its repair / conversion finished (Nico 23:27: "the new versions are not put on the shop ped"). The held
+        // styles come off the preview; once the game let go of the slots (or after 8 s) the menu hops off the tile
+        // and back, and the shop shows the style anew with the new file. At most twice per style and session.
+        static std::vector<uint32_t> held;
+        static uint64_t held_at = 0, looked = 0;
+        static std::unordered_map<uint32_t, int> tries;
+        const uint64_t now = GetTickCount64();
+        if (!shop_menu_open() || g_in_loading) {
+            held.clear();
+        } else if (held.empty()) {
+            if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
+                looked = now;
+                for (uint32_t kit : body_fit_stuck_kits(ped))
+                    if (tries[kit] < 2) {
+                        ++tries[kit];
+                        held.push_back(kit);
+                    }
+                if (!held.empty()) {
+                    held_at = now;
+                    for (uint32_t kit : held)
+                        take_style_off_ped(ped, kit);
+                    log("body fit: the shop preview holds %zu styles whose file was fitted anew (first %08X): taken off "
+                        "the preview, shown again once the new file is in", held.size(), held[0]);
+                }
+            }
+        } else if (now - held_at > 1200 && (!body_fit_any_stuck() || now - held_at > 8000)) {
+            log("body fit: shop preview shown again (%s)", body_fit_any_stuck() ? "some slots still busy" : "new files in");
+            held.clear();
+            looked = now;
+            menu_rehop();
         }
     }
     watch_shop_ped();

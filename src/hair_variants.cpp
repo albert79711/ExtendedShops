@@ -236,11 +236,30 @@ bool hair_variant_keys()
 
 void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 
+// 0.32.219: a plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
+// converter's new file for a previewed style only loads when the shop puts the style on anew (Nico 23:27)
+namespace { int g_rehop = 0; uint64_t g_rehop_at = 0; }
+void menu_rehop()
+{
+    if (g_rehop || g_hop.stage || !shop_menu_open())
+        return;
+    g_rehop = 1;
+    g_rehop_at = GetTickCount64();
+    send_key(VK_RIGHT);
+}
+
 void hair_variants_tick(const vise::Host&)
 {
     if (g_key_down && GetTickCount64() - g_key_down_at >= 40) {
         key_event(g_key_down, true);
         g_key_down = 0;
+    }
+    if (g_rehop == 1 && GetTickCount64() - g_rehop_at >= 400) {
+        g_rehop = 2;
+        g_rehop_at = GetTickCount64();
+        send_key(VK_LEFT);
+    } else if (g_rehop == 2 && GetTickCount64() - g_rehop_at >= 400) {
+        g_rehop = 0;
     }
     if (!g_on || g_native)
         return;
