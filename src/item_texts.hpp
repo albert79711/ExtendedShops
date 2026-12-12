@@ -35,6 +35,9 @@ uint32_t part_of_label();   // "Part of <mod name>"
 uint32_t free_with_label(); // "Free with <mod name>"
 
 // The entry for one of our labels, nullptr for any other label (or before the vtable is known).
+// 0.32.215: an empty text (the barber's leftover remove prompt on tiles of another kind).
+inline constexpr uint32_t kEmptyPromptLabel = 0x5E0E7A15u;
+
 TextEntry* own_text_entry(uint32_t label);
 bool is_own_text_label(uint32_t label);
 
