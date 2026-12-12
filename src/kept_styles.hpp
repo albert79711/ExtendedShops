@@ -54,7 +54,7 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Count };
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, Count };
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
 const char* random_what_name(RandomWhat w);
 
