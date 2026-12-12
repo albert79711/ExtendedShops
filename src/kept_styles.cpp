@@ -14,6 +14,7 @@
 #include "game_image.hpp"
 #include "mod_actions.hpp"
 #include "native_hooks.hpp"
+#include "style_themes.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
 
@@ -3525,6 +3526,12 @@ std::atomic<int> g_better_change{-1};
 std::unordered_map<uint32_t, int> g_sit_out;
 
 // 0.32.65: the styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
+// 0.32.205 (Nico: more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
+// kStyleThemes, tools/gen_style_themes.py: hair type from the model name, the NPCs wearing a style, piercing type)
+// makes its styles come first (theme_share percent of the picks while the pool has any), head = tattoos of the Head &
+// neck zone before the others, grill = chance of grillz in "Everything".
+enum : uint8_t { kThGang = 1, kTh80s = 2, kThPunk = 4, kThHipHop = 8, kThRockabilly = 16, kThRaver = 32, kThBiker = 64,
+                 kThGlam = 128 };
 struct StyleRecipe {
     const char* title;
     int tat_lo, tat_hi;
@@ -3532,17 +3539,37 @@ struct StyleRecipe {
     int pie_lo, pie_hi;
     bool pie_low;
     int makeup; // percent, -1 = the ini's makeup_chance
+    int grill;  // percent in "Everything"
+    uint8_t theme = 0;
+    int head_lo = 0, head_hi = 0;
 };
 constexpr StyleRecipe kStyleRecipes[] = {
-    {"Clean", 0, 0, false, 0, 0, false, 30},     // hair (and colour) only, now and then light make-up
-    {"Natural", 0, 2, true, 0, 1, true, 50},
-    {"Balanced", 0, 4, true, 0, 2, true, -1},
-    {"Glam", 0, 1, true, 1, 3, false, 100},      // always make-up, a little jewellery
-    {"Bold", 2, 7, false, 1, 3, false, 90},
-    {"Inked", 6, 12, false, 0, 1, true, 60},     // tattoos above all
-    {"Punk", 1, 5, false, 3, 6, false, 100},     // many piercings
-    {"Wild", 5, 12, false, 2, 6, false, 100},
+    {"Clean", 0, 0, false, 0, 0, false, 30, 0},     // hair (and colour) only, now and then light make-up
+    {"Natural", 0, 2, true, 0, 1, true, 50, 10},
+    {"Balanced", 0, 4, true, 0, 2, true, -1, 20},
+    {"Glam", 0, 1, true, 1, 3, false, 100, 25, kThGlam},      // always make-up, a little jewellery
+    {"Bold", 2, 7, false, 1, 3, false, 90, 40},
+    {"Inked", 6, 12, false, 0, 1, true, 60, 25},     // tattoos above all
+    {"Punk", 1, 5, false, 3, 6, false, 100, 50, kThPunk},     // many piercings
+    {"Wild", 5, 12, false, 2, 6, false, 100, 60},
+    {"Gang", 14, 26, false, 0, 2, true, 40, 90, kThGang, 4, 9},       // over the top: inked all over, face included
+    {"80s", 0, 2, true, 1, 3, false, 100, 0, kTh80s},
+    {"Hip-hop", 2, 6, false, 0, 2, true, 50, 70, kThHipHop, 0, 1},
+    {"Rockabilly", 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
+    {"Raver", 0, 3, true, 2, 5, false, 100, 10, kThRaver},
+    {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
 };
+uint8_t style_theme_of(uint32_t kit)
+{
+    static const std::unordered_map<uint32_t, uint8_t> map = [] {
+        std::unordered_map<uint32_t, uint8_t> m;
+        for (const StyleTheme& t : kStyleThemes)
+            m[t.kit] = t.themes;
+        return m;
+    }();
+    const auto it = map.find(kit);
+    return it == map.end() ? 0 : it->second;
+}
 static_assert(std::size(kStyleRecipes) == static_cast<size_t>(RandomStyle::Count));
 
 const char* random_style_title(int s)
@@ -3625,6 +3652,28 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         const uint64_t r = std::uniform_int_distribution<uint64_t>(0, total - 1)(rng);
         return r < npc_total ? p.npc[r / w] : p.game[(r - npc_total) / 100];
     };
+    // 0.32.205: a themed style picks from the theme's styles first (85 %, while the pool has any).
+    std::map<const RandomPools*, RandomPools> themed;
+    const auto pick_any = pick;
+    const auto pick_themed = [&](const RandomPools& p) -> uint32_t {
+        const uint8_t th = kStyleRecipes[std::clamp(g_random_style.load(), 0, static_cast<int>(RandomStyle::Count) - 1)].theme;
+        if (!th)
+            return pick_any(p);
+        auto it = themed.find(&p);
+        if (it == themed.end()) {
+            RandomPools q;
+            for (uint32_t k : p.npc)
+                if (style_theme_of(k) & th)
+                    q.npc.push_back(k);
+            for (uint32_t k : p.game)
+                if (style_theme_of(k) & th)
+                    q.game.push_back(k);
+            it = themed.emplace(&p, std::move(q)).first;
+        }
+        if ((it->second.npc.empty() && it->second.game.empty()) || roll(1, 100) > 85)
+            return pick_any(p);
+        return pick_any(it->second);
+    };
     std::vector<uint32_t> picks;
     const auto add = [&](uint32_t key) {
         if (key)
@@ -3653,14 +3702,13 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const bool do_piercings = (all && ro.inc_piercings) || what == RandomWhat::Piercings;
     // 0.32.90 (Nico): grillz as a kind of their own; in "Everything" now and then (more often in the louder styles).
     const bool do_grillz = (all && ro.inc_grillz) || what == RandomWhat::Grillz;
-    static constexpr int kGrillChance[] = {0, 10, 20, 25, 40, 25, 50, 60};
-    const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= kGrillChance[style]);
+    const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= rec.grill);
     if (grill_rolled)
-        add(pick(grillz));
+        add(pick_themed(grillz));
     if (do_hair_style && !forced)
-        add(pick(hair));
+        add(pick_themed(hair));
     if (do_hair_colour && !forced)
-        add(pick(hair_colour));
+        add(pick_themed(hair_colour));
     // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
     // make-up is rolled).
     const bool makeup_rolled = !forced && do_makeup && (!all || roll(1, 100) <= makeup_chance);
@@ -3678,7 +3726,16 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                     by_page[d.sub_page].push_back(k);
             }
         uint32_t chosen = 0;
-        if (!by_page.empty()) {
+        if (rec.theme && roll(1, 100) <= 75) {
+            std::vector<uint32_t> th;
+            for (const auto* v : {&makeup.npc, &makeup.game})
+                for (uint32_t k : *v)
+                    if ((style_theme_of(k) & rec.theme) && std::find(recent.begin(), recent.end(), k) == recent.end())
+                        th.push_back(k);
+            if (!th.empty())
+                chosen = th[static_cast<size_t>(roll(0, static_cast<int>(th.size()) - 1))];
+        }
+        if (!chosen && !by_page.empty()) {
             std::vector<int> pages;
             for (const auto& [pg, list] : by_page)
                 if (pg != last_page || by_page.size() == 1)
@@ -3695,18 +3752,19 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (recent.size() > 12)
                 recent.erase(recent.begin());
         }
-        add(chosen ? chosen : pick(makeup));
+        add(chosen ? chosen : pick_themed(makeup));
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted = model != kLuciaModel &&
                               (forced ? forced->beard : all ? g_random.beard : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
-            add(pick(beard));
+            add(pick_themed(beard));
         if (!all || tag_on(kTagBeardColour))
-            add(pick(beard_colour));
+            add(pick_themed(beard_colour));
     }
     // Tattoos and piercings: one per body position (kit category), so none hides another.
+    std::vector<uint32_t> places; // kit categories with a style already (one per place, also across calls)
     const auto several = [&](const RandomPools& p, Range r, int least) {
         if (forced)
             return std::make_pair(0, 0);
@@ -3714,10 +3772,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         int want = roll(lo, hi);
         if (r.low)
             want = std::min(want, roll(lo, hi));
-        std::vector<uint32_t> places;
         int got = 0;
         for (int tries = 0; got < want && tries < want * 25; ++tries) {
-            const uint32_t key = pick(p);
+            const uint32_t key = pick_themed(p);
             if (!key || std::find(picks.begin(), picks.end(), key) != picks.end())
                 continue;
             const uint32_t place = kit_category(key);
@@ -3757,8 +3814,19 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         g_dressing = false;
     }
     // Only tattoos (or only piercings): at least one.
-    const auto [tattoos_wanted, tattoos_got] =
+    // 0.32.205: Gang (and a little Hip-hop): tattoos on head and face first, one per place.
+    int head_got = 0;
+    if (do_tattoos && rec.head_hi > 0) {
+        RandomPools head;
+        for (const auto& [from, to] : {std::make_pair(&tattoos.npc, &head.npc), std::make_pair(&tattoos.game, &head.game)})
+            for (uint32_t k : *from)
+                if (category_in_zone(kit_category(k), kRandomTags[kTagZoneFirst].zone))
+                    to->push_back(k);
+        head_got = several(head, Range{rec.head_lo, rec.head_hi, false}, 0).second;
+    }
+    auto [tattoos_wanted, tattoos_got] =
         do_tattoos ? several(tattoos, tat, all ? 0 : 1) : std::make_pair(0, 0);
+    tattoos_got += head_got;
     const auto [piercings_wanted, piercings_got] =
         do_piercings ? several(piercings, pie, all ? 0 : 1) : std::make_pair(0, 0);
     if (!forced && g_random.better_random) {
@@ -4529,7 +4597,14 @@ std::string menu_caption(const MenuItem& it)
         "Lots of tattoos (6 to 12), almost no piercings",
         "Many piercings (3 to 6), some tattoos, always makeup",
         "Everything at once: 5 to 12 tattoos, 2 to 6 piercings, makeup",
+        "Over the top: 14 to 26 tattoos, head and face covered, grillz, gang hair and colors",
+        "Mullet, bouffant, flattop or hightop, bold makeup, hoops, hardly any tattoos",
+        "Cornrows, braids, dreads or afro, grillz, studs, a few tattoos",
+        "Pompadour, quiff or finger waves, pin-up makeup, some arm tattoos",
+        "Buns and pigtails, raver colors and makeup, several piercings",
+        "Mullet or long hair, 4 to 10 tattoos, a hoop now and then",
     };
+    static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
     switch (it.type) {
     // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
@@ -4693,25 +4768,38 @@ uint64_t native_of(const vise::Host& host, const char* name)
     return host.resolve_native_name(name, &h) == VISE_OK ? h : 0;
 }
 
+uint64_t g_face_cam_recheck = 0; // 0.32.205: script cameras switched off once more a second after the camera went
+
 void face_cam_off(const vise::Host& host, bool blend)
 {
+    // 0.32.205 (Nico: leaving the random look with a changed camera left the view stuck there): no blend any more
+    // (destroying the camera while the game still blended away from it left the view on it), the camera is made
+    // inactive first, and the switch-off is sent again a second later.
+    (void)blend;
     static const uint64_t render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
-                          destroy = native_of(host, "CAMERA::DESTROY_CAM");
-    if (render) {
-        vise::NativeCall c;
-        c.push_bool(false);
-        c.push_bool(blend);
-        c.push_i32(blend ? 500 : 0);
-        c.push_bool(true);
-        c.push_bool(false);
-        c.push_i32(0);
-        host.invoke_native(render, c);
-    }
+                          destroy = native_of(host, "CAMERA::DESTROY_CAM"),
+                          active = native_of(host, "CAMERA::SET_CAM_ACTIVE");
     int32_t cam = g_face_cam;
     if (!cam) {
         wchar_t buf[32]{};
         if (GetEnvironmentVariableW(kFaceCamMark, buf, 32))
             cam = _wtoi(buf);
+    }
+    if (cam && active) {
+        vise::NativeCall c;
+        c.push_i32(cam);
+        c.push_bool(false);
+        host.invoke_native(active, c);
+    }
+    if (render) {
+        vise::NativeCall c;
+        c.push_bool(false);
+        c.push_bool(false);
+        c.push_i32(0);
+        c.push_bool(true);
+        c.push_bool(false);
+        c.push_i32(0);
+        host.invoke_native(render, c);
     }
     if (cam && destroy) {
         vise::NativeCall c;
@@ -4720,6 +4808,7 @@ void face_cam_off(const vise::Host& host, bool blend)
         host.invoke_native(destroy, c);
     }
     g_face_cam = 0;
+    g_face_cam_recheck = GetTickCount64() + 1000;
     SetEnvironmentVariableW(kFaceCamMark, nullptr);
 }
 
@@ -4747,6 +4836,21 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         if (g_face_cam) {
             face_cam_off(host, true);
             log("random look: face camera off");
+        } else if (g_face_cam_recheck && GetTickCount64() >= g_face_cam_recheck) {
+            g_face_cam_recheck = 0;
+            if (!shop_menu_open()) {
+                static const uint64_t render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS");
+                vise::NativeCall c;
+                c.push_bool(false);
+                c.push_bool(false);
+                c.push_i32(0);
+                c.push_bool(true);
+                c.push_bool(false);
+                c.push_i32(0);
+                if (render)
+                    host.invoke_native(render, c);
+                log("random look: script cameras switched off once more");
+            }
         }
         return;
     }
