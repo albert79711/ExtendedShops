@@ -22,6 +22,12 @@ inline constexpr RigPair kRigPairs[] = {
     {0xDFA54725485BC544ull, 0xF03D3D45E4FC42A7ull, 2}, // hairlob_fr1_047_straight_l07_non_sf_m_full -> hairlob_mr1_047_straight_l07_non_sf_m_full
     {0xEC6636CFCE8E4CAFull, 0xB843DE45B664C97Aull, 1}, // hairlob_mr1_048_straight_l06_non_sb_m_full -> hairlob_fr1_048_straight_l06_non_sb_m_full
     {0xEF2E5AFA34EB005Bull, 0x21726E0034BB9E9Dull, 2}, // hairpixie_fr1_000_straight_l04_non_sr_n_full -> hairpixie_mr1_000_straight_l04_non_sr_n_full
+    // 0.32.184 by hand: the game's make-ups put Lucia's base lashes (strand parts without known names, so not
+    // converted) on Jason: there Jason's own lashes stand in, and the other way round; same for the base brows
+    {0x8EDB7A29D80DED8Dull, 0xBF639A8546D0B208ull, 2}, // player_story000_00_lashesnatural_fr1_000_full -> player_story000_01_lashesnatural_mr1_000_full
+    {0xBF639A8546D0B208ull, 0x8EDB7A29D80DED8Dull, 1}, // player_story000_01_lashesnatural_mr1_000_full -> player_story000_00_lashesnatural_fr1_000_full
+    {0x45F1A7AE9D081E38ull, 0x349A49614E216AB8ull, 2}, // player_story000_00_browsangle_fr1_000_medium_n_full -> player_story000_01_browsflat_mr1_000_medium_m_full
+    {0x349A49614E216AB8ull, 0x45F1A7AE9D081E38ull, 1}, // player_story000_01_browsflat_mr1_000_medium_m_full -> player_story000_00_browsangle_fr1_000_medium_n_full
     {0xF03D3D45E4FC42A7ull, 0xDFA54725485BC544ull, 1}, // hairlob_mr1_047_straight_l07_non_sf_m_full -> hairlob_fr1_047_straight_l07_non_sf_m_full
 };
 } // namespace extshops
