@@ -1677,6 +1677,8 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
         0xE428623Eu, 0x137F69C0u,
         // Nico 16:27 legs (leg group list 5E207E49..): 10/11/12, 27/28 same
         0x012EB1E9u, 0x7D5EAA53u, 0xF71E3EA2u,
+        // Nico 16:45 left arm (list 41236719..): 5/12/17, 7/14 same
+        0x04DB3EFDu, 0xB5B742A6u, 0x3D0F4686u,
         0x8B1E5C97u, // Nico 16:29 back legs: camera 22 broken (11/12, 27/28 = the pairs above)
     };
     if (row == kHeadNeckRow) {
