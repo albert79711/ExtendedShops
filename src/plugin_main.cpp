@@ -85,7 +85,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.195";
+constexpr const char* kVersion = "0.32.196";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1914,14 +1914,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                       {L"remove_tattoos", L"Remove Mod Tattoos"},
                       {L"remove_piercings", L"Remove Mod Piercings"},
                       {L"remove_grillz", L"Remove Mod Grillz"},
-                      {L"remove_nails", L"Remove Mod Nails"}};
+                      {L"remove_nails", L"Remove Mod Nails"},
+                      {L"remove_beard_tile", L"Clean Shaven"}};
         static_assert(std::size(titles) == std::size(extshops::kResetActions));
         size_t i = 0;
         for (const extshops::ResetAction& a : extshops::kResetActions) {
             const auto title = extshops::load_text(g_ini, titles[i].key, titles[i].text);
-            extshops::item_texts_add(a.node, title);
+            if (a.node)
+                extshops::item_texts_add(a.node, title);
             extshops::item_texts_add(extshops::name_label_of(a.item),
-                                     a.shop == extshops::ResetShop::Barber ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
+                                     a.shop == extshops::ResetShop::Barber && a.node ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles") : title);
             if (a.all_item)
                 extshops::item_texts_add(extshops::name_label_of(a.all_item),
                                          a.item == 0xE57D5A32u ? extshops::load_text(g_ini, L"remove_all_tattoos", L"Remove All Tattoos")

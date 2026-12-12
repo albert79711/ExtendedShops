@@ -494,6 +494,9 @@ double g_start_wait = 0.0;
 bool g_after_load = false; // the settling follows a loading screen or a new player ped
 std::vector<uint32_t> g_not_streamed; // kept styles the last dressing could not insert (the check skips them)
 double g_since_look_check = 0.0;
+// 0.32.196 (Nico 20:26: bald in the barber chair after Remove Makeup): after the shop's remove or a purchase the
+// game dresses the player again from the inventory, without NPC styles the mod keeps on; checked once, in the menu.
+std::atomic<uint64_t> g_chair_check_at{0};
 bool g_kit_probe_running = false; // self-test 13 dresses the player: the look check waits
 bool g_just_dressed = false; // the next look check follows our own dressing
 int g_look_strikes = 0;
@@ -6340,6 +6343,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
             }
             g_dressing = false;
+            g_chair_check_at = GetTickCount64() + 1200;
         }
     }
     {
@@ -6447,6 +6451,16 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     // Nothing announced it, but the game may have dressed the player anyway: look.
     g_since_look_check += 0.5;
+    if (const uint64_t at = g_chair_check_at.load(); at && GetTickCount64() >= at && g_state == Dress::Idle) {
+        g_chair_check_at = 0;
+        if (const uint32_t missing = missing_kept_style(ped, model)) {
+            log("the shop dressed the player again without kept NPC style %08X (after its remove or a purchase): "
+                "put back at once", missing);
+            g_dress_why = "taken-off";
+            start_dressing(ped, model);
+            return;
+        }
+    }
     // Styles a remove tile took off are back on the look: off again. Not while a shop previews, and not for ever
     // should the look not take it.
     if (g_options.developer) {
@@ -6556,6 +6570,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
 bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
+void kept_styles_shop_changed_look() { g_chair_check_at = GetTickCount64() + 1500; }
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
