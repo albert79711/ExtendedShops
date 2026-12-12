@@ -10,13 +10,21 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace vise { class Host; }
 
 namespace extshops {
 
-void hair_variants_configure(bool on, void (*log)(const std::string&));
+// `native` (0.32.180, Nico 17:39): the groups are the game's own variant groups (menu tree nodes of kind
+// 2587FED1 below the tab, as the tattoo studios' Standard tabs and Lucia's Signature tab have them): the game steps
+// through them with up / down itself, so no kit swap, no own keys and no tile hop.
+void hair_variants_configure(bool on, bool native, void (*log)(const std::string&));
 bool hair_variants_on();
+bool hair_variants_native(); // on and native
+// The groups of 2+ NPC hairstyles (kits[0] = the tile), in a fixed order; empty while off.
+size_t hair_variant_group_count();
+const std::vector<uint32_t>* hair_variant_group(size_t i);
 // The group's tile (its first NPC hairstyle) for any NPC hairstyle; the kit itself when it has no group.
 uint32_t hair_variant_tile(uint32_t kit);
 // Number of NPC hairstyles in the kit's group (1 = no variants).

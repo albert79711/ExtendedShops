@@ -23,6 +23,7 @@ namespace {
 
 void (*g_log)(const std::string&) = nullptr;
 bool g_on = false;
+bool g_native = false;
 
 struct Group {
     std::vector<uint32_t> kits; // kits[0] = the tile
@@ -101,9 +102,10 @@ void write_name(Group& g)
 
 } // namespace
 
-void hair_variants_configure(bool on, void (*log)(const std::string&))
+void hair_variants_configure(bool on, bool native, void (*log)(const std::string&))
 {
     g_log = log;
+    g_native = native;
     if (!g_groups.empty()) {
         g_on = on;
         return;
@@ -138,12 +140,20 @@ void hair_variants_configure(bool on, void (*log)(const std::string&))
     if (g_log) {
         char line[200];
         std::snprintf(line, sizeof line, "hair variants: %zu NPC hairstyles in %zu groups of the same 3D model, one tile "
-                      "each (%s)", grouped, tiles, on ? "on" : "off, ini hair_variant_tiles=0");
+                      "each (%s)", grouped, tiles, !on ? "off, ini hair_variant_tiles=0" : native ? "on, the game's own variant groups" : "on, own keys");
         g_log(line);
     }
 }
 
 bool hair_variants_on() { return g_on; }
+bool hair_variants_native() { return g_on && g_native; }
+
+size_t hair_variant_group_count() { return g_on ? g_groups.size() : 0; }
+
+const std::vector<uint32_t>* hair_variant_group(size_t i)
+{
+    return g_on && i < g_groups.size() ? &g_groups[i]->kits : nullptr;
+}
 
 uint32_t hair_variant_tile(uint32_t kit)
 {
@@ -172,14 +182,14 @@ uint32_t hair_variant_at(uint32_t tile, uint32_t k)
 uint32_t hair_variant_chosen(uint32_t kit)
 {
     const Group* g = group_of(kit);
-    if (!g || kit != g->kits[0])
+    if (!g || kit != g->kits[0] || g_native)
         return kit;
     return g->kits[g->index.load(std::memory_order_relaxed) % g->kits.size()];
 }
 
 uint32_t hair_variant_on_insert(uint32_t kit)
 {
-    if (!g_on || !kit)
+    if (!g_on || g_native || !kit)
         return kit;
     // The shop puts the whole look into its preview, the style looked at last; the tick reads the last one once the
     // burst is over (hair_variants_tick).
@@ -219,7 +229,7 @@ void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, con
 
 bool hair_variant_keys()
 {
-    if (!g_on || !g_focus.load(std::memory_order_relaxed))
+    if (!g_on || g_native || !g_focus.load(std::memory_order_relaxed))
         return false;
     return shop_menu_open();
 }
@@ -232,7 +242,7 @@ void hair_variants_tick(const vise::Host&)
         key_event(g_key_down, true);
         g_key_down = 0;
     }
-    if (!g_on)
+    if (!g_on || g_native)
         return;
     if (!shop_menu_open() && g_focus.load())
         g_focus.store(nullptr);
