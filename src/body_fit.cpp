@@ -251,7 +251,20 @@ struct Repl {
     uint32_t type = 4; // streaming module: 4 zdd, 88 hair strands
     uint32_t raw = 0xFFFF, own = 0;
     bool ours = false, failed = false;
+    bool never = false, checked = false; // 0.32.173: a player's own face piece, never swapped (see never_swap)
 };
+// 0.32.173: the base face pieces of Jason and Lucia (lashes, brows, stubble: player_story000_01 = Jason,
+// _00 = Lucia) are on the other character all the time. A copy fitted to the other body ended up on them at a
+// character switch (the slot is loaded before the switch is seen) - Jason had his lashes 9 cm too low.
+bool never_swap(const char* path)
+{
+    if (!strstr(path, "player_story000_"))
+        return false;
+    for (const char* k : {"lashes", "brows", "beard", "stache", "goatee"})
+        if (strstr(path, k))
+            return true;
+    return false;
+}
 std::vector<Repl> g_repl;
 std::string g_dir_utf8;
 bool replaced_now(uint64_t model, int rig)
@@ -302,7 +315,18 @@ bool repl_tick(int rig)
 {
     bool on_now = false;
     for (Repl& r : g_repl) {
-        const bool want = rig == r.rig && !r.failed;
+        if (r.never && !r.checked) {
+            // left on the converted file by an older build: give the slot its own file back once it is free
+            const uint32_t s0 = str_of(r.hash, r.type);
+            uint32_t h0 = 0;
+            if (s0 != 0xFFFFFFFF && slot_handle(s0, h0)) {
+                r.checked = true;
+                const uint32_t raw = raw_entry((g_dir_utf8 + r.path).c_str());
+                if (raw != 0xFFFF && h0 == raw && (r.own = saved_own(r.hash)) != 0)
+                    r.ours = true;
+            }
+        }
+        const bool want = rig == r.rig && !r.failed && !r.never;
         if (want == r.ours)
             continue;
         const uint32_t str = str_of(r.hash, r.type);
@@ -609,6 +633,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.rig = uint8_t(rig);
             r.path = path;
             r.type = type;
+            r.never = never_swap(path);
             g_repl.push_back(r);
             continue;
         }
@@ -617,6 +642,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.hash = a;
             r.rig = uint8_t(rig);
             r.path = path;
+            r.never = never_swap(path);
             g_repl.push_back(r);
             continue;
         }
