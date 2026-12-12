@@ -321,8 +321,13 @@ void convert_tick(double dt)
         g_asked = true;
         ini_set(L"asked", L"1");
         notify(Notice::Action, "convert_offer",
+<<<<<<< HEAD
                "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from your own "
                "game files. ExtendedShops menu (VISE menu > ExtendedShops) > Fit to your body: choose what, then Start");
+=======
+               "NPC hair, piercings and grillz made for the other body can be fitted to your character from your own "
+               "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then Start");
+>>>>>>> 72b29a6b2c500ac7e44fc1376c6c5ec615c060fe
     }
     if (!g_proc)
         return;

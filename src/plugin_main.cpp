@@ -83,7 +83,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.155";
+constexpr const char* kVersion = "0.32.157";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -858,7 +858,7 @@ const GuiSwitch kGuiSwitches[] = {
      "as extra items in the shops.", true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see Fit to your body).", false},
+     "(see NPC style conversion).", false},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
      "keep their prices.", true},
@@ -1012,24 +1012,35 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     std::vector<GuiPage> pages;
 
     {
-        GuiPage start{"Start", "Pick a preset with one click, or set everything yourself.", {}};
+        // 0.32.152 (Nico): the presets as four pictures side by side, name and points on the picture
+        GuiPage start{"Start", "Pick how you want to play. Left / right to look, select to use it.", {}};
         const int active = matching_preset();
-        static const char* ids[kPresetCount] = {"preset0", "preset1", "preset2"};
-        for (int i = 0; i < kPresetCount; ++i) {
-            std::string label = std::to_string(i + 1) + "   " + kPresets[i].name;
-            if (i == 0)
-                label += "  (recommended)";
-            if (i == active)
-                label += "   \xE2\x9C\x93"; // check mark
-            std::string help = kPresets[i].help;
-            if (kPresets[i].convert)
-                help += setup ? " Fitting starts when the setup is done." : " Fitting starts at once if it has not run yet.";
-            start.rows.push_back(action_row(ids[i], label, help));
+        static const std::vector<std::string> bullets[4] = {
+            {"All NPC styles in the shops", "Fitted to your body (converted once)", "Styles cost money",
+             "Each shop sells its own part", "Only your character's styles"},
+            {"All NPC styles in the shops", "Fitted to your body (converted once)", "Everything is free",
+             "Every shop sells everything", "Jason's and Lucia's styles"},
+            {"All NPC styles in the shops", "No conversion, no extra disk space", "Everything is free",
+             "Every shop sells everything", "Jason's and Lucia's styles"},
+            {"Every setting your way", "The next pages explain each one", "Change it any time later"},
+        };
+        extshops::GuiRow cards;
+        cards.kind = extshops::GuiKind::Cards;
+        cards.id = "preset";
+        for (int i = 0; i < 4; ++i) {
+            extshops::GuiCard c;
+            c.title = i < kPresetCount ? kPresets[i].name : "Custom";
+            c.badge = i == 0 ? "Recommended" : "";
+            c.bullets = bullets[i];
+            c.picture = i;
+            c.active = i < kPresetCount ? i == active : active < 0;
+            c.help = i < kPresetCount ? kPresets[i].help : "Set every option yourself: the next pages show each setting with an explanation.";
+            if (i < kPresetCount && kPresets[i].convert)
+                c.help += setup ? " The conversion starts when the setup is done." : " The conversion starts at once if it has not run yet.";
+            cards.cards.push_back(std::move(c));
         }
-        start.rows.push_back(action_row("preset3", std::string("4   Custom") + (active < 0 ? "   \xE2\x9C\x93" : ""),
-                                        "Set everything yourself: goes to the next pages, where every setting is explained."));
-        start.rows.push_back(section_row("Now"));
-        start.rows.push_back(info_row("Active preset", active >= 0 ? kPresets[active].name : "Custom"));
+        cards.card = setup && active < 0 ? 0 : (active < 0 ? 3 : active);
+        start.rows.push_back(std::move(cards));
         pages.push_back(std::move(start));
     }
 
@@ -1045,25 +1056,28 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                      "Switches Random look on (your look is saved first) and shows its panel at the left: new "
                                      "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
                                      "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
-    if (!setup) {
-        random.rows.push_back(toggle_row("random_mode", "Random look is on",
-                                         "Off: the random look ends and your own look comes back.", g_info_random_on.load(), false));
-        random.rows.back().recommended.clear();
-        random.rows.back().changed = false;
-    }
     random.rows.push_back(section_row("Settings"));
     random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
                                      std::to_string(g_random.sound) + " %", "50 %"));
     pages.push_back(std::move(random));
 
-    // 0.32.144 (Nico): named after what it does, with a short explanation
-    GuiPage fit{"Fit to your body", "NPC styles made for a man or a woman, adjusted so they sit right on Jason or Lucia.", {}};
-    fit.rows.push_back(toggle_row("body_fit", "Swap in this body's model",
-                                  "Many NPC hairstyles, piercings and grillz exist only for a male or a female body and float "
-                                  "or sit wrong on the other one. On: where the game has the same style for your body, that "
-                                  "one is used (every grill, some piercings and hairstyles).",
+    // 0.32.152 (Nico): "NPC style conversion", with what it does and why on the page
+    GuiPage fit{"NPC style conversion", "Makes NPC styles made for the other body fit Jason or Lucia.", {}};
+    {
+        extshops::GuiRow t;
+        t.kind = extshops::GuiKind::Text;
+        t.label = "Why: many NPC hairstyles, piercings and grillz exist only for a man's or a woman's body. On the other "
+                  "character they float, clip or sit in the wrong place.";
+        fit.rows.push_back(t);
+        t.label = "What: the mod converts these models to your character's body from your own game files, once, in the "
+                  "background. Nothing is downloaded or shared.";
+        fit.rows.push_back(t);
+    }
+    fit.rows.push_back(toggle_row("body_fit", "Use the game's own model for this body first",
+                                  "Where the game already has the same style for your body (every grill, some piercings and "
+                                  "hairstyles), that one is used at once, no conversion needed.",
                                   g_body_fit != 0, true));
-    fit.rows.push_back(section_row("Convert the rest from your game files"));
+    fit.rows.push_back(section_row("Convert from your game files"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz", "Make-up, brows, nails & beards"};
         static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2"};
@@ -1251,8 +1265,8 @@ void gui_do(const extshops::GuiInput& in)
             apply_settings(s);
             return;
         }
-    if (id.rfind("preset", 0) == 0 && id.size() == 7) {
-        const int i = id[6] - '0';
+    if (id == "preset") {
+        const int i = dir;
         if (i == 3) {
             extshops::gui_set_page(1); // Custom: on to the settings
         } else {

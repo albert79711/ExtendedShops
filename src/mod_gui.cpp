@@ -1,6 +1,7 @@
 #include "mod_gui.hpp"
 
 #include "gui_banner.hpp"
+#include "gui_presets.hpp"
 #include "input_device.hpp"
 
 #include <windows.h>
@@ -34,6 +35,7 @@ struct State {
     int page = 0;
     std::vector<int> cursor;   // per page: the selected row
     std::vector<int> scroll;   // per page: the first row shown
+    std::vector<int> card;     // per page: the picked card of a Cards row (-1 = the row's own pick)
     std::string title, version;
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
@@ -48,7 +50,16 @@ std::atomic<int> g_open_request{0}; // 1 open, 2 open as setup, 3 close
 
 bool selectable(const GuiRow& r)
 {
-    return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action;
+    return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action || r.kind == GuiKind::Cards;
+}
+
+int picked_card(const State& s, int page, const GuiRow& r)
+{
+    const int n = static_cast<int>(r.cards.size());
+    int c = page < static_cast<int>(s.card.size()) ? s.card[page] : -1;
+    if (c < 0)
+        c = r.card;
+    return n ? std::clamp(c, 0, n - 1) : 0;
 }
 
 // Mutex held. Keeps the page's cursor on a selectable row and in view.
@@ -58,6 +69,7 @@ void fix_cursor(State& s, int page, int dir)
         return;
     s.cursor.resize(s.pages.size(), -1);
     s.scroll.resize(s.pages.size(), 0);
+    s.card.resize(s.pages.size(), -1);
     const auto& rows = s.pages[page].rows;
     const int n = static_cast<int>(rows.size());
     int& c = s.cursor[page];
@@ -129,11 +141,9 @@ constexpr UINT_PTR kTimer = 1;
 std::vector<uint8_t> g_banner; // BGRA, scaled to g_banner_w x g_banner_h
 int g_banner_w = 0, g_banner_h = 0;
 
-// The embedded banner, decoded and scaled by WIC straight to BGRA (the order a DIB wants).
-bool decode_banner(int w, int h)
+// Embedded JPEG bytes, decoded and scaled by WIC straight to BGRA (the order a DIB wants).
+bool decode_image(const uint8_t* data, size_t size, int w, int h, std::vector<uint8_t>& px)
 {
-    if (w == g_banner_w && h == g_banner_h && !g_banner.empty())
-        return true;
     const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IWICImagingFactory* factory = nullptr;
     IWICStream* stream = nullptr;
@@ -141,12 +151,12 @@ bool decode_banner(int w, int h)
     IWICBitmapFrameDecode* frame = nullptr;
     IWICFormatConverter* conv = nullptr;
     IWICBitmapScaler* scaler = nullptr;
-    std::vector<uint8_t> px(static_cast<size_t>(w) * h * 4);
+    px.assign(static_cast<size_t>(w) * h * 4, 0);
     const bool ok =
         SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
                                    reinterpret_cast<void**>(&factory))) &&
         SUCCEEDED(factory->CreateStream(&stream)) &&
-        SUCCEEDED(stream->InitializeFromMemory(const_cast<BYTE*>(kGuiBanner), sizeof kGuiBanner)) &&
+        SUCCEEDED(stream->InitializeFromMemory(const_cast<BYTE*>(data), static_cast<DWORD>(size))) &&
         SUCCEEDED(factory->CreateDecoderFromStream(stream, nullptr, WICDecodeMetadataCacheOnLoad, &decoder)) &&
         SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&conv)) &&
         SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
@@ -160,6 +170,28 @@ bool decode_banner(int w, int h)
             p->Release();
     if (SUCCEEDED(com))
         CoUninitialize();
+    return ok;
+}
+
+std::vector<uint8_t> g_pics[4]; // the preset cards' pictures, kGuiPresetPicWidth x kGuiPresetPicHeight BGRA
+bool g_pics_tried = false;
+
+void decode_pictures()
+{
+    if (g_pics_tried)
+        return;
+    g_pics_tried = true;
+    for (int i = 0; i < 4; ++i)
+        if (!decode_image(kGuiPresetPics[i], kGuiPresetPicSizes[i], kGuiPresetPicWidth, kGuiPresetPicHeight, g_pics[i]))
+            g_pics[i].clear();
+}
+
+bool decode_banner(int w, int h)
+{
+    if (w == g_banner_w && h == g_banner_h && !g_banner.empty())
+        return true;
+    std::vector<uint8_t> px;
+    const bool ok = decode_image(kGuiBanner, sizeof kGuiBanner, w, h, px);
     if (!ok) {
         static bool said = false;
         if (!said)
@@ -447,6 +479,7 @@ void render(const State& s)
         // rows
         const int list_y = y;
         const GuiRow* selected = nullptr;
+        int selected_card = -1;
         if (page) {
             const int cur = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
             const int first = s.page < static_cast<int>(s.scroll.size()) ? s.scroll[s.page] : 0;
@@ -461,6 +494,121 @@ void render(const State& s)
                     selected = &r;
                 const int cy = y + row_h / 2;
                 const std::wstring label = wide(r.label);
+                if (r.kind == GuiKind::Cards) {
+                    // 0.32.152 (Nico): the presets as pictures side by side, name and points on the picture, the
+                    // picked one lit up in pink
+                    decode_pictures();
+                    const int pick = picked_card(s, s.page, r);
+                    if (sel)
+                        selected_card = pick;
+                    const int n = static_cast<int>(r.cards.size());
+                    const int gap = u * 3 / 2, ch = list_h - row_gap - u;
+                    const int cw = n ? (rw - u - gap * (n - 1)) / n : 0;
+                    const int rad = u;
+                    for (int c = 0; c < n; ++c) {
+                        const GuiCard& card = r.cards[c];
+                        const bool on = c == pick;
+                        const int x0 = rx + u / 2 + c * (cw + gap), y0 = y + u / 2;
+                        GdiFlush();
+                        const std::vector<uint8_t>& pic = g_pics[std::clamp(card.picture, 0, 3)];
+                        const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
+                        // cover: the picture fills the card's upper part at full width, the lower part fades to dark
+                        const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(ch) * 0.62 / ph);
+                        const double ox = (pw - cw / scale) / 2.0;
+                        for (int yy = 0; yy < ch; ++yy) {
+                            const double tt = std::clamp((yy - ch * 0.34) / (ch * 0.26), 0.0, 1.0);
+                            const double shade = (1.0 - 0.9 * tt) * (on ? 1.0 : 0.5);
+                            const int sy = std::min(ph - 1, static_cast<int>(yy / scale));
+                            for (int xx = 0; xx < cw; ++xx) {
+                                const int cx = xx < rad ? rad - xx : (xx >= cw - rad ? xx - (cw - rad - 1) : 0);
+                                const int cy = yy < rad ? rad - yy : (yy >= ch - rad ? yy - (ch - rad - 1) : 0);
+                                if (cx && cy && cx * cx + cy * cy > rad * rad)
+                                    continue;
+                                uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + x0 + xx) * 4];
+                                uint8_t b = 20, g = 18, rr = 26;
+                                if (!pic.empty()) {
+                                    const int sx = std::clamp(static_cast<int>(ox + xx / scale), 0, pw - 1);
+                                    const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
+                                    b = q[0];
+                                    g = q[1];
+                                    rr = q[2];
+                                }
+                                // fade toward a deep purple-black, like the banner's ground
+                                d[0] = static_cast<uint8_t>(b * shade + 24 * (1.0 - shade));
+                                d[1] = static_cast<uint8_t>(g * shade + 14 * (1.0 - shade));
+                                d[2] = static_cast<uint8_t>(rr * shade + 22 * (1.0 - shade));
+                            }
+                        }
+                        // frame: the picked card in pink with a soft glow, the others a thin line
+                        {
+                            HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
+                            if (on) {
+                                const int gl[3] = {u * 3 / 4, u / 2, u / 4};
+                                const COLORREF gc[3] = {RGB(60, 24, 48), RGB(110, 38, 84), RGB(170, 56, 124)};
+                                for (int k = 0; k < 3; ++k) {
+                                    HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 4), gc[k]);
+                                    HGDIOBJ op = SelectObject(mem, pen);
+                                    RoundRect(mem, x0 - gl[k], y0 - gl[k], x0 + cw + gl[k], y0 + ch + gl[k], (rad + gl[k]) * 2, (rad + gl[k]) * 2);
+                                    SelectObject(mem, op);
+                                    DeleteObject(pen);
+                                }
+                            }
+                            HPEN pen = CreatePen(PS_SOLID, on ? std::max(2, u * 3 / 10) : std::max(1, u / 8), on ? kAccent : kBorder);
+                            HGDIOBJ op = SelectObject(mem, pen);
+                            RoundRect(mem, x0, y0, x0 + cw, y0 + ch, rad * 2, rad * 2);
+                            SelectObject(mem, op);
+                            DeleteObject(pen);
+                            SelectObject(mem, ob);
+                        }
+                        // number and "active" chips
+                        {
+                            HFONT cf = p.font(12, FW_BOLD);
+                            const std::wstring num = std::to_wstring(c + 1);
+                            const SIZE ns = p.measure(cf, num);
+                            const int d = ns.cy + u * 2 / 3;
+                            p.box(x0 + u, y0 + u, d, d, d / 2, on ? kAccent : RGB(30, 26, 36), on ? kAccent : kBorder);
+                            p.text(cf, kWhite, x0 + u + (d - ns.cx) / 2, y0 + u + (d - ns.cy) / 2, num);
+                            if (card.active) {
+                                const std::wstring act = L"\x2713 ACTIVE";
+                                const SIZE as = p.measure(cf, act);
+                                const int aw = as.cx + u * 3 / 2, ah = as.cy + u / 2;
+                                p.box(x0 + cw - u - aw, y0 + u, aw, ah, ah / 2, RGB(22, 70, 40), kGreen);
+                                p.text(cf, kGreen, x0 + cw - u - aw + u * 3 / 4, y0 + u + u / 4, act);
+                            }
+                        }
+                        // name, badge and the points, on the picture's dark part
+                        {
+                            int ty = y0 + ch * 47 / 100;
+                            HFONT nf2 = p.font(22, FW_BOLD), bf = p.font(11, FW_BOLD), pf = p.font(13, FW_NORMAL);
+                            const std::wstring name = wide(card.title);
+                            p.text(nf2, kWhite, x0 + u * 3 / 2, ty, name);
+                            ty += p.measure(nf2, name).cy;
+                            if (!card.badge.empty()) {
+                                std::wstring bd = wide(card.badge);
+                                CharUpperBuffW(bd.data(), static_cast<DWORD>(bd.size()));
+                                p.text(bf, kAccent, x0 + u * 3 / 2, ty, bd);
+                                ty += p.measure(bf, bd).cy;
+                            }
+                            ty += u;
+                            for (const std::string& b : card.bullets) {
+                                if (ty > y0 + ch - u * 2)
+                                    break;
+                                p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 6 / 10, on ? kAccent : kDim);
+                                RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
+                                ty += p.wrapped(pf, on ? kText : kDim, br, wide(b)) + u / 2;
+                            }
+                        }
+                    }
+                    y += list_h;
+                    break;
+                }
+                if (r.kind == GuiKind::Text) {
+                    HFONT tf2 = p.font(13, FW_NORMAL);
+                    RECT tr2{rx + u, y + u / 4, rx + rw - u, y + row_h + row_gap};
+                    p.wrapped(tf2, kText, tr2, label);
+                    y += row_h + row_gap;
+                    continue;
+                }
                 if (r.kind == GuiKind::Section) {
                     std::wstring up = label;
                     CharUpperBuffW(up.data(), static_cast<DWORD>(up.size()));
@@ -528,7 +676,19 @@ void render(const State& s)
         {
             const int bx = pad - u, bw = W - 2 * bx;
             p.box(bx, y, bw, help_h, u, kPanel2, kBorder);
-            if (selected) {
+            if (selected && selected->kind == GuiKind::Cards && selected_card >= 0 &&
+                selected_card < static_cast<int>(selected->cards.size())) {
+                const GuiCard& card = selected->cards[selected_card];
+                HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(12, FW_BOLD);
+                const std::wstring head = wide(card.title + (card.active ? "  (active now)" : ""));
+                p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
+                const int head_h2 = p.measure(hf, head).cy;
+                RECT tr{bx + u * 2, y + u * 3 / 2 + head_h2 + u / 2, bx + bw - u * 2, y + help_h - u * 4};
+                p.wrapped(tf, kText, tr, wide(card.help));
+                const Keys k = keys_for(s.device, s.pad, s.setup);
+                p.text(rf, kAccent, bx + u * 2, y + help_h - u * 3,
+                       L"\x2190 \x2192 PICK    " + k.select + L" USE THIS PRESET");
+            } else if (selected) {
                 HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(12, FW_BOLD);
                 const std::wstring head = wide(selected->label);
                 p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
@@ -913,7 +1073,8 @@ void gui_set_content(const std::string& title, const std::string& version, std::
             const GuiRow& x = a.rows[j];
             const GuiRow& y = b.rows[j];
             same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
-                   x.on == y.on && x.progress == y.progress && x.recommended == y.recommended && x.changed == y.changed;
+                   x.on == y.on && x.progress == y.progress && x.recommended == y.recommended && x.changed == y.changed &&
+                   x.cards == y.cards && x.card == y.card;
         }
     }
     if (same)
@@ -1083,7 +1244,18 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         const int c = s.cursor[s.page];
         if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size())) {
             const GuiRow& r = s.pages[s.page].rows[c];
-            if (fire & kA)
+            if (r.kind == GuiKind::Cards) {
+                const int n = static_cast<int>(r.cards.size());
+                int pick = picked_card(s, s.page, r);
+                if (fire & (kLeft | kRight)) {
+                    pick = std::clamp(pick + ((fire & kRight) ? 1 : -1), 0, std::max(0, n - 1));
+                    s.card.resize(s.pages.size(), -1);
+                    s.card[s.page] = pick;
+                    ++s.serial;
+                }
+                if (fire & kA)
+                    out.push_back({r.id, pick});
+            } else if (fire & kA)
                 out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
             else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
                 out.push_back({r.id, (fire & kRight) ? 1 : -1});
