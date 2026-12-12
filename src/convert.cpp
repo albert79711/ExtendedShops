@@ -280,6 +280,56 @@ void convert_shutdown()
     }
 }
 
+namespace {
+// 0.32.171: after a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
+bool g_restart_note = false, g_note_shown = false;
+struct PadRaw { DWORD packet; uint16_t buttons; uint8_t lt, rt; int16_t lx, ly, rx, ry; };
+bool confirm_pressed()
+{
+    using Fn = DWORD(WINAPI*)(DWORD, PadRaw*);
+    static Fn get = nullptr;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        if (HMODULE m = GetModuleHandleW(L"xinput1_4.dll")) {
+            get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "vise_xinput_get_raw_state")));
+            if (!get)
+                get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "XInputGetState")));
+        }
+    }
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (pid != GetCurrentProcessId())
+        return false;
+    bool down = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
+    PadRaw st{};
+    if (get && get(0, &st) == 0 && (st.buttons & 0x1000))
+        down = true;
+    static bool was = true; // a press that is held when the note comes up does not count
+    const bool press = down && !was;
+    was = down;
+    return press;
+}
+void restart_note_tick()
+{
+    if (!g_restart_note)
+        return;
+    if (!g_note_shown) {
+        g_note_shown = overlay_center("Restart the game now",
+                                      "The fitted styles are ready. Parts the game has loaded right now keep their old "
+                                      "shape until the next start, so restart the game before you use them."
+                                      "\x01Press Enter or A to close this note");
+        confirm_pressed(); // arms the edge
+        return;
+    }
+    if (confirm_pressed()) {
+        overlay_center_hide();
+        g_restart_note = false;
+        log("restart note confirmed");
+    }
+}
+} // namespace
+
 void convert_tick(double dt)
 {
     g_since_start += dt;
@@ -324,6 +374,7 @@ void convert_tick(double dt)
                "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from your own "
                "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then Start");
     }
+    restart_note_tick();
     if (!g_proc)
         return;
     unsigned done = 0, total = 0;
@@ -338,7 +389,7 @@ void convert_tick(double dt)
         const std::string line = (have && state == "converting"
                                       ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
                                       : std::string("reading the game files")) +
-                                 ". Please don't enter a shop until it is done";
+                                 "\x01Please don't enter a shop until it is done";
         overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
@@ -351,12 +402,13 @@ void convert_tick(double dt)
         " models, " + mb(bytes) + ", " + state);
     if (code == 0) {
         body_fit_reload_converted_later(g_dir + L"converted.txt");
-        // the progress line goes, the result stays a while; parts the game holds right now keep their old shape
+        // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
         overlay_show("Styles fitted to the body",
                      std::to_string(total) + " models (" + mb(bytes) + ")" +
-                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
-                         ". Restart the game so that every style uses the fitted shape",
-                     15.0f, "convert_progress");
+                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
+                     8.0f, "convert_progress");
+        g_restart_note = true;
+        g_note_shown = false;
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }
