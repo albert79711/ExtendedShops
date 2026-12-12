@@ -68,7 +68,11 @@ std::unordered_set<uint32_t> g_done;   // kits already looked at for this body
 
 // Records of the kits in store 0 (the one the game dresses from), read once per pass.
 std::unordered_map<uint32_t, uintptr_t> g_index;
-void build_index()
+void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
+void build_index() { build_index_into(g_index); }
+// 0.32.207: also without g_mx (the kit model dump runs on the main tick; g_mx there deadlocked with the dressing
+// thread that holds it while it waits for the game - the mod stopped at 22:08:56)
+void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
 {
     g_index.clear();
     uintptr_t stores = 0, records = 0, ctrl = 0;
@@ -747,13 +751,14 @@ bool body_fit_list_skipped() { return g_list_skipped; }
 // real name out of each model file. Returns the number of models written.
 size_t body_fit_dump_kit_models(const std::wstring& path)
 {
-    std::lock_guard<std::mutex> l(g_mx);
     if (!g_base)
         return 0;
-    build_index();
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    auto kit_rec = [&](uint32_t k) -> uintptr_t { const auto it = index.find(k); return it == index.end() ? 0 : it->second; };
     // model -> (a kit using it, whether that kit is one of the mod's styles); variants take their base kit's parts
     std::unordered_map<uint64_t, std::pair<uint32_t, bool>> models;
-    for (const auto& [kit, rec0] : g_index) {
+    for (const auto& [kit, rec0] : index) {
         AppearanceItem it{};
         const bool mine = describe_style(kit, it);
         uintptr_t rec = rec0;
@@ -765,7 +770,7 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
             uint32_t base = 0;
             if ((cnt && pp) || !rd(rec + 4, base) || !base)
                 break;
-            const uintptr_t b = kit_record(base);
+            const uintptr_t b = kit_rec(base);
             if (!b)
                 break;
             rec = b;
