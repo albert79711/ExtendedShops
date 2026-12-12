@@ -516,6 +516,61 @@ void note_studio_node(uint32_t studio, uint32_t node)
     g_head_neck_open.store(is_head_neck_node(studio, node), std::memory_order_relaxed);
 }
 
+// 0.32.202: the random look's zone tags name studio rows; tattoos carry kit categories. The row's game items give the
+// categories (the NPC tattoos were put into the rows by the same categories).
+} // namespace
+std::vector<uint32_t> studio_row_categories(uint32_t row)
+{
+    static SafeMutex m;
+    static std::unordered_map<uint32_t, std::vector<uint32_t>> cache;
+    static std::unordered_map<uint32_t, ULONGLONG> tried; // empty answers are asked again after 5 s only
+    {
+        std::lock_guard<SafeMutex> g(m);
+        const auto it = cache.find(row);
+        if (it != cache.end())
+            return it->second;
+        const ULONGLONG now = GetTickCount64();
+        ULONGLONG& last = tried[row];
+        if (last && now - last < 5000)
+            return {};
+        last = now;
+    }
+    std::vector<uint32_t> cats;
+    if (!g_game_base)
+        return cats;
+    for (uint32_t type : {kTattooJason, kTattooLucia}) {
+        std::vector<TabItem> items;
+        std::vector<uint32_t> nodes;
+        if (!items_below(g_game_base, type, row, items, nodes))
+            continue;
+        for (const TabItem& t : items) {
+            std::vector<uint32_t> kits = kits_of_item(t.item);
+            kits.push_back(t.item);
+            for (uint32_t k : kits) {
+                const uint32_t c = kit_category(k);
+                if (c && std::find(cats.begin(), cats.end(), c) == cats.end())
+                    cats.push_back(c);
+            }
+        }
+    }
+    if (!cats.empty()) {
+        std::lock_guard<SafeMutex> g(m);
+        cache[row] = cats;
+        if (g_log) {
+            char b[40];
+            std::snprintf(b, sizeof b, "studio row %08X kit categories:", row);
+            std::string line = b;
+            for (uint32_t c : cats) {
+                std::snprintf(b, sizeof b, " %08X", c);
+                line += b;
+            }
+            g_log(line.c_str());
+        }
+    }
+    return cats;
+}
+namespace {
+
 // NPC face tattoos the game has loaded right now (they come with certain NPCs, so this grows while playing).
 std::vector<uint32_t> loaded_face_tattoos()
 {

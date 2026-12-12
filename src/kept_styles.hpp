@@ -65,6 +65,7 @@ struct RandomLookOptions {
     int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    bool better_random = true;  // 0.32.202 (Nico): a rolled style sits out the next 10 to 20 rolls
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
     // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
     // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
@@ -117,6 +118,7 @@ const char* random_tag_title(int i);
 const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
+int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
 void kept_styles_tags_loaded();
 int kept_styles_take_loop_change(); // 0.32.110: loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings

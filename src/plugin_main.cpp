@@ -177,6 +177,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
+    g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -1586,6 +1587,8 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
+        WritePrivateProfileStringW(L"Random", L"better_random", b ? L"1" : L"0", g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
         // 0.32.102: a tag switched in the panel menu: ini and menu follow
         // 0.32.134: a group row switches many tags at once: every toggle follows its tag
