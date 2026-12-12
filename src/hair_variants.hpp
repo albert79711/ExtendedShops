@@ -1,0 +1,42 @@
+// ExtendedShops - NPC hairstyles with the same 3D model as ONE tile (0.32.149, Nico 2026-12-12 16:57).
+//
+// The hairstyles of one model group (hair_duplicates.hpp, "G<n>") show as one tile in the barber's NPC and
+// Variants tabs: the group's first hairstyle. While that tile has the focus, D-pad up / down (arrow keys on the
+// keyboard) step through the group's hairstyles (Variant 1, 2, 3 ...); left / right still move between groups.
+// The tile keeps its item; the hairstyle the game previews, and buys, is the variant picked last (the kit is
+// swapped where the game puts the previewed kit into its outfit collection). After a step the menu moves one
+// tile away and back so that the preview shows the new variant at once. ini [ExtendedShops] hair_variant_tiles.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace vise { class Host; }
+
+namespace extshops {
+
+void hair_variants_configure(bool on, void (*log)(const std::string&));
+bool hair_variants_on();
+// The group's tile (its first NPC hairstyle) for any NPC hairstyle; the kit itself when it has no group.
+uint32_t hair_variant_tile(uint32_t kit);
+// Number of NPC hairstyles in the kit's group (1 = no variants).
+uint32_t hair_variant_count(uint32_t kit);
+// The NPC hairstyle the tile stands for now (the variant picked last), else the kit itself.
+uint32_t hair_variant_chosen(uint32_t kit);
+uint32_t hair_variant_index(uint32_t tile); // 0-based
+// Variant number k (0-based) of a group.
+uint32_t hair_variant_at(uint32_t tile, uint32_t k);
+
+// The game put a kit into an outfit collection (game code only). Returns the kit to put in instead.
+uint32_t hair_variant_on_insert(uint32_t kit);
+// The tile name of a group shows the variant: a stable text buffer per tile, rewritten on each step.
+void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, const std::string& base,
+                                   const std::string& word);
+
+// Script tick: keys, the menu hop after a step.
+void hair_variants_tick(const vise::Host& host);
+// Read by the pad thread (kept_styles.cpp): an NPC hairstyle tile with variants has the focus.
+bool hair_variant_keys();
+void hair_variant_pad(int step); // +1 up (next), -1 down (previous)
+
+} // namespace extshops
