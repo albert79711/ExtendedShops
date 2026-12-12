@@ -1,0 +1,107 @@
+name: release
+
+# Publishes a GitHub Release of ExtendedShops. Runs ONLY when started by hand
+# (Actions tab -> release -> Run workflow, or the workflow_dispatch API call).
+# No push, tag or schedule trigger on purpose.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without v, e.g. 0.33.0 (must match kVersion in src/plugin_main.cpp)"
+        required: true
+        type: string
+      ref:
+        description: "Branch, tag or commit to build"
+        required: true
+        default: main
+        type: string
+      prerelease:
+        description: "Mark as pre-release (the in-game update check ignores pre-releases)"
+        required: false
+        default: false
+        type: boolean
+      notes:
+        description: "Release notes (optional; empty = GitHub writes them from the merged PRs)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+      TAG: v${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Check version, tag and public defaults
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3, got '$VERSION'"; exit 1; }
+          src_version=$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' src/plugin_main.cpp | head -1)
+          [[ "$src_version" == "$VERSION" ]] || { echo "::error::kVersion in src/plugin_main.cpp is '$src_version', not '$VERSION'"; exit 1; }
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::tag $TAG already exists"; exit 1
+          fi
+          # The public build must start with developer = 0 (the mod writes this default into a new ini).
+          grep -Eq 'bool developer = false;' src/style_rules.hpp || { echo "::error::developer default is not false in src/style_rules.hpp"; exit 1; }
+
+      - name: Install MinGW-w64
+        run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix zip
+
+      - name: Build ExtendedShops.asi
+        run: ./build.sh
+
+      - name: Build esconvert.exe (style converter)
+        if: hashFiles('tools/esconvert/Cargo.toml') != ''
+        run: |
+          rustup target add x86_64-pc-windows-gnu
+          cargo build --release --locked --target x86_64-pc-windows-gnu --manifest-path tools/esconvert/Cargo.toml \
+            --config 'target.x86_64-pc-windows-gnu.linker="x86_64-w64-mingw32-gcc-posix"'
+
+      - name: Build installer (when the source has one)
+        if: hashFiles('installer/build.sh') != ''
+        run: bash installer/build.sh
+
+      - name: Assemble zip
+        run: |
+          set -euo pipefail
+          d=dist/ExtendedShops-$VERSION
+          mkdir -p "$d/bin/plugins/ExtendedShops"
+          cp build/ExtendedShops.asi "$d/bin/plugins/"
+          cp assets/logo/logo_256.png "$d/bin/plugins/ExtendedShops/logo.png"
+          cp assets/symbol/symbol.png "$d/bin/plugins/ExtendedShops/symbol.png"
+          [[ -f assets/convert/convert_models.txt ]] && cp assets/convert/convert_models.txt "$d/bin/plugins/ExtendedShops/"
+          exe=tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe
+          [[ -f "$exe" ]] && cp "$exe" "$d/bin/plugins/ExtendedShops/"
+          # Installer output (installer/dist/*) goes to the zip's top level.
+          if [[ -d installer/dist ]]; then cp -r installer/dist/. "$d/"; fi
+          cp README.md LICENSE THIRD_PARTY_NOTICES.md "$d/"
+          # No ExtendedShops.ini on purpose: unzipping over an install would wipe the user's settings.
+          # The mod writes a new ini with the defaults (developer = 0) on its first start.
+          (cd dist && zip -r9 "ExtendedShops-$VERSION.zip" "ExtendedShops-$VERSION")
+          (cd dist && sha256sum "ExtendedShops-$VERSION.zip" > "ExtendedShops-$VERSION.zip.sha256")
+          unzip -l "dist/ExtendedShops-$VERSION.zip"
+
+      - name: Publish release
+        env:
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          args=(--target "$(git rev-parse HEAD)" --title "ExtendedShops $VERSION")
+          if [[ -n "$NOTES" ]]; then args+=(--notes "$NOTES"); else args+=(--generate-notes); fi
+          [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease) || args+=(--latest)
+          gh release create "$TAG" "${args[@]}" \
+            "dist/ExtendedShops-$VERSION.zip" "dist/ExtendedShops-$VERSION.zip.sha256"
