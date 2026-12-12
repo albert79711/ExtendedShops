@@ -83,4 +83,8 @@ void set_logo_own_entry(bool on);
 // The words of a text label (the game's or the mod's own), false when unknown. Script thread.
 bool game_text(uint32_t label, std::string& out);
 
+// 0.32.202: the kit categories of the items below a tattoo studio row (Head & Neck, a zone tab ...), both studios.
+// Empty while the shop tree is not loaded. Cached once found.
+std::vector<uint32_t> studio_row_categories(uint32_t row);
+
 } // namespace extshops
