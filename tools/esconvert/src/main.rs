@@ -861,7 +861,7 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal fit 4 kinds={} fit={} all88={}",
+    let jhead = format!("# esconvert journal fit 5 kinds={} fit={} all88={}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
@@ -1089,12 +1089,17 @@ fn run() -> Result<()> {
                 let mut dm: Vec<f64> = Vec::new();
                 let mut df: Vec<f64> = Vec::new();
                 for q in probe.iter().step_by(step) { dm.push(fm.src_dist(q)); df.push(ff.src_dist(q)); }
-                let med = |v: &mut Vec<f64>| { v.sort_by(|x, y| x.partial_cmp(y).unwrap()); v[v.len() / 10] };
-                let (qm, qf) = (med(&mut dm), med(&mut df));
+                dm.sort_by(|x, y| x.partial_cmp(y).unwrap());
+                df.sort_by(|x, y| x.partial_cmp(y).unwrap());
+                let (qm, qf) = (dm[dm.len() / 10], df[df.len() / 10]);
+                // 0.32.217: near both heads (Lucia's upper skull lies where Jason's jaw is), the median decides: hair
+                // hugs the scalp of its own head all over, the other head is only touched in that one zone
+                let (hm, hf) = (dm[dm.len() / 2], df[df.len() / 2]);
                 // 0.32.216: the lowest tenth of the distances (roots, skin-near points) decides, up to 3.5 cm (a hair
                 // cap 2-3 cm above the scalp stayed unconverted and floated 9 cm above Lucia's head, Nico 23:02)
-                let body = if qm < 0.035 && qm < 0.6 * qf { 1u8 } else if qf < 0.035 && qf < 0.6 * qm { 2u8 } else {
-                    if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm, female head {:.1} cm\n", e.name, probe.len(), qm * 100.0, qf * 100.0)); }
+                let body = if qm < 0.035 && qm < 0.6 * qf { 1u8 } else if qf < 0.035 && qf < 0.6 * qm { 2u8 }
+                    else if qm < 0.035 && hm < 0.03 && hm < 0.5 * hf { 1u8 } else if qf < 0.035 && hf < 0.03 && hf < 0.5 * hm { 2u8 } else {
+                    if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm (median {:.1}), female head {:.1} cm (median {:.1})\n", e.name, probe.len(), qm * 100.0, hm * 100.0, qf * 100.0, hf * 100.0)); }
                     return Ok(None)
                 };
                 let (from, to) = if body == 1 { (&male, &female) } else { (&female, &male) };
@@ -1120,7 +1125,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 4): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 5): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
