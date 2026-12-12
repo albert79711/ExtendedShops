@@ -388,6 +388,26 @@ fn write_whole(path: &Path, head: &[u8], body: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// The name a drawable dictionary carries for itself ("<name>.#dr" in its virtual block).
+fn drawable_name(b: &[u8]) -> Option<String> {
+    let pos = b.windows(4).position(|w| w == b".#dr")?;
+    let mut st = pos;
+    while st > 0 && (b[st - 1].is_ascii_alphanumeric() || b[st - 1] == b'_' || b[st - 1] == b'+') { st -= 1; }
+    let n = std::str::from_utf8(&b[st..pos]).ok()?.to_lowercase();
+    if n.len() < 6 { None } else { Some(n) }
+}
+
+/// Kind of a style model by its name (as in assets/convert/convert_models.txt): hair, piercings, grillz, makeup.
+fn style_kind(name: &str) -> Option<&'static str> {
+    for tok in name.split('_') {
+        if tok.starts_with("teethaccsgrills") { return Some("grillz"); }
+        if tok.starts_with("piercing") || tok.starts_with("bodypiercing") { return Some("piercings"); }
+        if ["beard", "brows", "lashes", "mustache", "chingoatee", "fingernails", "toenails"].iter().any(|p| tok.starts_with(p)) { return Some("makeup"); }
+        if tok.starts_with("hair") { return Some("hair"); }
+    }
+    None
+}
+
 struct Found { arc: usize, entry: usize }
 
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
@@ -653,6 +673,31 @@ fn run() -> Result<()> {
                 }
             }
         }
+    }
+    // 0.32.206: --kitmodels <file> = part model hashes of every kit the game holds (written by the mod). Models
+    // missing from the list are found by hash; their name comes from the model file itself ("<name>.#dr").
+    if let Some(kf) = arg(&args, "--kitmodels") {
+        let listed: std::collections::HashSet<u64> = jobs.iter().map(|(n, _)| name64(n)).collect();
+        let mut added = 0usize;
+        for l in std::fs::read_to_string(&kf).unwrap_or_default().lines() {
+            let Ok(h) = u64::from_str_radix(l.trim(), 16) else { continue };
+            if listed.contains(&h) { continue; }
+            let Some(f) = index.get(&h) else { continue };
+            let a = &arcs[f.arc];
+            let e = &a.entries[f.entry];
+            if e.ty != Some(4) { continue; }
+            let Ok(b) = a.read(&exe, e) else { continue };
+            let Some(name) = drawable_name(&b) else { continue };
+            if name64(&name) != h { continue; }
+            let body = if name.contains("_fr1_") { 2u8 } else if name.contains("_mr1_") { 1u8 } else { continue };
+            let Some(kind) = style_kind(&name) else { continue };
+            if let Some(want) = &kinds { if !want.iter().any(|w| w == kind) { continue; } }
+            let base = name.strip_suffix("_full").unwrap_or(&name).to_string();
+            hair.push((base, body));
+            jobs.push((name, body));
+            added += 1;
+        }
+        eprintln!("kit models: {added} models not in the list added");
     }
     let strand_parts = |base: &str| -> Vec<String> {
         HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty()).map(|x| format!("{base}{x}"))

@@ -740,6 +740,36 @@ void body_fit_reload_converted_later(const std::wstring& file)
 }
 void body_fit_set(bool on) { g_on = on; }
 bool body_fit_list_skipped() { return g_list_skipped; }
+// 0.32.206: every part model of every kit in store 0, for esconvert (--kitmodels): styles whose models are not in
+// the shipped list (unnamed in the name list, NPC kits the mod found later) get converted too; esconvert reads the
+// real name out of each model file. Returns the number of models written.
+size_t body_fit_dump_kit_models(const std::wstring& path)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base)
+        return 0;
+    build_index();
+    std::unordered_set<uint64_t> models;
+    for (const auto& [kit, rec] : g_index) {
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp || cnt > 32)
+            continue;
+        for (uint32_t i = 0; i < cnt; ++i) {
+            uint64_t m = 0;
+            if (rd(pp + size_t(i) * 184 + 8, m) && m)
+                models.insert(m);
+        }
+    }
+    FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return 0;
+    fputs("# part models of the kits in the game's kit store (ExtendedShops for esconvert --kitmodels)\n", f);
+    for (uint64_t m : models)
+        fprintf(f, "%016llX\n", (unsigned long long)m);
+    fclose(f);
+    return models.size();
+}
 void body_fit_material_test(bool on)
 {
     g_material = on;

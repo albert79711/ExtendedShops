@@ -264,7 +264,10 @@ void convert_start()
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    g_proc = launch(L"--kinds " + kinds, false);
+    // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
+    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
+    log("kit models for the converter: " + std::to_string(km));
+    g_proc = launch(L"--kinds " + kinds + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
     g_since_start = 0.0;
     log("started for " + narrow(kinds));
     if (g_proc)
