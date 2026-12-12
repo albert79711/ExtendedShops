@@ -4497,7 +4497,11 @@ void underwear_looks_load()
 {
     // Lucia, from the studio of 2026-12-12 13:21:24 (Vodka): until a studio visit teaches it again.
     static const std::vector<uint32_t> kLuciaCats{0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au};
-    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, kLuciaCats, {}, {{0xB86D267Cu, 0xB2613700u}}};
+    // 0.32.151: pieces the shops' previews of Lucia showed in the bikini top / bottom categories (log of 2026-12-12)
+    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, kLuciaCats, {},
+                               {{0xB86D267Cu, 0xB2613700u}, {0x5DDA37FCu, 0xB2613700u}, {0xE7097C92u, 0xB2613700u},
+                                {0x41102F7Bu, 0xB2613700u}, {0xB86D267Cu, 0x85C10CD2u}, {0xB86D267Cu, 0x36F8C249u},
+                                {0xB86D267Cu, 0x28D00594u}}};
     std::FILE* f = _wfopen(underwear_look_file().c_str(), L"r");
     if (!f)
         return;
@@ -4561,7 +4565,7 @@ std::string underwear_set_name()
     const int s = it == g_uw_looks.end() ? 1 : static_cast<int>(it->second.studio.size());
     const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
     if (set < s)
-        return s > 1 ? "Studio set " + std::to_string(set + 1) : std::string("Studio set");
+        return set == 0 ? std::string("Studio") : "Set " + std::to_string(set + 1);
     return "My set " + std::to_string(set - s + 1);
 }
 
@@ -4629,6 +4633,51 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
     }
     log("underwear: learned in the shop for model %08X: underwear kits%s, %zu clothing categories", model, line.c_str(),
         l.cats.size());
+}
+
+// 0.32.151 (Nico: find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
+// studio underwear's categories (bikini top, bottom). Every such piece becomes a set; a lone top or bottom is paired
+// with the studio's other piece. So browsing a clothing store's swimwear fills the underwear choice.
+void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint32_t>& shop_clothes, uint32_t model)
+{
+    const auto it = g_uw_looks.find(model);
+    if (it == g_uw_looks.end() || it->second.studio.empty())
+        return;
+    UnderwearLook& l = it->second;
+    const std::vector<uint32_t>& base = l.studio[0];
+    std::vector<uint32_t> base_cats;
+    for (uint32_t k : base)
+        base_cats.push_back(kit_category(k));
+    std::vector<uint32_t> pieces(base.size(), 0);
+    bool any = false;
+    for (uint32_t k : shop) {
+        if (std::find(shop_clothes.begin(), shop_clothes.end(), k) == shop_clothes.end() ||
+            std::find(base.begin(), base.end(), k) != base.end())
+            continue;
+        const uint32_t c = kit_category(k);
+        for (size_t i = 0; i < base_cats.size(); ++i)
+            if (c && c == base_cats[i]) {
+                pieces[i] = k;
+                any = true;
+            }
+    }
+    if (!any)
+        return;
+    std::vector<uint32_t> set;
+    for (size_t i = 0; i < base.size(); ++i)
+        set.push_back(pieces[i] ? pieces[i] : base[i]);
+    if (std::find(l.studio.begin(), l.studio.end(), set) != l.studio.end())
+        return;
+    l.studio.push_back(set);
+    underwear_looks_save();
+    std::string line;
+    for (uint32_t k : set) {
+        char w[12];
+        std::snprintf(w, sizeof w, " %08X", k);
+        line += w;
+    }
+    log("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(), l.studio.size());
+    notify(Notice::Action, "underwear-set", "New underwear set found: \"Set " + std::to_string(l.studio.size()) + "\"");
 }
 
 std::wstring underwear_file()
@@ -4785,6 +4834,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                         shop_clothes.push_back(k);
                 }
                 underwear_learn(seen[0], seen[1], g_player_model.load(), shop_clothes);
+                underwear_harvest(seen[0], shop_clothes, g_player_model.load());
             }
         }
     }
