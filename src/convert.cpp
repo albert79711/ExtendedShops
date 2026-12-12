@@ -433,7 +433,7 @@ void convert_tick(double dt)
         const std::string line = (have && state == "converting"
                                       ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
                                       : std::string("reading the game files")) +
-                                 "\x01Please don't enter a shop until it is done";
+                                 "\x01You can keep playing and use shops meanwhile";
         overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
@@ -451,8 +451,9 @@ void convert_tick(double dt)
                      std::to_string(total) + " models (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
                      8.0f, "convert_progress");
-        g_restart_note = true;
-        g_note_shown = false;
+        // 0.32.203 (Nico): no restart: files are replaced whole (esconvert writes a copy and swaps it in), and worn
+        // styles whose models the game still holds go off and on again once those slots are free (body_fit fresh)
+        notify(Notice::Action, "convert", "Worn styles take the fitted shape in a moment, no restart needed");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }

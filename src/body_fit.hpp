@@ -15,6 +15,8 @@ void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
 void body_fit_set(bool on);
 // Reads "<original> <converted> <rig>" lines (hex hashes) of models converted for the other body.
 void body_fit_load_converted(const std::wstring& file);
+// fresh: the list comes from a conversion that ended while the game runs (worn styles on loaded slots refresh)
+void body_fit_load_converted(const std::wstring& file, bool fresh);
 // Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
 void body_fit_reload_converted_later(const std::wstring& file);
 // A kept kit reads as missing from the player: when its parts point at a converted model, that model is dropped for

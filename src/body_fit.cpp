@@ -252,6 +252,9 @@ struct Repl {
     uint32_t raw = 0xFFFF, own = 0;
     bool ours = false, failed = false;
     bool never = false, checked = false; // 0.32.173: a player's own face piece, never swapped (see never_swap)
+    // 0.32.203: listed by a conversion that ended while the game runs: a slot the game has loaded keeps the old
+    // shape until it streams again, so worn styles using it are taken off until the slot is free (no restart)
+    bool fresh = false;
 };
 // 0.32.173: the base face pieces of Jason and Lucia (lashes, brows, stubble: player_story000_01 = Jason,
 // _00 = Lucia) are on the other character all the time. A copy fitted to the other body ended up on them at a
@@ -360,6 +363,13 @@ bool repl_tick(int rig, double budget_ms = 15.0)
             }
         }
         const bool want = rig == r.rig && !r.failed && !r.never;
+        if (r.fresh && (r.failed || r.never || r.rig != rig)) {
+            r.fresh = false;
+        } else if (r.fresh && want == r.ours) {
+            const uint32_t s1 = str_of(r.hash, r.type);
+            if (s1 == 0xFFFFFFFF || !slot_loaded(s1))
+                r.fresh = false; // the next load reads the new file
+        }
         if (want == r.ours)
             continue;
         const uint32_t str = str_of(r.hash, r.type);
@@ -393,6 +403,7 @@ bool repl_tick(int rig, double budget_ms = 15.0)
                 save_own(r.hash, h);
                 set_handle(str, r.raw);
                 r.ours = on_now = true;
+                r.fresh = false;
                 snprintf(line, sizeof line, "body fit: model %016llX now streams from the converted file %s (own file %08X)", (unsigned long long)r.hash, r.path.c_str(), h);
             }
         } else {
@@ -651,7 +662,8 @@ void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
     g_on = on;
     g_log = log;
 }
-void body_fit_load_converted(const std::wstring& file)
+void body_fit_load_converted(const std::wstring& file) { body_fit_load_converted(file, false); }
+void body_fit_load_converted(const std::wstring& file, bool fresh)
 {
     g_converted.clear();
     for (Repl& r : g_repl) // a reload of the list: slots back first
@@ -685,6 +697,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.path = path;
             r.type = type;
             r.never = never_swap(path);
+            r.fresh = fresh;
             g_repl.push_back(r);
             continue;
         }
@@ -694,6 +707,7 @@ void body_fit_load_converted(const std::wstring& file)
             r.rig = uint8_t(rig);
             r.path = path;
             r.never = never_swap(path);
+            r.fresh = fresh;
             g_repl.push_back(r);
             continue;
         }
@@ -736,18 +750,37 @@ std::string stem_of(const std::string& path)
         n.resize(pl);
     return n;
 }
+// A Repl holds a worn style back: converted for the other body (switch), or fresh from a conversion that ended
+// in game while the game still has the slot loaded with the old shape (0.32.203).
+namespace { std::vector<size_t> g_stuck_idx; }
+bool repl_holds(const Repl& r)
+{
+    if (r.ours && r.rig != g_rig)
+        return true;
+    if (!r.fresh || r.rig != g_rig || r.failed || r.never)
+        return false;
+    const uint32_t str = str_of(r.hash, r.type);
+    return str != 0xFFFFFFFF && slot_loaded(str);
+}
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
 {
     std::vector<uint32_t> out;
     std::lock_guard<std::mutex> l(g_mx);
+    g_stuck_idx.clear();
     if (!g_base || g_repl.empty() || !g_rig)
         return out;
-    std::vector<std::string> stuck;
-    for (const Repl& r : g_repl)
-        if (r.ours && r.rig != g_rig)
-            stuck.push_back(stem_of(r.path));
-    if (stuck.empty())
+    std::vector<size_t> flagged;
+    for (size_t q = 0; q < g_repl.size(); ++q) {
+        const Repl& r = g_repl[q];
+        if ((r.ours && r.rig != g_rig) || (r.fresh && r.rig == g_rig))
+            flagged.push_back(q);
+    }
+    if (flagged.empty())
         return out;
+    std::vector<std::string> fstem;
+    fstem.reserve(flagged.size());
+    for (size_t q : flagged)
+        fstem.push_back(stem_of(g_repl[q].path));
     std::vector<uint32_t> kits, parts;
     if (!ped_worn_kits(ped, kits, parts))
         return out;
@@ -758,7 +791,7 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
         if (!rec || !rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp)
             continue;
         bool hit = false;
-        for (uint32_t i = 0; i < cnt && i < 16 && !hit; ++i) {
+        for (uint32_t i = 0; i < cnt && i < 16; ++i) {
             uint64_t m = 0;
             if (!rd(pp + size_t(i) * 184 + 8, m))
                 continue;
@@ -768,11 +801,14 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
                 std::string base = stem_of(r.path);
                 if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
                     base.resize(base.size() - 5);
-                for (const std::string& st : stuck)
-                    if (st.compare(0, base.size(), base) == 0) {
-                        hit = true;
-                        break;
-                    }
+                // the model itself and its strand parts ("<base><suffix>")
+                for (size_t fi = 0; fi < flagged.size(); ++fi) {
+                    const size_t q = flagged[fi];
+                    if (fstem[fi].compare(0, base.size(), base) != 0 || !repl_holds(g_repl[q]))
+                        continue;
+                    hit = true;
+                    g_stuck_idx.push_back(q);
+                }
                 break;
             }
         }
@@ -786,6 +822,9 @@ bool body_fit_any_stuck()
     std::lock_guard<std::mutex> l(g_mx);
     for (const Repl& r : g_repl)
         if (r.ours && r.rig != g_rig)
+            return true;
+    for (size_t q : g_stuck_idx)
+        if (q < g_repl.size() && repl_holds(g_repl[q]))
             return true;
     return false;
 }
@@ -811,7 +850,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         if (!file.empty()) {
             std::lock_guard<std::mutex> l(g_mx);
             undo_all();
-            body_fit_load_converted(file); // slots back first, then the new list (game thread)
+            body_fit_load_converted(file, true); // slots back first, then the new list (game thread)
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
