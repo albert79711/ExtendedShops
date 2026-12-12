@@ -8,6 +8,10 @@ enum class InputDevice { Keyboard = 0, Controller = 1 };
 
 // Polls keyboard, mouse and pad 0 (cheap; call it every tick, any thread that ticks).
 void input_device_tick();
+// 0.32.177 (Nico 18:37: T typed in another program moved his cursor): true only while a window of the game's own
+// process is the foreground window. Every key read (GetAsyncKeyState) and every synthetic key (SendInput) of the
+// mod must check this first.
+bool game_is_foreground();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 // 0.32.138: the tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.

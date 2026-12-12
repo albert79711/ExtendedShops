@@ -5,6 +5,8 @@
 #include "mod_picture.hpp"
 #include "overlay_toast.hpp"
 
+#include "input_device.hpp"
+
 #include <windows.h>
 
 #include <atomic>
@@ -59,7 +61,7 @@ uint64_t g_shop_hint_until = 0;
 
 bool accept_down()
 {
-    if ((GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE)) & 0x8000)
+    if (game_is_foreground() && ((GetAsyncKeyState(VK_RETURN) | GetAsyncKeyState(VK_SPACE)) & 0x8000))
         return true;
     struct PadState {
         DWORD packet;
