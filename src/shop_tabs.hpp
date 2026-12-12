@@ -19,6 +19,9 @@ constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 // The tab behind it for NPC hairstyles that use the 3D model of a hairstyle the game sells (variants; ini
 // hair_variants_tab). The NPC tab then keeps the hairstyles only the mod brings.
 constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
+// 0.32.180: the variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
+constexpr uint32_t kHairGroupNodeBase = 0xE57E0000u;
+constexpr uint32_t kHairGroupNodeKind = 0x2587FED1u;
 // The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
 
@@ -44,6 +47,12 @@ enum class TabResult { Added, AlreadyThere, Moved, NotReady, NotFound };
 // `tab`. The tree is the game's own data: call it on the script thread. A tab that is
 // there already is only moved behind `sibling` if it is somewhere else among the same tabs.
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab);
+// Gives the node `parent` (that has no child nodes yet) one child node per key, of kind `kind`, without items (their
+// items come from the GET_ITEM_SET_ENTRIES hook). 0.32.180: the NPC hair variant groups (kind 2587FED1, the game's
+// own variant groups) below the NPC hair tabs. Returns how many were added, 0 when the parent has children already,
+// -1 when it is not found. Script thread.
+int add_child_nodes(uintptr_t image_base, uint32_t shop_type, uint32_t parent, const std::vector<uint32_t>& keys,
+                    uint32_t kind);
 // Adds the node `tab` to the tabs of the node `row`: at their end, or behind the first one. AlreadyThere when the row
 // holds it. Script thread.
 TabResult add_tab_in_row(uintptr_t image_base, uint32_t shop_type, uint32_t row, uint32_t tab, bool at_end);
