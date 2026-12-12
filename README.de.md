@@ -205,6 +205,11 @@ kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes
 
 ### Installieren
 
+> [!TIP]
+> **Am einfachsten:** `ExtendedShops-Setup-<version>.exe` aus dem Release starten. Es findet deine Runner-Ordner
+> selbst (oder du wählst einen aus), prüft VISE und kopiert die Dateien. Siehe [tools/installer](tools/installer/README.md).
+> Die Schritte unten sind dasselbe von Hand.
+
 1. Das neueste [Release](https://github.com/iMex6K/ExtendedShops/releases/latest) herunterladen (oder selbst bauen,
    siehe [Selbst bauen](#selbst-bauen)).
 2. Den Inhalt des `bin`-Ordners in den `bin`-Ordner des Emulators kopieren, dort, wo `vise.ini` liegt (bei Vodka der

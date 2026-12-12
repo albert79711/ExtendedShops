@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Builds the ExtendedShops installer (one .exe with the mod's files inside).
+#
+#   tools/installer/build.sh [payload folder]
+#
+# The payload folder holds the files as they go next to the runner .exe (plugins\ExtendedShops.asi,
+# plugins\ExtendedShops\...). Default: dist/bin, the folder the CI build assembles. Without it, the mod is
+# built first and a payload is assembled from build/ExtendedShops.asi + assets.
+# Output: build/ExtendedShops-Setup-<version>.exe
+# Needs: MinGW-w64 (g++-mingw-w64-x86-64-posix), python3 with Pillow (for the icon).
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$here/../.." && pwd)"
+cd "$here"
+
+CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
+command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
+WINDRES="${WINDRES:-x86_64-w64-mingw32-windres}"
+STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
+
+version="$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' "$root/src/plugin_main.cpp" | head -1)"
+[[ -n "$version" ]] || version="0.0.0"
+
+payload="${1:-$root/dist/bin}"
+if [[ ! -f "$payload/plugins/ExtendedShops.asi" ]]; then
+    echo "no payload in $payload: building the mod and assembling one"
+    [[ -f "$root/build/ExtendedShops.asi" ]] || "$root/build.sh"
+    payload="$here/build/installer/payload"
+    rm -rf "$payload"
+    mkdir -p "$payload/plugins/ExtendedShops"
+    cp "$root/build/ExtendedShops.asi" "$payload/plugins/"
+    cp "$root/assets/logo/logo_256.png" "$payload/plugins/ExtendedShops/logo.png"
+    cp "$root/assets/symbol/symbol.png" "$payload/plugins/ExtendedShops/symbol.png"
+    [[ -f "$root/assets/convert/convert_models.txt" ]] && cp "$root/assets/convert/convert_models.txt" "$payload/plugins/ExtendedShops/"
+    [[ -f "$root/build/esconvert.exe" ]] && cp "$root/build/esconvert.exe" "$payload/plugins/ExtendedShops/"
+fi
+
+mkdir -p build/installer "$root/build"
+python3 pack_payload.py "$payload" build/installer/payload.bin
+python3 - "$root/assets/logo/logo_256.png" build/installer/app.ico <<'PY'
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+im.save(sys.argv[2], sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+PY
+
+IFS=. read -r v1 v2 v3 v4 <<<"$version.0.0.0"
+"$WINDRES" -I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},0" \
+    installer.rc -O coff -o build/installer/installer.res
+"$CXX" -O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"" \
+    installer.cpp build/installer/installer.res -o "$root/build/ExtendedShops-Setup-$version.exe" \
+    -static -static-libgcc -static-libstdc++ \
+    -lgdiplus -lwinhttp -lshell32 -lole32 -luuid -lcomdlg32
+"$STRIP" "$root/build/ExtendedShops-Setup-$version.exe"
+echo "built build/ExtendedShops-Setup-$version.exe"
