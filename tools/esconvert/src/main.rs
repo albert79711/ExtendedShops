@@ -181,6 +181,7 @@ fn skeleton(d: &[u8], virt: usize) -> Result<HashMap<u32, M4>> {
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3]) -> Result<usize> {
     let snapshot = d.clone();
     let r = Res { d: &snapshot, virt };
+    let head = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => EYE };
     let root = 0x5000_0000u64;
     let cnt = r.u16(root, 0x38)? as usize;
     let ptrs = r.q(root, 0x30)?;
@@ -204,7 +205,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 let mut xs = Vec::with_capacity(nb);
                 for k in 0..nb {
                     let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
-                    xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => EYE });
+                    // bones the body skeletons don't have (the face rig: lids, lashes, brows) follow the head
+                    xs.push(match (from.get(&h), to.get(&h)) { (Some(a), Some(b)) => mul(a, &inv(b)), _ => head });
                 }
                 for gi in 0..r.u16(m, 0x10)? as usize {
                     let g = r.q(gp, 8 * gi)?;
@@ -246,12 +248,15 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
                                 let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
-                                let t = xs.get(j).unwrap_or(&EYE);
+                                let t = xs.get(j).unwrap_or(&head);
                                 for col in 0..3 { acc[col] += w * (p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col]); }
                                 wsum += w;
                             }
                         }
-                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else { [p[0], p[1], p[2]] };
+                        let out0 = if wsum > 0.0 { [acc[0] / wsum, acc[1] / wsum, acc[2] / wsum] } else {
+                            let t = &head;
+                            [0, 1, 2].map(|col| p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col])
+                        };
                         let out = [out0[0] + nudge[0], out0[1] + nudge[1], out0[2] + nudge[2]];
                         for c in 0..3 {
                             shift_sum[c] += out[c] - p[c];

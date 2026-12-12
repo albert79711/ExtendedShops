@@ -25,6 +25,9 @@ bool overlay_show_list(const std::string& title, const std::string& lines, float
 // 0.32.47: the debug panel, a window of its own at the right edge below the messages; stays (refreshed by calling
 // again) until overlay_panel_hide. Shown only while the game is in front.
 bool overlay_panel(const std::string& title, const std::string& lines);
+// 0.32.171: one window in the middle of the screen, up until overlay_center_hide (text after '\x01' in red)
+bool overlay_center(const std::string& title, const std::string& line);
+void overlay_center_hide();
 void overlay_panel_hide();
 // The random look's panel (left side, middle), until called with an empty title. `text`: lines with '\n'.
 bool overlay_side_panel(const std::string& title, const std::string& text);
