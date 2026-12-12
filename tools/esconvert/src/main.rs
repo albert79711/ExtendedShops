@@ -109,7 +109,14 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4) -> Result<usize> {
     Ok(n)
 }
 
-const GRILL_NUDGE: [f64; 3] = [0.0, -0.003, 0.0];
+/// Grills: moved forward (-y) on top of the retarget, per model, so that their front lies about 3 mm in front
+/// of the female shop grill teethaccsgrills_fr1_001 (measured against it over the whole arch, 2026-12-12:
+/// mr1_002 and mr1_004 were only 0-2 mm in front at the sides, Nico saw teeth through).
+fn grill_nudge(n: &str) -> [f64; 3] {
+    if !n.starts_with("teethaccsgrills") { return [0.0; 3]; }
+    let y = if n.contains("_mr1_002") { -0.0055 } else if n.contains("_mr1_004") { -0.0050 } else { -0.003 };
+    [0.0, y, 0.0]
+}
 fn mul(a: &M4, b: &M4) -> M4 {
     let mut r = [[0.0; 4]; 4];
     for i in 0..4 { for j in 0..4 { for k in 0..4 { r[i][j] += a[i][k] * b[k][j]; } } }
@@ -451,14 +458,12 @@ fn run() -> Result<()> {
             }
             if let Ok(b) = b.parse::<u8>() {
                 if b == 1 || b == 2 {
-                    if is_hair {
-                        // the .zdd of a hair style is only a stub: its strand parts are converted instead
-                        let base = n.to_lowercase();
-                        let base = base.strip_suffix("_full").unwrap_or(&base).to_string();
-                        hair.push((base, b));
-                    } else {
-                        jobs.push((n.to_lowercase(), b));
-                    }
+                    // strand parts ("<name without _full><suffix>", type 88): hair, beards, brows
+                    let base = n.to_lowercase();
+                    let base = base.strip_suffix("_full").unwrap_or(&base).to_string();
+                    hair.push((base, b));
+                    // the .zdd of a hair style is only a stub: its strand parts are converted instead
+                    if !is_hair { jobs.push((n.to_lowercase(), b)); }
                 }
             }
         }
@@ -515,7 +520,7 @@ fn run() -> Result<()> {
             if !index.contains_key(&name64(&full)) { continue; }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
-                retarget(&mut d, virt, from, to, if n.starts_with("teethaccsgrills") { GRILL_NUDGE } else { [0.0; 3] })?;
+                retarget(&mut d, virt, from, to, grill_nudge(n))?;
                 let path = dir.join(format!("{full}.zdd"));
                 let mut f = std::fs::File::create(&path)?;
                 f.write_all(&rsc8(virt, d.len() - virt))?;
