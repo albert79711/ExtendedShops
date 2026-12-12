@@ -419,6 +419,23 @@ fn run() -> Result<()> {
     };
     let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
 
+    if let Some(nf) = arg(&args, "--scan88") {
+        // developer: every type 88 (strand) entry whose name is not in the given names file, with its boxes
+        let known: std::collections::HashSet<u64> = std::fs::read_to_string(&nf)?.lines().map(|l| name64(l.trim())).collect();
+        let mut rep = String::new();
+        for a in &arcs {
+            for e in &a.entries {
+                if e.ty != Some(88) || known.contains(&e.name) { continue; }
+                let b = match a.read(&exe, e) { Ok(b) => b, Err(_) => continue };
+                if b.len() < 0x70 { continue; }
+                let f = |o: usize| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                rep.push_str(&format!("{:016X} size={} box {:.4} {:.4} {:.4} .. {:.4} {:.4} {:.4} in {}\n", e.name, e.size,
+                    f(0x50), f(0x54), f(0x58), f(0x60), f(0x64), f(0x68), a.label));
+            }
+        }
+        std::fs::write(out.join("scan88.txt"), rep)?;
+        return Ok(());
+    }
     if let Some(fl) = arg(&args, "--find") {
         // developer: where names live, their file type, size; --dump writes the decoded entries
         let dump = args.iter().any(|a| a == "--dump");
@@ -462,8 +479,10 @@ fn run() -> Result<()> {
                     let base = n.to_lowercase();
                     let base = base.strip_suffix("_full").unwrap_or(&base).to_string();
                     hair.push((base, b));
-                    // the .zdd of a hair style is only a stub: its strand parts are converted instead
-                    if !is_hair { jobs.push((n.to_lowercase(), b)); }
+                    // the .zdd of a strand hair style is only a stub (converted anyway: hair accessories such as
+                    // cuffs and bands are real meshes listed as hair)
+                    let _ = is_hair;
+                    jobs.push((n.to_lowercase(), b));
                 }
             }
         }

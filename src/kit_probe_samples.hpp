@@ -1,50 +1,19 @@
-// GENERATED for self-test 13 (kit probe): kits of the game's kit store that are neither shop items nor known to
-// the mod, a few of each group, plus two shop items for comparison. Groups from character_kits_streamed.zmt.
+// GENERATED for self-test 13 (kit probe), 0.32.164: samples of the hairstyle kits found by the unlisted hair
+// watch (unlisted_hair.txt), added as NPC hairstyles; the probe shows whether they go on the player.
 #pragma once
 #include <cstdint>
 namespace extshops {
 struct KitProbeSample { uint32_t kit; const char* group; };
 inline constexpr KitProbeSample kKitProbeSamples[] = {
-    {0x9013EA92u, "hair: not in the kit file"},
-    {0x482146BCu, "hair: not in the kit file"},
-    {0xB2562EE4u, "hair: not in the kit file"},
-    {0x184AF2ECu, "hair: not in the kit file"},
-    {0x1F35EBFEu, "hair: not in the kit file"},
-    {0xECA10CB6u, "hair: variant, no shop item"},
-    {0x1B4A8B04u, "hair: variant, no shop item"},
-    {0x941C9463u, "hair: variant, no shop item"},
-    {0x50C92797u, "hair: variant, no shop item"},
-    {0x1C94874Fu, "hair: base, no shop item"},
-    {0xEFEE5A3Du, "hair: base, no shop item"},
-    {0x8224530Fu, "hair: base, no shop item"},
-    {0x262EB537u, "hair: base, no shop item"},
-    {0x081460FBu, "hair: base of a shop item"},
-    {0xEE6F675Bu, "hair: the shop item made from it"},
-    {0x29876DA3u, "hair: base of a shop item"},
-    {0x6A0C2923u, "hair: the shop item made from it"},
-    {0x9980C6BBu, "hair: variant beside a shop item"},
-    {0x979F39EAu, "hair: variant beside a shop item"},
-    {0x1DA650B9u, "hair colour"},
-    {0x56CA515Eu, "hair colour"},
-    {0x279204D9u, "hair colour"},
-    {0xB6743902u, "hair colour"},
-    {0x9D6A1FF1u, "creative hair A"},
-    {0x16D11C62u, "creative hair A"},
-    {0xDD884AAAu, "creative hair A"},
-    {0x2492A31Fu, "creative hair B"},
-    {0x40A769CCu, "creative hair B"},
-    {0xAADC820Fu, "creative hair B"},
-    {0xA1330E51u, "piercing"},
-    {0x96A42EDAu, "piercing"},
-    {0x0755B762u, "piercing"},
-    {0x88D048EEu, "piercing"},
-    {0xDD32F31Cu, "nails"},
-    {0x9844EFCBu, "nails"},
-    {0x0CB5BAEBu, "grillz"},
-    {0x8BD687E8u, "grillz"},
-    {0x31F5D82Cu, "beard (not a kit?)"},
-    {0xA8EF5701u, "beard (not a kit?)"},
-    {0xDE1AC157u, "beard (not a kit?)"},
-    {0x9A47AA0Au, "beard (not a kit?)"},
+    {0xFB500059u, "new hair: in store at game start"},
+    {0x629185D4u, "new hair: in store at game start"},
+    {0xD9CB5B09u, "new hair: in store at game start"},
+    {0x81C4D361u, "new hair: in store at game start"},
+    {0x79D66BB2u, "new hair: in store at game start"},
+    {0xEBD7CE1Cu, "new hair: from an NPC nearby"},
+    {0x64478C1Fu, "new hair: from an NPC nearby"},
+    {0xFB63A14Bu, "new hair: from an NPC nearby"},
+    {0x1E4D5786u, "new hair: from an NPC nearby"},
+    {0x02469F79u, "new hair: from an NPC nearby"},
 };
 } // namespace extshops

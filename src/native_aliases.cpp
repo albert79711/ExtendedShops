@@ -633,8 +633,18 @@ void detour(NativeCallContext* c)
         on_preview_kit(low(c->args[1]));
         // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
         // game's own calls only; the mod's own dressing puts in exactly what it names).
-        const auto at = reinterpret_cast<uintptr_t>(caller);
-        if (at >= g_game_from && at < g_game_to) {
+        // 0.32.167: LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
+        // are left out (the 0.32.159 test "caller in the game's image" never matched: no variant ever showed).
+        static HMODULE self = [] {
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(&other_caller), &m);
+            return m;
+        }();
+        HMODULE from = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCWSTR>(caller), &from);
+        if (from != self) {
             const uint32_t asked = low(c->args[1]);
             const uint32_t put = hair_variant_on_insert(asked);
             if (put != asked)
