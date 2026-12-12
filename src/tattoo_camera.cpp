@@ -172,6 +172,7 @@ BbRefresh g_bb;
 uint32_t g_bb_written = 0; // the stand-in the mod wrote last (the key holds it until the next tile)
 uint32_t g_bb_for = 0;     // the NPC tattoo it was written for
 uint32_t g_focus_kit = 0;
+bool g_focus_own = false; // 0.32.186: the focused tile is one of the mod's items
 uint32_t g_focus_key = 0; // 0.32.177: the raw blackboard key (a zone row while the zone list has the focus)
 // 0.32.120: the NPC tattoo whose tile has the focus now (from the blackboard key), else 0
 bool g_bb_works = true; // off after a refresh the anim script did not answer (then arrow keys)
@@ -441,7 +442,9 @@ void panel_tick()
             g_log(line);
         }
     }
-    const bool hair = studio && on_tile && !shop_closed_since_preview() && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
+    // 0.32.186 (Nico 18:21): the hair switch only on the mod's own tattoos and piercings, not on the game's items
+    g_focus_own = kit != 0 || virtual_style_index(g_focus_key) != SIZE_MAX;
+    const bool hair = studio && on_tile && g_focus_own && !shop_closed_since_preview() && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
     bool cam = studio && kit && !random_look_on() && !shop_closed_since_preview(); // 0.32.177: gone once the studio closes
     std::string head, body, keys;
     if (cam) {
@@ -563,7 +566,7 @@ void tattoo_camera_tick(const vise::Host& host)
     // 0.32.154: T (keyboard) / L3 (pad) = tied-back hair on / off while the studio ties it (panel shown)
     static bool t_was = false;
     const bool t = game_is_foreground() && (GetAsyncKeyState('T') & 0x8000) != 0;
-    if (g_panel_shown && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
+    if (g_panel_shown && g_focus_own && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
         ((t && !t_was) || (pad & 8u))) {
         set_tie_hair(!tie_hair_on());
         save();
