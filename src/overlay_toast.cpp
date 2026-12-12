@@ -960,6 +960,22 @@ DWORD WINAPI ui_thread(void*)
             if (t->key.empty() && last != g_last_shown.end() && t->at - last->second < kCooldownMs)
                 same = true;
             if (same) {
+                // 0.32.160: a keyed message that is up with the same text stays up (a progress line that has not
+                // changed must not run out and fade)
+                bool fading = false;
+                if (!t->key.empty())
+                    for (Slot& sl : g_slots)
+                        if (sl.visible && sl.key == t->key) {
+                            if (sl.step >= 0)
+                                SetTimer(sl.window, kHideTimer, t->ms, nullptr);
+                            else
+                                fading = true;
+                        }
+                if (fading) { // already going: shown again at once (replaces it, fades back in)
+                    g_waiting.push_back(t);
+                    wait_tick();
+                    continue;
+                }
                 delete t;
             } else {
                 g_waiting.push_back(t);
