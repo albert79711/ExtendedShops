@@ -475,8 +475,17 @@ int fit_kit(uint32_t kit, int rig)
             // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
             const bool recolour = !p && g_material && v[0] == own_grill && !set_works(v[0], v[1]);
-            if (!p && !recolour)
+            if (!p && !recolour) {
+                // 0.32.194: what the previewed/worn kits carry (to find the parts that still float), once per model
+                static std::unordered_set<uint64_t> seen;
+                if (g_log && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
+                    char line[160];
+                    std::snprintf(line, sizeof line, "body fit: kit %08X part %u model %016llX left as it is%s", kit, i,
+                                  static_cast<unsigned long long>(v[0]), replaced_now(v[0], rig) ? " (streams a converted file)" : "");
+                    g_log(line);
+                }
                 continue;
+            }
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
             if (g_material && is_grill(n[0]) && !is_converted(n[0]) && !set_works(n[0], n[1]))
                 std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);

@@ -34,6 +34,10 @@ inline constexpr RigPair kRigPairs[] = {
     {0x05A873DCFDED0933ull, 0xBF639A8546D0B208ull, 2}, // lashesnatural_fr1_002_full
     {0xF4D6D049C5142F02ull, 0xBF639A8546D0B208ull, 2}, // lashesopen_fr1_001_full
     {0x0ABB081921A33E3Dull, 0xBF639A8546D0B208ull, 2}, // lashesopen_fr1_002_full
+    // 0.32.194 by hand: the hidden head poly of Lucia's base brow/lash kits (and some hair kits) sat 9 cm low on
+    // Jason and its edges showed as lines over cheek, mouth and temple: the male one stands in, and the other way
+    {0x1A49A1C5BB7DA0A2ull, 0xF1F972A2338A2A96ull, 2}, // scextrahiddenpoly_fr1_001_regular_ws00_full -> scextrahiddenpoly_mr1_000_regular_ws00_full
+    {0xF1F972A2338A2A96ull, 0x1A49A1C5BB7DA0A2ull, 1}, // scextrahiddenpoly_mr1_000_regular_ws00_full -> scextrahiddenpoly_fr1_001_regular_ws00_full
     {0xF03D3D45E4FC42A7ull, 0xDFA54725485BC544ull, 1}, // hairlob_mr1_047_straight_l07_non_sf_m_full -> hairlob_fr1_047_straight_l07_non_sf_m_full
 };
 } // namespace extshops
