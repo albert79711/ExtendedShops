@@ -2480,6 +2480,15 @@ bool shop_closed_since_preview()
     return g_shop_ped_gone_ms.load(std::memory_order_relaxed) >= g_last_kit_ms.load(std::memory_order_relaxed);
 }
 
+// 0.32.220: for the purchase guard - the shop's ped is still there since the last preview (any time in the last
+// 15 min). shop_menu_open() wants a preview in the last 8 s: the game bought NPC beard 00CFFADC at 23:30:29 with no
+// press, 11 s after the last preview (Nico stood on the tile), and the guard did not look.
+bool shop_menu_open_for_guard()
+{
+    const uint64_t at = g_last_kit_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < 15 * 60 * 1000 && g_shop_ped_gone_ms.load(std::memory_order_relaxed) < at;
+}
+
 bool shop_menu_open()
 {
     if (ms_since_last_preview() >= kShopQuietMs)
