@@ -7,6 +7,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <mutex>
@@ -435,11 +436,29 @@ static void start_priority_run()
 // convert_priority.txt; esconvert fits them first, tries several ways and keeps the best (reported_styles.txt)
 static void report_style()
 {
-    const std::vector<uint32_t> kits = body_fit_last_previewed();
+    // 0.32.214: the burst starts with the tile looked at, then its neighbours; the first kit with models is the
+    // reported style (a remove tile has none), its two neighbours come along (cheap, and the focus may be off by one)
+    const std::vector<uint32_t> burst = body_fit_last_previewed();
+    std::vector<uint32_t> kits;
     std::vector<uint64_t> models;
-    for (uint32_t k : kits)
-        for (uint64_t m : body_fit_kit_models(k))
-            models.push_back(m);
+    for (size_t i = 0; i < burst.size() && kits.size() < 3 && i < 6; ++i) {
+        const std::vector<uint64_t> ms = body_fit_kit_models(burst[i]);
+        if (ms.empty())
+            continue;
+        kits.push_back(burst[i]);
+        for (uint64_t m : ms)
+            if (std::find(models.begin(), models.end(), m) == models.end())
+                models.push_back(m);
+    }
+    {
+        std::string b;
+        char w[12];
+        for (size_t i = 0; i < burst.size() && i < 8; ++i) {
+            snprintf(w, sizeof w, " %08X", burst[i]);
+            b += w;
+        }
+        log("report: last preview" + b + " -> " + std::to_string(kits.size()) + " kits with models, " + std::to_string(models.size()) + " models");
+    }
     if (kits.empty() || models.empty()) {
         notify(Notice::Problem, "convert_report", "Report a style: look at the style in the shop first (no style found)");
         return;
