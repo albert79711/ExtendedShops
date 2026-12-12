@@ -83,6 +83,8 @@ struct RandomLookOptions {
     uint16_t pad_include = 0x1000;   // 0.32.110: A (PS5 cross) switches the panel menu's row (while the panel is shown)
     uint32_t tags = 0x3FFFF;         // 0.32.102: the tags of "Everything" (kRandomTags order)
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
+    uint16_t pad_report = 0x0002; // 0.32.210: with pad_hold (R3 + D-pad down) in a shop, random look off: report a wrong style
+    int report_key = 0;           // 0.32.210: keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
     bool pad_messages = true;
     bool panel = true;          // a panel with the settings and buttons while random mode is on
     int sound = 50;             // 0.32.58: volume (percent) of the mod's sound on each change; 0 = none
@@ -97,6 +99,7 @@ struct RandomLookOptions {
     bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
+void kept_styles_set_report_keys(uint16_t pad, int key); // 0.32.210
 void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
 void kept_styles_random_loop(bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
@@ -183,6 +186,7 @@ bool describe_style(uint32_t key, AppearanceItem& out);
 // 0.32.120: D-pad up (1) / down (2) pressed since the last call while set_tattoo_camera_keys(true), random mode off.
 void set_tattoo_camera_keys(bool on);
 uint32_t take_tattoo_camera_pad();
+bool take_report_style(); // 0.32.210: R3 + down / Ctrl+Shift+C in a shop (once per press)
 // 0.32.154: the studio's tied-back hair, switched from the studio panel (T / L3).
 bool tie_hair_on();
 void set_tie_hair(bool on);

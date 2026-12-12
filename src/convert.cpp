@@ -1,6 +1,7 @@
 #include "convert.hpp"
 
 #include "body_fit.hpp"
+#include "kept_styles.hpp"
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 
@@ -10,6 +11,9 @@
 #include <cstdio>
 #include <mutex>
 #include <thread>
+#include <string>
+#include <vector>
+#include <cstring>
 
 namespace extshops {
 namespace {
@@ -25,6 +29,9 @@ std::atomic<uint64_t> g_bytes[kConvKinds];
 bool g_want[kConvKinds] = {true, true, true, true};
 HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
+bool g_only = false;         // 0.32.210: g_proc is a short run for reported styles (--only-priority)
+bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
+long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 std::atomic<bool> g_measuring{false};
 bool g_asked = false;
 
@@ -355,6 +362,115 @@ bool esconvert_running_elsewhere()
     }
     return false;
 }
+// 0.32.210: the lines of converted.txt that body_fit does not have yet (end of a run: no reload of the whole list,
+// so worn styles are not all taken off and on again)
+static void merge_converted_list()
+{
+    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<std::string> lines;
+    char line[512];
+    while (fgets(line, sizeof line, f))
+        if (!strncmp(line, "replace", 7))
+            lines.emplace_back(line);
+    fclose(f);
+    body_fit_add_lines_later(std::move(lines), false);
+}
+// 0.32.210 (Nico): parts become fitted one by one while esconvert runs (convert_live.txt, complete lines only)
+static void live_tail()
+{
+    FILE* f = _wfopen((g_dir + L"convert_live.txt").c_str(), L"rb");
+    if (!f) {
+        g_live_off = 0;
+        return;
+    }
+    _fseeki64(f, 0, SEEK_END);
+    const long long size = _ftelli64(f);
+    if (size < g_live_off)
+        g_live_off = 0; // a new run started the file again
+    if (size == g_live_off) {
+        fclose(f);
+        return;
+    }
+    std::string buf(size_t(size - g_live_off), '\0');
+    _fseeki64(f, g_live_off, SEEK_SET);
+    buf.resize(fread(buf.data(), 1, buf.size(), f));
+    fclose(f);
+    const size_t end = buf.rfind('\n');
+    if (end == std::string::npos)
+        return;
+    std::vector<std::string> lines;
+    size_t at = 0;
+    while (at <= end) {
+        const size_t nl = buf.find('\n', at);
+        lines.emplace_back(buf.substr(at, nl - at));
+        at = nl + 1;
+    }
+    g_live_off += static_cast<long long>(end + 1);
+    body_fit_add_lines_later(std::move(lines), true);
+}
+static std::wstring all_kinds()
+{
+    std::wstring k;
+    for (int i = 0; i < kConvKinds; ++i)
+        k += (k.empty() ? L"" : L",") + std::wstring(kKindKey[i]);
+    return k;
+}
+bool esconvert_running_elsewhere();
+// a short run for the reported styles only (no full conversion running)
+static void start_priority_run()
+{
+    if (!has_packs(g_game))
+        g_game = find_game(g_base);
+    if (g_game.empty())
+        return;
+    DeleteFileW((g_dir + L"convert_progress.txt").c_str());
+    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
+    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
+    g_only = g_proc != nullptr;
+    log(g_proc ? "short run for reported styles started" : "short run for reported styles could not start");
+}
+// 0.32.210 (Nico 22:24): a wrong style reported in a shop (R3 + D-pad down / Ctrl + Shift + C): its models go into
+// convert_priority.txt; esconvert fits them first, tries several ways and keeps the best (reported_styles.txt)
+static void report_style()
+{
+    const std::vector<uint32_t> kits = body_fit_last_previewed();
+    std::vector<uint64_t> models;
+    for (uint32_t k : kits)
+        for (uint64_t m : body_fit_kit_models(k))
+            models.push_back(m);
+    if (kits.empty() || models.empty()) {
+        notify(Notice::Problem, "convert_report", "Report a style: look at the style in the shop first (no style found)");
+        return;
+    }
+    if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
+        for (uint64_t m : models)
+            fprintf(f, "%016llX %08X\n", (unsigned long long)m, kits[0]);
+        fclose(f);
+    }
+    if (FILE* f = _wfopen((g_dir + L"reported_styles.txt").c_str(), L"a")) {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        fprintf(f, "# %04u-%02u-%02u %02u:%02u:%02u reported: kit %08X, %zu models\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                t.wSecond, kits[0], models.size());
+        fclose(f);
+    }
+    char kit[16];
+    snprintf(kit, sizeof kit, "%08X", kits[0]);
+    log(std::string("style ") + kit + " reported as wrong: " + std::to_string(models.size()) + " models fitted first");
+    if (g_proc) {
+        g_prio_pending = true; // the run may be past its last look at the file: one short run after it
+    } else if (!esconvert_running_elsewhere()) {
+        if (exists(g_dir + L"convert_running.txt"))
+            convert_start(); // a cut-off full run goes on, the reported style first
+        else
+            start_priority_run();
+    }
+    notify(Notice::Action, "convert_report",
+           std::string("Style ") + kit + " reported: it is fitted again now (several ways, the best one is kept). It changes in a moment");
+}
+
 // 0.32.200: files converted by an older esconvert (head move only, before the face-surface fit) are converted
 // again once, in the background, 90 s after the game start. 0.32.204: so is a conversion that was cut off
 // (convert_running.txt left behind); a run of an earlier mod instance (hot reload) is waited for.
@@ -362,22 +478,23 @@ static void refresh_old_conversion()
 {
     static bool checked = false, redone = false, reloaded = false;
     static double last = 0.0;
-    if (g_since_start < 90.0 || g_proc || g_game.empty() || g_since_start - last < 5.0)
+    const bool marker = exists(g_dir + L"convert_running.txt");
+    // 0.32.210: a cut-off run goes on 30 s after the start (it picks up where it stopped)
+    if (g_since_start < (marker ? 30.0 : 90.0) || g_proc || g_game.empty() || g_since_start - last < 5.0)
         return;
     last = g_since_start;
-    const bool marker = exists(g_dir + L"convert_running.txt");
     if (marker) {
         if (redone || esconvert_running_elsewhere())
             return;
         redone = checked = true;
-        log("the last conversion did not finish: converting again");
-        notify(Notice::Action, "convert", "Fitting styles again: the last run was cut off (in the background)");
+        log("the last conversion did not finish: it goes on where it stopped");
+        notify(Notice::Action, "convert", "Fitting styles goes on where it stopped (in the background)");
         convert_start();
         return;
     }
     if (body_fit_list_skipped() && !reloaded && !esconvert_running_elsewhere()) {
         reloaded = true; // a run of the earlier instance finished: use its list
-        body_fit_reload_converted_later(g_dir + L"converted.txt");
+        merge_converted_list();
     }
     if (checked)
         return;
@@ -406,6 +523,13 @@ void convert_tick(double dt)
         return;
     g_poll = 0.0;
     refresh_old_conversion();
+    static double tail = 0.0;
+    if ((tail += 1.0) >= 2.0) {
+        tail = 0.0;
+        live_tail();
+    }
+    if (take_report_style())
+        report_style();
     // developer / test triggers
     if (exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
@@ -474,7 +598,7 @@ void convert_tick(double dt)
     // 0.32.160 (Nico): the progress stays up the whole time, with the warning to stay out of shops
     if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
-        const std::string line = (have && state == "converting"
+        const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing") : (have && state == "converting"
                                       ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
                                       : std::string("reading the game files")) +
                                  "\x01You can keep playing and use shops meanwhile";
@@ -486,10 +610,27 @@ void convert_tick(double dt)
     GetExitCodeProcess(g_proc, &code);
     CloseHandle(g_proc);
     g_proc = nullptr;
+    const bool was_only = g_only;
+    g_only = false;
+    live_tail(); // the last lines (esconvert removes the file at the end; the list covers the rest)
+    if (was_only) {
+        log("short run for reported styles ended with " + std::to_string(code));
+        merge_converted_list();
+        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, "convert_progress");
+        if (g_prio_pending) {
+            g_prio_pending = false;
+            start_priority_run();
+        }
+        return;
+    }
     log("esconvert ended with " + std::to_string(code) + ": " + std::to_string(done) + " of " + std::to_string(total) +
         " models, " + mb(bytes) + ", " + state);
+    if (g_prio_pending) {
+        g_prio_pending = false;
+        start_priority_run(); // styles reported late in the run (the strand pass does not look at the file)
+    }
     if (code == 0) {
-        body_fit_reload_converted_later(g_dir + L"converted.txt");
+        merge_converted_list(); // 0.32.210: the parts came one by one already; only what is still missing
         // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
         overlay_show("Styles fitted to the body",
                      std::to_string(total) + " models (" + mb(bytes) + ")" +

@@ -23,6 +23,11 @@ bool body_fit_list_skipped();
 size_t body_fit_dump_kit_models(const std::wstring& path);
 // Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
 void body_fit_reload_converted_later(const std::wstring& file);
+// 0.32.210: converted.txt lines (any thread). renew: a listed part is marked fresh (its file was just swapped);
+// otherwise only parts not listed yet are added
+void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
+std::vector<uint64_t> body_fit_kit_models(uint32_t kit);      // 0.32.210: part models of a kit (no lock)
+std::vector<uint32_t> body_fit_last_previewed();              // 0.32.210: kits of the last shop preview
 // A kept kit reads as missing from the player: when its parts point at a converted model, that model is dropped for
 // this session (it did not load) and the kit is fitted the normal way again. True when that happened.
 bool body_fit_style_missing(uint32_t kit);
