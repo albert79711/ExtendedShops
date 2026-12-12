@@ -28,6 +28,7 @@ struct GuiCard {
     std::string badge;                // small pink line under the title ("RECOMMENDED")
     std::vector<std::string> bullets; // on the picture
     std::string help;                 // under the list while it is picked
+    std::string warning;              // 0.32.158: an amber warning line on the picture (empty = none)
     bool active = false;              // the settings match it now
     int picture = 0;                  // gui_presets.hpp
     bool operator==(const GuiCard&) const = default;
