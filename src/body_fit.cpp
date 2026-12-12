@@ -976,7 +976,9 @@ bool repl_holds(const Repl& r)
 {
     if (r.ours && r.rig != g_rig)
         return true;
-    if (!r.fresh || r.rig != g_rig || r.failed || r.never)
+    // 0.32.219: also a slot that should stream the converted file but never got it because the game loaded it
+    // first (worn at the game start: Nico 23:30, NPC beard 2's mustache kept the old shape for good)
+    if ((!r.fresh && r.ours) || r.rig != g_rig || r.failed || r.never)
         return false;
     const uint32_t str = str_of(r.hash, r.type);
     return str != 0xFFFFFFFF && slot_loaded(str);
@@ -991,7 +993,7 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
     std::vector<size_t> flagged;
     for (size_t q = 0; q < g_repl.size(); ++q) {
         const Repl& r = g_repl[q];
-        if ((r.ours && r.rig != g_rig) || (r.fresh && r.rig == g_rig))
+        if ((r.ours && r.rig != g_rig) || ((r.fresh || !r.ours) && r.rig == g_rig && !r.failed && !r.never))
             flagged.push_back(q);
     }
     if (flagged.empty())
