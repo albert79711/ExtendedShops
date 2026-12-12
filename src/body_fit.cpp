@@ -1023,14 +1023,17 @@ bool body_fit_any_stuck()
     return false;
 }
 
+// 0.32.214: only the shop's own previews (kept_styles calls this after its "mod is dressing" check): the mod's
+// re-dressing right after a preview made the worn look the "last preview" and the report named a worn kit
+void body_fit_note_shop_preview(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_prev_mx);
+    g_prev_times.emplace_back(kit, GetTickCount64());
+    if (g_prev_times.size() > 64)
+        g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
+}
 void body_fit_on_preview(uint32_t kit)
 {
-    {
-        std::lock_guard<std::mutex> l(g_prev_mx);
-        g_prev_times.emplace_back(kit, GetTickCount64());
-        if (g_prev_times.size() > 64)
-            g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
-    }
     std::lock_guard<std::mutex> l(g_mx);
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);

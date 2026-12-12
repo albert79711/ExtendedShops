@@ -1547,6 +1547,7 @@ void on_preview_kit(uint32_t kit)
     body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
+    body_fit_note_shop_preview(kit);
     // One line per style looked at: after a crash in a menu the log's last one names the style that was shown.
     // The shop puts the whole look into its preview, the style looked at last: gathered here, written as one line
     // by the tick once the burst is over. After a crash in a menu the last such line names what was shown.
