@@ -174,13 +174,13 @@ uint32_t raw_entry(const char* path)
     using GetIdx = uint32_t (*)(void*, const char*);
     return reinterpret_cast<GetIdx>(fn)(reinterpret_cast<void*>(inst), path) & 0xFFFF;
 }
-uint32_t str_of(uint64_t hash)
+uint32_t str_of(uint64_t hash, uint32_t type = 4)
 {
     using GetModule = void* (*)(uint32_t);
     struct Key { uint32_t kind, pad; uint64_t hash; };
     using Find = void (*)(void*, uint32_t*, const Key*);
     using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
-    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
+    void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(type); // 4 = zdd, 88 = SecMotionStore (hair strands)
     uintptr_t vt = 0, fn = 0;
     uint32_t base = 0;
     if (!module || !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0x10, fn) || !rd(reinterpret_cast<uintptr_t>(module) + 8, base))
@@ -248,6 +248,7 @@ struct Repl {
     uint64_t hash;
     uint8_t rig;
     std::string path;
+    uint32_t type = 4; // streaming module: 4 zdd, 88 hair strands
     uint32_t raw = 0xFFFF, own = 0;
     bool ours = false, failed = false;
 };
@@ -304,7 +305,7 @@ bool repl_tick(int rig)
         const bool want = rig == r.rig && !r.failed;
         if (want == r.ours)
             continue;
-        const uint32_t str = str_of(r.hash);
+        const uint32_t str = str_of(r.hash, r.type);
         uint32_t h = 0;
         if (str == 0xFFFFFFFF || !slot_handle(str, h))
             continue;
@@ -580,7 +581,7 @@ void body_fit_load_converted(const std::wstring& file)
     g_converted.clear();
     for (Repl& r : g_repl) // a reload of the list: slots back first
         if (r.ours) {
-            const uint32_t str = str_of(r.hash);
+            const uint32_t str = str_of(r.hash, r.type);
             if (str != 0xFFFFFFFF && !slot_loaded(str))
                 set_handle(str, r.own);
         }
@@ -600,6 +601,17 @@ void body_fit_load_converted(const std::wstring& file)
         unsigned long long a = 0, b = 0;
         unsigned rig = 0;
         char path[300] = {};
+        unsigned type = 0;
+        if (sscanf(line, "replacet %u %llx %u %299[^\r\n]", &type, &a, &rig, path) == 4 && (rig == 1 || rig == 2) &&
+            (type == 4 || type == 88)) {
+            Repl r;
+            r.hash = a;
+            r.rig = uint8_t(rig);
+            r.path = path;
+            r.type = type;
+            g_repl.push_back(r);
+            continue;
+        }
         if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2)) {
             Repl r;
             r.hash = a;
