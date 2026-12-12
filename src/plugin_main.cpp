@@ -1082,7 +1082,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     fit.rows.push_back(section_row("Convert from your game files"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz", "Make-up, brows, nails & beards"};
-        static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2"};
+        static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2", "conv3"};
         for (int k = 0; k < extshops::kConvKinds; ++k)
             fit.rows.push_back(toggle_row(ids[k], names[k],
                                           std::string("On: \"Start fitting\" converts the ") + names[k] +
