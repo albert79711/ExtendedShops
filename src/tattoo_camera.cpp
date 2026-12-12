@@ -170,6 +170,7 @@ BbRefresh g_bb;
 uint32_t g_bb_written = 0; // the stand-in the mod wrote last (the key holds it until the next tile)
 uint32_t g_bb_for = 0;     // the NPC tattoo it was written for
 uint32_t g_focus_kit = 0;
+uint32_t g_focus_key = 0; // 0.32.177: the raw blackboard key (a zone row while the zone list has the focus)
 // 0.32.120: the NPC tattoo whose tile has the focus now (from the blackboard key), else 0
 bool g_bb_works = true; // off after a refresh the anim script did not answer (then arrow keys)
 
@@ -421,7 +422,24 @@ void panel_tick()
     // tattoo. 0.32.154 (Nico 17:13): the hair part wherever the studio ties the hair back (Head & Neck, Back,
     // Piercings), to switch between the tied-back hair and the own hairstyle.
     const bool pad = last_input_device() == InputDevice::Controller;
-    const bool hair = studio && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
+    // 0.32.177 (Nico 18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
+    // blackboard key names the focused zone row, inside a tab it names the focused tile's item.
+    static const uint32_t kMenuNodes[] = {0x619B75BFu, 0x0A88CBC6u, 0x3F83FAF0u, 0x70A61001u, 0x12D4399Au, 0x0B11EA18u,
+                                          0xD3205979u, 0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu,
+                                          0x04E63643u, 0x9AB9D8BEu, 0x7F75D3F1u, 0x9CA4DAC5u, 0x69913662u, 0x527E858Au,
+                                          0xB647D44Bu, 0x0AC93C74u};
+    const bool on_tile = g_focus_key != 0 && std::find(std::begin(kMenuNodes), std::end(kMenuNodes), g_focus_key) ==
+                                                 std::end(kMenuNodes);
+    {
+        static int logged = -1;
+        if (studio && g_log && logged != (on_tile ? 1 : 0)) {
+            logged = on_tile ? 1 : 0;
+            char line[120];
+            std::snprintf(line, sizeof line, "tattoo studio: focus key %08X = %s", g_focus_key, on_tile ? "a tile" : "a menu row (no panel)");
+            g_log(line);
+        }
+    }
+    const bool hair = studio && on_tile && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
     bool cam = studio && kit && !random_look_on();
     std::string head, body, keys;
     if (cam) {
@@ -496,9 +514,11 @@ void tattoo_camera_tick(const vise::Host& host)
         if (GetTickCount64() - polled >= 100) {
             polled = GetTickCount64();
             uint32_t focus = 0;
+            g_focus_key = 0;
             vise::NativeHandle ped{};
             if (current_studio() && player_ped(host, ped)) {
                 const uint32_t key = get_tile_key(host, ped);
+                g_focus_key = key;
                 focus = is_virtual_tattoo(key) ? key : (key && key == g_bb_written ? g_bb_for : 0);
             }
             if (g_r.stage && g_focus_kit)
