@@ -178,19 +178,10 @@ uint32_t hair_variant_on_insert(uint32_t kit)
 {
     if (!g_on || !kit)
         return kit;
+    // The shop puts the whole look into its preview, the style looked at last; the tick reads the last one once the
+    // burst is over (hair_variants_tick).
     g_last_insert.store(kit, std::memory_order_relaxed);
     g_last_insert_ms.store(GetTickCount64(), std::memory_order_relaxed);
-    Group* g = group_of(kit);
-    StyleGroup kind{};
-    const bool hair = g || (style_group_of(kit, kind) && kind == StyleGroup::Hair);
-    if (hair && g_hop.stage == 0) {
-        // Only the group's tile counts (another variant inserted by the game is a bought / worn look).
-        g_focus.store(g && g->kits[0] == kit ? g : nullptr, std::memory_order_relaxed);
-        g_focus_ms.store(GetTickCount64(), std::memory_order_relaxed);
-        if (g && g->kits[0] == kit)
-            for (uint32_t k : g->kits)
-                npc_outfit_wanted(k); // the variants' kits must be there when stepped to
-    }
     return hair_variant_chosen(kit);
 }
 
@@ -226,6 +217,30 @@ void hair_variants_tick(const vise::Host&)
         return;
     if (!shop_menu_open() && g_focus.load())
         g_focus.store(nullptr);
+    // 0.32.167: the focus = the style the last preview burst ended with (the looked-at one), read 80 ms after it.
+    static uint64_t focus_from = 0;
+    const uint64_t burst_at = g_last_insert_ms.load(std::memory_order_relaxed);
+    if (burst_at != focus_from && GetTickCount64() - burst_at >= 80 && g_hop.stage == 0) {
+        focus_from = burst_at;
+        const uint32_t looked = g_last_insert.load(std::memory_order_relaxed);
+        Group* f = group_of(looked);
+        if (f && f->kits[0] != looked)
+            f = nullptr;
+        if (f != g_focus.load()) {
+            g_focus.store(f);
+            if (f) {
+                for (uint32_t k : f->kits)
+                    npc_outfit_wanted(k); // the variants' kits must be there when stepped to
+                static int lines = 0;
+                if (g_log && lines++ < 30) {
+                    char line[140];
+                    std::snprintf(line, sizeof line, "hair variants: tile %08X looked at (%zu variants, showing %u): "
+                                  "up / down step through them", looked, f->kits.size(), f->index.load() + 1);
+                    g_log(line);
+                }
+            }
+        }
+    }
     const int steps = g_pad_steps.exchange(0);
     Group* g = g_focus.load(std::memory_order_relaxed);
     if (steps && g && g_hop.stage == 0) {
@@ -250,6 +265,8 @@ void hair_variants_tick(const vise::Host&)
         return;
     const uint64_t at = g_last_insert_ms.load(std::memory_order_relaxed);
     const uint32_t kit = g_last_insert.load(std::memory_order_relaxed);
+    if (at >= g_hop.sent_at && GetTickCount64() - at < 80)
+        return; // the preview burst is still going on
     const bool moved = at >= g_hop.sent_at && kit != g_hop.tile && hair_variant_tile(kit) != g_hop.tile;
     const bool back = at >= g_hop.sent_at && hair_variant_tile(kit) == g_hop.tile;
     const uint64_t waited = GetTickCount64() - g_hop.sent_at;
