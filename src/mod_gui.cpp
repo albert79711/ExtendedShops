@@ -597,6 +597,14 @@ void render(const State& s)
                                 RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
                                 ty += p.wrapped(pf, on ? kText : kDim, br, wide(b)) + u / 2;
                             }
+                            if (!card.warning.empty()) {
+                                // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
+                                constexpr COLORREF kAmber = RGB(255, 184, 77);
+                                ty += u / 2;
+                                HFONT wf = p.font(13, FW_SEMIBOLD);
+                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u};
+                                p.wrapped(wf, on ? kAmber : RGB(170, 130, 70), wr, L"\x26A0 " + wide(card.warning));
+                            }
                         }
                     }
                     y += list_h;
@@ -684,7 +692,11 @@ void render(const State& s)
                 p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
                 const int head_h2 = p.measure(hf, head).cy;
                 RECT tr{bx + u * 2, y + u * 3 / 2 + head_h2 + u / 2, bx + bw - u * 2, y + help_h - u * 4};
-                p.wrapped(tf, kText, tr, wide(card.help));
+                const int used = p.wrapped(tf, kText, tr, wide(card.help));
+                if (!card.warning.empty()) {
+                    RECT wr{tr.left, tr.top + used + u / 2, tr.right, y + help_h - u * 3};
+                    p.wrapped(p.font(14, FW_SEMIBOLD), RGB(255, 184, 77), wr, L"\x26A0 " + wide(card.warning));
+                }
                 const Keys k = keys_for(s.device, s.pad, s.setup);
                 p.text(rf, kAccent, bx + u * 2, y + help_h - u * 3,
                        L"\x2190 \x2192 PICK    " + k.select + L" USE THIS PRESET");

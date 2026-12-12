@@ -1022,7 +1022,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
              "Each shop sells its own part", "Only your character's styles"},
             {"All NPC styles in the shops", "Fitted to your body (converted once)", "Everything is free",
              "Every shop sells everything", "Jason's and Lucia's styles"},
-            {"All NPC styles in the shops", "No conversion, no extra disk space", "Everything is free",
+            {"No conversion, no extra disk space", "Everything is free",
              "Every shop sells everything", "Jason's and Lucia's styles"},
             {"Every setting your way", "The next pages explain each one", "Change it any time later"},
         };
@@ -1035,6 +1035,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
             c.badge = i == 0 ? "Recommended" : "";
             c.bullets = bullets[i];
             c.picture = i;
+            if (i == 2)
+                c.warning = "Many more hairstyles, piercings and grillz look broken (floating or in the wrong place)";
             c.active = i < kPresetCount ? i == active : active < 0;
             c.help = i < kPresetCount ? kPresets[i].help : "Set every option yourself: the next pages show each setting with an explanation.";
             if (i < kPresetCount && kPresets[i].convert)
