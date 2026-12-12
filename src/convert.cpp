@@ -332,12 +332,14 @@ void convert_tick(double dt)
     const bool have = read_progress(done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     static double shown = 0.0;
-    if (have && !ended && (shown += 1.0) >= 2.0) {
+    // 0.32.160 (Nico): the progress stays up the whole time, with the warning to stay out of shops
+    if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
-        const std::string line = state == "converting"
-                                     ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
-                                     : std::string("reading the game files");
-        overlay_show("Fitting styles to the body", line, 2.6f, "convert_progress");
+        const std::string line = (have && state == "converting"
+                                      ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
+                                      : std::string("reading the game files")) +
+                                 ". Please don't enter a shop until it is done";
+        overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
         return;
@@ -349,9 +351,12 @@ void convert_tick(double dt)
         " models, " + mb(bytes) + ", " + state);
     if (code == 0) {
         body_fit_reload_converted_later(g_dir + L"converted.txt");
-        notify(Notice::Action, "convert",
-               "Styles fitted to the body: " + std::to_string(total) + " models (" + mb(bytes) + ")" +
-                   (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"));
+        // the progress line goes, the result stays a while; parts the game holds right now keep their old shape
+        overlay_show("Styles fitted to the body",
+                     std::to_string(total) + " models (" + mb(bytes) + ")" +
+                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
+                         ". Restart the game so that every style uses the fitted shape",
+                     15.0f, "convert_progress");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }
