@@ -233,8 +233,11 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
             for mi in 0..r.u16(ml, 8)? as usize {
                 let m = r.q(mp, 8 * mi)?;
                 let gp = r.q(m, 8)?;
-                let nb = r.u16(m, 0x14)? as usize;
-                let bl = r.q(m, 0x28)?;
+                let mut nb = r.u16(m, 0x14)? as usize;
+                let mut bl = r.q(m, 0x28)?;
+                // 0.32.212: models without a bone list hold other data there (5 lashes / pixie parts failed with
+                // "bad pointer" = two floats): no list, the vertices follow the head / surface fit
+                if bl != 0 && !matches!(bl >> 28, 5 | 6) { bl = 0; nb = 0; }
                 let mut xs = Vec::with_capacity(nb);
                 let mut on_face = Vec::with_capacity(nb);
                 for k in 0..nb {
