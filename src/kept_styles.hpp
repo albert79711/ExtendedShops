@@ -40,8 +40,91 @@ struct KeptStylesOptions {
     bool makeup_replace = true;
     bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
     bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
-    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill the inventory holds but does not wear leaves the list
+    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill not worn right after the studio leaves the list
+    // ini tattoo_hair: in a tattoo studio's Head & Neck the previews show a short hairstyle (tattoo_hair_lucia,
+    // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
+    bool tattoo_hair = true;
+    uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
+    uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
 };
+
+// The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
+// piercings, optionally a beard with a random colour. Picks from every NPC style the game has loaded and from the
+// game's own styles the character owns (those are put on through the inventory, so the game keeps them); each NPC style
+// weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
+// What a roll changes (0.32.45): everything, or one kind only.
+// 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Count };
+enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
+const char* random_what_name(RandomWhat w);
+
+struct RandomLookOptions {
+    bool beard = false;         // also a beard and a beard colour (Jason only)
+    int tattoos_max = 8;        // 0..tattoos_max tattoos
+    int piercings_max = 4;      // 0..piercings_max piercings
+    int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
+    int makeup_chance = 80;     // percent: one make-up
+    int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
+    // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
+    // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
+    uint16_t pad_hold = 0x0080;   // R3 (right stick click)
+    uint16_t pad_toggle = 0x0001; // D-pad up
+    uint16_t pad_new = 0x0008;    // D-pad right
+    uint16_t pad_loop = 0x0004;   // D-pad left
+    uint16_t pad_next = 0x0001;   // D-pad up: next kind to randomize (while on)
+    uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
+    uint16_t pad_back = 0x0004;   // with pad_hold (R3 + left): the look before (0.32.63)
+    uint16_t pad_keep = 0x0008;   // with pad_hold (R3 + right): keep this look, random mode off without restoring
+    int style = 2;                // RandomStyle at start (Balanced)
+    uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
+    uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
+    uint16_t pad_include = 0x1000;   // 0.32.110: A (PS5 cross) switches the panel menu's row (while the panel is shown)
+    uint32_t tags = 0x3FFFF;         // 0.32.102: the tags of "Everything" (kRandomTags order)
+    uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
+    bool pad_messages = true;
+    bool panel = true;          // a panel with the settings and buttons while random mode is on
+    int sound = 50;             // 0.32.58: volume (percent) of the mod's sound on each change; 0 = none
+    bool face_camera = true;    // 0.32.58: a camera on the face while only make-up or piercings are randomized
+    float face_distance = 0.75f; // metres in front of the face
+    float face_height = 0.62f;   // head height above the ped's origin
+    int face_fov = 40;
+    // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
+    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true, inc_grillz = true;
+    bool grill_mouth = true; // 0.32.90: mouth open while grillz are rolled (ini [Random] grill_mouth)
+    uint32_t underwear_types = 0; // 0.32.75: off until the studio's underwear is known
+    bool underwear_auto = false; // 0.32.65: underwear only while random mode is on
+};
+void kept_styles_set_random(const RandomLookOptions& o);
+void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
+void kept_styles_random_loop(bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
+// Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
+// put on; off = the backed-up look again. A backup left from an earlier session is put back once in game.
+void kept_styles_random_mode(bool on);
+// 0.32.144: the menu window's "Open the random look panel": random mode on (if off) and its panel shown.
+void kept_styles_open_panel();
+void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
+bool kept_styles_underwear_on();
+void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
+int kept_styles_loop_seconds();
+void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
+void kept_styles_set_random_include(int kind, bool on);
+// 0.32.98: a kind switched in or out of "Everything" on the controller: kind | on << 8, -1 when none (for the menu/ini)
+int kept_styles_take_include_change();
+// 0.32.102: the tags of "Everything" (the shops' categories, tattoos by studio zone)
+constexpr int kRandomTagCount = 18;
+const char* random_tag_title(int i);
+const char* random_tag_key(int i);
+bool kept_styles_random_tag(int i);
+void kept_styles_set_random_tag(int i, bool on);
+int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
+void kept_styles_tags_loaded();
+int kept_styles_take_loop_change(); // 0.32.110: loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
+void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
+const char* kept_styles_random_style_name();
+// Called when the controller changes the mode or the loop (the menu's toggles follow).
+void kept_styles_on_random_state(void (*fn)(bool on, bool loop));
+void kept_styles_shutdown(); // stops the controller thread
 
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
@@ -61,6 +144,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
+bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();
@@ -90,5 +174,17 @@ uint32_t unworn_game_beard_colour();  // a game beard colour the shop's look doe
 // Group and page of a style (the game's own and the mod's), false when unknown.
 struct AppearanceItem;
 bool describe_style(uint32_t key, AppearanceItem& out);
+
+// 0.32.120: D-pad up (1) / down (2) pressed since the last call while set_tattoo_camera_keys(true), random mode off.
+void set_tattoo_camera_keys(bool on);
+uint32_t take_tattoo_camera_pad();
+// 0.32.154: the studio's tied-back hair, switched from the studio panel (T / L3).
+bool tie_hair_on();
+void set_tie_hair(bool on);
+bool tie_hair_possible(); // the player's model has a tied hairstyle set
+void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
+
+// Whether random mode is on (any thread).
+bool random_look_on();
 
 } // namespace extshops

@@ -279,9 +279,13 @@ zweite Kachel im Tattoostudio ab (**Remove All Tattoos**, **Remove All Piercings
 
 ## Einstellungen
 
-Im Spiel: <kbd>F4</kbd> → *Extensions & Custom Menus* → *ExtendedShops*. Dort sind die wichtigsten Schalter (darunter
-**NPC styles cost money**, **Varied NPC prices** und **Every shop sells everything**) und zwei Aktionen: **Load the player's look again** (behaltene NPC-Styles sofort wieder anziehen) und
-**Forget kept NPC styles** (Liste leeren).
+Im Spiel: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops hat dort zwei Seiten:
+
+- **ExtendedShops**: die Shop-Schalter (**ExtendedShops is on**, **Shops sell locked styles**, **Shops sell NPC styles**,
+  **Shops sell the other character's styles**, **NPC styles have prices**, **Every shop has every style**) und der Zufallslook
+  (**Random look**, **Random look: new look now**, **Random look changes on its own**, **Random look includes a beard**).
+- **ExtendedShops - Debug & Developer**: **Worn styles panel is shown** (zeigt alles, was du trägst, für Fehlerberichte). Mit
+  `developer=1` in der ini kommen dort die Entwickler-Werkzeuge (**Dev: ...**) dazu.
 
 Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Änderungen in der ini gelten ab dem nächsten
 Spielstart.

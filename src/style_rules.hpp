@@ -39,6 +39,7 @@ struct RuleSettings {
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool hair_variants_tab = true;     // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
+    bool hair_variant_tiles = true;    // 0.32.149: NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
     bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
     bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
@@ -53,6 +54,7 @@ struct RuleSettings {
     bool npc_brows = false;            // NPC brows in the barbers' lists (the game lets no one choose brows)
     bool other_studio_zones = true;    // zone tabs also take the kinds of the other studio's tattoos of that zone
     bool preload_npc_outfits = false;  // load every NPC outfit ahead (about 500) instead of when a style is needed
+    bool npc_tiles_always = true;      // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
     bool start_message = true;         // hint box after the game has loaded: the mod is loaded
     bool ready_message = true;         // a second message once every NPC style is loaded
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
@@ -61,6 +63,7 @@ struct RuleSettings {
     bool remove_nails_entry = false;   // the same in the nail salon (its tile crashed the game once, 0.26.2)
     bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
     bool other_look_mods = true;       // yield to another mod that dresses the player (kept_styles.cpp)
+    bool random_beard = false;         // the menu's random look also gives a beard with a random colour
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup
 };

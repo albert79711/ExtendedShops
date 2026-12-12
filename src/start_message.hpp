@@ -27,6 +27,11 @@ bool shop_hint_takes_accept();
 bool show_message(const vise::Host& host, const std::string& title, const std::string& body, float seconds,
                   void (*log)(const std::string&) = nullptr);
 
+// 0.32.28: only small messages: the logo card (not in a shop), the mod's own window, the objective line (not in a
+// shop); never the hint box or an alert. `how` names the way it was shown.
+bool show_small(const vise::Host& host, const std::string& title, const std::string& body, float seconds, bool in_shop,
+                const char** how);
+
 // Call every tick. `log` gets one line when the message was shown or could not be.
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
                         void (*log)(const std::string&));

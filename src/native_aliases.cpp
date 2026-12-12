@@ -1,6 +1,9 @@
 #include "safe_lock.hpp"
 #include <unordered_set>
 #include "native_aliases.hpp"
+#include "hair_variants.hpp"
+#include "wide_trace.hpp"
+#include "npc_outfits.hpp"
 #include "mod_actions.hpp"
 
 #include "hook_times.hpp"
@@ -242,6 +245,29 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
         g_dev_log(line);
 }
 
+std::atomic<uint32_t> g_camera_kit{0};
+std::atomic<uint64_t> g_camera_kit_ms{0};
+std::atomic<uint32_t> g_any_props_kit{0}; // 0.32.76: any kit whose properties were read last (tile focus check)
+std::atomic<uint64_t> g_any_props_ms{0};
+
+} // namespace
+
+uint32_t last_kit_property_read(uint64_t* at_ms)
+{
+    if (at_ms)
+        *at_ms = g_any_props_ms.load(std::memory_order_relaxed);
+    return g_any_props_kit.load(std::memory_order_relaxed);
+}
+
+uint32_t last_camera_tattoo(uint64_t* at_ms)
+{
+    if (at_ms)
+        *at_ms = g_camera_kit_ms.load(std::memory_order_relaxed);
+    return g_camera_kit.load(std::memory_order_relaxed);
+}
+
+namespace {
+
 void call_with_alias(size_t site, NativeCallContext* c)
 {
     if (c->arg_count < 1 || !c->args) {
@@ -258,6 +284,17 @@ void call_with_alias(size_t site, NativeCallContext* c)
                       std::to_string(c->arg_count) + " arguments");
     }
     if (site == g_kit_props) {
+        // The studio reads the kit properties of the tile the player is on (its camera and pose): the NPC tattoo
+        // a camera pick is for (tattoo_camera.cpp). The preview's last kit is no good for that, the shop puts the
+        // worn look in after it.
+        g_any_props_kit.store(key, std::memory_order_relaxed);
+        g_any_props_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        if (wide_trace_focus_armed() && current_studio() && low(c->args[1]) == 0x002F77D9u)
+            wide_trace_focus(key, is_virtual_tattoo(key));
+        if (is_virtual_tattoo(key)) {
+            g_camera_kit.store(key, std::memory_order_relaxed);
+            g_camera_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        }
         // The studio reads a tattoo's pose (lying on the belly for the back ...) from its kit properties. The other
         // character's tattoos and NPC styles borrow them from an own item of the same list, NPC tattoos without
         // one from their template.
@@ -583,6 +620,8 @@ template <size_t I>
 void detour(NativeCallContext* c)
 {
     void* const caller = __builtin_return_address(0);
+    if (wide_trace_running())
+        wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     const HookTimer timer(Timed::ItemNatives);
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
@@ -590,8 +629,18 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
+        // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
+        // game's own calls only; the mod's own dressing puts in exactly what it names).
+        const auto at = reinterpret_cast<uintptr_t>(caller);
+        if (at >= g_game_from && at < g_game_to) {
+            const uint32_t asked = low(c->args[1]);
+            const uint32_t put = hair_variant_on_insert(asked);
+            if (put != asked)
+                c->args[1] = (c->args[1] & 0xFFFFFFFF00000000ull) | put;
+        }
+    }
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {
@@ -613,6 +662,23 @@ void detour(NativeCallContext* c)
         if (c->arg_count >= 2 && c->args)
             t_kit_asked = low(c->args[1]); // see _GET_INCLUDED_KITS_FOR_MODEL below
         g_orig[I](c);
+        // 0.32.15 (ini npc_tiles_always): an NPC style that a model the mod can load brings is "there" even while
+        // its outfit is not loaded. The menu makes a tab's list once per session and leaves out every item whose
+        // kit does not exist then; loading all ~500 outfits ahead for that cost ~3.4 GB and ended in a failed
+        // allocation of the game. The tile's outfit is asked for when the menu binds the tile (item_marks.cpp).
+        if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF) && npc_tiles_always()) {
+            const uint32_t kit = low(c->args[1]);
+            if (is_virtual_item(kit) && !is_reset_item(kit) && npc_kit_has_model(kit)) {
+                c->result[0] = 1;
+                static std::atomic<int> answered{0};
+                const int n = answered.fetch_add(1);
+                if (g_dev_log && (n < 5 || n == 100 || n == 1000 || n == 3000)) {
+                    char line[160];
+                    std::snprintf(line, sizeof line, "dev: NPC style %08X is not loaded, answered as there for the shop lists (%d so far)", kit, n + 1);
+                    g_dev_log(line);
+                }
+            }
+        }
         return;
     }
     // MISC::_GET_INCLUDED_KITS_FOR_MODEL(outfit, model, out) -> bool: the kits an item's outfit puts on a model.

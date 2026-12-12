@@ -10,8 +10,12 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
+
+// A PNG as rows of red, green, blue, alpha (own size when width/height are 0, else scaled). Any thread.
+bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
 
 // The key the logo is known by (a constant of the mod's own, no title picture uses it).
 constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A02ull; // 0.29.2: new key, so no copy kept under the old one is used
@@ -44,6 +48,8 @@ void mod_picture_size(uint32_t& width, uint32_t& height);
 
 // Whether red and blue are swapped before the pixels go to the game (default yes, see mod_picture.cpp).
 void mod_picture_swap_red_blue(bool on);
+// Whether logo pixels get red and blue swapped (same switch for the tiles and the mod's own windows).
+bool mod_picture_swaps_red_blue();
 
 // How much of a tile the logo fills, in percent (20 to 100); the rest is a clear margin. Set before the load.
 void mod_picture_fill(int percent);

@@ -29,7 +29,7 @@ done
     -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
     -shared -static -static-libgcc -static-libstdc++ \
     src/*.cpp "${MH_OBJ[@]}" \
-    -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid \
+    -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid -lgdi32 -lwinhttp -lwinmm \
     -Wl,--kill-at
 "$STRIP" build/ExtendedShops.asi
 echo "built build/ExtendedShops.asi"

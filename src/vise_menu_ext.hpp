@@ -29,6 +29,8 @@ typedef struct vise_menu_ext_v1 {
                                               vise_menu_ext_handle_t* out);
     vise_status_t(VISE_CALL* unregister_item)(vise_menu_ext_handle_t handle);
     vise_status_t(VISE_CALL* set_toggle_state)(vise_menu_ext_handle_t handle, int32_t enabled);
+    // ABI 1.1 (VISE 0.4.0): 1 while the vise-menu overlay is open. Check `size` covers it before calling.
+    int32_t(VISE_CALL* is_menu_open)(void);
 } vise_menu_ext_v1;
 
 typedef const vise_menu_ext_v1*(VISE_CALL* vise_menu_get_ext_v1_fn)(void);

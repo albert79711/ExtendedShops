@@ -1,0 +1,223 @@
+// ExtendedShops - keeps the switch wheel's portraits current (see portrait_refresh.hpp).
+#include "portrait_refresh.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <initializer_list>
+#include <vector>
+
+#include "game_calls.hpp"
+#include "kept_styles.hpp"
+
+namespace extshops {
+namespace {
+
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;      // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kPlayerIndex = 0x26A8372BB81C7A4Full;      // PLAYER::GET_PLAYER_INDEX()
+constexpr uint64_t kPlayerCharacter = 0x6BB683FC651CCE47ull;  // PLAYER::_GET_PLAYER_CHARACTER_HASH(player)
+constexpr uint64_t kPartnerActive = 0x11826210DD9800F0ull;    // PLAYER::_IS_SWITCH_PARTNER_ACTIVE()
+constexpr uint64_t kPartnerPed = 0xDA47D31E9BE29968ull;       // PLAYER::_GET_PARTNER_PED() -> Ped
+constexpr uint64_t kPartnerCharacter = 0xD619914E19AA62DDull; // PLAYER::_GET_PARTNER_PLAYER_CHARACTER_HASH()
+constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull;    // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
+constexpr uint64_t kPerscharName = 0x45651669594B90BAull;     // PERSCHAR::_GET_PERSCHAR_NAME(char) -> name hash
+constexpr uint64_t kPresetRequest = 0x50A8836310CB8585ull;    // STREAMING::_STREAMING_PRESET_REQUEST(preset)
+constexpr uint64_t kPresetReady = 0xD63B41849A1396D8ull;      // STREAMING::_STREAMING_PRESET_ARE_ASSETS_READY()
+constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;     // STREAMING::_STREAMING_PRESET_RENDER_CHARACTER
+constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;              // the preset the tattoo chair's script asks for
+
+constexpr double kCheckEvery = 0.5;    // how often the worn kits are read
+bool g_was_in_shop = false; // a shop menu was open at the last check
+constexpr double kStableFor = 2.0;     // a changed look must stay this long before it is drawn
+constexpr double kReadyWait = 8.0;     // longest wait for the preset's assets
+
+bool g_on = true;
+void (*g_log)(const std::string&) = nullptr;
+double g_since_check = 0.0;
+
+struct Watched {
+    uint32_t character = 0;
+    uint64_t drawn = 0;      // look hash last drawn (0: not drawn yet)
+    uint64_t seen = 0;       // look hash last read
+    double stable = 0.0;     // seconds `seen` has not changed
+};
+Watched g_watch[2]; // 0 = player, 1 = switch partner
+
+struct Pending {
+    bool active = false;
+    double waited = 0.0;
+    uint32_t character[2] = {};
+    uint64_t look[2] = {};
+    int count = 0;
+};
+Pending g_pending;
+
+struct Ret {
+    bool ok = false;
+    uint64_t r0 = 0, r1 = 0;
+};
+
+Ret call(const vise::Host& host, uint64_t native, std::initializer_list<uint64_t> args)
+{
+    vise::NativeCall c;
+    for (uint64_t a : args)
+        c.push_u64(a);
+    Ret r;
+    r.ok = host.invoke_native(native, c) == VISE_OK;
+    r.r0 = c.ctx.returns[0];
+    r.r1 = c.ctx.returns[1];
+    return r;
+}
+
+uint64_t look_hash(EntityHandle ped)
+{
+    std::vector<uint32_t> kits, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, kits, parts) || kits.empty())
+        return 0;
+    std::sort(kits.begin(), kits.end());
+    uint64_t h = 0xCBF29CE484222325ull;
+    for (uint32_t k : kits)
+        h = (h ^ k) * 0x100000001B3ull;
+    return h | 1; // never 0
+}
+
+void log_line(const char* fmt, uint32_t a, uint32_t b, uint64_t c)
+{
+    if (!g_log)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line, fmt, a, b, static_cast<unsigned long long>(c));
+    g_log(line);
+}
+
+EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
+{
+    character = 0;
+    if (who == 0) {
+        const Ret ped = call(host, kPlayerPedId, {});
+        const Ret idx = call(host, kPlayerIndex, {});
+        if (!ped.ok || !idx.ok)
+            return {};
+        character = static_cast<uint32_t>(call(host, kPlayerCharacter, {idx.r0}).r0);
+        return {ped.r0, ped.r1};
+    }
+    if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0)
+        return {};
+    const Ret ped = call(host, kPartnerPed, {});
+    character = static_cast<uint32_t>(call(host, kPartnerCharacter, {}).r0);
+    return ped.ok ? EntityHandle{ped.r0, ped.r1} : EntityHandle{};
+}
+
+void render(const vise::Host& host)
+{
+    const bool ready = (call(host, kPresetReady, {}).r0 & 0xFF) != 0;
+    if (!ready && g_pending.waited < kReadyWait)
+        return;
+    for (int i = 0; i < g_pending.count; ++i) {
+        uint32_t character = 0;
+        const EntityHandle ped = ped_of(host, i, character);
+        if (!ped.valid() || character != g_pending.character[i])
+            continue; // switched or despawned meanwhile: the next look check starts again
+        const uint32_t name = static_cast<uint32_t>(call(host, kPerscharName, {character}).r0);
+        if (!name)
+            continue;
+        const Ret r = call(host, kPresetRender, {name, ped.lo, ped.hi, 0});
+        if ((r.r0 & 0xFF) != 0)
+            g_watch[i].drawn = g_pending.look[i];
+        log_line("wheel portrait of character %08X (name %08X) drawn again after a look change -> %llX", character,
+                 name, r.r0);
+    }
+    g_pending = {};
+}
+
+} // namespace
+
+void portrait_refresh_configure(bool on, void (*log)(const std::string&))
+{
+    g_on = on;
+    g_log = log;
+}
+
+void portrait_refresh_tick(const vise::Host& host, double dt)
+{
+    if (!g_on)
+        return;
+    if (g_pending.active) {
+        g_pending.waited += dt;
+        render(host);
+        return;
+    }
+    g_since_check += dt;
+    if (g_since_check < kCheckEvery)
+        return;
+    const double step = g_since_check;
+    g_since_check = 0.0;
+    vise::NativeCall loading;
+    if (host.invoke_native(kLoadingScreen, loading) != VISE_OK || loading.return_bool()) {
+        for (Watched& w : g_watch)
+            w = {}; // after a load everything is drawn once more
+        return;
+    }
+    // In a style shop's menu the game draws the portraits itself (menu and chair exit), so a look changed there
+    // needs no redraw from us: once the menu is closed, the look worn then counts as drawn.
+    if (shop_menu_open() || ms_since_last_preview() < 3000) {
+        g_was_in_shop = true;
+        for (Watched& w : g_watch)
+            w.stable = 0.0;
+        return;
+    }
+    if (g_was_in_shop) {
+        g_was_in_shop = false;
+        for (int i = 0; i < 2; ++i) {
+            uint32_t character = 0;
+            const EntityHandle ped = ped_of(host, i, character);
+            const uint64_t look = character ? look_hash(ped) : 0;
+            if (!look)
+                continue;
+            if (character != g_watch[i].character) {
+                g_watch[i] = {};
+                g_watch[i].character = character;
+            }
+            g_watch[i].seen = look;
+            if (g_watch[i].drawn != look) {
+                g_watch[i].drawn = look;
+                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character, 0, 0);
+            }
+        }
+        return;
+    }
+    Pending next;
+    for (int i = 0; i < 2; ++i) {
+        Watched& w = g_watch[i];
+        uint32_t character = 0;
+        const EntityHandle ped = ped_of(host, i, character);
+        const uint64_t look = character ? look_hash(ped) : 0;
+        if (!look) {
+            w.seen = 0;
+            w.stable = 0.0;
+            continue;
+        }
+        if (character != w.character) { // the player switched: the other portrait is a new watch
+            w = {};
+            w.character = character;
+        }
+        if (look != w.seen) {
+            w.seen = look;
+            w.stable = 0.0;
+            continue;
+        }
+        w.stable += step;
+        if (look != w.drawn && w.stable >= kStableFor) {
+            next.character[i] = character; // index i lines up with ped_of(i) in render()
+            next.look[i] = look;
+            next.count = i + 1;
+        }
+    }
+    if (next.count == 0)
+        return;
+    // A partner that needs no redraw stays in the list with character 0 and is skipped.
+    next.active = true;
+    g_pending = next;
+    call(host, kPresetRequest, {kPortraitPreset});
+}
+
+} // namespace extshops

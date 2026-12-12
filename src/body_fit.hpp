@@ -1,0 +1,38 @@
+#pragma once
+// Body fit (0.32.62): NPC styles made for the other body (a male grill on Lucia, a female piercing on Jason) sit at
+// the height of that body. The game names every 3D model with its body (fr1 female, mr1 male); where the same model
+// exists for the played body (tools/gen_style_rigs.py -> rig_pairs.hpp), the kit's part in the game's kit store is
+// pointed at that model while the character wears or previews the style, and the ped is dressed again.
+#include "game_calls.hpp"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace extshops {
+
+void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&));
+void body_fit_set(bool on);
+// Reads "<original> <converted> <rig>" lines (hex hashes) of models converted for the other body.
+void body_fit_load_converted(const std::wstring& file);
+// Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
+void body_fit_reload_converted_later(const std::wstring& file);
+// A kept kit reads as missing from the player: when its parts point at a converted model, that model is dropped for
+// this session (it did not load) and the kit is fitted the normal way again. True when that happened.
+bool body_fit_style_missing(uint32_t kit);
+// Converted model probe: reads plugins\\ExtendedShops\\convert_probe.request, points the kit at the converted
+// model and returns the kit to put on (0 = no request); _log logs the streaming state; _end puts everything back.
+uint32_t body_fit_probe_begin(const std::wstring& dir);
+void body_fit_probe_log(const char* when);
+void body_fit_probe_end(uint32_t kit);
+// Developer: plugins\\ExtendedShops\\stream_test.request (register / replace / restore / state lines), game thread.
+void body_fit_stream_test(const std::wstring& dir);
+// Developer test: also give swapped grills a material set that is known to work on the other body's grill.
+void body_fit_material_test(bool on);
+// Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was
+// changed just now (they must be taken off and put on again to show it).
+std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
+void body_fit_on_preview(uint32_t kit);
+void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
+
+} // namespace extshops

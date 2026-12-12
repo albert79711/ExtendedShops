@@ -1,0 +1,15 @@
+[package]
+name = "esconvert"
+version = "0.1.0"
+edition = "2021"
+description = "ExtendedShops style converter: fits NPC head pieces made for the other body (fr1/mr1) to Jason or Lucia, from the user's own game files"
+license = "MIT"
+
+[dependencies]
+vicerpf-core = { git = "https://github.com/0x000NULL/vicerpf", rev = "3a2f2c462729d9b269bd7abbdb9e3b3419a382ea" }
+anyhow = "1"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

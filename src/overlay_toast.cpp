@@ -1,0 +1,1113 @@
+#include "overlay_toast.hpp"
+
+#include "mod_picture.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <deque>
+#include <map>
+#include <utility>
+#include <vector>
+
+namespace extshops {
+
+namespace {
+
+constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
+constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
+constexpr BYTE kPanelAlpha = 228;
+constexpr COLORREF kPanel = RGB(18, 18, 22);
+constexpr COLORREF kTitle = RGB(255, 255, 255);
+constexpr COLORREF kLine = RGB(205, 205, 210);
+constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
+
+struct Text {
+    std::wstring title, line, key;
+    UINT ms;
+    ULONGLONG at = 0; // when it was asked for
+    bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+};
+constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
+constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
+std::deque<Text*> g_waiting;            // UI thread only
+constexpr ULONGLONG kCooldownMs = 10000;   // 0.32.43: the same message at most every 10 s (Nico: a small cooldown)
+std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
+
+bool game_in_front()
+{
+    DWORD front = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &front);
+    return front == GetCurrentProcessId();
+}
+
+HANDLE g_thread = nullptr;
+std::atomic<DWORD> g_thread_id{0};
+HWND g_window = nullptr; // the first slot's window (ready test)
+RECT g_area{};
+std::wstring g_logo_file;
+int g_corner = 0;
+std::vector<uint8_t> g_logo; // RGBA, g_logo_size square
+uint32_t g_logo_size = 0;
+HBITMAP g_bitmap = nullptr; // build()'s result
+SIZE g_size{};
+
+// 0.32.43: up to four messages at once, stacked from the corner (Nico); one window each.
+struct Slot {
+    HWND window = nullptr;
+    HBITMAP bitmap = nullptr;
+    SIZE size{};
+    POINT place{};
+    int fade = 0, step = 0; // constant alpha 0..255; + fading in, - fading out
+    bool visible = false;
+    ULONGLONG since = 0;    // when it went up (stack order)
+    std::wstring title, line, key;
+};
+constexpr int kSlots = 4;
+Slot g_slots[kSlots];
+
+std::wstring wide(const std::string& s)
+{
+    if (s.empty())
+        return {};
+    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
+    std::wstring w(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
+    return w;
+}
+
+// The largest visible window of this process is the game's.
+BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(h, &pid);
+    if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_LAYERED)
+        return TRUE;
+    RECT r;
+    GetWindowRect(h, &r);
+    auto* best = reinterpret_cast<std::pair<HWND, long>*>(lp);
+    const long area = (r.right - r.left) * (r.bottom - r.top);
+    if (area > best->second)
+        *best = {h, area};
+    return TRUE;
+}
+
+
+// Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
+// mod's name and the line.
+void build(const Text& t)
+{
+    std::pair<HWND, long> game{nullptr, 0};
+    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (game.first) {
+        GetClientRect(game.first, &area);
+        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
+    }
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int screen_w = std::max(640L, area.right - area.left);
+    const int unit = screen_h / 108; // 10 at 1080p
+    const int pad = unit + unit / 2;
+    const int logo = unit * 6;
+    HFONT title_font = CreateFontW(-(unit * 21 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                                   ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 / 10), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                                  ANTIALIASED_QUALITY, 0, L"Segoe UI");
+
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    // Measure: the line wraps at about a quarter of the screen's width.
+    const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20) : std::max(unit * 26, screen_w / 4);
+    const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
+    HGDIOBJ old_font = SelectObject(mem, title_font);
+    RECT title_r{0, 0, max_text, 0};
+    DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(mem, line_font);
+    RECT line_r{0, 0, max_text, 0};
+    DrawTextW(mem, t.line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
+    line_r.right = std::min<LONG>(line_r.right, max_text);
+    line_r.bottom = std::min<LONG>(line_r.bottom, screen_h * 3 / 4);
+    const int text_w = std::max(title_r.right, line_r.right);
+    const int text_h = title_r.bottom + unit / 3 + line_r.bottom;
+    const int has_logo = g_logo_size ? 1 : 0;
+    const int w = unit / 2 + pad + (has_logo ? logo + pad : 0) + text_w + pad + unit;
+    const int h = std::max(logo, text_h) + 2 * pad;
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp) {
+        SelectObject(mem, old_font);
+        DeleteDC(mem);
+        ReleaseDC(nullptr, screen);
+        DeleteObject(title_font);
+        DeleteObject(line_font);
+        return;
+    }
+    HGDIOBJ old_bmp = SelectObject(mem, bmp);
+    RECT all{0, 0, w, h};
+    HBRUSH panel = CreateSolidBrush(kPanel);
+    FillRect(mem, &all, panel);
+    DeleteObject(panel);
+    RECT bar{0, 0, unit / 2, h};
+    HBRUSH accent = CreateSolidBrush(kAccent);
+    FillRect(mem, &bar, accent);
+    DeleteObject(accent);
+    SetBkMode(mem, TRANSPARENT);
+    const int text_x = unit / 2 + pad + (has_logo ? logo + pad : 0);
+    const int text_y = t.list ? pad : (h - text_h) / 2;
+    SelectObject(mem, title_font);
+    SetTextColor(mem, kTitle);
+    RECT tr{text_x, text_y, text_x + text_w, text_y + title_r.bottom};
+    DrawTextW(mem, t.title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
+    SelectObject(mem, line_font);
+    SetTextColor(mem, kLine);
+    RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, h};
+    DrawTextW(mem, t.line.c_str(), -1, &lr, line_flags);
+    GdiFlush();
+
+    // The logo, scaled to its square by nearest pixel, laid over the panel.
+    auto* px = static_cast<uint8_t*>(bits); // BGRA
+    if (has_logo) {
+        const int lx = unit / 2 + pad, ly = t.list ? pad : (h - logo) / 2;
+        for (int y = 0; y < logo; ++y)
+            for (int x = 0; x < logo; ++x) {
+                const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
+                                            static_cast<size_t>(x * g_logo_size / logo)) * 4];
+                uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
+                const int a = s[3];
+                d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
+                d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
+                d[2] = static_cast<uint8_t>((s[0] * a + d[2] * (255 - a)) / 255);
+            }
+    }
+    // Alpha: the panel see-through a little, round corners cut out; colours premultiplied.
+    const int r = unit;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            int a = kPanelAlpha;
+            const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
+            const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
+            if (cx && cy && cx * cx + cy * cy > r * r)
+                a = 0;
+            uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
+            d[0] = static_cast<uint8_t>(d[0] * a / 255);
+            d[1] = static_cast<uint8_t>(d[1] * a / 255);
+            d[2] = static_cast<uint8_t>(d[2] * a / 255);
+            d[3] = static_cast<uint8_t>(a);
+        }
+    SelectObject(mem, old_bmp);
+    SelectObject(mem, old_font);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    DeleteObject(title_font);
+    DeleteObject(line_font);
+
+    g_bitmap = bmp; // taken over by the slot that shows it
+    g_size = {w, h};
+    g_area = area;
+}
+
+void push(Slot& sl)
+{
+    if (!sl.bitmap || !sl.window)
+        return;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, sl.bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, static_cast<BYTE>(sl.fade), AC_SRC_ALPHA};
+    UpdateLayeredWindow(sl.window, screen, &sl.place, &sl.size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+}
+
+// The shown messages stacked from the corner, oldest nearest to it.
+void layout()
+{
+    const RECT area = g_area;
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int screen_w = std::max(640L, area.right - area.left);
+    const int margin_x = screen_w / 40, margin_y = screen_h / 14, gap = screen_h / 140;
+    const bool right = g_corner == 0 || g_corner == 2, bottom = g_corner >= 2;
+    std::vector<Slot*> order;
+    for (Slot& sl : g_slots)
+        if (sl.visible)
+            order.push_back(&sl);
+    std::sort(order.begin(), order.end(), [](const Slot* a, const Slot* b) { return a->since < b->since; });
+    int offset = 0;
+    for (Slot* sl : order) {
+        sl->place = {right ? area.right - margin_x - sl->size.cx : area.left + margin_x,
+                     bottom ? area.bottom - margin_y - offset - sl->size.cy : area.top + margin_y + offset};
+        offset += sl->size.cy + gap;
+        push(*sl);
+    }
+}
+
+void hide(Slot& sl)
+{
+    KillTimer(sl.window, kHideTimer);
+    KillTimer(sl.window, kFadeTimer);
+    sl.fade = 0;
+    push(sl);
+    ShowWindow(sl.window, SW_HIDE);
+    sl.visible = false;
+    sl.key.clear();
+}
+
+// Puts `t` into `sl` (a free slot, or the one showing the same setting: replaced at once).
+void show_in(Slot& sl, const Text& t, bool replace)
+{
+    build(t);
+    if (!g_bitmap)
+        return;
+    if (sl.bitmap)
+        DeleteObject(sl.bitmap);
+    sl.bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    sl.size = g_size;
+    sl.title = t.title;
+    sl.line = t.line;
+    sl.key = t.key;
+    const bool was = replace && sl.visible;
+    if (!was) {
+        sl.since = GetTickCount64();
+        sl.fade = 0;
+    }
+    sl.visible = true;
+    if (!was || sl.step < 0) {
+        sl.step = 40;
+        SetTimer(sl.window, kFadeTimer, 16, nullptr);
+    }
+    layout();
+    SetWindowPos(sl.window, HWND_TOPMOST, sl.place.x, sl.place.y, sl.size.cx, sl.size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetTimer(sl.window, kHideTimer, t.ms, nullptr);
+    g_last_shown[t.title + L"\n" + t.line] = GetTickCount64();
+    if (g_last_shown.size() > 200)
+        g_last_shown.clear();
+}
+
+Slot* slot_of(HWND h)
+{
+    for (Slot& sl : g_slots)
+        if (sl.window == h)
+            return &sl;
+    return nullptr;
+}
+
+void wait_tick()
+{
+    // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
+    const bool front = game_in_front();
+    if (!front)
+        for (Slot& sl : g_slots)
+            if (sl.visible)
+                hide(sl);
+    const ULONGLONG now = GetTickCount64();
+    while (!g_waiting.empty() && now - g_waiting.front()->at > kMostWaitMs) {
+        delete g_waiting.front();
+        g_waiting.pop_front();
+    }
+    while (front && !g_waiting.empty()) {
+        Text* t = g_waiting.front();
+        Slot* target = nullptr;
+        bool replace = false;
+        for (Slot& sl : g_slots)
+            if (sl.visible && !t->key.empty() && sl.key == t->key) {
+                target = &sl;
+                replace = true;
+            }
+        for (Slot& sl : g_slots)
+            if (!target && !sl.visible)
+                target = &sl;
+        if (!target)
+            break; // all four in use: waits for one to go
+        g_waiting.pop_front();
+        show_in(*target, *t, replace);
+        delete t;
+    }
+}
+
+// ---- 0.32.47: the worn-styles debug panel, a window of its own (right edge, below the message stack) ----
+constexpr UINT kPanelMsg = WM_APP + 0x52; // lParam = new Text for the panel, 0 = hide it
+HWND g_panel_window = nullptr;
+HBITMAP g_panel_bitmap = nullptr;
+SIZE g_panel_size{};
+POINT g_panel_place{};
+bool g_panel_on = false; // asked for (shown while the game is in front)
+
+void push_panel(bool show)
+{
+    if (!g_panel_window)
+        return;
+    if (!show || !g_panel_bitmap) {
+        ShowWindow(g_panel_window, SW_HIDE);
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, g_panel_bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_panel_window, screen, &g_panel_place, &g_panel_size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    SetWindowPos(g_panel_window, HWND_TOPMOST, g_panel_place.x, g_panel_place.y, g_panel_size.cx, g_panel_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void build_panel(const Text& t)
+{
+    build(t);
+    if (!g_bitmap)
+        return;
+    if (g_panel_bitmap)
+        DeleteObject(g_panel_bitmap);
+    g_panel_bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    g_panel_size = g_size;
+    // Right edge, from 45 % down (the messages stack from the top right; the random-look panel is left middle).
+    const RECT area = g_area;
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int screen_w = std::max(640L, area.right - area.left);
+    const int top = std::max<int>(screen_h / 14, std::min<int>(screen_h * 45 / 100, screen_h * 95 / 100 - g_size.cy));
+    g_panel_place = {area.right - screen_w / 40 - g_size.cx, area.top + top};
+}
+
+void panel_tick()
+{
+    if (!g_panel_window)
+        return;
+    const bool want = g_panel_on && game_in_front();
+    if ((IsWindowVisible(g_panel_window) != FALSE) != want)
+        push_panel(want);
+}
+
+// ---- 0.32.45/0.32.53: the random look's panel (settings and buttons), left side, middle ----
+constexpr UINT kSideMsg = WM_APP + 0x53; // lParam = new std::pair<title, text> (empty title: hide)
+HWND g_side_window = nullptr;
+HBITMAP g_side_bitmap = nullptr;
+SIZE g_side_size{};
+POINT g_side_place{};
+std::wstring g_side_title, g_side_text; // UI thread only
+
+void side_push(bool show)
+{
+    if (!g_side_window)
+        return;
+    if (!show || !g_side_bitmap) {
+        ShowWindow(g_side_window, SW_HIDE);
+        return;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, g_side_bitmap);
+    POINT from{0, 0};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_side_window, screen, &g_side_place, &g_side_size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    SetWindowPos(g_side_window, HWND_TOPMOST, g_side_place.x, g_side_place.y, g_side_size.cx, g_side_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+// 0.32.58: the panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
+//   ~+text / ~-text  status line with a green / grey dot      =TEXT     small section label
+//   ^text            the big current value                    *i|a|b|c  chips, chip i lit
+//   >KEY|label       a key cap and what it does               -         a thin separator line
+//   anything else    a plain line
+std::vector<std::wstring> split(const std::wstring& s, wchar_t sep)
+{
+    std::vector<std::wstring> out(1);
+    for (wchar_t c : s) {
+        if (c == sep)
+            out.emplace_back();
+        else
+            out.back() += c;
+    }
+    return out;
+}
+
+void side_build()
+{
+    if (g_side_title.empty())
+        return;
+    std::pair<HWND, long> game{nullptr, 0};
+    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (game.first) {
+        GetClientRect(game.first, &area);
+        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
+    }
+    const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
+    const int u = std::max(4, screen_h / 108); // 10 at 1080p
+    const int pad = u * 2, bar_w = u / 2, logo = u * 5;
+    auto font = [&](int tenths, int weight) {
+        return CreateFontW(-(u * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    };
+    HFONT f_title = font(22, FW_BOLD), f_status = font(14, FW_NORMAL), f_label = font(12, FW_SEMIBOLD),
+          f_big = font(24, FW_BOLD), f_chip = font(13, FW_SEMIBOLD), f_key = font(13, FW_BOLD), f_line = font(15, FW_NORMAL);
+    constexpr COLORREF kDim = RGB(140, 140, 150), kChipLine = RGB(70, 70, 80), kKeyBg = RGB(48, 48, 56),
+                       kGreen = RGB(90, 210, 120), kSep = RGB(52, 52, 60);
+    const std::vector<std::wstring> lines = split(g_side_text, L'\n');
+
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    SetBkMode(mem, TRANSPARENT);
+    auto measure = [&](HFONT f, const std::wstring& t) {
+        SelectObject(mem, f);
+        SIZE sz{};
+        GetTextExtentPoint32W(mem, t.c_str(), static_cast<int>(t.size()), &sz);
+        return sz;
+    };
+    auto text_at = [&](HFONT f, COLORREF c, int x, int y, const std::wstring& t) {
+        SelectObject(mem, f);
+        SetTextColor(mem, c);
+        TextOutW(mem, x, y, t.c_str(), static_cast<int>(t.size()));
+    };
+    auto round_box = [&](int x, int y, int w, int h, COLORREF fill, COLORREF line) {
+        HBRUSH b = CreateSolidBrush(fill);
+        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), line);
+        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
+        RoundRect(mem, x, y, x + w, y + h, h * 2 / 3, h * 2 / 3);
+        SelectObject(mem, ob);
+        SelectObject(mem, op);
+        DeleteObject(b);
+        DeleteObject(pen);
+    };
+    // Key caps share one column width.
+    int key_col = u * 3;
+    for (const auto& l : lines)
+        if (!l.empty() && l[0] == L'>')
+            key_col = std::max<int>(key_col, measure(f_key, split(l.substr(1), L'|')[0]).cx + u * 2);
+
+    // Two passes: measure (draw = false), then draw at the measured size.
+    int w = 0, h = 0;
+    auto layout = [&](bool draw) {
+        const int x0 = bar_w + pad;
+        int y = pad, right = 0;
+        // header: logo, title, status line(s) beside it
+        const int head_x = x0 + (g_logo_size ? logo + u * 3 / 2 : 0);
+        const SIZE ts = measure(f_title, g_side_title);
+        if (draw)
+            text_at(f_title, kTitle, head_x, y, g_side_title);
+        int hy = y + ts.cy;
+        right = std::max<int>(right, head_x + ts.cx);
+        size_t i = 0;
+        for (; i < lines.size() && lines[i].size() > 1 && (lines[i][0] == L'~' || lines[i][0] == L'%'); ++i) {
+            if (lines[i][0] == L'%') {
+                const int frac = std::clamp(_wtoi(lines[i].c_str() + 1), 0, 1000);
+                const int bh = std::max(2, u * 4 / 10), bw = u * 16;
+                if (draw) {
+                    RECT back{head_x, hy + u / 4, head_x + bw, hy + u / 4 + bh};
+                    HBRUSH b1 = CreateSolidBrush(kSep);
+                    FillRect(mem, &back, b1);
+                    DeleteObject(b1);
+                    RECT fill{head_x, hy + u / 4, head_x + bw * frac / 1000, hy + u / 4 + bh};
+                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    FillRect(mem, &fill, b2);
+                    DeleteObject(b2);
+                }
+                right = std::max(right, head_x + bw);
+                hy += bh + u / 2;
+                continue;
+            }
+            const bool on = lines[i][1] == L'+';
+            const std::wstring t = lines[i].substr(2);
+            const SIZE ss = measure(f_status, t);
+            const int dot = u * 9 / 10;
+            if (draw) {
+                HBRUSH b = CreateSolidBrush(on ? kGreen : kDim);
+                HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, GetStockObject(NULL_PEN));
+                Ellipse(mem, head_x, hy + (ss.cy - dot) / 2, head_x + dot, hy + (ss.cy - dot) / 2 + dot);
+                SelectObject(mem, ob);
+                SelectObject(mem, op);
+                DeleteObject(b);
+                text_at(f_status, on ? kGreen : kDim, head_x + dot + u * 2 / 3, hy, t);
+            }
+            right = std::max<int>(right, head_x + dot + u * 2 / 3 + ss.cx);
+            hy += ss.cy;
+        }
+        y = std::max(y + logo, hy) + u * 3 / 2;
+        for (; i < lines.size(); ++i) {
+            const std::wstring& l = lines[i];
+            const wchar_t k = l.empty() ? L' ' : l[0];
+            const std::wstring rest = l.size() > 1 ? l.substr(1) : std::wstring();
+            if (l.empty()) {
+                y += u;
+            } else if (k == L'-' && l.size() == 1) {
+                if (draw) {
+                    RECT r{x0, y + u / 2, w - pad - u / 2, y + u / 2 + std::max(1, u / 8)};
+                    HBRUSH b = CreateSolidBrush(kSep);
+                    FillRect(mem, &r, b);
+                    DeleteObject(b);
+                }
+                y += u * 3 / 2;
+            } else if (k == L'%') {
+                // a thin progress bar (0..1000), as wide as the panel's text
+                const int frac = std::clamp(_wtoi(rest.c_str()), 0, 1000);
+                const int bh = std::max(2, u * 4 / 10), bw = u * 22;
+                if (draw) {
+                    RECT back{x0, y, x0 + bw, y + bh};
+                    HBRUSH b1 = CreateSolidBrush(kSep);
+                    FillRect(mem, &back, b1);
+                    DeleteObject(b1);
+                    RECT fill{x0, y, x0 + bw * frac / 1000, y + bh};
+                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    FillRect(mem, &fill, b2);
+                    DeleteObject(b2);
+                }
+                right = std::max(right, x0 + bw);
+                y += bh + u / 2;
+            } else if (k == L'=') {
+                const SIZE s2 = measure(f_label, rest);
+                if (draw)
+                    text_at(f_label, kDim, x0, y, rest);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy + u / 4;
+            } else if (k == L'^') {
+                const std::wstring t = L"‹  " + rest + L"  ›";
+                const SIZE s2 = measure(f_big, t);
+                if (draw)
+                    text_at(f_big, kAccent, x0, y, t);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy + u / 3;
+            } else if (k == L'*') {
+                const std::vector<std::wstring> parts = split(rest, L'|');
+                const int lit = _wtoi(parts[0].c_str());
+                const int max_x = x0 + u * 36; // same in both passes
+                int cx = x0, rows_h = 0;
+                for (size_t c = 1; c < parts.size(); ++c) {
+                    const SIZE s2 = measure(f_chip, parts[c]);
+                    const int cw = s2.cx + u * 2, ch = s2.cy + u * 2 / 3;
+                    if (cx > x0 && cx + cw > max_x) {
+                        cx = x0;
+                        y += ch + u / 2;
+                    }
+                    const bool on = static_cast<int>(c) - 1 == lit;
+                    if (draw) {
+                        round_box(cx, y, cw, ch, on ? kAccent : kPanel, on ? kAccent : kChipLine);
+                        text_at(f_chip, on ? kTitle : kLine, cx + u, y + u / 3, parts[c]);
+                    }
+                    right = std::max(right, cx + cw);
+                    cx += cw + u / 2;
+                    rows_h = ch;
+                }
+                y += rows_h + u / 2;
+            } else if (k == L'[' && rest.size() >= 2) {
+                // 0.32.102 menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value, b = button.
+                // 0.32.126 (Nico 14:55: Tailwind-like): every row spans the full panel width, same height, rounded-md;
+                // the selected row gets a filled pink "hover" state with a bright left edge, buttons are full-width
+                // neutral fields that turn solid pink when selected, values sit right-aligned.
+                const bool sel = rest[0] == L'1';
+                const wchar_t type = rest[1];
+                const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
+                const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
+                const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039  " + parts[2] + L"  \x203A" : std::wstring();
+                HFONT lf = type == L'b' ? f_key : f_line;
+                const SIZE ls = measure(lf, label), vs = measure(f_chip, value);
+                const int row = std::max<int>(ls.cy, vs.cy) + u * 6 / 5, box = ls.cy * 7 / 10, px = u; // px-3
+                const int rx = x0 - u / 2;
+                const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + vs.cx + px);
+                const int full = std::max(row_w, w - pad - u / 2 - rx);
+                if (draw) {
+                    if (type == L'b')
+                        round_box(rx, y, full, row, sel ? kAccent : RGB(38, 38, 46), sel ? RGB(255, 120, 190) : RGB(60, 60, 70));
+                    else if (sel)
+                        round_box(rx, y, full, row, RGB(74, 34, 60), RGB(120, 50, 95));
+                    if (sel && type != L'b') {
+                        RECT edge{rx + u / 6, y + row / 5, rx + u / 6 + std::max(2, u / 3), y + row - row / 5};
+                        HBRUSH eb = CreateSolidBrush(kAccent);
+                        FillRect(mem, &edge, eb);
+                        DeleteObject(eb);
+                    }
+                    const int cy = y + row / 2;
+                    if (type == L'c' || type == L'o') {
+                        const bool on = type == L'c';
+                        const int bx = rx + px, by = cy - box / 2;
+                        HBRUSH b = CreateSolidBrush(on ? kGreen : kPanel);
+                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 6), on ? kGreen : kDim);
+                        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
+                        RoundRect(mem, bx, by, bx + box, by + box, box / 3, box / 3);
+                        SelectObject(mem, ob);
+                        SelectObject(mem, op);
+                        DeleteObject(b);
+                        DeleteObject(pen);
+                        if (on) {
+                            HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 4), kPanel);
+                            HGDIOBJ ot = SelectObject(mem, tick);
+                            MoveToEx(mem, bx + box / 4, by + box / 2, nullptr);
+                            LineTo(mem, bx + box * 2 / 5, by + box * 3 / 4);
+                            LineTo(mem, bx + box * 3 / 4, by + box / 4);
+                            SelectObject(mem, ot);
+                            DeleteObject(tick);
+                        }
+                        text_at(f_line, sel || on ? kTitle : kDim, bx + box + u, cy - ls.cy / 2, label);
+                        // 0.32.143: a tick row may carry a small mark on the right (a group's open / closed arrow)
+                        if (parts.size() > 2 && !parts[2].empty()) {
+                            const SIZE ms = measure(f_chip, parts[2]);
+                            text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
+                        }
+                    } else if (type == L'b') {
+                        text_at(f_key, kTitle, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
+                    } else {
+                        text_at(f_line, sel ? kTitle : kLine, rx + px, cy - ls.cy / 2, label);
+                        text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - vs.cx, cy - vs.cy / 2, value);
+                    }
+                }
+                right = std::max<int>(right, rx + row_w);
+                y += row + u / 4; // gap-1
+            } else if (k == L'>') {
+                const std::vector<std::wstring> parts = split(rest, L'|');
+                const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
+                const SIZE ks = measure(f_key, parts[0]), ls = measure(f_line, label);
+                const int row = std::max<int>(ks.cy + u * 2 / 3, ls.cy);
+                if (draw) {
+                    round_box(x0, y + (row - ks.cy - u * 2 / 3) / 2, key_col, ks.cy + u * 2 / 3, kKeyBg, kChipLine);
+                    text_at(f_key, kTitle, x0 + (key_col - ks.cx) / 2, y + (row - ks.cy) / 2, parts[0]);
+                    text_at(f_line, kLine, x0 + key_col + u, y + (row - ls.cy) / 2, label);
+                }
+                right = std::max<int>(right, x0 + key_col + u + ls.cx);
+                y += row + u / 2;
+            } else {
+                const SIZE s2 = measure(f_line, l);
+                if (draw)
+                    text_at(f_line, kLine, x0, y, l);
+                right = std::max<int>(right, x0 + s2.cx);
+                y += s2.cy;
+            }
+        }
+        if (!draw) {
+            w = right + pad + u / 2;
+            h = y - u / 2 + pad;
+        }
+    };
+    layout(false);
+
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bmp = w > 0 && h > 0 ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    if (bmp) {
+        HGDIOBJ old_bmp = SelectObject(mem, bmp);
+        RECT all{0, 0, w, h};
+        HBRUSH panel_brush = CreateSolidBrush(kPanel);
+        FillRect(mem, &all, panel_brush);
+        DeleteObject(panel_brush);
+        RECT bar{0, 0, bar_w, h};
+        HBRUSH accent = CreateSolidBrush(kAccent);
+        FillRect(mem, &bar, accent);
+        DeleteObject(accent);
+        layout(true);
+        GdiFlush();
+        auto* px = static_cast<uint8_t*>(bits); // BGRA
+        if (g_logo_size) {
+            const int lx = bar_w + pad, ly = pad;
+            for (int y = 0; y < logo; ++y)
+                for (int x = 0; x < logo; ++x) {
+                    const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
+                                                static_cast<size_t>(x * g_logo_size / logo)) * 4];
+                    uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
+                    const int a = s[3];
+                    d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
+                    d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
+                    d[2] = static_cast<uint8_t>((s[0] * a + d[2] * (255 - a)) / 255);
+                }
+        }
+        const int r = u;
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                int a = kPanelAlpha;
+                const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
+                const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
+                if (cx && cy && cx * cx + cy * cy > r * r)
+                    a = 0;
+                uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
+                d[0] = static_cast<uint8_t>(d[0] * a / 255);
+                d[1] = static_cast<uint8_t>(d[1] * a / 255);
+                d[2] = static_cast<uint8_t>(d[2] * a / 255);
+                d[3] = static_cast<uint8_t>(a);
+            }
+        SelectObject(mem, old_bmp);
+    }
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line})
+        DeleteObject(f);
+    if (!bmp)
+        return;
+    if (g_side_bitmap)
+        DeleteObject(g_side_bitmap);
+    g_side_bitmap = bmp;
+    g_side_size = {w, h};
+    g_side_place = {area.left + screen_w / 40, area.top + (screen_h - h) / 2};
+}
+
+// 0.32.141 (Nico): the logo small in the bottom right while the random look's panel is hidden (for screenshots).
+constexpr UINT kMarkMsg = WM_APP + 0x54; // wParam 1 show, 0 hide
+HWND g_mark_window = nullptr;
+bool g_mark_on = false;
+
+void mark_push(bool show)
+{
+    if (!g_mark_window)
+        return;
+    if (!show || !g_logo_size) {
+        ShowWindow(g_mark_window, SW_HIDE);
+        return;
+    }
+    std::pair<HWND, long> game{nullptr, 0};
+    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
+    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+    if (game.first) {
+        GetClientRect(game.first, &area);
+        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
+    }
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int n = std::max(48, screen_h / 9), margin = screen_h / 40;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
+    bi.bmiHeader.biWidth = n;
+    bi.bmiHeader.biHeight = -n;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HDC screen = GetDC(nullptr);
+    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!bmp) {
+        ReleaseDC(nullptr, screen);
+        return;
+    }
+    auto* px = static_cast<uint8_t*>(bits);
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const uint8_t* src = &g_logo[(static_cast<size_t>(y * g_logo_size / n) * g_logo_size + static_cast<size_t>(x * g_logo_size / n)) * 4];
+            uint8_t* d = &px[(static_cast<size_t>(y) * n + x) * 4];
+            const int a = src[3] * 230 / 255;
+            d[0] = static_cast<uint8_t>(src[2] * a / 255);
+            d[1] = static_cast<uint8_t>(src[1] * a / 255);
+            d[2] = static_cast<uint8_t>(src[0] * a / 255);
+            d[3] = static_cast<uint8_t>(a);
+        }
+    HDC mem = CreateCompatibleDC(screen);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    POINT place{area.right - n - margin, area.bottom - n - margin}, from{0, 0};
+    SIZE size{n, n};
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    UpdateLayeredWindow(g_mark_window, screen, &place, &size, mem, &from, 0, &blend, ULW_ALPHA);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    DeleteObject(bmp);
+    SetWindowPos(g_mark_window, HWND_TOPMOST, place.x, place.y, n, n, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void mark_tick()
+{
+    if (!g_mark_window)
+        return;
+    const bool want = g_mark_on && game_in_front();
+    if ((IsWindowVisible(g_mark_window) != FALSE) != want)
+        mark_push(want);
+}
+
+void side_tick()
+{
+    if (!g_side_window)
+        return;
+    const bool want = !g_side_title.empty() && game_in_front();
+    if ((IsWindowVisible(g_side_window) != FALSE) != want)
+        side_push(want);
+}
+
+LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_TIMER: {
+        if (wp == kWaitTimer) {
+            wait_tick();
+            panel_tick();
+            side_tick();
+            mark_tick();
+            return 0;
+        }
+        Slot* sl = slot_of(h);
+        if (!sl)
+            return 0;
+        if (wp == kHideTimer) {
+            KillTimer(h, kHideTimer);
+            sl->step = -40;
+            SetTimer(h, kFadeTimer, 16, nullptr);
+        } else if (wp == kFadeTimer) {
+            sl->fade = std::clamp(sl->fade + sl->step, 0, 255);
+            push(*sl);
+            if (sl->fade == 255)
+                KillTimer(h, kFadeTimer);
+            if (sl->fade == 0 && sl->step < 0) {
+                hide(*sl);
+                layout(); // the others close the gap
+            }
+        }
+        return 0;
+    }
+    case WM_NCHITTEST:
+        return HTTRANSPARENT;
+    case WM_MOUSEACTIVATE:
+        return MA_NOACTIVATE;
+    }
+    return DefWindowProcW(h, msg, wp, lp);
+}
+
+DWORD WINAPI ui_thread(void*)
+{
+    if (!g_logo_file.empty()) {
+        std::vector<uint8_t> pixels;
+        uint32_t size = 128;
+        uint32_t height = 128;
+        if (decode_png(g_logo_file, pixels, size, height) && size == height) {
+            // The decoded rows come out with red and blue the other way round from what the drawing below
+            // expects: the same swap the tiles need ([Developer] logo_swap_red_blue), else pink turns blue.
+            if (mod_picture_swaps_red_blue())
+                for (size_t i = 0; i + 3 < pixels.size(); i += 4)
+                    std::swap(pixels[i], pixels[i + 2]);
+            g_logo = std::move(pixels);
+            g_logo_size = size;
+        }
+    }
+    HINSTANCE instance = GetModuleHandleW(nullptr);
+    WNDCLASSW wc{};
+    wc.lpfnWndProc = window_proc;
+    wc.hInstance = instance;
+    wc.lpszClassName = L"ExtendedShopsNotice";
+    RegisterClassW(&wc);
+    for (Slot& sl : g_slots)
+        sl.window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                    instance, nullptr);
+    g_panel_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                     wc.lpszClassName, L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                     instance, nullptr);
+    g_side_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr,
+                                    nullptr, instance, nullptr);
+    g_mark_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                                    wc.lpszClassName, L"ExtendedShops logo", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                                    instance, nullptr);
+    MSG msg;
+    // The message queue exists now: overlay_show may post.
+    PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
+    if (g_slots[0].window)
+        SetTimer(g_slots[0].window, kWaitTimer, 100, nullptr);
+    g_window = g_slots[0].window;
+    g_thread_id = GetCurrentThreadId();
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+        if (msg.message == kSideMsg) {
+            auto* p = reinterpret_cast<std::pair<std::wstring, std::wstring>*>(msg.lParam);
+            g_side_title = p->first;
+            g_side_text = p->second;
+            delete p;
+            side_build();
+            side_push(!g_side_title.empty() && game_in_front());
+            continue;
+        }
+        if (msg.message == kMarkMsg) {
+            g_mark_on = msg.wParam != 0;
+            mark_push(g_mark_on && game_in_front());
+            continue;
+        }
+        if (msg.message == kPanelMsg) {
+            Text* t = reinterpret_cast<Text*>(msg.lParam);
+            g_panel_on = t != nullptr;
+            if (t) {
+                build_panel(*t);
+                delete t;
+            }
+            push_panel(g_panel_on && game_in_front());
+            continue;
+        }
+        if (msg.message == kShow) {
+            Text* t = reinterpret_cast<Text*>(msg.lParam);
+            t->at = GetTickCount64();
+            // The same message up right now or waiting is not shown again, and at most every 10 s. A message for
+            // a setting replaces the waiting one of that setting (and the shown one, at once).
+            bool same = false;
+            for (const Slot& sl : g_slots)
+                same = same || (sl.visible && sl.title == t->title && sl.line == t->line);
+            for (auto it = g_waiting.begin(); it != g_waiting.end();) {
+                if ((*it)->title == t->title && (*it)->line == t->line)
+                    same = true;
+                if (!t->key.empty() && (*it)->key == t->key) {
+                    delete *it;
+                    it = g_waiting.erase(it);
+                    continue;
+                }
+                ++it;
+            }
+            const auto last = g_last_shown.find(t->title + L"\n" + t->line);
+            if (t->key.empty() && last != g_last_shown.end() && t->at - last->second < kCooldownMs)
+                same = true;
+            if (same) {
+                // 0.32.160: a keyed message that is up with the same text stays up (a progress line that has not
+                // changed must not run out and fade)
+                bool fading = false;
+                if (!t->key.empty())
+                    for (Slot& sl : g_slots)
+                        if (sl.visible && sl.key == t->key) {
+                            if (sl.step >= 0)
+                                SetTimer(sl.window, kHideTimer, t->ms, nullptr);
+                            else
+                                fading = true;
+                        }
+                if (fading) { // already going: shown again at once (replaces it, fades back in)
+                    g_waiting.push_back(t);
+                    wait_tick();
+                    continue;
+                }
+                delete t;
+            } else {
+                g_waiting.push_back(t);
+                wait_tick();
+            }
+            continue;
+        }
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    for (Text* t : g_waiting)
+        delete t;
+    g_waiting.clear();
+    g_window = nullptr;
+    if (g_panel_window)
+        DestroyWindow(g_panel_window);
+    g_panel_window = nullptr;
+    if (g_panel_bitmap)
+        DeleteObject(g_panel_bitmap);
+    g_panel_bitmap = nullptr;
+    for (Slot& sl : g_slots) {
+        if (sl.window)
+            DestroyWindow(sl.window);
+        if (sl.bitmap)
+            DeleteObject(sl.bitmap);
+        sl = Slot{};
+    }
+    if (g_mark_window)
+        DestroyWindow(g_mark_window);
+    g_mark_window = nullptr;
+    if (g_side_window)
+        DestroyWindow(g_side_window);
+    g_side_window = nullptr;
+    if (g_side_bitmap)
+        DeleteObject(g_side_bitmap);
+    g_side_bitmap = nullptr;
+    UnregisterClassW(wc.lpszClassName, instance);
+    return 0;
+}
+
+} // namespace
+
+void overlay_start(const std::wstring& logo_file, int corner)
+{
+    if (g_thread)
+        return;
+    g_logo_file = logo_file;
+    g_corner = std::clamp(corner, 0, 3);
+    g_thread = CreateThread(nullptr, 0, ui_thread, nullptr, 0, nullptr);
+}
+
+void overlay_stop()
+{
+    const DWORD id = g_thread_id.exchange(0);
+    if (id)
+        PostThreadMessageW(id, WM_QUIT, 0, 0);
+    if (g_thread) {
+        WaitForSingleObject(g_thread, 1000);
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+}
+
+bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
+
+namespace {
+bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id || !g_window)
+        return false;
+    // Shown when the game is in front; while another program is, it waits there (up to a minute).
+    auto* t = new Text{wide(title), wide(line), wide(key), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
+    t->list = list;
+    if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
+        delete t;
+        return false;
+    }
+    return true;
+}
+} // namespace
+
+bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key)
+{
+    return post_text(title, line, seconds, false, key);
+}
+
+bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
+{
+    return post_text(title, lines, seconds, true, "list:" + title); // a newer list replaces the shown one
+}
+
+bool overlay_panel(const std::string& title, const std::string& lines)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id || !g_window)
+        return false;
+    auto* t = new Text{};
+    t->title = wide(title);
+    t->line = wide(lines);
+    t->list = true;
+    if (!PostThreadMessageW(id, kPanelMsg, 0, reinterpret_cast<LPARAM>(t))) {
+        delete t;
+        return false;
+    }
+    return true;
+}
+
+void overlay_panel_hide()
+{
+    if (const DWORD id = g_thread_id.load())
+        PostThreadMessageW(id, kPanelMsg, 0, 0);
+}
+
+bool overlay_side_panel(const std::string& title, const std::string& text)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id)
+        return false;
+    auto* p = new std::pair<std::wstring, std::wstring>(wide(title), wide(text));
+    if (!PostThreadMessageW(id, kSideMsg, 0, reinterpret_cast<LPARAM>(p))) {
+        delete p;
+        return false;
+    }
+    return true;
+}
+
+void overlay_logo_mark(bool show)
+{
+    if (const DWORD id = g_thread_id.load())
+        PostThreadMessageW(id, kMarkMsg, show ? 1 : 0, 0);
+}
+void overlay_set_corner(int corner) { g_corner = std::clamp(corner, 0, 3); }
+
+} // namespace extshops

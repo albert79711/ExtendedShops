@@ -318,6 +318,64 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
               " in style categories without item or NPC entry (ExtendedShops_kits.txt)");
 }
 
+// 0.32.149 (Nico 2026-12-12: long grey dreads seen on a street NPC, not in the mod): hairstyle kits (category
+// 864B03AE) in the game's kit store 0 that neither the game sells nor the mod lists. The store holds the kits of the
+// peds streamed around the player, so a hairstyle from a pack the mod's scan never read shows up here while such
+// an NPC is near. Script thread; one memory query per region.
+} // namespace
+
+std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base)
+{
+    std::vector<uint32_t> out;
+    constexpr uint32_t kHairCategory = 0x864B03AEu;
+    if (std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
+                    sizeof kKitLookupCheck) != 0)
+        return out;
+    auto* stores = *reinterpret_cast<uint8_t**>(image_base + kKitStoresRva);
+    if (!stores || !readable(stores, 0x30) || stores[0x28] != 1)
+        return out;
+    const DbTable& t = kDbTables[2];
+    auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
+    const uint8_t* arr = db ? *reinterpret_cast<uint8_t* const*>(db + t.ptr_off) : nullptr;
+    const size_t n = db ? *reinterpret_cast<const uint16_t*>(db + t.count_off) : 0;
+    const uint8_t* records = *reinterpret_cast<uint8_t* const*>(stores + 0x10);
+    const uint32_t groups = *reinterpret_cast<const uint32_t*>(stores + 0x18);
+    const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(stores + 0x20);
+    if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
+        return out;
+    const uint8_t* region_from = nullptr;
+    const uint8_t* region_to = nullptr;
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint8_t* grp = ctrl + size_t(g) * 0xD0;
+        for (int i = 0; i < 16; ++i) {
+            if (grp[i] & 0x80)
+                continue;
+            const uint8_t* slot = grp + 0x10 + i * 12;
+            const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
+            const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
+            const uint8_t* rec = records + size_t(idx) * 0x58;
+            if (rec < region_from || rec + 0x58 > region_to) {
+                MEMORY_BASIC_INFORMATION mbi{};
+                region_from = region_to = nullptr;
+                if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
+                    region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
+                    region_to = region_from + mbi.RegionSize;
+                }
+                if (!region_from)
+                    continue;
+            }
+            if (*reinterpret_cast<const uint32_t*>(rec + 0x18) != kHairCategory || is_virtual_item(hash))
+                continue;
+            if (arr && find_entry(arr, n, t.stride, hash))
+                continue;
+            out.push_back(hash);
+        }
+    }
+    return out;
+}
+
+namespace {
+
 // Picks a real item as template for every NPC style. Best: a real item of the same kit category (same body
 // position, so tattoo poses fit). Otherwise one of the same group and page, then of the same group, so every
 // NPC style gets an item record and can be bought. Returns how many matched by kit category.
@@ -679,6 +737,42 @@ bool npc_style_has_own_ui_data(uint32_t key)
     const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(st.db + t.ptr_off);
     const size_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
     return arr && find_entry(arr, n, t.stride, key) != nullptr;
+}
+
+bool ui_text_labels(uintptr_t image_base, uint32_t item, uint32_t& name, uint32_t& title)
+{
+    name = title = 0;
+    if (!image_base)
+        return false;
+    auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
+    if (!db || !readable(db, 0x120))
+        return false;
+    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + 0x110);
+    const size_t n = *reinterpret_cast<const uint16_t*>(db + 0x118);
+    if (!arr || !n || !readable(arr, n * 0x30))
+        return false;
+    const uint8_t* e = find_entry(arr, n, 0x30, item);
+    if (!e)
+        return false;
+    const auto* labels = *reinterpret_cast<const UiLabel* const*>(e + 0x10);
+    const uint16_t count = *reinterpret_cast<const uint16_t*>(e + 0x18);
+    if (!labels || !count || count > 8 || !readable(labels, count * sizeof(UiLabel)))
+        return false;
+    uint32_t line = 0;
+    for (uint16_t i = 0; i < count; ++i) {
+        if (!labels[i].values || !labels[i].count || !readable(labels[i].values, 4))
+            continue;
+        const uint32_t v = labels[i].values[0];
+        if (labels[i].type == kUiName)
+            name = v;
+        else if (labels[i].type == kUiTitle)
+            title = v;
+        else if (labels[i].type == kUiLine)
+            line = v;
+    }
+    if (!name)
+        name = line;
+    return name || title;
 }
 
 void set_kit_dump_path(const std::wstring& path) { g_kit_dump_path = path; }

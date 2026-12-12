@@ -27,6 +27,11 @@ bool style_group_of(uint32_t key, StyleGroup& group);
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item);
 void set_current_studio(uint32_t studio);
 uint32_t pose_stand_in(uint32_t item);
+// 0.32.133: off = every NPC tattoo uses the game-like stand-in (no picks); sticky = the pick that wins for every
+// NPC tattoo of the current zone (0 = none). Set by tattoo_camera.cpp.
+void set_pose_override(bool on);
+bool pose_override();
+void set_sticky_pose(uint32_t pose_item);
 uint32_t current_studio();
 // A camera the player picked for one NPC tattoo in one studio (tattoo_camera.cpp); it wins over the stand-in the
 // lists set. 0 takes the pick back.

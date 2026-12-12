@@ -59,6 +59,10 @@ constexpr Switch kSwitches[] = {
      "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"
      ";    behind the NPC tab (its title: [Texts] variants_tab); the NPC tab keeps the hairstyles only the mod\n"
      ";    brings. 0: all NPC hairstyles in the NPC tab. Needs npc_tab and a game restart."},
+    {L"hair_variant_tiles", nullptr, &RuleSettings::hair_variant_tiles,
+     "1: NPC hairstyles with the same 3D model are ONE tile in the barber's NPC tabs; while it has the focus,\n"
+     ";    D-pad up / down (arrow keys) step through its variants (Variant 1, 2, 3 ...), left / right go to the next\n"
+     ";    hairstyle. Variants count once. 0: every hairstyle a tile of its own. Needs a game restart."},
     {L"compare_hair", nullptr, &RuleSettings::compare_hair,
      "1 (for sorting out duplicates): the NPC hairstyle tabs are sorted by 3D model, so hairstyles with the same\n"
      ";    model stand together, and every NPC tile is named with its group (NPC Hairstyle 12 \xc2\xb7 G4). List:\n"
@@ -99,8 +103,14 @@ constexpr Switch kSwitches[] = {
      "1: an NPC tattoo whose kind only the other character's studio sells (Fire, Barbed Wire, Anchor ...) still\n"
      ";    goes into the body zone tab where that studio has it. 0: only by the kinds of this studio's own tattoos."},
     {L"preload_npc_outfits", nullptr, &RuleSettings::preload_npc_outfits,
-     "0: an NPC outfit is loaded when one of its styles is shown in a shop or worn. 1: all of them (about 500)\n"
-     ";    right after the game start, as before 0.29; the game stopped with an error in the one session that tried it."},
+     "1: all NPC outfits (about 500) are loaded within a few seconds after the game start and kept. That costs the\n"
+     ";    game about 3.4 GB and ended in a failed memory request of the game twice (2026-12-11 23:43, 2026-12-12\n"
+     ";    10:05). 0 (default since 0.32.15): an outfit is loaded while one of its styles is shown or worn, and given\n"
+     ";    back later (npc_outfit_keep_seconds, npc_outfits_max); npc_tiles_always keeps every style in the lists."},
+    {L"npc_tiles_always", nullptr, &RuleSettings::npc_tiles_always,
+     "1 (default, 0.32.15): the shop menus list every NPC style from the start, also while its NPC outfit is not\n"
+     ";    loaded (the menu makes each tab's list once per session and used to leave out styles not loaded then).\n"
+     ";    A style's outfit is loaded when its tile is shown. 0: only loaded styles are listed (as before)."},
     {L"start_message", nullptr, &RuleSettings::start_message,
      "1: a few seconds after the game has loaded, the game's hint box says that the mod is loaded (its text:\n"
      ";    [Texts] start_message)."},
@@ -125,6 +135,8 @@ constexpr Switch kSwitches[] = {
     {L"other_look_mods", nullptr, &RuleSettings::other_look_mods,
      "1: when another mod puts a look on the player (a character editor, a trainer's wardrobe), the mod stops\n"
      ";    putting bought NPC styles back on for the rest of the game session and says so in the shops."},
+    {L"random_beard", nullptr, &RuleSettings::random_beard,
+     "1: the menu's Random look also gives Jason a random beard with a random colour (more in section [Random])."},
     {L"developer", nullptr, &RuleSettings::developer,
      "1 (for development): extra diagnostic lines in the log, and a menu action that writes the data the\n"
      ";    generators in the source's tools folder read."},
@@ -233,6 +245,17 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
                              ini_path.c_str());
     s.group_mask = parse_groups(groups);
     return s;
+}
+
+std::string describe_switches(const RuleSettings& s)
+{
+    std::string out;
+    for (const Switch& sw : kSwitches) {
+        for (const wchar_t* k = sw.key; *k; ++k)
+            out.push_back(static_cast<char>(*k));
+        out += s.*sw.field ? " = 1\n" : " = 0\n";
+    }
+    return out;
 }
 
 void save_switches(const std::wstring& ini_path, const RuleSettings& s)
