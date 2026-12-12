@@ -20,7 +20,8 @@ struct TextEntry {
 // "EXCLUSIVE" or a pack's name) and is named in the lines "Part of ..." and "Free with ...".
 // `npc_tab` is the title of the tab that holds the NPC hairstyles (label = the tab's node key, kNpcTabNode).
 // hair_groups: NPC hairstyle names carry their 3D model group (ini compare_hair).
-void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups = false);
+void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups = false,
+                          const std::string& variant_word = "Variant");
 // One more text of the mod's own, any time after item_texts_configure (a label that is there already keeps its
 // text). For tab titles that depend on the game's shop tree.
 void item_texts_add(uint32_t label, const std::string& words);

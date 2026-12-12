@@ -1,6 +1,7 @@
 #include "safe_lock.hpp"
 #include <unordered_set>
 #include "native_aliases.hpp"
+#include "hair_variants.hpp"
 #include "wide_trace.hpp"
 #include "npc_outfits.hpp"
 #include "mod_actions.hpp"
@@ -628,8 +629,18 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
+        // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
+        // game's own calls only; the mod's own dressing puts in exactly what it names).
+        const auto at = reinterpret_cast<uintptr_t>(caller);
+        if (at >= g_game_from && at < g_game_to) {
+            const uint32_t asked = low(c->args[1]);
+            const uint32_t put = hair_variant_on_insert(asked);
+            if (put != asked)
+                c->args[1] = (c->args[1] & 0xFFFFFFFF00000000ull) | put;
+        }
+    }
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {

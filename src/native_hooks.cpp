@@ -21,6 +21,7 @@
 #include "native_aliases.hpp"
 #include "npc_outfits.hpp"
 #include "hair_duplicates.hpp"
+#include "hair_variants.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
@@ -1410,7 +1411,11 @@ void answer_set_entries(NativeCallContext* c)
             // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
             // the others; the game's own hairstyles are in neither.
             const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
-            auto wanted = [&](uint32_t kit) { return !split || is_hair_variant(kit) == variant_tab; };
+            // 0.32.149: hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
+            // them (hair_variants.cpp).
+            auto wanted = [&](uint32_t kit) {
+                return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
+            };
             // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
             if (g_rules->settings().compare_hair)
                 for (const HairDuplicate& h : kHairDuplicates)

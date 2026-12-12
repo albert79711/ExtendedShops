@@ -1,0 +1,281 @@
+#include "hair_variants.hpp"
+
+#include "hair_duplicates.hpp"
+#include "input_device.hpp"
+#include "kept_styles.hpp"
+#include "npc_outfits.hpp"
+#include "virtual_items.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <iterator>
+#include <mutex>
+#include <unordered_map>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+void (*g_log)(const std::string&) = nullptr;
+bool g_on = false;
+
+struct Group {
+    std::vector<uint32_t> kits; // kits[0] = the tile
+    std::atomic<uint32_t> index{0};
+    char* name = nullptr; // the tile's name text (item_texts.cpp), rewritten on a step
+    size_t name_size = 0;
+    std::string base, word;
+};
+std::vector<Group*> g_groups;                       // built once, never freed (read from hooks)
+std::unordered_map<uint32_t, Group*> g_group_of;    // any NPC hairstyle of a group of 2+ -> its group
+
+Group* group_of(uint32_t kit)
+{
+    if (!g_on)
+        return nullptr;
+    const auto it = g_group_of.find(kit);
+    return it == g_group_of.end() ? nullptr : it->second;
+}
+
+// The tile with the focus: the last NPC hairstyle tile of a group the game previewed.
+std::atomic<Group*> g_focus{nullptr};
+std::atomic<uint64_t> g_focus_ms{0};
+std::atomic<uint32_t> g_last_insert{0};
+std::atomic<uint64_t> g_last_insert_ms{0};
+std::atomic<int> g_pad_steps{0};
+
+// ---- the menu hop after a step (as the tattoo camera does it) ----------------------------------------------------
+struct Hop {
+    int stage = 0; // 0 idle, 1 waiting after the move away, 2 waiting after the move back
+    int dir = 0;
+    uint32_t tile = 0;
+    uint64_t sent_at = 0;
+};
+Hop g_hop;
+const WORD kDirs[2] = {VK_RIGHT, VK_LEFT};
+const WORD kBack[2] = {VK_LEFT, VK_RIGHT};
+constexpr uint64_t kWaitMs = 350;
+WORD g_key_down = 0;
+uint64_t g_key_down_at = 0;
+
+void key_event(WORD vk, bool up)
+{
+    INPUT in{};
+    in.type = INPUT_KEYBOARD;
+    in.ki.wVk = vk;
+    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
+    in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
+    SendInput(1, &in, sizeof(INPUT));
+}
+
+void send_key(WORD vk)
+{
+    if (g_key_down)
+        key_event(g_key_down, true);
+    key_event(vk, false);
+    input_device_ignore_keys(400);
+    g_key_down = vk;
+    g_key_down_at = GetTickCount64();
+}
+
+void write_name(Group& g)
+{
+    if (!g.name || !g.name_size)
+        return;
+    char text[160];
+    std::snprintf(text, sizeof text, "%s \xC2\xB7 %s %u/%zu", g.base.c_str(), g.word.c_str(),
+                  g.index.load(std::memory_order_relaxed) + 1, g.kits.size());
+    // Written so that a reader never sees a string without its end.
+    const size_t n = std::min(std::strlen(text), g.name_size - 1);
+    g.name[n] = 0;
+    std::memcpy(g.name, text, n);
+    g.name[n] = 0;
+}
+
+} // namespace
+
+void hair_variants_configure(bool on, void (*log)(const std::string&))
+{
+    g_log = log;
+    if (!g_groups.empty()) {
+        g_on = on;
+        return;
+    }
+    std::unordered_map<uint16_t, Group*> by_number;
+    std::vector<uint16_t> order;
+    for (const HairDuplicate& h : kHairDuplicates) {
+        if (h.shop_item || !is_virtual_hair(h.kit))
+            continue;
+        Group*& g = by_number[h.group];
+        if (!g) {
+            g = new Group();
+            order.push_back(h.group);
+        }
+        if (std::find(g->kits.begin(), g->kits.end(), h.kit) == g->kits.end())
+            g->kits.push_back(h.kit);
+    }
+    size_t grouped = 0, tiles = 0;
+    for (uint16_t n : order) {
+        Group* g = by_number[n];
+        if (g->kits.size() < 2) {
+            delete g;
+            continue;
+        }
+        g_groups.push_back(g);
+        for (uint32_t k : g->kits)
+            g_group_of.emplace(k, g);
+        grouped += g->kits.size();
+        ++tiles;
+    }
+    g_on = on;
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line, "hair variants: %zu NPC hairstyles in %zu groups of the same 3D model, one tile "
+                      "each (%s)", grouped, tiles, on ? "on" : "off, ini hair_variant_tiles=0");
+        g_log(line);
+    }
+}
+
+bool hair_variants_on() { return g_on; }
+
+uint32_t hair_variant_tile(uint32_t kit)
+{
+    const Group* g = group_of(kit);
+    return g ? g->kits[0] : kit;
+}
+
+uint32_t hair_variant_count(uint32_t kit)
+{
+    const Group* g = group_of(kit);
+    return g ? static_cast<uint32_t>(g->kits.size()) : 1;
+}
+
+uint32_t hair_variant_index(uint32_t tile)
+{
+    const Group* g = group_of(tile);
+    return g ? g->index.load(std::memory_order_relaxed) : 0;
+}
+
+uint32_t hair_variant_at(uint32_t tile, uint32_t k)
+{
+    const Group* g = group_of(tile);
+    return g && k < g->kits.size() ? g->kits[k] : tile;
+}
+
+uint32_t hair_variant_chosen(uint32_t kit)
+{
+    const Group* g = group_of(kit);
+    if (!g || kit != g->kits[0])
+        return kit;
+    return g->kits[g->index.load(std::memory_order_relaxed) % g->kits.size()];
+}
+
+uint32_t hair_variant_on_insert(uint32_t kit)
+{
+    if (!g_on || !kit)
+        return kit;
+    g_last_insert.store(kit, std::memory_order_relaxed);
+    g_last_insert_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    Group* g = group_of(kit);
+    StyleGroup kind{};
+    const bool hair = g || (style_group_of(kit, kind) && kind == StyleGroup::Hair);
+    if (hair && g_hop.stage == 0) {
+        // Only the group's tile counts (another variant inserted by the game is a bought / worn look).
+        g_focus.store(g && g->kits[0] == kit ? g : nullptr, std::memory_order_relaxed);
+        g_focus_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        if (g && g->kits[0] == kit)
+            for (uint32_t k : g->kits)
+                npc_outfit_wanted(k); // the variants' kits must be there when stepped to
+    }
+    return hair_variant_chosen(kit);
+}
+
+void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, const std::string& base,
+                                   const std::string& word)
+{
+    Group* g = group_of(tile);
+    if (!g || g->kits[0] != tile)
+        return;
+    g->name = buffer;
+    g->name_size = size;
+    g->base = base;
+    g->word = word;
+    write_name(*g);
+}
+
+bool hair_variant_keys()
+{
+    if (!g_on || !g_focus.load(std::memory_order_relaxed))
+        return false;
+    return shop_menu_open();
+}
+
+void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
+
+void hair_variants_tick(const vise::Host&)
+{
+    if (g_key_down && GetTickCount64() - g_key_down_at >= 40) {
+        key_event(g_key_down, true);
+        g_key_down = 0;
+    }
+    if (!g_on)
+        return;
+    if (!shop_menu_open() && g_focus.load())
+        g_focus.store(nullptr);
+    const int steps = g_pad_steps.exchange(0);
+    Group* g = g_focus.load(std::memory_order_relaxed);
+    if (steps && g && g_hop.stage == 0) {
+        const auto n = static_cast<int>(g->kits.size());
+        const int now = ((static_cast<int>(g->index.load()) + steps) % n + n) % n;
+        g->index.store(static_cast<uint32_t>(now));
+        write_name(*g);
+        if (g_log) {
+            char line[160];
+            std::snprintf(line, sizeof line, "hair variants: tile %08X now shows variant %d/%d (%08X)", g->kits[0],
+                          now + 1, n, g->kits[now]);
+            g_log(line);
+        }
+        g_hop = Hop{};
+        g_hop.tile = g->kits[0];
+        g_hop.stage = 1;
+        g_hop.sent_at = GetTickCount64();
+        send_key(kDirs[0]);
+        return;
+    }
+    if (!g_hop.stage)
+        return;
+    const uint64_t at = g_last_insert_ms.load(std::memory_order_relaxed);
+    const uint32_t kit = g_last_insert.load(std::memory_order_relaxed);
+    const bool moved = at >= g_hop.sent_at && kit != g_hop.tile && hair_variant_tile(kit) != g_hop.tile;
+    const bool back = at >= g_hop.sent_at && hair_variant_tile(kit) == g_hop.tile;
+    const uint64_t waited = GetTickCount64() - g_hop.sent_at;
+    if (g_hop.stage == 1) {
+        if (moved) {
+            g_hop.stage = 2;
+            g_hop.sent_at = GetTickCount64();
+            send_key(kBack[g_hop.dir]);
+        } else if (waited >= kWaitMs) {
+            if (++g_hop.dir >= 2) {
+                if (g_log)
+                    g_log("hair variants: could not move the menu off the tile (end of the list both ways?)");
+                g_hop.stage = 0;
+                return;
+            }
+            g_hop.sent_at = GetTickCount64();
+            send_key(kDirs[g_hop.dir]);
+        }
+        return;
+    }
+    if (back || waited >= kWaitMs) {
+        if (g_log && !back)
+            g_log("hair variants: menu moved off the tile and back, but no preview of the tile was seen after it");
+        g_hop.stage = 0;
+        g_focus.store(group_of(g_hop.tile));
+    }
+}
+
+} // namespace extshops
