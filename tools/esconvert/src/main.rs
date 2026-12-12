@@ -98,13 +98,26 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> R
         o
     };
     let n = (b - a) / 8;
+    // 0.32.214: word 23 = points per strand (stache 7, stubble 2), root first. With the surface fit a strand moves
+    // as a whole with its root: point by point, a mustache's tips took the nose's move and pointed up into the
+    // nose on Lucia (Nico 22:57)
+    let per = w(23).unwrap_or(0);
+    let per = if per >= 2 && per <= 256 && n % per == 0 { per } else { 1 };
     let mut before = Vec::with_capacity(n);
     let mut after = Vec::with_capacity(n);
+    let mut root_move = [0.0f64; 3];
     for i in 0..n {
         let o = virt + a + 8 * i;
         let mut p = [0.0f64; 3];
         for c in 0..3 { p[c] = f16_to_f32(u16::from_le_bytes([d[o + 2 * c], d[o + 2 * c + 1]])) as f64; }
-        let q = match fit { Some(f) => f.map(&p), None => mv(p) };
+        let q = match fit {
+            Some(f) if per > 1 => {
+                if i % per == 0 { let r = f.map(&p); root_move = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]; }
+                [p[0] + root_move[0], p[1] + root_move[1], p[2] + root_move[2]]
+            }
+            Some(f) => f.map(&p),
+            None => mv(p),
+        };
         for c in 0..3 { d[o + 2 * c..o + 2 * c + 2].copy_from_slice(&f32_to_f16(q[c] as f32).to_le_bytes()); }
         before.push(p);
         after.push(q);
@@ -848,7 +861,7 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal fit 3 kinds={} fit={} all88={}",
+    let jhead = format!("# esconvert journal fit 4 kinds={} fit={} all88={}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
@@ -1101,7 +1114,7 @@ fn run() -> Result<()> {
         }
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
     }
-    let mut txt = String::from("# converted models (esconvert fit 3): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 4): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {

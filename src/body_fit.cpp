@@ -866,8 +866,14 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     build_index_into(index);
     auto kit_rec = [&](uint32_t k) -> uintptr_t { const auto it = index.find(k); return it == index.end() ? 0 : it->second; };
     uintptr_t rec = kit_rec(kit);
-    if (!rec)
+    if (!rec) {
+        if (g_log) {
+            char line[120];
+            snprintf(line, sizeof line, "body fit: kit %08X is not in the kit store (%zu kits there)", kit, index.size());
+            g_log(line);
+        }
         return out;
+    }
     uint32_t cnt = 0;
     uintptr_t pp = 0;
     for (int depth = 0; depth < 4; ++depth) {
@@ -881,8 +887,14 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
             break;
         rec = b;
     }
-    if (!pp || !cnt || cnt > 32)
+    if (!pp || !cnt || cnt > 32) {
+        if (g_log) {
+            char line[120];
+            snprintf(line, sizeof line, "body fit: kit %08X has no parts (count %u)", kit, cnt);
+            g_log(line);
+        }
         return out;
+    }
     for (uint32_t i = 0; i < cnt; ++i) {
         uint64_t m = 0;
         if (rd(pp + size_t(i) * 184 + 8, m) && m && std::find(out.begin(), out.end(), m) == out.end())
@@ -901,7 +913,11 @@ std::vector<uint32_t> body_fit_last_previewed()
     size_t i = g_prev_times.size() - 1;
     while (i > 0 && g_prev_times[i].second - g_prev_times[i - 1].second <= 150)
         --i;
-    out.push_back(g_prev_times[i].first);
+    // 0.32.214: the whole burst, looked-at first (then the next and the previous tile, then the worn look); the
+    // caller takes the first ones that have models (a remove tile such as "Clean Shaven" has none)
+    for (; i < g_prev_times.size(); ++i)
+        if (std::find(out.begin(), out.end(), g_prev_times[i].first) == out.end())
+            out.push_back(g_prev_times[i].first);
     return out;
 }
 void body_fit_material_test(bool on)
@@ -1007,14 +1023,17 @@ bool body_fit_any_stuck()
     return false;
 }
 
+// 0.32.214: only the shop's own previews (kept_styles calls this after its "mod is dressing" check): the mod's
+// re-dressing right after a preview made the worn look the "last preview" and the report named a worn kit
+void body_fit_note_shop_preview(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_prev_mx);
+    g_prev_times.emplace_back(kit, GetTickCount64());
+    if (g_prev_times.size() > 64)
+        g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
+}
 void body_fit_on_preview(uint32_t kit)
 {
-    {
-        std::lock_guard<std::mutex> l(g_prev_mx);
-        g_prev_times.emplace_back(kit, GetTickCount64());
-        if (g_prev_times.size() > 64)
-            g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 32);
-    }
     std::lock_guard<std::mutex> l(g_mx);
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
