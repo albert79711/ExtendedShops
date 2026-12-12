@@ -39,6 +39,7 @@ struct RuleSettings {
     bool logo = true;                  // tiles of NPC styles show logo.png from the mod's folder
     bool npc_tab = true;               // NPC hairstyles in a tab of their own instead of the Special tab
     bool hair_variants_tab = true;     // NPC hairstyles sharing a game hairstyle's 3D model in a tab of their own
+    bool hair_variant_tiles = true;    // 0.32.149: NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
     bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
     bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)

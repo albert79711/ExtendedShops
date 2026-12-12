@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "hair_variants.hpp"
 #include "mod_gui.hpp"
 #include "input_device.hpp"
 #include "body_fit.hpp"
@@ -1637,9 +1638,14 @@ bool is_hair_kit(uint32_t kit)
     return g_hair_kit_set.count(kit) != 0;
 }
 
+// 0.32.154 (Nico 17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
+std::atomic<int> g_tie_hair_switch{-1};
+std::atomic<bool> g_tie_hair_keys{false};
+
 uint32_t tied_hair_item(uint32_t model)
 {
-    if (!g_options.tattoo_hair)
+    const int sw = g_tie_hair_switch.load(std::memory_order_relaxed);
+    if (sw == 0 || (sw < 0 && !g_options.tattoo_hair))
         return 0;
     return model == 0x3F959856u ? g_options.tattoo_hair_lucia : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
 }
@@ -2030,7 +2036,7 @@ void note_booked_purchase()
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (kit && model && g_options.remember)
-        note_bought(model, kit);
+        note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
 }
 
 void on_purchase_applied(bool ok)
@@ -2048,7 +2054,7 @@ void on_purchase_applied(bool ok)
         kit = 0;
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (ok && kit && model && g_options.remember && !is_reset_item(kit))
-        note_bought(model, kit);
+        note_bought(model, hair_variant_chosen(kit));
 }
 
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
@@ -3887,6 +3893,8 @@ void keyboard_keys(WORD pad_now)
         g_pad_events.fetch_or(1);
     else if (on && (edge(5) || edge(7)))
         g_pad_events.fetch_or(1); // 0.32.131 (Nico): Backspace / Esc close the random look
+    if (!on && hair_variant_keys() && (edge(0) || edge(1)))
+        hair_variant_pad(edge(0) ? +1 : -1); // 0.32.149: arrow up / down on an NPC hairstyle tile with variants
     if (on) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);
@@ -3941,16 +3949,32 @@ void pad_thread_main()
                 g_pad_events.fetch_or(256);
             else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
-        } else if (!g_random_on.load(std::memory_order_relaxed) && g_camera_keys.load(std::memory_order_relaxed)) {
+        } else if (!g_random_on.load(std::memory_order_relaxed) &&
+                   (g_camera_keys.load(std::memory_order_relaxed) || g_tie_hair_keys.load(std::memory_order_relaxed))) {
+            // 0.32.154: L3 = tied-back hair on / off in the studio (tattoo_camera.cpp shows the panel); R3 is the
+            // random look's hold button, so it cannot be used alone here.
+            if (g_tie_hair_keys.load(std::memory_order_relaxed)) {
+                want |= 0x0040;
+                if (pressed & 0x0040)
+                    g_camera_pad.fetch_or(8);
+            }
             // 0.32.120 (Nico 2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
             // (tattoo_camera.cpp); the game does not get them there.
-            // 0.32.133: X (PlayStation square) = back to the game's camera.
+            if (g_camera_keys.load(std::memory_order_relaxed)) {
+                want |= 0x0003;
+                if (pressed & 0x0001)
+                    g_camera_pad.fetch_or(1);
+                else if (pressed & 0x0002)
+                    g_camera_pad.fetch_or(2);
+            }
+
+        } else if (!g_random_on.load(std::memory_order_relaxed) && hair_variant_keys()) {
+            // 0.32.149 (Nico 16:57): on an NPC hairstyle tile with variants D-pad up / down step through them.
             want = 0x0003;
             if (pressed & 0x0001)
-                g_camera_pad.fetch_or(1);
+                hair_variant_pad(+1);
             else if (pressed & 0x0002)
-                g_camera_pad.fetch_or(2);
-
+                hair_variant_pad(-1);
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
@@ -6460,6 +6484,22 @@ void kept_styles_forget()
     g_look_strikes = 0;
     log("kept NPC styles forgotten");
 }
+
+bool tie_hair_on()
+{
+    const int sw = g_tie_hair_switch.load(std::memory_order_relaxed);
+    return sw < 0 ? g_options.tattoo_hair : sw != 0;
+}
+
+void set_tie_hair(bool on) { g_tie_hair_switch.store(on ? 1 : 0, std::memory_order_relaxed); }
+
+bool tie_hair_possible()
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    return model == 0x3F959856u ? g_options.tattoo_hair_lucia != 0 : model == 0x1545B75Du ? g_options.tattoo_hair_jason != 0 : false;
+}
+
+void set_tie_hair_keys(bool on) { g_tie_hair_keys.store(on, std::memory_order_relaxed); }
 
 uint32_t take_tattoo_camera_pad()
 {

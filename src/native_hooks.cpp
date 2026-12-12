@@ -21,6 +21,7 @@
 #include "native_aliases.hpp"
 #include "npc_outfits.hpp"
 #include "hair_duplicates.hpp"
+#include "hair_variants.hpp"
 #include "virtual_hair.hpp"
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
@@ -488,13 +489,16 @@ bool is_head_neck_node(uint32_t studio, uint32_t node)
 {
     // Head & Neck and, for the tattoos on the nape (Nico 2026-12-12 13:23), Back.
     constexpr uint32_t kBackRow = 0x12D4399Au;
-    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0 || node == kBackRow || node == kNpcTattooTabNode + 2)
+    // 0.32.154 (Nico 17:13): and the Piercings row (its zone leaves and the NPC piercing tab).
+    constexpr uint32_t kPiercingRow = 0x9AB9D8BEu, kNpcPiercingTab = 0xE57D5A4Eu;
+    if (node == kHeadNeckNode || node == kNpcTattooTabNode + 0 || node == kBackRow || node == kNpcTattooTabNode + 2 ||
+        node == kPiercingRow || node == kNpcPiercingTab)
         return true;
     static std::unordered_map<uint32_t, std::vector<uint32_t>> nodes_of;
     auto it = nodes_of.find(studio);
     if (it == nodes_of.end() || it->second.size() < 3) {
         std::vector<uint32_t> all;
-        for (uint32_t row : {kHeadNeckNode, kBackRow}) {
+        for (uint32_t row : {kHeadNeckNode, kBackRow, kPiercingRow}) {
             std::vector<TabItem> items;
             std::vector<uint32_t> nodes;
             if (g_game_base && items_below(g_game_base, studio, row, items, nodes))
@@ -1410,7 +1414,11 @@ void answer_set_entries(NativeCallContext* c)
             // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
             // the others; the game's own hairstyles are in neither.
             const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
-            auto wanted = [&](uint32_t kit) { return !split || is_hair_variant(kit) == variant_tab; };
+            // 0.32.149: hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
+            // them (hair_variants.cpp).
+            auto wanted = [&](uint32_t kit) {
+                return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
+            };
             // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
             if (g_rules->settings().compare_hair)
                 for (const HairDuplicate& h : kHairDuplicates)

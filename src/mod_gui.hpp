@@ -19,7 +19,20 @@
 
 namespace extshops {
 
-enum class GuiKind : unsigned char { Section, Toggle, Choice, Action, Info, Progress };
+// Text (0.32.152): up to two lines of explanation across the list. Cards (0.32.152, Nico: presets as pictures side by
+// side): the row fills the whole list with `cards`; left / right picks one, A reports {id, card index}.
+enum class GuiKind : unsigned char { Section, Toggle, Choice, Action, Info, Progress, Text, Cards };
+
+struct GuiCard {
+    std::string title;
+    std::string badge;                // small pink line under the title ("RECOMMENDED")
+    std::vector<std::string> bullets; // on the picture
+    std::string help;                 // under the list while it is picked
+    std::string warning;              // 0.32.158: an amber warning line on the picture (empty = none)
+    bool active = false;              // the settings match it now
+    int picture = 0;                  // gui_presets.hpp
+    bool operator==(const GuiCard&) const = default;
+};
 
 struct GuiRow {
     GuiKind kind = GuiKind::Info;
@@ -31,6 +44,8 @@ struct GuiRow {
     int progress = -1;       // Progress: 0..1000
     std::string recommended; // "On", "Off", a value; empty = none
     bool changed = false;    // differs from the recommended value (a small mark)
+    std::vector<GuiCard> cards; // Cards
+    int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
 };
 
 struct GuiPage {

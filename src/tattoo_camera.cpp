@@ -142,6 +142,7 @@ void save()
     std::fprintf(f, "# studio NPC-tattoo camera-item (Page Up / Page Down on an NPC tattoo in the studio)\n");
     for (const auto& [key, item] : g_picks)
         std::fprintf(f, "%08X %08X %08X\n", static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key), item);
+    std::fprintf(f, "tied_hair %d\n", tie_hair_on() ? 1 : 0);
     std::fprintf(f, "# zone studio first-camera-of-zone camera (stays for every NPC tattoo of the zone)\n");
     for (const auto& [key, item] : g_zone_pick)
         std::fprintf(f, "zone %08X %08X %08X\n", static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key), item);
@@ -375,6 +376,10 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
             g_zone_pick[(uint64_t(studio) << 32) | kit] = item;
             continue;
         }
+        if (std::sscanf(line, "tied_hair %d", &on) == 1) {
+            set_tie_hair(on != 0);
+            continue;
+        }
         if (std::sscanf(line, "own_cameras %d", &on) == 1) {
             continue; // 0.32.138: the switch is gone, own cameras are always on
         }
@@ -412,13 +417,17 @@ void panel_tick()
     const uint64_t now = GetTickCount64();
     const uint32_t kit = g_focus_kit;
     const uint32_t studio = current_studio();
-    // 0.32.120 (Nico 14:52: only on the mod's items): shown exactly while the blackboard key names an NPC tattoo.
-    bool want = studio && kit && !random_look_on();
-    std::string text;
-    if (want) {
+    // 0.32.120 (Nico 14:52: only on the mod's items): the camera part exactly while the blackboard key names an NPC
+    // tattoo. 0.32.154 (Nico 17:13): the hair part wherever the studio ties the hair back (Head & Neck, Back,
+    // Piercings), to switch between the tied-back hair and the own hairstyle.
+    const bool pad = last_input_device() == InputDevice::Controller;
+    const bool hair = studio && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
+    bool cam = studio && kit && !random_look_on();
+    std::string head, body, keys;
+    if (cam) {
         const std::vector<uint32_t> candidates = tattoo_camera_candidates(studio);
         if (candidates.empty()) {
-            want = false;
+            cam = false;
         } else {
             const uint32_t cur = pose_stand_in(kit);
             const auto it = std::find(candidates.begin(), candidates.end(), cur);
@@ -429,18 +438,30 @@ void panel_tick()
             // 0.32.126: a thin bar under the count shows where the camera sits in the zone's list
             const int frac = it == candidates.end() ? 0
                                                     : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
-            text = std::string(pose_override() ? "~+" : "~-") + (pose_override() ? count : "Game camera") + "\n%" + std::to_string(frac) + [&] {
-                       // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
-                       const std::string name = it == candidates.end() ? std::string() : camera_name(cur);
-                       return std::string(name.empty() ? "" : "\n=Camera\n^" + name) +
-                              "\nChooses how the studio shows this NPC tattoo." +
-                              "\nYour choice is kept for this tattoo.";
-                   }() +
-                   "\n-\n" +
-                   (last_input_device() == InputDevice::Controller
-                        ? std::string(">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera")
-                        : std::string(">Page Up|Next camera\n>Page Down|Previous camera"));
+            head += "~+" + count + "\n%" + std::to_string(frac) + "\n";
+            // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
+            const std::string name = it == candidates.end() ? std::string() : camera_name(cur);
+            if (!name.empty())
+                body += "=Camera\n^" + name + "\n";
+            body += "Chooses how the studio shows this NPC tattoo.\nYour choice is kept for this tattoo.\n";
+            keys += pad ? ">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera\n"
+                        : ">Page Up|Next camera\n>Page Down|Previous camera\n";
         }
+    }
+    if (hair) {
+        const bool on = tie_hair_on();
+        head += std::string(on ? "~+Hair tied back" : "~-Own hairstyle") + "\n";
+        if (!cam)
+            body += "Ties the hair back in the previews so face,\nneck and ears can be seen.\n";
+        keys += std::string(pad ? ">L3|" : ">T|") + (on ? "Show own hairstyle" : "Tie the hair back") + "\n";
+    }
+    set_tie_hair_keys(hair);
+    bool want = cam || hair;
+    std::string text;
+    if (want) {
+        text = head + body + "-\n" + keys;
+        if (!text.empty() && text.back() == '\n')
+            text.pop_back();
     }
     if (!want) {
         if (g_panel_shown && random_look_on()) {
@@ -457,7 +478,7 @@ void panel_tick()
     if (now - tried < 150)
         return;
     tried = now;
-    if (overlay_side_panel(g_title + ": tattoo camera", text)) {
+    if (overlay_side_panel(g_title + (cam ? ": tattoo camera" : ": tattoo studio"), text)) {
         if (!g_panel_shown && g_log)
             g_log("tattoo camera: panel shown");
         g_panel_shown = true;
@@ -517,6 +538,19 @@ void tattoo_camera_tick(const vise::Host& host)
             step(host, i == 0 ? 1 : -1);
         g_was_down[i] = down;
     }
+    // 0.32.154: T (keyboard) / L3 (pad) = tied-back hair on / off while the studio ties it (panel shown)
+    static bool t_was = false;
+    const bool t = (GetAsyncKeyState('T') & 0x8000) != 0;
+    if (g_panel_shown && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
+        ((t && !t_was) || (pad & 8u))) {
+        set_tie_hair(!tie_hair_on());
+        save();
+        if (g_log)
+            g_log(std::string("tattoo studio: tied-back hair ") + (tie_hair_on() ? "on" : "off") + " (T / L3)");
+        if (g_refresh && GetForegroundWindow())
+            refresh_start(g_focus_kit); // the next preview shows it
+    }
+    t_was = t;
     // 0.32.138 (Nico 16:08): no sticky zone camera and no H / X reset any more; each NPC tattoo keeps its own pick.
 }
 
