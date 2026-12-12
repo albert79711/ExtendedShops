@@ -180,8 +180,12 @@ uint32_t hair_variant_on_insert(uint32_t kit)
         return kit;
     // The shop puts the whole look into its preview, the style looked at last; the tick reads the last one once the
     // burst is over (hair_variants_tick).
-    g_last_insert.store(kit, std::memory_order_relaxed);
-    g_last_insert_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    // 0.32.172: the looked-at style is the FIRST of the burst (log 18:16: the tile's kit, then the kept styles the
+    // shop puts back in); a burst starts after 80 ms without an insert.
+    const uint64_t now = GetTickCount64();
+    if (now - g_last_insert_ms.load(std::memory_order_relaxed) >= 80)
+        g_last_insert.store(kit, std::memory_order_relaxed);
+    g_last_insert_ms.store(now, std::memory_order_relaxed);
     return hair_variant_chosen(kit);
 }
 
@@ -217,7 +221,7 @@ void hair_variants_tick(const vise::Host&)
         return;
     if (!shop_menu_open() && g_focus.load())
         g_focus.store(nullptr);
-    // 0.32.167: the focus = the style the last preview burst ended with (the looked-at one), read 80 ms after it.
+    // 0.32.167/172: the focus = the style the last preview burst started with (the looked-at one), read 80 ms after it.
     static uint64_t focus_from = 0;
     const uint64_t burst_at = g_last_insert_ms.load(std::memory_order_relaxed);
     if (burst_at != focus_from && GetTickCount64() - burst_at >= 80 && g_hop.stage == 0) {
