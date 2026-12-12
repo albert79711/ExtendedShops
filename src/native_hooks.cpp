@@ -813,7 +813,7 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         removed += remove_node(g_game_base, type, kResetLegacyTab) ? 1 : 0;
         for (const ResetAction& a : kResetActions)
-            if (!wanted || a.shop != shop || !reset_entry_ready(a))
+            if (a.node && (!wanted || a.shop != shop || !reset_entry_ready(a)))
                 removed += remove_node(g_game_base, type, a.node) ? 1 : 0;
     }
     if (removed && g_log)
@@ -831,7 +831,7 @@ void add_reset_entry()
         uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
                           kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
-            if (a.shop != shop || !reset_entry_ready(a))
+            if (!a.node || a.shop != shop || !reset_entry_ready(a))
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
@@ -857,7 +857,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     const ResetShop shop = reset_shop_of(type);
     const ResetAction* action = nullptr;
     for (const ResetAction& a : kResetActions)
-        if (a.node == node && a.shop == shop)
+        if (a.node && a.node == node && a.shop == shop)
             action = &a;
     if (!action)
         return false;
@@ -1183,6 +1183,25 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                                                       t->pages, other_models.empty() ? nullptr : &other_models) : 0;
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
+        // 0.32.196: the beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
+        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
+            g_rules->settings().remove_entry) {
+            static bool templated = false;
+            if (!templated) {
+                templated = true;
+                if (const size_t index = virtual_style_index(kBeardOffTile); index != SIZE_MAX)
+                    force_style_template(index, merged[0].item);
+                if (g_log) {
+                    char line[120];
+                    std::snprintf(line, sizeof line, "tile %08X to take beards off in the NPC beard tab: stands on item %08X",
+                                  kBeardOffTile, merged[0].item);
+                    g_log(line);
+                }
+            }
+            SetEntry e = merged[0];
+            e.item = kBeardOffTile;
+            merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+        }
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
         made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
@@ -1602,7 +1621,7 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
     if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
         return;
     for (const ResetAction& a : kResetActions)
-        if (a.node == node)
+        if (a.node && a.node == node)
             return;
     struct Made {
         const SetEntry* from = nullptr;

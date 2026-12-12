@@ -42,7 +42,11 @@ inline constexpr ResetAction kResetActions[] = {
     {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio, 0xE57D5A3Du},
     {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), ResetShop::Studio},
     {0xE57D5A3Bu, 0xE57D5A37u, group_bit(StyleGroup::Nails), ResetShop::NailSalon},
+    // 0.32.196 (Nico 20:22: no way to take an NPC beard off in the beard menu, Lucia's game has no shave tile):
+    // no menu entry of its own (node 0), the tile stands first in the barbers' NPC beard tab.
+    {0u, 0xE57D5A3Eu, group_bit(StyleGroup::FacialHair), ResetShop::Barber},
 };
+inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
 // Nodes of earlier versions, only taken out again: the studios' single entry had the barber's key, 0.22.2 to
 // 0.22.8 had a tab in Creative Styles.
 inline constexpr uint32_t kResetLegacyTab = 0xE57D5A35u;

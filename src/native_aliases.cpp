@@ -825,6 +825,7 @@ void detour(NativeCallContext* c)
             static std::atomic<uint64_t> last{0};
             const uint64_t now = GetTickCount64();
             if (now - last.exchange(now) > 3000) {
+                kept_styles_shop_changed_look();
                 char line[120];
                 std::snprintf(line, sizeof line, "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
                               static_cast<uint32_t>(record[2] >> 32), record[1] == 0x05A6C39Dull ? "out" : "in");
