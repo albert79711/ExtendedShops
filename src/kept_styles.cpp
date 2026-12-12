@@ -4663,7 +4663,7 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
 
 // 0.32.134: the studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
 // player's hairstyle and is no underwear ("Studio set 2" was that hair, Nico 15:50). Sets holding one are dropped.
-void underwear_drop_style_sets(EntityHandle ped)
+void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
 {
     static uint64_t last = 0;
     if (GetTickCount64() - last < 5000)
@@ -4679,9 +4679,17 @@ void underwear_drop_style_sets(EntityHandle ped)
         if (is_style_kit(k))
             if (const uint32_t c = kit_category(k))
                 style_cats.push_back(c);
+    static const uint64_t kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
     const auto bad = [&](uint32_t k) {
         if (npc_kit_has_model(k))
             return true; // 0.32.141: a previewed NPC style (grill ...), no underwear
+        if (kit_type) {
+            // 0.32.144: underwear is clothing (kit type > 0); the studio's previewed tattoos are type 0
+            vise::NativeCall c;
+            c.push_u32(k);
+            if (host.invoke_native(kit_type, c) == VISE_OK && c.return_i32() == 0)
+                return true;
+        }
         const uint32_t c = kit_category(k);
         return c && std::find(style_cats.begin(), style_cats.end(), c) != style_cats.end();
     };
@@ -4882,7 +4890,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         return;
     }
     if (in_game && ped.valid() && !shop_menu_open())
-        underwear_drop_style_sets(ped);
+        underwear_drop_style_sets(host, ped);
     if (want < 0 || !in_game || !ped.valid())
         return;
     if (want == 3) {
