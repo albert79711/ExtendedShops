@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.216";
+constexpr const char* kVersion = "0.32.218";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -2017,6 +2017,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
                                    extshops::load_text(g_ini, L"hair_variant", L"Variant"));
+    extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
     extshops::item_texts_add(extshops::kNpcHairVariantTabNode, extshops::load_text(g_ini, L"variants_tab", L"Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
         extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
