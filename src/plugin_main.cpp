@@ -175,7 +175,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.piercings_max = num(L"piercings_max", 4, 0, 12);
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
-    g_random.loop_seconds = num(L"loop_seconds", 3, 3, 3600);
+    g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
         GetPrivateProfileIntW(L"Random", L"loop_3s_done", 0, g_ini.c_str()) == 0) {
