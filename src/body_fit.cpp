@@ -1,6 +1,8 @@
 #include "body_fit.hpp"
 
 #include "rig_pairs.hpp"
+#include "appearance_items.hpp"
+#include "kept_styles.hpp"
 
 #include <windows.h>
 
@@ -740,6 +742,54 @@ void body_fit_reload_converted_later(const std::wstring& file)
 }
 void body_fit_set(bool on) { g_on = on; }
 bool body_fit_list_skipped() { return g_list_skipped; }
+// 0.32.206: every part model of every kit in store 0, for esconvert (--kitmodels): styles whose models are not in
+// the shipped list (unnamed in the name list, NPC kits the mod found later) get converted too; esconvert reads the
+// real name out of each model file. Returns the number of models written.
+size_t body_fit_dump_kit_models(const std::wstring& path)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base)
+        return 0;
+    build_index();
+    // model -> (a kit using it, whether that kit is one of the mod's styles); variants take their base kit's parts
+    std::unordered_map<uint64_t, std::pair<uint32_t, bool>> models;
+    for (const auto& [kit, rec0] : g_index) {
+        AppearanceItem it{};
+        const bool mine = describe_style(kit, it);
+        uintptr_t rec = rec0;
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        for (int depth = 0; depth < 4; ++depth) {
+            if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+                break;
+            uint32_t base = 0;
+            if ((cnt && pp) || !rd(rec + 4, base) || !base)
+                break;
+            const uintptr_t b = kit_record(base);
+            if (!b)
+                break;
+            rec = b;
+        }
+        if (!pp || !cnt || cnt > 32)
+            continue;
+        for (uint32_t i = 0; i < cnt; ++i) {
+            uint64_t m = 0;
+            if (!rd(pp + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            auto [e, fresh] = models.emplace(m, std::make_pair(kit, mine));
+            if (!fresh && mine && !e->second.second)
+                e->second = {kit, true};
+        }
+    }
+    FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return 0;
+    fputs("# <part model> <kit> <m = one of the mod's styles> (ExtendedShops for esconvert --kitmodels)\n", f);
+    for (const auto& [m, k] : models)
+        fprintf(f, "%016llX %08X %s\n", (unsigned long long)m, k.first, k.second ? "m" : "-");
+    fclose(f);
+    return models.size();
+}
 void body_fit_material_test(bool on)
 {
     g_material = on;

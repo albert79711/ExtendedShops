@@ -264,7 +264,10 @@ void convert_start()
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    g_proc = launch(L"--kinds " + kinds, false);
+    // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
+    const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
+    log("kit models for the converter: " + std::to_string(km));
+    g_proc = launch(L"--kinds " + kinds + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
     g_since_start = 0.0;
     log("started for " + narrow(kinds));
     if (g_proc)
@@ -385,14 +388,14 @@ static void refresh_old_conversion()
     char line[512];
     bool fit2 = false, any = false;
     if (fgets(line, sizeof line, f))
-        fit2 = strstr(line, "esconvert fit 2") != nullptr;
+        fit2 = strstr(line, "esconvert fit 3") != nullptr;
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
     if (fit2 || !any || esconvert_running_elsewhere())
         return;
-    log("converted styles are from an older converter (head move only): converting them again with the face fit");
-    notify(Notice::Action, "convert", "Fitting styles again with the improved face fit (one time, in the background)");
+    log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit models)");
+    notify(Notice::Action, "convert", "Fitting styles again: improved fit, more parts (one time, in the background)");
     convert_start();
 }
 
