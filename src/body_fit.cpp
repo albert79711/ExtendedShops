@@ -59,6 +59,7 @@ struct Patch {
 };
 std::mutex g_mx;
 std::vector<Patch> g_patches;
+bool g_list_skipped = false;            // 0.32.204: converted.txt not used (cut-off conversion)
 int g_rig = 0;                         // body the patches are for (1 female, 2 male)
 std::vector<uint32_t> g_preview_queue; // kits a shop previewed, patched on the next tick
 std::unordered_set<uint32_t> g_done;   // kits already looked at for this body
@@ -680,6 +681,18 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, buf, sizeof buf, nullptr, nullptr);
         g_dir_utf8 = buf;
     }
+    {
+        // 0.32.204: a conversion was cut off (game closed while esconvert wrote): a file may be half written, so the
+        // game's own files are used until convert.cpp has converted again
+        const size_t slash = file.find_last_of(L"\\/");
+        const std::wstring marker = (slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1)) + L"convert_running.txt";
+        g_list_skipped = !fresh && GetFileAttributesW(marker.c_str()) != INVALID_FILE_ATTRIBUTES;
+        if (g_list_skipped) {
+            if (g_log)
+                g_log("body fit: the last conversion did not finish (convert_running.txt): converted files not used until it is redone");
+            return;
+        }
+    }
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
         return;
@@ -726,6 +739,7 @@ void body_fit_reload_converted_later(const std::wstring& file)
     g_reload_file = file;
 }
 void body_fit_set(bool on) { g_on = on; }
+bool body_fit_list_skipped() { return g_list_skipped; }
 void body_fit_material_test(bool on)
 {
     g_material = on;

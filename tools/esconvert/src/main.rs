@@ -688,6 +688,16 @@ fn run() -> Result<()> {
         println!("{found} {all} {total}");
         return Ok(());
     }
+    // 0.32.204: a marker while files are being written; the mod does not use converted files while it exists
+    // without a running esconvert (the run was cut off: a file may be half written) and converts again
+    let marker = out.join("convert_running.txt");
+    let _ = std::fs::write(&marker, "esconvert is writing converted files\n");
+    #[cfg(windows)]
+    unsafe {
+        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; }
+        let name: Vec<u16> = "Local\\ExtendedShopsEsconvert".encode_utf16().chain(std::iter::once(0)).collect();
+        let _ = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+    }
     let (fd, fv) = read("ambient_femalebody")?;
     let (md, mv) = read("ambient_malebody")?;
     let (female, fnames) = skeleton_full(&fd, fv)?;
@@ -789,6 +799,7 @@ fn run() -> Result<()> {
     for l in &lines { txt.push_str(l); txt.push('\n'); }
     std::fs::write(out.join("converted.txt"), txt)?;
     let _ = std::fs::write(out.join("convert_check.txt"), &check);
+    let _ = std::fs::remove_file(&marker);
     progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
     Ok(())
