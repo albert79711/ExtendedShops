@@ -676,6 +676,39 @@ void detour(NativeCallContext* c)
         // its outfit is not loaded. The menu makes a tab's list once per session and leaves out every item whose
         // kit does not exist then; loading all ~500 outfits ahead for that cost ~3.4 GB and ended in a failed
         // allocation of the game. The tile's outfit is asked for when the menu binds the tile (item_marks.cpp).
+        // 0.32.186 (Nico 19:16, "Currently sold out" on NPC Hairstyle 268 = 43B1E058): a style no model file of the
+        // mod brings (only NPCs nearby do) was listed while an NPC wore it; once that NPC left, the menu's purchase
+        // check asked again, the kit did not exist any more and the tile read "Sold Out". A style seen in the kit
+        // store this session stays "there".
+        static SafeMutex seen_mutex;
+        static std::unordered_set<uint32_t> seen;
+        if (c->arg_count >= 2 && c->args && c->result && (c->result[0] & 0xFF)) {
+            const uint32_t kit = low(c->args[1]);
+            if (is_virtual_item(kit)) {
+                std::lock_guard<SafeMutex> g(seen_mutex);
+                seen.insert(kit);
+            }
+        }
+        if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF)) {
+            const uint32_t kit = low(c->args[1]);
+            bool was_seen = false;
+            if (is_virtual_item(kit) && !is_reset_item(kit)) {
+                std::lock_guard<SafeMutex> g(seen_mutex);
+                was_seen = seen.count(kit) != 0;
+            }
+            if (was_seen) {
+                c->result[0] = 1;
+                static std::atomic<int> answered{0};
+                const int n = answered.fetch_add(1);
+                if (g_dev_log && (n < 5 || n == 100 || n == 1000)) {
+                    char line[180];
+                    std::snprintf(line, sizeof line, "dev: NPC style %08X left the kit store (no model file brings it), "
+                                  "still answered as there so it does not read Sold Out (%d so far)", kit, n + 1);
+                    g_dev_log(line);
+                }
+                return;
+            }
+        }
         if (c->arg_count >= 2 && c->args && c->result && !(c->result[0] & 0xFF) && npc_tiles_always()) {
             const uint32_t kit = low(c->args[1]);
             if (is_virtual_item(kit) && !is_reset_item(kit) && npc_kit_has_model(kit)) {
