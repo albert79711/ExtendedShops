@@ -4213,8 +4213,8 @@ void random_panel_tick()
             const TagGroup& g = kTagGroups[it.tag];
             const int n = g.last - g.first + 1, on_n = group_on_count(it.tag);
             const bool open = (g_group_open.load() >> it.tag) & 1u;
-            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + g.title + "|" +
-                    (on_n == n ? std::string("all") : on_n == 0 ? std::string("none") : std::to_string(on_n) + " of " + std::to_string(n)) + "\n";
+            (void)n;
+            menu += "[" + sel + (on_n ? "c" : "o") + "|" + g.title + "|" + (open ? "\xE2\x96\xBE" : "\xE2\x96\xB8") + "\n";
             break;
         }
         }
@@ -4245,12 +4245,9 @@ void random_panel_tick()
                               : std::string("~-Loop off")) +
         "\n~+Randomizes: " + random_what_title(what) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) + "\n" + menu + "-\n" +
-        (keyboard ? std::string(">Enter|Select\n>\xE2\x86\x90 \xE2\x86\x92|Change value\n>H|Hide this panel\n"
-                                ">Esc / Backspace|Close random look")
-                  : ">" + pad_name(o.pad_include) + "|Select\n" +
-                        ">" + pad_name(o.pad_loop) + " " + pad_name(o.pad_new) + "|Change value\n" +
-                        ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel\n" +
-                        ">" + pad_name(0x2000) + "|Close random look");
+        // 0.32.143 (Nico): only the key that hides the panel, the rest explains itself
+        (keyboard ? std::string(">H|Hide this panel")
+                  : ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel");
     if (overlay_side_panel("Random look", text)) {
         last = state;
         last_q = left_q;

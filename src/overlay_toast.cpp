@@ -652,6 +652,11 @@ void side_build()
                             DeleteObject(tick);
                         }
                         text_at(f_line, sel || on ? kTitle : kDim, bx + box + u, cy - ls.cy / 2, label);
+                        // 0.32.143: a tick row may carry a small mark on the right (a group's open / closed arrow)
+                        if (parts.size() > 2 && !parts[2].empty()) {
+                            const SIZE ms = measure(f_chip, parts[2]);
+                            text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
+                        }
                     } else if (type == L'b') {
                         text_at(f_key, kTitle, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
                     } else {
