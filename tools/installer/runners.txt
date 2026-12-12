@@ -86,3 +86,9 @@ look ?:\Games\GTAVI-Files\*\runners\sources\*
 look ?:\Games\GTAVI-Files\*\runners\*
 look ?:\Modding\*
 look ?:\Emulators\*
+
+# --- Runners the mod is known to work with (others show "should work, untested") ---
+tested larp.exe
+tested larpcity.exe
+tested larp-city.exe
+tested vodka.exe
