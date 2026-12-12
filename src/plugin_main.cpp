@@ -85,7 +85,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.160";
+constexpr const char* kVersion = "0.32.166";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1126,6 +1126,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
                                   "so in a message. Nothing is downloaded.",
                                   g_check_updates, true));
+    msg.rows.push_back(action_row("update_now", "Check for updates now",
+                                  "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
+                                  "the small window. Nothing is downloaded."));
     pages.push_back(std::move(msg));
 
     if (setup) {
@@ -1142,6 +1145,10 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         size_t styles = 0;
         const bool all = extshops::npc_outfits_loaded(&styles);
         about.rows.push_back(info_row("NPC styles loaded", std::to_string(styles) + (all ? " (all)" : "")));
+        about.rows.push_back(action_row("report", "Report a problem: write a report file",
+                                        "Writes ExtendedShops_report.txt into plugins\\ExtendedShops: version, game and runner, "
+                                        "settings, worn styles and the end of the log. Nothing is sent: write what happened at "
+                                        "the top and attach the file to your report (GitHub issue, Discord ...)."));
         about.rows.push_back(action_row("mod_info", "Show mod info and settings",
                                         "Version, game, folder, loaded NPC styles and every ini switch, in the small window "
                                         "and in ExtendedShops.log (for bug reports)."));
@@ -1235,6 +1242,80 @@ int step_in(const int* steps, int n, int now, int dir)
     if (steps[i] != now && dir > 0)
         return steps[i];
     return steps[std::clamp(i + dir, 0, n - 1)];
+}
+
+// 0.32.158 (Nico): a file the player attaches to a bug report; nothing is sent anywhere.
+std::string file_tail(const std::wstring& path, size_t max_bytes)
+{
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                           OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return "(not found: " + narrow_path(path) + ")\n";
+    LARGE_INTEGER size{};
+    GetFileSizeEx(f, &size);
+    const long long from = size.QuadPart > static_cast<long long>(max_bytes) ? size.QuadPart - static_cast<long long>(max_bytes) : 0;
+    LARGE_INTEGER at{};
+    at.QuadPart = from;
+    SetFilePointerEx(f, at, nullptr, FILE_BEGIN);
+    std::string out(static_cast<size_t>(size.QuadPart - from), '\0');
+    DWORD got = 0;
+    ReadFile(f, out.data(), static_cast<DWORD>(out.size()), &got, nullptr);
+    CloseHandle(f);
+    out.resize(got);
+    if (from > 0) {
+        const size_t nl = out.find('\n');
+        if (nl != std::string::npos)
+            out.erase(0, nl + 1);
+        out = "(... earlier part left out ...)\n" + out;
+    }
+    return out;
+}
+
+void write_problem_report()
+{
+    const extshops::RuleSettings& s = g_rules.settings();
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring exe_dir = exe;
+    exe_dir = exe_dir.substr(0, exe_dir.find_last_of(L"\\/") + 1);
+    SYSTEMTIME now{};
+    GetLocalTime(&now);
+    char when[64];
+    snprintf(when, sizeof when, "%04u-%02u-%02u %02u:%02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+             now.wSecond);
+    size_t styles = 0;
+    const bool all = extshops::npc_outfits_loaded(&styles);
+    const int preset = matching_preset();
+    std::string r;
+    r += "ExtendedShops problem report\n============================\n\n";
+    r += "WHAT HAPPENED? (please write it here: what you did, what you expected, what you saw instead)\n\n\n\n";
+    r += "----------------------------------------------------------------------------------------------\n";
+    r += std::string("Written: ") + when + "\n";
+    r += std::string("ExtendedShops: ") + kVersion + (g_info_hot_loaded ? " (hot reload)" : "") + "\n";
+    r += "Game / runner: " + narrow_path(exe) + "\n";
+    r += "Mod folder: " + narrow_path(g_dir) + "\n";
+    r += std::string("Preset: ") + (preset >= 0 ? kPresets[preset].name : "Custom") + "\n";
+    r += "NPC styles loaded: " + std::to_string(styles) + (all ? " (all)" : "") + "\n";
+    r += "Kept NPC styles: " + std::to_string(extshops::kept_style_kits().size()) + "\n";
+    r += std::string("Random look: ") + (g_info_random_on ? "on" : "off") + "\n";
+    r += std::string("Another look mod active: ") + (extshops::other_mod_changes_look() ? "yes" : "no") + "\n";
+    r += std::string("Conversion running: ") + (extshops::convert_running() ? "yes" : "no") + "\n\n";
+    r += "== Switches ==\n" + extshops::describe_switches(s) + "\n";
+    r += "== ExtendedShops.ini ==\n" + file_tail(g_ini, 64 * 1024) + "\n";
+    r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) + "\n";
+    r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
+    r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 400 * 1024) + "\n";
+    const std::wstring path = g_dir + L"ExtendedShops_report.txt";
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) {
+        menu_message("The report file could not be written", "report");
+        return;
+    }
+    fwrite(r.data(), 1, r.size(), f);
+    fclose(f);
+    log_line("menu window: problem report written (" + std::to_string(r.size() / 1024) + " KB)");
+    menu_message("Report saved: plugins\\ExtendedShops\\ExtendedShops_report.txt. Nothing was sent: attach it to your report",
+                 "report");
 }
 
 void finish_setup()
@@ -1366,6 +1447,11 @@ void gui_do(const extshops::GuiInput& in)
         extshops::gui_close();
     } else if (id == "reset_all") {
         reset_to_recommended();
+    } else if (id == "update_now") {
+        extshops::update_check_now(kVersion, &log_line);
+        menu_message("Checking for updates ...", "update-now");
+    } else if (id == "report") {
+        write_problem_report();
     } else if (id == "mod_info") {
         on_mod_info(nullptr);
     } else if (id == "worn") {
