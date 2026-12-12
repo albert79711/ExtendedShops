@@ -32,7 +32,9 @@ if [[ ! -f "$payload/plugins/ExtendedShops.asi" ]]; then
     cp "$root/assets/logo/logo_256.png" "$payload/plugins/ExtendedShops/logo.png"
     cp "$root/assets/symbol/symbol.png" "$payload/plugins/ExtendedShops/symbol.png"
     [[ -f "$root/assets/convert/convert_models.txt" ]] && cp "$root/assets/convert/convert_models.txt" "$payload/plugins/ExtendedShops/"
-    [[ -f "$root/build/esconvert.exe" ]] && cp "$root/build/esconvert.exe" "$payload/plugins/ExtendedShops/"
+    for exe in "$root/build/esconvert.exe" "$root/tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe"; do
+        if [[ -f "$exe" ]]; then cp "$exe" "$payload/plugins/ExtendedShops/"; break; fi
+    done
 fi
 
 mkdir -p build/installer "$root/build"
