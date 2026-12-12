@@ -949,7 +949,7 @@ fn run() -> Result<()> {
             if let (Some(f), Ok((d0, virt))) = (fit_for(*body), read(n)) {
                 let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
                 let base_fit = if n.starts_with("teethaccsgrills") { None } else { Some(f) };
-                let mut sc = [f64::MAX; 4];
+                let mut sc = [f64::MAX; 4]; // a way that fails stays at MAX
                 for v in 0..4 {
                     let (fit, facev, rm) = match v { 1 => (Some(f), &face_all, remap), 2 => (None, &face, remap), 3 => (base_fit, &face, &no_remap), _ => (base_fit, &face, remap) };
                     let mut d = d0.clone();
@@ -960,13 +960,17 @@ fn run() -> Result<()> {
                 const NAMES: [&str; 4] = ["normal", "whole-surface-fit", "head-move-only", "no-bone-rebinding"];
                 let line = format!("{n} body {body}: {} (mean skin distance error mm: normal {:.1}, whole surface {:.1}, head move {:.1}, no rebinding {:.1})\n",
                     NAMES[variant], sc[0], sc[1], sc[2], sc[3]);
-                eprint!("repair: {line}");
-                if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(out.join("reported_styles.txt")) { let _ = f.write_all(line.as_bytes()); }
+                if sc.iter().any(|x| *x < f64::MAX) {
+                    eprint!("repair: {line}");
+                    if let Ok(mut f) = std::fs::OpenOptions::new().append(true).create(true).open(out.join("reported_styles.txt")) { let _ = f.write_all(line.as_bytes()); }
+                }
             }
         }
         for s in ["", "+hi", "+lo"] {
             let full = format!("{n}{s}");
-            if !index.contains_key(&name64(&full)) { continue; }
+            // 0.32.212: a name that is a strand part (type 88, e.g. "hairpixie_..._base_full") is done by the strand
+            // pass; read as a model it failed with "bad pointer" (5 parts in Nico's 22:43 run, all converted as strands)
+            match index.get(&name64(&full)) { None => continue, Some(f) if arcs[f.arc].entries[f.entry].ty == Some(88) => continue, _ => {} }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
                 // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
