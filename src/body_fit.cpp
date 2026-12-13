@@ -366,10 +366,10 @@ void flush_slots()
 // wears them: Jason's bought pixie hair was the broken original next to Lucia, Nico 08:25); their slots stream the
 // file converted for that character unless the played character keeps the same model
 std::unordered_set<size_t> g_comp;
-size_t g_model_repl_size = SIZE_MAX; // 0.32.289: g_repl size the model index below was built for
+size_t g_model_repl_size = SIZE_MAX; // 0.32.292: g_repl size the model index below was built for
 size_t g_repl_cursor = 0; // 0.32.184: where the last tick's time ran out (0 = a pass is done)
 bool g_repl_pass_on = false;
-// 0.32.289: what a pass over the list did. The pass after a character switch (and the first of a session) writes
+// 0.32.292: what a pass over the list did. The pass after a character switch (and the first of a session) writes
 // one line instead of one per slot: 12,000 log lines were a good part of the 80-120 s such a pass took.
 struct PassCount {
     int on = 0, back = 0, busy = 0;
@@ -1245,7 +1245,7 @@ void body_fit_note_shop_preview(uint32_t kit)
     if (g_prev_times.size() > 2000)
         g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 1000);
 }
-// 0.32.289: the slots of one kit (its models and their named strand parts) are brought to the played body's files
+// 0.32.292: the slots of one kit (its models and their named strand parts) are brought to the played body's files
 // right now, ahead of the pass over the whole list. Nico 17:53: after a switch to Jason "many hairstyles broken"
 // (NPC Hairstyle 27, 141, 389, 592, 601, 708): the pass after the switch took 80 s and what was previewed in that
 // time loaded half its parts from the files fitted for Lucia's head, and kept them while it stayed loaded.
@@ -1491,11 +1491,12 @@ void body_fit_early_tick(double dt)
     if (!last_rig)
         return;
     need_load_saved();
-    static double since = 2.0;
+    static uint64_t last_ms = 0; // real time (dt is one frame's time, this runs about twice a second)
     static bool told = false;
-    if ((since += dt) < 1.0 && !g_repl_cursor)
+    const uint64_t now = GetTickCount64();
+    if (now - last_ms < 1000 && !g_repl_cursor)
         return;
-    since = 0.0;
+    last_ms = now;
     const bool on = repl_tick(last_rig, 250.0);
     if (!told && g_log && !g_repl_cursor) {
         told = true;
@@ -1504,7 +1505,7 @@ void body_fit_early_tick(double dt)
     }
 }
 
-// 0.32.289, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
+// 0.32.292, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
 // only went on inside body_fit_tick, which kept_styles calls twice a second: 15 ms of work per half second.
 void body_fit_swap_tick()
 {
@@ -1553,7 +1554,7 @@ int g_last_played_rig = 0;
 double g_since_fit = 0.0;
 } // namespace
 
-// 0.32.289: the played model as soon as kept_styles knows it (also in a loading screen and while it dresses, where
+// 0.32.292: the played model as soon as kept_styles knows it (also in a loading screen and while it dresses, where
 // body_fit_tick is not reached): a switch starts the pass at once. True when the played character changed.
 bool body_fit_model_seen(uint32_t model)
 {
@@ -1576,7 +1577,7 @@ bool body_fit_model_seen(uint32_t model)
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 {
     std::vector<uint32_t> reload;
-    // 0.32.289: real time. dt is one frame's time, but this runs twice a second: "every 2 s" was about every
+    // 0.32.292: real time. dt is one frame's time, but this runs twice a second: "every 2 s" was about every
     // minute, so a slot the game had in use at a switch got its file a minute or more after it was free
     double& since = g_since_fit;
     static uint64_t last_ms = 0;
