@@ -56,6 +56,7 @@ void body_fit_early_tick(double dt);
 void body_fit_on_preview(uint32_t kit);
 // 0.32.292: every frame (game thread): goes on with a pass over the converted files that is under way
 void body_fit_swap_tick();
+void body_fit_start_early_thread(); // 0.32.352: converted files on in the start screens, before the save's look streams
 // 0.32.292: the played model, as soon as it is known. True when the played character changed (a switch)
 bool body_fit_model_seen(uint32_t model);
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body

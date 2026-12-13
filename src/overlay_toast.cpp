@@ -2,6 +2,7 @@
 #include "text.hpp"
 
 #include "mod_picture.hpp"
+#include "mod_gui.hpp"
 
 #include <windows.h>
 
@@ -31,7 +32,12 @@ struct Text {
     ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
     bool big = false;  // 0.32.171: the centered window (bigger text, wider)
+    bool first = false; // the start message: goes up before everything that waits (0.32.356)
 };
+// 0.32.356 (Nico): at game start the "loaded" message comes first. While this is set, messages only wait; the start
+// message (first) opens it.
+std::atomic<bool> g_hold{false};
+bool g_first_came = false; // UI thread: the start message arrived (it may have been dropped as a repeat)
 constexpr COLORREF kWarn = RGB(255, 92, 92); // 0.32.171: the part of a line after '\x01', on its own line
 constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
@@ -44,6 +50,14 @@ bool game_in_front()
     DWORD front = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &front);
     return front == GetCurrentProcessId();
+}
+
+// 0.32.351 (Nico): while the mod's own menu or the random look panel is up, no messages (conversion progress
+// and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
+std::atomic<bool> g_side_up{false};
+bool messages_quiet()
+{
+    return gui_is_open() || g_side_up.load();
 }
 
 HANDLE g_thread = nullptr;
@@ -319,12 +333,30 @@ Slot* slot_of(HWND h)
 void wait_tick()
 {
     // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
-    const bool front = game_in_front();
+    const bool front = game_in_front() && !messages_quiet();
     if (!front)
         for (Slot& sl : g_slots)
             if (sl.visible)
                 hide(sl);
     const ULONGLONG now = GetTickCount64();
+    static bool held = false;
+    if (g_hold.load()) {
+        held = true;
+        auto it = std::find_if(g_waiting.begin(), g_waiting.end(), [](const Text* t) { return t->first; });
+        if (it == g_waiting.end() && !g_first_came)
+            return; // everything waits for the start message
+        if (it != g_waiting.end()) {
+            Text* t = *it;
+            g_waiting.erase(it);
+            g_waiting.push_front(t);
+        }
+        g_hold = false;
+    }
+    if (held) { // the wait behind the start message does not count as waiting too long
+        held = false;
+        for (Text* t : g_waiting)
+            t->at = now;
+    }
     while (!g_waiting.empty() && now - g_waiting.front()->at > kMostWaitMs) {
         delete g_waiting.front();
         g_waiting.pop_front();
@@ -440,7 +472,7 @@ void build_center(const Text& t)
 void panel_tick()
 {
     if (g_center_window) {
-        const bool want_c = g_center_on && game_in_front();
+        const bool want_c = g_center_on && game_in_front() && !messages_quiet();
         if ((IsWindowVisible(g_center_window) != FALSE) != want_c)
             push_center(want_c);
     }
@@ -1085,6 +1117,7 @@ DWORD WINAPI ui_thread(void*)
             g_side_title = p->first;
             g_side_text = p->second;
             delete p;
+            g_side_up = !g_side_title.empty();
             side_build();
             side_push(!g_side_title.empty() && game_in_front());
             continue;
@@ -1101,7 +1134,7 @@ DWORD WINAPI ui_thread(void*)
                 build_center(*t);
                 delete t;
             }
-            push_center(g_center_on && game_in_front());
+            push_center(g_center_on && game_in_front() && !messages_quiet());
             continue;
         }
         if (msg.message == kPanelMsg) {
@@ -1117,6 +1150,7 @@ DWORD WINAPI ui_thread(void*)
         if (msg.message == kShow) {
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             t->at = GetTickCount64();
+            g_first_came = g_first_came || t->first;
             // The same message up right now or waiting is not shown again, and at most every 10 s. A message for
             // a setting replaces the waiting one of that setting (and the shown one, at once).
             bool same = false;
@@ -1221,7 +1255,8 @@ void overlay_stop()
 bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
-bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key)
+bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key,
+               bool first = false)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -1229,6 +1264,7 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     // Shown when the game is in front; while another program is, it waits there (up to a minute).
     auto* t = new Text{wide(title), wide(line), wide(key), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
     t->list = list;
+    t->first = first;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
         return false;
@@ -1241,6 +1277,12 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
 {
     return post_text(title, line, seconds, false, key);
 }
+
+bool overlay_show_first(const std::string& title, const std::string& line, float seconds)
+{
+    return post_text(title, line, seconds, false, {}, true);
+}
+void overlay_hold(bool on) { g_hold = on; }
 
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
 {
