@@ -179,7 +179,7 @@ Die Einrichtung beim ersten Start bietet das als Voreinstellungen an (**Immersiv
 - **Alles, was du kaufst, steckt in den normalen Shop-Menüs:** neue Tabs und Kacheln sehen aus wie die des Spiels
 - **Echte Preise:** NPC-Styles kosten so viel wie der spieleigene Style, auf dem sie aufsetzen (oder nichts, wenn du willst)
 - **Passende Kamera und Optik:** NPC-Styles bekommen Kamera und Pose der Styles ihrer Art. Bei einem NPC-Tattoo kannst
-  du mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> eine andere Kamera wählen, und der Mod merkt sich deine Wahl.
+  du mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> (Steuerkreuz hoch / runter) eine andere Kamera wählen, und der Mod merkt sich deine Wahl.
   NPC-Piercings, die das Spiel ohne Metall lässt (das Studio zeigt sie schwarz), sind silbern wie die meisten Piercings
   aus dem Studio
 - **"Remove Mod Styles":** eigene Menüpunkte bei Friseur, Tattoostudio und Nagelstudio, die die Styles des Mods
@@ -454,25 +454,20 @@ Alle in `bin\plugins\ExtendedShops\`:
 <a name="bekannte-probleme"></a>
 <img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
-- **Einzelne Styles sehen noch falsch aus.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, und der Mod passt
-  sie an Jason und Lucia an, aber ein paar sitzen trotzdem nicht: Haare können über dem Kopf schweben oder durch ihn
-  ragen, Grillz an der falschen Stelle sitzen, und einzelne NPC-Styles sehen kaputt aus. Schau dir einen Style in der
-  Vorschau an, bevor du ihn kaufst.
-- **NPCs in der Welt:** bei manchen NPCs kann die Frisur kaputt aussehen, solange der Mod läuft (zum Beispiel lange
-  Zöpfe, die um den Kopf verstreut sind, mit einer kahlen Stelle). Wird untersucht.
-- **Lucia mit männlichen NPC-Bärten:** unter dem Bart kann ein schwarzer Schatten an ihrem Kiefer zu sehen sein.
+- **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
+  Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
+  sitzen an der falschen Stelle.
+- **Eingaben kommen hinter den Fenstern des Mods im Spiel an:** solange das Mod-Menü oder das Zufalls-Panel offen
+  ist, wirken manche Tasten auch im Spiel (wer das Zufalls-Panel neben einem Friseurstuhl mit Kreis schließt, setzt
+  sich auch in den Stuhl). Ein Fix ist unterwegs.
+- **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
+  bleiben.
 - **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
   wechseln.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
-- **Tattoo-Kamera:** bei NPC-Gesichtstattoos auf der linken Wange kann die Studiokamera rechts vom Gesicht bleiben, das
-  Tattoo ist dann nicht zu sehen. Wähl mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> (am Controller Steuerkreuz hoch /
-  runter) eine andere Kamera; der Mod merkt sich deine Wahl für dieses Tattoo.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
-- **NPC-Körpertattoos** (unterhalb des Kopfes) erscheinen im Studio erst, wenn das Spiel sie geladen hat, zum Beispiel
-  weil ein NPC damit in der Nähe war. `list_outfits_body_tattoos=1` lädt sie alle (im Test: sie verteilen sich auf rund
-  400 NPC-Modelle).
 - **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
   erscheinen erst nach einem Neustart. Auch neue Menüpunkte erscheinen erst nach einem Spielstart.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie

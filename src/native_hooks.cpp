@@ -1246,12 +1246,14 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
             static bool templated = false;
             if (!templated) {
                 templated = true;
+                // 0.32.269: the template its item entries were made of stays (the beards' own, item_tables.cpp); the
+                // tab's first beard only when it has none yet.
                 if (const size_t index = virtual_style_index(kBeardOffTile); index != SIZE_MAX)
-                    force_style_template(index, merged[0].item);
+                    set_style_template(index, merged[0].item);
                 if (g_log) {
                     char line[120];
                     std::snprintf(line, sizeof line, "tile %08X to take beards off in the NPC beard tab: stands on item %08X",
-                                  kBeardOffTile, merged[0].item);
+                                  kBeardOffTile, virtual_template(kBeardOffTile));
                     g_log(line);
                 }
             }

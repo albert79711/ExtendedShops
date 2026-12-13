@@ -1110,6 +1110,14 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
     remove(L"plugins\\ExtendedShops.asi", L"plugins\\ExtendedShops.asi");
     remove(L"plugins\\ExtendedShops.asi.old", L"plugins\\ExtendedShops.asi.old");
     remove(L"plugins\\.disabled\\ExtendedShops.asi", L"plugins\\.disabled\\ExtendedShops.asi");
+    // The pause-menu icon script (0.32.256+) lives in VISE's scripts folder; it holds no player data.
+    remove(L"scripts\\ExtendedShops_pause_icon.luau", L"scripts\\ExtendedShops_pause_icon.luau");
+    remove(L"scripts\\ExtendedShops\\pause_icon.png", L"scripts\\ExtendedShops\\pause_icon.png");
+    {
+        std::wstring sdir = join(r.dir, L"scripts\\ExtendedShops");
+        if (dir_exists(sdir) && !keep_settings) remove(L"scripts\\ExtendedShops", L"scripts\\ExtendedShops\\");
+        else if (dir_exists(sdir)) RemoveDirectoryW(sdir.c_str());  // only when empty
+    }
     if (keep_settings) {
         // Only the mod's own program files and logs; the player's files stay. Which files: what this program
         // carries, what installed.txt lists, and the usual set (for builds copied in by hand).
@@ -1127,7 +1135,8 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
         std::vector<std::wstring> done;
         for (const auto& rel : files) {
             std::wstring lr = lower(rel);
-            if (lr == L"plugins\\extendedshops.asi" || lr.rfind(L"plugins\\", 0) != 0) continue;  // only inside plugins
+            bool own_script = lr.rfind(L"scripts\\extendedshops\\", 0) == 0 || lr.rfind(L"scripts\\extendedshops_", 0) == 0;
+            if (lr == L"plugins\\extendedshops.asi" || (lr.rfind(L"plugins\\", 0) != 0 && !own_script)) continue;  // only the mod's files
             if (std::find(done.begin(), done.end(), lr) != done.end()) continue;
             done.push_back(lr);
             remove(rel, rel);
@@ -1668,7 +1677,7 @@ void draw_welcome(Graphics& gc, float W, float H) {
         std::wstring value;
     };
     const Row rows[] = {
-        {L"Adds", L"ExtendedShops.asi and its folder in your runner's plugins folder"},
+        {L"Adds", L"ExtendedShops.asi and its folder in your runner's plugins folder, and a pause-menu icon script in scripts"},
         {L"Needs", L"Game build 1.0.2.1 and VISE " + widen(kMinVise) + L" or newer. The installer can add VISE for you"},
         {L"Tested on", L"LarpCity and Vodka. Other larp forks should work"},
         {L"Keeps", L"Your settings, kept styles and saves. The game files are not touched"},
