@@ -105,11 +105,15 @@ else:
 meas = 0
 for line in open(os.path.join(repo, "docs/styles/hair_lengths.txt")):
     p = line.split()
-    if line.startswith("#") or len(p) < 6 or p[2] == "0":
+    if line.startswith("#") or len(p) < 4:
         continue
     n = p[1].lower()
     t = type_word(n)
     if t is None:
+        continue
+    if p[2] == "0":
+        # no strand part found under a known name: the improved name rule
+        models[mmh3.hash64(n, 0, signed=False)[0]] = by_name(t if t in TYPES else "flow", n) | (4 if is_dreads(t, n) else 0)
         continue
     models[mmh3.hash64(n, 0, signed=False)[0]] = measured(t, n, float(p[5])) | (4 if is_dreads(t, n) else 0)
     meas += 1

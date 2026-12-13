@@ -4420,14 +4420,34 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     std::vector<uint32_t> kits = kits_of_item(key);
     if (std::find(kits.begin(), kits.end(), key) == kits.end())
         kits.push_back(key);
-    bool any_model = false;
+    // the part models of the kit(s), read once (each body_fit_kit_models call walks the kit store index)
+    std::vector<uint64_t> models;
     for (uint32_t k : kits)
-        for (uint64_t m : body_fit_kit_models(k)) {
-            any_model = true;
-            if (const auto it = by_model.find(m); it != by_model.end()) {
-                cache[key] = it->second;
-                return it->second;
-            }
+        for (uint64_t m : body_fit_kit_models(k))
+            models.push_back(m);
+    const bool any_model = !models.empty();
+    // 0.32.279 (hair length audit, Nico: every style documented): every hairstyle without a kit entry writes its
+    // models once per session to hair_kit_models.txt ("<kit> <model>"), so the docs can list it with its measured
+    // length (the converter's kit_models.txt names each model under one kit only)
+    static std::unordered_set<uint32_t> written;
+    if (any_model && written.insert(key).second) {
+        std::wstring path = backup_file();
+        path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+        std::string lines;
+        char b[48];
+        for (uint64_t m : models) {
+            snprintf(b, sizeof b, "%08X %016llX\n", key, static_cast<unsigned long long>(m));
+            lines += b;
+        }
+        if (FILE* f = _wfopen(path.c_str(), written.size() == 1 ? L"w" : L"a")) {
+            fputs(lines.c_str(), f);
+            fclose(f);
+        }
+    }
+    for (uint64_t m : models)
+        if (const auto it = by_model.find(m); it != by_model.end()) {
+            cache[key] = it->second;
+            return it->second;
         }
     if (any_model)
         cache[key] = 0;
