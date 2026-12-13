@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "kept_styles.hpp"
+#include "wide_trace.hpp"
 #include "hair_variants.hpp"
 #include "mod_gui.hpp"
 #include "input_device.hpp"
@@ -2423,6 +2424,40 @@ void on_purchase_out_record(uint32_t item)
     g_record_out_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
+// 0.32.227 research: the item a purchase took out (count 0 right after) is back a second later, worn (07:17:45 ->
+// 07:17:46, NPC make-up 061AD6FE), so the next NPC make-up cannot be worn. For 8 s after a purchase the item taken out
+// and the one put in are read every script tick; the moment either changes, it is logged with the black box (the
+// game's native events of the 5 s before), to find what brings it back.
+uint32_t g_wo_inv = 0, g_wo_out = 0, g_wo_in = 0;
+uint64_t g_wo_until = 0;
+std::string g_wo_last;
+
+std::string wo_state()
+{
+    char b[160];
+    std::snprintf(b, sizeof b, "out %08X count %u %s, in %08X count %u %s", g_wo_out, inventory_item_count(g_wo_inv, g_wo_out),
+                  inventory_item_worn(g_wo_inv, g_wo_out) ? "worn" : "not worn", g_wo_in,
+                  inventory_item_count(g_wo_inv, g_wo_in), inventory_item_worn(g_wo_inv, g_wo_in) ? "worn" : "not worn");
+    return b;
+}
+
+void watch_out_item_tick()
+{
+    if (!g_wo_until)
+        return;
+    if (GetTickCount64() > g_wo_until) {
+        log("after the purchase, 8 s later: %s", wo_state().c_str());
+        g_wo_until = 0;
+        return;
+    }
+    const std::string now = wo_state();
+    if (now == g_wo_last)
+        return;
+    log("after the purchase, it changed: %s (was %s)", now.c_str(), g_wo_last.c_str());
+    wide_trace_purchase_started("the marks changed after a purchase: " + now);
+    g_wo_last = now;
+}
+
 void log_state_after_purchase()
 {
     const uint32_t in = g_after_in.exchange(0, std::memory_order_relaxed);
@@ -2430,6 +2465,13 @@ void log_state_after_purchase()
     if (!in)
         return;
     const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
+    if (out) {
+        g_wo_inv = inv;
+        g_wo_out = out;
+        g_wo_in = in;
+        g_wo_until = GetTickCount64() + 8000;
+        g_wo_last = wo_state();
+    }
     auto state = [&](uint32_t item) {
         if (!item)
             return std::string("-");
@@ -6361,6 +6403,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
+    watch_out_item_tick();
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
