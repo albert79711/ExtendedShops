@@ -2441,8 +2441,21 @@ std::string wo_state()
     return b;
 }
 
+std::atomic<uint32_t> g_wo_pending_in{0}, g_wo_pending_out{0};
+
 void watch_out_item_tick()
 {
+    // 0.32.229: the watch starts at the first script tick after the purchase (not at the 0.5 s check): the item taken
+    // out came back within a second, before the old start.
+    if (const uint32_t in = g_wo_pending_in.exchange(0, std::memory_order_relaxed)) {
+        g_wo_inv = g_inventory.load(std::memory_order_relaxed);
+        g_wo_in = in;
+        g_wo_out = g_wo_pending_out.exchange(0, std::memory_order_relaxed);
+        g_wo_until = GetTickCount64() + 8000;
+        g_wo_last = wo_state();
+        log("after the purchase, first tick: %s", g_wo_last.c_str());
+        return;
+    }
     if (!g_wo_until)
         return;
     if (GetTickCount64() > g_wo_until) {
@@ -2465,13 +2478,7 @@ void log_state_after_purchase()
     if (!in)
         return;
     const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
-    if (out) {
-        g_wo_inv = inv;
-        g_wo_out = out;
-        g_wo_in = in;
-        g_wo_until = GetTickCount64() + 8000;
-        g_wo_last = wo_state();
-    }
+
     auto state = [&](uint32_t item) {
         if (!item)
             return std::string("-");
@@ -2522,6 +2529,8 @@ void on_purchase_applied(bool ok)
     g_after_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
                           ? g_record_out.exchange(0, std::memory_order_relaxed) : 0,
                       std::memory_order_relaxed);
+    g_wo_pending_out.store(g_after_out.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    g_wo_pending_in.store(item, std::memory_order_relaxed);
     if (model && g_options.remember)
         note_bought(model, hair_variant_chosen(item));
     g_record_booked.store(item, std::memory_order_relaxed);
