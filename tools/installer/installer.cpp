@@ -69,7 +69,7 @@ constexpr bool kIsUninstaller = true;
 #else
 constexpr bool kIsUninstaller = false;
 #endif
-const char* const kMinVise = "0.4.0";
+const char* const kMinVise = "0.5.0";  // the pause-menu row and key input need VISE 0.5.0
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
 std::wstring widen(const std::string& s) {
@@ -1597,7 +1597,7 @@ void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float ra
 constexpr float kSidebarW = 240;   // logical px
 constexpr float kBarH = 72;        // action bar under the content
 constexpr float kPad = 32;         // content padding
-constexpr float kShowW = 380;  // showcase column on the right, full height (installer and uninstaller)
+constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height (installer only)
 
 struct Content {
     float x, y, w, h;  // inside the padding, above the action bar
@@ -1707,9 +1707,9 @@ void draw_welcome(Graphics& gc, float W, float H) {
     }
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
-    float cap = g.s(28), ph = c.y + c.h - y - cap;
+    float cap = g.s(28), pw = c.w;  // over the whole width, whole shot so the shop menu shows (Nico 2026-12-13)
+    float ph = std::min(c.y + c.h - y - cap, pw * 674 / 1280);
     if (ph > g.s(120)) {
-        float pw = std::min(c.w, ph * 1.9f);
         RectF pr(c.x, y, pw, ph);
         slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
         g.shot_rect = pr;
@@ -1781,13 +1781,11 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 void draw_folder(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     float y = g.uninstall
-                  ? draw_banner(gc, c)
+                  ? page_title(gc, c, L"Remove from runner folders",
+                               L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
                   : page_title(gc, c, L"Choose runner folders",
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
     if (g.uninstall) {
-        y -= g.s(6);
-        y += text(gc, L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.",
-                  g_fonts.small.get(), kText2, RectF(c.x, y, c.w, g.s(40))) + g.s(22);
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
         // Height follows the wrapped text, so nothing is cut at any DPI or font.
         float tw = c.w - g.s(16) - g.s(16);
@@ -1814,8 +1812,10 @@ void draw_folder(Graphics& gc, float W, float H) {
     } else if (g.runners.empty()) {
         RectF r(g.list_rect.X + g.s(48), g.list_rect.Y, g.list_rect.Width - g.s(96), g.list_rect.Height);
         text(gc,
-             L"No runner found in the usual places. Use Add folder and pick the folder that holds the runner's .exe "
-             L"(for CNF-Larp that is the bin folder).",
+             g.uninstall ? L"ExtendedShops was not found in any runner in the usual places. If it is installed "
+                           L"somewhere else, use Add folder and pick that runner's folder."
+                         : L"No runner found in the usual places. Use Add folder and pick the folder that holds the "
+                           L"runner's .exe (for CNF-Larp that is the bin folder).",
              g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
         float row_h = g.s(64);
@@ -1998,35 +1998,6 @@ float ease_out(float t) {
     return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
-void load_clip() {
-    g.clip = load_resource(IDR_INTRO);
-    const std::string& d = g.clip;
-    if (d.size() < 12 || d.compare(0, 4, "ESIV") != 0) return;
-    uint32_t n, fps;
-    std::memcpy(&n, d.data() + 4, 4);
-    std::memcpy(&fps, d.data() + 8, 4);
-    size_t at = 12;
-    for (uint32_t i = 0; i < n && at + 4 <= d.size(); ++i) {
-        uint32_t len;
-        std::memcpy(&len, d.data() + at, 4);
-        at += 4;
-        if (at + len > d.size()) break;
-        g.clip_frames.push_back({at, len});
-        at += len;
-    }
-    if (g.clip_frames.empty()) return;
-    g.clip_fps = fps ? (int)fps : 30;
-    auto [off, len] = g.clip_frames.back();
-    g.clip_last = image_from_bytes(d.substr(off, len));
-    if (g.clip_last) {
-        // The backdrop: the last frame shrunk hard; scaled back up it reads as a soft blur.
-        auto small = std::make_unique<Bitmap>(96, 56, PixelFormat32bppPARGB);
-        Graphics sg(small.get());
-        sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-        sg.DrawImage(g.clip_last.get(), 0, 0, 96, 56);
-        g.clip_bg = std::move(small);
-    }
-}
 
 bool has_clip() { return g.clip_last != nullptr; }
 DWORD clip_ms() { return DWORD(g.clip_frames.size() * 1000 / g.clip_fps); }
@@ -2325,8 +2296,11 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
         if (!there && old.source == L"picked by you") merged.push_back(old);
     }
     g.runners = std::move(merged);
-    if (g.uninstall)
-        for (auto& r : g.runners) r.checked = r.es_installed;
+    if (g.uninstall) {
+        // Only folders that hold the mod are worth listing here (Nico 2026-12-13).
+        std::erase_if(g.runners, [](const Runner& r) { return !r.es_installed; });
+        for (auto& r : g.runners) r.checked = true;
+    }
     if (!g.preselect.empty()) {
         // Started from Apps & features or the mod's folder: only that folder is ticked.
         std::wstring want = lower(normalize(g.preselect));
@@ -2342,7 +2316,7 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
             r.source = L"picked by you";
             read_status(r);
             r.checked = true;
-            g.runners.insert(g.runners.begin(), r);
+            if (!g.uninstall || r.es_installed) g.runners.insert(g.runners.begin(), r);
         }
         g.preselect.clear();
     }
@@ -2394,6 +2368,11 @@ void add_folder() {
         r.checked = true;
     }
     r.source = L"picked by you";
+    if (g.uninstall && !r.es_installed) {
+        MessageBoxW(g.hwnd, (L"ExtendedShops is not installed in\n" + r.dir).c_str(), L"ExtendedShops",
+                    MB_OK | MB_ICONINFORMATION);
+        return;
+    }
     for (auto& e : g.runners)
         if (lower(e.dir) == lower(r.dir)) {
             e.checked = true;
@@ -2821,13 +2800,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     GdiplusStartup(&token, &gsi, nullptr);
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        g.pics[PIC_BANNER] = image_from_resource(IDR_BANNER);
-        for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
-        // each start: one random screenshot; the picture column starts with it (and the installer's intro behind the logo)
-        g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
         if (!kIsUninstaller) {
+            g.pics[PIC_BANNER] = image_from_resource(IDR_BANNER);
+            for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
             for (int i = 0; i < kShopShotCount; ++i) g.pics[PIC_U0 + i] = image_from_resource(IDR_F0 + i);
-            load_clip();
+            // each start: one random screenshot, blurred behind the logo; the picture column starts with it
+            g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
             g.intro_bg = image_from_resource(IDR_B0 + g.slide);  // whole frame, tiny: scaled up it is a soft blur
         }
 
@@ -2847,11 +2825,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(1200), (LONG)g.s(700)};
+        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(kIsUninstaller ? 700 : 840)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        h = std::min<int>(h, work.bottom - work.top);  // small or scaled screens: the pages shrink to fit
+        w = std::min<int>(w, work.right - work.left);
         std::wstring title = kIsUninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
@@ -2864,10 +2844,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
-        g.last_tick = g.slide_start = GetTickCount();
-        SetTimer(g.hwnd, kSlideTimer, 33, nullptr);  // the picture column changes in the uninstaller too
         if (!kIsUninstaller) {
-            g.intro_start = g.last_tick;
+            g.intro_start = g.last_tick = g.slide_start = GetTickCount();
+            SetTimer(g.hwnd, kSlideTimer, 33, nullptr);
             SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         }
         UpdateWindow(g.hwnd);
