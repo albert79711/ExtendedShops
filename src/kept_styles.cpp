@@ -4580,27 +4580,38 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // 0.32.253 (Nico): preferred hair length and dreads (unknown types are left out while a preference is set; a
     // preference no hairstyle meets leaves the pool as it is).
     if (g_random.hair_length || g_random.dreads) {
-        const auto fits = [](uint32_t k) {
-            const uint8_t t = hair_type_of(k);
-            if (!t)
-                return false;
-            if (g_random.hair_length && (t & 3) != g_random.hair_length)
-                return false;
-            if (g_random.dreads == 1 && (t & 4))
-                return false;
-            if (g_random.dreads == 2 && !(t & 4))
-                return false;
-            return true;
+        // 0.32.276 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
+        // given up (before, the whole pool came back and any hairstyle could be picked)
+        const auto pick = [&](bool use_length, bool use_dreads) {
+            const auto fits = [&](uint32_t k) {
+                const uint8_t t = hair_type_of(k);
+                if (!t)
+                    return false;
+                if (use_length && g_random.hair_length && (t & 3) != g_random.hair_length)
+                    return false;
+                if (use_dreads && g_random.dreads == 1 && (t & 4))
+                    return false;
+                if (use_dreads && g_random.dreads == 2 && !(t & 4))
+                    return false;
+                return true;
+            };
+            RandomPools q;
+            for (uint32_t k : hair.npc)
+                if (fits(k))
+                    q.npc.push_back(k);
+            for (uint32_t k : hair.game)
+                if (fits(k))
+                    q.game.push_back(k);
+            return q;
         };
-        RandomPools q;
-        for (uint32_t k : hair.npc)
-            if (fits(k))
-                q.npc.push_back(k);
-        for (uint32_t k : hair.game)
-            if (fits(k))
-                q.game.push_back(k);
-        log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit", g_random.hair_length,
-            g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size());
+        RandomPools q = pick(true, true);
+        const char* relaxed = "";
+        if (q.npc.empty() && q.game.empty() && g_random.hair_length && g_random.dreads) {
+            q = pick(false, true);
+            relaxed = " (none with both: length given up)";
+        }
+        log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
+            g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
         if (!q.npc.empty() || !q.game.empty())
             hair = std::move(q);
     }
