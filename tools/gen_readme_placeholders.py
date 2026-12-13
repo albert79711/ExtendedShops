@@ -14,14 +14,6 @@ BG, FRAME, TEXT, DIM, ACCENT = (25, 25, 27), (52, 52, 56), (237, 237, 237), (133
 # name, kind, title, size
 ITEMS = [
     ("random-loop", "GIF", "Random look in a loop", (1600, 680)),
-    ("barber-npc-tab", "Screenshot", "Barber: NPCs tab", (1600, 760)),
-    ("partner-tab", "Screenshot", "Barber: the other character's tab", (1600, 760)),
-    ("tattoo-camera", "Screenshot", "Tattoo studio: NPC tattoo with the camera panel", (1600, 760)),
-    ("remove-tiles", "Screenshot", "Tattoo studio: Remove Mod Tattoos", (1600, 760)),
-    ("nails", "Screenshot", "Nail salon: NPC nails", (1600, 760)),
-    ("piercings-grillz", "Screenshot", "NPC piercings and grillz", (1600, 760)),
-    ("fit-before-after", "Screenshot", "Before and after the conversion", (1600, 520)),
-    ("random-panel", "Screenshot", "The random look panel", (1600, 680)),
 ]
 
 

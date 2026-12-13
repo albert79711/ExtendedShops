@@ -156,16 +156,20 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/barber-npc-tab.png" alt="The NPCs tab at the barber, tiles with the mod's logo"><br><sub>The NPCs tab at the barber, tiles with the mod's logo</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/partner-tab.png" alt="Lucia's styles in Jason's barber, in a tab of their own"><br><sub>Lucia's styles in Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/tattoo-camera.png" alt="An NPC tattoo with the camera panel"><br><sub>An NPC tattoo with the camera panel</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/remove-tiles.png" alt="Remove Mod Tattoos with its two tiles"><br><sub>Remove Mod Tattoos with its two tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/nails.png" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/piercings-grillz.png" alt="NPC piercings and grillz"><br><sub>NPC piercings and grillz</sub></td>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
   </tr>
 </table>
 
@@ -219,7 +223,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 ### Fitted to your body
 
 <p align="center">
-  <img src="docs/screenshots/placeholders/fit-before-after.png" alt="Before and after the conversion" width="100%"><br>
+  <img src="docs/screenshots/fit-before-after.jpg" alt="Before and after the conversion" width="100%"><br>
   <sub>The same NPC style before and after the conversion</sub>
 </p>
 
@@ -232,7 +236,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 ### Random look
 
-<img src="docs/screenshots/placeholders/random-panel.png" alt="The random look panel" width="100%">
+<img src="docs/screenshots/random-panel.jpg" alt="The random look panel" width="100%">
 
 - **A new look at the press of a button,** from every style in the game, free. Your own look is saved first and comes
   back when you leave the mode
@@ -257,6 +261,13 @@ Move with the D-pad or the arrow keys, change a value with left / right, confirm
 <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots.
 
 ### The mod's menu
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
+  </tr>
+</table>
 
 - **Setup on the first start:** four presets with pictures, **Immersive** (recommended), **Complete**, **Lite** and
   **Custom**, each explained
@@ -360,6 +371,11 @@ By default every shop has all of them. With `all_styles_everywhere=0` every shop
 the same shop has others.
 
 ### Removing the mod's styles again
+
+<p align="center">
+  <img src="docs/screenshots/menu-help.jpg" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <sub>The Help page of the mod's menu takes the mod's styles off without a shop</sub>
+</p>
 
 The shops get entries of the mod's own, each with a single tile (`remove_entry=0` switches them off from the next game
 start):
