@@ -499,16 +499,16 @@ void render(const State& s)
                     const int pick = picked_card(s, s.page, r);
                     if (sel)
                         selected_card = pick;
-                    const int n = static_cast<int>(r.cards.size());
+                    const int card_count = static_cast<int>(r.cards.size());
                     // 0.32.243 (Nico): the cards as one strip: no rounding, no space between them, the borders between
                     // them a little slanted; the cards not picked show their picture in black and white
                     const int ch = list_h - row_gap - u;
-                    const int cw = n ? (rw - u) / n : 0;
+                    const int cw = card_count ? (rw - u) / card_count : 0;
                     const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
                     const int pic_h = ch * 42 / 100;
                     // the border left of card k at row yy (the strip's own two ends stay upright)
                     auto border = [&](int k, int yy) {
-                        return sx0 + k * cw + (k == 0 || k == n ? 0 : slant / 2 - slant * yy / std::max(1, ch));
+                        return sx0 + k * cw + (k == 0 || k == card_count ? 0 : slant / 2 - slant * yy / std::max(1, ch));
                     };
                     GdiFlush();
                     {
@@ -520,8 +520,8 @@ void render(const State& s)
                             const bool in_pic = yy < pic_h;
                             const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
                             int c = 0;
-                            for (int X = sx0; X < sx0 + n * cw; ++X) {
-                                while (c + 1 < n && X >= border(c + 1, yy))
+                            for (int X = sx0; X < sx0 + card_count * cw; ++X) {
+                                while (c + 1 < card_count && X >= border(c + 1, yy))
                                     ++c;
                                 uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
                                 const std::vector<uint8_t>& pic = g_pics[std::clamp(r.cards[c].picture, 0, 3)];
@@ -549,12 +549,12 @@ void render(const State& s)
                         HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
                         HPEN thin = CreatePen(PS_SOLID, std::max(1, u / 10), kControl);
                         HGDIOBJ op = SelectObject(mem, thin);
-                        Rectangle(mem, sx0, y0, sx0 + n * cw + 1, y0 + ch + 1);
-                        for (int k = 1; k < n; ++k) {
+                        Rectangle(mem, sx0, y0, sx0 + card_count * cw + 1, y0 + ch + 1);
+                        for (int k = 1; k < card_count; ++k) {
                             MoveToEx(mem, border(k, 0), y0, nullptr);
                             LineTo(mem, border(k, ch), y0 + ch);
                         }
-                        if (pick >= 0 && pick < n) {
+                        if (pick >= 0 && pick < card_count) {
                             HPEN pink = CreatePen(PS_SOLID | PS_JOIN_MITER, std::max(2, u / 5), kAccent);
                             SelectObject(mem, pink);
                             const POINT pts[4] = {{border(pick, 0), y0}, {border(pick + 1, 0), y0},

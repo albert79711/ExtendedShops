@@ -688,7 +688,6 @@ void side_build()
                 // \x03 belongs to a row that only opens; it is shown plain at the right, without arrows
                 const bool plain = type == L'v' && parts.size() > 2 && !parts[2].empty() && parts[2][0] == L'\x03';
                 const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
-                const int idx = parts.size() > 3 && !parts[3].empty() ? _wtoi(parts[3].c_str()) : -1;
                 // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
                 // draws <key> as a small key cap inside the row (same row height)
                 std::wstring cap_pre, cap_key;
