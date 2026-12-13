@@ -7059,8 +7059,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         parked.push_back(kit);
                 if (!parked.empty()) {
                     parked_at = now;
-                    for (uint32_t kit : parked)
+                    for (uint32_t kit : parked) {
                         take_style_off_ped(ped, kit);
+                        npc_outfit_let_go(kit, 12000); // 0.32.235: the mod's own outfit request held the slot loaded
+                    }
                     g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
                     log("body fit: %zu worn styles hold models converted for the other body: off until the game's own files are back", parked.size());
                     start_dressing(ped, model, true);
@@ -7074,6 +7076,25 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 start_dressing(ped, model, true);
                 return;
             }
+        }
+    }
+    {
+        // 0.32.235: the other character's kept styles (the companion beside the played one) stream their own
+        // character's converted files
+        static uint64_t comp_at = 0;
+        const uint64_t now = GetTickCount64();
+        if (now - comp_at > 5000) {
+            comp_at = now;
+            const uint32_t other = model == kJasonModel ? kLuciaModel : model == kLuciaModel ? kJasonModel : 0;
+            std::vector<uint32_t> mine, theirs;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (auto it = g_kept.find(model); it != g_kept.end())
+                    mine = it->second;
+                if (auto it = g_kept.find(other); other && it != g_kept.end())
+                    theirs = it->second;
+            }
+            body_fit_set_companion_kits(theirs, mine);
         }
     }
     {
@@ -7097,8 +7118,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     }
                 if (!held.empty()) {
                     held_at = now;
-                    for (uint32_t kit : held)
+                    for (uint32_t kit : held) {
                         take_style_off_ped(ped, kit);
+                        npc_outfit_let_go(kit, 6000);
+                    }
                     log("body fit: the shop preview holds %zu styles whose file was fitted anew (first %08X): taken off "
                         "the preview, shown again once the new file is in", held.size(), held[0]);
                 }
