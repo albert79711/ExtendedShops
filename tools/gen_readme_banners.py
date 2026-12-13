@@ -3,6 +3,7 @@
 and the in-game menu: graphite ground, one pink accent, in-game shots as slanted slices edge to edge.
   main banner  1600 x 560: logo, headline, the slices
   per feature  1600 x 360: title and one line on the left, four slices on the right
+  per chapter  1600 x 180: the chapter's title on the left, three slices on the right; English and German
 Swap a picture: put the shot into docs/images/shots, change its name (and face position) in the json, run this again.
 Needs Pillow; the text uses Inter (SIL OFL) when installed, else DejaVu Sans."""
 import json, os
@@ -46,7 +47,28 @@ def slices(im, shots, left, slant):
         x = left + i * sw
         d.line([(x + slant / 2, 0), (x - slant / 2, h)], fill=GROUND, width=3 * SS)
 
+def section(b, title, name):
+    W, H = 1600, 180
+    w, h = W * SS, H * SS
+    im = Image.new("RGB", (w, h), GROUND)
+    slices(im, b["shots"], 1000 * SS, 30 * SS)
+    d = ImageDraw.Draw(im)
+    pad = 64 * SS
+    f = font("SemiBold", 52)
+    box = d.textbbox((0, 0), title, font=f)
+    y = (h - (box[3] - box[1])) // 2 - box[1] - 6 * SS
+    d.text((pad, y), title, font=f, fill=TEXT)
+    d.rectangle([pad, y + box[3] + 16 * SS, pad + 56 * SS, y + box[3] + 19 * SS], fill=ACCENT)
+    os.makedirs(OUT, exist_ok=True)
+    im.resize((W, H), Image.LANCZOS).save(f"{OUT}/{name}.jpg", quality=90, optimize=True)
+    print(f"{OUT}/{name}.jpg")
+
 def make(b):
+    if b.get("kind") == "section":
+        section(b, b["title"], f"section-{b['file']}")
+        if b.get("title_de"):
+            section(b, b["title_de"], f"section-{b['file']}.de")
+        return
     main = b.get("kind") == "main"
     W, H = (1600, 560) if main else (1600, 360)
     w, h = W * SS, H * SS

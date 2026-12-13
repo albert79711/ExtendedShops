@@ -1,24 +1,251 @@
 {
-  "_help": "One entry per banner. shots: [file in docs/images/shots, x, y, zoom] - x/y = where the face is (0..1 of the shot), zoom = share of the shot's height shown. To swap a picture: put the new shot into docs/images/shots and change the name (and x/y) here, then run python3 tools/gen_readme_banners.py.",
+  "_help": "One entry per banner. shots: [file in docs/images/shots, x, y, zoom] - x/y = where the face is (0..1 of the shot), zoom = share of the shot's height shown. To swap a picture: put the new shot into docs/images/shots and change the name (and x/y) here, then run python3 tools/gen_readme_banners.py. kind \"section\" = a slim banner over a README chapter (1600 x 180), written in English (section-<file>.jpg) and German (section-<file>.de.jpg, title_de).",
   "banners": [
-    {"file": "banner", "kind": "main", "title": "Every style in every shop",
-     "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
-     "shots": [["out-green-afro", 0.45, 0.30, 0.62], ["out-white-braids", 0.45, 0.25, 0.62], ["out-blue-dreads", 0.47, 0.37, 0.62],
-               ["out-red-hair", 0.49, 0.40, 0.62], ["out-pink-jason", 0.51, 0.40, 0.62], ["out-braids-jason", 0.44, 0.27, 0.62],
-               ["out-grey-jason", 0.44, 0.38, 0.62]]},
-    {"file": "hairstyles", "title": "Hairstyles", "text": "Every cut the game has, in every barber shop.",
-     "shots": [["hair-afro", 0.59, 0.36, 0.85], ["hair-dreads", 0.58, 0.40, 0.85], ["hair-braids", 0.58, 0.42, 0.85], ["hair-blue-dreads", 0.53, 0.45, 0.85]]},
-    {"file": "hair-colours", "title": "Hair colors", "text": "NPC colors for hair, shown on you before you buy.",
-     "shots": [["colour-teal", 0.60, 0.36, 0.85], ["colour-pink-braids", 0.56, 0.40, 0.85], ["colour-lucia-grey", 0.53, 0.50, 0.85], ["makeup-blue-hair", 0.74, 0.50, 0.95]]},
-    {"file": "beards", "title": "Beards", "text": "Beards and beard colors from the street.",
-     "shots": [["beard-grey", 0.61, 0.45, 0.95], ["beard-blue", 0.60, 0.48, 0.95], ["beard-purple", 0.61, 0.50, 0.95], ["tattoo-face-afro", 0.47, 0.42, 0.95]]},
-    {"file": "makeup", "title": "Makeup", "text": "Over 200 looks, worn like the game's own.",
-     "shots": [["makeup-1", 0.58, 0.48, 1.0], ["makeup-2", 0.58, 0.48, 1.0], ["makeup-4", 0.58, 0.48, 1.0], ["makeup-5", 0.58, 0.48, 1.0]]},
-    {"file": "tattoos", "title": "Tattoos", "text": "Face and body tattoos NPCs wear, in the studio.",
-     "shots": [["tattoo-face-hood", 0.50, 0.50, 0.95], ["tattoo-face-afro", 0.47, 0.42, 0.95], ["tattoo-back", 0.72, 0.52, 0.95], ["out-white-braids", 0.45, 0.42, 0.62]]},
-    {"file": "both-characters", "title": "Both characters", "text": "Jason can wear Lucia's styles, Lucia can wear Jason's.",
-     "shots": [["beard-lucia-red", 0.60, 0.50, 1.0], ["colour-pink-braids", 0.56, 0.40, 0.85], ["beard-lucia-full", 0.60, 0.50, 1.0], ["out-pink-jason", 0.51, 0.40, 0.62]]},
-    {"file": "random-look", "title": "Random look", "text": "A new look at the press of a button, by style and category.",
-     "shots": [["out-green-afro", 0.45, 0.30, 0.62], ["out-red-hair", 0.49, 0.40, 0.62], ["out-braids-jason", 0.44, 0.27, 0.62], ["out-hoodie-jason", 0.52, 0.45, 0.7]]}
+    {
+      "file": "banner",
+      "kind": "main",
+      "title": "Every style in every shop",
+      "text": "Jason's and Lucia's styles for both, plus the looks NPCs wear.",
+      "shots": [
+        ["out-green-afro", 0.45, 0.3, 0.62],
+        ["out-white-braids", 0.45, 0.25, 0.62],
+        ["out-blue-dreads", 0.47, 0.37, 0.62],
+        ["out-red-hair", 0.49, 0.4, 0.62],
+        ["out-pink-jason", 0.51, 0.4, 0.62],
+        ["out-braids-jason", 0.44, 0.27, 0.62],
+        ["out-grey-jason", 0.44, 0.38, 0.62]
+      ]
+    },
+    {
+      "file": "hairstyles",
+      "title": "Hairstyles",
+      "text": "Every cut the game has, in every barber shop.",
+      "shots": [
+        ["hair-afro", 0.59, 0.36, 0.85],
+        ["hair-dreads", 0.58, 0.4, 0.85],
+        ["hair-braids", 0.58, 0.42, 0.85],
+        ["hair-blue-dreads", 0.53, 0.45, 0.85]
+      ]
+    },
+    {
+      "file": "hair-colours",
+      "title": "Hair colors",
+      "text": "NPC colors for hair, shown on you before you buy.",
+      "shots": [
+        ["colour-teal", 0.6, 0.36, 0.85],
+        ["colour-pink-braids", 0.56, 0.4, 0.85],
+        ["colour-lucia-grey", 0.53, 0.5, 0.85],
+        ["makeup-blue-hair", 0.74, 0.5, 0.95]
+      ]
+    },
+    {
+      "file": "beards",
+      "title": "Beards",
+      "text": "Beards and beard colors from the street.",
+      "shots": [
+        ["beard-grey", 0.61, 0.45, 0.95],
+        ["beard-blue", 0.6, 0.48, 0.95],
+        ["beard-purple", 0.61, 0.5, 0.95],
+        ["tattoo-face-afro", 0.47, 0.42, 0.95]
+      ]
+    },
+    {
+      "file": "makeup",
+      "title": "Makeup",
+      "text": "Over 200 looks, worn like the game's own.",
+      "shots": [
+        ["makeup-1", 0.58, 0.48, 1.0],
+        ["makeup-2", 0.58, 0.48, 1.0],
+        ["makeup-4", 0.58, 0.48, 1.0],
+        ["makeup-5", 0.58, 0.48, 1.0]
+      ]
+    },
+    {
+      "file": "tattoos",
+      "title": "Tattoos",
+      "text": "Face and body tattoos NPCs wear, in the studio.",
+      "shots": [
+        ["tattoo-face-hood", 0.5, 0.5, 0.95],
+        ["tattoo-face-afro", 0.47, 0.42, 0.95],
+        ["tattoo-back", 0.72, 0.52, 0.95],
+        ["out-white-braids", 0.45, 0.42, 0.62]
+      ]
+    },
+    {
+      "file": "both-characters",
+      "title": "Both characters",
+      "text": "Jason can wear Lucia's styles, Lucia can wear Jason's.",
+      "shots": [
+        ["beard-lucia-red", 0.6, 0.5, 1.0],
+        ["colour-pink-braids", 0.56, 0.4, 0.85],
+        ["beard-lucia-full", 0.6, 0.5, 1.0],
+        ["out-pink-jason", 0.51, 0.4, 0.62]
+      ]
+    },
+    {
+      "file": "random-look",
+      "title": "Random look",
+      "text": "A new look at the press of a button, by style and category.",
+      "shots": [
+        ["out-green-afro", 0.45, 0.3, 0.62],
+        ["out-red-hair", 0.49, 0.4, 0.62],
+        ["out-braids-jason", 0.44, 0.27, 0.62],
+        ["out-hoodie-jason", 0.52, 0.45, 0.7]
+      ]
+    },
+    {
+      "file": "numbers",
+      "kind": "section",
+      "title": "In numbers",
+      "title_de": "In Zahlen",
+      "shots": [
+        ["out-green-afro", 0.45, 0.3, 0.5],
+        ["out-white-braids", 0.45, 0.25, 0.5],
+        ["out-blue-dreads", 0.47, 0.37, 0.5]
+      ]
+    },
+    {
+      "file": "choice",
+      "kind": "section",
+      "title": "Your choice",
+      "title_de": "Deine Wahl",
+      "shots": [
+        ["out-red-hair", 0.49, 0.4, 0.5],
+        ["out-pink-jason", 0.51, 0.4, 0.5],
+        ["out-braids-jason", 0.44, 0.27, 0.5]
+      ]
+    },
+    {
+      "file": "screenshots",
+      "kind": "section",
+      "title": "Screenshots",
+      "title_de": "Screenshots",
+      "shots": [
+        ["hair-afro", 0.59, 0.36, 0.6],
+        ["hair-dreads", 0.58, 0.4, 0.6],
+        ["colour-teal", 0.6, 0.36, 0.6]
+      ]
+    },
+    {
+      "file": "features",
+      "kind": "section",
+      "title": "Features",
+      "title_de": "Funktionen",
+      "shots": [
+        ["out-white-braids", 0.45, 0.25, 0.5],
+        ["makeup-1", 0.58, 0.42, 0.7],
+        ["tattoo-face-hood", 0.5, 0.45, 0.7]
+      ]
+    },
+    {
+      "file": "installation",
+      "kind": "section",
+      "title": "Installation",
+      "title_de": "Installation",
+      "shots": [
+        ["out-grey-jason", 0.44, 0.38, 0.5],
+        ["out-hoodie-jason", 0.52, 0.42, 0.4],
+        ["colour-lucia-grey", 0.53, 0.48, 0.6]
+      ]
+    },
+    {
+      "file": "in-game",
+      "kind": "section",
+      "title": "Using it in game",
+      "title_de": "Im Spiel",
+      "shots": [
+        ["hair-blue-dreads", 0.53, 0.42, 0.6],
+        ["makeup-2", 0.58, 0.42, 0.7],
+        ["beard-purple", 0.61, 0.48, 0.7]
+      ]
+    },
+    {
+      "file": "settings",
+      "kind": "section",
+      "title": "Settings",
+      "title_de": "Einstellungen",
+      "shots": [
+        ["out-blue-dreads", 0.47, 0.37, 0.5],
+        ["out-red-hair", 0.49, 0.4, 0.5],
+        ["beard-grey", 0.61, 0.45, 0.7]
+      ]
+    },
+    {
+      "file": "other-mods",
+      "kind": "section",
+      "title": "Other mods",
+      "title_de": "Andere Mods",
+      "shots": [
+        ["out-braids-jason", 0.44, 0.27, 0.5],
+        ["out-green-afro", 0.45, 0.3, 0.5],
+        ["hair-afro", 0.59, 0.36, 0.6]
+      ]
+    },
+    {
+      "file": "known-issues",
+      "kind": "section",
+      "title": "Known issues",
+      "title_de": "Bekannte Probleme",
+      "shots": [
+        ["out-pink-jason", 0.51, 0.4, 0.5],
+        ["hair-dreads", 0.58, 0.4, 0.6],
+        ["makeup-1", 0.58, 0.42, 0.7]
+      ]
+    },
+    {
+      "file": "bug",
+      "kind": "section",
+      "title": "Found a bug?",
+      "title_de": "Fehler gefunden?",
+      "shots": [
+        ["out-hoodie-jason", 0.52, 0.42, 0.4],
+        ["colour-teal", 0.6, 0.36, 0.6],
+        ["out-white-braids", 0.45, 0.25, 0.5]
+      ]
+    },
+    {
+      "file": "all-styles",
+      "kind": "section",
+      "title": "All styles at a glance",
+      "title_de": "Alle Styles im Überblick",
+      "shots": [
+        ["colour-lucia-grey", 0.53, 0.48, 0.6],
+        ["tattoo-face-hood", 0.5, 0.45, 0.7],
+        ["hair-blue-dreads", 0.53, 0.42, 0.6]
+      ]
+    },
+    {
+      "file": "modders",
+      "kind": "section",
+      "title": "For modders",
+      "title_de": "Für Modder",
+      "shots": [
+        ["beard-grey", 0.61, 0.45, 0.7],
+        ["out-grey-jason", 0.44, 0.38, 0.5],
+        ["makeup-2", 0.58, 0.42, 0.7]
+      ]
+    },
+    {
+      "file": "copyright",
+      "kind": "section",
+      "title": "Copyright and notes",
+      "title_de": "Urheberrecht und Hinweise",
+      "shots": [
+        ["beard-purple", 0.61, 0.48, 0.7],
+        ["out-blue-dreads", 0.47, 0.37, 0.5],
+        ["out-green-afro", 0.45, 0.3, 0.5]
+      ]
+    },
+    {
+      "file": "credits",
+      "kind": "section",
+      "title": "Credits and license",
+      "title_de": "Credits und Lizenz",
+      "shots": [
+        ["out-red-hair", 0.49, 0.4, 0.5],
+        ["out-braids-jason", 0.44, 0.27, 0.5],
+        ["hair-afro", 0.59, 0.36, 0.6]
+      ]
+    }
   ]
 }
