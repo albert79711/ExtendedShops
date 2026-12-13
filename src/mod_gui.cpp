@@ -703,6 +703,16 @@ void render(const State& s)
                 }
                 y += row_h + row_gap;
             }
+            // 0.32.355 (Nico): a scroll bar right of the list whenever there are more rows than fit: a quiet track
+            // with a pink thumb for the part in view
+            if (n > kVisible) {
+                const int bw = std::max(3, u * 4 / 10), bx = rx + rw + u * 6 / 10;
+                const int track_h = list_h - row_gap;
+                const int thumb_h = std::max(u * 3, track_h * kVisible / n);
+                const int thumb_y = list_y + (track_h - thumb_h) * std::clamp(first, 0, n - kVisible) / (n - kVisible);
+                p.box(bx, list_y, bw, track_h, bw / 2, kTrackOff, CLR_INVALID);
+                p.box(bx, thumb_y, bw, thumb_h, bw / 2, kAccent, CLR_INVALID);
+            }
             // scroll marks
             HFONT mf = p.font(12, FW_SEMIBOLD);
             if (first > 0) {
