@@ -120,17 +120,21 @@ void move_cursor(State& s, int dir)
 
 // ---- drawing (UI thread) ------------------------------------------------------------------------------------------
 
-constexpr COLORREF kPanel = RGB(17, 17, 22);
-constexpr COLORREF kPanel2 = RGB(26, 26, 33);   // boxes
-constexpr COLORREF kBorder = RGB(48, 48, 58);
+// 0.32.238 (Nico: look like the installer): the installer's graphite ramp (Tailwind zinc steps) with one accent, the
+// pink of the game's shop menus (pink-600). No gradients, no glow, no pill badges, no capitals; 4 px grid (u = 10 px).
+constexpr COLORREF kPanel = RGB(20, 20, 21);    // #141415 page
+constexpr COLORREF kPanel2 = RGB(25, 25, 27);   // #19191b cards, help box
+constexpr COLORREF kRaised = RGB(35, 35, 37);   // #232325 selected row, key caps
+constexpr COLORREF kBorder = RGB(38, 38, 40);   // hairline
+constexpr COLORREF kControl = RGB(63, 63, 70);  // zinc-700: outlines of buttons and key caps, track off
 constexpr COLORREF kWhite = RGB(255, 255, 255);
-constexpr COLORREF kText = RGB(214, 214, 222);
-constexpr COLORREF kDim = RGB(138, 138, 152);
-constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
-constexpr COLORREF kAccentSoft = RGB(70, 31, 56);
-constexpr COLORREF kAccentLine = RGB(122, 48, 94);
-constexpr COLORREF kGreen = RGB(90, 210, 120);
-constexpr COLORREF kTrackOff = RGB(64, 64, 76);
+constexpr COLORREF kText = RGB(237, 237, 237);  // #ededed
+constexpr COLORREF kText2 = RGB(161, 161, 166); // #a1a1a6
+constexpr COLORREF kDim = RGB(133, 133, 139);   // #85858b muted
+constexpr COLORREF kAccent = RGB(219, 39, 119); // pink-600
+constexpr COLORREF kGood = RGB(76, 195, 138);   // #4cc38a
+constexpr COLORREF kWarn = RGB(245, 165, 36);
+constexpr COLORREF kTrackOff = kControl;
 constexpr BYTE kAlpha = 244;
 
 HANDLE g_thread = nullptr;
@@ -342,12 +346,12 @@ public:
     // A key cap; returns its width.
     int keycap(int x, int y, int h, const std::wstring& t, bool draw = true)
     {
-        HFONT f = font(12, FW_BOLD);
+        HFONT f = font(12, FW_SEMIBOLD);
         const SIZE s = measure(f, t);
         const int w = std::max(h, static_cast<int>(s.cx) + u_ * 3 / 2);
         if (draw) {
-            box(x, y, w, h, u_ / 2, RGB(44, 44, 54), RGB(78, 78, 92));
-            text(f, kWhite, x + (w - s.cx) / 2, y + (h - s.cy) / 2, t);
+            box(x, y, w, h, u_ * 4 / 10, kRaised, kControl);
+            text(f, kText, x + (w - s.cx) / 2, y + (h - s.cy) / 2, t);
         }
         return w;
     }
@@ -382,7 +386,7 @@ void render(const State& s)
     const int tabs_h = u * 4;
     const int head_h = u * 7;
     const int foot_h = u * 5;
-    const int H = banner_h + head_h + tabs_h + u * 2 + list_h + u + help_h + foot_h + pad / 2;
+    const int H = banner_h + u * 3 + head_h + tabs_h + u * 2 + list_h + u + help_h + foot_h + pad / 2;
 
     const bool have_banner = decode_banner(W, banner_h);
     HDC screen = GetDC(nullptr);
@@ -406,51 +410,39 @@ void render(const State& s)
         Painter p(mem, u);
         p.fill(0, 0, W, H, kPanel);
         GdiFlush();
-        // banner, fading into the panel at its bottom
+        // banner: the picture as it is, a hard edge and a hairline under it (0.32.238: no fade)
         if (have_banner) {
-            const int fade_from = banner_h * 55 / 100;
-            for (int y = 0; y < banner_h; ++y) {
-                const int t = y < fade_from ? 0 : (y - fade_from) * 255 / std::max(1, banner_h - fade_from);
+            for (int y = 0; y < banner_h; ++y)
                 for (int x = 0; x < W; ++x) {
                     const uint8_t* b = &g_banner[(static_cast<size_t>(y) * W + x) * 4];
                     uint8_t* d = &px[(static_cast<size_t>(y) * W + x) * 4];
-                    d[0] = static_cast<uint8_t>((b[0] * (255 - t) + GetBValue(kPanel) * t) / 255);
-                    d[1] = static_cast<uint8_t>((b[1] * (255 - t) + GetGValue(kPanel) * t) / 255);
-                    d[2] = static_cast<uint8_t>((b[2] * (255 - t) + GetRValue(kPanel) * t) / 255);
+                    d[0] = b[0];
+                    d[1] = b[1];
+                    d[2] = b[2];
                 }
-            }
+            p.fill(0, banner_h, W, std::max(1, u / 10), kBorder);
         }
-        // version chip on the banner, top right
-        if (!s.version.empty()) {
-            HFONT f = p.font(12, FW_SEMIBOLD);
-            const std::wstring v = wide("v" + s.version);
-            const SIZE vs = p.measure(f, v);
-            const int cw = vs.cx + u * 2, ch = vs.cy + u * 2 / 3;
-            p.box(W - pad - cw, pad * 2 / 3, cw, ch, ch / 2, RGB(30, 22, 34), kAccentLine);
-            p.text(f, kWhite, W - pad - cw + u, pad * 2 / 3 + u / 3, v);
-        }
-        int y = banner_h - u;
+        int y = banner_h + u * 2;
         // title + the page's intro
         const GuiPage* page = s.page >= 0 && s.page < static_cast<int>(s.pages.size()) ? &s.pages[s.page] : nullptr;
         {
-            HFONT tf = p.font(26, FW_BOLD);
+            HFONT tf = p.font(24, FW_SEMIBOLD);
             const std::wstring title = wide(s.setup ? "Welcome to " + s.title : s.title);
-            p.text(tf, kWhite, pad, y, title);
+            p.text(tf, kText, pad, y, title);
             const SIZE ts = p.measure(tf, title);
-            if (s.setup) {
-                // step chip beside the title
-                HFONT cf = p.font(12, FW_BOLD);
-                const std::wstring step = L"SETUP  " + std::to_wstring(s.page + 1) + L" / " + std::to_wstring(s.pages.size());
-                const SIZE cs = p.measure(cf, step);
-                const int cw = cs.cx + u * 2, ch = cs.cy + u * 2 / 3;
-                p.box(pad + ts.cx + u * 3 / 2, y + (ts.cy - ch) / 2, cw, ch, ch / 2, kAccent, CLR_INVALID);
-                p.text(cf, kWhite, pad + ts.cx + u * 3 / 2 + u, y + (ts.cy - ch) / 2 + u / 3, step);
+            {
+                // beside the title in quiet text: the setup step, else the version
+                HFONT cf = p.font(13, FW_NORMAL);
+                const std::wstring side = s.setup ? L"Step " + std::to_wstring(s.page + 1) + L" of " + std::to_wstring(s.pages.size())
+                                                  : (s.version.empty() ? std::wstring() : wide(s.version));
+                const SIZE cs = p.measure(cf, side);
+                p.text(cf, kDim, pad + ts.cx + u * 3 / 2, y + ts.cy - cs.cy - u * 3 / 10, side);
             }
             std::wstring intro = page ? wide(page->intro) : std::wstring();
             if (s.waiting_vise)
                 intro = L"Close the VISE menu to use this window";
-            HFONT inf = p.font(15, FW_NORMAL);
-            p.text(inf, s.waiting_vise ? kAccent : kDim, pad, y + ts.cy + u / 4, intro);
+            HFONT inf = p.font(14, FW_NORMAL);
+            p.text(inf, s.waiting_vise ? kAccent : kText2, pad, y + ts.cy + u / 4, intro);
             y += head_h;
         }
         // tabs: key cap, pills, key cap
@@ -466,15 +458,18 @@ void render(const State& s)
                 if (s.setup)
                     name = std::to_wstring(i + 1) + L"  " + name;
                 const SIZE ns = p.measure(f, name);
-                const int pw = ns.cx + u * 3;
+                const int pw = ns.cx + u * 2;
                 const bool on = static_cast<int>(i) == s.page;
                 if (x + pw > W - pad - right_w - u)
                     break;
-                p.box(x, y, pw, tabs_h, tabs_h / 2, on ? kAccent : kPanel2, on ? kAccent : kBorder);
-                p.text(f, on ? kWhite : kText, x + (pw - ns.cx) / 2, y + (tabs_h - ns.cy) / 2, name);
-                x += pw + u * 2 / 3;
+                // 0.32.238: plain tabs, the open one in primary text with a 2 px pink line under it
+                p.text(f, on ? kText : kText2, x + (pw - ns.cx) / 2, y + (tabs_h - ns.cy) / 2, name);
+                if (on)
+                    p.fill(x + u / 2, y + tabs_h - std::max(2, u / 5), pw - u, std::max(2, u / 5), kAccent);
+                x += pw + u / 2;
             }
             p.keycap(W - pad - right_w, y + (tabs_h - cap_h) / 2, cap_h, k.page_r);
+            p.fill(pad, y + tabs_h, W - 2 * pad, std::max(1, u / 10), kBorder);
             y += tabs_h + u * 2;
         }
         // rows
@@ -486,7 +481,7 @@ void render(const State& s)
             const int first = s.page < static_cast<int>(s.scroll.size()) ? s.scroll[s.page] : 0;
             const int n = static_cast<int>(page->rows.size());
             HFONT lf = p.font(16, FW_NORMAL), lfb = p.font(16, FW_SEMIBOLD), vf = p.font(15, FW_SEMIBOLD),
-                  sf = p.font(12, FW_BOLD), nf = p.font(13, FW_NORMAL);
+                  sf = p.font(13, FW_SEMIBOLD), nf = p.font(13, FW_NORMAL);
             const int rx = pad - u, rw = W - 2 * rx;
             for (int i = first; i < n && i < first + kVisible; ++i) {
                 const GuiRow& r = page->rows[i];
@@ -513,12 +508,14 @@ void render(const State& s)
                         GdiFlush();
                         const std::vector<uint8_t>& pic = g_pics[std::clamp(card.picture, 0, 3)];
                         const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
-                        // cover: the picture fills the card's upper part at full width, the lower part fades to dark
-                        const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(ch) * 0.62 / ph);
+                        // 0.32.238: the picture fills the card's upper part at full width with a hard edge, the text
+                        // sits below on the plain card colour (no fade); the cards not picked are dimmed
+                        const int pic_h = ch * 42 / 100;
+                        const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(pic_h) / ph);
                         const double ox = (pw - cw / scale) / 2.0;
                         for (int yy = 0; yy < ch; ++yy) {
-                            const double tt = std::clamp((yy - ch * 0.30) / (ch * 0.26), 0.0, 1.0);
-                            const double shade = (1.0 - 0.9 * tt) * (on ? 1.0 : 0.5);
+                            const bool in_pic = yy < pic_h;
+                            const double shade = in_pic ? (on ? 1.0 : 0.55) : 0.0;
                             const int sy = std::min(ph - 1, static_cast<int>(yy / scale));
                             for (int xx = 0; xx < cw; ++xx) {
                                 const int cx = xx < rad ? rad - xx : (xx >= cw - rad ? xx - (cw - rad - 1) : 0);
@@ -526,60 +523,32 @@ void render(const State& s)
                                 if (cx && cy && cx * cx + cy * cy > rad * rad)
                                     continue;
                                 uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + x0 + xx) * 4];
-                                uint8_t b = 20, g = 18, rr = 26;
-                                if (!pic.empty()) {
+                                uint8_t b = 20, g = 20, rr = 21;
+                                if (in_pic && !pic.empty()) {
                                     const int sx = std::clamp(static_cast<int>(ox + xx / scale), 0, pw - 1);
                                     const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
                                     b = q[0];
                                     g = q[1];
                                     rr = q[2];
                                 }
-                                // fade toward a deep purple-black, like the banner's ground
-                                d[0] = static_cast<uint8_t>(b * shade + 24 * (1.0 - shade));
-                                d[1] = static_cast<uint8_t>(g * shade + 14 * (1.0 - shade));
-                                d[2] = static_cast<uint8_t>(rr * shade + 22 * (1.0 - shade));
+                                d[0] = static_cast<uint8_t>(b * shade + GetBValue(kPanel2) * (1.0 - shade));
+                                d[1] = static_cast<uint8_t>(g * shade + GetGValue(kPanel2) * (1.0 - shade));
+                                d[2] = static_cast<uint8_t>(rr * shade + GetRValue(kPanel2) * (1.0 - shade));
                             }
                         }
-                        // frame: the picked card in pink with a soft glow, the others a thin line
+                        // frame: the picked card a 2 px pink line, the others a hairline (0.32.238: no glow)
                         {
                             HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
-                            if (on) {
-                                const int gl[3] = {u * 3 / 4, u / 2, u / 4};
-                                const COLORREF gc[3] = {RGB(60, 24, 48), RGB(110, 38, 84), RGB(170, 56, 124)};
-                                for (int k = 0; k < 3; ++k) {
-                                    HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 4), gc[k]);
-                                    HGDIOBJ op = SelectObject(mem, pen);
-                                    RoundRect(mem, x0 - gl[k], y0 - gl[k], x0 + cw + gl[k], y0 + ch + gl[k], (rad + gl[k]) * 2, (rad + gl[k]) * 2);
-                                    SelectObject(mem, op);
-                                    DeleteObject(pen);
-                                }
-                            }
-                            HPEN pen = CreatePen(PS_SOLID, on ? std::max(2, u * 3 / 10) : std::max(1, u / 8), on ? kAccent : kBorder);
+                            HPEN pen = CreatePen(PS_SOLID, on ? std::max(2, u / 5) : std::max(1, u / 10), on ? kAccent : kControl);
                             HGDIOBJ op = SelectObject(mem, pen);
                             RoundRect(mem, x0, y0, x0 + cw, y0 + ch, rad * 2, rad * 2);
                             SelectObject(mem, op);
                             DeleteObject(pen);
                             SelectObject(mem, ob);
                         }
-                        // number and "active" chips
-                        {
-                            HFONT cf = p.font(12, FW_BOLD);
-                            const std::wstring num = std::to_wstring(c + 1);
-                            const SIZE ns = p.measure(cf, num);
-                            const int d = ns.cy + u * 2 / 3;
-                            p.box(x0 + u, y0 + u, d, d, d / 2, on ? kAccent : RGB(30, 26, 36), on ? kAccent : kBorder);
-                            p.text(cf, kWhite, x0 + u + (d - ns.cx) / 2, y0 + u + (d - ns.cy) / 2, num);
-                            if (card.active) {
-                                const std::wstring act = L"\x2713 ACTIVE";
-                                const SIZE as = p.measure(cf, act);
-                                const int aw = as.cx + u * 3 / 2, ah = as.cy + u / 2;
-                                p.box(x0 + cw - u - aw, y0 + u, aw, ah, ah / 2, RGB(22, 70, 40), kGreen);
-                                p.text(cf, kGreen, x0 + cw - u - aw + u * 3 / 4, y0 + u + u / 4, act);
-                            }
-                        }
                         // name, badge and the points, on the picture's dark part
                         {
-                            HFONT nf2 = p.font(22, FW_BOLD), bf = p.font(11, FW_BOLD), pf = p.font(13, FW_NORMAL);
+                            HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
                             HFONT wf = p.font(13, FW_SEMIBOLD);
                             const std::wstring name = wide(card.title);
                             // 0.32.168 (Nico: "man kann hier nicht alles lesen"): measure the whole text first and
@@ -595,29 +564,33 @@ void render(const State& s)
                                 RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u, 10000};
                                 total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
                             }
-                            int ty = std::max(y0 + u * 5, std::min(y0 + ch * 47 / 100, y0 + ch - u * 3 / 2 - total));
-                            p.text(nf2, kWhite, x0 + u * 3 / 2, ty, name);
+                            int ty = std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
+                            p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
+                            if (card.active) {
+                                // the preset in use: quiet green text beside the name, no chip
+                                HFONT af = p.font(13, FW_NORMAL);
+                                const SIZE ns2 = p.measure(nf2, name), as = p.measure(af, L"\x2713 Active");
+                                p.text(af, kGood, x0 + u * 3 / 2 + ns2.cx + u, ty + ns2.cy - as.cy - u * 2 / 10, L"\x2713 Active");
+                            }
                             ty += p.measure(nf2, name).cy;
                             if (!card.badge.empty()) {
-                                std::wstring bd = wide(card.badge);
-                                CharUpperBuffW(bd.data(), static_cast<DWORD>(bd.size()));
-                                p.text(bf, kAccent, x0 + u * 3 / 2, ty, bd);
+                                const std::wstring bd = wide(card.badge);
+                                p.text(bf, on ? kAccent : kDim, x0 + u * 3 / 2, ty, bd);
                                 ty += p.measure(bf, bd).cy;
                             }
                             ty += u;
                             for (const std::string& b : card.bullets) {
                                 if (ty > y0 + ch - u * 2)
                                     break; // only when even the moved-up text does not fit
-                                p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 6 / 10, on ? kAccent : kDim);
+                                p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 4 / 10, on ? kText2 : kDim);
                                 RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
-                                ty += p.wrapped(pf, on ? kText : kDim, br, wide(b)) + u / 2;
+                                ty += p.wrapped(pf, on ? kText2 : kDim, br, wide(b)) + u / 2;
                             }
                             if (!card.warning.empty()) {
                                 // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
-                                constexpr COLORREF kAmber = RGB(255, 184, 77);
                                 ty += u / 2;
                                 RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u / 2};
-                                p.wrapped(wf, on ? kAmber : RGB(170, 130, 70), wr, L"\x26A0 " + wide(card.warning));
+                                p.wrapped(wf, on ? kWarn : RGB(160, 112, 40), wr, L"\x26A0 " + wide(card.warning));
                             }
                         }
                     }
@@ -627,29 +600,30 @@ void render(const State& s)
                 if (r.kind == GuiKind::Text) {
                     HFONT tf2 = p.font(13, FW_NORMAL);
                     RECT tr2{rx + u, y + u / 4, rx + rw - u, y + row_h + row_gap};
-                    p.wrapped(tf2, kText, tr2, label);
+                    p.wrapped(tf2, kText2, tr2, label);
                     y += row_h + row_gap;
                     continue;
                 }
                 if (r.kind == GuiKind::Section) {
-                    std::wstring up = label;
-                    CharUpperBuffW(up.data(), static_cast<DWORD>(up.size()));
-                    const SIZE ss = p.measure(sf, up);
-                    p.text(sf, kAccent, rx + u, y + row_h - ss.cy - u / 2, up);
-                    p.fill(rx + u + ss.cx + u, y + row_h - ss.cy / 2 - u / 2, rw - ss.cx - u * 3, std::max(1, u / 8), kBorder);
+                    // 0.32.238: a quiet heading in sentence case over a hairline
+                    const SIZE ss = p.measure(sf, label);
+                    p.text(sf, kText2, rx + u, y + row_h - ss.cy - u * 3 / 4, label);
+                    p.fill(rx + u, y + row_h - std::max(1, u / 10), rw - u * 2, std::max(1, u / 10), kBorder);
                     y += row_h + row_gap;
                     continue;
                 }
                 if (r.kind == GuiKind::Action) {
-                    p.box(rx, y, rw, row_h, u * 3 / 4, sel ? kAccent : kPanel2, sel ? RGB(255, 128, 196) : kBorder);
+                    // like the installer's buttons: selected = pink fill, else a card with a zinc-700 outline
+                    p.box(rx, y, rw, row_h, u * 8 / 10, sel ? kAccent : kPanel2, sel ? kAccent : kControl);
                     const SIZE ls = p.measure(lfb, label);
-                    p.text(lfb, kWhite, rx + (rw - ls.cx) / 2, cy - ls.cy / 2, label);
+                    p.text(lfb, sel ? kWhite : kText, rx + (rw - ls.cx) / 2, cy - ls.cy / 2, label);
                     y += row_h + row_gap;
                     continue;
                 }
                 if (sel) {
-                    p.box(rx, y, rw, row_h, u * 3 / 4, kAccentSoft, kAccentLine);
-                    p.fill(rx + u / 4, y + row_h / 5, std::max(2, u * 3 / 10), row_h - row_h * 2 / 5, kAccent);
+                    // the row under the cursor: a raised surface with a short pink edge
+                    p.box(rx, y, rw, row_h, u * 8 / 10, kRaised, CLR_INVALID);
+                    p.fill(rx, y + row_h / 4, std::max(2, u / 5), row_h / 2, kAccent);
                 }
                 const SIZE ls = p.measure(lf, label);
                 const int lx = rx + u * 2;
@@ -672,7 +646,7 @@ void render(const State& s)
                 } else if (r.kind == GuiKind::Choice) {
                     const std::wstring v = L"\x2039   " + wide(r.value) + L"   \x203A";
                     const SIZE vs = p.measure(vf, v);
-                    p.text(vf, sel ? kWhite : kAccent, right - vs.cx, cy - vs.cy / 2, v);
+                    p.text(vf, sel ? kText : kText2, right - vs.cx, cy - vs.cy / 2, v);
                 } else {
                     const std::wstring v = wide(r.value);
                     const SIZE vs = p.measure(vf, v);
@@ -680,7 +654,7 @@ void render(const State& s)
                     if (r.kind == GuiKind::Progress && r.progress >= 0) {
                         const int bw = rw - u * 4, bh = std::max(3, u * 4 / 10);
                         p.box(lx, y + row_h - bh - u / 3, bw, bh, bh / 2, kTrackOff, CLR_INVALID);
-                        p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000), bh, bh / 2, kGreen,
+                        p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000), bh, bh / 2, kAccent,
                               CLR_INVALID);
                     }
                 }
@@ -697,37 +671,37 @@ void render(const State& s)
         // help box for the selected row
         {
             const int bx = pad - u, bw = W - 2 * bx;
-            p.box(bx, y, bw, help_h, u, kPanel2, kBorder);
+            p.box(bx, y, bw, help_h, u * 8 / 10, kPanel2, kBorder);
             if (selected && selected->kind == GuiKind::Cards && selected_card >= 0 &&
                 selected_card < static_cast<int>(selected->cards.size())) {
                 const GuiCard& card = selected->cards[selected_card];
-                HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(12, FW_BOLD);
+                HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(13, FW_NORMAL);
                 const std::wstring head = wide(card.title + (card.active ? "  (active now)" : ""));
-                p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
+                p.text(hf, kText, bx + u * 2, y + u * 3 / 2, head);
                 const int head_h2 = p.measure(hf, head).cy;
                 RECT tr{bx + u * 2, y + u * 3 / 2 + head_h2 + u / 2, bx + bw - u * 2, y + help_h - u * 4};
-                const int used = p.wrapped(tf, kText, tr, wide(card.help));
+                const int used = p.wrapped(tf, kText2, tr, wide(card.help));
                 if (!card.warning.empty()) {
                     RECT wr{tr.left, tr.top + used + u / 2, tr.right, y + help_h - u * 3};
-                    p.wrapped(p.font(14, FW_SEMIBOLD), RGB(255, 184, 77), wr, L"\x26A0 " + wide(card.warning));
+                    p.wrapped(p.font(14, FW_SEMIBOLD), kWarn, wr, L"\x26A0 " + wide(card.warning));
                 }
                 const Keys k = keys_for(s.device, s.pad, s.setup);
-                p.text(rf, kAccent, bx + u * 2, y + help_h - u * 3,
-                       L"\x2190 \x2192 PICK    " + k.select + L" USE THIS PRESET");
+                p.text(rf, kDim, bx + u * 2, y + help_h - u * 3,
+                       L"\x2190 \x2192  Pick      " + k.select + L"  Use this preset");
             } else if (selected) {
-                HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(12, FW_BOLD);
+                HFONT hf = p.font(15, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL), rf = p.font(13, FW_NORMAL);
                 const std::wstring head = wide(selected->label);
-                p.text(hf, kWhite, bx + u * 2, y + u * 3 / 2, head);
+                p.text(hf, kText, bx + u * 2, y + u * 3 / 2, head);
                 const int head_h2 = p.measure(hf, head).cy;
                 RECT tr{bx + u * 2, y + u * 3 / 2 + head_h2 + u / 2, bx + bw - u * 2, y + help_h - u * 4};
-                p.wrapped(tf, kText, tr, wide(selected->help));
+                p.wrapped(tf, kText2, tr, wide(selected->help));
                 if (!selected->recommended.empty()) {
-                    std::wstring rec = L"RECOMMENDED: " + wide(selected->recommended);
-                    CharUpperBuffW(rec.data(), static_cast<DWORD>(rec.size()));
-                    p.text(rf, kAccent, bx + u * 2, y + help_h - u * 3, rec);
+                    const std::wstring rec = L"Recommended: " + wide(selected->recommended);
+                    p.text(rf, kDim, bx + u * 2, y + help_h - u * 3, rec);
                     if (selected->changed) {
                         const SIZE rs = p.measure(rf, rec);
-                        p.text(rf, kDim, bx + u * 2 + rs.cx + u * 3 / 2, y + help_h - u * 3, L"YOU CHANGED THIS");
+                        p.ellipse(bx + u * 2 + rs.cx + u * 3 / 2, y + help_h - u * 3 + rs.cy / 2 - u * 3 / 10, u * 6 / 10, kAccent);
+                        p.text(rf, kText2, bx + u * 2 + rs.cx + u * 3 / 2 + u, y + help_h - u * 3, L"You changed this");
                     }
                 }
             }
