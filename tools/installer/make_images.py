@@ -1,31 +1,41 @@
 #!/usr/bin/env python3
-"""Pictures of the installer and uninstaller that come from the README material.
+"""Pictures of the installer and uninstaller.
 
-    python3 tools/installer/make_images.py [repo root]
+    python3 tools/installer/make_images.py <Nico's Screenshots folder> [repo root]
 
-1. images/banner.png: the README's cut-out figure banner (tools/readme_banners.json, entry "banner": its "figures"
-   and "ground") redrawn for the overview page: the people over the blurred picture, no logo or text (the installer
-   writes its title over the dark lower part itself). Follows the README: change the figures there and run this again.
-2. images/f01.jpg ...: the feature shots of the overview page (kShots below; same order as kShopShots in
-   installer.cpp), cropped to the page's 1.9 : 1 and made smaller.
+The Screenshots folder is Nico's sorted one (F:\\nisto\\Pictures\\Screenshots): vodka\\noUIOutdoor (full-screen shots
+without UI), vodka\\Rethink GitHub (feature shots of the README), vodka\\frisuren, bartfarben, bärte, LuciaBart, makeup.
+
+1. images/banner.jpg: the README's main banner (docs/images/readme/banner.jpg) at the page's size.
+2. images/s01..s12.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b12.png (the same
+   frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
+3. images/f01..f18.jpg: the overview's feature shots (1.9 : 1). Captions: kShopShots in installer.cpp, same order.
 """
-import json, os, sys
-from PIL import Image, ImageDraw, ImageFilter
+import os, sys
+from PIL import Image
 
-root = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", ".."))
+shots = sys.argv[1]
+root = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", ".."))
 out = os.path.join(root, "tools", "installer", "images")
-GROUND, ACCENT = (15, 15, 16), (219, 39, 119)
+V = os.path.join(shots, "vodka")
 
-# Feature shots: (file under docs/, centre x 0..1 of the crop). Captions are in installer.cpp (kShopShots).
+# (file under vodka\, x of the person 0..1)
+kSlides = [
+    ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.50), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
+    ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.58),
+    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.50), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.43),
+    ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.40),
+    ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.43),
+    ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.47), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.47),
+]
+# file under vodka\ (a pair = before / after side by side)
 kShots = [
-    ("screenshots/barber-npc-tab.jpg", 0.5), ("screenshots/partner-tab.jpg", 0.5),
-    ("screenshots/hair-variants.jpg", 0.5), ("images/shots/colour-pink-braids.jpg", 0.5),
-    ("images/shots/beard-purple.jpg", 0.5), ("images/shots/beard-lucia-red.jpg", 0.5),
-    ("images/shots/makeup-1.jpg", 0.5), ("screenshots/nails.jpg", 0.5), ("screenshots/piercings.jpg", 0.5),
-    ("screenshots/grillz.jpg", 0.5), ("screenshots/tattoo-camera.jpg", 0.5), ("images/shots/tattoo-back.jpg", 0.5),
-    ("images/shots/tattoo-face-afro.jpg", 0.5), ("screenshots/remove-tiles.jpg", 0.5),
-    ("screenshots/random-panel.jpg", 0.5), ("screenshots/fit-before-after.jpg", 0.5),
-    ("screenshots/menu-help.jpg", 0.5), ("screenshots/pause-menu.jpg", 0.5),
+    "Rethink GitHub/1.jpg", "Rethink GitHub/2.jpg", "Rethink GitHub/3.jpg", "frisuren/vodka_zPLial3VYx.jpg",
+    "frisuren/vodka_XRu4SFI98U.jpg", "bartfarben/vodka_cCctjbp6kp.jpg", "bärte/vodka_ZclSs6R7J3.jpg",
+    "LuciaBart/vodka_VDyQ7RTIxu.jpg", "makeup/vodka_BIeDVR14nU.jpg", "Rethink GitHub/6.jpg",
+    "Rethink GitHub/7piercing.jpg", "Rethink GitHub/7grillz.jpg", "Rethink GitHub/4.jpg", "Rethink GitHub/5.jpg",
+    "Rethink GitHub/12.jpg", ("Rethink GitHub/13vorher.jpg", "Rethink GitHub/13nachher.jpg"),
+    "Rethink GitHub/10.jpg", "Rethink GitHub/11.jpg",
 ]
 
 def cover(im, w, h, fx=0.5, fy=0.5):
@@ -35,46 +45,28 @@ def cover(im, w, h, fx=0.5, fy=0.5):
     y = min(max(round(im.size[1] * fy - h / 2), 0), im.size[1] - h)
     return im.crop((x, y, x + w, y + h))
 
-def banner():
-    cfg = next(b for b in json.load(open(os.path.join(root, "tools", "readme_banners.json")))["banners"] if b["file"] == "banner")
-    W, H = 1032, 360  # 2x of the page's 516 x 180
-    im = Image.new("RGB", (W, H), GROUND)
-    if cfg.get("ground"):
-        name, light, blur = (cfg["ground"] + [3])[:3]
-        pic = cover(Image.open(os.path.join(root, "docs", "images", "shots", name + ".jpg")).convert("RGB"), W, H)
-        im = Image.blend(im, pic.filter(ImageFilter.GaussianBlur(blur * 2)), light)
-    glow = Image.new("RGB", (W, H), GROUND)
-    d = ImageDraw.Draw(glow)
-    d.ellipse([W * 0.35, H * 0.05, W * 0.85, H * 1.3], fill=ACCENT)
-    d.ellipse([W * 0.65, -H * 0.3, W * 1.1, H * 0.8], fill=(124, 58, 237))
-    im = Image.blend(im, glow.filter(ImageFilter.GaussianBlur(110)), 0.4)
-    figs = cfg.get("figures", [])
-    present = [f for f in figs if os.path.exists(os.path.join(root, "docs", "images", "cutouts", f[0] + ".png"))]
-    if present:
-        # README banner pixels (figures between x ~ 560 and 1600) -> this banner, heads near the top
-        x0 = min(cx for _, _, cx, _ in present) - 120
-        x1 = max(cx for _, _, cx, _ in present) + 120
-        s = min(W / (x1 - x0), 1.2 * H / max(fh for _, fh, _, _ in present))
-        x0 -= (W / s - (x1 - x0)) / 2  # the group in the middle
-        top0 = min(t for _, _, _, t in present)
-        for name, fh, cx, top in present:
-            f = Image.open(os.path.join(root, "docs", "images", "cutouts", name + ".png")).convert("RGBA")
-            h = round(fh * s)
-            f = f.resize((round(f.size[0] * h / f.size[1]), h), Image.LANCZOS)
-            im.paste(f, (round((cx - x0) * s - f.size[0] / 2), round((top - top0) * s + 14)), f)
-    # dark lower part for the title the installer writes there
-    fade = 170
-    mask = Image.new("L", (1, H), 0)
-    mask.putdata([0] * (H - fade) + [round(225 * (y / fade) ** 1.2) for y in range(fade)])
-    im.paste(Image.new("RGB", (W, H), GROUND), (0, 0), mask.resize((W, H)))
-    im.save(os.path.join(out, "banner.png"), optimize=True)
-    print("banner.png:", len(present), "of", len(figs), "figures")
+def load(name):
+    return Image.open(os.path.join(V, name)).convert("RGB")
 
-def shots():
-    for i, (name, fx) in enumerate(kShots, 1):
-        im = Image.open(os.path.join(root, "docs", name)).convert("RGB")
-        cover(im, 1280, 674, fx).save(os.path.join(out, f"f{i:02d}.jpg"), quality=86, optimize=True, progressive=False)
-    print(len(kShots), "feature shots")
+im = Image.open(os.path.join(root, "docs", "images", "readme", "banner.jpg")).convert("RGB")
+im.resize((1032, round(im.size[1] * 1032 / im.size[0])), Image.LANCZOS).save(os.path.join(out, "banner.jpg"), quality=90)
 
-banner()
-shots()
+for f in os.listdir(out):
+    if f[:1] in "sbf" and f[1:3].isdigit():
+        os.remove(os.path.join(out, f))
+for i, (name, fx) in enumerate(kSlides, 1):
+    pic = load(name)
+    cover(pic, 600, 1104, fx).save(os.path.join(out, f"s{i:02d}.jpg"), quality=86)
+    small = pic.copy()
+    small.thumbnail((168, 98), Image.LANCZOS)
+    small.save(os.path.join(out, f"b{i:02d}.png"), optimize=True)
+for i, name in enumerate(kShots, 1):
+    if isinstance(name, tuple):
+        a, b = (cover(load(n), 640, 674, 0.5, 0.45) for n in name)
+        pic = Image.new("RGB", (1280, 674))
+        pic.paste(a, (0, 0))
+        pic.paste(b, (640, 0))
+    else:
+        pic = cover(load(name), 1280, 674)
+    pic.save(os.path.join(out, f"f{i:02d}.jpg"), quality=86)
+print(len(kSlides), "slides,", len(kShots), "feature shots, banner")

@@ -1234,25 +1234,26 @@ struct InstallLine {
 };
 
 constexpr int kShopShotCount = 18;
-enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 11, PIC_COUNT = PIC_U0 + kShopShotCount };
+enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 12, PIC_COUNT = PIC_U0 + kShopShotCount };
 
-// The showcase on the right: one in-game picture (images/s01..s11) and a line about a feature each.
+// The showcase on the right: one in-game picture (images/s01..s12, make_images.py) and a line about a feature each.
 struct Slide {
     const wchar_t* title;
     const wchar_t* text;
 };
-const Slide kSlides[11] = {
+const Slide kSlides[12] = {
     {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
+    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
     {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
-    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
-    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
-    {L"Make-up, brows and nails", L"NPC make-up, brows and nail styles in the barber and the nail salon."},
+    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"Beards and body tattoos", L"Beards and back, torso, arm and leg tattoos the game never sold."},
     {L"Random look", L"One press puts together a new look from everything the shops sell."},
-    {L"Part of the game", L"No overlay and no extra shop menu. It sits in the normal menus and works next to other mods."},
+    {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
     {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
+    {L"Works next to other mods", L"No overlay. It sits in the game's own menus and works next to other mods."},
+    {L"No trainer menu", L"Bought in the normal shops, ticked and saved like the game's own items."},
 };
 
 // Feature shots for the overview page (images/f01..f18 from make_images.py, wide, so the shop menu stays readable).
@@ -1260,20 +1261,20 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"The barber's NPCs tab, with names and picture tiles",
     L"The other character's styles in their own tab",
     L"Hairstyle variants under one tile",
+    L"NPC braids for Jason",
     L"NPC hair colours, shown before you buy",
     L"NPC beard colours",
+    L"NPC beards",
     L"Beards for Lucia too",
     L"NPC make-up, next to the game's own",
     L"NPC nail styles in the nail salon",
     L"NPC piercings in the tattoo studio",
     L"NPC grills",
     L"The tattoo camera turns to the tattoo you look at",
-    L"Back tattoos the game never sold",
-    L"NPC face tattoos",
-    L"Remove Mod Styles takes the mod's styles off again",
+    L"Remove Mod Tattoos takes the mod's tattoos off again",
     L"The random look panel",
-    L"NPC styles reshaped to fit your character",
-    L"The mod's own menu with help",
+    L"Before and after: NPC hair reshaped to fit",
+    L"The mod's own menu",
     L"Its row in the pause menu",
 };
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
@@ -1672,22 +1673,18 @@ void draw_sidebar(Graphics& gc, float H) {
 
 // ---- pages ----
 
-// The README's figure banner (images/banner.png, make_images.py) with the page's title over its dark lower part.
-float draw_banner(Graphics& gc, const Content& c, float h, const std::wstring& title) {
+// The README's banner (images/banner.jpg, make_images.py): logo, figures, feature cards and tagline.
+float draw_banner(Graphics& gc, const Content& c) {
+    float h = c.w * 560.0f / 1600.0f;  // the README banner's shape
     RectF r(c.x, c.y, c.w, h);
     if (g.pics[PIC_BANNER]) picture(gc, g.pics[PIC_BANNER].get(), r, g.s(12));
     else box(gc, r, g.s(12), kCard, &kHairline);
-    float pad = g.s(18);
-    RectF tr(r.X + pad, r.Y + h - pad - g.s(32), r.Width - pad * 2, g.s(32));
-    RectF sr(tr.X + g.s(1), tr.Y + g.s(2), tr.Width, tr.Height);  // a soft shadow keeps it readable over the people
-    text(gc, title, g_fonts.title.get(), Color(170, 0, 0, 0), sr, StringAlignmentNear, StringAlignmentNear, true);
-    text(gc, title, g_fonts.title.get(), kText, tr, StringAlignmentNear, StringAlignmentNear, true);
-    return c.y + h + g.s(20);
+    return c.y + h + g.s(18);
 }
 
 void draw_welcome(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
-    float y = draw_banner(gc, c, g.s(170), std::wstring(L"Install ExtendedShops ") + kVersion);
+    float y = draw_banner(gc, c);
     struct Row {
         const wchar_t* label;
         std::wstring value;
@@ -1784,7 +1781,7 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 void draw_folder(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     float y = g.uninstall
-                  ? draw_banner(gc, c, g.s(150), L"Remove ExtendedShops")
+                  ? draw_banner(gc, c)
                   : page_title(gc, c, L"Choose runner folders",
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
     if (g.uninstall) {
