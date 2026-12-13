@@ -7796,6 +7796,8 @@ struct RigKit { uint32_t kit, cat; uint8_t rig; };
 std::vector<RigKit> g_rig_kits;
 size_t g_guard_fixed = 0;
 
+int g_played_rig_for_guard(uint32_t model) { return model == 0x1545B75Du ? 2 : model == 0x3F959856u ? 1 : 0; }
+
 uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
 {
     const uint32_t cat = kit_category(bad);
@@ -7888,6 +7890,18 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         return;
     uint32_t comp_model = 0;
     const EntityHandle comp = companion_ped(comp_model);
+    // once a minute: what the guard sees (Nico's testing rule: the log must show it works without an NPC case)
+    static uint64_t said_at = 0;
+    static size_t seen_peds = 0, seen_other = 0, seen_clash = 0, scans = 0;
+    ++scans;
+    seen_peds += peds.size();
+    if (now - said_at > 60000) {
+        if (said_at)
+            log("NPC guard: last minute %zu scans, %.1f peds near on average, %zu NPC looks of the other body read, %zu clashes",
+                scans, scans ? double(seen_peds) / double(scans) : 0.0, seen_other, seen_clash);
+        said_at = now;
+        scans = seen_peds = seen_other = seen_clash = 0;
+    }
     for (const EntityHandle& ped : peds) {
         if (ped == player || ped == comp)
             continue;
@@ -7906,10 +7920,13 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         std::vector<uint32_t> kits, parts;
         if (!ped_worn_kits(ped, kits, parts))
             continue;
+        if (body != g_played_rig_for_guard(model))
+            ++seen_other;
         for (uint32_t kit : kits) {
             const uint64_t clash = body_fit_kit_clash(kit, body);
             if (!clash)
                 continue;
+            ++seen_clash;
             int& tries = g_guard_tries[{ped.lo ^ (ped.hi << 1), kit}];
             if (tries >= 2)
                 continue;
