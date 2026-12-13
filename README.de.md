@@ -462,8 +462,6 @@ Alle in `bin\plugins\ExtendedShops\`:
   sich auch in den Stuhl). Ein Fix ist unterwegs.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
-- **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
-  wechseln.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab

@@ -457,8 +457,6 @@ All in `bin\plugins\ExtendedShops\`:
   buttons also act in the game (closing the random panel with Circle next to a barber chair also uses the chair). A fix
   is on the way.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
-- **Clean Shaven in the NPC beard tab:** after you buy it, the tick stays on your old NPC beard instead of moving to
-  Clean Shaven.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
