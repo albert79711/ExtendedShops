@@ -1783,7 +1783,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::input_device_game_tick(g_host); // 0.32.223: the game's own accept controls, before anything acts on them
     if (!g_menu_done)
         try_register_menu(dt);
+    extshops::tick_step("menu window");
     gui_main_tick(dt);
+    extshops::tick_step("menu state");
     if (const int st = g_random_menu_state.exchange(-1); st >= 0 && g_menu_ext && g_menu_ext->set_toggle_state) {
         ++g_menu_echo; // a callback the menu may call for this is no use of the menu
         if (g_random_mode_item < g_menu_items.size() && g_menu_items[g_random_mode_item])
@@ -1877,8 +1879,10 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
+    extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::game_dump_tick(dt);
+    extshops::tick_step("converter");
     extshops::convert_tick(dt);
     {
         uint64_t sum = 0;
@@ -1887,11 +1891,15 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_menu_convert_page && sum != g_convert_items_bytes)
             register_convert_items(); // the measured sizes arrived
     }
+    extshops::tick_step("messages");
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
+    extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    extshops::tick_step("hair variants");
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
+    extshops::tick_step("store checks, logo");
     // 0.32.149: hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
     // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
     if (npc_styles) {
@@ -2296,7 +2304,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::pause_icon_configure(icon, &log_line, rename);
         extshops::set_pause_research(icon || rename); // the same parser detour carries it
     }
-    extshops::hook_times_enable(s.developer);
+    {
+        // [Developer] hook_times (default: on with developer=1). With developer=0 and hook_times=1 the log shows what
+        // the mod costs a player: the hooks' time each second and the tick's steps every 10 s, without the developer
+        // log lines that take time themselves.
+        const bool times = GetPrivateProfileIntW(L"Developer", L"hook_times", s.developer ? 1 : 0, g_ini.c_str()) != 0;
+        extshops::hook_times_enable(times);
+        extshops::tick_step_times_enable(times);
+    }
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
     {
