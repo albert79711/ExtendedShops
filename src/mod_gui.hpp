@@ -63,6 +63,7 @@ void gui_start(void (*log)(const std::string&));
 void gui_stop();
 // Any thread. `setup`: the first-start setup (title, steps, closing finishes it).
 void gui_open(bool setup);
+void gui_open_over_pause_menu(); // 0.32.227: from the game's pause menu entry (no own pause look)
 void gui_close();
 bool gui_is_open();    // any thread; other input users (random look panel) stay quiet while true
 bool gui_in_setup();

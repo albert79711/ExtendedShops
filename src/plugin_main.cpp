@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.226";
+constexpr const char* kVersion = "0.32.227";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -567,6 +567,83 @@ void VISE_CALL on_mod_info(void*)
 
 bool g_vise_pages = false; // [Developer] vise_menu_pages (0.32.137): the old full pages instead of one entry
 void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
+
+// ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
+// 0.32.227 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
+// opens the window over the paused game; while it is open this row owns the pause menu's commands (Back, Accept, ...),
+// so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
+// Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
+vise_handle_t g_pause_entry{};
+std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
+std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
+std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
+
+int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
+{
+    g_pause_select_at = GetTickCount64();
+    g_pause_owned = true;
+    extshops::gui_open_over_pause_menu();
+    return 1; // handled: no VISE default page, no cloned Settings action
+}
+
+int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_command_v1*)
+{
+    if (!g_pause_owned.load())
+        return GetTickCount64() < g_pause_release_at.load() ? 1 : 0;
+    // the window should be up within a moment; if the tick never opens it, the pause menu must not stay deaf
+    if (!extshops::gui_is_open() && GetTickCount64() - g_pause_select_at.load() > 3000)
+        return 0;
+    return 1;
+}
+
+void register_pause_entry(const vise_host_api_v1* host)
+{
+    const vise::Host h(host);
+    if (!h.has_pause_menu()) {
+        log_line("pause menu: VISE has no pause menu entries (needs VISE 0.5.0 or newer), no row added");
+        return;
+    }
+    const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
+    const vise_status_t st = h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
+    log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
+                           : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+}
+
+// Plugin thread, every frame (after gui_tick).
+void pause_entry_tick()
+{
+    if (!vise_handle_valid(g_pause_entry))
+        return;
+    static bool page_active = false, was_open = false;
+    const vise::Host h(g_host);
+    const bool open = extshops::gui_is_open();
+    if (g_pause_owned && !page_active) {
+        page_active = h.set_pause_page_active(g_pause_entry, true) == VISE_OK;
+        const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
+        log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
+                 std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
+    }
+    if (g_pause_owned && was_open && !open) {
+        // closed: back to the pause menu, on this row, game still paused
+        g_pause_release_at = GetTickCount64() + 400;
+        g_pause_owned = false;
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        const vise_status_t st = h.return_to_pause_entry(g_pause_entry);
+        log_line(std::string("pause menu: window closed, back to the pause menu (") + vise_status_name(st) + ")");
+    } else if (g_pause_owned && !open && GetTickCount64() - g_pause_select_at.load() > 3000) {
+        g_pause_owned = false; // never opened (should not happen): give the commands back
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        log_line("pause menu: window did not open within 3 s, pause commands given back");
+    } else if (!g_pause_owned && page_active) {
+        h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+    }
+    was_open = open;
+}
 
 bool g_menu_done = false;
 int g_menu_tries = 0;
@@ -1535,6 +1612,7 @@ void gui_main_tick(double dt)
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
         gui_do(in);
+    pause_entry_tick();
     if (!extshops::gui_is_open())
         return;
     // a running conversion's progress
@@ -2200,6 +2278,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
+    register_pause_entry(host);               // 0.32.227: own row in the game's pause menu
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
@@ -2212,6 +2291,10 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
+    if (vise_handle_valid(g_pause_entry)) {
+        h.unregister_pause_entry(g_pause_entry);
+        g_pause_entry = {};
+    }
     extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();

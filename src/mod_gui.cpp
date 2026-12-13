@@ -1157,6 +1157,15 @@ void gui_stop()
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }
+// 0.32.227: opened from the game's pause menu, which already lays its own pause look over the world. The window
+// then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
+std::atomic<bool> g_open_without_look{false};
+bool g_look_played = false;
+void gui_open_over_pause_menu()
+{
+    g_open_without_look = true;
+    g_open_request = 1;
+}
 void gui_close() { g_open_request = 3; }
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
 bool gui_in_setup()
@@ -1239,7 +1248,9 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             g_was = read_buttons(nullptr); // a key still held from opening is no press
             g_insert_sent = 0;
             g_vise_since = now_ms;
-            pause_look(host, true);
+            g_look_played = !g_open_without_look.exchange(false);
+            if (g_look_played)
+                pause_look(host, true);
             log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") + (vise_menu_open ? ", VISE menu open" : ""));
         }
         g_open_flag = true;
@@ -1267,7 +1278,9 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             g_closed_pending = false;
             g_open_flag = false;
             g_after_close = 0.6;
-            pause_look(host, false);
+            if (g_look_played)
+                pause_look(host, false);
+            g_look_played = false;
             out.push_back({"__closed", g_closed_setup ? 1 : 0});
             log("closed");
             poke();
