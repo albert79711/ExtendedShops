@@ -87,7 +87,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.272";
+constexpr const char* kVersion = "0.32.273";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -2367,7 +2367,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         GetPrivateProfileStringW(L"Random", L"pad_symbols", L"auto", text, 16, g_ini.c_str());
         g_pad_symbols = _wcsicmp(text, L"xbox") == 0 ? 1 : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2 : 0;
         extshops::gui_start(&log_line);
-        extshops::mouse_ui_start(&log_line);
+        // 0.32.273 (Nico 13:07: the runners keep the mouse to themselves, stay with keys/pad): mouse_ui not started
     }
     {
         // 0.32.35: once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
