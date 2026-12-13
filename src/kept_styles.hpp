@@ -144,6 +144,7 @@ void on_preview_collection(uint32_t collection, uint32_t kit); // after the game
 uint32_t shop_focus_kit(int* group);
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_add_record(uint32_t item); // 0.32.221: the item a purchase puts in (the game's own record)
+void on_purchase_out_record(uint32_t item); // 0.32.226: the item a purchase takes out (research)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
 // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game

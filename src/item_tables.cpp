@@ -1,4 +1,6 @@
 #include "safe_lock.hpp"
+#include <algorithm>
+#include <map>
 #include "item_tables.hpp"
 #include "item_texts.hpp"
 
@@ -887,36 +889,53 @@ void dump_entry(size_t k, uint32_t key, const char* what)
     g_log(line);
 }
 
+// 0.32.226 (Nico 07:06: record everything in one go): per kind of style (group and page), up to 3 game items of
+// that page, the templates the NPC styles of the page use (up to 3) and 3 NPC styles, in all four tables.
 void dump_makeup_entries()
 {
-    constexpr uint32_t kMakeupCategory = 0x4BDD4939u;
-    std::vector<uint32_t> game, npc;
-    const TableState& st = g_tables[2];
-    const DbTable& t = kDbTables[2];
-    const uint16_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
-    const uint8_t* arr = *reinterpret_cast<uint8_t* const*>(st.db + t.ptr_off);
-    for (size_t i = 0; arr && i < n; ++i) {
-        const uint8_t* e = arr + i * t.stride;
-        bool cat = false;
-        for (size_t b = 4; b + 4 <= t.stride; b += 4)
-            cat = cat || *reinterpret_cast<const uint32_t*>(e + b) == kMakeupCategory;
-        if (!cat)
+    const std::vector<VirtualPair> pairs = known_virtual_pairs();
+    std::unordered_map<uint32_t, uint32_t> tmpl_of;
+    for (const VirtualPair& p : pairs)
+        tmpl_of.emplace(p.key, p.tmpl);
+    struct Kind {
+        std::vector<uint32_t> game, tmpl, npc;
+    };
+    std::map<uint32_t, Kind> kinds; // group << 8 | sub_page
+    auto add = [](std::vector<uint32_t>& v, uint32_t k) {
+        if (v.size() < 3 && std::find(v.begin(), v.end(), k) == v.end())
+            v.push_back(k);
+    };
+    auto game_item = [&](const AppearanceItem& a) {
+        if (!is_virtual_item(a.hash))
+            add(kinds[(static_cast<uint32_t>(a.group) << 8) | a.sub_page].game, a.hash);
+    };
+    for (const AppearanceItem& a : kAppearanceItems)
+        game_item(a);
+    for (const AppearanceItem& a : kExtraTemplateItems)
+        game_item(a);
+    for (const AppearanceItem& v : kVirtualStyleKits) {
+        const uint32_t k = (static_cast<uint32_t>(v.group) << 8) | v.sub_page;
+        const auto t = tmpl_of.find(v.hash);
+        if (t == tmpl_of.end())
             continue;
-        const uint32_t key = *reinterpret_cast<const uint32_t*>(e);
-        auto& v = is_virtual_item(key) ? npc : game;
-        if (v.size() < 4)
-            v.push_back(key);
+        add(kinds[k].tmpl, t->second);
+        add(kinds[k].npc, v.hash);
     }
-    g_log("item entry research: make-up template 515A57C5, " + std::to_string(game.size()) + " game and " +
-          std::to_string(npc.size()) + " NPC make-ups with category 4BDD4939 in the definitions");
-    for (size_t k = 0; k < 3; ++k) {
-        dump_entry(k, 0x515A57C5u, "template");
-        for (uint32_t g : game)
-            dump_entry(k, g, "game");
-        for (uint32_t v : npc)
-            dump_entry(k, v, "NPC");
-        dump_entry(k, 0x01BD932Cu, "NPC");
-        dump_entry(k, 0x061AD6FEu, "NPC");
+    g_log("item entry research: " + std::to_string(kinds.size()) + " kinds of style (group/page)");
+    for (const auto& [k, kind] : kinds) {
+        if (kind.npc.empty())
+            continue;
+        char head[96];
+        std::snprintf(head, sizeof head, "item entry research: group %u page %u", k >> 8, k & 0xFF);
+        g_log(head);
+        for (size_t t = 0; t < std::size(kDbTables); ++t) {
+            for (uint32_t g : kind.game)
+                dump_entry(t, g, "game");
+            for (uint32_t g : kind.tmpl)
+                dump_entry(t, g, "template");
+            for (uint32_t g : kind.npc)
+                dump_entry(t, g, "NPC");
+        }
     }
 }
 

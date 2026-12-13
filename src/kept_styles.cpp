@@ -2412,6 +2412,35 @@ std::atomic<uint64_t> g_record_ms{0};
 std::atomic<uint32_t> g_record_booked{0};  // booked from the record: the later item lookup must not book it again
 std::atomic<uint64_t> g_record_booked_ms{0};
 
+// 0.32.226 research: right after a purchase (first tick, before the mod's own make-up passes), whether the game
+// itself un-wore the item it took out and wore the one it put in. Compare a game item's purchase with an NPC one's.
+std::atomic<uint32_t> g_after_in{0}, g_after_out{0}, g_record_out{0};
+std::atomic<uint64_t> g_record_out_ms{0};
+
+void on_purchase_out_record(uint32_t item)
+{
+    g_record_out.store(item, std::memory_order_relaxed);
+    g_record_out_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
+void log_state_after_purchase()
+{
+    const uint32_t in = g_after_in.exchange(0, std::memory_order_relaxed);
+    const uint32_t out = g_after_out.exchange(0, std::memory_order_relaxed);
+    if (!in)
+        return;
+    const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
+    auto state = [&](uint32_t item) {
+        if (!item)
+            return std::string("-");
+        char b[96];
+        std::snprintf(b, sizeof b, "%08X (%s) count %u, %s", item, is_virtual_item(item) ? "NPC" : "game",
+                      inventory_item_count(inv, item), inventory_item_worn(inv, item) ? "worn" : "NOT worn");
+        return std::string(b);
+    };
+    log("after the purchase, the game's own marks: put in %s; taken out %s", state(in).c_str(), state(out).c_str());
+}
+
 void on_purchase_add_record(uint32_t item)
 {
     g_record_item.store(item, std::memory_order_relaxed);
@@ -2420,6 +2449,7 @@ void on_purchase_add_record(uint32_t item)
 
 void note_booked_purchase()
 {
+    log_state_after_purchase();
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
         GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)
@@ -2446,6 +2476,10 @@ void on_purchase_applied(bool ok)
         return;
     const uint32_t model = purchase_model();
     log("purchase applied: the game put in item %08X (%s)", item, is_virtual_item(item) ? "NPC style" : "game item");
+    g_after_in.store(item, std::memory_order_relaxed);
+    g_after_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
+                          ? g_record_out.exchange(0, std::memory_order_relaxed) : 0,
+                      std::memory_order_relaxed);
     if (model && g_options.remember)
         note_bought(model, hair_variant_chosen(item));
     g_record_booked.store(item, std::memory_order_relaxed);

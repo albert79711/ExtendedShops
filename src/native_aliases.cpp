@@ -825,6 +825,8 @@ void detour(NativeCallContext* c)
         // item << 32 | reason) names exactly what is bought; the mod books that item, not its own guess.
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && (record[1] >> 32) != 0)
             on_purchase_add_record(static_cast<uint32_t>(record[2] >> 32));
+        else if (record[1] == 0x05A6C39Dull)
+            on_purchase_out_record(static_cast<uint32_t>(record[2] >> 32));
         // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
             static std::atomic<uint64_t> last{0};
