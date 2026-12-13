@@ -7452,7 +7452,9 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    tick_step("random look panel");
     random_pad_tick(host);
+    tick_step("random look");
     face_cam_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                   !g_in_loading);
     mouth_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
@@ -7488,9 +7490,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     kWatchedStyle);
         }
     }
+    tick_step("kept styles");
     if (g_state != Dress::Loading)
         shop_ped_off_check();
     if (g_state == Dress::Loading) {
+        tick_step("dressing");
         poll_dressing(dt);
         return;
     }

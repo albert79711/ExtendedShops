@@ -86,5 +86,7 @@ void tick_watch_stop();
 void tick_began();
 void tick_step(const char* step); // a string literal
 void tick_ended();
+// [Developer] hook_times: every 10 s the log names how long each step of the tick took (script thread only).
+void tick_step_times_enable(bool on);
 
 } // namespace extshops
