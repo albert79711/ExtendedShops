@@ -20,25 +20,27 @@
 <p align="center"><b>Every style. Every shop. Both characters.</b></p>
 
 ExtendedShops puts every hairstyle, beard, tattoo, piercing, make-up, nail style and grill of GTA VI into the game's
-own shops, for Jason and for Lucia. No trainer menu, and your game files stay untouched: you walk into a barber, pick
-a tile and buy it, like any other style.
+own shops, for Jason and for Lucia. It unlocks over 5,000 styles that only NPCs could wear until now and converts
+them so they fit both characters. No trainer menu, and your game files stay untouched: you walk into a barber, pick a
+tile and buy it, like any other style.
 
 **In the shops**
 - Every barber, tattoo studio and nail salon sells everything its kind of shop has
 - Magazine, chapter, edition and pack styles are unlocked
 - Jason gets Lucia's styles and Lucia gets Jason's, in a tab of their own
 - Bought, ticked, saved and removed the way the game does it with its own styles
-- As an extra: over 5,000 looks the game only ever puts on NPCs, in **NPCs** tabs
 
 **Random look**
 - One button, a whole new look, free. Your own look comes back when you leave
 - 15 styles from Clean to Gang to Max ink, plus hair length, dreads and a switch for every kind of style
 - A loop that keeps changing the look, and fixed cameras for screenshots
 
-**Fits your character**
-- A converter reshapes styles made for the other body from your own game files, so hair, piercings and grillz sit
-  where they belong
-- A style still looks off? Report it in the shop with one button and it is fitted again
+**NPC styles, unlocked and converted**
+- Over 5,000 hairstyles, beards, tattoos, piercings, make-up, nails and grillz that were out of reach until now,
+  because the game only puts them on NPCs. Now they are in the shops, in **NPCs** tabs
+- Many of them are made for one body only. The converter reshapes them from your own game files to Jason's and
+  Lucia's body, so hair, piercings and grillz sit where they belong
+- A style still looks off? Report it in the shop with one button and it is converted again
 
 **Your rules**
 - Four presets on the first start: Immersive, Complete, Lite, Custom

@@ -20,25 +20,27 @@
 <p align="center"><b>Jeder Style. Jeder Shop. Beide Figuren.</b></p>
 
 ExtendedShops bringt jede Frisur, jeden Bart, jedes Tattoo, Piercing, Make-up, Nageldesign und jeden Grill von GTA VI
-in die Shops des Spiels, für Jason und für Lucia. Kein Trainer-Menü, und deine Spieldateien bleiben unangetastet: du
-gehst zum Friseur, wählst eine Kachel und kaufst sie, wie jeden anderen Style.
+in die Shops des Spiels, für Jason und für Lucia. Der Mod schaltet über 5.000 Styles frei, die bisher nur NPCs tragen
+konnten, und konvertiert sie, damit sie beiden Figuren passen. Kein Trainer-Menü, und deine Spieldateien bleiben
+unangetastet: du gehst zum Friseur, wählst eine Kachel und kaufst sie, wie jeden anderen Style.
 
 **In den Shops**
 - Jeder Friseur, jedes Tattoostudio und jedes Nagelstudio verkauft alles, was seine Art von Shop hat
 - Magazin-, Kapitel-, Editions- und Pack-Styles sind freigeschaltet
 - Jason bekommt Lucias Styles und Lucia Jasons, in einem eigenen Tab
 - Gekauft, abgehakt, gespeichert und entfernt, wie das Spiel es mit seinen eigenen Styles macht
-- Als Extra: über 5.000 Looks, die das Spiel sonst nur NPCs anzieht, in eigenen **NPCs**-Tabs
 
 **Zufalls-Look**
 - Ein Knopf, ein komplett neuer Look, kostenlos. Dein eigener Look kommt zurück, wenn du den Modus verlässt
 - 15 Stile von Clean über Gang bis Max ink, dazu Haarlänge, Dreads und ein Schalter für jede Art von Style
 - Eine Schleife, die den Look immer weiter wechselt, und feste Kameras für Screenshots
 
-**Passt zu deiner Figur**
-- Ein Konverter formt Styles für den anderen Körper aus deinen eigenen Spieldateien um, damit Haare, Piercings und
-  Grillz dort sitzen, wo sie hingehören
-- Ein Style sieht noch falsch aus? Im Shop mit einem Knopf melden, und er wird neu angepasst
+**NPC-Styles, freigeschaltet und konvertiert**
+- Über 5.000 Frisuren, Bärte, Tattoos, Piercings, Make-ups, Nageldesigns und Grillz, die bisher nicht erreichbar
+  waren, weil das Spiel sie nur NPCs anzieht. Jetzt liegen sie in den Shops, in eigenen **NPCs**-Tabs
+- Viele davon sind nur für einen Körper gemacht. Der Konverter formt sie aus deinen eigenen Spieldateien auf Jasons
+  und Lucias Körper um, damit Haare, Piercings und Grillz dort sitzen, wo sie hingehören
+- Ein Style sieht noch falsch aus? Im Shop mit einem Knopf melden, und er wird neu konvertiert
 
 **Deine Regeln**
 - Vier Voreinstellungen beim ersten Start: Immersive, Complete, Lite, Custom
