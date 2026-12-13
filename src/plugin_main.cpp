@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.236";
+constexpr const char* kVersion = "0.32.240";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -578,8 +578,16 @@ std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept
 std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
 std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
 
+std::atomic<int> g_pause_select_refused{0};
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
+    // 0.32.240 (Nico 08:49: "Facial Hair Style" at the barber opened the mod window): VISE 0.5.0 also calls this for
+    // an accept in a style shop's menu (same menu framework). In a shop (its ped still there since the last preview)
+    // the press is passed on untouched.
+    if (extshops::shop_menu_open_for_guard() || extshops::shop_menu_open()) {
+        ++g_pause_select_refused;
+        return 0;
+    }
     g_pause_select_at = GetTickCount64();
     g_pause_owned = true;
     extshops::gui_open_over_pause_menu();
@@ -614,6 +622,8 @@ void pause_entry_tick()
 {
     if (!vise_handle_valid(g_pause_entry))
         return;
+    if (const int n = g_pause_select_refused.exchange(0))
+        log_line("pause menu: " + std::to_string(n) + " accept(s) in a shop menu reached the pause row's callback, passed on to the shop");
     static bool page_active = false, was_open = false;
     const vise::Host h(g_host);
     const bool open = extshops::gui_is_open();
@@ -2180,6 +2190,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
         extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
         extshops::set_layout_research(research);
+        // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+        const bool pause = !research && s.developer &&
+                           GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
+        extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
+        extshops::set_pause_research(pause);
     }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
