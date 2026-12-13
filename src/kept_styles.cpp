@@ -8654,6 +8654,7 @@ void kept_styles_keep_random_look()
     }
     DeleteFileW(backup_file().c_str());
     size_t n = 0;
+    uint32_t keep_makeup = 0, keep_nails = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_free.find(model); it != g_free.end()) {
@@ -8662,7 +8663,30 @@ void kept_styles_keep_random_look()
         }
         g_dropped_free.erase(model);
         g_dirty = true;
+        // 0.32.302 (Nico: a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
+        // NPC make-up / nails follows the one BOUGHT last (npc_style_applied); after a kept random look that was
+        // still the make-up from before. The kept one counts as the last one now (none kept: the shop's look decides).
+        uint32_t makeup = 0, nails = 0;
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (AppearanceItem a{}; is_virtual_item(k) && describe(k, a)) {
+                    if (a.group == StyleGroup::Makeup)
+                        makeup = k;
+                    else if (a.group == StyleGroup::Nails)
+                        nails = k;
+                }
+        g_bought_makeup = makeup;
+        g_bought_nails = nails;
+        log("random look: kept make-up %08X / nails %08X count as bought last (shop tick)", makeup, nails);
+        keep_makeup = makeup;
+        keep_nails = nails;
     }
+    // Keeping the look is the choice a purchase is: the same after-purchase passes as for a bought NPC make-up /
+    // nails (the kept one marked worn, the older ones of the kind not worn - one make-up at a time like the game).
+    if (keep_makeup)
+        note_bought(model, keep_makeup);
+    if (keep_nails)
+        note_bought(model, keep_nails);
     g_rolled.clear();
     g_no_store = g_underwear_on;
     g_random_on = false;
