@@ -35,5 +35,10 @@ bool overlay_side_panel(const std::string& title, const std::string& text);
 void overlay_logo_mark(bool show);
 // 0.32.137: the corner of the messages (0 top right, 1 top left, 2 bottom right, 3 bottom left), from the mod's menu.
 void overlay_set_corner(int corner);
+// 0.32.270: the mouse on the side panel. Rows written as "[<sel><type>|label|value|index" can be clicked.
+// Called on the mouse hook's thread: ev 0 = the mouse is over row `idx` (part -1 / +1 = its left / right arrow),
+// 1 = left click on it, 3 = wheel (`wheel` notches, + = up). nullptr = the panel takes no mouse.
+using OverlaySideMouse = void (*)(int ev, int idx, int part, int wheel);
+void overlay_side_panel_mouse(OverlaySideMouse fn);
 
 } // namespace extshops
