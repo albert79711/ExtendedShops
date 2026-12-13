@@ -1631,6 +1631,9 @@ struct FilledCollection {
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
     bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
     std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
+    uint32_t kind_tile = 0;                  // 0.32.230: a game item / remove tile put in, and its kind
+    uint32_t kind_groups = 0;
+    int kind_sub = -1;
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -2246,6 +2249,43 @@ uint32_t shop_focus_kit(int* group)
     return kit;
 }
 
+// 0.32.230: the kind of a game shop item (price table) or a remove tile, as StyleGroup bits (+ sub page for hair and
+// beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
+bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
+{
+    groups = 0;
+    sub = -1;
+    if (const ResetAction* r = reset_action_of_item(kit)) {
+        groups = r->groups;
+        return true;
+    }
+    AppearanceItem known{};
+    if (is_virtual_item(kit) || describe(kit, known))
+        return false;
+    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
+                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+    if (k == std::end(kShopItemKinds) || k->item != kit)
+        return false;
+    switch (k->kind) {
+    case PriceKind::Hairstyles: groups = group_bit(StyleGroup::Hair); sub = 0; break;
+    case PriceKind::FacialHair: groups = group_bit(StyleGroup::FacialHair); sub = 3; break;
+    case PriceKind::MakeUp: groups = group_bit(StyleGroup::Makeup); break;
+    case PriceKind::Nails: groups = group_bit(StyleGroup::Nails); break;
+    case PriceKind::Grillz: groups = group_bit(StyleGroup::Grills); break;
+    default: break;
+    }
+    return groups != 0;
+}
+
+// An NPC style of that kind.
+bool style_of_kind(uint32_t kit, uint32_t groups, int sub)
+{
+    AppearanceItem a{};
+    if (!groups || !is_virtual_item(kit) || is_reset_item(kit) || !describe(kit, a) || !(groups & group_bit(a.group)))
+        return false;
+    return sub < 0 || a.sub_page == sub;
+}
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (coll && kit && in_style_shop())
@@ -2273,6 +2313,39 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (g_filled.size() > 64)
         g_filled.clear();
     FilledCollection& filled = g_filled[coll];
+    // 0.32.230 (Nico 07:37, log 07:34:38 / 07:35:23): a game beard bought over a worn NPC beard never stayed. The game
+    // fills the shop's look with the item looked at, then the worn look; its own worn item of the same kind stays out
+    // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went
+    // into the look the shop puts on after the purchase and took the bought beard's place again. The mod does what
+    // the game does for its own items: an NPC style of the kind of the game item (or remove tile) looked at stays out.
+    if (uint32_t gk = 0; true) {
+        int sub = -1;
+        if (game_item_kind(kit, gk, sub)) {
+            filled.kind_tile = kit;
+            filled.kind_groups = gk;
+            filled.kind_sub = sub;
+            std::vector<uint32_t> kept;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(g_player_model.load(std::memory_order_relaxed)); it != g_kept.end())
+                    kept = it->second;
+            }
+            g_dressing = true;
+            for (uint32_t k : kept)
+                if (style_of_kind(k, gk, sub))
+                    remove_collection_item(coll, k);
+            g_dressing = false;
+        } else if (filled.kind_tile && style_of_kind(kit, filled.kind_groups, filled.kind_sub)) {
+            g_dressing = true;
+            remove_collection_item(coll, kit);
+            g_dressing = false;
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 40)
+                log("shop look %08X: worn NPC style %08X left out, the shop shows %08X of the same kind (the game does "
+                    "the same with its own worn item)", coll, kit, filled.kind_tile);
+            return;
+        }
+    }
     AppearanceItem known{};
     if (!is_reset_item(kit) && !is_virtual_item(kit) && !describe(kit, known) && !filled.whole_look &&
         ++filled.others >= kOthersOfAWholeLook) {
@@ -2326,11 +2399,26 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         const uint64_t previewed = slot_of(kit);
         const uint32_t category = previewed ? 0 : kit_category(kit); // a style the lists do not know
+        // 0.32.230 (Nico 07:37: a game beard bought over an NPC beard never stays, the NPC beard comes back; log
+        // 07:34:38 / 07:35:23: the game's purchase took the NPC beard out, then dressed the player from the shop's
+        // look, which still held it). The game's own items are mostly not in the mod's lists: slot_of() was 0, the
+        // kit categories of game and NPC beards differ, so the kept NPC beard went into the game beard's preview and
+        // so into what the shop puts on after the purchase. The game takes the worn item of the same kind out of its
+        // preview: the mod does the same, with the kind of the shop item (price table) or of the remove tile.
+        uint32_t kind_groups = 0;
+        int kind_sub = -1;
+        if (!previewed)
+            game_item_kind(kit, kind_groups, kind_sub);
+        auto same_kind = [&](uint32_t kept) { return style_of_kind(kept, kind_groups, kind_sub); };
         g_dressing = true;
+        size_t kind_out = 0;
         for (uint32_t kept : kits) {
             if (kept == kit)
                 continue;
-            const bool replaced = previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category;
+            const bool by_kind = same_kind(kept);
+            kind_out += by_kind ? 1 : 0;
+            const bool replaced = by_kind || (previewed ? slot_of(kept) == previewed
+                                                        : category && kit_category(kept) == category);
             const bool was_on = remove_collection_item(coll, kept);
             const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
             if (replaced) {
@@ -2344,6 +2432,12 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 filled.put_in.push_back(kept);
         }
         g_dressing = false;
+        if (kind_out) {
+            static std::unordered_set<uint32_t> told_kind;
+            if (told_kind.size() < 400 && told_kind.insert(coll).second)
+                log("shop preview %08X of %08X (a game item or remove tile): %zu kept NPC styles of the same kind left "
+                    "out, like the game does with its own worn item", coll, kit, kind_out);
+        }
         // Once per collection: what the mod added to it (to tell a preview from a look that is not the player's).
         static std::unordered_set<uint32_t> told;
         if (!filled.put_in.empty() && told.size() < 400 && told.insert(coll).second)
