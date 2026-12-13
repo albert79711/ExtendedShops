@@ -239,7 +239,9 @@ Die Einrichtung beim ersten Start bietet das als Voreinstellungen an (**Immersiv
 ### Voraussetzungen
 
 - GTA VI, Xbox-Series-Build **1.0.2.1**, auf einem larp-basierten Runner: LarpCity (getestet mit CNF / LarpCity v1.2.6)
-  oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14)
+  oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14). Nur dieser Build: der Mod prüft jede
+  Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der Code nicht passt, auf anderen Builds tut
+  er also nichts Sinnvolles
 - [VISE](https://github.com/letilav0/VISE) **0.4.0** oder neuer; **0.5.0** oder neuer für die ExtendedShops-Zeile im
   Pause-Menü des Spiels. Das Setup-Programm kann VISE für dich installieren
 - Optional: `vise-menu.asi` (gehört zu VISE): dessen F4-Menü hat ebenfalls einen Eintrag, der das Menü des Mods öffnet
@@ -279,7 +281,8 @@ Beim ersten Start legt der Mod eine kommentierte `ExtendedShops.ini` in `bin\plu
 
 Spiel schließen und die neue `ExtendedShops.asi` über die alte kopieren. Mit `enable_plugin_watch = true` in der
 `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus. Die Item-Tabellen des Spiels werden
-nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen Neustart.
+nur einmal pro Sitzung erweitert, neue Styles und neue Menüpunkte aus einem Update brauchen also in jedem Fall einen
+Neustart.
 
 ### Deinstallieren
 
@@ -448,6 +451,8 @@ Alle in `bin\plugins\ExtendedShops\`:
   Umzieh-Natives des Spiels, oder ein gekaufter NPC-Style wird dreimal innerhalb einer Minute wieder abgenommen,
   nachdem ExtendedShops ihn angezogen hat. Mit `other_look_mods=0` zieht ExtendedShops trotzdem
   weiter an.
+- **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
+  sie kommen sich auch nicht in die Quere.
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
 
@@ -462,18 +467,10 @@ Alle in `bin\plugins\ExtendedShops\`:
   sich auch in den Stuhl). Ein Fix ist unterwegs.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
-- **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
-  wechseln.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
-- **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
-  erscheinen erst nach einem Neustart. Auch neue Menüpunkte erscheinen erst nach einem Spielstart.
-- **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie
-  kommen sich dann aber auch nicht in die Quere.
-- **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
-  Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.
 
 <a name="fehler-gefunden"></a>
 <img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">

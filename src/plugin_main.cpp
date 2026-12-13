@@ -87,7 +87,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.274";
+constexpr const char* kVersion = "0.32.276";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -597,6 +597,7 @@ void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
 // so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
 // Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
 vise_handle_t g_pause_entry{};
+bool g_pause_return = false; // [Developer] pause_return (0.32.275)
 std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
 std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
 std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
@@ -671,8 +672,16 @@ void pause_entry_tick()
         if (page_active)
             h.set_pause_page_active(g_pause_entry, false);
         page_active = false;
-        const vise_status_t st = h.return_to_pause_entry(g_pause_entry);
-        log_line(std::string("pause menu: window closed, back to the pause menu (") + vise_status_name(st) + ")");
+        // 0.32.275 (Nico 13:15: after one visit the row stayed drawn as highlighted, also once left): the row never
+        // opened a page of its own (the select is answered as handled), so VISE's "back to the entry" put the row's
+        // focus on a second time. The pause menu still has its focus on the row; nothing more is done.
+        // [Developer] pause_return=1 = the old call.
+        if (g_pause_return) {
+            const vise_status_t st = h.return_to_pause_entry(g_pause_entry);
+            log_line(std::string("pause menu: window closed, back to the pause menu (") + vise_status_name(st) + ")");
+        } else {
+            log_line("pause menu: window closed, the pause menu has the keys again");
+        }
     } else if (g_pause_owned && !open && GetTickCount64() - g_pause_select_at.load() > 3000) {
         g_pause_owned = false; // never opened (should not happen): give the commands back
         if (page_active)
@@ -2293,6 +2302,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::set_pause_research(pause);
         // 0.32.256 (Nico): the mod's pause row shows the mod's logo instead of the Settings icon
         const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
+        g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
         extshops::pause_icon_configure(icon, &log_line);
         extshops::set_pause_research(icon); // the same parser detour carries it
     }
