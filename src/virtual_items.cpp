@@ -1,5 +1,6 @@
 #include "safe_lock.hpp"
 #include "virtual_items.hpp"
+#include "mod_actions.hpp"
 
 #include "virtual_hair.hpp"
 #include "virtual_styles.hpp"
@@ -114,6 +115,22 @@ uint32_t virtual_template(uint32_t key)
         return g_hair_template.load(std::memory_order_relaxed);
     const size_t i = virtual_style_index(key);
     return i == SIZE_MAX ? 0 : g_style_templates[i].load(std::memory_order_relaxed);
+}
+
+// 0.32.303 (Nico 2026-12-13): the studio's "remove tattoos" tiles stood on a grill item (the entry is copied from
+// the Grillz list), so the studio showed the mouth camera and opened Lucia's mouth. They borrow a body tattoo of
+// this studio instead: the template of an NPC body tattoo (not a face tattoo, page 20), which is a game tattoo the
+// shop lists for this character.
+uint32_t body_tattoo_template()
+{
+    for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
+        const AppearanceItem& a = kVirtualStyleKits[i];
+        if (a.group != StyleGroup::Tattoos || a.sub_page == 20 || is_reset_item(a.hash))
+            continue;
+        if (const uint32_t t = g_style_templates[i].load(std::memory_order_relaxed))
+            return t;
+    }
+    return 0;
 }
 
 void set_hair_template(uint32_t real_item) { g_hair_template.store(real_item, std::memory_order_relaxed); }

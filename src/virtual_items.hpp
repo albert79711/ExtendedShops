@@ -47,6 +47,7 @@ void set_hair_template(uint32_t real_item);
 void set_style_template(size_t index, uint32_t real_item);
 // Index of a virtual style kit in kVirtualStyleKits, or SIZE_MAX.
 size_t virtual_style_index(uint32_t key);
+uint32_t body_tattoo_template(); // 0.32.303: a game body tattoo of this studio (remove-tattoo tiles stand on it)
 // Every NPC style (hair and others) whose template is known: {key, template}, sorted by key.
 struct VirtualPair {
     uint32_t key;
