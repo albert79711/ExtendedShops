@@ -454,16 +454,22 @@ Alle in `bin\plugins\ExtendedShops\`:
 <a name="bekannte-probleme"></a>
 <img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
-- **Nicht jeder Style passt zu jedem Charaktermodell.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, manche
-  Styles der anderen Figur für deren Körper. Bei Jason oder Lucia können Haare über dem Kopf schweben oder durch ihn
-  ragen, und Grillz können an der falschen Stelle sitzen. Schau dir einen Style in der Vorschau an, bevor du ihn
-  kaufst.
+- **Einzelne Styles sehen noch falsch aus.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, und der Mod passt
+  sie an Jason und Lucia an, aber ein paar sitzen trotzdem nicht: Haare können über dem Kopf schweben oder durch ihn
+  ragen, Grillz an der falschen Stelle sitzen, und einzelne NPC-Styles sehen kaputt aus. Schau dir einen Style in der
+  Vorschau an, bevor du ihn kaufst.
+- **NPCs in der Welt:** bei manchen NPCs kann die Frisur kaputt aussehen, solange der Mod läuft (zum Beispiel lange
+  Zöpfe, die um den Kopf verstreut sind, mit einer kahlen Stelle). Wird untersucht.
+- **Lucia mit männlichen NPC-Bärten:** unter dem Bart kann ein schwarzer Schatten an ihrem Kiefer zu sehen sein.
+- **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
+  wechseln.
+- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
+  ist unterwegs.
 - **Tattoo-Kamera:** bei NPC-Gesichtstattoos auf der linken Wange kann die Studiokamera rechts vom Gesicht bleiben, das
-  Tattoo ist dann nicht zu sehen. Probier mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> eine andere Kamera.
+  Tattoo ist dann nicht zu sehen. Wähl mit <kbd>Bild auf</kbd> / <kbd>Bild ab</kbd> (am Controller Steuerkreuz hoch /
+  runter) eine andere Kamera; der Mod merkt sich deine Wahl für dieses Tattoo.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
-- **Wechselrad:** nach einem Spielstart kann das Porträt im Charakter-Wechselrad deine Figur ohne NPC-Frisur zeigen.
-  Einmal speichern und laden in der Sitzung behebt das.
 - **NPC-Körpertattoos** (unterhalb des Kopfes) erscheinen im Studio erst, wenn das Spiel sie geladen hat, zum Beispiel
   weil ein NPC damit in der Nähe war. `list_outfits_body_tattoos=1` lädt sie alle (im Test: sie verteilen sich auf rund
   400 NPC-Modelle).
