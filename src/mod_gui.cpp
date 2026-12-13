@@ -359,6 +359,25 @@ HBITMAP g_bitmap = nullptr;
 SIZE g_size{};
 POINT g_place{};
 
+// 0.32.358 (Nico): short tips beside the menu, each stays a few seconds, then the next one
+const wchar_t* const kTips[] = {
+    L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back when you close the panel.",
+    L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. Nothing is bought.",
+    L"Like a random look? \"Save this look\" in the panel keeps it as your own.",
+    L"Controller shortcut: hold R3 and press D-pad up anywhere to open Random look.",
+    L"In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them.",
+    L"In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad.",
+    L"A style looks wrong or will not go away? The Help tab takes the mod's styles off at once, no shop needed.",
+    L"Every shop has tiles to remove the mod's styles of that kind again.",
+    L"Something broken? About > \"Report a problem\" writes a file with everything needed for a bug report. Nothing is sent.",
+    L"Presets are only a start: every switch on the Settings tab can be changed at any time.",
+    L"The conversion fits NPC styles to Jason's and Lucia's bodies. It runs once in the background while you play.",
+};
+constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
+constexpr ULONGLONG kTipMs = 9000;
+int tip_now() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
+int g_drawn_tip = -1;
+
 void render(const State& s)
 {
     std::pair<HWND, long> game{nullptr, 0};
@@ -762,6 +781,26 @@ void render(const State& s)
             }
             y = foot_y;
         }
+        // tips: a quiet box right of the content, level with the list (only when the screen is wide enough)
+        {
+            const int tx = W - pad + u * 3, tw = W - edge - tx;
+            if (tw >= u * 22 && !s.setup) {
+                HFONT hf = p.font(13, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL);
+                const int tip = tip_now();
+                RECT mr{tx + u * 2, 0, tx + tw - u * 2, 10000};
+                const int text_h = p.wrapped(tf, kText2, mr, kTips[tip], false);
+                const int head_h3 = p.measure(hf, L"Tip").cy;
+                const int th = u * 3 / 2 + head_h3 + u + text_h + u * 3;
+                p.box(tx, list_top, tw, th, u * 8 / 10, kPanel2, kBorder);
+                p.text(hf, kAccent, tx + u * 2, list_top + u * 3 / 2, L"Tip");
+                RECT tr{tx + u * 2, list_top + u * 3 / 2 + head_h3 + u, tx + tw - u * 2, list_top + th};
+                p.wrapped(tf, kText2, tr, kTips[tip]);
+                // one small dot per tip, the shown one pink
+                const int d = std::max(3, u * 4 / 10), gap = d;
+                for (int i = 0; i < kTipCount; ++i)
+                    p.ellipse(tx + u * 2 + i * (d + gap), list_top + th - u * 3 / 2 - d / 2, d, i == tip ? kAccent : kControl);
+            }
+        }
         // footer: keys for the device in use
         {
             // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
@@ -864,7 +903,7 @@ void ui_update()
             }
             return;
         }
-        if (g_state.serial == g_drawn_serial && g_shown == game_in_front())
+        if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_now() == g_drawn_tip)
             return;
         copy = g_state;
     }
@@ -874,7 +913,8 @@ void ui_update()
         g_shown = false;
         return;
     }
-    if (copy.serial != g_drawn_serial || !g_bitmap) {
+    if (copy.serial != g_drawn_serial || !g_bitmap || tip_now() != g_drawn_tip) {
+        g_drawn_tip = tip_now();
         render(copy);
         g_drawn_serial = copy.serial;
     }
