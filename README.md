@@ -17,27 +17,38 @@
 
 <p align="center"><b>English</b> | <a href="README.de.md">Deutsch</a></p>
 
-<p align="center"><b>Every style, in every shop, for both characters.</b><br>
-ExtendedShops opens up the barber, the tattoo studio and the nail salon of GTA VI, right inside the game's own menus.</p>
+<p align="center"><b>Every style. Every shop. Both characters.</b></p>
 
-- **Every style in every shop.** Every branch sells everything its kind of shop has. Styles locked behind magazines,
-  chapters, editions and packs can be bought right away.
-- **Jason's and Lucia's styles for both.** Each character gets the other's hairstyles, colors, tattoos and more, in a
-  tab of their own.
-- **Set up the way you like it.** Nothing is forced on you: prices or everything free, every shop with everything or
-  a range per shop like the original game, with or without the other character's styles and the NPC looks. A setup
-  on the first start offers ready presets, and every single setting can be changed later in the mod's own menu,
-  reachable from the pause menu.
-- **Fitted to your body.** Styles made for the other body are reshaped from your own game files, so hair, beards,
-  piercings and grillz sit where they belong.
-- **Random look.** One button gives you a new look from everything in the game, by style and category. Your own look
-  comes back when you leave.
-- **Feels like the original.** New tabs and tiles look and work like the game's own, bought styles go into your
-  inventory and stay with your save, and one tile takes the mod's styles off again.
-- **And as an extra: the looks NPCs wear.** Thousands of hairstyles, beards, tattoos, piercings, make-up, nails and
-  grillz the game only ever puts on NPCs, in **NPCs** tabs of their own.
+ExtendedShops puts every hairstyle, beard, tattoo, piercing, make-up, nail style and grill of GTA VI into the game's
+own shops, for Jason and for Lucia. No trainer menu, and your game files stay untouched: you walk into a barber, pick
+a tile and buy it, like any other style.
 
-Install it with the setup program from the release. Tested on LarpCity and Vodka with VISE.
+**In the shops**
+- Every barber, tattoo studio and nail salon sells everything its kind of shop has
+- Magazine, chapter, edition and pack styles are unlocked
+- Jason gets Lucia's styles and Lucia gets Jason's, in a tab of their own
+- Bought, ticked, saved and removed the way the game does it with its own styles
+- As an extra: over 5,000 looks the game only ever puts on NPCs, in **NPCs** tabs
+
+**Random look**
+- One button, a whole new look, free. Your own look comes back when you leave
+- 15 styles from Clean to Gang to Max ink, plus hair length, dreads and a switch for every kind of style
+- A loop that keeps changing the look, and fixed cameras for screenshots
+
+**Fits your character**
+- A converter reshapes styles made for the other body from your own game files, so hair, piercings and grillz sit
+  where they belong
+- A style still looks off? Report it in the shop with one button and it is fitted again
+
+**Your rules**
+- Four presets on the first start: Immersive, Complete, Lite, Custom
+- Prices or everything free, every shop with everything or a range per shop like the original game
+- Every setting in the mod's own menu, right in the game's pause menu
+- One tile in the shop or the menu's Help page takes the mod's styles off again, all of them or one kind
+
+**Install:** run the setup program from the [release](https://github.com/iMex6K/ExtendedShops/releases/latest). It
+finds your runner, installs VISE if you want and comes with an uninstaller. Tested on LarpCity and Vodka with VISE
+0.5.0, GTA VI build 1.0.2.1.
 
 <p align="center">
   <img src="docs/screenshots/menu.jpg" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
@@ -92,43 +103,46 @@ Install it with the setup program from the release. Tested on LarpCity and Vodka
 
 | | |
 |---|---:|
-| **NPC styles as new shop items** | **4,610** |
-| &nbsp;&nbsp;Tattoos | 1,726 |
-| &nbsp;&nbsp;Beard colours | 906 |
-| &nbsp;&nbsp;Hairstyles | 741 |
+| **NPC styles as new shop items** | **5,171** |
+| &nbsp;&nbsp;Tattoos (the gang face tattoos included) | 1,759 |
+| &nbsp;&nbsp;Hairstyles | 1,290 |
+| &nbsp;&nbsp;Beard colours | 907 |
 | &nbsp;&nbsp;Hair colours | 376 |
-| &nbsp;&nbsp;Piercings | 293 |
-| &nbsp;&nbsp;Make-up | 218 |
-| &nbsp;&nbsp;Nails | 199 |
-| &nbsp;&nbsp;Beards and moustaches | 102 |
-| &nbsp;&nbsp;Gang face tattoos | 32 |
-| &nbsp;&nbsp;Grillz | 17 |
+| &nbsp;&nbsp;Piercings | 301 |
+| &nbsp;&nbsp;Make-up | 219 |
+| &nbsp;&nbsp;Nails | 201 |
+| &nbsp;&nbsp;Beards and moustaches | 100 |
+| &nbsp;&nbsp;Grillz | 18 |
 | **Game styles added to shops that did not sell them** (other character's styles, styles no shop sells) | **1,337** |
-| **New in the shops, in all** | **almost 6,000** |
+| **New in the shops, in all** | **about 6,500** |
 
 Plus every magazine, chapter, edition and pack style unlocked, and with `npc_brows=1` another 158 NPC brows.
+Hairstyles that share a 3D model sit on one tile in the shop, so the hairstyle tabs show fewer tiles than styles.
 
-**How new are the NPC styles?** We checked every one of them against the game's own styles
-([style check](docs/styles/style_check.md)): **829 are unique**, with a 3D model or textures no style of the game has,
-and **383 are variants** that use the model of a style the game sells in another colour, pattern or material (the 251
-hairstyle variants have a tab of their own). For the other 3,398, mostly tattoos, make-up and colours, the game files
+**How new are the NPC styles?** We compared 4,768 of them with the game's own styles
+([style check](docs/styles/style_check.md); the hairstyles added since are not in it yet): **849 are unique**, with a
+3D model or textures no style of the game has, and **383 are variants** that use the model of a style the game sells
+in another colour, pattern or material. For the other 3,536, mostly tattoos, make-up and colours, the game files
 can't tell, because their look goes by the kit's name. The full lists are in [`docs/styles`](docs/styles).
 
 <a name="your-choice"></a>
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
-Out of the box every shop sells every new style, and they cost money like the game's own. The settings let you change
-that, for example to give every shop its own range like in the original game:
+On the first start the mod asks how you want to play and offers four presets. **Immersive** is preselected on a new
+install:
 
-| | Default | Your choice |
-|---|---|---|
-| **Shop spread** | Every shop sells every style the mod adds | `all_styles_everywhere=0`: like in the original game, each shop sells a fixed part (about 40 %), chosen by where the shop is and always the same, so it pays to visit other shops |
-| **Prices** | An NPC style costs what the game's own style it is based on costs, so prices stay close to the originals | `prices=0`: NPC styles are free |
-| **Jason ↔ Lucia** | The other character's styles are in your shops, in a tab of their own | `partner_tab=0`: mixed into your own tabs; `cross_character=0`: kept separate |
-| **NPC tabs** | NPC styles have **NPCs** tabs of their own for each kind; hairstyle variants have a **Variants** tab | `npc_kind_tabs=0`: mixed into the game's tabs; `hair_variants_tab=0`: all NPC hairstyles in one tab |
-| **Remove Mod Styles** | An entry in the shops takes the mod's styles off again in one go (see [below](#removing-the-mods-styles-again)) | `remove_entry=0`: no extra entries |
+| | Immersive (recommended) | Complete | Lite |
+|---|---|---|---|
+| **Locked styles** (magazines, chapters, editions, packs) | unlocked | unlocked | unlocked |
+| **NPC styles** | in the shops | in the shops | in the shops |
+| **The other character's styles** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
+| **Prices** | an NPC style costs what the game's own style it is based on costs | NPC styles are free | NPC styles are free |
+| **Shop spread** | like in the original game, each shop sells its own fixed part, so it pays to visit other shops | every shop sells everything | every shop sells everything |
+| **Fitted to your body** | converted from your game files, once, in the background | converted | not converted: no extra disk space, but more hairstyles, piercings and grillz float or sit in the wrong place |
 
-The setup on the first start offers these as presets (**Immersive**, **Complete**, **Lite**, **Custom**). Change them later in the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
+**Custom** walks you through every setting instead. Nothing is final: switch presets or single settings any time in
+the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Every switch is listed under
+[Settings](#settings).
 
 <a name="screenshots"></a>
 <img src="docs/images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
@@ -162,7 +176,7 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
 
 ### NPC styles
 
-- **4,610 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
+- **5,171 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
 - **NPC tabs for each kind:** NPC hairstyles, hair colours, make-up and nails, every tattoo zone and the piercings get
   an **NPCs** tab of their own. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
@@ -179,15 +193,19 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
 
 - **Everything you buy is inside the normal shop menus:** new tabs and tiles look like the game's own
 - **Real prices:** NPC styles cost what the game's own style they are based on costs (or nothing, if you prefer)
+- **Bought like the game's own:** a purchase needs your confirm press, the tile gets the game's own tick, and the style
+  is booked into the inventory and the save
 - **The right camera and look:** NPC styles get the camera and pose of the game's styles of their kind. For an NPC
   tattoo you can pick another camera with <kbd>Page Up</kbd> / <kbd>Page Down</kbd> (D-pad up / down on a controller), and the mod remembers your
-  choice. NPC piercings, which the game leaves without a metal (the studio shows them black), are silver like most
+  choice. In the Head & Neck previews <kbd>T</kbd> (<kbd>L3</kbd>) ties the hair back so face, neck and ears can be
+  seen. NPC piercings, which the game leaves without a metal (the studio shows them black), are silver like most
   piercings the studios sell
 - **"Remove Mod Styles":** entries of the mod's own in the barbers', tattoo studios' and nail salon's menus that take
   the mod's styles off your character again; in the tattoo studio a second tile takes off every tattoo or piercing
 - **Hairstyle variants on one tile:** hairstyles that share a 3D model sit on one tile; D-pad up / down switches
   between the variants
-- **Settings in the mod's own menu** and in a commented ini file; every text the mod shows can be changed
+- **Settings in the mod's own menu** and in a commented ini file; the names of the mod's tabs, entries and tiles can
+  be changed
 - **Updates while the game runs** with VISE's plugin watch
 
 ### Fitted to your body
@@ -205,10 +223,25 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
 
 - **A new look at the press of a button,** from every style in the game, free. Your own look is saved first and comes
   back when you leave the mode
-- **A panel at the left** picks what is randomized: everything or one kind, a style (Gang, 80s, Hip-hop, Rockabilly,
-  Raver, Biker and more), single categories, a loop that changes the look on its own, and fixed cameras for screenshots
-- **Keep what you like:** the look can be saved, and the look before is one button away
-- **Controller and keyboard:** <kbd>R3</kbd> + D-pad up, or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd>
+- **Open it** with <kbd>R3</kbd> + D-pad up, <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>R</kbd> or from the mod's
+  menu. <kbd>B</kbd> / <kbd>Esc</kbd> ends it
+
+The panel at the left, from top to bottom:
+
+| Row | What it does |
+|---|---|
+| **Randomize** | A new look. With **Loop** set (every 3 to 30 seconds) it starts and stops the loop instead |
+| **Previous look**, **Save this look** | Go one look back, or keep the look you like |
+| **Randomizes** | What a new look changes: Everything, Hair, Hair color, Beard, Beard color, Makeup, Tattoos, Piercings or Grillz |
+| **Underwear** | Shows the look in underwear: a studio set or a set of your own |
+| **Camera** | Free (the game's camera) or a fixed view for screenshots: Auto, Face, Upper body, Full body, Back, Left side, Right side |
+| **Only ES styles** | Only the styles ExtendedShops brings, none of the game's own |
+| **Style** | 15 style presets: Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, 80s, Hip-hop, Rockabilly, Raver, Biker, Max ink. Opened, it shows what the preset sets, and you can change each: Tattoos, Face tattoos, Piercings, Makeup, Grillz, Hair length (Any, Short, Medium, Long) and Dreads (Allowed, None, Only dreads) |
+| **Categories** | Which kinds "Everything" changes: hair, beard, make-up, every tattoo zone, piercings, grillz. <kbd>X</kbd> / <kbd>Delete</kbd> on a category takes it off right now |
+| **More** | Better randomness (a style just worn sits out the next 10 to 20 looks) and saving the bikini you wear as a set |
+
+Move with the D-pad or the arrow keys, change a value with left / right, confirm with <kbd>A</kbd> / <kbd>Enter</kbd>.
+<kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots.
 
 ### The mod's menu
 
@@ -242,9 +275,11 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
   or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). Only this build: the mod checks every
   address it touches and switches the affected feature off when the code does not match, so on other builds it does
   nothing useful
-- [VISE](https://github.com/letilav0/VISE) **0.4.0** or newer; **0.5.0** or newer for the ExtendedShops row in the
-  game's pause menu. The setup program can install VISE for you
-- Optional: `vise-menu.asi` (comes with VISE): its F4 menu has an entry that opens the mod's menu too
+- [VISE](https://github.com/letilav0/VISE), **0.5.0** or newer recommended: it brings the ExtendedShops row in the
+  game's pause menu. The mod still loads on 0.4.0, where the menu opens through vise-menu only. The setup program
+  can install VISE for you
+- Optional: `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too
+- For the conversion: free disk space for the fitted copies (the menu shows the size per kind before you start)
 
 ### Install
 
@@ -262,6 +297,10 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
    bin\plugins\ExtendedShops.asi                 the mod, loaded by VISE
    bin\plugins\ExtendedShops\logo.png            picture for the tiles of NPC styles
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
+   bin\plugins\ExtendedShops\esconvert.exe       the converter that fits styles to your body
+   bin\plugins\ExtendedShops\convert_models.txt  the list of models it converts
+   bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
+   bin\scripts\ExtendedShops\pause_icon.png      its picture
    ```
 
 3. Start the game. On the first start the mod's setup opens and asks how you want to play, and
@@ -278,8 +317,9 @@ The mod writes `ExtendedShops.ini` with comments into `bin\plugins\ExtendedShops
 
 ### Updating
 
-Close the game and copy the new `ExtendedShops.asi` over the old one. With `enable_plugin_watch = true` in `vise.ini`
-you can also replace it while the game runs; VISE swaps the new version in. The game's item tables are only extended
+Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
+one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true` in `vise.ini`
+you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. The game's item tables are only extended
 once per session, so new styles and new menu entries from an update need a game restart either way.
 
 ### Uninstalling
@@ -288,7 +328,8 @@ once per session, so new styles and new menu entries from an update need a game 
    for Lucia, then save, so your saves don't keep NPC styles that the game can't show without the mod.
 2. Close the game and run **Uninstall ExtendedShops** (in Windows under *Installed apps*, or
    `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It keeps your settings unless you tell it otherwise.
-   Installed by hand: delete `bin\plugins\ExtendedShops.asi` and the folder `bin\plugins\ExtendedShops\`.
+   Installed by hand: delete `bin\plugins\ExtendedShops.asi`, the folder `bin\plugins\ExtendedShops\`,
+   `bin\scripts\ExtendedShops_pause_icon.luau` and the folder `bin\scripts\ExtendedShops\`.
 
 <a name="using-it-in-game"></a>
 <img src="docs/images/readme/section-in-game.jpg" alt="Using it in game" width="100%">
@@ -325,8 +366,8 @@ studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 <a name="settings"></a>
 <img src="docs/images/readme/section-settings.jpg" alt="Settings" width="100%">
 
-In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or newer), or press <kbd>F4</kbd> →
-*Extensions & Custom Menus* → **ExtendedShops**. The mod's menu has these pages:
+In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or newer), or press <kbd>F4</kbd>
+(vise-menu) and pick **ExtendedShops** there. The mod's menu has these pages:
 
 | Page | What it holds |
 |---|---|
@@ -340,15 +381,23 @@ In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or n
 
 <img src="docs/screenshots/menu.jpg" alt="The mod's menu" width="100%">
 
-Every row shows an explanation and its recommended value. Move with the D-pad or the arrow keys, change pages with
-<kbd>LB</kbd> / <kbd>RB</kbd> or <kbd>Q</kbd> / <kbd>E</kbd>.
+Every row shows an explanation and its recommended value, and the bottom row shows the keys for the device you use:
+
+| | Controller | Keyboard |
+|---|---|---|
+| Move | D-pad up / down | <kbd>↑</kbd> <kbd>↓</kbd> |
+| Change value | D-pad left / right | <kbd>←</kbd> <kbd>→</kbd> |
+| Confirm | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
+| Switch tab | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`. Changes in the ini are read at the next game
 start.
 
 ### Switches
 
-Section `[ExtendedShops]`. `1` = on, `0` = off.
+Section `[ExtendedShops]`. `1` = on, `0` = off. "Default" is what the mod writes into a new ini; on a new install the
+setup then applies the **Immersive** preset, which sets `cross_character=0` and `all_styles_everywhere=0`.
 
 | Key | Default | Meaning |
 |---|:---:|---|
@@ -361,6 +410,8 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
 | `npc_tab` | 1 | NPC hairstyles (barber) and NPC nails (nail salon) get a tab of their own; `0` puts them into *Special* and the salon's own tabs |
+| `hair_variant_tiles` | 1 | NPC hairstyles with the same 3D model are one tile; D-pad up / down (arrow keys) step through its variants. `0`: every hairstyle a tile of its own. Needs a game restart |
+| `hair_variant_native` | 1 | With `hair_variant_tiles`: the variant tiles use the game's own variant groups, as in the tattoo studio |
 | `hair_variants_tab` | 1 | NPC hairstyles that use the 3D model of a game hairstyle go into a **Variants** tab behind the NPC tab. Needs `npc_tab` and a game restart |
 | `npc_kind_tabs` | 1 | NPC hair colours and make-up (barber), NPC tattoos of each body zone and NPC piercings (tattoo studio) get tabs of their own; `0` mixes them into the game's tabs |
 | `npc_list_tabs` | 1 | With `npc_kind_tabs`: Facial Hair Color and Grillz get two tabs, the game's own items and the NPC styles |
@@ -375,6 +426,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `face_tattoos` | 1 | Keeps the outfits of nine NPC models loaded that hold the gang face tattoos |
 | `list_outfits_body_tattoos` | 0 | In test: NPC body tattoos in a studio list also load their NPC outfits (about 400 models) |
 | `preload_npc_outfits` | 0 | `1` loads every NPC outfit (about 500) right after the game start instead of when needed. Not recommended |
+| `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
 | `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
@@ -384,15 +436,34 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
-| `start_message` | 1 | Message card a few seconds after loading that says the mod is loaded |
+| `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
+| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
 
+More keys in the same section; the mod's menu sets most of them:
+
+| Key | Default | Meaning |
+|---|:---:|---|
+| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions |
+| `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
+| `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
+| `check_updates` | 1 | Asks GitHub once per game start whether a newer release exists. Nothing is downloaded |
+| `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
+| `purchase_guard` | 1 | A shop purchase without your confirm press is refused |
+| `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
+| `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
+| `logo_size` | 75 | Size of the logo on the tiles, in percent |
+| `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | How long an NPC outfit stays loaded after its styles were last shown, and how many at most |
+
+Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
+buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+
 ### Texts
 
-Section `[Texts]`. Every text the mod shows in the game can be changed here, for example to translate it or to give
-the mod another name.
+Section `[Texts]`. The names of the mod's tabs, menu entries and tiles and a few messages can be changed here, for
+example to translate them or to give the mod another name. The mod's own menu and the random look panel are English.
 
 <details>
 <summary>All texts and their defaults</summary>
@@ -410,8 +481,10 @@ the mod another name.
 | `remove_all_tattoos`, `remove_all_piercings` | `Remove All Tattoos`, `Remove All Piercings` (the second tiles) |
 | `removed_message` | `The mod's styles were taken off this character.` |
 | `start_message` | `Version {version} loaded` (`{version}` = the mod's version) |
-| `ready_message` | `All {count} NPC styles are ready` (only with `preload_npc_outfits=1`) |
-| `ready_message` | `All {count} NPC styles are ready` (`{count}` = number of NPC styles loaded) |
+| `ready_message` | `All {count} NPC styles are ready` (only with `preload_npc_outfits=1`; `{count}` = number of NPC styles loaded) |
+| `hair_variant` | `Variant` (name of a hairstyle tile's variants: Variant 1, 2, 3 ...) |
+| `remove_beard_tile` | `Clean Shaven` |
+| `alert_button` | `OK` (button of the alert screen with `remove_alert=1`) |
 | `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
 </details>
@@ -436,7 +509,14 @@ All in `bin\plugins\ExtendedShops\`:
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
+| `RandomLookBackup.txt`, `UnderwearBackup.txt` | Your own look while the random look or underwear mode is on, so it comes back even after a crash |
+| `UnderwearLook.txt` | The underwear sets for the random look |
+| `esconvert.exe`, `convert_models.txt` | The converter and the list of models it converts |
+| `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
+| `reported_styles.txt` | Styles you reported as looking wrong |
+| `ExtendedShops_report.txt`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
+| `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
 </details>
 
@@ -450,16 +530,13 @@ All in `bin\plugins\ExtendedShops\`:
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** are chained, not replaced.
-- **vise-menu** is optional; without it, use the ini.
+- **vise-menu** is optional: with VISE 0.5.0 the mod's menu opens from the pause menu.
 
 <a name="known-issues"></a>
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Inputs reach the game behind the mod's windows:** while the mod's menu or the random look panel is open, some
-  buttons also act in the game (closing the random panel with Circle next to a barber chair also uses the chair). A fix
-  is on the way.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
@@ -468,7 +545,9 @@ All in `bin\plugins\ExtendedShops\`:
 <a name="found-a-bug"></a>
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and add:
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new). The quickest way: in the mod's menu, **About** →
+**Report a problem** writes `ExtendedShops_report.txt` (version, runner, settings, worn styles, the end of the log;
+nothing is sent). Attach it, or add by hand:
 
 1. `ExtendedShops.log` from `bin\plugins\ExtendedShops\` (after a crash also `ExtendedShops.previous.log`, since the
    next start begins a new log) and `bin\vise.log`.
@@ -522,7 +601,8 @@ collection, put the kept styles into it, let the game load it and apply it to th
 
 | File | Purpose |
 |---|---|
-| `plugin_main.cpp` | Plugin entry, log, vise-menu page, tick |
+| `plugin_main.cpp` | Plugin entry, log, the pages of the mod's menu, pause menu row, tick |
+| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `mouse_ui.cpp` | The mod's own menu window, the small message window and side panels, input |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup |
@@ -530,7 +610,10 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
-| `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading |
+| `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; the random look |
+| `convert.cpp`, `body_fit.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
+| `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
@@ -589,6 +672,9 @@ With MinGW-w64 (Linux, WSL or MSYS2):
 sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 ./build.sh                                     # -> build/ExtendedShops.asi
 ```
+
+The converter is a Rust program (`tools/esconvert`, `cargo build --release --target x86_64-pc-windows-gnu`), and
+`tools/installer/build.sh` builds the setup program and the uninstaller.
 
 GitHub Actions builds every push and pull request and uploads a ready-to-copy `bin` folder (with logo and symbol) as
 an artifact.
