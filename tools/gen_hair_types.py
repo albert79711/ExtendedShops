@@ -24,6 +24,10 @@ TYPES = {
     "boxbraid": 3, "dreadlocks": 3, "bouffant": 3, "headbandbraid": 3,
 }
 DREADS = {"dreadlocks"}
+TIED = {"ponytail", "bun", "halfbun", "pigtails", "topknot", "knot", "dutchbraid", "frenchbraid", "boxbraid",
+        "headbandbraid"}
+FLAT = {"cornrows"}
+VOLUME = {"dreadlocks", "afro", "afropuff"}
 rx = re.compile(r"^(?:[a-z0-9_]*_)?hair([a-z]+?)_[mf][a-z]\d")
 lx = re.compile(r"_l0([1-9])_")
 def code(t, name=""):
@@ -32,6 +36,16 @@ def code(t, name=""):
     # l01-l03 short, l04-l06 medium, l07-l09 long; the type word only when the name has no length code
     m = lx.search(name)
     length = (int(m.group(1)) + 2) // 3 if m else TYPES[t]
+    if m:
+        l = int(m.group(1))
+        # 0.32.265 (Nico): tied styles (ponytail, bun, braids) look shorter than their hair: one step down;
+        # cornrows lie on the head = short; dreads and afros: long only at l09, medium from l06
+        if t in TIED:
+            length = max(1, length - 1)
+        elif t in FLAT:
+            length = 1
+        elif t in VOLUME:
+            length = 3 if l >= 9 else 2 if l >= 6 else 1
     return length | (4 if t in DREADS else 0)
 
 models = {}
