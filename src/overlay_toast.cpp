@@ -2,6 +2,7 @@
 #include "text.hpp"
 
 #include "mod_picture.hpp"
+#include "mod_gui.hpp"
 
 #include <windows.h>
 
@@ -44,6 +45,14 @@ bool game_in_front()
     DWORD front = 0;
     GetWindowThreadProcessId(GetForegroundWindow(), &front);
     return front == GetCurrentProcessId();
+}
+
+// 0.32.351 (Nico): while the mod's own menu or the random look panel is up, no messages (conversion progress
+// and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
+std::atomic<bool> g_side_up{false};
+bool messages_quiet()
+{
+    return gui_is_open() || g_side_up.load();
 }
 
 HANDLE g_thread = nullptr;
@@ -319,7 +328,7 @@ Slot* slot_of(HWND h)
 void wait_tick()
 {
     // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
-    const bool front = game_in_front();
+    const bool front = game_in_front() && !messages_quiet();
     if (!front)
         for (Slot& sl : g_slots)
             if (sl.visible)
@@ -440,7 +449,7 @@ void build_center(const Text& t)
 void panel_tick()
 {
     if (g_center_window) {
-        const bool want_c = g_center_on && game_in_front();
+        const bool want_c = g_center_on && game_in_front() && !messages_quiet();
         if ((IsWindowVisible(g_center_window) != FALSE) != want_c)
             push_center(want_c);
     }
@@ -1085,6 +1094,7 @@ DWORD WINAPI ui_thread(void*)
             g_side_title = p->first;
             g_side_text = p->second;
             delete p;
+            g_side_up = !g_side_title.empty();
             side_build();
             side_push(!g_side_title.empty() && game_in_front());
             continue;
@@ -1101,7 +1111,7 @@ DWORD WINAPI ui_thread(void*)
                 build_center(*t);
                 delete t;
             }
-            push_center(g_center_on && game_in_front());
+            push_center(g_center_on && game_in_front() && !messages_quiet());
             continue;
         }
         if (msg.message == kPanelMsg) {
