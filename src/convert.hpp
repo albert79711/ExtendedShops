@@ -16,6 +16,7 @@ void convert_tick(double dt);
 // Models listed for a kind (both bodies) and the disk size measured for them (0 = not measured yet).
 int convert_count(int kind);
 uint64_t convert_bytes(int kind);
+bool convert_sizes_real(); // 0.32.356: counts/sizes from the last complete run (else the list and an estimate)
 bool convert_kind_wanted(int kind);
 void convert_set_kind(int kind, bool on);
 bool convert_running();

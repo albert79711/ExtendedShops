@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <mutex>
 #include <thread>
+#include <unordered_map>
 #include <string>
 #include <vector>
 #include <cstring>
@@ -38,6 +39,64 @@ bool g_prio_pending = false; // a style was reported while a short run was endin
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 std::atomic<bool> g_measuring{false};
 bool g_asked = false;
+// 0.32.356 (Nico 23:59 "do these numbers even match?"): the page showed the model count of convert_models.txt and
+// an old --measure estimate (only the listed models' own files for one body). After a run the real numbers come
+// from convert_done.txt: models fitted (per body), bytes of every written file incl. hair strands, unnamed strand
+// parts (counted to hair) and the own-body face copies of 0.32.348.
+std::unordered_map<std::string, int> g_model_kind; // listed model name (with "_full") -> kind
+std::atomic<int> g_real_count[kConvKinds];
+std::atomic<uint64_t> g_real_bytes[kConvKinds];
+std::atomic<bool> g_have_real{false};
+int kind_of_name(const std::string& name)
+{
+    if (const auto it = g_model_kind.find(name); it != g_model_kind.end())
+        return it->second;
+    if (const auto it = g_model_kind.find(name + "_full"); it != g_model_kind.end())
+        return it->second;
+    if (name.rfind("hair", 0) == 0)
+        return 0;
+    if (name.rfind("teeth", 0) == 0)
+        return 2;
+    if (name.rfind("beard", 0) == 0 || name.rfind("brows", 0) == 0 || name.rfind("lashes", 0) == 0 || name.rfind("nails", 0) == 0 || name.rfind("makeup", 0) == 0)
+        return 3;
+    return 1;
+}
+void load_done_stats()
+{
+    FILE* f = _wfopen((g_dir + L"convert_done.txt").c_str(), L"r");
+    if (!f)
+        return;
+    std::unordered_map<std::string, uint64_t> units; // last record per unit counts
+    char line[600];
+    while (fgets(line, sizeof line, f)) {
+        if (line[0] != 'D' || line[1] != ' ')
+            continue;
+        char key[500];
+        unsigned long long b = 0;
+        if (sscanf(line + 2, "%499s %llu", key, &b) == 2)
+            units[key] = b;
+    }
+    fclose(f);
+    int cnt[kConvKinds] = {};
+    uint64_t bytes[kConvKinds] = {};
+    for (const auto& [key, b] : units) {
+        int k = 0;
+        if (key.rfind("a:", 0) != 0) {
+            const size_t c2 = key.find(':', 2);
+            if (c2 == std::string::npos)
+                continue;
+            k = kind_of_name(key.substr(c2 + 1));
+            if (key[0] == 'm')
+                ++cnt[k];
+        }
+        bytes[k] += b;
+    }
+    for (int k = 0; k < kConvKinds; ++k) {
+        g_real_count[k] = cnt[k];
+        g_real_bytes[k] = bytes[k];
+    }
+    g_have_real = true;
+}
 
 void log(const std::string& s)
 {
@@ -225,11 +284,14 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
             int body = 0;
             if (line[0] != '#' && sscanf(line, "%299s %d %31s", name, &body, kind) == 3)
                 for (int k = 0; k < kConvKinds; ++k)
-                    if (!strcmp(kind, kKindName[k]))
+                    if (!strcmp(kind, kKindName[k])) {
                         ++g_count[k];
+                        g_model_kind[name] = k;
+                    }
         }
         fclose(f);
     }
+    load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
         std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " + std::to_string(g_count[3]));
     if (g_game.empty())
@@ -238,8 +300,19 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         measure_all();
 }
 
-int convert_count(int k) { return k >= 0 && k < kConvKinds ? g_count[k] : 0; }
-uint64_t convert_bytes(int k) { return k >= 0 && k < kConvKinds ? g_bytes[k].load() : 0; }
+int convert_count(int k)
+{
+    if (k < 0 || k >= kConvKinds)
+        return 0;
+    return g_have_real ? g_real_count[k].load() : g_count[k];
+}
+uint64_t convert_bytes(int k)
+{
+    if (k < 0 || k >= kConvKinds)
+        return 0;
+    return g_have_real ? g_real_bytes[k].load() : g_bytes[k].load();
+}
+bool convert_sizes_real() { return g_have_real; }
 bool convert_kind_wanted(int k) { return k >= 0 && k < kConvKinds && g_want[k]; }
 void convert_set_kind(int k, bool on)
 {
@@ -303,6 +376,7 @@ void convert_delete()
 void convert_wipe(bool redo)
 {
     convert_shutdown();
+    g_have_real = false; // the page shows the list and the estimate again
     if (FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"w")) {
         fputs("# converted models deleted\n", f);
         fclose(f);
@@ -714,6 +788,8 @@ void convert_tick(double dt)
         g_prio_pending = false;
         start_priority_run(); // styles reported late in the run (the strand pass does not look at the file)
     }
+    if (code == 0)
+        load_done_stats(); // the page shows what the run really wrote
     if (code == 0) {
         merge_converted_list(); // 0.32.210: the parts came one by one already; only what is still missing
         // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed

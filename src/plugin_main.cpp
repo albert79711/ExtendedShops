@@ -88,7 +88,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.354";
+constexpr const char* kVersion = "0.32.356";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1241,8 +1241,10 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                               " made for the other body too. The size is the disk space the fitted copies "
                                               "need (plugins\\ExtendedShops\\converted).",
                                           extshops::convert_kind_wanted(k), true,
-                                          std::to_string(extshops::convert_count(k)) + " models, " +
-                                              size_text(extshops::convert_bytes(k))));
+                                          extshops::convert_sizes_real()
+                                              ? std::to_string(extshops::convert_count(k)) + " fitted, " +
+                                                    (extshops::convert_bytes(k) ? size_text(extshops::convert_bytes(k)).substr(6) + " on disk" : std::string("nothing on disk"))
+                                              : std::to_string(extshops::convert_count(k)) + " models, " + size_text(extshops::convert_bytes(k))));
     }
     if (extshops::convert_running()) {
         extshops::GuiRow r;
