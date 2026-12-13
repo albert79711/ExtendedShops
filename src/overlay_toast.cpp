@@ -18,7 +18,7 @@ namespace {
 constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
 constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
 constexpr BYTE kPanelAlpha = 228;
-constexpr COLORREF kPanel = RGB(18, 18, 22);
+constexpr COLORREF kPanel = RGB(20, 20, 21); // 0.32.238: the installer's page colour (#141415)
 constexpr COLORREF kTitle = RGB(255, 255, 255);
 constexpr COLORREF kLine = RGB(205, 205, 210);
 constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
@@ -518,14 +518,18 @@ void side_build()
     }
     const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
-    const int pad = u * 2, bar_w = u / 2, logo = u * 5;
+    // 0.32.238 (Nico: look like the installer): no pink side bar any more; graphite surfaces, one pink accent
+    const int pad = u * 2, bar_w = 0, logo = u * 5;
     auto font = [&](int tenths, int weight) {
         return CreateFontW(-(u * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
     };
-    HFONT f_title = font(22, FW_BOLD), f_status = font(14, FW_NORMAL), f_label = font(12, FW_SEMIBOLD),
-          f_big = font(24, FW_BOLD), f_chip = font(13, FW_SEMIBOLD), f_key = font(13, FW_BOLD), f_line = font(15, FW_NORMAL);
-    constexpr COLORREF kDim = RGB(140, 140, 150), kChipLine = RGB(70, 70, 80), kKeyBg = RGB(48, 48, 56),
-                       kGreen = RGB(90, 210, 120), kSep = RGB(52, 52, 60);
+    HFONT f_title = font(20, FW_SEMIBOLD), f_status = font(13, FW_NORMAL), f_label = font(12, FW_NORMAL),
+          f_big = font(22, FW_SEMIBOLD), f_chip = font(13, FW_NORMAL), f_key = font(13, FW_SEMIBOLD), f_line = font(14, FW_NORMAL),
+          f_group = font(14, FW_SEMIBOLD);
+    // the installer's palette (Tailwind zinc steps + pink-600)
+    constexpr COLORREF kDim = RGB(133, 133, 139), kText2 = RGB(161, 161, 166), kChipLine = RGB(63, 63, 70),
+                       kKeyBg = RGB(35, 35, 37), kRaised = RGB(35, 35, 37), kCard = RGB(25, 25, 27),
+                       kGreen = RGB(76, 195, 138), kSep = RGB(38, 38, 40), kText = RGB(237, 237, 237);
     const std::vector<std::wstring> lines = split(g_side_text, L'\n');
 
     HDC screen = GetDC(nullptr);
@@ -546,7 +550,7 @@ void side_build()
         HBRUSH b = CreateSolidBrush(fill);
         HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), line);
         HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
-        RoundRect(mem, x, y, x + w, y + h, h * 2 / 3, h * 2 / 3);
+        RoundRect(mem, x, y, x + w, y + h, std::min(h, u * 8 / 5), std::min(h, u * 8 / 5)); // rounded-md, no pills
         SelectObject(mem, ob);
         SelectObject(mem, op);
         DeleteObject(b);
@@ -567,7 +571,7 @@ void side_build()
         const int head_x = x0 + (g_logo_size ? logo + u * 3 / 2 : 0);
         const SIZE ts = measure(f_title, g_side_title);
         if (draw)
-            text_at(f_title, kTitle, head_x, y, g_side_title);
+            text_at(f_title, kText, head_x, y, g_side_title);
         int hy = y + ts.cy;
         right = std::max<int>(right, head_x + ts.cx);
         size_t i = 0;
@@ -581,7 +585,7 @@ void side_build()
                     FillRect(mem, &back, b1);
                     DeleteObject(b1);
                     RECT fill{head_x, hy + u / 4, head_x + bw * frac / 1000, hy + u / 4 + bh};
-                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    HBRUSH b2 = CreateSolidBrush(kAccent);
                     FillRect(mem, &fill, b2);
                     DeleteObject(b2);
                 }
@@ -592,7 +596,7 @@ void side_build()
             const bool on = lines[i][1] == L'+';
             const std::wstring t = lines[i].substr(2);
             const SIZE ss = measure(f_status, t);
-            const int dot = u * 9 / 10;
+            const int dot = u * 6 / 10;
             if (draw) {
                 HBRUSH b = CreateSolidBrush(on ? kGreen : kDim);
                 HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, GetStockObject(NULL_PEN));
@@ -600,7 +604,7 @@ void side_build()
                 SelectObject(mem, ob);
                 SelectObject(mem, op);
                 DeleteObject(b);
-                text_at(f_status, on ? kGreen : kDim, head_x + dot + u * 2 / 3, hy, t);
+                text_at(f_status, on ? kText2 : kDim, head_x + dot + u * 2 / 3, hy, t);
             }
             right = std::max<int>(right, head_x + dot + u * 2 / 3 + ss.cx);
             hy += ss.cy;
@@ -630,7 +634,7 @@ void side_build()
                     FillRect(mem, &back, b1);
                     DeleteObject(b1);
                     RECT fill{x0, y, x0 + bw * frac / 1000, y + bh};
-                    HBRUSH b2 = CreateSolidBrush(kGreen);
+                    HBRUSH b2 = CreateSolidBrush(kAccent);
                     FillRect(mem, &fill, b2);
                     DeleteObject(b2);
                 }
@@ -646,7 +650,7 @@ void side_build()
                 const std::wstring t = L"‹  " + rest + L"  ›";
                 const SIZE s2 = measure(f_big, t);
                 if (draw)
-                    text_at(f_big, kAccent, x0, y, t);
+                    text_at(f_big, kText, x0, y, t);
                 right = std::max<int>(right, x0 + s2.cx);
                 y += s2.cy + u / 3;
             } else if (k == L'*') {
@@ -663,8 +667,8 @@ void side_build()
                     }
                     const bool on = static_cast<int>(c) - 1 == lit;
                     if (draw) {
-                        round_box(cx, y, cw, ch, on ? kAccent : kPanel, on ? kAccent : kChipLine);
-                        text_at(f_chip, on ? kTitle : kLine, cx + u, y + u / 3, parts[c]);
+                        round_box(cx, y, cw, ch, on ? kAccent : kCard, on ? kAccent : kChipLine);
+                        text_at(f_chip, on ? kTitle : kText2, cx + u, y + u / 3, parts[c]);
                     }
                     right = std::max(right, cx + cw);
                     cx += cw + u / 2;
@@ -681,19 +685,24 @@ void side_build()
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
                 const std::wstring value = parts.size() > 2 && type == L'v' ? L"\x2039  " + parts[2] + L"  \x203A" : std::wstring();
-                HFONT lf = type == L'b' ? f_key : f_line;
+                // 0.32.238: a group row (tick row with a right mark, no indent) reads as a heading: semibold
+                const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
+                                   !label.empty() && label[0] != L' ';
+                HFONT lf = type == L'b' ? f_key : group ? f_group : f_line;
                 const SIZE ls = measure(lf, label), vs = measure(f_chip, value);
                 const int row = std::max<int>(ls.cy, vs.cy) + u * 6 / 5, box = ls.cy * 7 / 10, px = u; // px-3
                 const int rx = x0 - u / 2;
                 const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + vs.cx + px);
                 const int full = std::max(row_w, w - pad - u / 2 - rx);
                 if (draw) {
+                    // like the installer: buttons = card with a zinc-700 outline, pink fill when selected; the other
+                    // rows get a raised surface with a short pink edge under the cursor
                     if (type == L'b')
-                        round_box(rx, y, full, row, sel ? kAccent : RGB(38, 38, 46), sel ? RGB(255, 120, 190) : RGB(60, 60, 70));
+                        round_box(rx, y, full, row, sel ? kAccent : kCard, sel ? kAccent : kChipLine);
                     else if (sel)
-                        round_box(rx, y, full, row, RGB(74, 34, 60), RGB(120, 50, 95));
+                        round_box(rx, y, full, row, kRaised, kRaised);
                     if (sel && type != L'b') {
-                        RECT edge{rx + u / 6, y + row / 5, rx + u / 6 + std::max(2, u / 3), y + row - row / 5};
+                        RECT edge{rx, y + row / 4, rx + std::max(2, u / 5), y + row - row / 4};
                         HBRUSH eb = CreateSolidBrush(kAccent);
                         FillRect(mem, &edge, eb);
                         DeleteObject(eb);
@@ -702,8 +711,8 @@ void side_build()
                     if (type == L'c' || type == L'o') {
                         const bool on = type == L'c';
                         const int bx = rx + px, by = cy - box / 2;
-                        HBRUSH b = CreateSolidBrush(on ? kGreen : kPanel);
-                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 6), on ? kGreen : kDim);
+                        HBRUSH b = CreateSolidBrush(on ? kAccent : kCard);
+                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), on ? kAccent : kChipLine);
                         HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
                         RoundRect(mem, bx, by, bx + box, by + box, box / 3, box / 3);
                         SelectObject(mem, ob);
@@ -711,7 +720,7 @@ void side_build()
                         DeleteObject(b);
                         DeleteObject(pen);
                         if (on) {
-                            HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 4), kPanel);
+                            HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 5), kTitle);
                             HGDIOBJ ot = SelectObject(mem, tick);
                             MoveToEx(mem, bx + box / 4, by + box / 2, nullptr);
                             LineTo(mem, bx + box * 2 / 5, by + box * 3 / 4);
@@ -719,17 +728,17 @@ void side_build()
                             SelectObject(mem, ot);
                             DeleteObject(tick);
                         }
-                        text_at(f_line, sel || on ? kTitle : kDim, bx + box + u, cy - ls.cy / 2, label);
+                        text_at(lf, sel || on ? kText : kText2, bx + box + u, cy - ls.cy / 2, label);
                         // 0.32.143: a tick row may carry a small mark on the right (a group's open / closed arrow)
                         if (parts.size() > 2 && !parts[2].empty()) {
                             const SIZE ms = measure(f_chip, parts[2]);
-                            text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
+                            text_at(f_chip, sel ? kText : kDim, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
                         }
                     } else if (type == L'b') {
-                        text_at(f_key, kTitle, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
+                        text_at(f_key, sel ? kTitle : kText, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
                     } else {
-                        text_at(f_line, sel ? kTitle : kLine, rx + px, cy - ls.cy / 2, label);
-                        text_at(f_chip, sel ? kTitle : kAccent, rx + full - px - vs.cx, cy - vs.cy / 2, value);
+                        text_at(f_line, sel ? kText : kText2, rx + px, cy - ls.cy / 2, label);
+                        text_at(f_chip, sel ? kText : kText2, rx + full - px - vs.cx, cy - vs.cy / 2, value);
                     }
                 }
                 right = std::max<int>(right, rx + row_w);
@@ -741,8 +750,8 @@ void side_build()
                 const int row = std::max<int>(ks.cy + u * 2 / 3, ls.cy);
                 if (draw) {
                     round_box(x0, y + (row - ks.cy - u * 2 / 3) / 2, key_col, ks.cy + u * 2 / 3, kKeyBg, kChipLine);
-                    text_at(f_key, kTitle, x0 + (key_col - ks.cx) / 2, y + (row - ks.cy) / 2, parts[0]);
-                    text_at(f_line, kLine, x0 + key_col + u, y + (row - ls.cy) / 2, label);
+                    text_at(f_key, kText, x0 + (key_col - ks.cx) / 2, y + (row - ks.cy) / 2, parts[0]);
+                    text_at(f_line, kText2, x0 + key_col + u, y + (row - ls.cy) / 2, label);
                 }
                 right = std::max<int>(right, x0 + key_col + u + ls.cx);
                 y += row + u / 2;
@@ -813,7 +822,7 @@ void side_build()
     }
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
-    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line})
+    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line, f_group})
         DeleteObject(f);
     if (!bmp)
         return;
