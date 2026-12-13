@@ -19,6 +19,7 @@
 #include "hair_types.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
+#include "portrait_refresh.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -5386,6 +5387,9 @@ EntityHandle g_companion{};
 uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
+// 0.32.283: kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
+SafeMutex g_kit_back_mutex;
+std::vector<uint32_t> g_kit_back;
 
 // ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
 // A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
@@ -8196,12 +8200,47 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_store_due = 0;
         store_players_look(ped, model);
     }
+    {
+        // 0.32.283: a kept style of the other character came back into the kit store after it had left (the body
+        // fit gives an NPC outfit back for a slot swap, an NPC nearby that brought it went away): the ped standing
+        // by wore it meanwhile without its model (Nico 17:59: Lucia bald beside Jason after a game start, in the
+        // world and in the wheel, until he switched to her; log 17:58:04 her hair 062C9306 left the store with
+        // the outfit given back for Jason's parked style, 17:58:12 it came back, nothing dressed her again).
+        std::vector<uint32_t> back;
+        {
+            std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+            back.swap(g_kit_back);
+        }
+        if (!back.empty() && g_companion.valid() && g_companion_model && g_companion_model != model) {
+            std::vector<uint32_t> theirs;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+                    theirs = it->second;
+            }
+            uint32_t hit = 0;
+            for (uint32_t kit : back)
+                if (std::find(theirs.begin(), theirs.end(), kit) != theirs.end()) {
+                    hit = kit;
+                    break;
+                }
+            if (hit && entity_model(host, g_companion) == g_companion_model) {
+                const uint64_t due = GetTickCount64() + 1500;
+                if (!g_companion_due || g_companion_due > due)
+                    g_companion_due = due;
+                g_companion_tries = std::max(g_companion_tries, 1);
+                log("kept NPC style %08X of the other character (model %08X) is back in the kit store: their look is "
+                    "loaded again in a moment", hit, g_companion_model);
+            }
+        }
+    }
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
             g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
+            portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
             return;
         }
         log("the other character's ped (model %08X) is gone: nothing put on", g_companion_model);
@@ -8603,6 +8642,13 @@ void set_tattoo_camera_keys(bool on)
 }
 
 // 0.32.224: the other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
+void kept_style_kit_back(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+    if (std::find(g_kit_back.begin(), g_kit_back.end(), kit) == g_kit_back.end())
+        g_kit_back.push_back(kit);
+}
+
 EntityHandle companion_ped(uint32_t& model)
 {
     model = g_companion_model;

@@ -180,6 +180,10 @@ void kept_styles_redress_now();
 void kept_styles_shop_changed_look();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
+// 0.32.283: a kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped
+// that wore it meanwhile shows nothing for it until its look is loaded again: the other character standing by is
+// dressed again (Nico 2026-12-13: Lucia bald beside Jason after a game start until he switched to her).
+void kept_style_kit_back(uint32_t kit);
 // Research: an NPC make-up or NPC nails were bought within the last seconds.
 bool makeup_bought_just_now();
 // The game used an item of an inventory up (the barber's remove for a make-up): an NPC style is taken off the kept list.
