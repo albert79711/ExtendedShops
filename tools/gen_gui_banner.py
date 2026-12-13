@@ -32,24 +32,12 @@ def figure(name):
 
 
 if __name__ == "__main__":
-    im = ground((w, h), 0.5, 14)
-    for name, fh, cx, ty in FIGS:
-        f = figure(name)
-        s = fh * SS / f.size[1]
-        f = f.resize((int(f.size[0] * s), fh * SS), Image.LANCZOS)
-        im.paste(f, (cx * SS - f.size[0] // 2, ty * SS), f)
-    # the left part goes into the plain ground under the logo
-    m = Image.new("L", (w, h), 0)
-    d = ImageDraw.Draw(m)
-    for x in range(0, 400 * SS):
-        d.line((x, 0, x, h), fill=int(255 * min(1.0, (400 * SS - x) / (60 * SS))))
-    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), m)
-    logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
-    logo = logo.crop(logo.getbbox())
-    lh = h - 44 * SS
-    logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
-    im.paste(logo, ((360 * SS - logo.size[0]) // 2, 22 * SS), logo)
-    strip = im.resize((W, H), Image.LANCZOS)
+    # 0.32.35x (Nico 2026-12-13 23:28, "das kann überall rein"): the README banner he approved, as it is (logo in
+    # the middle, two figures beside it, feature cards outside, the tagline). docs/images/banner_src/readme_banner.jpg
+    # is a copy of docs/images/readme/banner.jpg (tools/gen_readme_banners.py); copy it again when that one changes.
+    src = Image.open("docs/images/banner_src/readme_banner.jpg").convert("RGB")
+    W, H = 1144, 400
+    strip = src.resize((W, H), Image.LANCZOS)
     strip.save("docs/images/menu_banner.jpg", quality=92)
     buf = io.BytesIO()
     strip.save(buf, "JPEG", quality=90, optimize=True)

@@ -376,7 +376,7 @@ void render(const State& s)
     const int W = sw, H = sh;
     const int pad = std::max(u * 3, sw * 7 / 100); // left / right margin of the content
     const int top = std::max(u * 2, sh * 5 / 100);
-    const int banner_h = u * 13;
+    const int banner_h = u * 20; // 0.32.35x: the README banner (1144 x 400), big enough to read its cards
     const int banner_w = banner_h * static_cast<int>(kGuiBannerWidth) / static_cast<int>(kGuiBannerHeight);
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int tabs_h = u * 4;
