@@ -2,6 +2,7 @@
 #include "dev_triggers.hpp"
 
 #include "rig_pairs.hpp"
+#include "face_part_models.hpp"
 #include "appearance_items.hpp"
 #include "kept_styles.hpp"
 
@@ -1008,6 +1009,62 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
         fprintf(f, "%016llX %08X %s\n", (unsigned long long)m, k.first, k.second ? "m" : "-");
     fclose(f);
     return models.size();
+}
+// 0.32.317: which kits bring their own lashes (1) / brows (2): the model of the first record with parts (variants
+// through their base kit), looked up in kFacePartModels. Kit records do not change: one answer per kit, cached.
+std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
+{
+    static std::mutex mx;
+    static std::unordered_map<uint32_t, uint8_t> cache;
+    static std::unordered_map<uint64_t, uint8_t> models;
+    std::vector<uint8_t> out(kits.size(), 0);
+    if (!g_base)
+        return out;
+    std::lock_guard<std::mutex> l(mx);
+    if (models.empty())
+        for (const FacePartModel& f : kFacePartModels)
+            models[f.model] = f.flag;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    bool indexed = false;
+    for (size_t i = 0; i < kits.size(); ++i) {
+        const auto c = cache.find(kits[i]);
+        if (c != cache.end()) {
+            out[i] = c->second;
+            continue;
+        }
+        if (!indexed) {
+            build_index_into(index);
+            indexed = true;
+        }
+        const auto it = index.find(kits[i]);
+        if (it == index.end())
+            continue; // not in the store now: asked again next time
+        uintptr_t rec = it->second;
+        uint8_t flag = 0;
+        for (int depth = 0; depth < 4 && rec; ++depth) {
+            uint32_t cnt = 0, base = 0;
+            uintptr_t pp = 0;
+            if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+                break;
+            if (cnt && pp) {
+                for (uint32_t j = 0; j < cnt && j < 16; ++j) {
+                    uint64_t m = 0;
+                    if (rd(pp + size_t(j) * 184 + 8, m) && m)
+                        if (const auto f = models.find(m); f != models.end())
+                            flag |= f->second;
+                }
+                break;
+            }
+            if (!rd(rec + 4, base) || !base)
+                break;
+            const auto b = index.find(base);
+            rec = b == index.end() ? 0 : b->second;
+        }
+        if (cache.size() < 20000)
+            cache[kits[i]] = flag;
+        out[i] = flag;
+    }
+    return out;
 }
 // 0.32.210: the part models of one kit (a style reported in a shop), variants through their base kit; no lock
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit)

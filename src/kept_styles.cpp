@@ -2013,6 +2013,26 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     start_dressing(ped, model, true);
 }
 
+// 0.32.317: the characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC
+// make-ups in categories 637BC818 / 0242A48F carry lashes*/brows* models) is the face look on NPCs; worn over the
+// base kit both were drawn: two rows of lashes, two pairs of brows (Nico 2026-12-13 18:14 / 18:55, shop and random
+// look alike). Like the game's own lash make-ups, which take the place of the base lash kit, the base kit goes out
+// while such a style is worn and comes back when it is gone.
+bool is_base_lash_kit(uint32_t k) { return k == 0x1C25D5E8 || k == 0x5D08BCE5 || k == 0x5305781B || k == 0xD76E68C3; }
+bool is_base_brow_kit(uint32_t k) { return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0; }
+// 1 = some kit of the list other than a base kit brings lashes, 2 = brows
+uint8_t style_face_parts(const std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> ask;
+    for (uint32_t k : kits)
+        if (!is_base_lash_kit(k) && !is_base_brow_kit(k))
+            ask.push_back(k);
+    uint8_t f = 0;
+    for (uint8_t x : body_fit_face_parts(ask))
+        f |= x;
+    return f;
+}
+
 // 0.32.174: Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
 // "off" list: female lash strands hung 9 cm low across his cheeks (Nico 2026-12-12 18:17). The base face kits of
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
@@ -2049,6 +2069,30 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     else
         own_all.assign(std::begin(kLucia), std::end(kLucia));
     if (foreign.empty()) {
+        // 0.32.317: a worn style with lashes/brows of its own: the base kit of that part goes out
+        const uint8_t face = style_face_parts(on);
+        {
+            static int face_tries = 0;
+            static uint64_t face_first = 0;
+            if (!face_first || now - face_first > 120000) {
+                face_first = now;
+                face_tries = 0;
+            }
+            std::vector<uint32_t> out;
+            for (uint32_t k : on)
+                if (((face & 1) && is_base_lash_kit(k)) || ((face & 2) && is_base_brow_kit(k)))
+                    out.push_back(k);
+            if (!out.empty() && face_tries < 3) {
+                ++face_tries;
+                for (uint32_t k : out)
+                    take_style_off_ped(ped, k);
+                g_take_off.insert(g_take_off.end(), out.begin(), out.end());
+                log("base face: a worn style brings its own %s%s%s: %zu base kits of %s taken off (no double rows)",
+                    face & 1 ? "lashes" : "", face == 3 ? " and " : "", face & 2 ? "brows" : "", out.size(), jason ? "Jason" : "Lucia");
+                start_dressing(ped, model, true);
+                return;
+            }
+        }
         // 0.32.215 (Nico 23:14: Lucia without eyebrows with many make-ups): after a make-up purchase the game dressed
         // her again from the inventory and her base brows + lashes kits (2E50B2E8, 5305781B) were gone (worn list
         // 23:12:56). The game sells no brows: no own base brows kit and no NPC brows on = the own base brows back.
@@ -2060,17 +2104,21 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         }
         const uint32_t brows_a = jason ? 0xF63C8256u : 0x2E50B2E8u, brows_b = jason ? 0x025F155Au : 0xAACA11B0u;
         const uint32_t lash_a = jason ? 0x1C25D5E8u : 0x5305781Bu, lash_b = jason ? 0x5D08BCE5u : 0xD76E68C3u;
-        bool brows_on = has(brows_a) || has(brows_b);
+        bool brows_on = has(brows_a) || has(brows_b) || (face & 2);
         for (uint32_t k : on) {
             AppearanceItem a{};
             if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows)
                 brows_on = true;
         }
-        if (brows_on || brow_tries >= 3)
+        // 0.32.317: lashes too (a lash make-up taken off left the character without lashes)
+        const bool lashes_on = has(lash_a) || has(lash_b) || (face & 1);
+        if ((brows_on && lashes_on) || brow_tries >= 3)
             return;
         ++brow_tries;
-        std::vector<uint32_t> put{jason ? 0x025F155Au : 0x2E50B2E8u};
-        if (!has(lash_a) && !has(lash_b))
+        std::vector<uint32_t> put;
+        if (!brows_on)
+            put.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+        if (!lashes_on)
             put.push_back(lash_a == 0x1C25D5E8u ? 0x5D08BCE5u : 0x5305781Bu);
         {
             std::lock_guard<SafeMutex> g(g_mutex);
@@ -2081,8 +2129,8 @@ void base_face_tick(EntityHandle ped, uint32_t model)
                 g_dirty = true;
         }
         g_put_on_extra.insert(g_put_on_extra.end(), put.begin(), put.end());
-        log("base face: %s wore no eyebrows (own base brows kit gone, no NPC brows): %zu own base kits put back on",
-            jason ? "Jason" : "Lucia", put.size());
+        log("base face: %s wore no %s (own base kit gone, no style brings them): %zu own base kits put back on",
+            jason ? "Jason" : "Lucia", !brows_on && !lashes_on ? "eyebrows and lashes" : !brows_on ? "eyebrows" : "lashes", put.size());
         start_dressing(ped, model, true);
         return;
     }
@@ -2514,6 +2562,27 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
+    // 0.32.317: a previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
+    // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
+    const uint8_t preview_face = is_reset_item(kit) ? 0 : style_face_parts(std::vector<uint32_t>{kit});
+    if (preview_face) {
+        g_dressing = true;
+        size_t out = 0;
+        for (uint32_t b : {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u}) {
+            if (!(((preview_face & 1) && is_base_lash_kit(b)) || ((preview_face & 2) && is_base_brow_kit(b))))
+                continue;
+            if (remove_collection_item(coll, b)) {
+                ++out;
+                if (std::find(filled.taken.begin(), filled.taken.end(), b) == filled.taken.end())
+                    filled.taken.push_back(b);
+            }
+        }
+        g_dressing = false;
+        static std::atomic<int> lines{0};
+        if (out && lines.fetch_add(1) < 30)
+            log("shop preview %08X: %08X brings its own %s: %zu base kits out of the preview", coll, kit,
+                preview_face == 3 ? "lashes and brows" : preview_face & 1 ? "lashes" : "brows", out);
+    }
     [&] {
         std::vector<uint32_t> kits;
         {
@@ -2545,7 +2614,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         for (uint32_t kept : kits) {
             if (kept == kit)
                 continue;
-            const bool by_kind = same_kind(kept);
+            const bool by_kind = same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
+                                 ((preview_face & 2) && is_base_brow_kit(kept));
             kind_out += by_kind ? 1 : 0;
             const bool replaced = by_kind || (previewed ? slot_of(kept) == previewed
                                                         : category && kit_category(kept) == category);
