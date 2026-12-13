@@ -73,7 +73,7 @@ def section(b, title, name):
     logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
     im.paste(logo, (pad, (h - lh) // 2), logo)
     tx = pad + logo.size[0] + 40 * SS
-    f = font("SemiBold", 46)
+    f = font("Medium", 46)
     box = d.textbbox((0, 0), title, font=f)
     y = (h - (box[3] - box[1])) // 2 - box[1] - 8 * SS
     d.text((tx, y), title, font=f, fill=TEXT)
@@ -103,7 +103,7 @@ def make(b):
         logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
         im.paste(logo, (pad, 48 * SS), logo)
         y = 48 * SS + lh + 36 * SS
-        d.text((pad, y), b["title"], font=font("SemiBold", 34), fill=TEXT)
+        d.text((pad, y), b["title"], font=font("Medium", 34), fill=TEXT)
         y += 50 * SS
         f2 = font("Regular", 19)
         # the line wraps before the slices
@@ -120,7 +120,7 @@ def make(b):
         y = 96 * SS
         d.text((pad, y), "ExtendedShops", font=font("Medium", 17), fill=MUTED)
         y += 34 * SS
-        d.text((pad, y), b["title"], font=font("SemiBold", 54), fill=TEXT)
+        d.text((pad, y), b["title"], font=font("Medium", 54), fill=TEXT)
         y += 78 * SS
         d.rectangle([pad, y, pad + 56 * SS, y + 3 * SS], fill=ACCENT)
         y += 24 * SS
