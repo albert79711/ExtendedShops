@@ -1,20 +1,18 @@
 # ExtendedShops installer
 
 `ExtendedShops-Setup-<version>.exe` is a small Windows program that puts the mod into a GTA VI runner for the
-player. It opens with a short logo intro, then (when `intro/intro.bin` exists) a soft fade into a short in-game
-clip, then a soft fade into the window, which keeps the clip's last frame blurred and dark as its backdrop. A click
-or key skips the part that is playing. Make the clip with `python3 make_intro.py <video> [--start S --length S]`
-(ffmpeg; 1200x700 JPEG frames, 30 fps) and commit `intro/intro.bin`. Then one window: steps on the left, the page in
+player. It opens with a short logo intro over a blurred in-game shot (a click or key skips it), then one window:
+steps on the left, the page in
 the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
 each with a line about a feature (click for the next one, the mouse on it holds it).
 
-1. **Overview**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it was tested and
+1. **Overview**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.5.0+), where it was tested and
    that settings are kept.
 2. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
-   (or "No VISE" / "needs 0.4.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
+   (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
    lines in runners.txt) or "Untested fork" (other larp forks) and whether the runner is running.
-   When a ticked folder lacks VISE 0.4.0+, a tick box (on by default) installs it too.
+   When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too.
 3. **Install**: copies the files and shows a line per file. Failed lines say what went wrong.
 
 ## Look
@@ -47,7 +45,7 @@ Everything removed goes to the Recycle Bin, and the Apps & features entry is rem
 ## VISE
 
 VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
-or one older than 0.4.0, it asks the GitHub API for the newest release, downloads the
+or one older than 0.5.0, it asks the GitHub API for the newest release, downloads the
 `VISE-Runner-Bundle-<ver>-windows-x64.zip`, unpacks it (Windows' `tar.exe`, PowerShell as fallback), checks every
 file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"`.
 That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
