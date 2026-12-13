@@ -364,7 +364,7 @@ const wchar_t* const kTips[] = {
     L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back when you close the panel.",
     L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. Nothing is bought.",
     L"Like a random look? \"Save this look\" in the panel keeps it as your own.",
-    L"Controller shortcut: hold R3 and press D-pad up anywhere to open Random look.",
+    L"Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls tab.",
     L"In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them.",
     L"In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad.",
     L"A style looks wrong or will not go away? The Help tab takes the mod's styles off at once, no shop needed.",

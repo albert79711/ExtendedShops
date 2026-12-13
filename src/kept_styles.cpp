@@ -5714,10 +5714,19 @@ void keyboard_keys(WORD pad_now)
     }
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
+    // 0.32.360: the random look's own combo (Controls tab): its modifiers, and none of the others, plus the key
+    bool toggle_combo = false;
+    {
+        const int m = g_random.key_mod;
+        const bool c = down(VK_CONTROL), sh = down(VK_SHIFT), al = down(VK_MENU);
+        const bool mods = m == 0 ? c && sh && !al : m == 1 ? c && al && !sh : m == 2 ? sh && al && !c : m == 3 ? c && !sh && !al
+                        : m == 4 ? al && !c && !sh : false;
+        toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
+    }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
     const bool now[10] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
                          down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
-                         ctrl_shift && down('R'), down(VK_ESCAPE), down('H') && !down(VK_CONTROL), down(VK_DELETE)};
+                         toggle_combo, down(VK_ESCAPE), down('H') && !down(VK_CONTROL), down(VK_DELETE)};
     // 0.32.210 (Nico): report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -5779,7 +5788,7 @@ void pad_thread_main()
         }
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
-            want = static_cast<uint16_t>(o.pad_hold | 0x000F | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
+            want = static_cast<uint16_t>(o.pad_hold | 0x000F | o.pad_toggle | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) && shop_menu_open())
