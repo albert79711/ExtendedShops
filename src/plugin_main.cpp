@@ -589,11 +589,20 @@ std::atomic<int> g_pause_foreign{0};
 
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
-    if (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) {
+    // 0.32.295 (Nico 18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
+    // there up to 15 min after its last preview) also held after leaving the shop, so the pause row's own select was
+    // passed on and the game ran the copied Settings action. The pause menu is built anew each time it opens (the
+    // layout parser sees VISE put the row in): a select after that and after the shop's last preview is this row's.
+    const uint64_t now = GetTickCount64();
+    const uint64_t pause_built = extshops::pause_list_parsed_ms();
+    const uint64_t since_preview = extshops::ms_since_last_preview();
+    const uint64_t last_preview = since_preview < now ? now - since_preview : 0;
+    const bool pause_newer = pause_built && pause_built > last_preview;
+    if (!pause_newer && (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard())) {
         g_pause_foreign.fetch_add(1);
         return 0;
     }
-    g_pause_select_at = GetTickCount64();
+    g_pause_select_at = now;
     g_pause_owned = true;
     extshops::gui_open_over_pause_menu();
     return 1; // handled: no VISE default page, no cloned Settings action
