@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="ExtendedShops for GTA VI" width="100%">
+  <img src="docs/images/readme/banner.jpg" alt="ExtendedShops for GTA VI" width="100%">
 </p>
 
 <h1 align="center">ExtendedShops for GTA VI</h1>
@@ -88,7 +88,8 @@ play instead of feeling like a cheat.
 - [Copyright and notes](#copyright-and-notes)
 - [Credits and license](#credits-and-license)
 
-## In numbers
+<a name="in-numbers"></a>
+<img src="docs/images/readme/section-numbers.jpg" alt="In numbers" width="100%">
 
 | | |
 |---|---:|
@@ -114,7 +115,8 @@ and **383 are variants** that use the model of a style the game sells in another
 hairstyle variants have a tab of their own). For the other 3,398, mostly tattoos, make-up and colours, the game files
 can't tell, because their look goes by the kit's name. The full lists are in [`docs/styles`](docs/styles).
 
-## Your choice
+<a name="your-choice"></a>
+<img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
 Out of the box every shop sells every new style, and they cost money like the game's own. The settings let you change
 that, for example to give every shop its own range like in the original game:
@@ -129,7 +131,8 @@ that, for example to give every shop its own range like in the original game:
 
 Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *ExtendedShops*) or in `ExtendedShops.ini`; every switch is listed under [Settings](#settings).
 
-## Screenshots
+<a name="screenshots"></a>
+<img src="docs/images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -145,7 +148,8 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
 <!-- More screenshots to add: the NPCs tab with the logo tiles, a gang face tattoo, the "Remove Mod Styles" entry,
      the Jason / Lucia partner tab, the F4 menu page. -->
 
-## Features
+<a name="features"></a>
+<img src="docs/images/readme/section-features.jpg" alt="Features" width="100%">
 
 ### More from the game's own shops
 
@@ -196,7 +200,8 @@ Change these in the <kbd>F4</kbd> menu (*Extensions & Custom Menus* → *Extende
   putting its styles back on for that session instead of fighting it, and hooks other mods placed are chained
 - **Tested on LarpCity and Vodka** with VISE (LarpCity v1.2.6 / CNF, Vodka 0.4.14)
 
-## Installation
+<a name="installation"></a>
+<img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 ### Requirements
 
@@ -247,7 +252,8 @@ once per session, so new styles need a game restart either way.
    for Jason and for Lucia and save, so your saves don't keep NPC styles that the game can't show without the mod.
 2. Close the game and delete `bin\plugins\ExtendedShops.asi` and the folder `bin\plugins\ExtendedShops\`.
 
-## Using it in game
+<a name="using-it-in-game"></a>
+<img src="docs/images/readme/section-in-game.jpg" alt="Using it in game" width="100%">
 
 There is no extra menu to learn. Walk into a shop, sit down and browse:
 
@@ -278,7 +284,8 @@ deletes a style it sold you). NPC styles your character wears without the mod kn
 example) come off too. Real shop items of your own character are only taken off by the second tile in the tattoo
 studio (**Remove All Tattoos**, **Remove All Piercings**); they stay yours.
 
-## Settings
+<a name="settings"></a>
+<img src="docs/images/readme/section-settings.jpg" alt="Settings" width="100%">
 
 In game: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops has two pages there:
 
@@ -385,7 +392,8 @@ All in `bin\plugins\ExtendedShops\`:
 
 </details>
 
-## Other mods
+<a name="other-mods"></a>
+<img src="docs/images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
 
 - **Character editors and trainers** (for example the Modmee Character Editor): work side by side. As soon as another
   mod dresses the player, ExtendedShops notices it, stops putting its own styles back on for the rest of the session
@@ -394,7 +402,8 @@ All in `bin\plugins\ExtendedShops\`:
 - **Other mods that hook the game's text lookup** are chained, not replaced.
 - **vise-menu** is optional; without it, use the ini.
 
-## Known issues
+<a name="known-issues"></a>
+<img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
 - **Not every style fits every character model.** NPC styles were made for NPC heads and bodies, and some of the other
   character's styles for the other body. On Jason or Lucia hair can float above the head or clip through it, and grillz
@@ -417,7 +426,8 @@ All in `bin\plugins\ExtendedShops\`:
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
   code does not match, but it will not do anything useful on other builds.
 
-## Found a bug?
+<a name="found-a-bug"></a>
+<img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and add:
 
@@ -428,7 +438,8 @@ All in `bin\plugins\ExtendedShops\`:
 
 Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
-## All styles at a glance
+<a name="all-styles-at-a-glance"></a>
+<img src="docs/images/readme/section-all-styles.jpg" alt="All styles at a glance" width="100%">
 
 [`docs/styles`](docs/styles) lists everything the mod offers, generated from the game's files: the game's own style
 items (with the shops that sell them and the shops the mod adds them to), the NPC styles (kind, shop and which NPC
@@ -436,7 +447,8 @@ models wear them), the [style check](docs/styles/style_check.md) of all NPC styl
 and the [hairstyle groups](docs/styles/hair_duplicates.md) by 3D model. GitHub shows the CSV files as searchable
 tables.
 
-## For modders
+<a name="for-modders"></a>
+<img src="docs/images/readme/section-modders.jpg" alt="For modders" width="100%">
 
 How the mod works inside, what we found out about the game and how to build it.
 
@@ -545,7 +557,8 @@ an artifact.
 The tables in `src/*.hpp` are generated by the Python scripts in `tools/` from game data and from data the mod writes
 with `developer=1`. Neither is part of this repository; a normal build doesn't need them.
 
-## Copyright and notes
+<a name="copyright-and-notes"></a>
+<img src="docs/images/readme/section-copyright.jpg" alt="Copyright and notes" width="100%">
 
 - **No game files included.** The download contains no models, textures or other files from GTA VI. Every style,
   name and picture you see in the shops comes from your own copy of the game at runtime.
@@ -554,7 +567,8 @@ with `developer=1`. Neither is part of this repository; a normal build doesn't n
 - Made for single player.
 - The logo is the project's own artwork, drawn with the Anton font (SIL Open Font License).
 
-## Credits and license
+<a name="credits-and-license"></a>
+<img src="docs/images/readme/section-credits.jpg" alt="Credits and license" width="100%">
 
 Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook, the Z-ROX trainer data and
 gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

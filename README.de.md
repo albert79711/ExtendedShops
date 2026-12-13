@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="ExtendedShops für GTA VI" width="100%">
+  <img src="docs/images/readme/banner.jpg" alt="ExtendedShops für GTA VI" width="100%">
 </p>
 
 <h1 align="center">ExtendedShops für GTA VI</h1>
@@ -88,7 +88,8 @@ ein, statt sich wie ein Cheat anzufühlen.
 - [Urheberrecht und Hinweise](#urheberrecht-und-hinweise)
 - [Credits und Lizenz](#credits-und-lizenz)
 
-## In Zahlen
+<a name="in-zahlen"></a>
+<img src="docs/images/readme/section-numbers.de.jpg" alt="In Zahlen" width="100%">
 
 | | |
 |---|---:|
@@ -115,7 +116,8 @@ oder anderem Material nutzen (die 251 Frisuren-Varianten haben einen eigenen Tab
 Tattoos, Make-up und Farben, verraten die Spieldateien es nicht, weil ihr Aussehen am Namen des Kits hängt. Die
 vollständigen Listen stehen in [`docs/styles`](docs/styles).
 
-## Deine Wahl
+<a name="deine-wahl"></a>
+<img src="docs/images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Standardmäßig verkauft jeder Shop alle neuen Styles, und sie kosten Geld wie die des Spiels. In den Einstellungen
 kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes Sortiment geben:
@@ -130,7 +132,8 @@ kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes
 
 Ändern kannst du das im <kbd>F4</kbd>-Menü (*Extensions & Custom Menus* → *ExtendedShops*) oder in der `ExtendedShops.ini`; alle Schalter stehen unter [Einstellungen](#einstellungen).
 
-## Screenshots
+<a name="screenshots"></a>
+<img src="docs/images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
 
 <table>
   <tr>
@@ -143,7 +146,8 @@ kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes
   </tr>
 </table>
 
-## Funktionen
+<a name="funktionen"></a>
+<img src="docs/images/readme/section-features.de.jpg" alt="Funktionen" width="100%">
 
 ### Mehr aus den Shops des Spiels
 
@@ -196,7 +200,8 @@ kannst du das ändern, zum Beispiel jedem Shop wie im Originalspiel sein eigenes
   Sitzung auf, seine Styles wieder anzuziehen, statt dagegen zu arbeiten; Hooks anderer Mods werden verkettet
 - **Getestet auf LarpCity und Vodka** mit VISE (LarpCity v1.2.6 / CNF, Vodka 0.4.14)
 
-## Installation
+<a name="installation"></a>
+<img src="docs/images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 ### Voraussetzungen
 
@@ -248,7 +253,8 @@ nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen 
    [Remove Mod Styles](#mod-styles-wieder-entfernen) benutzen und speichern, damit deine Spielstände keine NPC-Styles behalten, die das Spiel ohne den Mod nicht zeigen kann.
 2. Spiel schließen, `bin\plugins\ExtendedShops.asi` und den Ordner `bin\plugins\ExtendedShops\` löschen.
 
-## Im Spiel
+<a name="im-spiel"></a>
+<img src="docs/images/readme/section-in-game.de.jpg" alt="Im Spiel" width="100%">
 
 Es gibt kein neues Menü zu lernen. In den Shop gehen, hinsetzen und stöbern:
 
@@ -279,7 +285,8 @@ der Liste des Mods für diese Figur; die Styles der anderen Figur bleiben in dei
 kennt (etwa aus einem älteren Spielstand), gehen auch mit ab. Echte Shop-Artikel deiner eigenen Figur nimmt nur die
 zweite Kachel im Tattoostudio ab (**Remove All Tattoos**, **Remove All Piercings**); sie bleiben dein Besitz.
 
-## Einstellungen
+<a name="einstellungen"></a>
+<img src="docs/images/readme/section-settings.de.jpg" alt="Einstellungen" width="100%">
 
 Im Spiel: <kbd>F4</kbd> → *Extensions & Custom Menus*. ExtendedShops hat dort zwei Seiten:
 
@@ -386,7 +393,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 
 </details>
 
-## Andere Mods
+<a name="andere-mods"></a>
+<img src="docs/images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
 
 - **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. Sobald ein
   anderer Mod die Figur umzieht, merkt ExtendedShops das, zieht seine Styles für den Rest der Sitzung nicht mehr
@@ -397,7 +405,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
 
-## Bekannte Probleme
+<a name="bekannte-probleme"></a>
+<img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
 - **Nicht jeder Style passt zu jedem Charaktermodell.** NPC-Styles sind für NPC-Köpfe und -Körper gemacht, manche
   Styles der anderen Figur für deren Körper. Bei Jason oder Lucia können Haare über dem Kopf schweben oder durch ihn
@@ -421,7 +430,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
   Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.
 
-## Fehler gefunden?
+<a name="fehler-gefunden"></a>
+<img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) und dazulegen:
 
@@ -433,7 +443,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
 bekannt und hängen vom Style ab.
 
-## Alle Styles im Überblick
+<a name="alle-styles-im-überblick"></a>
+<img src="docs/images/readme/section-all-styles.de.jpg" alt="Alle Styles im Überblick" width="100%">
 
 [`docs/styles`](docs/styles) listet alles, was der Mod anbietet, erzeugt aus den Dateien des Spiels: die Style-Artikel
 des Spiels (mit den Shops, die sie verkaufen, und denen, die der Mod ergänzt), die NPC-Styles (Art, Shop und welche
@@ -441,7 +452,8 @@ NPC-Modelle sie tragen), die [Style-Prüfung](docs/styles/style_check.md) aller 
 nicht prüfbar) und die [Frisuren-Gruppen](docs/styles/hair_duplicates.md) nach 3D-Modell. GitHub zeigt die
 CSV-Dateien als durchsuchbare Tabellen.
 
-## Für Modder
+<a name="für-modder"></a>
+<img src="docs/images/readme/section-modders.de.jpg" alt="Für Modder" width="100%">
 
 Wie der Mod innen funktioniert und wie man ihn baut.
 
@@ -483,7 +495,8 @@ sudo apt install g++-mingw-w64-x86-64-posix   # Debian/Ubuntu
 GitHub Actions baut jeden Push und Pull Request und lädt einen fertigen `bin`-Ordner (mit Logo und Symbol) als
 Artefakt hoch.
 
-## Urheberrecht und Hinweise
+<a name="urheberrecht-und-hinweise"></a>
+<img src="docs/images/readme/section-copyright.de.jpg" alt="Urheberrecht und Hinweise" width="100%">
 
 - **Keine Spieldateien enthalten.** Der Download enthält keine Modelle, Texturen oder andere Dateien aus GTA VI. Jeder
   Style, jeder Name und jedes Bild in den Shops kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.
@@ -492,7 +505,8 @@ Artefakt hoch.
 - Für den Singleplayer gemacht.
 - Das Logo ist eigene Grafik des Projekts, gesetzt in der Schrift Anton (SIL Open Font License).
 
-## Credits und Lizenz
+<a name="credits-und-lizenz"></a>
+<img src="docs/images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
 
 Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und
 gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
