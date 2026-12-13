@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.260";
+constexpr const char* kVersion = "0.32.264";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -263,6 +263,19 @@ void load_random_options(const extshops::RuleSettings& s)
         for (int i = 0; i < 8; ++i)
             if (_wcsicmp(text, names[i]) == 0)
                 g_random.style = i;
+        // 0.32.259: the panel's style and the rows below it ("index;custom,tattoos,face,piercings,makeup,grill,theme")
+        wchar_t set[96] = {};
+        GetPrivateProfileStringW(L"Random", L"style_settings", L"", set, 96, g_ini.c_str());
+        if (const wchar_t* semi = wcschr(set, L';')) {
+            const int idx = _wtoi(set);
+            if (idx >= 0 && idx < static_cast<int>(extshops::RandomStyle::Count)) {
+                g_random.style = idx;
+                std::string rest;
+                for (const wchar_t* c = semi + 1; *c; ++c)
+                    rest += static_cast<char>(*c);
+                extshops::kept_styles_set_style_settings(idx, rest);
+            }
+        }
     }
     // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
@@ -1785,6 +1798,8 @@ void VISE_CALL on_tick(void*, double dt)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
         WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
+    if (const std::string ss = extshops::kept_styles_take_style_settings_change(); !ss.empty())
+        WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(), g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
         WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
