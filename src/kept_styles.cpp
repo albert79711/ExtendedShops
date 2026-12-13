@@ -7617,9 +7617,70 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         clip(ped, loop, dict);
 }
 
+// 0.32.298 (Nico: a make-up kept from the random look shows no tick in the shop): research request
+// plugins\ExtendedShops\inv_probe.request with item keys (hex, empty = the player's kept styles): logs what the
+// inventory holds of each - count, equipped bit, instance and parent for any slot and the shop slots, item bytes.
+void inv_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - last < 2000)
+        return;
+    last = now;
+    const size_t slash = g_file.find_last_of(L"\\/");
+    const std::wstring path = (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"inv_probe.request";
+    std::FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<uint32_t> items;
+    unsigned v = 0;
+    while (std::fscanf(f, "%x", &v) == 1)
+        items.push_back(v);
+    std::fclose(f);
+    DeleteFileW(path.c_str());
+    const uint32_t model = g_player_model.load();
+    if (items.empty()) {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            items = it->second;
+    }
+    const uint32_t inv = model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+    log("inventory probe: model %08X inventory %08X, %zu items", model, inv, items.size());
+    static const uint32_t kSlots[] = {0, 0xD1845892u, 0x05A6C39Du, 0x908CE235u, 0x6D815602u};
+    for (uint32_t item : items) {
+        std::string line;
+        char b[160];
+        std::snprintf(b, sizeof b, "%08X count %u equipped %d", item, inventory_item_count(inv, item), inventory_item_equipped(inv, item));
+        line += b;
+        for (uint32_t slot : kSlots) {
+            uint64_t guid[2], parent[2];
+            if (inventory_guid_and_parent(inv, item, slot, guid, parent)) {
+                std::snprintf(b, sizeof b, " | slot %08X: guid %llX:%llX parent %llX:%llX", slot, (unsigned long long)guid[0],
+                              (unsigned long long)guid[1], (unsigned long long)parent[0], (unsigned long long)parent[1]);
+                line += b;
+            }
+        }
+        uint8_t bytes[0x60];
+        if (inventory_item_bytes(inv, item, bytes)) {
+            line += " | bytes";
+            for (size_t i = 0; i < sizeof bytes; i += 4) {
+                std::snprintf(b, sizeof b, " %08X", *reinterpret_cast<const uint32_t*>(bytes + i));
+                line += b;
+            }
+        }
+        AppearanceItem a{};
+        if (describe(item, a)) {
+            std::snprintf(b, sizeof b, " | group %d sub %d", static_cast<int>(a.group), a.sub_page);
+            line += b;
+        }
+        log("inventory probe: %s", line.c_str());
+    }
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    inv_probe_tick();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");

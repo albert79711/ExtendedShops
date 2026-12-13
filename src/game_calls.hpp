@@ -86,6 +86,7 @@ enum class TakeOff { CallsMissing, NotFound, NotWorn, Asked };
 // number of the game's request, which it works off later.
 TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 bool inventory_item_worn(uint32_t inventory, uint32_t item);
+int inventory_item_equipped(uint32_t inventory, uint32_t item); // -1 not found, else the equipped bit
 // INVENTORY::_INVENTORY_USE_STACKABLE_ITEM on the item's instance: takes one of it out of the inventory.
 bool use_up_inventory_item(uint32_t inventory, uint32_t item);
 // The type of the game's own item records (learnt from one it made); the use-up call needs it.
@@ -94,6 +95,8 @@ void set_use_up_enabled(bool on);
 bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2]);
+bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60]); // research
+bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2], uint64_t (&parent)[2]);
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
 // (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
