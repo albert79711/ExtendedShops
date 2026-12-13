@@ -5416,6 +5416,10 @@ void pad_thread_main()
             // 0.32.102: X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
+            // 0.32.259 (Nico: closing the panel with circle next to a barber chair sat down too): while the panel
+            // shows, the game gets no pad button at all
+            if (menu)
+                want = 0xFFFF;
             if (menu && (pressed & 0x4000))
                 g_pad_events.fetch_or(2048); // 0.32.161 (Nico): X / square takes the category off
             else if (menu && (pressed & 0x2000))
@@ -5441,7 +5445,10 @@ void pad_thread_main()
                 held_since = last_repeat = GetTickCount64();
             }
         }
-        set_my_mask(want);
+        // 0.32.259: a button hidden from the game stays hidden until it is let go (the closing press itself)
+        static uint16_t still_held = 0;
+        still_held = static_cast<uint16_t>((still_held | want) & now);
+        set_my_mask(static_cast<uint16_t>(want | still_held));
         keyboard_keys(now);
     }
     set_my_mask(0);
@@ -7047,6 +7054,15 @@ void random_pad_tick(const vise::Host& host)
 {
     pad_thread_start();
     random_panel_tick();
+    {
+        // 0.32.259 (Nico): while the panel shows, and 1 s after it closed, gameplay controls (interact, attack ...)
+        // are blocked as in the mod window (keyboard too; pad buttons are hidden by the mask)
+        static uint64_t block_until = 0;
+        if (g_random_on.load() && g_random.panel && !g_panel_hidden.load() && !shop_menu_open())
+            block_until = GetTickCount64() + 1000;
+        if (GetTickCount64() < block_until)
+            gui_block_game_controls(host);
+    }
     const uint32_t ev = g_pad_events.exchange(0);
     if (!ev || shop_menu_open())
         return;
