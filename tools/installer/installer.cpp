@@ -1233,39 +1233,50 @@ struct InstallLine {
     std::wstring text;
 };
 
-enum Picture { PIC_LOGO, PIC_G0, PIC_U0 = PIC_G0 + 11, PIC_COUNT = PIC_U0 + 8 };
+constexpr int kShopShotCount = 18;
+enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 12, PIC_COUNT = PIC_U0 + kShopShotCount };
 
-// The showcase on the right: one in-game picture (images/s01..s11) and a line about a feature each.
+// The showcase on the right: one in-game picture (images/s01..s12, make_images.py) and a line about a feature each.
 struct Slide {
     const wchar_t* title;
     const wchar_t* text;
 };
-const Slide kSlides[11] = {
+const Slide kSlides[12] = {
     {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
+    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
     {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
-    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
-    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
-    {L"Make-up, brows and nails", L"NPC make-up, brows and nail styles in the barber and the nail salon."},
+    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"Beards and body tattoos", L"Beards and back, torso, arm and leg tattoos the game never sold."},
     {L"Random look", L"One press puts together a new look from everything the shops sell."},
-    {L"Part of the game", L"No overlay and no extra shop menu. It sits in the normal menus and works next to other mods."},
+    {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
     {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
+    {L"Works next to other mods", L"No overlay. It sits in the game's own menus and works next to other mods."},
+    {L"No trainer menu", L"Bought in the normal shops, ticked and saved like the game's own items."},
 };
 
-// In-game menu shots for the overview page (wide, so the shop menu stays readable).
-const wchar_t* const kShopShots[8] = {
-    L"The barber menu, with Remove Mod Styles at the end",
-    L"The NPCs tab in the barber, with names and picture tiles",
-    L"NPC face tattoos in the tattoo studio",
-    L"NPC hair colours, shown on Jason before you buy",
-    L"NPC make-up with its price, next to the game's own",
-    L"Lucia with an NPC hair colour",
-    L"Face tattoos for Jason from NPCs",
-    L"Back tattoos the game never sold",
+// Feature shots for the overview page (images/f01..f18 from make_images.py, wide, so the shop menu stays readable).
+const wchar_t* const kShopShots[kShopShotCount] = {
+    L"The barber's NPCs tab, with names and picture tiles",
+    L"The other character's styles in their own tab",
+    L"Hairstyle variants under one tile",
+    L"NPC braids for Jason",
+    L"NPC hair colours, shown before you buy",
+    L"NPC beard colours",
+    L"NPC beards",
+    L"Beards for Lucia too",
+    L"NPC make-up, next to the game's own",
+    L"NPC nail styles in the nail salon",
+    L"NPC piercings in the tattoo studio",
+    L"NPC grills",
+    L"The tattoo camera turns to the tattoo you look at",
+    L"Remove Mod Tattoos takes the mod's tattoos off again",
+    L"The random look panel",
+    L"Before and after: NPC hair reshaped to fit",
+    L"The mod's own menu",
+    L"Its row in the pause menu",
 };
-constexpr int kShopShotCount = 8;
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;  // kSlideTimer: ~30 fps clock for both picture sets
 constexpr DWORD kIntroHold = 1500, kIntroOut = 750;  // ms: logo screen, then it fades into the window
@@ -1586,7 +1597,7 @@ void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float ra
 constexpr float kSidebarW = 240;   // logical px
 constexpr float kBarH = 72;        // action bar under the content
 constexpr float kPad = 32;         // content padding
-constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height
+constexpr float kShowW = 380;  // showcase column on the right, full height (installer and uninstaller)
 
 struct Content {
     float x, y, w, h;  // inside the padding, above the action bar
@@ -1662,16 +1673,18 @@ void draw_sidebar(Graphics& gc, float H) {
 
 // ---- pages ----
 
+// The README's banner (images/banner.jpg, make_images.py): logo, figures, feature cards and tagline.
+float draw_banner(Graphics& gc, const Content& c) {
+    float h = c.w * 560.0f / 1600.0f;  // the README banner's shape
+    RectF r(c.x, c.y, c.w, h);
+    if (g.pics[PIC_BANNER]) picture(gc, g.pics[PIC_BANNER].get(), r, g.s(12));
+    else box(gc, r, g.s(12), kCard, &kHairline);
+    return c.y + h + g.s(18);
+}
+
 void draw_welcome(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
-    float y = c.y + g.s(8);
-    text(gc, std::wstring(L"Install ExtendedShops ") + kVersion, g_fonts.title.get(), kText, RectF(c.x, y, c.w, g.s(32)),
-         StringAlignmentNear, StringAlignmentNear, true);
-    y += g.s(44);
-    y += text(gc,
-              L"Every hairstyle, beard, colour, tattoo, piercing, nail style and grill in GTA VI for sale in the barber, "
-              L"the tattoo studio and the nail salon, including 1,630 looks that only NPCs wore.",
-              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(66))) + g.s(20);
+    float y = draw_banner(gc, c);
     struct Row {
         const wchar_t* label;
         std::wstring value;
@@ -1716,9 +1729,9 @@ void draw_welcome(Graphics& gc, float W, float H) {
             }
         }
         std::wstring count = std::to_wstring(g.shot + 1) + L" / " + std::to_wstring(kShopShotCount);
-        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), pw - g.s(56), g.s(20)),
+        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), c.w - g.s(56), g.s(20)),
              StringAlignmentNear, StringAlignmentNear, true);
-        text(gc, count, g_fonts.meta.get(), kMuted, RectF(c.x + pw - g.s(56), y + ph + g.s(8), g.s(56), g.s(20)),
+        text(gc, count, g_fonts.meta.get(), kMuted, RectF(c.x + c.w - g.s(56), y + ph + g.s(8), g.s(56), g.s(20)),
              StringAlignmentFar, StringAlignmentNear, true);
     }
 }
@@ -1768,11 +1781,13 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 void draw_folder(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     float y = g.uninstall
-                  ? page_title(gc, c, L"Remove from runner folders",
-                               L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
+                  ? draw_banner(gc, c)
                   : page_title(gc, c, L"Choose runner folders",
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
     if (g.uninstall) {
+        y -= g.s(6);
+        y += text(gc, L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.",
+                  g_fonts.small.get(), kText2, RectF(c.x, y, c.w, g.s(40))) + g.s(22);
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
         // Height follows the wrapped text, so nothing is cut at any DPI or font.
         float tw = c.w - g.s(16) - g.s(16);
@@ -1788,7 +1803,8 @@ void draw_folder(Graphics& gc, float W, float H) {
         y += note.Height + g.s(4);
     }
     float tools_h = g.s(40);
-    float bottom = c.y + c.h - tools_h - g.s(16);
+    float opts_h = g.uninstall ? g.s(32) + g.s(10) : 0;  // the uninstaller's two options get their own row
+    float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
     box(gc, g.list_rect, g.s(12), kCard, &kHairline);
 
@@ -1865,13 +1881,14 @@ void draw_folder(Graphics& gc, float W, float H) {
         }
     }
 
-    float by = bottom + g.s(16);
+    float by = bottom + g.s(16) + opts_h;
     float bw1 = button_width(gc, L"Add folder"), bw2 = button_width(gc, L"Search again");
     button(gc, RectF(c.x, by, bw1, tools_h), L"Add folder", HOT_ADD, false, !g.scanning);
     button(gc, RectF(c.x + bw1 + g.s(8), by, bw2, tools_h), L"Search again", HOT_RESCAN, false, !g.scanning);
     float ox = c.x + bw1 + bw2 + g.s(32);
     RectF opt(ox, by, c.x + c.w - ox, tools_h);
     if (g.uninstall) {
+        opt = RectF(c.x, bottom + g.s(16), c.w, g.s(32));
         float half = (opt.Width - g.s(16)) / 2;
         option(gc, RectF(opt.X, opt.Y, half, opt.Height), g.keep_settings, L"Keep settings and kept styles", HOT_KEEP_TOGGLE,
                kText2);
@@ -2804,11 +2821,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     GdiplusStartup(&token, &gsi, nullptr);
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
+        g.pics[PIC_BANNER] = image_from_resource(IDR_BANNER);
+        for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+        // each start: one random screenshot; the picture column starts with it (and the installer's intro behind the logo)
+        g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
         if (!kIsUninstaller) {
-            for (int i = 0; i < kSlideCount + kShopShotCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+            for (int i = 0; i < kShopShotCount; ++i) g.pics[PIC_U0 + i] = image_from_resource(IDR_F0 + i);
             load_clip();
-            // each start: one random screenshot, blurred behind the logo; the picture column starts with it
-            g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
             g.intro_bg = image_from_resource(IDR_B0 + g.slide);  // whole frame, tiny: scaled up it is a soft blur
         }
 
@@ -2828,7 +2847,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(700)};
+        RECT r{0, 0, (LONG)g.s(1200), (LONG)g.s(700)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
@@ -2845,9 +2864,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
+        g.last_tick = g.slide_start = GetTickCount();
+        SetTimer(g.hwnd, kSlideTimer, 33, nullptr);  // the picture column changes in the uninstaller too
         if (!kIsUninstaller) {
-            g.intro_start = g.last_tick = GetTickCount();
-            SetTimer(g.hwnd, kSlideTimer, 33, nullptr);
+            g.intro_start = g.last_tick;
             SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         }
         UpdateWindow(g.hwnd);
