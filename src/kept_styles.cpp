@@ -2274,7 +2274,8 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     if (k == std::end(kShopItemKinds) || k->item != kit)
         return false;
     switch (k->kind) {
-    case PriceKind::Hairstyles: groups = group_bit(StyleGroup::Hair); sub = 0; break;
+    // 0.32.234: not hair - the price table lists the game's beard colours as kind 0 too, and their looks lost the
+    // kept NPC hairstyle (Nico 08:22: bald in Facial Hair Color).
     case PriceKind::FacialHair: groups = group_bit(StyleGroup::FacialHair); sub = 3; break;
     case PriceKind::MakeUp: groups = group_bit(StyleGroup::Makeup); break;
     case PriceKind::Nails: groups = group_bit(StyleGroup::Nails); break;
@@ -2605,6 +2606,83 @@ std::atomic<uint64_t> g_record_ms{0};
 std::atomic<uint32_t> g_record_booked{0};  // booked from the record: the later item lookup must not book it again
 std::atomic<uint64_t> g_record_booked_ms{0};
 
+// The kind a bought item replaces (beards, make-up, nails, grills): StyleGroup bits + sub page, 0 = none of those.
+bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
+{
+    groups = 0;
+    sub = -1;
+    AppearanceItem a{};
+    if (is_reset_item(in))
+        return false;
+    if (is_virtual_item(in) && describe(in, a)) {
+        if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
+            groups = group_bit(a.group);
+            sub = 3;
+        } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails || a.group == StyleGroup::Grills) {
+            groups = group_bit(a.group);
+        }
+    } else if (!game_item_kind(in, groups, sub)) {
+        groups = 0;
+    }
+    return groups != 0;
+}
+
+// 0.32.234 (Nico 08:07 / 08:23: the tick comes and goes, also among the game's own make-ups; log 08:22:45: after a
+// game make-up was bought the inventory showed NPC make-up 18C412D7 worn and DC1FC815 held, both on the ped, neither
+// on the kept list). NPC make-ups left on the ped from earlier purchases: an NPC style's kit is its item, so each
+// time the shop dresses the player from her look the engine puts those items back and one of them takes the single
+// make-up slot's "worn" from the item just bought. The game's own flow leaves nothing of the old item behind: at a
+// purchase every other NPC style of the bought kind leaves the ped, the shop's ped, the stored outfit and the list.
+std::atomic<uint32_t> g_clean_in{0};
+void clean_kind_leftovers(EntityHandle ped, uint32_t model)
+{
+    const uint32_t in = g_clean_in.exchange(0, std::memory_order_relaxed);
+    uint32_t groups = 0;
+    int sub = -1;
+    if (!in || !ped.valid() || !bought_kind(in, groups, sub) || !outfit_calls_ready())
+        return;
+    std::vector<uint32_t> on, parts, off;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t kit : on)
+            if (kit != in && style_of_kind(kit, groups, sub))
+                off.push_back(kit);
+    const bool was = g_dressing.exchange(true);
+    const EntityHandle other = shop_ped();
+    for (uint32_t kit : off) {
+        take_style_off_ped(ped, kit);
+        if (other.valid() && !(other == ped))
+            take_style_off_ped(other, kit);
+    }
+    uint32_t who = 0, outfit = 0;
+    const uint32_t stored = stored_outfit_of_player(&who, &outfit);
+    size_t kept_out = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end()) {
+            const size_t before = it->second.size();
+            std::erase_if(it->second, [&](uint32_t k) { return k != in && style_of_kind(k, groups, sub); });
+            kept_out = before - it->second.size();
+            if (kept_out)
+                g_dirty = true;
+        }
+    }
+    if (stored)
+        for (const AppearanceItem& k : kVirtualStyleKits)
+            if (k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
+                remove_collection_item(stored, k.hash);
+    g_dressing = was;
+    std::string words;
+    for (uint32_t kit : off) {
+        char w[12];
+        std::snprintf(w, sizeof w, " %08X", kit);
+        if (words.size() < 90)
+            words += w;
+    }
+    log("purchase of %08X: %zu other NPC styles of its kind were still on the player:%s; taken off, %zu left the kept "
+        "list, stored outfit %08X cleared of the kind", in, off.size(), words.empty() ? " none" : words.c_str(), kept_out,
+        stored);
+}
+
 // 0.32.232 (log 07:54:44 / 07:54:53: the game booked each make-up right - new one worn, old one out - and half a
 // second later the shop dressed the player from its look, which held another NPC make-up (01BD932C, DC1FC815). An
 // NPC style's kit is its item, so the engine put that item into the single make-up slot again and the bought one
@@ -2620,19 +2698,7 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         return;
     uint32_t groups = 0;
     int sub = -1;
-    AppearanceItem a{};
-    if (is_reset_item(in)) {
-        return;
-    } else if (is_virtual_item(in) && describe(in, a)) {
-        if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
-            groups = group_bit(a.group);
-            sub = 3;
-        } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails || a.group == StyleGroup::Grills) {
-            groups = group_bit(a.group);
-        }
-    } else if (!game_item_kind(in, groups, sub) || (groups & group_bit(StyleGroup::Hair))) {
-        return;
-    }
+    bought_kind(in, groups, sub);
     if (!groups)
         return;
     g_dressing = true;
@@ -2853,6 +2919,7 @@ void on_purchase_applied(bool ok)
         note_bought(model, hair_variant_chosen(item));
     g_record_booked.store(item, std::memory_order_relaxed);
     g_record_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_clean_in.store(item, std::memory_order_relaxed);
 }
 
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
@@ -6734,6 +6801,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_since_watch += dt;
     if (g_state == Dress::Settling)
         g_waited += dt;
+    if (g_clean_in.load(std::memory_order_relaxed))
+        clean_kind_leftovers(EntityHandle{g_player_lo.load(std::memory_order_relaxed),
+                                          g_player_hi.load(std::memory_order_relaxed)},
+                             purchase_model());
     watch_out_item_tick();
     if (g_since_watch < 0.5)
         return;
