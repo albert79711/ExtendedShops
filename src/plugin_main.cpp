@@ -1271,7 +1271,14 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                       kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
     }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
-                                  "The game's own models are used again. A new Start replaces the fitted files."));
+                                  "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
+                                  "them again at once and only converts what is missing."));
+    fit.rows.push_back(action_row("conv_redo", "Delete fitted styles and convert again",
+                                  "Deletes every fitted style and converts all chosen styles anew from your game files "
+                                  "(e.g. after a game or mod update). Runs in the background."));
+    fit.rows.push_back(action_row("conv_wipe", "Delete fitted styles",
+                                  "Deletes every fitted style; the game's own models are used. The files on disk go at the "
+                                  "next game start."));
     pages.push_back(std::move(fit));
 
     GuiPage msg{"Messages", "The mod's small message window and the buttons it shows.", {}};
@@ -1614,6 +1621,10 @@ void gui_do(const extshops::GuiInput& in)
         extshops::convert_start();
     } else if (id == "conv_off") {
         extshops::convert_delete();
+    } else if (id == "conv_redo") {
+        extshops::convert_wipe(true);
+    } else if (id == "conv_wipe") {
+        extshops::convert_wipe(false);
     } else if (id == "notify") {
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
         extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_line);
@@ -2339,6 +2350,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
         }
         extshops::set_purchase_guard(guard != 0);
+        if (!g_hot_reloaded) // 0.32.320: a "Delete fitted styles" of the last session removes the files now
+            extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);

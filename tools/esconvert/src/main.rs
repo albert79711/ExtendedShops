@@ -933,7 +933,40 @@ fn run() -> Result<()> {
             }
             eprintln!("resuming: {} parts already converted", jdone.len());
         } else {
-            let _ = std::fs::write(&jpath, format!("{jhead}\n"));
+            // 0.32.320 (Nico): switched off and on again = the files of the last COMPLETE run with the same settings
+            // (convert_done.txt, same head: fit version, kinds) are used again, only parts whose files are missing
+            // are converted. A converter update raises the fit version -> everything is converted anew; --fresh
+            // (menu "Delete and convert again") ignores it.
+            let mut seeded = String::from(&jhead);
+            seeded.push('\n');
+            let done_txt = if only || args.iter().any(|a| a == "--fresh") { String::new() } else { std::fs::read_to_string(out.join("convert_done.txt")).unwrap_or_default() };
+            let mut it = done_txt.lines();
+            if it.next() == Some(jhead.as_str()) {
+                let (mut ul, mut uc): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
+                let (mut kept, mut missing) = (0usize, 0usize);
+                for l in it {
+                    if let Some(x) = l.strip_prefix("L ") { ul.push(x.to_string()); }
+                    else if let Some(x) = l.strip_prefix("C ") { uc.push(x.to_string()); }
+                    else if let Some(x) = l.strip_prefix("D ") {
+                        let files_ok = ul.iter().all(|x| x.split_whitespace().last().is_some_and(|f| out.join(f.replace('\\', "/")).is_file()));
+                        let mut w = x.split(' ');
+                        if let (true, Some(k), Some(b), Some(f)) = (files_ok, w.next(), w.next(), w.next()) {
+                            if jdone.insert(k.to_string()) {
+                                bytes += b.parse::<u64>().unwrap_or(0);
+                                failed += f.parse::<usize>().unwrap_or(0);
+                                for x in &ul { lines.push(x.clone()); seeded.push_str("L "); seeded.push_str(x); seeded.push('\n'); }
+                                for x in &uc { let mut c = check.borrow_mut(); c.push_str(x); c.push('\n'); seeded.push_str("C "); seeded.push_str(x); seeded.push('\n'); }
+                                seeded.push_str("D "); seeded.push_str(x); seeded.push('\n');
+                                kept += 1;
+                            }
+                        } else { missing += 1; }
+                        ul.clear();
+                        uc.clear();
+                    }
+                }
+                eprintln!("already converted before: {kept} parts used again, {missing} with missing files converted anew");
+            }
+            let _ = std::fs::write(&jpath, seeded);
         }
     }
     let mut journal = std::fs::OpenOptions::new().append(true).create(true).open(&jpath)?;
@@ -1202,12 +1235,26 @@ fn run() -> Result<()> {
             txt.push_str(l); txt.push('\n');
         }
     }
-    for l in &lines { txt.push_str(l); txt.push('\n'); }
+    // 0.32.320: one line per (model, body): a part converted again (reported style) replaces the line used again
+    {
+        let key = |l: &str| -> Option<(String, String)> {
+            let w: Vec<&str> = l.split_whitespace().collect();
+            match w.first() { Some(&"replace") if w.len() >= 3 => Some((w[1].into(), w[2].into())), Some(&"replacet") if w.len() >= 4 => Some((w[2].into(), w[3].into())), _ => None }
+        };
+        let mut last: HashMap<(String, String), usize> = HashMap::new();
+        for (i, l) in lines.iter().enumerate() { if let Some(k) = key(l) { last.insert(k, i); } }
+        for (i, l) in lines.iter().enumerate() {
+            if key(l).is_some_and(|k| last.get(&k) != Some(&i)) { continue; }
+            txt.push_str(l); txt.push('\n');
+        }
+    }
     write_whole(&out.join("converted.txt"), &[], txt.as_bytes())?;
     if !only { let _ = std::fs::write(out.join("convert_check.txt"), check.borrow().as_str()); }
     drop(jwrite);
     drop(journal);
-    let _ = std::fs::remove_file(&jpath); // complete: the next run starts fresh
+    // complete: the next run starts fresh, a full run's journal stays as convert_done.txt (switched off and on
+    // again: its parts are used again, 0.32.320)
+    if only { let _ = std::fs::remove_file(&jpath); } else { let _ = std::fs::rename(&jpath, out.join("convert_done.txt")); }
     drop(live);
     let _ = std::fs::remove_file(&live_path); // the mod has the list now
     let _ = std::fs::remove_file(&marker);
