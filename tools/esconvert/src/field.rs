@@ -208,17 +208,41 @@ impl Field {
     /// 0.32.260: share of points more than `depth` INSIDE the source head (hair never lies inside its own head;
     /// a female part tested against the male base head lies inside his skull, Nico's broken NPC braids 12-13).
     pub fn src_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.grid, &self.src, &self.snorm, pts, depth) }
+    /// 0.32.335: signed distance of p to the source head (nearest vertex along its normal; + outside). None when
+    /// the head is more than 6 cm away.
+    pub fn src_signed(&self, p: &V3) -> Option<f64> { signed(&self.grid, &self.src, &self.snorm, p) }
+    /// 0.32.335: a point that ended up deeper inside the target head than `depth` is moved out along the normal to
+    /// that depth (a strand moved as a whole with its root sank into Lucia's skull at the back of the head; those
+    /// parts were left unconverted by 0.32.260's safety net and floated 9 cm high, Nico 12-13 NPC Hairstyle 559).
+    pub fn push_out(&self, q: &V3, depth: f64) -> V3 {
+        let Some(&(j, _)) = knn(&self.dgrid, &self.dst, q, 1).first() else { return *q };
+        let (v, n) = (self.dst[j], self.dnorm[j]);
+        let s = (q[0] - v[0]) * n[0] + (q[1] - v[1]) * n[1] + (q[2] - v[2]) * n[2];
+        if s >= depth { return *q; }
+        [q[0] + (depth - s) * n[0], q[1] + (depth - s) * n[1], q[2] + (depth - s) * n[2]]
+    }
     /// Same against the target head (after the fit).
     pub fn dst_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.dgrid, &self.dst, &self.dnorm, pts, depth) }
 }
 
+fn signed(g: &Grid, v: &[V3], n: &[V3], p: &V3) -> Option<f64> {
+    let &(j, _) = knn(g, v, p, 1).first()?;
+    Some((p[0] - v[j][0]) * n[j][0] + (p[1] - v[j][1]) * n[j][1] + (p[2] - v[j][2]) * n[j][2])
+}
+
 fn inside(g: &Grid, v: &[V3], n: &[V3], pts: &[V3], depth: f64) -> f64 {
     if pts.is_empty() { return 0.0; }
+    // 0.32.335: a point with no head vertex within 6 cm but inside the head's box lies DEEP inside (a female part
+    // tested against the male head sinks up to 9 cm; those points were not counted and the parts stayed unplaced)
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+    for q in v { for k in 0..3 { lo[k] = lo[k].min(q[k]); hi[k] = hi[k].max(q[k]); } }
     let mut c = 0usize;
     for p in pts {
         if let Some(&(j, _)) = knn(g, v, p, 1).first() {
             let s = (p[0] - v[j][0]) * n[j][0] + (p[1] - v[j][1]) * n[j][1] + (p[2] - v[j][2]) * n[j][2];
             if s < -depth { c += 1; }
+        } else if (0..3).all(|k| p[k] > lo[k] && p[k] < hi[k]) {
+            c += 1;
         }
     }
     c as f64 / pts.len() as f64
