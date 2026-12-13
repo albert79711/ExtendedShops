@@ -4418,25 +4418,44 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     for (uint32_t k : kits)
         for (uint64_t m : body_fit_kit_models(k))
             models.push_back(m);
-    const bool any_model = !models.empty();
-    // 0.32.279 (hair length audit, Nico: every style documented): every hairstyle without a kit entry writes its
-    // models once per session to hair_kit_models.txt ("<kit> <model>"), so the docs can list it with its measured
-    // length (the converter's kit_models.txt names each model under one kit only)
-    static std::unordered_set<uint32_t> written;
-    if (any_model && written.insert(key).second) {
-        std::wstring path = backup_file();
-        path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+    // 0.32.286 (hair length audit, Nico: every style documented and usable): every hairstyle's models are kept in
+    // hair_kit_models.txt ("<kit> <model>") for good, read at the first call. A hairstyle that is not in the kit store
+    // right now (NPC styles come and go) uses the models seen in an earlier moment or session, so it never drops
+    // out of the hair length rows; the file also feeds the docs (tools/gen_hair_types.py).
+    static std::unordered_map<uint32_t, std::vector<uint64_t>> saved;
+    static bool saved_read = false;
+    std::wstring path = backup_file();
+    path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+    if (!saved_read) {
+        saved_read = true;
+        if (FILE* f = _wfopen(path.c_str(), L"r")) {
+            unsigned int k = 0;
+            unsigned long long m = 0;
+            while (fscanf(f, "%8X %16llX", &k, &m) == 2) {
+                auto& v = saved[k];
+                if (std::find(v.begin(), v.end(), m) == v.end())
+                    v.push_back(m);
+            }
+            fclose(f);
+        }
+    }
+    if (models.empty()) {
+        if (const auto it = saved.find(key); it != saved.end())
+            models = it->second;
+    } else if (!saved.count(key)) {
+        saved[key] = models;
         std::string lines;
         char b[48];
         for (uint64_t m : models) {
             snprintf(b, sizeof b, "%08X %016llX\n", key, static_cast<unsigned long long>(m));
             lines += b;
         }
-        if (FILE* f = _wfopen(path.c_str(), written.size() == 1 ? L"w" : L"a")) {
+        if (FILE* f = _wfopen(path.c_str(), L"a")) {
             fputs(lines.c_str(), f);
             fclose(f);
         }
     }
+    const bool any_model = !models.empty();
     for (uint64_t m : models)
         if (const auto it = by_model.find(m); it != by_model.end()) {
             cache[key] = it->second;
@@ -4539,13 +4558,26 @@ void hair_warm_tick(bool in_game)
     static size_t pos = 0;
     static uint64_t last = 0;
     const size_t total = std::size(kVirtualHairKits) + std::size(kAppearanceItems);
-    if (pos >= total || !in_game || g_random_on.load() || shop_menu_open())
-        return;
     const uint64_t now = GetTickCount64();
+    // 0.32.286: a new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
+    // not in the kit store at the last pass get their models when they come
+    static uint64_t pass_done = 0;
+    static bool repass = false; // later passes look up fewer keys per tick (each unknown key walks the kit store)
+    if (pos >= total) {
+        if (!pass_done)
+            pass_done = now;
+        if (now - pass_done < 120000)
+            return;
+        pos = 0;
+        pass_done = 0;
+        repass = true;
+    }
+    if (!in_game || g_random_on.load() || shop_menu_open())
+        return;
     if (now - last < 100)
         return;
     last = now;
-    for (int n = 0; n < 12 && pos < total; ++pos) {
+    for (int n = 0; n < (repass ? 3 : 12) && pos < total; ++pos) {
         if (pos < std::size(kVirtualHairKits)) {
             hair_type_of(kVirtualHairKits[pos], true);
             ++n;
