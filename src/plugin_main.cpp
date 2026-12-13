@@ -578,14 +578,16 @@ std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept
 std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
 std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
 
-std::atomic<int> g_pause_select_refused{0};
+// 0.32.239 (Nico 08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
+// "row chosen" while a shop menu was open, none before the pause menu was first used that session): VISE reports an
+// Accept in a shop's menu as a selection of this row. With a shop menu open the selection is not this row's: passed
+// on to VISE and the game untouched.
+std::atomic<int> g_pause_foreign{0};
+
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
-    // 0.32.240 (Nico 08:49: "Facial Hair Style" at the barber opened the mod window): VISE 0.5.0 also calls this for
-    // an accept in a style shop's menu (same menu framework). In a shop (its ped still there since the last preview)
-    // the press is passed on untouched.
-    if (extshops::shop_menu_open_for_guard() || extshops::shop_menu_open()) {
-        ++g_pause_select_refused;
+    if (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) {
+        g_pause_foreign.fetch_add(1);
         return 0;
     }
     g_pause_select_at = GetTickCount64();
@@ -596,6 +598,8 @@ int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 
 int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_command_v1*)
 {
+    if ((extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) && !g_pause_owned.load())
+        return 0;
     if (!g_pause_owned.load())
         return GetTickCount64() < g_pause_release_at.load() ? 1 : 0;
     // the window should be up within a moment; if the tick never opens it, the pause menu must not stay deaf
@@ -622,11 +626,15 @@ void pause_entry_tick()
 {
     if (!vise_handle_valid(g_pause_entry))
         return;
-    if (const int n = g_pause_select_refused.exchange(0))
-        log_line("pause menu: " + std::to_string(n) + " accept(s) in a shop menu reached the pause row's callback, passed on to the shop");
     static bool page_active = false, was_open = false;
     const vise::Host h(g_host);
     const bool open = extshops::gui_is_open();
+    if (static int told = 0; g_pause_foreign.load() > told) {
+        told = g_pause_foreign.load();
+        if (told <= 20)
+            log_line("pause menu: VISE reported the row as chosen while a shop menu is open (" + std::to_string(told) +
+                     "): not this row, passed on to the game");
+    }
     if (g_pause_owned && !page_active) {
         page_active = h.set_pause_page_active(g_pause_entry, true) == VISE_OK;
         const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
