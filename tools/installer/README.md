@@ -1,26 +1,34 @@
 # ExtendedShops installer
 
 `ExtendedShops-Setup-<version>.exe` is a small Windows program that puts the mod into a GTA VI runner for the
-player. One window, four steps:
+player. One window with a step list on the left:
 
-1. **Welcome**: what gets installed and what is needed (a runner on 1.0.2.1 with VISE 0.4.0+).
-2. **Features**: a short overview of the mod.
-3. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
-   "Add a folder..." for any other folder. Each row shows the runner, its VISE version (or "VISE missing" /
-   "too old"), an installed ExtendedShops version and whether the runner is running.
-   Rows say "tested" (LarpCity, Vodka: `tested` lines in runners.txt) or "should work, untested" (other larp forks).
+1. **Overview**: a screenshot, what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it
+   was tested and that settings are kept.
+2. **What it adds**: six features, each with an in-game screenshot (hover or click a row to show it).
+3. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
+   "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
+   (or "No VISE" / "needs 0.4.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
+   lines in runners.txt) or "Untested fork" (other larp forks) and whether the runner is running.
    When a ticked folder lacks VISE 0.4.0+, a tick box (on by default) installs it too.
-4. **Install**: copies the files and shows a line per file. Red lines say what went wrong.
+4. **Install**: copies the files and shows a line per file. Failed lines say what went wrong.
+
+## Look
+
+The window follows the [unslop](https://github.com/heydamir/unslop) rules (CC BY 4.0) with Tailwind colour
+tokens: a dark graphite ramp (zinc), one accent (pink-600, the colour of the game's shop menus), 4 px grid,
+radius 8 for controls and 12 for cards, sentence case, no gradients, glows, pills or uppercase labels. The
+pictures are real in-game screenshots in [`images/`](images) (JPEG crops, about 600 KB, built in as resources).
 
 ## Uninstall
 
-"Uninstall..." on the first page switches the window to removal. The runner list then ticks the folders that
+"Uninstall ExtendedShops" in the step list switches the window to removal. The runner list then ticks the folders that
 have the mod. Options:
 
-- **Keep my settings, kept styles and fitted styles** (on by default): removes `plugins\ExtendedShops.asi`, the
+- **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the
   payload files, `installed.txt` and the logs. `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay.
   Off: `plugins\ExtendedShops\` and `mods\stream\ExtendedShops\` go completely.
-- **Also remove VISE** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
+- **Remove VISE too** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
 
 Everything removed goes to the Recycle Bin.
 
@@ -37,7 +45,8 @@ The mod's files are built into the .exe, so it is a single download.
 
 ## What it does to a runner folder
 
-- Writes every payload file next to the runner .exe: `plugins\ExtendedShops.asi`,
+- Writes every payload file next to the runner .exe (the `.asi` last, so a plugin watch never loads it before
+  its files are in place): `plugins\ExtendedShops.asi`,
   `plugins\ExtendedShops\logo.png`, `symbol.png`, ... (whatever the release folder holds).
 - Writes `plugins\ExtendedShops\installed.txt` (`ExtendedShops <version>`) so the next installer knows the version.
 - Never touches files the mod writes itself (`ExtendedShops.ini`, logs, lists): they are not in the payload.

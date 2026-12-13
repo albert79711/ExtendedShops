@@ -7,7 +7,13 @@ IDI_APP ICON "build/installer/app.ico"
 
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
 IDR_RUNNERS RCDATA "runners.txt"
-IDR_BANNER RCDATA "../../docs/images/banner.jpg"
+IDR_HERO RCDATA "images/hero.jpg"
+110 RCDATA "images/f_every.jpg"
+111 RCDATA "images/f_both.jpg"
+112 RCDATA "images/f_shop.jpg"
+113 RCDATA "images/f_fit.jpg"
+114 RCDATA "images/f_random.jpg"
+115 RCDATA "images/f_street.jpg"
 IDR_LOGO RCDATA "../../assets/logo/logo_128.png"
 
 VS_VERSION_INFO VERSIONINFO
