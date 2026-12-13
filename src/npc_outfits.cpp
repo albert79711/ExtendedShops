@@ -133,7 +133,7 @@ std::vector<Request> g_held[std::size(kNpcKitModels)];
 uint8_t g_pinned[std::size(kNpcKitModels)];  // a kept style's model (or a face tattoo model without tiles_always)
 uint8_t g_evicted[std::size(kNpcKitModels)]; // over max_models this round: not needed although wanted lately
 std::atomic<uint64_t> g_let_go_until[std::size(kNpcKitModels)]; // 0.32.235: given back until then (slot swap)
-// 0.32.291: every outfit, after a character switch: the mod's requests kept hair models loaded, and a loaded slot
+// 0.32.292: every outfit, after a character switch: the mod's requests kept hair models loaded, and a loaded slot
 // keeps the file fitted for the other character's head
 std::atomic<uint64_t> g_let_go_all_until{0};
 std::atomic<bool> g_round_now{false};
