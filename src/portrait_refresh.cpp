@@ -10,6 +10,10 @@
 #include "kept_styles.hpp"
 
 namespace extshops {
+EntityHandle companion_ped(uint32_t& model); // kept_styles.cpp, 0.32.224: the other character standing by
+}
+
+namespace extshops {
 namespace {
 
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;      // PLAYER::PLAYER_PED_ID() -> Ped

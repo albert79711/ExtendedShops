@@ -167,7 +167,6 @@ void kept_styles_tick(const vise::Host& host, double dt);
 void kept_styles_redress_now();
 // 0.32.196: a shop purchase / remove just went through: kept styles the game's re-dress left out go back on at once.
 void kept_styles_shop_changed_look();
-EntityHandle companion_ped(uint32_t& model); // 0.32.224: the other character standing by (wheel portrait)
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
 // Research: an NPC make-up or NPC nails were bought within the last seconds.
