@@ -7600,14 +7600,16 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Tick);
             break;
         case MenuRow::Group: {
-            const TagGroup& g = kTagGroups[it.tag];
-            const bool on = group_on_count(it.tag) == 0;
-            for (int t = g.first; t <= g.last; ++t)
-                kept_styles_set_random_tag(t, on);
-            g_tag_change = g.first | (on ? 256 : 0);
+            // 0.32.339 (Nico: the categories with sub-items cannot be opened with A / X): A opens / closes the group
+            // like Style and the sections (right / left still do too)
+            const unsigned bit = 1u << it.tag;
+            const bool open = !((g_group_open.load() >> it.tag) & 1u);
+            if (open)
+                g_group_open.fetch_or(bit);
+            else
+                g_group_open.fetch_and(~bit);
             g_random_include_gen.fetch_add(1);
-            play_sound_cue(on ? SoundCue::On : SoundCue::Off);
-            log("random look: group %s all %s (panel menu)", g.title, on ? "on" : "off");
+            play_sound_cue(open ? SoundCue::Up : SoundCue::Down);
             break;
         }
         case MenuRow::Tag: {
