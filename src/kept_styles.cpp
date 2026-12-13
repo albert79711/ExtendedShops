@@ -3385,7 +3385,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 if (f.match(a.hash))
                     add(a.hash);
         }
-        if (tile)
+        // 0.32.261: the beard tile stays booked and worn - that is its tick ("Applied") in the barber's list.
+        if (tile && tile != kBeardOffTile)
             items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
@@ -4366,15 +4367,28 @@ uint8_t hair_type_of(uint32_t key)
         return it->second;
     if (const auto it = cache.find(key); it != cache.end())
         return it->second;
+    // 0.32.258 (Nico: every Randomize lagged): unknown keys are not looked up again on every roll (the kit store
+    // walk for ~1000 hairstyles per roll); a key whose kit had no model yet is tried again after a minute.
+    static std::unordered_map<uint32_t, uint64_t> unknown_until;
+    const uint64_t now = GetTickCount64();
+    if (const auto it = unknown_until.find(key); it != unknown_until.end() && now < it->second)
+        return 0;
     std::vector<uint32_t> kits = kits_of_item(key);
     if (std::find(kits.begin(), kits.end(), key) == kits.end())
         kits.push_back(key);
+    bool any_model = false;
     for (uint32_t k : kits)
-        for (uint64_t m : body_fit_kit_models(k))
+        for (uint64_t m : body_fit_kit_models(k)) {
+            any_model = true;
             if (const auto it = by_model.find(m); it != by_model.end()) {
                 cache[key] = it->second;
                 return it->second;
             }
+        }
+    if (any_model)
+        cache[key] = 0;
+    else
+        unknown_until[key] = now + 60000;
     return 0;
 }
 
