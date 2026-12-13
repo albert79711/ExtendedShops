@@ -4417,7 +4417,7 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     for (uint32_t k : kits)
         for (uint64_t m : body_fit_kit_models(k))
             models.push_back(m);
-    // 0.32.280 (hair length audit, Nico: every style documented and usable): every hairstyle's models are kept in
+    // 0.32.286 (hair length audit, Nico: every style documented and usable): every hairstyle's models are kept in
     // hair_kit_models.txt ("<kit> <model>") for good, read at the first call. A hairstyle that is not in the kit store
     // right now (NPC styles come and go) uses the models seen in an earlier moment or session, so it never drops
     // out of the hair length rows; the file also feeds the docs (tools/gen_hair_types.py).
@@ -4558,7 +4558,7 @@ void hair_warm_tick(bool in_game)
     static uint64_t last = 0;
     const size_t total = std::size(kVirtualHairKits) + std::size(kAppearanceItems);
     const uint64_t now = GetTickCount64();
-    // 0.32.280: a new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
+    // 0.32.286: a new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
     // not in the kit store at the last pass get their models when they come
     static uint64_t pass_done = 0;
     static bool repass = false; // later passes look up fewer keys per tick (each unknown key walks the kit store)
