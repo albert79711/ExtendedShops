@@ -9,7 +9,7 @@ without UI), vodka\\Rethink GitHub (feature shots of the README), vodka\\frisure
 1. images/banner.jpg: the README's main banner (docs/images/readme/banner.jpg) at the page's size.
 2. images/s01..s12.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b12.png (the same
    frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
-3. images/f01..f18.jpg: the overview's feature shots (1.9 : 1). Captions: kShopShots in installer.cpp, same order.
+3. images/f01..f18.jpg: the overview's feature shots (1.9 : 1, shown whole so the shop menu is visible). Captions: kShopShots in installer.cpp, same order.
 """
 import os, sys
 from PIL import Image
@@ -21,12 +21,12 @@ V = os.path.join(shots, "vodka")
 
 # (file under vodka\, x of the person 0..1)
 kSlides = [
-    ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.50), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
-    ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.58),
-    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.50), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.43),
-    ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.40),
-    ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.43),
-    ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.47), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.47),
+    ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.48), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
+    ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.51),
+    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.43), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.48),
+    ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.45),
+    ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.42),
+    ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.415), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.46),
 ]
 # file under vodka\ (a pair = before / after side by side)
 kShots = [

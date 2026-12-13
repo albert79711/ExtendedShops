@@ -1707,9 +1707,9 @@ void draw_welcome(Graphics& gc, float W, float H) {
     }
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
-    float cap = g.s(28), ph = c.y + c.h - y - cap;
+    float cap = g.s(28), pw = c.w;  // over the whole width, whole shot so the shop menu shows (Nico 2026-12-13)
+    float ph = std::min(c.y + c.h - y - cap, pw * 674 / 1280);
     if (ph > g.s(120)) {
-        float pw = c.w;  // over the whole width (Nico 2026-12-13); the shot is cut to fit
         RectF pr(c.x, y, pw, ph);
         slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
         g.shot_rect = pr;
@@ -1812,8 +1812,10 @@ void draw_folder(Graphics& gc, float W, float H) {
     } else if (g.runners.empty()) {
         RectF r(g.list_rect.X + g.s(48), g.list_rect.Y, g.list_rect.Width - g.s(96), g.list_rect.Height);
         text(gc,
-             L"No runner found in the usual places. Use Add folder and pick the folder that holds the runner's .exe "
-             L"(for CNF-Larp that is the bin folder).",
+             g.uninstall ? L"ExtendedShops was not found in any runner in the usual places. If it is installed "
+                           L"somewhere else, use Add folder and pick that runner's folder."
+                         : L"No runner found in the usual places. Use Add folder and pick the folder that holds the "
+                           L"runner's .exe (for CNF-Larp that is the bin folder).",
              g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
         float row_h = g.s(64);
@@ -2294,8 +2296,11 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
         if (!there && old.source == L"picked by you") merged.push_back(old);
     }
     g.runners = std::move(merged);
-    if (g.uninstall)
-        for (auto& r : g.runners) r.checked = r.es_installed;
+    if (g.uninstall) {
+        // Only folders that hold the mod are worth listing here (Nico 2026-12-13).
+        std::erase_if(g.runners, [](const Runner& r) { return !r.es_installed; });
+        for (auto& r : g.runners) r.checked = true;
+    }
     if (!g.preselect.empty()) {
         // Started from Apps & features or the mod's folder: only that folder is ticked.
         std::wstring want = lower(normalize(g.preselect));
@@ -2311,7 +2316,7 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
             r.source = L"picked by you";
             read_status(r);
             r.checked = true;
-            g.runners.insert(g.runners.begin(), r);
+            if (!g.uninstall || r.es_installed) g.runners.insert(g.runners.begin(), r);
         }
         g.preselect.clear();
     }
@@ -2363,6 +2368,11 @@ void add_folder() {
         r.checked = true;
     }
     r.source = L"picked by you";
+    if (g.uninstall && !r.es_installed) {
+        MessageBoxW(g.hwnd, (L"ExtendedShops is not installed in\n" + r.dir).c_str(), L"ExtendedShops",
+                    MB_OK | MB_ICONINFORMATION);
+        return;
+    }
     for (auto& e : g.runners)
         if (lower(e.dir) == lower(r.dir)) {
             e.checked = true;
@@ -2815,11 +2825,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(700)};
+        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(kIsUninstaller ? 700 : 840)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+        h = std::min<int>(h, work.bottom - work.top);  // small or scaled screens: the pages shrink to fit
+        w = std::min<int>(w, work.right - work.left);
         std::wstring title = kIsUninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
