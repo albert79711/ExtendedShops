@@ -312,7 +312,7 @@ start):
 |---|---|---|
 | Barber / hair salon | **Remove Mod Styles**, in the main list | hair, beards, brows and make-up |
 | Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
-| Nail salon | **Remove Mod Nails**, a tab (also needs `remove_nails_entry=1`) | nails |
+| Nail salon | **Remove Mod Nails**, a tab | nails |
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off. NPC styles leave the
 mod's list for this character; the other character's styles stay in your inventory but are taken off (the game never
@@ -377,7 +377,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
 | `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
 | `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
-| `remove_nails_entry` | 0 | With `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
+| `remove_nails_entry` | 1 | With `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `remove_alert` | 0 | In test: the message after a removal is the game's alert screen with a button instead of a message card |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |

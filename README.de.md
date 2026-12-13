@@ -313,7 +313,7 @@ Spielstart ab):
 |---|---|---|
 | Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | Haare, Bärte, Brauen und Make-up |
 | Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art; Tattoos und Piercings haben eine zweite Kachel, die **alle** abnimmt, auch die des Spiels |
-| Nagelstudio | **Remove Mod Nails**, ein Tab (braucht zusätzlich `remove_nails_entry=1`) | Nägel |
+| Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 Markieren zeigt dich in der Vorschau ohne diese Styles, Kaufen (kostenlos) nimmt sie ab. NPC-Styles verschwinden aus
 der Liste des Mods für diese Figur; die Styles der anderen Figur bleiben in deinem Inventar, werden aber abgenommen
@@ -378,7 +378,7 @@ Abschnitt `[ExtendedShops]`. `1` = an, `0` = aus.
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
 | `remove_entry` | 1 | Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
 | `remove_all_tiles` | 1 | Mit `remove_entry`: **Remove Mod Tattoos** und **Remove Mod Piercings** bekommen eine zweite Kachel, die jedes Tattoo bzw. Piercing abnimmt, auch die des Spiels (sie bleiben im Inventar) |
-| `remove_nails_entry` | 0 | Mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
+| `remove_nails_entry` | 1 | Mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
 | `remove_alert` | 0 | Im Test: die Meldung nach dem Entfernen ist der Hinweisbildschirm des Spiels mit Knopf statt einer Meldungskarte |
 | `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
