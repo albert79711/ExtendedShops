@@ -1256,7 +1256,7 @@ const wchar_t* const kShopShots[8] = {
 constexpr int kShopShotCount = 8;
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
-constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo screen, then it fades into the window
+constexpr DWORD kIntroHold = 1500, kIntroOut = 750;  // ms: logo screen, then it fades into the window
 constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
 constexpr UINT kSlideMs = 4500, kFadeMs = 320;
 
@@ -1286,7 +1286,7 @@ struct App {
     int clip_fps = 30;
     int clip_decoded = -1;                // frame in clip_frame
     std::unique_ptr<Image> clip_frame, clip_last, clip_bg;  // current frame, last frame, small copy for the backdrop
-    std::unique_ptr<Image> intro_bg;      // a random screenshot, shrunk hard: scaled up it is a heavy blur
+    std::unique_ptr<Image> intro_bg;      // a random screenshot, shrunk: scaled up it is a soft blur
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1598,7 +1598,8 @@ void draw_sidebar(Graphics& gc, float H) {
 
     // Brand: the mod's logo tile and its name.
     float x = g.s(24), y = g.s(24);
-    if (g.pics[PIC_LOGO]) gc.DrawImage(g.pics[PIC_LOGO].get(), RectF(x - g.s(4), y - g.s(4), g.s(48), g.s(48)));
+    if (g.pics[PIC_LOGO] && !g.intro)  // during the intro the intro draws it (it flies here)
+        gc.DrawImage(g.pics[PIC_LOGO].get(), RectF(x - g.s(4), y - g.s(4), g.s(48), g.s(48)));
     text(gc, L"ExtendedShops", g_fonts.brand.get(), kText, RectF(x + g.s(52), y + g.s(1), W - x - g.s(60), g.s(22)),
          StringAlignmentNear, StringAlignmentNear, true);
     text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(), kMuted, RectF(x + g.s(52), y + g.s(22), W - x - g.s(60), g.s(16)),
@@ -1980,7 +1981,13 @@ void draw_full(Graphics& gc, Image* img, float W, float H, float alpha) {
 }
 
 // The logo screen: the logo lands in the middle, a pink line draws out under it, the name fades in.
-void draw_logo_screen(Graphics& gc, float W, float H, float t, float a) {
+float ease_in_out(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t < 0.5f ? 4 * t * t * t : 1 - std::pow(-2 * t + 2, 3.0f) / 2;
+}
+
+// fly 0..1: the logo travels to its place at the top left of the window and shrinks to its size there.
+void draw_logo_screen(Graphics& gc, float W, float H, float t, float a, float fly = 0) {
     SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
     gc.FillRectangle(&bg, RectF(0, 0, W, H));
     if (g.intro_bg) {
@@ -1997,7 +2004,14 @@ void draw_logo_screen(Graphics& gc, float W, float H, float t, float a) {
     if (Image* logo = g.pics[PIC_LOGO].get()) {
         float in = ease_out(t / 700);
         float sz = g.s(176) * (0.82f + 0.18f * in);
-        float la = in * a;
+        float la = in * (fly > 0 ? 1.0f : a);
+        if (fly > 0) {
+            float f = ease_in_out(fly), end = g.s(48);
+            float ex = g.s(20) + end / 2, ey = g.s(20) + end / 2;  // where draw_sidebar puts it
+            cx += (ex - cx) * f;
+            cy += (ey - cy) * f;
+            sz += (end - sz) * f;
+        }
         ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, la, 0}, {0, 0, 0, 0, 1}}};
         ImageAttributes ia;
         ia.SetColorMatrix(&m);
@@ -2029,13 +2043,14 @@ void draw_intro(Graphics& gc, float W, float H) {
     if (t >= (clip ? clip_end : kIntroHold) + out) {
         g.intro = false;
         KillTimer(g.hwnd, kIntroTimer);
+        InvalidateRect(g.hwnd, nullptr, FALSE);  // once more without the intro: the sidebar draws its logo again
         g.clip_frame.reset();
         g.clip_decoded = -1;
         return;
     }
     if (!clip) {
-        float a = t < kIntroHold ? 1.0f : 1.0f - ease_out(float(t - kIntroHold) / kIntroOut);
-        draw_logo_screen(gc, W, H, (float)t, a);
+        float out = t < kIntroHold ? 0.0f : float(t - kIntroHold) / kIntroOut;
+        draw_logo_screen(gc, W, H, (float)t, 1.0f - ease_out(out * 1.4f), out);
         return;
     }
     InterpolationMode im = gc.GetInterpolationMode();
@@ -2622,10 +2637,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             // each start: one random screenshot, blurred behind the logo; the picture column starts with it
             g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
             if (Image* src = g.pics[PIC_G0 + g.slide].get()) {
-                auto small = std::make_unique<Bitmap>(20, 36, PixelFormat32bppPARGB);
+                auto small = std::make_unique<Bitmap>(84, 154, PixelFormat32bppPARGB);  // soft, still recognisable
                 Graphics sg(small.get());
                 sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-                sg.DrawImage(src, 0, 0, 20, 36);
+                sg.DrawImage(src, 0, 0, 84, 154);
                 g.intro_bg = std::move(small);
             }
         }
