@@ -1239,7 +1239,8 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // 0.32.196: the beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
-        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
+        // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
+        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) && (t->pages & (1ull << 3)) &&
             g_rules->settings().remove_entry) {
             static bool templated = false;
             if (!templated) {
