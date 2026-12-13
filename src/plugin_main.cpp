@@ -90,7 +90,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.359";
+constexpr const char* kVersion = "0.32.360";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -239,6 +239,11 @@ void load_random_options(const extshops::RuleSettings& s)
     // 0.32.210 (Nico): report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
     g_random.pad_report = buttons(L"pad_report", L"down");
     g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    // 0.32.360 (Nico): the random look's keyboard combo is a setting (Controls tab)
+    g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str())), 0, 5);
+    g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
+    if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') || (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
+        g_random.key_vk = 'R';
     // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"pad_switch", L"a", g_ini.c_str());
@@ -1139,6 +1144,40 @@ const GuiHelpKind kGuiHelpKinds[] = {
     {"help_nails", "Remove the mod's nails", "NPC nails come off.", help_bit(extshops::StyleGroup::Nails)},
 };
 
+// 0.32.360 (Nico): the Controls tab. The random look opens with a keyboard combo of at least two keys and with a
+// controller combo (hold one button, press another); both can be changed here.
+const char* kKeyModNames[] = {"Ctrl + Shift", "Ctrl + Alt", "Shift + Alt", "Ctrl", "Alt", "Off"};
+const std::pair<const char*, uint16_t> kHoldPads[] = {{"R3", 0x0080}, {"L3", 0x0040}, {"View / Share", 0x0020}};
+const wchar_t* kHoldPadIni[] = {L"r3", L"l3", L"view"};
+const std::pair<const char*, uint16_t> kTogglePads[] = {{"D-pad up", 0x0001}, {"D-pad left", 0x0004}, {"D-pad right", 0x0008},
+                                                        {"Y / triangle", 0x8000}, {"X / square", 0x4000}};
+const wchar_t* kTogglePadIni[] = {L"up", L"left", L"right", L"y", L"x"};
+std::string key_name(int vk)
+{
+    if (vk >= VK_F1 && vk <= VK_F12)
+        return "F" + std::to_string(vk - VK_F1 + 1);
+    return std::string(1, static_cast<char>(vk));
+}
+int hold_pad_index()
+{
+    for (int i = 0; i < 3; ++i)
+        if (kHoldPads[i].second == g_random.pad_hold)
+            return i;
+    return 0;
+}
+int toggle_pad_index()
+{
+    for (int i = 0; i < 5; ++i)
+        if (kTogglePads[i].second == g_random.pad_toggle)
+            return i;
+    return 0;
+}
+std::string random_key_text()
+{
+    return g_random.key_mod == 5 ? "Off" : std::string(kKeyModNames[g_random.key_mod]) + " + " + key_name(g_random.key_vk);
+}
+std::string random_pad_text() { return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first; }
+
 std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 {
     using extshops::GuiPage;
@@ -1184,14 +1223,47 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     GuiPage shops{"Settings", "What the barbers, tattoo studios and nail salons sell.", {}};
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
-    // 0.32.356 (Nico): the Random look tab and its sound volume row are gone; the one way to open the random look's
-    // panel without a controller stays, as a button here
-    shops.rows.push_back(section_row("Random look"));
-    shops.rows.push_back(action_row("random_panel_open", "Open the random look panel",
-                                    "Switches Random look on (your look is saved first) and shows its panel at the left: new "
-                                    "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
-                                    "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
+    // 0.32.360 (Nico): no Random look tab and no button here: the card left of the menu shows the combos that open it
     pages.push_back(std::move(shops));
+
+    if (!setup) {
+        GuiPage ctl{"Controls", "Keys and controller buttons of the mod. Left / right changes a combo.", {}};
+        ctl.rows.push_back(section_row("Open / close Random look (anywhere in the game)"));
+        ctl.rows.push_back(choice_row("key_mod", "Keyboard: hold",
+                                      "The keys to hold for the Random look combo. Now: " + random_key_text() + ". Off: no "
+                                      "keyboard combo.",
+                                      kKeyModNames[g_random.key_mod], "Ctrl + Shift"));
+        ctl.rows.push_back(choice_row("key_vk", "Keyboard: press",
+                                      "The key to press while the keys above are held (A to Z, F1 to F12). Now: " +
+                                      random_key_text() + ".",
+                                      key_name(g_random.key_vk), "R"));
+        ctl.rows.push_back(choice_row("pad_hold", "Controller: hold",
+                                      "The button to hold for all controller combos of the mod. Now: " + random_pad_text() + ".",
+                                      kHoldPads[hold_pad_index()].first, "R3"));
+        ctl.rows.push_back(choice_row("pad_toggle", "Controller: press",
+                                      "The button to press while the hold button is held. Now: " + random_pad_text() + ".",
+                                      kTogglePads[toggle_pad_index()].first, "D-pad up"));
+        const std::string hold = kHoldPads[hold_pad_index()].first;
+        ctl.rows.push_back(section_row("In the Random look panel"));
+        ctl.rows.push_back(info_row("Move / change", "Arrow keys or D-pad"));
+        ctl.rows.push_back(info_row("Select", "Enter or A / cross"));
+        ctl.rows.push_back(info_row("Hide the panel", "H or " + hold + " + D-pad down"));
+        ctl.rows.push_back(info_row("End Random look", "Esc, Backspace or B / circle"));
+        int rp = 3;
+        for (int i = 0; i < 4; ++i)
+            if (kReportPads[i].second == g_random.pad_report)
+                rp = i;
+        static const char* parts[] = {"D-pad down", "Y / triangle", "X / square"};
+        ctl.rows.push_back(section_row("Report a wrong style (in a shop)"));
+        ctl.rows.push_back(choice_row("report_pad", "Controller",
+                                      "A style that still looks wrong (floating earring, hair in the face): look at it in the "
+                                      "shop and press this. It is fitted first, the converter tries several ways and keeps "
+                                      "the one that sits best; listed in plugins\\ExtendedShops\\reported_styles.txt.",
+                                      rp < 3 ? hold + " + " + parts[rp] : "Off", hold + " + D-pad down"));
+        ctl.rows.push_back(choice_row("report_key", "Keyboard", "The same on the keyboard.",
+                                      kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
+        pages.push_back(std::move(ctl));
+    }
 
     // 0.32.152 (Nico): "NPC style conversion", with what it does and why on the page
     GuiPage fit{"NPC style conversion", "Makes NPC styles made for the other body fit Jason or Lucia.", {}};
@@ -1236,20 +1308,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                       "Converts the chosen styles from your own game files in the background at low "
                                       "priority; you can keep playing. Progress shows here and in the small window. Run it "
                                       "again after a game update."));
-    }
-    {
-        int rp = 3;
-        for (int i = 0; i < 4; ++i)
-            if (kReportPads[i].second == g_random.pad_report)
-                rp = i;
-        fit.rows.push_back(section_row("Report a wrong style"));
-        fit.rows.push_back(choice_row("report_pad", "Controller (in a shop)",
-                                      "A style that still looks wrong (floating earring, hair in the face): look at it in the "
-                                      "shop and press this. It is fitted first, the converter tries several ways and keeps "
-                                      "the one that sits best; listed in plugins\\ExtendedShops\\reported_styles.txt.",
-                                      kReportPads[rp].first, "R3 + D-pad down"));
-        fit.rows.push_back(choice_row("report_key", "Keyboard (in a shop)", "The same on the keyboard.",
-                                      kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
     }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
                                   "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
@@ -1625,6 +1683,27 @@ void gui_do(const extshops::GuiInput& in)
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
         extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_line);
         ini_write(L"ExtendedShops", L"notifications", std::to_wstring(g_notify_level));
+    } else if (id == "key_mod") {
+        g_random.key_mod = (g_random.key_mod + (dir < 0 ? 5 : 1)) % 6;
+        ini_write(L"Random", L"key_mod", std::to_wstring(g_random.key_mod));
+        extshops::kept_styles_set_random(g_random);
+    } else if (id == "key_vk") {
+        // A..Z, then F1..F12, round and round
+        int k = g_random.key_vk >= VK_F1 ? 26 + g_random.key_vk - VK_F1 : g_random.key_vk - 'A';
+        k = (k + (dir < 0 ? 37 : 1)) % 38;
+        g_random.key_vk = k < 26 ? 'A' + k : VK_F1 + (k - 26);
+        ini_write(L"Random", L"key_vk", std::to_wstring(g_random.key_vk));
+        extshops::kept_styles_set_random(g_random);
+    } else if (id == "pad_hold") {
+        const int i = (hold_pad_index() + (dir < 0 ? 2 : 1)) % 3;
+        g_random.pad_hold = kHoldPads[i].second;
+        ini_write(L"Random", L"pad_hold", kHoldPadIni[i]);
+        extshops::kept_styles_set_random(g_random);
+    } else if (id == "pad_toggle") {
+        const int i = (toggle_pad_index() + (dir < 0 ? 4 : 1)) % 5;
+        g_random.pad_toggle = kTogglePads[i].second;
+        ini_write(L"Random", L"pad_toggle", kTogglePadIni[i]);
+        extshops::kept_styles_set_random(g_random);
     } else if (id == "report_pad") {
         int rp = 3;
         for (int i = 0; i < 4; ++i)
@@ -1733,6 +1812,7 @@ void gui_main_tick(double dt)
     if (g_gui_build_wait > 0.0)
         return;
     g_gui_build_wait = 0.1;
+    extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(), random_pad_text());
     extshops::gui_set_content("ExtendedShops", kVersion, build_gui_pages(extshops::gui_in_setup()));
 }
 

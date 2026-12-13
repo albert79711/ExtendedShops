@@ -75,5 +75,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages);
 // The page shown (index), e.g. to jump to the last page.
 void gui_set_page(int page);
+// 0.32.360: the combos that open the random look, shown on the card left of the menu ("" = off)
+void gui_set_random_hint(const std::string& keys, const std::string& pad);
 
 } // namespace extshops
