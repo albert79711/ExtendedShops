@@ -31,8 +31,6 @@ void remove_hooks();
 // Game items whose camera an NPC tattoo of the studio's current row can borrow (tattoo_camera.cpp).
 // The studio list node asked for last (log lines).
 uint32_t last_studio_node();
-// 0.32.105: the studio list asked for last is one of the mod's NPC tattoo tabs (every tile there is an NPC tattoo).
-bool studio_npc_tattoo_tab_open();
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
 // Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
 bool studio_head_neck_open();
