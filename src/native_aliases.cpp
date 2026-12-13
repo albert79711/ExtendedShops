@@ -670,6 +670,10 @@ void detour(NativeCallContext* c)
     // exists (shop script, item part of the menu's tree walk). The tile that takes the mod's styles off has none.
     if (I == g_kit_exists) {
         if (c->arg_count >= 2 && c->args && c->result && is_reset_item(low(c->args[1]))) {
+            // 0.32.245: the tile is the kit asked for last, so the included-kits question that follows (outfit 0)
+            // is answered for the tile and not for the style asked about before it (log 09:13: no line for the
+            // Clean Shaven tile, it never read "Applied").
+            t_kit_asked = low(c->args[1]);
             c->result[0] = 1;
             static std::atomic<int> lines{0};
             if (g_dev_log && lines.fetch_add(1) < 10)

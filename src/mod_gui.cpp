@@ -498,54 +498,78 @@ void render(const State& s)
                     if (sel)
                         selected_card = pick;
                     const int n = static_cast<int>(r.cards.size());
-                    const int gap = u * 3 / 2, ch = list_h - row_gap - u;
-                    const int cw = n ? (rw - u - gap * (n - 1)) / n : 0;
-                    const int rad = u;
+                    // 0.32.243 (Nico): the cards as one strip: no rounding, no space between them, the borders between
+                    // them a little slanted; the cards not picked show their picture in black and white
+                    const int ch = list_h - row_gap - u;
+                    const int cw = n ? (rw - u) / n : 0;
+                    const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
+                    const int pic_h = ch * 42 / 100;
+                    // the border left of card k at row yy (the strip's own two ends stay upright)
+                    auto border = [&](int k, int yy) {
+                        return sx0 + k * cw + (k == 0 || k == n ? 0 : slant / 2 - slant * yy / std::max(1, ch));
+                    };
+                    GdiFlush();
+                    {
+                        const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
+                        const int span = cw + slant; // a card's picture reaches under both slanted borders
+                        const double scale = std::max(static_cast<double>(span) / pw, static_cast<double>(pic_h) / ph);
+                        const double ox = (pw - span / scale) / 2.0, oy = (ph - pic_h / scale) / 2.0;
+                        for (int yy = 0; yy < ch; ++yy) {
+                            const bool in_pic = yy < pic_h;
+                            const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
+                            int c = 0;
+                            for (int X = sx0; X < sx0 + n * cw; ++X) {
+                                while (c + 1 < n && X >= border(c + 1, yy))
+                                    ++c;
+                                uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
+                                const std::vector<uint8_t>& pic = g_pics[std::clamp(r.cards[c].picture, 0, 3)];
+                                if (!in_pic || pic.empty()) {
+                                    d[0] = GetBValue(kPanel2);
+                                    d[1] = GetGValue(kPanel2);
+                                    d[2] = GetRValue(kPanel2);
+                                    continue;
+                                }
+                                const int sx = std::clamp(static_cast<int>(ox + (X - (sx0 + c * cw - slant / 2)) / scale), 0, pw - 1);
+                                const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
+                                if (c == pick) {
+                                    d[0] = q[0];
+                                    d[1] = q[1];
+                                    d[2] = q[2];
+                                } else {
+                                    const int grey = (q[2] * 77 + q[1] * 150 + q[0] * 29) * 7 / 2560; // luma, at 70 %
+                                    d[0] = d[1] = d[2] = static_cast<uint8_t>(grey);
+                                }
+                            }
+                        }
+                    }
+                    // lines: a hairline around the strip and along the slanted borders, the picked card in pink on top
+                    {
+                        HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
+                        HPEN thin = CreatePen(PS_SOLID, std::max(1, u / 10), kControl);
+                        HGDIOBJ op = SelectObject(mem, thin);
+                        Rectangle(mem, sx0, y0, sx0 + n * cw + 1, y0 + ch + 1);
+                        for (int k = 1; k < n; ++k) {
+                            MoveToEx(mem, border(k, 0), y0, nullptr);
+                            LineTo(mem, border(k, ch), y0 + ch);
+                        }
+                        if (pick >= 0 && pick < n) {
+                            HPEN pink = CreatePen(PS_SOLID | PS_JOIN_MITER, std::max(2, u / 5), kAccent);
+                            SelectObject(mem, pink);
+                            const POINT pts[4] = {{border(pick, 0), y0}, {border(pick + 1, 0), y0},
+                                                  {border(pick + 1, ch), y0 + ch}, {border(pick, ch), y0 + ch}};
+                            Polygon(mem, pts, 4);
+                            SelectObject(mem, thin);
+                            DeleteObject(pink);
+                        }
+                        SelectObject(mem, op);
+                        DeleteObject(thin);
+                        SelectObject(mem, ob);
+                    }
                     for (int c = 0; c < n; ++c) {
                         const GuiCard& card = r.cards[c];
                         const bool on = c == pick;
-                        const int x0 = rx + u / 2 + c * (cw + gap), y0 = y + u / 2;
-                        GdiFlush();
-                        const std::vector<uint8_t>& pic = g_pics[std::clamp(card.picture, 0, 3)];
-                        const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
-                        // 0.32.238: the picture fills the card's upper part at full width with a hard edge, the text
-                        // sits below on the plain card colour (no fade); the cards not picked are dimmed
-                        const int pic_h = ch * 42 / 100;
-                        const double scale = std::max(static_cast<double>(cw) / pw, static_cast<double>(pic_h) / ph);
-                        const double ox = (pw - cw / scale) / 2.0;
-                        for (int yy = 0; yy < ch; ++yy) {
-                            const bool in_pic = yy < pic_h;
-                            const double shade = in_pic ? (on ? 1.0 : 0.55) : 0.0;
-                            const int sy = std::min(ph - 1, static_cast<int>(yy / scale));
-                            for (int xx = 0; xx < cw; ++xx) {
-                                const int cx = xx < rad ? rad - xx : (xx >= cw - rad ? xx - (cw - rad - 1) : 0);
-                                const int cy = yy < rad ? rad - yy : (yy >= ch - rad ? yy - (ch - rad - 1) : 0);
-                                if (cx && cy && cx * cx + cy * cy > rad * rad)
-                                    continue;
-                                uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + x0 + xx) * 4];
-                                uint8_t b = 20, g = 20, rr = 21;
-                                if (in_pic && !pic.empty()) {
-                                    const int sx = std::clamp(static_cast<int>(ox + xx / scale), 0, pw - 1);
-                                    const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
-                                    b = q[0];
-                                    g = q[1];
-                                    rr = q[2];
-                                }
-                                d[0] = static_cast<uint8_t>(b * shade + GetBValue(kPanel2) * (1.0 - shade));
-                                d[1] = static_cast<uint8_t>(g * shade + GetGValue(kPanel2) * (1.0 - shade));
-                                d[2] = static_cast<uint8_t>(rr * shade + GetRValue(kPanel2) * (1.0 - shade));
-                            }
-                        }
-                        // frame: the picked card a 2 px pink line, the others a hairline (0.32.238: no glow)
-                        {
-                            HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
-                            HPEN pen = CreatePen(PS_SOLID, on ? std::max(2, u / 5) : std::max(1, u / 10), on ? kAccent : kControl);
-                            HGDIOBJ op = SelectObject(mem, pen);
-                            RoundRect(mem, x0, y0, x0 + cw, y0 + ch, rad * 2, rad * 2);
-                            SelectObject(mem, op);
-                            DeleteObject(pen);
-                            SelectObject(mem, ob);
-                        }
+                        // the text's left edge: right of the slanted border at the text's height
+                        const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
                         // name, badge and the points, on the picture's dark part
                         {
                             HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
@@ -557,11 +581,11 @@ void render(const State& s)
                             if (!card.badge.empty())
                                 total += p.measure(bf, wide(card.badge)).cy;
                             for (const std::string& b : card.bullets) {
-                                RECT mr{x0 + u * 3, 0, x0 + cw - u, 10000};
+                                RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
                                 total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
                             }
                             if (!card.warning.empty()) {
-                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u, 10000};
+                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
                                 total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
                             }
                             int ty = std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
@@ -583,13 +607,13 @@ void render(const State& s)
                                 if (ty > y0 + ch - u * 2)
                                     break; // only when even the moved-up text does not fit
                                 p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 4 / 10, on ? kText2 : kDim);
-                                RECT br{x0 + u * 3, ty, x0 + cw - u, y0 + ch - u};
+                                RECT br{x0 + u * 3, ty, x0 + cw - u * 5 / 2, y0 + ch - u};
                                 ty += p.wrapped(pf, on ? kText2 : kDim, br, wide(b)) + u / 2;
                             }
                             if (!card.warning.empty()) {
                                 // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
                                 ty += u / 2;
-                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u, y0 + ch - u / 2};
+                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u * 5 / 2, y0 + ch - u / 2};
                                 p.wrapped(wf, on ? kWarn : RGB(160, 112, 40), wr, L"\x26A0 " + wide(card.warning));
                             }
                         }

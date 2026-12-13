@@ -507,6 +507,17 @@ int fit_kit(uint32_t kit, int rig)
             const RigPair* p = pair_for(v[0], rig);
             if (p && hidden_poly(v[0]) && !other_body)
                 p = nullptr;
+            {
+                // 0.32.245: all four words of every part, once per kit and part (Lucia's black beard shadow: the
+                // beard's _full model is only a 2 KB stub, so the shadow must come from its material words)
+                static std::unordered_set<uint64_t> told;
+                if (g_log && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
+                    char line[220];
+                    std::snprintf(line, sizeof line, "body fit: kit %08X (record of %08X) part %u words %016llX %016llX %016llX %016llX", kit, k, i,
+                                  (unsigned long long)v[0], (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3]);
+                    g_log(line);
+                }
+            }
             // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
             // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;

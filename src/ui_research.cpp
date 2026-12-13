@@ -10,6 +10,7 @@
 #include <string>
 #include <unordered_set>
 #include <vector>
+#include <utility>
 
 namespace extshops {
 namespace {
@@ -252,10 +253,7 @@ namespace {
 SafeMutex g_pause_mutex;
 std::wstring g_pause_folder;
 void (*g_pause_log)(const std::string&) = nullptr;
-uint64_t g_pause_since = 0;
 int g_pause_lists = 0;
-bool g_pause_row_seen = false;
-constexpr int kMostPauseLists = 400;
 constexpr uint32_t kViseRowLabel = 0x4C415251u; // VISE's text key of plugin pause rows (vise.log "label=")
 
 bool rd(const void* p, void* out, size_t n)
@@ -324,52 +322,56 @@ std::vector<const void*> children_of(const uint8_t (&e)[kElementBytes])
     return out;
 }
 
-void hex_line(std::string& f, const uint8_t* b, size_t n)
-{
-    for (size_t i = 0; i < n; i += 8) {
-        uint64_t q;
-        std::memcpy(&q, b + i, 8);
-        add(f, "%s%016llX", i ? " " : "", static_cast<unsigned long long>(q));
-    }
-}
-
-void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen)
+// 0.32.246: element kinds seen in the first file: flags dword at +0x18; bit 0x200000 = a text value (text at +0x50,
+// length at +0x58), bit 0x10000 = attributes at +0x08 (count +0x10); otherwise children (+0x48 first, +0x30 next).
+constexpr uint32_t kTextNode = 0x200000u;
+void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen, int& budget)
 {
     uint8_t e[kElementBytes];
-    if (depth > 3 || !rd(element, e, sizeof e))
+    if (depth > 14 || --budget < 0 || !rd(element, e, sizeof e))
         return;
-    add(f, "%*s@%p raw ", depth * 2, "", element);
-    hex_line(f, e, sizeof e);
     const void* name = read<const void*>(e, 0);
     const std::string nt = name ? safe_text(name) : std::string();
-    add(f, "\n%*s  name \"%s\"", depth * 2, "", nt.c_str());
-    const void* attrs = read<const void*>(e, kAttributes);
-    const unsigned count = read<uint16_t>(e, kAttributeCount);
-    if (attrs && count && count <= 32) {
-        std::vector<Attribute> a(count);
-        if (rd(attrs, a.data(), count * sizeof(Attribute))) {
-            for (const Attribute& x : a) {
-                const std::string key = x.name ? safe_text(x.name) : std::string();
-                add(f, "\n%*s  attr \"%s\" kind %u value %016llX", depth * 2, "", key.c_str(), x.kind,
-                    static_cast<unsigned long long>(x.value));
-                if (static_cast<uint32_t>(x.value) == kViseRowLabel || (x.value >> 32) == kViseRowLabel)
-                    row_seen = true;
-                const std::string vt = safe_text(reinterpret_cast<const void*>(x.value));
-                if (!vt.empty())
-                    add(f, " \"%s\"", vt.c_str());
-            }
-        } else {
-            add(f, "\n%*s  (attributes unreadable)", depth * 2, "");
+    const uint32_t flags = read<uint32_t>(e, 0x18);
+    add(f, "%*s<%s", depth * 2, "", nt.empty() ? "?" : nt.c_str());
+    if (flags & 0x10000u) {
+        const void* attrs = read<const void*>(e, kAttributes);
+        const unsigned count = read<uint16_t>(e, kAttributeCount);
+        if (attrs && count && count <= 16) {
+            std::vector<Attribute> a(count);
+            if (rd(attrs, a.data(), count * sizeof(Attribute)))
+                for (const Attribute& x : a) {
+                    const std::string key = x.name ? safe_text(x.name) : std::string();
+                    const std::string vt = x.kind == 0 ? safe_text(reinterpret_cast<const void*>(x.value)) : std::string();
+                    if (x.kind == 0)
+                        add(f, " %s=\"%s\"", key.c_str(), vt.c_str());
+                    else
+                        add(f, " %s=(k%u)%llX", key.c_str(), x.kind, static_cast<unsigned long long>(x.value));
+                    if (static_cast<uint32_t>(x.value) == kViseRowLabel)
+                        row_seen = true;
+                }
         }
     }
-    // the 0x60 bytes hold no type/label in the layout known so far: also show 4-byte words for hash hunting
-    for (size_t i = 0; i < sizeof e; i += 4)
-        if (read<uint32_t>(e, i) == kViseRowLabel)
+    if (flags & kTextNode) {
+        const void* text = read<const void*>(e, 0x50);
+        const uint32_t len = read<uint32_t>(e, 0x58);
+        std::string t;
+        if (text && len && len < 400) {
+            t.resize(len);
+            if (!rd(text, t.data(), len))
+                t = "?";
+        }
+        for (char& c : t)
+            if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7E)
+                c = '.';
+        add(f, ">%s</>\n", t.c_str());
+        if (t.find("4C415251") != std::string::npos || t.find("4c415251") != std::string::npos)
             row_seen = true;
-    f += "\n";
-    const auto kids = children_of(e);
-    for (const void* c : kids)
-        write_pause_element(f, c, depth + 1, row_seen);
+        return;
+    }
+    add(f, "> @%p flags %08X\n", element, flags);
+    for (const void* c : children_of(e))
+        write_pause_element(f, c, depth + 1, row_seen, budget);
 }
 } // namespace
 
@@ -378,42 +380,55 @@ void pause_research_configure(const std::wstring& folder, void (*log)(const std:
     std::lock_guard<SafeMutex> g(g_pause_mutex);
     g_pause_folder = folder;
     g_pause_log = log;
-    g_pause_since = GetTickCount64();
 }
 
 void pause_research(void* element, bool after)
 {
     if (!element)
         return;
-    std::lock_guard<SafeMutex> g(g_pause_mutex);
-    // not at boot: the parser reads all game data then; the pause menu comes later
-    if (g_pause_folder.empty() || g_pause_lists >= kMostPauseLists || GetTickCount64() - g_pause_since < 45000)
+    // the list VISE puts its row into: the number of children changes during the call
+    // (the parser calls itself for nested lists: a stack per thread)
+    static thread_local std::vector<std::pair<const void*, size_t>> stack;
+    if (g_pause_lists >= 6 || g_pause_folder.empty())
         return;
     uint8_t e[kElementBytes];
-    if (!rd(element, e, sizeof e))
+    const size_t n = rd(element, e, sizeof e) ? children_of(e).size() : 0;
+    if (!after) {
+        if (stack.size() < 64)
+            stack.emplace_back(element, n);
         return;
-    const auto kids = children_of(e);
-    if (kids.size() < 5 || kids.size() > 10)
+    }
+    size_t before_count = n;
+    while (!stack.empty()) {
+        const auto top = stack.back();
+        stack.pop_back();
+        if (top.first == element) {
+            before_count = top.second;
+            break;
+        }
+    }
+    if (before_count == n || n < 3 || n > 16)
+        return;
+    std::lock_guard<SafeMutex> g(g_pause_mutex);
+    if (g_pause_lists >= 6)
         return;
     ++g_pause_lists;
     std::string f;
     SYSTEMTIME t{};
     GetLocalTime(&t);
-    add(f, "\n# %02u:%02u:%02u.%03u %s parse, element %p, %u children\n", t.wHour, t.wMinute, t.wSecond,
-        t.wMilliseconds, after ? "after" : "before", element, static_cast<unsigned>(kids.size()));
+    add(f, "\n# %02u:%02u:%02u.%03u list %p: %u children before the parse, %u after (a row was put in)\n", t.wHour,
+        t.wMinute, t.wSecond, t.wMilliseconds, element, static_cast<unsigned>(before_count), static_cast<unsigned>(n));
     bool row_seen = false;
-    write_pause_element(f, element, 0, row_seen);
+    int budget = 6000;
+    write_pause_element(f, element, 0, row_seen, budget);
     if (row_seen)
         f += "# ^ holds VISE's pause row label 4C415251\n";
     if (std::FILE* out = _wfopen((g_pause_folder + L"ExtendedShops_pause_layout.txt").c_str(), L"ab")) {
         std::fwrite(f.data(), 1, f.size(), out);
         std::fclose(out);
     }
-    if (row_seen && !g_pause_row_seen && g_pause_log) {
-        g_pause_row_seen = true;
-        g_pause_log("dev: pause research: a list holding VISE's pause row was written (ExtendedShops_pause_layout.txt)");
-    }
-    if (g_pause_lists == kMostPauseLists && g_pause_log)
-        g_pause_log("dev: pause research: 400 lists written, no more this session");
+    if (g_pause_log)
+        g_pause_log(std::string("dev: pause research: the list VISE put a row into was written (") +
+                    (row_seen ? "our label found" : "label not seen") + ")");
 }
 } // namespace extshops
