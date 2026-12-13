@@ -279,7 +279,8 @@ Beim ersten Start legt der Mod eine kommentierte `ExtendedShops.ini` in `bin\plu
 
 Spiel schließen und die neue `ExtendedShops.asi` über die alte kopieren. Mit `enable_plugin_watch = true` in der
 `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus. Die Item-Tabellen des Spiels werden
-nur einmal pro Sitzung erweitert, neue Styles brauchen also in jedem Fall einen Neustart.
+nur einmal pro Sitzung erweitert, neue Styles und neue Menüpunkte aus einem Update brauchen also in jedem Fall einen
+Neustart.
 
 ### Deinstallieren
 
@@ -466,8 +467,6 @@ Alle in `bin\plugins\ExtendedShops\`:
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
-- **Neustart für neue Styles:** die Item-Tabellen werden einmal pro Sitzung erweitert, neue Styles aus einem Update
-  erscheinen erst nach einem Neustart. Auch neue Menüpunkte erscheinen erst nach einem Spielstart.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie
   kommen sich dann aber auch nicht in die Quere.
 - **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
