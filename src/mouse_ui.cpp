@@ -267,7 +267,7 @@ LRESULT CALLBACK catcher_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
     case WM_SETCURSOR:
-        SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+        SetCursor(LoadCursorW(nullptr, MAKEINTRESOURCEW(32512)));
         return TRUE;
     case WM_MOUSEACTIVATE:
         return MA_NOACTIVATE;
@@ -287,7 +287,7 @@ DWORD WINAPI thread_main(void*)
     WNDCLASSW wc{};
     wc.lpfnWndProc = catcher_proc;
     wc.hInstance = instance;
-    wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    wc.hCursor = LoadCursorW(nullptr, MAKEINTRESOURCEW(32512));
     wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
     wc.lpszClassName = L"ExtendedShopsMouse";
     RegisterClassW(&wc);
