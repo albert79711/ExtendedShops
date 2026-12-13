@@ -7787,6 +7787,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_in_loading = loading;
         g_loading_now.store(loading, std::memory_order_relaxed);
     }
+    if (loading)
+        body_fit_early_tick(dt);
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
