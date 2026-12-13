@@ -2679,6 +2679,71 @@ std::string wo_state()
 
 std::atomic<uint32_t> g_wo_pending_in{0}, g_wo_pending_out{0};
 
+// 0.32.233 (Nico 08:07: the tick is unreliable even among the game's own make-ups; log 08:07:11: a bought game
+// make-up is "not worn" right after the shop dresses the player): everything of the bought item's kind the
+// inventory holds (w = worn there, p = its kits on the player's ped), game items and NPC styles.
+std::string wo_kind_text()
+{
+    StyleGroup group;
+    PriceKind price;
+    AppearanceItem a{};
+    const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), g_wo_in,
+                                     [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
+    if (is_virtual_item(g_wo_in) && describe(g_wo_in, a)) {
+        group = a.group;
+    } else if (k != std::end(kShopItemKinds) && k->item == g_wo_in) {
+        switch (k->kind) {
+        case PriceKind::FacialHair: group = StyleGroup::FacialHair; break;
+        case PriceKind::MakeUp: group = StyleGroup::Makeup; break;
+        case PriceKind::Nails: group = StyleGroup::Nails; break;
+        default: return "";
+        }
+    } else {
+        return "";
+    }
+    switch (group) {
+    case StyleGroup::FacialHair: price = PriceKind::FacialHair; break;
+    case StyleGroup::Makeup: price = PriceKind::MakeUp; break;
+    case StyleGroup::Nails: price = PriceKind::Nails; break;
+    default: return "";
+    }
+    std::vector<uint32_t> on, parts;
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    const bool read = player.valid() && ped_worn_kits(player, on, parts);
+    std::string text;
+    auto add = [&](uint32_t item, bool npc) {
+        const uint32_t n = inventory_item_count(g_wo_inv, item);
+        bool ped = false;
+        if (read)
+            for (uint32_t kit : kits_of_item(item))
+                ped = ped || std::find(on.begin(), on.end(), kit) != on.end();
+        if (read && npc)
+            ped = ped || std::find(on.begin(), on.end(), item) != on.end();
+        if (!n && !ped)
+            return;
+        char b[40];
+        std::snprintf(b, sizeof b, " %s%08X:%u%s%s", npc ? "+" : "", item, n, inventory_item_worn(g_wo_inv, item) ? "w" : "",
+                      ped ? "p" : "");
+        if (text.size() < 900)
+            text += b;
+    };
+    for (const ShopItemKind& e : kShopItemKinds)
+        if (e.kind == price && !is_virtual_item(e.item))
+            add(e.item, false);
+    for (const AppearanceItem& v : kVirtualStyleKits)
+        if (v.group == group && !is_reset_item(v.hash))
+            add(v.hash, true);
+    return " | of its kind (+ NPC, item:count, w worn, p on the ped" + std::string(read ? "" : ", ped not read") + "):" +
+           (text.empty() ? " none" : text);
+}
+
+void wo_kind_log()
+{
+    const std::string t = wo_kind_text();
+    if (g_log && !t.empty())
+        g_log(("after the purchase" + t).c_str());
+}
+
 void watch_out_item_tick()
 {
     // 0.32.229: the watch starts at the first script tick after the purchase (not at the 0.5 s check): the item taken
@@ -2690,12 +2755,14 @@ void watch_out_item_tick()
         g_wo_until = GetTickCount64() + 8000;
         g_wo_last = wo_state();
         log("after the purchase, first tick: %s", g_wo_last.c_str());
+        wo_kind_log();
         return;
     }
     if (!g_wo_until)
         return;
     if (GetTickCount64() > g_wo_until) {
         log("after the purchase, 8 s later: %s", wo_state().c_str());
+        wo_kind_log();
         g_wo_until = 0;
         return;
     }
@@ -2703,6 +2770,7 @@ void watch_out_item_tick()
     if (now == g_wo_last)
         return;
     log("after the purchase, it changed: %s (was %s)", now.c_str(), g_wo_last.c_str());
+    wo_kind_log();
     wide_trace_purchase_started("the marks changed after a purchase: " + now);
     g_wo_last = now;
 }
