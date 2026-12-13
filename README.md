@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/readme/banner.jpg" alt="ExtendedShops for GTA VI" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI" width="100%">
 </p>
 
 <h1 align="center">ExtendedShops for GTA VI</h1>
