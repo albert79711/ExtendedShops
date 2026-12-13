@@ -437,3 +437,172 @@ void pause_research(void* element, bool after)
                     (row_seen ? "our label found" : "label not seen") + ")");
 }
 } // namespace extshops
+
+// ---- 0.32.256: own icon on the mod's pause row ------------------------------------------------------------------
+// The pause list (rage__fwuiPanel rows) is parsed from a layout tree; VISE puts a copy of the Settings row into it.
+// Each row's icon is two UIImage elements with leaves TextureDictionary "pausemenu_textures" and Texture
+// "index_settings" / "index_settings_focus". The copy's leaves are rewritten in place (same buffer, shorter text) to
+// a picture dictionary of the mod's own, which scripts\ExtendedShops_pause_icon.luau loads through VISE
+// (vise.gameui.picture_load). Element: +0 name, +0x18 flags (0x200000 text leaf: text +0x50, length +0x58/+0x5C),
+// +0x28 parent, +0x30 next sibling, +0x48 first child.
+namespace extshops {
+namespace {
+std::atomic<bool> g_icon_on{false};
+void (*g_icon_log)(const std::string&) = nullptr;
+SafeMutex g_icon_mutex;
+const void* g_icon_lists[16] = {};
+size_t g_icon_next = 0;
+int g_icon_lines = 0;
+constexpr const char kIconName[] = "extshops_pause"; // dictionary and texture name (see the .luau)
+uint64_t g_icon_since = 0;
+std::unordered_set<const void*> g_icon_not_pause; // lists already looked at that are not the pause list
+
+std::string elem_name(const uint8_t (&e)[kElementBytes])
+{
+    const void* n = read<const void*>(e, 0);
+    return n ? safe_text(n) : std::string();
+}
+
+bool leaf_text(const uint8_t (&e)[kElementBytes], std::string& out)
+{
+    if ((read<uint32_t>(e, 0x18) & kTextNode) == 0)
+        return false;
+    const void* p = read<const void*>(e, 0x50);
+    const uint32_t len = read<uint32_t>(e, 0x58);
+    if (!p || !len || len > 200)
+        return false;
+    std::string t(len, '\0');
+    if (!rd(p, t.data(), len))
+        return false;
+    out = t.c_str(); // up to the first zero
+    return true;
+}
+
+struct Leaf {
+    const void* element;
+    std::string text;
+};
+
+// Text leaves named `name` in the subtree (depth-first, bounded).
+void find_leaves(const void* element, const char* name, std::vector<Leaf>& out, int depth, int& budget)
+{
+    uint8_t e[kElementBytes];
+    if (depth > 10 || --budget < 0 || !rd(element, e, sizeof e))
+        return;
+    if (read<uint32_t>(e, 0x18) & kTextNode) {
+        std::string t;
+        if (elem_name(e) == name && leaf_text(e, t))
+            out.push_back({element, t});
+        return;
+    }
+    for (const void* c : children_of(e))
+        find_leaves(c, name, out, depth + 1, budget);
+}
+
+bool rewrite_leaf(const void* element, const char* text)
+{
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e))
+        return false;
+    void* p = read<void*>(e, 0x50);
+    const uint32_t len = read<uint32_t>(e, 0x58);
+    std::string old;
+    if (!leaf_text(e, old))
+        return false;
+    const size_t n = std::strlen(text);
+    if (n > old.size())
+        return false;
+    std::string buf(len, '\0');
+    std::memcpy(buf.data(), text, n);
+    const uint32_t new_len = static_cast<uint32_t>(n + (len - old.size())); // keep the game's extra count
+    SIZE_T done = 0;
+    HANDLE self = GetCurrentProcess();
+    if (!WriteProcessMemory(self, p, buf.data(), len, &done) || done != len)
+        return false;
+    const uint32_t lens[2] = {new_len, new_len};
+    return WriteProcessMemory(self, static_cast<uint8_t*>(const_cast<void*>(element)) + 0x58, lens, sizeof lens, &done) &&
+           done == sizeof lens;
+}
+} // namespace
+
+void pause_icon_configure(bool on, void (*log)(const std::string&))
+{
+    g_icon_log = log;
+    g_icon_since = GetTickCount64();
+    g_icon_on = on;
+}
+
+void pause_icon_before_parse(void* element)
+{
+    if (!element || !g_icon_on.load(std::memory_order_relaxed) || GetTickCount64() - g_icon_since < 45000)
+        return; // not at boot: the parser reads all game data then
+    // up the parents to a row list ("Children" with 6..12 rows) that holds two Settings icons
+    const void* at = element;
+    for (int up = 0; up < 10 && at; ++up) {
+        uint8_t e[kElementBytes];
+        if (!rd(at, e, sizeof e))
+            return;
+        const void* parent = read<const void*>(e, 0x28);
+        if (elem_name(e) == "Children") {
+            const auto rows = children_of(e);
+            if (rows.size() >= 6 && rows.size() <= 12) {
+                std::lock_guard<SafeMutex> g(g_icon_mutex);
+                for (const void* l : g_icon_lists)
+                    if (l == at)
+                        return; // done already
+                if (g_icon_not_pause.count(at))
+                    return;
+                // cheap test first: pause rows are Items of type rage__fwuiPanel
+                int panels = 0;
+                for (const void* row : rows) {
+                    uint8_t r[kElementBytes];
+                    if (!rd(row, r, sizeof r) || !(read<uint32_t>(r, 0x18) & 0x10000u))
+                        continue;
+                    Attribute a{};
+                    const void* attrs = read<const void*>(r, kAttributes);
+                    if (read<uint16_t>(r, kAttributeCount) >= 1 && attrs && rd(attrs, &a, sizeof a) && a.kind == 0 &&
+                        safe_text(reinterpret_cast<const void*>(a.value)) == "rage__fwuiPanel")
+                        ++panels;
+                }
+                if (panels < 6) {
+                    if (g_icon_not_pause.size() > 4096)
+                        g_icon_not_pause.clear();
+                    g_icon_not_pause.insert(at);
+                    return;
+                }
+                std::vector<const void*> settings_rows;
+                for (const void* row : rows) {
+                    std::vector<Leaf> tex;
+                    int budget = 600;
+                    find_leaves(row, "Texture", tex, 0, budget);
+                    for (const Leaf& t : tex)
+                        if (t.text == "index_settings") {
+                            settings_rows.push_back(row);
+                            break;
+                        }
+                }
+                if (settings_rows.size() < 2)
+                    return; // not the pause list, or VISE's copy is not in yet
+                g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
+                const void* copy = settings_rows.back();
+                std::vector<Leaf> tex, dict;
+                int b1 = 600, b2 = 600;
+                find_leaves(copy, "Texture", tex, 0, b1);
+                find_leaves(copy, "TextureDictionary", dict, 0, b2);
+                int changed = 0, failed = 0;
+                for (const Leaf& t : tex)
+                    if (t.text.rfind("index_settings", 0) == 0)
+                        (rewrite_leaf(t.element, kIconName) ? changed : failed)++;
+                for (const Leaf& d : dict)
+                    if (d.text == "pausemenu_textures")
+                        (rewrite_leaf(d.element, kIconName) ? changed : failed)++;
+                if (g_icon_log && g_icon_lines++ < 20)
+                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " picture names changed" +
+                               (failed ? ", " + std::to_string(failed) + " could not be changed" : std::string()) + ")");
+                return;
+            }
+        }
+        at = parent;
+    }
+}
+} // namespace extshops
