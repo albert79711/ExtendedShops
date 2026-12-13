@@ -9,6 +9,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 namespace extshops {
 namespace {
@@ -240,4 +241,179 @@ bool ui_research_colors(uintptr_t image_base)
     return true;
 }
 
+} // namespace extshops
+
+// ---- 0.32.240 research: the game's pause menu list (for an own icon on the mod's pause row) ------------------------
+// Read only through ReadProcessMemory (an unreadable address fails instead of faulting: VirtualQuery is no safe guard
+// under the runners, two crashes in 0.22.x). Every element list with 5..10 children handed to the parser is written
+// with raw bytes and attributes, before and after the call, to ExtendedShops_pause_layout.txt. Nothing is changed.
+namespace extshops {
+namespace {
+SafeMutex g_pause_mutex;
+std::wstring g_pause_folder;
+void (*g_pause_log)(const std::string&) = nullptr;
+uint64_t g_pause_since = 0;
+int g_pause_lists = 0;
+bool g_pause_row_seen = false;
+constexpr int kMostPauseLists = 400;
+constexpr uint32_t kViseRowLabel = 0x4C415251u; // VISE's text key of plugin pause rows (vise.log "label=")
+
+bool rd(const void* p, void* out, size_t n)
+{
+    const uintptr_t a = reinterpret_cast<uintptr_t>(p);
+    if (a < 0x10000 || (a >> 47) != 0 || ((a + n) >> 47) != 0)
+        return false;
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), p, out, n, &got) && got == n;
+}
+
+std::string safe_text(const void* p)
+{
+    std::string out;
+    char block[16];
+    const char* s = static_cast<const char*>(p);
+    for (size_t at = 0; at < 128; at += sizeof block) {
+        if (!rd(s + at, block, sizeof block)) {
+            for (size_t i = 0; i < sizeof block; ++i) { // the text may end right before a page that cannot be read
+                char c;
+                if (!rd(s + at + i, &c, 1))
+                    return {};
+                if (c == 0)
+                    return out;
+                if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7E)
+                    return {};
+                out += c;
+            }
+            continue;
+        }
+        for (char c : block) {
+            if (c == 0)
+                return out;
+            if (static_cast<unsigned char>(c) < 0x20 || static_cast<unsigned char>(c) > 0x7E)
+                return {};
+            out += c;
+        }
+    }
+    return out;
+}
+
+std::vector<const void*> children_of(const uint8_t (&e)[kElementBytes])
+{
+    std::vector<const void*> out;
+    const void* child = read<const void*>(e, kFirstChild);
+    for (unsigned n = 0; child && n < 64; ++n) {
+        uint8_t c[kElementBytes];
+        if (!rd(child, c, sizeof c))
+            break;
+        out.push_back(child);
+        child = read<const void*>(c, kNextSibling);
+        if (child == reinterpret_cast<const void*>(~uintptr_t(0)))
+            break;
+    }
+    if (out.empty() && (read<uint8_t>(e, kFlags) & kArrayFlag) != 0) {
+        const void* array = read<const void*>(e, kChildArray);
+        const uint32_t count = read<uint32_t>(e, kChildArrayCount);
+        if (array && count && count <= 64) {
+            std::vector<const void*> ptrs(count);
+            if (rd(array, ptrs.data(), count * sizeof(void*)))
+                for (const void* p : ptrs)
+                    if (p && p != reinterpret_cast<const void*>(~uintptr_t(0)))
+                        out.push_back(p);
+        }
+    }
+    return out;
+}
+
+void hex_line(std::string& f, const uint8_t* b, size_t n)
+{
+    for (size_t i = 0; i < n; i += 8) {
+        uint64_t q;
+        std::memcpy(&q, b + i, 8);
+        add(f, "%s%016llX", i ? " " : "", static_cast<unsigned long long>(q));
+    }
+}
+
+void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen)
+{
+    uint8_t e[kElementBytes];
+    if (depth > 3 || !rd(element, e, sizeof e))
+        return;
+    add(f, "%*s@%p raw ", depth * 2, "", element);
+    hex_line(f, e, sizeof e);
+    const void* name = read<const void*>(e, 0);
+    const std::string nt = name ? safe_text(name) : std::string();
+    add(f, "\n%*s  name \"%s\"", depth * 2, "", nt.c_str());
+    const void* attrs = read<const void*>(e, kAttributes);
+    const unsigned count = read<uint16_t>(e, kAttributeCount);
+    if (attrs && count && count <= 32) {
+        std::vector<Attribute> a(count);
+        if (rd(attrs, a.data(), count * sizeof(Attribute))) {
+            for (const Attribute& x : a) {
+                const std::string key = x.name ? safe_text(x.name) : std::string();
+                add(f, "\n%*s  attr \"%s\" kind %u value %016llX", depth * 2, "", key.c_str(), x.kind,
+                    static_cast<unsigned long long>(x.value));
+                if (static_cast<uint32_t>(x.value) == kViseRowLabel || (x.value >> 32) == kViseRowLabel)
+                    row_seen = true;
+                const std::string vt = safe_text(reinterpret_cast<const void*>(x.value));
+                if (!vt.empty())
+                    add(f, " \"%s\"", vt.c_str());
+            }
+        } else {
+            add(f, "\n%*s  (attributes unreadable)", depth * 2, "");
+        }
+    }
+    // the 0x60 bytes hold no type/label in the layout known so far: also show 4-byte words for hash hunting
+    for (size_t i = 0; i < sizeof e; i += 4)
+        if (read<uint32_t>(e, i) == kViseRowLabel)
+            row_seen = true;
+    f += "\n";
+    const auto kids = children_of(e);
+    for (const void* c : kids)
+        write_pause_element(f, c, depth + 1, row_seen);
+}
+} // namespace
+
+void pause_research_configure(const std::wstring& folder, void (*log)(const std::string&))
+{
+    std::lock_guard<SafeMutex> g(g_pause_mutex);
+    g_pause_folder = folder;
+    g_pause_log = log;
+    g_pause_since = GetTickCount64();
+}
+
+void pause_research(void* element, bool after)
+{
+    if (!element)
+        return;
+    std::lock_guard<SafeMutex> g(g_pause_mutex);
+    // not at boot: the parser reads all game data then; the pause menu comes later
+    if (g_pause_folder.empty() || g_pause_lists >= kMostPauseLists || GetTickCount64() - g_pause_since < 45000)
+        return;
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e))
+        return;
+    const auto kids = children_of(e);
+    if (kids.size() < 5 || kids.size() > 10)
+        return;
+    ++g_pause_lists;
+    std::string f;
+    SYSTEMTIME t{};
+    GetLocalTime(&t);
+    add(f, "\n# %02u:%02u:%02u.%03u %s parse, element %p, %u children\n", t.wHour, t.wMinute, t.wSecond,
+        t.wMilliseconds, after ? "after" : "before", element, static_cast<unsigned>(kids.size()));
+    bool row_seen = false;
+    write_pause_element(f, element, 0, row_seen);
+    if (row_seen)
+        f += "# ^ holds VISE's pause row label 4C415251\n";
+    if (std::FILE* out = _wfopen((g_pause_folder + L"ExtendedShops_pause_layout.txt").c_str(), L"ab")) {
+        std::fwrite(f.data(), 1, f.size(), out);
+        std::fclose(out);
+    }
+    if (row_seen && !g_pause_row_seen && g_pause_log) {
+        g_pause_row_seen = true;
+        g_pause_log("dev: pause research: a list holding VISE's pause row was written (ExtendedShops_pause_layout.txt)");
+    }
+    if (g_pause_lists == kMostPauseLists && g_pause_log)
+        g_pause_log("dev: pause research: 400 lists written, no more this session");
+}
 } // namespace extshops

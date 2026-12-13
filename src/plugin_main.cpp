@@ -82,11 +82,11 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
             g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz,
-            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia};
+            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia, s.enabled && s.cross_character && s.missing_tabs};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.225";
+constexpr const char* kVersion = "0.32.241";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -179,6 +179,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
+    g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -567,6 +568,101 @@ void VISE_CALL on_mod_info(void*)
 
 bool g_vise_pages = false; // [Developer] vise_menu_pages (0.32.137): the old full pages instead of one entry
 void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
+
+// ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
+// 0.32.228 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
+// opens the window over the paused game; while it is open this row owns the pause menu's commands (Back, Accept, ...),
+// so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
+// Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
+vise_handle_t g_pause_entry{};
+std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
+std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
+std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
+
+// 0.32.239 (Nico 08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
+// "row chosen" while a shop menu was open, none before the pause menu was first used that session): VISE reports an
+// Accept in a shop's menu as a selection of this row. With a shop menu open the selection is not this row's: passed
+// on to VISE and the game untouched.
+std::atomic<int> g_pause_foreign{0};
+
+int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
+{
+    if (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) {
+        g_pause_foreign.fetch_add(1);
+        return 0;
+    }
+    g_pause_select_at = GetTickCount64();
+    g_pause_owned = true;
+    extshops::gui_open_over_pause_menu();
+    return 1; // handled: no VISE default page, no cloned Settings action
+}
+
+int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_command_v1*)
+{
+    if ((extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) && !g_pause_owned.load())
+        return 0;
+    if (!g_pause_owned.load())
+        return GetTickCount64() < g_pause_release_at.load() ? 1 : 0;
+    // the window should be up within a moment; if the tick never opens it, the pause menu must not stay deaf
+    if (!extshops::gui_is_open() && GetTickCount64() - g_pause_select_at.load() > 3000)
+        return 0;
+    return 1;
+}
+
+void register_pause_entry(const vise_host_api_v1* host)
+{
+    const vise::Host h(host);
+    if (!h.has_pause_menu()) {
+        log_line("pause menu: VISE has no pause menu entries (needs VISE 0.5.0 or newer), no row added");
+        return;
+    }
+    const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
+    const vise_status_t st = h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
+    log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
+                           : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+}
+
+// Plugin thread, every frame (after gui_tick).
+void pause_entry_tick()
+{
+    if (!vise_handle_valid(g_pause_entry))
+        return;
+    static bool page_active = false, was_open = false;
+    const vise::Host h(g_host);
+    const bool open = extshops::gui_is_open();
+    if (static int told = 0; g_pause_foreign.load() > told) {
+        told = g_pause_foreign.load();
+        if (told <= 20)
+            log_line("pause menu: VISE reported the row as chosen while a shop menu is open (" + std::to_string(told) +
+                     "): not this row, passed on to the game");
+    }
+    if (g_pause_owned && !page_active) {
+        page_active = h.set_pause_page_active(g_pause_entry, true) == VISE_OK;
+        const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
+        log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
+                 std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
+    }
+    if (g_pause_owned && was_open && !open) {
+        // closed: back to the pause menu, on this row, game still paused
+        g_pause_release_at = GetTickCount64() + 400;
+        g_pause_owned = false;
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        const vise_status_t st = h.return_to_pause_entry(g_pause_entry);
+        log_line(std::string("pause menu: window closed, back to the pause menu (") + vise_status_name(st) + ")");
+    } else if (g_pause_owned && !open && GetTickCount64() - g_pause_select_at.load() > 3000) {
+        g_pause_owned = false; // never opened (should not happen): give the commands back
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        log_line("pause menu: window did not open within 3 s, pause commands given back");
+    } else if (!g_pause_owned && page_active) {
+        h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+    }
+    was_open = open;
+}
 
 bool g_menu_done = false;
 int g_menu_tries = 0;
@@ -1015,6 +1111,31 @@ extshops::GuiRow info_row(const std::string& label, const std::string& value)
     return r;
 }
 
+struct GuiHelpKind {
+    const char* id;
+    const char* label;
+    const char* help;
+    uint32_t ask; // kept_styles_help_remove: StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only
+};
+constexpr uint32_t help_bit(extshops::StyleGroup g) { return 1u << static_cast<unsigned>(g); }
+const GuiHelpKind kGuiHelpKinds[] = {
+    {"help_hair", "Remove the mod's hairstyle", "The NPC hairstyle (or the other character's) comes off; your own hair comes back.",
+     help_bit(extshops::StyleGroup::Hair) | 0x100u},
+    {"help_hair_colour", "Remove the mod's hair colour", "The NPC hair colour comes off.",
+     help_bit(extshops::StyleGroup::Hair) | 0x200u},
+    {"help_beard", "Remove the mod's beard", "NPC beards and the other character's beards come off.",
+     help_bit(extshops::StyleGroup::FacialHair)},
+    {"help_brows", "Remove the mod's eyebrows", "NPC eyebrows come off.", help_bit(extshops::StyleGroup::Brows)},
+    {"help_makeup", "Remove the mod's make-up", "NPC make-up comes off.", help_bit(extshops::StyleGroup::Makeup)},
+    {"help_tattoos", "Remove the mod's tattoos", "NPC tattoos (face tattoos too) and the other character's tattoos come off.",
+     help_bit(extshops::StyleGroup::Tattoos)},
+    {"help_piercings", "Remove the mod's piercings", "NPC piercings and the other character's piercings come off.",
+     help_bit(extshops::StyleGroup::Piercings)},
+    {"help_grills", "Remove the mod's grillz", "NPC grillz and the other character's grillz come off.",
+     help_bit(extshops::StyleGroup::Grills)},
+    {"help_nails", "Remove the mod's nails", "NPC nails come off.", help_bit(extshops::StyleGroup::Nails)},
+};
+
 std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 {
     using extshops::GuiPage;
@@ -1153,6 +1274,25 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
                                   "the small window. Nothing is downloaded."));
     pages.push_back(std::move(msg));
+
+    // 0.32.241 (Nico): a Help page that takes the mod's styles off the current character at once, should something
+    // not work. Same steps as the shops' remove tiles (kept list, inventory unequip, ped, stored outfit).
+    if (!setup) {
+        GuiPage help{"Help", "If a style of the mod sticks or looks wrong: take it off here, right now, no shop needed.", {}};
+        extshops::GuiRow t;
+        t.kind = extshops::GuiKind::Text;
+        t.label = "Takes off the current character's NPC styles and the other character's styles that ExtendedShops "
+                  "added. The game's own styles you own are kept. Buy a style in a shop to wear it again.";
+        help.rows.push_back(t);
+        help.rows.push_back(section_row("Everything"));
+        help.rows.push_back(action_row("help_all", "Remove all styles of the mod",
+                                       "Hair, hair colour, beard, brows, make-up, tattoos, piercings, grillz and nails of "
+                                       "the mod come off the current character at once and stay off."));
+        help.rows.push_back(section_row("One kind"));
+        for (const GuiHelpKind& k : kGuiHelpKinds)
+            help.rows.push_back(action_row(k.id, k.label, k.help));
+        pages.push_back(std::move(help));
+    }
 
     if (setup) {
         GuiPage fin{"Done", "You can change all of this later: VISE menu > ExtendedShops.", {}};
@@ -1505,6 +1645,17 @@ void gui_do(const extshops::GuiInput& in)
         extshops::fit_test_request(4);
     } else if (id == "dev_fit_undo") {
         extshops::fit_test_request(2);
+    } else if (id == "help_all") {
+        extshops::kept_styles_help_remove(0xFFu);
+        log_line("menu window: help: remove all styles of the mod");
+        menu_message("Taking all styles of the mod off ...", "help-remove");
+    } else if (id.rfind("help_", 0) == 0) {
+        for (const GuiHelpKind& k : kGuiHelpKinds)
+            if (id == k.id) {
+                extshops::kept_styles_help_remove(k.ask);
+                log_line(std::string("menu window: help: ") + k.label);
+                menu_message(std::string(k.label) + " ...", "help-remove");
+            }
     }
     g_gui_build_wait = 0.0; // show the change at once
 }
@@ -1535,6 +1686,7 @@ void gui_main_tick(double dt)
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
         gui_do(in);
+    pause_entry_tick();
     if (!extshops::gui_is_open())
         return;
     // a running conversion's progress
@@ -1623,6 +1775,8 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
+        WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
         WritePrivateProfileStringW(L"Random", L"better_random", b ? L"1" : L"0", g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
@@ -2102,6 +2256,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
         extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
         extshops::set_layout_research(research);
+        // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+        const bool pause = !research && s.developer &&
+                           GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
+        extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
+        extshops::set_pause_research(pause);
     }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
@@ -2200,6 +2359,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
+    register_pause_entry(host);               // 0.32.228: own row in the game's pause menu
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
@@ -2212,6 +2372,10 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
+    if (vise_handle_valid(g_pause_entry)) {
+        h.unregister_pause_entry(g_pause_entry);
+        g_pause_entry = {};
+    }
     extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();

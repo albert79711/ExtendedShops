@@ -1239,7 +1239,8 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // 0.32.196: the beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
-        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
+        // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
+        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) && (t->pages & (1ull << 3)) &&
             g_rules->settings().remove_entry) {
             static bool templated = false;
             if (!templated) {
@@ -1924,6 +1925,8 @@ void developer_log_again()
 namespace {
 
 // Installs a MinHook detour on game code after checking its first bytes.
+// 0.32.240: for one hook, also chain onto a relative jump (E9) another mod put there (MinHook moves it)
+bool g_allow_rel_jump = false;
 template <typename Fn>
 bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
                const char* name, std::string& details)
@@ -1932,7 +1935,8 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
     // Another mod may have hooked the same function with an absolute jump (jmp [rip+0], then the address). MinHook
     // chains onto that: our detour first, then theirs.
     static constexpr uint8_t kForeignJump[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00};
-    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0;
+    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0 ||
+                         (g_allow_rel_jump && *static_cast<const uint8_t*>(target) == 0xE9);
     if (!foreign && std::memcmp(target, code, code_size) != 0) {
         char bytes[80] = {};
         int at = 0;
@@ -1971,7 +1975,9 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     // A tile that takes the mod's styles off is checked here when it is bought (the menu's own checks at
     // highlighting do not come this way): the check that asked for this notes it and refuses the purchase
     // (native_aliases.cpp), so nothing is booked or paid.
-    if (is_reset_item(id) &&
+    // 0.32.233 (Nico 07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
+    // real, like the game's own shave item - the game takes the worn beard out itself and builds its tiles again.
+    if (is_reset_item(id) && id != kBeardOffTile &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
         note_reset_tile_in_purchase(id);
         if (developer())
@@ -2601,6 +2607,16 @@ void detour_layout_parse(void* parser, void* element, void* destination)
     g_orig_layout_parse(parser, element, destination);
 }
 
+// 0.32.240: the pause menu research (ui_research.cpp pause_research): before and after the call, so a row VISE puts
+// into the list inside its own detour of this function shows on one side.
+bool g_pause_research = false;
+void detour_layout_parse_pause(void* parser, void* element, void* destination)
+{
+    pause_research(element, false);
+    g_orig_layout_parse(parser, element, destination);
+    pause_research(element, true);
+}
+
 // Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
 // three 64-bit values per picture; this shows which of them is the asset's key.
 constexpr uint32_t kAssetLookupRva = 0x04037A10u;
@@ -2661,14 +2677,15 @@ bool is_other_characters_style_here(uint32_t item)
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
 
-std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
+std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop, int who)
 {
     if (shop == ResetShop::NailSalon)
         return {}; // one salon for both characters
     const bool barber = shop == ResetShop::Barber;
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
-    const bool lucia = here == kBarberLucia || here == kTattooLucia;
-    const bool jason = here == kBarberJason || here == kTattooJason;
+    // 0.32.241: who 1 Jason / 2 Lucia names the character outside a shop (the mod window's Help page)
+    const bool lucia = who ? who == 2 : here == kBarberLucia || here == kTattooLucia;
+    const bool jason = who ? who == 1 : here == kBarberJason || here == kTattooJason;
     if (!lucia && !jason)
         return {};
     const uint32_t type = barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
@@ -2695,11 +2712,11 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
     return {items.begin(), items.end()};
 }
 
-std::vector<uint32_t> own_styles_of_this_character(ResetShop shop)
+std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who)
 {
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
-    const bool lucia = here == kBarberLucia || here == kTattooLucia;
-    const bool jason = here == kBarberJason || here == kTattooJason;
+    const bool lucia = who ? who == 2 : here == kBarberLucia || here == kTattooLucia;
+    const bool jason = who ? who == 1 : here == kBarberJason || here == kTattooJason;
     uint32_t type = kNailSalon;
     if (shop != ResetShop::NailSalon) {
         if (!lucia && !jason)
@@ -2736,6 +2753,8 @@ void set_layout_research(bool on)
 {
     g_layout_research = on;
 }
+
+void set_pause_research(bool on) { g_pause_research = on; }
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
 {
@@ -2826,6 +2845,13 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
                                  &detour_layout_parse, &g_orig_layout_parse, "menu layout parser (developer)",
                                  r.details);
+        ++r.wanted;
+    } else if (g_pause_research) {
+        g_allow_rel_jump = true;
+        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                                 &detour_layout_parse_pause, &g_orig_layout_parse, "menu layout parser (pause research)",
+                                 r.details);
+        g_allow_rel_jump = false;
         ++r.wanted;
     }
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.

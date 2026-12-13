@@ -186,6 +186,7 @@ thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
+size_t g_fetch_kits = SIZE_MAX;
 size_t g_has_tag = SIZE_MAX;
 size_t g_has_any_tag = SIZE_MAX;
 
@@ -631,6 +632,10 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
+    if (I == g_add_to_ped && c->arg_count >= 3 && c->args)
+        before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
+    if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
+        before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
         // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
@@ -746,6 +751,26 @@ void detour(NativeCallContext* c)
     // when the shop's look does not wear it (the script then checks outfit 0 itself: nothing worn, not applied).
     if (I == g_included_kits) {
         g_orig[I](c);
+        // 0.32.240: the beard tab's Clean Shaven tile reads "Applied" while no beard is worn. Whatever the game
+        // answers for it, the answer is logged; a "found" is turned into the failure that means applied.
+        if (c->arg_count >= 1 && c->args && c->result) {
+            const uint32_t tile = low(c->args[0]) ? low(c->args[0]) : t_kit_asked;
+            if (tile == kBeardOffTile) {
+                const long long game = static_cast<long long>(c->result[0]);
+                const int applied = npc_style_applied(tile);
+                if (applied == 1 && c->result[0])
+                    c->result[0] = 0;
+                static std::atomic<int> lines{0};
+                if (g_dev_log && lines.fetch_add(1) < 40) {
+                    char line[200];
+                    std::snprintf(line, sizeof line, "dev: the kits of the Clean Shaven tile were asked for a model (%s): "
+                                  "the game answered %lld, no beard worn: %s -> %lld", low(c->args[0]) ? "by its key" : "outfit 0",
+                                  game, applied == 1 ? "yes (applied)" : applied == 0 ? "no" : "unknown",
+                                  static_cast<long long>(c->result[0]));
+                    g_dev_log(line);
+                }
+            }
+        }
         if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
             const uint32_t asked = low(c->args[0]);
             const uint32_t key = asked ? asked : t_kit_asked;
@@ -782,7 +807,7 @@ void detour(NativeCallContext* c)
                     }
                 }
             }
-            if (key && !looping && is_virtual_item(key) && !is_reset_item(key)) {
+            if (key && !looping && is_virtual_item(key) && (!is_reset_item(key) || key == kBeardOffTile)) {
                 const int worn = npc_style_applied(key);
                 const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
                 if (stand_in)
@@ -825,6 +850,8 @@ void detour(NativeCallContext* c)
         // item << 32 | reason) names exactly what is bought; the mod books that item, not its own guess.
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && (record[1] >> 32) != 0)
             on_purchase_add_record(static_cast<uint32_t>(record[2] >> 32));
+        else if (record[1] == 0x05A6C39Dull)
+            on_purchase_out_record(static_cast<uint32_t>(record[2] >> 32));
         // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
             static std::atomic<uint64_t> last{0};
@@ -1010,6 +1037,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
             g_apply_to_ped = i;
+        else if (std::strcmp(name, "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC") == 0)
+            g_fetch_kits = i;
         const uintptr_t target = base + kAliasSites[i].rva;
         if (!is_native_handler(target, kAliasSites[i].hash))
             continue;

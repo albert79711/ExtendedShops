@@ -341,6 +341,10 @@ void flush_slots()
     }
     g_slots_add.clear();
 }
+// 0.32.235: Repl entries the OTHER character's kept styles use (the companion standing beside the played one
+// wears them: Jason's bought pixie hair was the broken original next to Lucia, Nico 08:25); their slots stream the
+// file converted for that character unless the played character keeps the same model
+std::unordered_set<size_t> g_comp;
 size_t g_repl_cursor = 0; // 0.32.184: where the last tick's time ran out (0 = a pass is done)
 bool g_repl_pass_on = false;
 // Returns true when a replacement went on (kits fitted with a stand-in model must be dressed again).
@@ -369,7 +373,7 @@ bool repl_tick(int rig, double budget_ms = 15.0)
                     r.ours = true;
             }
         }
-        const bool want = rig == r.rig && !r.failed && !r.never;
+        const bool want = (rig == r.rig || (rig && g_comp.count(idx))) && !r.failed && !r.never;
         if (r.fresh && (r.failed || r.never || r.rig != rig)) {
             r.fresh = false;
         } else if (r.fresh && want == r.ours) {
@@ -483,12 +487,26 @@ int fit_kit(uint32_t kit, int rig)
             if (own_replaced)
                 base = 0;
         }
+        // 0.32.231: the hidden head poly stands in only on kits made for the OTHER body (Lucia's base brow/lash
+        // kits, converted hair). Male NPC beards carry scextrahiddenpoly_fr1_001 themselves and look right with it
+        // on Jason; swapped to the male one nearly all of them showed faults (Nico 07:37)
+        auto hidden_poly = [](uint64_t m) { return m == 0x1A49A1C5BB7DA0A2ull || m == 0xF1F972A2338A2A96ull; };
+        bool other_body = false;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts && !other_body; ++i) {
+            uint64_t m0 = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m0) || !m0 || hidden_poly(m0))
+                continue;
+            if (replaced_now(m0, rig) || pair_for(m0, rig))
+                other_body = true;
+        }
         for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
             const uintptr_t at = parts + size_t(i) * 184 + 8;
             uint64_t v[4];
             if (!copy(v, at, sizeof v))
                 break;
             const RigPair* p = pair_for(v[0], rig);
+            if (p && hidden_poly(v[0]) && !other_body)
+                p = nullptr;
             // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
             // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
@@ -969,13 +987,78 @@ std::string stem_of(const std::string& path)
         n.resize(pl);
     return n;
 }
+// 0.32.235: the Repl entries (models and their strand parts) of a list of kits
+std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int rig)
+{
+    std::unordered_set<size_t> out;
+    std::vector<std::string> bases;
+    for (uint32_t kit : kits) {
+        const uintptr_t rec = kit_record(kit);
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        if (!rec || !rd(rec + 8, cnt) || !rd(rec + 0x10, pp) || !pp)
+            continue;
+        for (uint32_t i = 0; i < cnt && i < 16; ++i) {
+            uint64_t m = 0;
+            if (!rd(pp + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            for (size_t q = 0; q < g_repl.size(); ++q) {
+                const Repl& r = g_repl[q];
+                if (r.hash != m || r.type != 4 || (rig && r.rig != rig))
+                    continue;
+                std::string base = stem_of(r.path);
+                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+                    base.resize(base.size() - 5);
+                bases.push_back(base);
+            }
+        }
+    }
+    if (bases.empty())
+        return out;
+    for (size_t q = 0; q < g_repl.size(); ++q) {
+        const Repl& r = g_repl[q];
+        if (rig && r.rig != rig)
+            continue;
+        const std::string st = stem_of(r.path);
+        for (const std::string& b : bases)
+            if (st.compare(0, b.size(), b) == 0) {
+                out.insert(q);
+                break;
+            }
+    }
+    return out;
+}
+void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base || g_repl.empty() || !g_rig) {
+        g_comp.clear();
+        return;
+    }
+    const int other_rig = g_rig == 1 ? 2 : 1;
+    std::unordered_set<size_t> comp = repl_of_kits(other, other_rig);
+    if (!comp.empty()) {
+        // a model the played character keeps as well stays with the played character's file
+        std::unordered_set<uint64_t> mine;
+        for (size_t q : repl_of_kits(own, 0))
+            mine.insert(g_repl[q].hash);
+        for (auto it = comp.begin(); it != comp.end();)
+            it = mine.count(g_repl[*it].hash) ? comp.erase(it) : std::next(it);
+    }
+    if (comp.size() != g_comp.size() && g_log) {
+        char line[160];
+        std::snprintf(line, sizeof line, "body fit: %zu parts of the other character's kept styles stream the files converted for that character (companion)", comp.size());
+        g_log(line);
+    }
+    g_comp = std::move(comp);
+}
 // A Repl holds a worn style back: converted for the other body (switch), or fresh from a conversion that ended
 // in game while the game still has the slot loaded with the old shape (0.32.203).
 namespace { std::vector<size_t> g_stuck_idx; }
 bool repl_holds(const Repl& r)
 {
     if (r.ours && r.rig != g_rig)
-        return true;
+        return !g_comp.count(size_t(&r - g_repl.data()));
     // 0.32.219: also a slot that should stream the converted file but never got it because the game loaded it
     // first (worn at the game start: Nico 23:30, NPC beard 2's mustache kept the old shape for good)
     if ((!r.fresh && r.ours) || r.rig != g_rig || r.failed || r.never)
@@ -993,7 +1076,7 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
     std::vector<size_t> flagged;
     for (size_t q = 0; q < g_repl.size(); ++q) {
         const Repl& r = g_repl[q];
-        if ((r.ours && r.rig != g_rig) || ((r.fresh || !r.ours) && r.rig == g_rig && !r.failed && !r.never))
+        if ((r.ours && r.rig != g_rig && !g_comp.count(q)) || ((r.fresh || !r.ours) && r.rig == g_rig && !r.failed && !r.never))
             flagged.push_back(q);
     }
     if (flagged.empty())
@@ -1041,8 +1124,8 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
 bool body_fit_any_stuck()
 {
     std::lock_guard<std::mutex> l(g_mx);
-    for (const Repl& r : g_repl)
-        if (r.ours && r.rig != g_rig)
+    for (size_t q = 0; q < g_repl.size(); ++q)
+        if (g_repl[q].ours && g_repl[q].rig != g_rig && !g_comp.count(q))
             return true;
     for (size_t q : g_stuck_idx)
         if (q < g_repl.size() && repl_holds(g_repl[q]))

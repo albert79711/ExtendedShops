@@ -46,6 +46,7 @@ struct KeptStylesOptions {
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
+    bool lucia_beards = false; // 0.32.242: cross_character + missing_tabs give Lucia the beard tabs: the random look too
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -54,7 +55,7 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, Count };
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, MaxInk, Count };
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
 const char* random_what_name(RandomWhat w);
 
@@ -65,6 +66,7 @@ struct RandomLookOptions {
     int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    bool only_es = false;       // 0.32.237 (Nico): only NPC styles the mod brings, no game styles
     bool better_random = true;  // 0.32.202 (Nico): a rolled style sits out the next 10 to 20 rolls
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
     // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
@@ -121,6 +123,7 @@ const char* random_tag_title(int i);
 const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
+int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
 void kept_styles_tags_loaded();
@@ -144,11 +147,14 @@ void on_preview_collection(uint32_t collection, uint32_t kit); // after the game
 uint32_t shop_focus_kit(int* group);
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_add_record(uint32_t item); // 0.32.221: the item a purchase puts in (the game's own record)
+void on_purchase_out_record(uint32_t item); // 0.32.226: the item a purchase takes out (research)
 void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
 // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game
 // nor this mod, else null.
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
+void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
+void before_look_kits_fetched(uint32_t collection); // 0.32.236
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
@@ -178,6 +184,9 @@ void kept_styles_forget();
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
 void on_preview_without_kept(uint32_t collection, uint32_t tile);
 void kept_styles_remove_all(uint32_t tile);
+// 0.32.241: the mod window's Help page: take the mod's styles off the current character like a shop's remove tile.
+// Bits 0-7 = StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only. Done by the next tick.
+void kept_styles_help_remove(uint32_t ask);
 void on_inventory_seen(uint32_t inventory);
 // The player's inventory as the game last named it, 0 before that.
 uint32_t known_inventory(); // the inventory a shop's purchase goes to
