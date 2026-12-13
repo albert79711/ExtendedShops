@@ -3503,6 +3503,15 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         }
     }
     g_dressing = false;
+    {
+        // 0.32.240 (log 09:01:35: after Clean Shaven the shop's script put the NPC beard 0054A8C3 into its looks
+        // again - the item stays in the inventory at count 1 - so the shop's ped wore it and its tile kept
+        // "Applied"): a removed NPC style stays out of the looks until it is bought again, like a used-up make-up.
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        for (uint32_t kit : g_take_off)
+            if (is_virtual_item(kit) && !is_reset_item(kit))
+                g_removed_in_shop.insert(kit);
+    }
     g_removed_styles = g_take_off;
     if (!quiet)
         trace_item_natives(45000);
@@ -4801,6 +4810,27 @@ int npc_style_applied(uint32_t kit)
                               : a.group == StyleGroup::Nails ? g_bought_nails.load() : 0;
         if (last)
             return kit == last ? 1 : 0; // one make-up, one set of nails at a time: the one bought last
+    }
+    std::unordered_set<uint32_t> removed;
+    {
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        removed = g_removed_in_shop;
+    }
+    if (removed.count(kit))
+        return 0; // 0.32.240: taken off by the shop's remove, not bought again since
+    if (kit == kBeardOffTile) {
+        // 0.32.240 (Nico 09:01: Clean Shaven gets no "Applied"): applied while no beard is worn, neither an NPC
+        // beard in the shop's look nor a beard of the game's.
+        if (!worn_game_kits_of_kind(StyleGroup::FacialHair).empty())
+            return 0;
+        std::lock_guard<SafeMutex> g(g_shop_look_mutex);
+        read_shop_look();
+        if (!g_shop_look_ok)
+            return -1;
+        for (uint32_t k : g_shop_look_kits)
+            if (!removed.count(k) && style_of_kind(k, group_bit(StyleGroup::FacialHair), 3))
+                return 0;
+        return 1;
     }
     std::lock_guard<SafeMutex> g(g_shop_look_mutex);
     read_shop_look();
