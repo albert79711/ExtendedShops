@@ -4171,6 +4171,7 @@ bool category_in_zone(uint32_t category, uint32_t zone)
 }
 std::atomic<int> g_tag_change{-1};
 std::atomic<int> g_better_change{-1};
+std::atomic<int> g_only_es_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
 
@@ -4207,6 +4208,7 @@ constexpr StyleRecipe kStyleRecipes[] = {
     {"Rockabilly", 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
     {"Raver", 0, 3, true, 2, 5, false, 100, 10, kThRaver},
     {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
+    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20},    // 0.32.237 (Nico): tattoos on every place there is
 };
 uint8_t style_theme_of(uint32_t kit)
 {
@@ -4313,6 +4315,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
         }
+    if (g_random.only_es)
+        for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz})
+            p->game.clear();
     // 0.32.202 (Nico, better randomness): styles of the last rolls sit out (a pool keeps them when nothing else is left).
     size_t sat_out = 0;
     if (g_random.better_random && !g_sit_out.empty())
@@ -5246,7 +5251,7 @@ int underwear_set_count();
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs };
 // 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
@@ -5306,7 +5311,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
 {
     // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
-                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::Camera, -1},
+                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i) {
         if (lucia && (i == kTagBeard || i == kTagBeardColour))
@@ -5349,6 +5354,7 @@ std::string menu_caption(const MenuItem& it)
         "Pompadour, quiff or finger waves, pin-up makeup, some arm tattoos",
         "Buns and pigtails, raver colors and makeup, several piercings",
         "Mullet or long hair, 4 to 10 tattoos, a hoop now and then",
+        "A tattoo on every place there is, head and face included",
     };
     static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
     switch (it.type) {
@@ -5366,6 +5372,7 @@ std::string menu_caption(const MenuItem& it)
             return "";
         return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
     }
+    case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
     case MenuRow::Better: return "On: a style that was just worn sits out the next 10 to 20 looks";
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
     case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
@@ -5441,6 +5448,7 @@ void random_panel_tick()
             menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
                                                                   : std::string("Off")) + "\n";
             break;
+        case MenuRow::OnlyEs: menu += "[" + sel + "v|Only ES styles|" + (g_random.only_es ? "On" : "Off") + "\n"; break;
         case MenuRow::Better: menu += "[" + sel + "v|Better randomness|" + (g_random.better_random ? "On" : "Off") + "\n"; break;
         case MenuRow::Camera: menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n"; break;
         case MenuRow::Underwear:
@@ -6532,6 +6540,15 @@ bool menu_value_change(int dir)
         }
         return false;
     case MenuRow::Kind: ev_next_kind(dir); return true;
+    case MenuRow::OnlyEs:
+        {
+        g_random.only_es = !g_random.only_es;
+        g_only_es_change = g_random.only_es ? 1 : 0;
+        play_sound_cue(g_random.only_es ? SoundCue::On : SoundCue::Off);
+        g_random_include_gen.fetch_add(1);
+        log("random look: only ES styles %s", g_random.only_es ? "on" : "off");
+    }
+        return true;
     case MenuRow::Better:
         {
         g_random.better_random = !g_random.better_random;
@@ -6673,6 +6690,15 @@ void random_pad_tick(const vise::Host& host)
         case MenuRow::Save: g_pad_events.fetch_or(128); break;
         case MenuRow::Previous: g_pad_events.fetch_or(64); break;
         case MenuRow::Kind: ev_next_kind(1); break;
+        case MenuRow::OnlyEs:
+            {
+        g_random.only_es = !g_random.only_es;
+        g_only_es_change = g_random.only_es ? 1 : 0;
+        play_sound_cue(g_random.only_es ? SoundCue::On : SoundCue::Off);
+        g_random_include_gen.fetch_add(1);
+        log("random look: only ES styles %s", g_random.only_es ? "on" : "off");
+    }
+            break;
         case MenuRow::Better:
             {
         g_random.better_random = !g_random.better_random;
@@ -7766,6 +7792,7 @@ void kept_styles_set_random_include(int kind, bool on)
 int kept_styles_take_include_change() { return g_include_change.exchange(-1); }
 int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }
+int kept_styles_take_only_es_change() { return g_only_es_change.exchange(-1); }
 bool kept_styles_random_tag(int i) { return tag_on(i); }
 void kept_styles_set_random_tag(int i, bool on)
 {
