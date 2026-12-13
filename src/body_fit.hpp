@@ -20,6 +20,8 @@ void body_fit_load_converted(const std::wstring& file, bool fresh);
 // true when converted.txt was not used at the start (a conversion was cut off, convert_running.txt)
 bool body_fit_list_skipped();
 // writes every part model hash of the kits in store 0 (one hex per line) for esconvert --kitmodels
+std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles(); // 0.32.338: (kit, worn) fitted just now
+size_t body_fit_kit_store_size(); // 0.32.337: kits in store 0 (the converter waits until it is filled)
 size_t body_fit_dump_kit_models(const std::wstring& path);
 // Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
 void body_fit_reload_converted_later(const std::wstring& file);
