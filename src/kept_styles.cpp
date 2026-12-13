@@ -4385,6 +4385,7 @@ constexpr StyleRecipe kStyleRecipes[] = {
 };
 // 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
 // style_rigs by kit, others by the 3D model the kit store names (cached once known).
+bool g_hair_asked = false; // 0.32.294: the warm-up asked for an outfit in this pass (script thread only)
 uint8_t hair_type_of(uint32_t key, bool warm = false)
 {
     static const std::unordered_map<uint32_t, uint8_t> by_kit = [] {
@@ -4465,6 +4466,23 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         cache[key] = 0;
     else if (!warm) // the background warm-up never blocks a key (the kit store may not be ready yet)
         unknown_until[key] = now + 600000;
+    else if (is_virtual_hair(key) && npc_kit_has_model(key)) {
+        // 0.32.294 (Nico: can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
+        // is asked for through its outfit (as a tile would); the next warm-up pass (15 s later) reads its models. At
+        // most 6 asks per pass, so only a few outfits are held at a time (they are given back after keep_seconds).
+        static uint64_t asked_window = 0;
+        static int asked = 0;
+        if (now - asked_window > 10000) {
+            asked_window = now;
+            asked = 0;
+        }
+        if (asked < 6) {
+            ++asked;
+            g_hair_asked = true;
+            npc_outfit_wanted(key);
+            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model", key);
+        }
+    }
     return 0;
 }
 
@@ -4566,8 +4584,9 @@ void hair_warm_tick(bool in_game)
     if (pos >= total) {
         if (!pass_done)
             pass_done = now;
-        if (now - pass_done < 120000)
+        if (now - pass_done < (g_hair_asked ? 15000u : 120000u))
             return;
+        g_hair_asked = false;
         pos = 0;
         pass_done = 0;
         repass = true;
