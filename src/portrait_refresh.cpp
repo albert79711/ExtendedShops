@@ -150,6 +150,12 @@ void portrait_refresh_configure(bool on, void (*log)(const std::string&))
     g_log = log;
 }
 
+void portrait_refresh_redraw(int who)
+{
+    if (who == 0 || who == 1)
+        g_watch[who].drawn = 0;
+}
+
 void portrait_refresh_tick(const vise::Host& host, double dt)
 {
     if (!g_on)

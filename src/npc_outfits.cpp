@@ -248,15 +248,46 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             // models (their tiles need their kits when the lists are made).
             for (size_t i = 0; i < kModels; ++i)
                 g_pinned[i] = !npc_tiles_always() && wishes.face_tattoos && kNpcKitModels[i].face_tattoos;
+            // 0.32.290: kept kits seen missing, to tell kept_styles when one is back (a ped that wore it meanwhile
+            // shows nothing for it until its look is loaded again)
+            static std::vector<uint32_t> was_missing;
+            static bool told_held[kModels];
             for (const uint32_t kit : kept_style_kits()) {
                 npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
                 const size_t mi = model_of_kit(kit);
+                const bool in_store = kit_in_store_now(kit);
+                if (const auto w = std::find(was_missing.begin(), was_missing.end(), kit); in_store && w != was_missing.end()) {
+                    was_missing.erase(w);
+                    kept_style_kit_back(kit);
+                } else if (!in_store && w == was_missing.end()) {
+                    was_missing.push_back(kit);
+                }
                 if (mi != SIZE_MAX && let_go(mi, now_ms))
                     continue;
                 if (mi != SIZE_MAX)
                     g_pinned[mi] = 1;
-                if (kit_in_store_now(kit))
+                if (in_store) {
+                    // 0.32.290: in the store through an outfit that is not the mod's (an NPC nearby, a tile's
+                    // model): the kept style's own model is held as well, else the kit leaves with that outfit
+                    // and the ped wearing it shows nothing for it
+                    if (mi != SIZE_MAX && g_held[mi].empty() &&
+                        (fast_asked_at[mi] == 0.0 || clock - fast_asked_at[mi] >= 2.0)) {
+                        Request taken{};
+                        fast_asked_at[mi] = clock;
+                        if (request_outfit(base, kNpcKitModels[mi].model, &taken)) {
+                            g_held[mi].push_back(taken);
+                            if (log && !told_held[mi]) {
+                                told_held[mi] = true;
+                                char text[200];
+                                std::snprintf(text, sizeof text, "NPC outfits: kept style %08X was in the kit store through another "
+                                              "outfit, its model %s is now held by the mod as well", kit,
+                                              kNpcKitModels[mi].name ? kNpcKitModels[mi].name : "?");
+                                log(text);
+                            }
+                        }
+                    }
                     continue;
+                }
                 ++missing;
                 for (size_t i = 0; i < kModels && asked_now < 8; ++i) {
                     const NpcKitModel& m = kNpcKitModels[i];
