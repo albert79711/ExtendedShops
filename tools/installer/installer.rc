@@ -5,10 +5,32 @@
 IDI_APP ICON "build/installer/app.ico"
 1 24 "installer.manifest"
 
+#ifndef ES_UNINSTALLER
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
+IDR_UNINSTALLER RCDATA "build/installer/uninstall.exe"
 IDR_RUNNERS RCDATA "runners.txt"
-IDR_BANNER RCDATA "../../docs/images/banner.jpg"
-IDR_LOGO RCDATA "../../assets/logo/logo_128.png"
+IDR_INTRO RCDATA "build/installer/intro.bin"
+110 RCDATA "images/s01_salon.jpg"
+111 RCDATA "images/s02_pink.jpg"
+112 RCDATA "images/s03_street.jpg"
+113 RCDATA "images/s04_braids.jpg"
+114 RCDATA "images/s05_redhair.jpg"
+115 RCDATA "images/s06_dreads.jpg"
+116 RCDATA "images/s07_waves.jpg"
+117 RCDATA "images/s08_tattoos.jpg"
+118 RCDATA "images/s09_afro.jpg"
+119 RCDATA "images/s10_parlor.jpg"
+120 RCDATA "images/s11_station.jpg"
+121 RCDATA "images/u01_menu.jpg"
+122 RCDATA "images/u02_npc_tab.jpg"
+123 RCDATA "images/u03_face_tattoo.jpg"
+124 RCDATA "images/u04_hair_colour.jpg"
+125 RCDATA "images/u05_make_up.jpg"
+126 RCDATA "images/u06_lucia.jpg"
+127 RCDATA "images/u07_head.jpg"
+128 RCDATA "images/u08_back.jpg"
+#endif
+IDR_LOGO RCDATA "../../assets/logo/logo_256.png"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION ES_VER_COMMA
@@ -21,12 +43,17 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "iMex6K"
+#ifdef ES_UNINSTALLER
+      VALUE "FileDescription", "ExtendedShops Uninstall"
+      VALUE "OriginalFilename", "Uninstall ExtendedShops.exe"
+#else
       VALUE "FileDescription", "ExtendedShops Setup"
+      VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
+#endif
       VALUE "FileVersion", ES_VER_STR
       VALUE "ProductName", "ExtendedShops"
       VALUE "ProductVersion", ES_VER_STR
       VALUE "LegalCopyright", "GPL-3.0"
-      VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
     END
   END
   BLOCK "VarFileInfo"
