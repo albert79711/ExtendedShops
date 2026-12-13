@@ -115,7 +115,7 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     PROCESS_INFORMATION pi{};
     std::wstring line = cmd;
     const BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
-                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, nullptr, g_dir.c_str(), &si, &pi);
+                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED, nullptr, g_dir.c_str(), &si, &pi);
     if (err != INVALID_HANDLE_VALUE)
         CloseHandle(err);
     if (!ok) {
@@ -135,9 +135,14 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     }();
     if (job && !AssignProcessToJobObject(job, pi.hProcess))
         log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) + "): it may outlive the game");
+    ResumeThread(pi.hThread); // started suspended: it is in the job before its first instruction runs
     CloseHandle(pi.hThread);
     if (wait) {
-        WaitForSingleObject(pi.hProcess, 120000);
+        if (WaitForSingleObject(pi.hProcess, 120000) != WAIT_OBJECT_0) {
+            log("esconvert did not end within 2 minutes: ended");
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 5000);
+        }
         DWORD code = 1;
         GetExitCodeProcess(pi.hProcess, &code);
         if (exit_code)
