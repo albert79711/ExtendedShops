@@ -4,6 +4,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -254,6 +255,7 @@ SafeMutex g_pause_mutex;
 std::wstring g_pause_folder;
 void (*g_pause_log)(const std::string&) = nullptr;
 int g_pause_lists = 0;
+std::atomic<uint64_t> g_pause_list_ms{0}; // 0.32.252: when the pause list was last parsed
 constexpr uint32_t kViseRowLabel = 0x4C415251u; // VISE's text key of plugin pause rows (vise.log "label=")
 
 bool rd(const void* p, void* out, size_t n)
@@ -375,6 +377,8 @@ void write_pause_element(std::string& f, const void* element, int depth, bool& r
 }
 } // namespace
 
+uint64_t pause_list_parsed_ms() { return g_pause_list_ms.load(); }
+
 void pause_research_configure(const std::wstring& folder, void (*log)(const std::string&))
 {
     std::lock_guard<SafeMutex> g(g_pause_mutex);
@@ -389,7 +393,7 @@ void pause_research(void* element, bool after)
     // the list VISE puts its row into: the number of children changes during the call
     // (the parser calls itself for nested lists: a stack per thread)
     static thread_local std::vector<std::pair<const void*, size_t>> stack;
-    if (g_pause_lists >= 6 || g_pause_folder.empty())
+    if (g_pause_folder.empty())
         return;
     uint8_t e[kElementBytes];
     const size_t n = rd(element, e, sizeof e) ? children_of(e).size() : 0;
@@ -409,6 +413,7 @@ void pause_research(void* element, bool after)
     }
     if (before_count == n || n < 3 || n > 16)
         return;
+    g_pause_list_ms = GetTickCount64();
     std::lock_guard<SafeMutex> g(g_pause_mutex);
     if (g_pause_lists >= 6)
         return;
