@@ -88,7 +88,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.322";
+constexpr const char* kVersion = "0.32.324";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -2238,6 +2238,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
     g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
+    {
+        // [ExtendedShops] npc_guard (0.32.324, default 1): NPCs of the other body never wear a file fitted for the player
+        int guard = GetPrivateProfileIntW(L"ExtendedShops", L"npc_guard", -1, g_ini.c_str());
+        if (guard < 0) {
+            guard = 1;
+            WritePrivateProfileStringW(L"ExtendedShops", L"npc_guard", L"1", g_ini.c_str());
+        }
+        extshops::kept_styles_set_npc_guard(guard != 0);
+    }
     g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
     g_tidy_old_styles = GetPrivateProfileIntW(L"Developer", L"tidy_old_styles", 1, g_ini.c_str()) != 0;
     g_unworn_grillz = GetPrivateProfileIntW(L"Developer", L"unworn_grillz", 1, g_ini.c_str()) != 0;

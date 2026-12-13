@@ -55,6 +55,11 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn k
 bool body_fit_any_stuck();
 // 0.32.235: kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
+// 0.32.324 NPC guard: a part model of the kit (or its base kits) whose slot streams a file converted for another body
+// than `body` (1 female, 2 male) right now, 0 when none (or the list is busy)
+uint64_t body_fit_kit_clash(uint32_t kit, int body);
+// 0.32.324: no model of the kit streams a converted file now and none is wanted by a character's style (a safe stand-in)
+bool body_fit_kit_free(uint32_t kit);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops
