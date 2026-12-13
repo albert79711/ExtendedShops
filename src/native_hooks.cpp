@@ -2677,14 +2677,15 @@ bool is_other_characters_style_here(uint32_t item)
     return it != g_partner_items.end() && it->second.count(item) != 0;
 }
 
-std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
+std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop, int who)
 {
     if (shop == ResetShop::NailSalon)
         return {}; // one salon for both characters
     const bool barber = shop == ResetShop::Barber;
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
-    const bool lucia = here == kBarberLucia || here == kTattooLucia;
-    const bool jason = here == kBarberJason || here == kTattooJason;
+    // 0.32.241: who 1 Jason / 2 Lucia names the character outside a shop (the mod window's Help page)
+    const bool lucia = who ? who == 2 : here == kBarberLucia || here == kTattooLucia;
+    const bool jason = who ? who == 1 : here == kBarberJason || here == kTattooJason;
     if (!lucia && !jason)
         return {};
     const uint32_t type = barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
@@ -2711,11 +2712,11 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop)
     return {items.begin(), items.end()};
 }
 
-std::vector<uint32_t> own_styles_of_this_character(ResetShop shop)
+std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who)
 {
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
-    const bool lucia = here == kBarberLucia || here == kTattooLucia;
-    const bool jason = here == kBarberJason || here == kTattooJason;
+    const bool lucia = who ? who == 2 : here == kBarberLucia || here == kTattooLucia;
+    const bool jason = who ? who == 1 : here == kBarberJason || here == kTattooJason;
     uint32_t type = kNailSalon;
     if (shop != ResetShop::NailSalon) {
         if (!lucia && !jason)

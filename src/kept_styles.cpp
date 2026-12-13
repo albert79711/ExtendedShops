@@ -3264,11 +3264,32 @@ void watch_removal(EntityHandle ped)
     have_last = true;
 }
 
-void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false)
+// 0.32.241: which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
+struct RemoveFilter {
+    uint32_t groups = 0;
+    int hair_sub = -1;   // -1 every hair item, 0 hairstyles only, 1 hair colours only
+    bool all = false;    // the game's own styles of those kinds too
+    bool barber_all = true; // every style the other character's barber sells (a tile for all barber kinds)
+    int who = 0;         // 0 by the shop the player is in, 1 Jason, 2 Lucia
+    bool match(uint32_t key) const
+    {
+        AppearanceItem a{};
+        if (!describe(key, a) || !(groups & group_bit(a.group)))
+            return false;
+        return a.group != StyleGroup::Hair || hair_sub < 0 || (a.sub_page == 1) == (hair_sub == 1);
+    }
+    bool hairstyles() const { return (groups & group_bit(StyleGroup::Hair)) && hair_sub != 1; }
+    bool match_barber(uint32_t key) const
+    {
+        AppearanceItem a{};
+        return barber_all || match(key) || (!describe(key, a) && hairstyles());
+    }
+};
+
+void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, const ResetAction& act,
+                      const RemoveFilter& f, uint32_t tile, uint32_t inventory_in, bool quiet)
 {
-    const ResetAction* action = reset_action_of_item(tile);
-    if (!action)
-        return;
+    const ResetAction* action = &act;
     {
         // What the player wears now: compared a moment later, it shows which kits the removal really took off.
         std::vector<uint32_t> parts;
@@ -3283,7 +3304,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         if (it != g_kept.end()) {
             std::vector<uint32_t> stay;
             for (uint32_t kit : it->second)
-                (style_is_of(kit, action->groups) ? kept : stay).push_back(kit);
+                (f.match(kit) ? kept : stay).push_back(kit);
             if (!kept.empty()) {
                 if (stay.empty())
                     g_kept.erase(it);
@@ -3297,14 +3318,14 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     // Worn items in the inventory would be put back on by the game: the other character's styles (real items), NPC
     // styles the mod booked (book_npc_styles), and the tile itself, should the game have booked it.
     size_t owned = 0, removed = 0;
-    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t inventory = inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed);
     if (inventory && inventory_calls_ready()) {
         std::vector<uint32_t> items;
         // The barbers' own items are in no table of kinds: there every style of the other character's barber
         // counts. A studio's are sorted by kind.
-        const std::vector<uint32_t> partner = other_characters_styles_of_this_character(action->shop);
+        const std::vector<uint32_t> partner = other_characters_styles_of_this_character(action->shop, f.who);
         for (uint32_t item : partner)
-            if (action->shop == ResetShop::Barber || style_is_of(item, action->groups))
+            if (action->shop == ResetShop::Barber ? f.match_barber(item) : f.match(item))
                 items.push_back(item);
         if (g_options.developer) {
             // What of the tile's kinds the inventory holds at all: the other character's styles the shop lists, and
@@ -3329,10 +3350,10 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         // The tile for every style of its kinds: the character's own styles of the game as well. They stay owned and
         // are not put on the off list (the game itself no longer wears what it unequipped).
         std::unordered_set<uint32_t> own_styles;
-        if (reset_item_takes_all(tile)) {
+        if (f.all) {
             std::unordered_set<uint32_t> listed(items.begin(), items.end());
             for (const AppearanceItem& a : kAppearanceItems)
-                if ((action->groups & group_bit(a.group)) && listed.insert(a.hash).second) {
+                if (f.match(a.hash) && listed.insert(a.hash).second) {
                     items.push_back(a.hash);
                     own_styles.insert(a.hash);
                 }
@@ -3348,14 +3369,15 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
             };
             for (uint32_t kit : kept)
                 add(kit);
-            if (action->groups & group_bit(StyleGroup::Hair))
+            if (f.hairstyles())
                 for (uint32_t kit : kVirtualHairKits)
                     add(kit);
             for (const AppearanceItem& a : kVirtualStyleKits)
-                if (action->groups & group_bit(a.group))
+                if (f.match(a.hash))
                     add(a.hash);
         }
-        items.push_back(tile);
+        if (tile)
+            items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
             if (inventory_item_count(inventory, item) == 0)
@@ -3396,10 +3418,10 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
         }
         // A hairstyle of the mod's took the place of the character's own: without it one of the game's own must
         // be worn again, or the head stays bare. The first own hairstyle the inventory holds is put on.
-        if (action->shop == ResetShop::Barber && removed) {
+        if (action->shop == ResetShop::Barber && removed && (tile || f.hairstyles())) {
             uint32_t own_hair = 0;
             bool wears_own = false;
-            for (uint32_t item : own_styles_of_this_character(action->shop)) {
+            for (uint32_t item : own_styles_of_this_character(action->shop, f.who)) {
                 const AppearanceItem* a = nullptr;
                 for (const AppearanceItem& known : kAppearanceItems)
                     if (known.hash == item) {
@@ -3459,11 +3481,11 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
                     g_dirty = true;
                 }
             };
-            if (action->groups & group_bit(StyleGroup::Hair))
+            if (f.hairstyles())
                 for (uint32_t kit : kVirtualHairKits)
                     add(kit);
             for (const AppearanceItem& a : kVirtualStyleKits)
-                if (action->groups & group_bit(a.group))
+                if (f.match(a.hash))
                     add(a.hash);
         }
     }
@@ -3517,6 +3539,59 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
         log("the mod's styles removed in a shop: message shown in the hint box");
 }
+
+void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false)
+{
+    const ResetAction* action = reset_action_of_item(tile);
+    if (!action)
+        return;
+    RemoveFilter f;
+    f.groups = action->groups;
+    f.all = reset_item_takes_all(tile);
+    remove_styles_of(host, ped, model, *action, f, tile, 0, quiet);
+}
+
+// 0.32.241 (Nico): the mod window's Help page takes the mod's styles off the current character at once, by the same
+// steps a shop's remove tile takes (kept list, off list, inventory unequip, ped, stored outfit); one pass per kind of
+// shop the kinds belong to. Bits 0-7 StyleGroup, bit 8 hairstyles only, bit 9 hair colours only.
+std::atomic<uint32_t> g_help_remove_asked{0};
+uint32_t inventory_of_model(uint32_t model);
+
+void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask)
+{
+    const uint32_t groups = ask & 0xFFu;
+    RemoveFilter f;
+    f.hair_sub = (ask & 0x100u) ? 0 : (ask & 0x200u) ? 1 : -1;
+    f.who = model == 0x1545B75Du ? 1 : model == 0x3F959856u ? 2 : 0;
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
+    constexpr uint32_t kBarber = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
+                                 group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup);
+    constexpr uint32_t kStudio = group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) |
+                                 group_bit(StyleGroup::Grills);
+    const struct {
+        uint32_t mask;
+        const ResetAction* action;
+    } passes[] = {{kBarber, &kResetActions[0]}, {kStudio, &kResetActions[1]}, {group_bit(StyleGroup::Nails), &kResetActions[4]}};
+    size_t done = 0;
+    for (const auto& p : passes) {
+        if (!(groups & p.mask))
+            continue;
+        f.groups = groups & p.mask;
+        f.barber_all = p.action->shop == ResetShop::Barber && f.groups == kBarber && f.hair_sub < 0;
+        log("help page: removing the mod's styles (groups %X, hair %d, character %d, inventory %08X)", f.groups,
+            f.hair_sub, f.who, inventory);
+        remove_styles_of(host, ped, model, *p.action, f, 0, inventory, true);
+        ++done;
+    }
+    g_redress_asked = true;
+    if (done)
+        show_message(host, g_options.mod_name, "The mod's styles were taken off. The game's own styles you own stay.",
+                     6.0f, g_log);
+}
+
+void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 0x80000000u); }
 
 // ---- the random look ------------------------------------------------------------------------------------------
 
@@ -7018,6 +7093,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_player_dressed = false;
         if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
             remove_styles(host, ped, model, tile);
+        else if (const uint32_t hr = ped.valid() && !loading ? g_help_remove_asked.exchange(0) : 0)
+            help_remove_styles(host, ped, model, hr);
         else if (ped.valid() && !loading && g_restore_asked.load() && !underwear_busy() && restore_look(ped, model))
             g_restore_asked = false;
         else if (ped.valid() && !loading && g_random_asked.exchange(false))
@@ -7165,6 +7242,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (const uint32_t tile = g_remove_asked.exchange(0)) {
         remove_styles(host, ped, model, tile);
+        return;
+    }
+    if (const uint32_t hr = g_help_remove_asked.exchange(0)) {
+        help_remove_styles(host, ped, model, hr);
         return;
     }
     if (g_restore_asked.load() && !underwear_busy() && restore_look(ped, model)) {

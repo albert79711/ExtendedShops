@@ -1110,6 +1110,31 @@ extshops::GuiRow info_row(const std::string& label, const std::string& value)
     return r;
 }
 
+struct GuiHelpKind {
+    const char* id;
+    const char* label;
+    const char* help;
+    uint32_t ask; // kept_styles_help_remove: StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only
+};
+constexpr uint32_t help_bit(extshops::StyleGroup g) { return 1u << static_cast<unsigned>(g); }
+const GuiHelpKind kGuiHelpKinds[] = {
+    {"help_hair", "Remove the mod's hairstyle", "The NPC hairstyle (or the other character's) comes off; your own hair comes back.",
+     help_bit(extshops::StyleGroup::Hair) | 0x100u},
+    {"help_hair_colour", "Remove the mod's hair colour", "The NPC hair colour comes off.",
+     help_bit(extshops::StyleGroup::Hair) | 0x200u},
+    {"help_beard", "Remove the mod's beard", "NPC beards and the other character's beards come off.",
+     help_bit(extshops::StyleGroup::FacialHair)},
+    {"help_brows", "Remove the mod's eyebrows", "NPC eyebrows come off.", help_bit(extshops::StyleGroup::Brows)},
+    {"help_makeup", "Remove the mod's make-up", "NPC make-up comes off.", help_bit(extshops::StyleGroup::Makeup)},
+    {"help_tattoos", "Remove the mod's tattoos", "NPC tattoos (face tattoos too) and the other character's tattoos come off.",
+     help_bit(extshops::StyleGroup::Tattoos)},
+    {"help_piercings", "Remove the mod's piercings", "NPC piercings and the other character's piercings come off.",
+     help_bit(extshops::StyleGroup::Piercings)},
+    {"help_grills", "Remove the mod's grillz", "NPC grillz and the other character's grillz come off.",
+     help_bit(extshops::StyleGroup::Grills)},
+    {"help_nails", "Remove the mod's nails", "NPC nails come off.", help_bit(extshops::StyleGroup::Nails)},
+};
+
 std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 {
     using extshops::GuiPage;
@@ -1248,6 +1273,25 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
                                   "the small window. Nothing is downloaded."));
     pages.push_back(std::move(msg));
+
+    // 0.32.241 (Nico): a Help page that takes the mod's styles off the current character at once, should something
+    // not work. Same steps as the shops' remove tiles (kept list, inventory unequip, ped, stored outfit).
+    if (!setup) {
+        GuiPage help{"Help", "If a style of the mod sticks or looks wrong: take it off here, right now, no shop needed.", {}};
+        extshops::GuiRow t;
+        t.kind = extshops::GuiKind::Text;
+        t.label = "Takes off the current character's NPC styles and the other character's styles that ExtendedShops "
+                  "added. The game's own styles you own are kept. Buy a style in a shop to wear it again.";
+        help.rows.push_back(t);
+        help.rows.push_back(section_row("Everything"));
+        help.rows.push_back(action_row("help_all", "Remove all styles of the mod",
+                                       "Hair, hair colour, beard, brows, make-up, tattoos, piercings, grillz and nails of "
+                                       "the mod come off the current character at once and stay off."));
+        help.rows.push_back(section_row("One kind"));
+        for (const GuiHelpKind& k : kGuiHelpKinds)
+            help.rows.push_back(action_row(k.id, k.label, k.help));
+        pages.push_back(std::move(help));
+    }
 
     if (setup) {
         GuiPage fin{"Done", "You can change all of this later: VISE menu > ExtendedShops.", {}};
@@ -1600,6 +1644,17 @@ void gui_do(const extshops::GuiInput& in)
         extshops::fit_test_request(4);
     } else if (id == "dev_fit_undo") {
         extshops::fit_test_request(2);
+    } else if (id == "help_all") {
+        extshops::kept_styles_help_remove(0xFFu);
+        log_line("menu window: help: remove all styles of the mod");
+        menu_message("Taking all styles of the mod off ...", "help-remove");
+    } else if (id.rfind("help_", 0) == 0) {
+        for (const GuiHelpKind& k : kGuiHelpKinds)
+            if (id == k.id) {
+                extshops::kept_styles_help_remove(k.ask);
+                log_line(std::string("menu window: help: ") + k.label);
+                menu_message(std::string(k.label) + " ...", "help-remove");
+            }
     }
     g_gui_build_wait = 0.0; // show the change at once
 }
