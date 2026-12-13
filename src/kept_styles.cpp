@@ -47,6 +47,9 @@ bool tied_hair_blocks_store(EntityHandle ped, uint32_t model);
 EntityHandle shop_ped();
 namespace {
 
+// 0.32.222: the looks the game builds behind a loading screen are no shop previews (2026-12-13 06:26: they made
+// the wheel-portrait check think a shop menu was open, so neither character's portrait was redrawn: both bald)
+std::atomic<bool> g_loading_now{false};
 constexpr uint64_t kPurchaseWindowMs = 120000; // a purchase belongs to the preview at most this long before it
 constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses the player from the inventory first
 constexpr double kLoadGiveUpSeconds = 5.0;
@@ -1571,6 +1574,8 @@ void on_preview_kit(uint32_t kit)
         watch_item_texts();
     if (g_options.developer && kit == watched_item())
         watch_item_texts(); // research: the NPC beard colour the tab code watches ("Applied" on every tile)
+    if (g_loading_now.load(std::memory_order_relaxed))
+        return; // behind a loading screen: the game dresses the characters, no shop previews anything
     g_last_kit.store(kit, std::memory_order_relaxed);
     g_last_kit_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
@@ -6338,8 +6343,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static bool was_loading = false;
         if (loading && !was_loading)
             random_look_end_at_loading();
+        if (!loading && was_loading)
+            g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
         was_loading = loading;
         g_in_loading = loading;
+        g_loading_now.store(loading, std::memory_order_relaxed);
     }
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
