@@ -56,11 +56,15 @@ void body_fit_early_tick(double dt);
 void body_fit_on_preview(uint32_t kit);
 // 0.32.292: every frame (game thread): goes on with a pass over the converted files that is under way
 void body_fit_swap_tick();
-void body_fit_start_early_thread(); // 0.32.352: converted files on in the start screens, before the save's look streams
+void body_fit_open_early(); // 0.32.360: game start (not a hot reload): the save-read hook may switch files
+void body_fit_early_hook(); // called from the item definition lookup hook (the game's thread reading the save)
 // 0.32.292: the played model, as soon as it is known. True when the played character changed (a switch)
 bool body_fit_model_seen(uint32_t model);
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body
 bool body_fit_any_stuck();
+std::string body_fit_stuck_text(); // 0.32.360: "N slots: <hash/type> ..." for the log
+std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits); // 0.32.360: the other character's ped
+bool body_fit_companion_any_stuck();
 // 0.32.235: kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
 // 0.32.324 NPC guard: a part model of the kit (or its base kits) whose slot streams a file converted for another body
