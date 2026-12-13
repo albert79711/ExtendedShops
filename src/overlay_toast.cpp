@@ -684,7 +684,10 @@ void side_build()
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2] : std::wstring();
+                // 0.32.291 (Nico: "More" showed left / right arrows with nothing to choose): a value that starts with
+                // \x03 belongs to a row that only opens; it is shown plain at the right, without arrows
+                const bool plain = type == L'v' && parts.size() > 2 && !parts[2].empty() && parts[2][0] == L'\x03';
+                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
                 const int idx = parts.size() > 3 && !parts[3].empty() ? _wtoi(parts[3].c_str()) : -1;
                 // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
                 // draws <key> as a small key cap inside the row (same row height)
@@ -713,7 +716,7 @@ void side_build()
                 }
                 const int rx = x0 - u / 2;
                 const int ab = row - u / 3; // 0.32.270: the arrow buttons, big enough for the mouse
-                if (!draw && type == L'v')
+                if (!draw && type == L'v' && !plain)
                     val_col = std::max<int>(val_col, vs.cx + u * 2);
                 const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
                 const int full = std::max(row_w, w - pad - u / 2 - rx);
@@ -774,12 +777,13 @@ void side_build()
                         text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, label);
                         const int rb = rx + full - px / 3, lb = rb - ab - val_col - ab;
                         const int abx[2] = {lb, rb - ab};
-                        for (int side = 0; side < 2; ++side) {
+                        for (int side = 0; side < 2 && !plain; ++side) {
                             const std::wstring g = side ? L"\x203A" : L"\x2039";
                             const SIZE gs = measure(f_arrow, g);
                             text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
                         }
-                        text_at(f_chip, sel ? kText : kText2, lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
+                        text_at(f_chip, sel ? kText : kText2, plain ? rb - u / 2 - vs.cx : lb + ab + (val_col - vs.cx) / 2,
+                                cy - vs.cy / 2, value);
                     }
                 }
                 right = std::max<int>(right, rx + row_w);

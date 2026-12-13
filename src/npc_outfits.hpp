@@ -40,6 +40,8 @@ void npc_outfit_wanted(uint32_t kit);
 // 0.32.235: the outfit of the model that brings the kit is given back for ms and not asked for again meanwhile
 // (a kept style's outfit holds its drawables loaded, so a converted file could never be swapped in). Any thread.
 void npc_outfit_let_go(uint32_t kit, uint32_t ms);
+// 0.32.289: all outfits the mod asked for are given back for ms (a character switch), then asked for again
+void npc_outfits_let_go_all(uint32_t ms);
 
 // From the plugin tick (game script thread).
 void npc_outfits_tick(uintptr_t image_base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&));
