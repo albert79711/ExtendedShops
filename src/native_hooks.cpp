@@ -1925,6 +1925,8 @@ void developer_log_again()
 namespace {
 
 // Installs a MinHook detour on game code after checking its first bytes.
+// 0.32.240: for one hook, also chain onto a relative jump (E9) another mod put there (MinHook moves it)
+bool g_allow_rel_jump = false;
 template <typename Fn>
 bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
                const char* name, std::string& details)
@@ -1933,7 +1935,8 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
     // Another mod may have hooked the same function with an absolute jump (jmp [rip+0], then the address). MinHook
     // chains onto that: our detour first, then theirs.
     static constexpr uint8_t kForeignJump[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00};
-    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0;
+    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0 ||
+                         (g_allow_rel_jump && *static_cast<const uint8_t*>(target) == 0xE9);
     if (!foreign && std::memcmp(target, code, code_size) != 0) {
         char bytes[80] = {};
         int at = 0;
@@ -2604,6 +2607,16 @@ void detour_layout_parse(void* parser, void* element, void* destination)
     g_orig_layout_parse(parser, element, destination);
 }
 
+// 0.32.240: the pause menu research (ui_research.cpp pause_research): before and after the call, so a row VISE puts
+// into the list inside its own detour of this function shows on one side.
+bool g_pause_research = false;
+void detour_layout_parse_pause(void* parser, void* element, void* destination)
+{
+    pause_research(element, false);
+    g_orig_layout_parse(parser, element, destination);
+    pause_research(element, true);
+}
+
 // Research (developer mode): which picture keys the menus ask the game's asset lookup for. An item's UI data holds
 // three 64-bit values per picture; this shows which of them is the asset's key.
 constexpr uint32_t kAssetLookupRva = 0x04037A10u;
@@ -2741,6 +2754,8 @@ void set_layout_research(bool on)
     g_layout_research = on;
 }
 
+void set_pause_research(bool on) { g_pause_research = on; }
+
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
 {
     HookReport r;
@@ -2830,6 +2845,13 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
                                  &detour_layout_parse, &g_orig_layout_parse, "menu layout parser (developer)",
                                  r.details);
+        ++r.wanted;
+    } else if (g_pause_research) {
+        g_allow_rel_jump = true;
+        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                                 &detour_layout_parse_pause, &g_orig_layout_parse, "menu layout parser (pause research)",
+                                 r.details);
+        g_allow_rel_jump = false;
         ++r.wanted;
     }
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.

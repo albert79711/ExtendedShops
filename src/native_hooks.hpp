@@ -54,6 +54,7 @@ std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who = 0);
 
 // Developer: watch the game's menu layout parser (ui_research.hpp). Call before the hooks are installed.
 void set_layout_research(bool on);
+void set_pause_research(bool on); // 0.32.240: pause menu list research (ui_research.cpp)
 
 // Developer diagnostics log each (item, caller) pair once; this starts them over (at a loading screen).
 void developer_log_again();
