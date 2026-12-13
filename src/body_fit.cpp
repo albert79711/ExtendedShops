@@ -2,6 +2,7 @@
 #include "dev_triggers.hpp"
 
 #include "rig_pairs.hpp"
+#include "face_part_models.hpp"
 #include "appearance_items.hpp"
 #include "kept_styles.hpp"
 
@@ -1009,6 +1010,62 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
     fclose(f);
     return models.size();
 }
+// 0.32.317: which kits bring their own lashes (1) / brows (2): the model of the first record with parts (variants
+// through their base kit), looked up in kFacePartModels. Kit records do not change: one answer per kit, cached.
+std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
+{
+    static std::mutex mx;
+    static std::unordered_map<uint32_t, uint8_t> cache;
+    static std::unordered_map<uint64_t, uint8_t> models;
+    std::vector<uint8_t> out(kits.size(), 0);
+    if (!g_base)
+        return out;
+    std::lock_guard<std::mutex> l(mx);
+    if (models.empty())
+        for (const FacePartModel& f : kFacePartModels)
+            models[f.model] = f.flag;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    bool indexed = false;
+    for (size_t i = 0; i < kits.size(); ++i) {
+        const auto c = cache.find(kits[i]);
+        if (c != cache.end()) {
+            out[i] = c->second;
+            continue;
+        }
+        if (!indexed) {
+            build_index_into(index);
+            indexed = true;
+        }
+        const auto it = index.find(kits[i]);
+        if (it == index.end())
+            continue; // not in the store now: asked again next time
+        uintptr_t rec = it->second;
+        uint8_t flag = 0;
+        for (int depth = 0; depth < 4 && rec; ++depth) {
+            uint32_t cnt = 0, base = 0;
+            uintptr_t pp = 0;
+            if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+                break;
+            if (cnt && pp) {
+                for (uint32_t j = 0; j < cnt && j < 16; ++j) {
+                    uint64_t m = 0;
+                    if (rd(pp + size_t(j) * 184 + 8, m) && m)
+                        if (const auto f = models.find(m); f != models.end())
+                            flag |= f->second;
+                }
+                break;
+            }
+            if (!rd(rec + 4, base) || !base)
+                break;
+            const auto b = index.find(base);
+            rec = b == index.end() ? 0 : b->second;
+        }
+        if (cache.size() < 20000)
+            cache[kits[i]] = flag;
+        out[i] = flag;
+    }
+    return out;
+}
 // 0.32.210: the part models of one kit (a style reported in a shop), variants through their base kit; no lock
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
 {
@@ -1056,6 +1113,8 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     return out;
 }
 namespace { std::mutex g_prev_mx; std::vector<std::pair<uint32_t, uint64_t>> g_prev_times; }
+static std::atomic<uint32_t> g_last_stuck_kit{0}; // see body_fit_stuck_kits
+static std::atomic<uint64_t> g_last_stuck_ms{0};
 std::vector<uint32_t> body_fit_last_previewed()
 {
     std::lock_guard<std::mutex> l(g_prev_mx);
@@ -1096,6 +1155,12 @@ std::vector<uint32_t> body_fit_last_previewed()
     for (uint32_t k : bursts.back()) // then the newest burst as it is (a worn style looked at)
         if (std::find(out.begin(), out.end(), k) == out.end())
             out.push_back(k);
+    // 0.32.321: a worn style taken off the preview for its slots in the last 60 s is what the player sees broken
+    if (const uint32_t held = g_last_stuck_kit.load(std::memory_order_relaxed);
+        held && now - g_last_stuck_ms.load(std::memory_order_relaxed) < 60000) {
+        out.erase(std::remove(out.begin(), out.end(), held), out.end());
+        out.insert(out.begin(), held);
+    }
     return out;
 }
 void body_fit_material_test(bool on)
@@ -1206,6 +1271,9 @@ bool repl_holds(const Repl& r)
     const uint32_t str = str_of(r.hash, r.type);
     return str != 0xFFFFFFFF && slot_loaded(str);
 }
+// 0.32.321: the worn style last found holding a slot of the wrong shape. A report in the shop named the tile
+// before it (Nico 19:05, NPC Hairstyle 559 = AC80C910 worn, report took BA178A12): the held style had just been
+// taken off the preview, so it was in no preview burst.
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
 {
     std::vector<uint32_t> out;
@@ -1258,6 +1326,10 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
         }
         if (hit)
             out.push_back(kit);
+    }
+    if (!out.empty()) {
+        g_last_stuck_kit.store(out[0], std::memory_order_relaxed);
+        g_last_stuck_ms.store(GetTickCount64(), std::memory_order_relaxed);
     }
     return out;
 }
