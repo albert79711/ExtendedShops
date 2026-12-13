@@ -631,6 +631,8 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
+    if (I == g_add_to_ped && c->arg_count >= 3 && c->args)
+        before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
         // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
