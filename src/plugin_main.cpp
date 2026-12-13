@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.249";
+constexpr const char* kVersion = "0.32.253";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -180,6 +180,8 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
+    g_random.hair_length = num(L"hair_length", 0, 0, 3);              // 0.32.253
+    g_random.dreads = num(L"dreads", 0, 0, 2);
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -1775,6 +1777,10 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
+        WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
+    }
     if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
         WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)

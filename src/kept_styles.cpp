@@ -16,6 +16,7 @@
 #include "mod_actions.hpp"
 #include "native_hooks.hpp"
 #include "style_themes.hpp"
+#include "hair_types.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
 
@@ -4289,6 +4290,7 @@ bool category_in_zone(uint32_t category, uint32_t zone)
 std::atomic<int> g_tag_change{-1};
 std::atomic<int> g_better_change{-1};
 std::atomic<int> g_only_es_change{-1};
+std::atomic<int> g_hair_pref_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
 
@@ -4327,6 +4329,39 @@ constexpr StyleRecipe kStyleRecipes[] = {
     {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
     {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20},    // 0.32.237 (Nico): tattoos on every place there is
 };
+// 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
+// style_rigs by kit, others by the 3D model the kit store names (cached once known).
+uint8_t hair_type_of(uint32_t key)
+{
+    static const std::unordered_map<uint32_t, uint8_t> by_kit = [] {
+        std::unordered_map<uint32_t, uint8_t> m;
+        for (const HairKitType& t : kHairKitTypes)
+            m[t.kit] = t.type;
+        return m;
+    }();
+    static const std::unordered_map<uint64_t, uint8_t> by_model = [] {
+        std::unordered_map<uint64_t, uint8_t> m;
+        for (const HairModelType& t : kHairModelTypes)
+            m[t.model] = t.type;
+        return m;
+    }();
+    static std::unordered_map<uint32_t, uint8_t> cache;
+    if (const auto it = by_kit.find(key); it != by_kit.end())
+        return it->second;
+    if (const auto it = cache.find(key); it != cache.end())
+        return it->second;
+    std::vector<uint32_t> kits = kits_of_item(key);
+    if (std::find(kits.begin(), kits.end(), key) == kits.end())
+        kits.push_back(key);
+    for (uint32_t k : kits)
+        for (uint64_t m : body_fit_kit_models(k))
+            if (const auto it = by_model.find(m); it != by_model.end()) {
+                cache[key] = it->second;
+                return it->second;
+            }
+    return 0;
+}
+
 uint8_t style_theme_of(uint32_t kit)
 {
     static const std::unordered_map<uint32_t, uint8_t> map = [] {
@@ -4432,6 +4467,33 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
         }
+    // 0.32.253 (Nico): preferred hair length and dreads (unknown types are left out while a preference is set; a
+    // preference no hairstyle meets leaves the pool as it is).
+    if (g_random.hair_length || g_random.dreads) {
+        const auto fits = [](uint32_t k) {
+            const uint8_t t = hair_type_of(k);
+            if (!t)
+                return false;
+            if (g_random.hair_length && (t & 3) != g_random.hair_length)
+                return false;
+            if (g_random.dreads == 1 && (t & 4))
+                return false;
+            if (g_random.dreads == 2 && !(t & 4))
+                return false;
+            return true;
+        };
+        RandomPools q;
+        for (uint32_t k : hair.npc)
+            if (fits(k))
+                q.npc.push_back(k);
+        for (uint32_t k : hair.game)
+            if (fits(k))
+                q.game.push_back(k);
+        log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit", g_random.hair_length,
+            g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size());
+        if (!q.npc.empty() || !q.game.empty())
+            hair = std::move(q);
+    }
     if (g_random.only_es)
         for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz})
             p->game.clear();
@@ -5389,7 +5451,7 @@ int underwear_set_count();
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads };
 // 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
@@ -5449,7 +5511,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
 {
     // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
-                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
+                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::HairLength, -1}, {MenuRow::Dreads, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i) {
         if (lucia && !g_options.lucia_beards && (i == kTagBeard || i == kTagBeardColour))
@@ -5510,6 +5572,8 @@ std::string menu_caption(const MenuItem& it)
             return "";
         return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
     }
+    case MenuRow::HairLength: return "Which hair lengths new looks pick";
+    case MenuRow::Dreads: return "Dreadlocks allowed, left out, or only them";
     case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
     case MenuRow::Better: return "On: a style that was just worn sits out the next 10 to 20 looks";
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
@@ -5586,6 +5650,16 @@ void random_panel_tick()
             menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
                                                                   : std::string("Off")) + "\n";
             break;
+        case MenuRow::HairLength: {
+            static const char* const kLen[] = {"Any", "Short", "Medium", "Long"};
+            menu += "[" + sel + "v|Hair length|" + kLen[std::clamp(g_random.hair_length, 0, 3)] + "\n";
+            break;
+        }
+        case MenuRow::Dreads: {
+            static const char* const kDr[] = {"Allowed", "None", "Only dreads"};
+            menu += "[" + sel + "v|Dreads|" + kDr[std::clamp(g_random.dreads, 0, 2)] + "\n";
+            break;
+        }
         case MenuRow::OnlyEs: menu += "[" + sel + "v|Only ES styles|" + (g_random.only_es ? "On" : "Off") + "\n"; break;
         case MenuRow::Better: menu += "[" + sel + "v|Better randomness|" + (g_random.better_random ? "On" : "Off") + "\n"; break;
         case MenuRow::Camera: menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n"; break;
@@ -6722,6 +6796,18 @@ bool menu_value_change(int dir)
         }
         return false;
     case MenuRow::Kind: ev_next_kind(dir); return true;
+    case MenuRow::HairLength:
+        g_random.hair_length = (g_random.hair_length + (dir > 0 ? 1 : 3)) % 4;
+        g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
+    case MenuRow::Dreads:
+        g_random.dreads = (g_random.dreads + (dir > 0 ? 1 : 2)) % 3;
+        g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
     case MenuRow::OnlyEs:
         {
         g_random.only_es = !g_random.only_es;
@@ -6872,6 +6958,18 @@ void random_pad_tick(const vise::Host& host)
         case MenuRow::Save: g_pad_events.fetch_or(128); break;
         case MenuRow::Previous: g_pad_events.fetch_or(64); break;
         case MenuRow::Kind: ev_next_kind(1); break;
+        case MenuRow::HairLength:
+            g_random.hair_length = (g_random.hair_length + 1) % 4;
+            g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+            play_sound_cue(SoundCue::Up);
+            g_random_include_gen.fetch_add(1);
+            break;
+        case MenuRow::Dreads:
+            g_random.dreads = (g_random.dreads + 1) % 3;
+            g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+            play_sound_cue(SoundCue::Up);
+            g_random_include_gen.fetch_add(1);
+            break;
         case MenuRow::OnlyEs:
             {
         g_random.only_es = !g_random.only_es;
@@ -7981,6 +8079,7 @@ int kept_styles_take_include_change() { return g_include_change.exchange(-1); }
 int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }
 int kept_styles_take_only_es_change() { return g_only_es_change.exchange(-1); }
+int kept_styles_take_hair_pref_change() { return g_hair_pref_change.exchange(-1); }
 bool kept_styles_random_tag(int i) { return tag_on(i); }
 void kept_styles_set_random_tag(int i, bool on)
 {

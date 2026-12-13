@@ -66,6 +66,8 @@ struct RandomLookOptions {
     int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    int hair_length = 0;        // 0.32.253 (Nico): 0 any, 1 short, 2 medium, 3 long
+    int dreads = 0;             // 0.32.253: 0 any, 1 no dreads, 2 only dreads
     bool only_es = false;       // 0.32.237 (Nico): only NPC styles the mod brings, no game styles
     bool better_random = true;  // 0.32.202 (Nico): a rolled style sits out the next 10 to 20 rolls
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
@@ -123,6 +125,7 @@ const char* random_tag_title(int i);
 const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
+int kept_styles_take_hair_pref_change(); // -1, or hair_length | dreads << 4 after a change in the panel
 int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
