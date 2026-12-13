@@ -1491,11 +1491,12 @@ void body_fit_early_tick(double dt)
     if (!last_rig)
         return;
     need_load_saved();
-    static double since = 2.0;
+    static uint64_t last_ms = 0; // real time (dt is one frame's time, this runs about twice a second)
     static bool told = false;
-    if ((since += dt) < 1.0 && !g_repl_cursor)
+    const uint64_t now = GetTickCount64();
+    if (now - last_ms < 1000 && !g_repl_cursor)
         return;
-    since = 0.0;
+    last_ms = now;
     const bool on = repl_tick(last_rig, 250.0);
     if (!told && g_log && !g_repl_cursor) {
         told = true;
@@ -1504,7 +1505,7 @@ void body_fit_early_tick(double dt)
     }
 }
 
-// 0.32.289, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
+// 0.32.292, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
 // only went on inside body_fit_tick, which kept_styles calls twice a second: 15 ms of work per half second.
 void body_fit_swap_tick()
 {
