@@ -483,12 +483,26 @@ int fit_kit(uint32_t kit, int rig)
             if (own_replaced)
                 base = 0;
         }
+        // 0.32.231: the hidden head poly stands in only on kits made for the OTHER body (Lucia's base brow/lash
+        // kits, converted hair). Male NPC beards carry scextrahiddenpoly_fr1_001 themselves and look right with it
+        // on Jason; swapped to the male one nearly all of them showed faults (Nico 07:37)
+        auto hidden_poly = [](uint64_t m) { return m == 0x1A49A1C5BB7DA0A2ull || m == 0xF1F972A2338A2A96ull; };
+        bool other_body = false;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts && !other_body; ++i) {
+            uint64_t m0 = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m0) || !m0 || hidden_poly(m0))
+                continue;
+            if (replaced_now(m0, rig) || pair_for(m0, rig))
+                other_body = true;
+        }
         for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
             const uintptr_t at = parts + size_t(i) * 184 + 8;
             uint64_t v[4];
             if (!copy(v, at, sizeof v))
                 break;
             const RigPair* p = pair_for(v[0], rig);
+            if (p && hidden_poly(v[0]) && !other_body)
+                p = nullptr;
             // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
             // that model cannot draw (black)
             const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;

@@ -861,7 +861,7 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal fit 5 kinds={} fit={} all88={}",
+    let jhead = format!("# esconvert journal fit 6 kinds={} fit={} all88={}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
@@ -1125,7 +1125,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 5): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 6): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
@@ -1134,6 +1134,9 @@ fn run() -> Result<()> {
         };
         let new: std::collections::HashSet<(String, String)> = lines.iter().filter_map(|l| key(l)).collect();
         let old = std::fs::read_to_string(out.join("converted.txt")).unwrap_or_default();
+        // 0.32.231: the head of the last FULL run stays (a short run wrote "fit 5" over a fit 4 list on 12-12 and the
+        // full re-run the mod starts for an older head never came)
+        if let Some(h) = old.lines().next().filter(|h| h.starts_with("# converted models")) { txt = format!("{h}\n"); }
         for l in old.lines().skip(1) {
             if key(l).is_some_and(|k| new.contains(&k)) { continue; }
             txt.push_str(l); txt.push('\n');
