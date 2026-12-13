@@ -20,7 +20,7 @@ SKIP = {  # hooked on their own in native_hooks.cpp
 # _GET_INCLUDED_KITS_FOR_MODEL: the shops call a style "Applied" when this fails for the item's outfit (see
 # native_aliases.cpp), which it does for every NPC style.
 EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES", "MISC::_DOES_KIT_EXIST",
-         "MISC::_GET_INCLUDED_KITS_FOR_MODEL"}
+         "MISC::_GET_INCLUDED_KITS_FOR_MODEL", "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]

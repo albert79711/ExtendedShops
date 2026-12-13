@@ -186,6 +186,7 @@ thread_local uint32_t t_kit_asked = 0; // the kit _DOES_KIT_EXIST was last asked
 size_t g_fillout_ui_data = SIZE_MAX;
 size_t g_add_to_ped = SIZE_MAX;
 size_t g_apply_to_ped = SIZE_MAX;
+size_t g_fetch_kits = SIZE_MAX;
 size_t g_has_tag = SIZE_MAX;
 size_t g_has_any_tag = SIZE_MAX;
 
@@ -633,6 +634,8 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args)
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
+    if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
+        before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
         // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
@@ -1014,6 +1017,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_add_to_ped = i;
         else if (std::strcmp(name, "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED") == 0)
             g_apply_to_ped = i;
+        else if (std::strcmp(name, "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC") == 0)
+            g_fetch_kits = i;
         const uintptr_t target = base + kAliasSites[i].rva;
         if (!is_native_handler(target, kAliasSites[i].hash))
             continue;
