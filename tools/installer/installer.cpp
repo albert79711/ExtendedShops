@@ -2633,12 +2633,17 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_DESTROY:
         if (g.relaunched) {
             // the copy in %TEMP% removes itself once it has exited
-            std::wstring cmd = L"cmd.exe /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
+            // CREATE_NO_WINDOW alone: cmd and the ping it runs share one hidden console (with DETACHED_PROCESS the
+            // ping opened a console window of its own)
+            wchar_t comspec[MAX_PATH];
+            if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
+            std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
             STARTUPINFOW si{};
             si.cb = sizeof si;
+            si.dwFlags = STARTF_USESHOWWINDOW;
+            si.wShowWindow = SW_HIDE;
             PROCESS_INFORMATION pi{};
-            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr,
-                               nullptr, &si, &pi)) {
+            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
                 CloseHandle(pi.hThread);
                 CloseHandle(pi.hProcess);
             }
