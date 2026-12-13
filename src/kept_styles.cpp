@@ -264,7 +264,7 @@ uint32_t g_use_up_model = 0;
 uint64_t g_use_up_ms = 0;
 
 // A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
-void note_bought(uint32_t model, uint32_t kit)
+void note_bought(uint32_t model, uint32_t kit, bool rolled = false)
 {
     const uint64_t slot = slot_of(kit);
     const bool npc = is_virtual_item(kit);
@@ -284,9 +284,14 @@ void note_bought(uint32_t model, uint32_t kit)
         (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
-        (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
-        g_bought_look_ms = GetTickCount64();
-        if (npc) {
+        // 0.32.278 (Nico: his own NPC make-up 160 was gone / came back during random): a random roll is no
+        // purchase - no tick passes, nothing owned is used up (log 12:53:32: the roll's 8C73BF94 had the game use
+        // up his bought C1F078D6), only the kept list changes (the backup puts it back)
+        if (!rolled) {
+            (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
+            g_bought_look_ms = GetTickCount64();
+        }
+        if (npc && !rolled) {
             g_mark_kit = kit;
             g_mark_model = model;
             g_mark_ms = GetTickCount64() + 1500;
@@ -297,7 +302,7 @@ void note_bought(uint32_t model, uint32_t kit)
         // (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
         const StyleGroup kind = a.group;
         for (uint32_t k : kits)
-            if (AppearanceItem o{}; k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
+            if (AppearanceItem o{}; !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
@@ -4999,7 +5004,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             }
     }
     for (uint32_t key : picks) {
-        note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
+        note_bought(model, key, true); // kept when an NPC style; drops kept styles of its slot either way
         if (is_virtual_item(key)) {
             std::lock_guard<SafeMutex> g(g_mutex);
             auto& free = g_free[model];
