@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.222";
+constexpr const char* kVersion = "0.32.225";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1609,6 +1609,7 @@ void VISE_CALL on_tick(void*, double dt)
     struct TickEnd {
         ~TickEnd() { extshops::tick_ended(); }
     } tick_end;
+    extshops::input_device_game_tick(g_host); // 0.32.223: the game's own accept controls, before anything acts on them
     if (!g_menu_done)
         try_register_menu(dt);
     gui_main_tick(dt);
@@ -1946,8 +1947,12 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     vise::fill_info(info, kName, kVersion, kAuthor);
+    // 0.32.223: built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
+    // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
+    if (info)
+        info->abi_minor = 1;
     vise::Host h(host);
-    if (h.check() != VISE_OK)
+    if (!host || host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1)
         return VISE_ERR_ABI_MISMATCH;
     g_host = host;
 
@@ -2194,6 +2199,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                     " hooks installed, see ExtendedShops.log");
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
+    extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
@@ -2205,6 +2211,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     vise::Host h(host);
     extshops::update_check_stop();
     extshops::tick_watch_stop();
+    extshops::input_device_detach_vise(host);
     extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();

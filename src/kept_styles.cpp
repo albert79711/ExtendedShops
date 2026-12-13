@@ -7243,4 +7243,11 @@ void set_tattoo_camera_keys(bool on)
     g_camera_keys.store(on, std::memory_order_relaxed);
 }
 
+// 0.32.224: the other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
+EntityHandle companion_ped(uint32_t& model)
+{
+    model = g_companion_model;
+    return g_companion;
+}
+
 } // namespace extshops
