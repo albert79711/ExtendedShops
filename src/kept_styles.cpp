@@ -19,6 +19,7 @@
 #include "hair_types.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
+#include "portrait_refresh.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -1522,7 +1523,7 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 }
 
 SafeMutex g_preview_mutex;
-std::atomic<uint32_t> g_switches{0}; // 0.32.289: character switches seen this session
+std::atomic<uint32_t> g_switches{0}; // 0.32.291: character switches seen this session
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
@@ -5436,6 +5437,9 @@ EntityHandle g_companion{};
 uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
+// 0.32.290: kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
+SafeMutex g_kit_back_mutex;
+std::vector<uint32_t> g_kit_back;
 
 // ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
 // A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
@@ -7698,7 +7702,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
     if (model && body_fit_model_seen(model)) {
-        // 0.32.289: a character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
+        // 0.32.291: a character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
         // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)
         g_switches.fetch_add(1, std::memory_order_relaxed);
         npc_outfits_let_go_all(8000);
@@ -8005,7 +8009,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 static uint32_t tries_of_switch = 0;
                 if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
                     tries_of_switch = g_switches.load(std::memory_order_relaxed);
-                    park_tries.clear(); // 0.32.289: per switch, not per session
+                    park_tries.clear(); // 0.32.291: per switch, not per session
                 }
                 parked.clear();
                 for (uint32_t kit : body_fit_stuck_kits(ped))
@@ -8063,7 +8067,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static uint32_t tries_of_switch = 0;
         if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
             tries_of_switch = g_switches.load(std::memory_order_relaxed);
-            tries.clear(); // 0.32.289: per switch, not per session
+            tries.clear(); // 0.32.291: per switch, not per session
         }
         if (!shop_menu_open() || g_in_loading) {
             held.clear();
@@ -8253,12 +8257,47 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_store_due = 0;
         store_players_look(ped, model);
     }
+    {
+        // 0.32.290: a kept style of the other character came back into the kit store after it had left (the body
+        // fit gives an NPC outfit back for a slot swap, an NPC nearby that brought it went away): the ped standing
+        // by wore it meanwhile without its model (Nico 17:59: Lucia bald beside Jason after a game start, in the
+        // world and in the wheel, until he switched to her; log 17:58:04 her hair 062C9306 left the store with
+        // the outfit given back for Jason's parked style, 17:58:12 it came back, nothing dressed her again).
+        std::vector<uint32_t> back;
+        {
+            std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+            back.swap(g_kit_back);
+        }
+        if (!back.empty() && g_companion.valid() && g_companion_model && g_companion_model != model) {
+            std::vector<uint32_t> theirs;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+                    theirs = it->second;
+            }
+            uint32_t hit = 0;
+            for (uint32_t kit : back)
+                if (std::find(theirs.begin(), theirs.end(), kit) != theirs.end()) {
+                    hit = kit;
+                    break;
+                }
+            if (hit && entity_model(host, g_companion) == g_companion_model) {
+                const uint64_t due = GetTickCount64() + 1500;
+                if (!g_companion_due || g_companion_due > due)
+                    g_companion_due = due;
+                g_companion_tries = std::max(g_companion_tries, 1);
+                log("kept NPC style %08X of the other character (model %08X) is back in the kit store: their look is "
+                    "loaded again in a moment", hit, g_companion_model);
+            }
+        }
+    }
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
             g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
+            portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
             return;
         }
         log("the other character's ped (model %08X) is gone: nothing put on", g_companion_model);
@@ -8660,6 +8699,13 @@ void set_tattoo_camera_keys(bool on)
 }
 
 // 0.32.224: the other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
+void kept_style_kit_back(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+    if (std::find(g_kit_back.begin(), g_kit_back.end(), kit) == g_kit_back.end())
+        g_kit_back.push_back(kit);
+}
+
 EntityHandle companion_ped(uint32_t& model)
 {
     model = g_companion_model;
