@@ -4501,13 +4501,16 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
     std::lock_guard<SafeMutex> g(g_enforce_mutex);
     if (!g_enforce_until)
         return;
-    if (now >= g_enforce_until || !g_random_on.load()) {
+    if (!g_random_on.load()) {
         if (g_enforce_removed)
             log("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)", g_enforce_removed);
         g_enforce_until = 0;
         return;
     }
-    if (now - last < 400 || !in_game || !ped.valid() || shop_menu_open() || g_dressing)
+    // 0.32.272 (Nico: his own make-up 160 stayed in the random look): the game puts a booked make-up / beard back
+    // from its own look later too, so after the first 8 s the watch goes on every 1.5 s while the random look is on
+    const bool first = now < g_enforce_until;
+    if (now - last < (first ? 400u : 1500u) || !in_game || !ped.valid() || shop_menu_open() || g_dressing)
         return;
     last = now;
     for (uint32_t kit : worn_style_kits(ped, g_enforce_groups)) {
@@ -4890,9 +4893,28 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // stripped kinds that is no pick comes off again, whoever put it back (the game from its look, the inventory).
     {
         std::lock_guard<SafeMutex> g(g_enforce_mutex);
-        g_enforce_groups = rolled_groups & ~group_bit(StyleGroup::Hair) &
-                           ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u);
-        g_enforce_keep = picks;
+        // 0.32.272: the watch runs on for the whole random look; a roll of one kind only adds its picks (the
+        // styles of the other kinds from the roll before stay wanted)
+        const uint32_t groups_now = rolled_groups & ~group_bit(StyleGroup::Hair) &
+                                    ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u);
+        if (all || !g_enforce_until) {
+            g_enforce_groups = groups_now;
+            g_enforce_keep = picks;
+        } else {
+            // the kinds this roll changes: their earlier picks are no longer wanted
+            std::vector<uint32_t> keep;
+            for (uint32_t k : g_enforce_keep) {
+                AppearanceItem d{};
+                uint32_t item = 0;
+                StyleGroup grp{};
+                const bool known = describe_style(k, d) ? (grp = d.group, true) : style_of_kit(k, item, grp);
+                if (!known || !(groups_now & group_bit(grp)))
+                    keep.push_back(k);
+            }
+            g_enforce_keep = std::move(keep);
+            g_enforce_keep.insert(g_enforce_keep.end(), picks.begin(), picks.end());
+            g_enforce_groups |= groups_now;
+        }
         for (uint32_t k : picks)
             for (uint32_t kk : kits_of_item(k))
                 g_enforce_keep.push_back(kk);
@@ -7205,13 +7227,8 @@ void random_pad_tick(const vise::Host& host)
     pad_thread_start();
     random_panel_tick();
     {
-        // 0.32.259 (Nico): while the panel shows, and 1 s after it closed, gameplay controls (interact, attack ...)
-        // are blocked as in the mod window (keyboard too; pad buttons are hidden by the mask)
-        static uint64_t block_until = 0;
-        if (g_random_on.load() && g_random.panel && !g_panel_hidden.load() && !shop_menu_open())
-            block_until = GetTickCount64() + 1000;
-        if (GetTickCount64() < block_until)
-            gui_block_game_controls(host);
+        // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
+        // (it held the look axes too); the pad mask hides every button from the game while the panel shows.
     }
     const uint32_t ev = g_pad_events.exchange(0);
     if (!ev || shop_menu_open())
