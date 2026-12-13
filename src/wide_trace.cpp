@@ -8,7 +8,9 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include <utility>
+#include <vector>
 
 #include "alias_sites.hpp"
 #include "game_image.hpp"
@@ -102,10 +104,70 @@ void focus_note(size_t slot, const char* name, const uint64_t* args, int n, bool
     g_log(line);
 }
 
+// 0.32.221 purchase black box ([Developer] purchase_trace, on with developer=1): every native call from the game
+// image that is an "event" (not called in the second before, or its answer changed) goes into a ring; when the
+// shop starts a purchase, the last 5 s of the ring are written to the log. Shows what the game's code saw and did
+// right before a purchase (a pressed prompt, a UI event, a timer ...), for purchases with and without a press.
+std::atomic<bool> g_box_on{false};
+struct BoxEntry {
+    uint64_t ms;
+    uint32_t slot;
+    int n;
+    uint64_t a[4];
+    uint64_t result;
+    bool have_result;
+};
+constexpr size_t kBoxSize = 8192;
+BoxEntry g_box[kBoxSize];
+std::atomic<uint64_t> g_box_head{0};
+std::mutex g_box_mutex;
+std::atomic<uint64_t> g_box_last_ms[kSites + kAliases] = {};
+std::atomic<uint64_t> g_box_last_res[kSites + kAliases] = {};
+
+const char* slot_name(size_t slot)
+{
+    return slot < kSites ? kWideSites[slot].name : slot - kSites < kAliases ? kAliasSites[slot - kSites].name : "?";
+}
+
+void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64_t result)
+{
+    const uint64_t now = GetTickCount64();
+    const uint64_t prev = g_box_last_ms[slot].exchange(now, std::memory_order_relaxed);
+    const uint64_t prev_res = g_box_last_res[slot].exchange(result, std::memory_order_relaxed);
+    // events only: first call after a quiet second, or a small answer (a state, a flag) that changed; pointers,
+    // vectors and quaternions change every call and would flood the ring
+    if (!(now - prev > 1000 || (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
+        return;
+    const char* nm = slot_name(slot);
+    if (std::strncmp(nm, "MISC::_QUATERNION", 17) == 0 || std::strncmp(nm, "MISC::_VECTOR", 13) == 0)
+        return;
+    if (!g_box_mutex.try_lock())
+        return; // never wait inside a native
+    BoxEntry& e = g_box[g_box_head.fetch_add(1, std::memory_order_relaxed) % kBoxSize];
+    e.ms = now;
+    e.slot = static_cast<uint32_t>(slot);
+    e.n = n;
+    for (int i = 0; i < 4; ++i)
+        e.a[i] = i < n ? args[i] : 0;
+    e.result = result;
+    e.have_result = have_result;
+    g_box_mutex.unlock();
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
+    if (g_box_on.load(std::memory_order_relaxed) && from >= g_game_lo && from < g_game_hi &&
+        !g_focus_armed.load(std::memory_order_relaxed) && g_phase.load(std::memory_order_relaxed) == kOff) {
+        uint64_t a[6] = {};
+        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
+        for (int i = 0; i < n && i < 6; ++i)
+            a[i] = c->args[i];
+        g_orig[I](c);
+        box_note(I, a, n, true, c && c->result ? c->result[0] : 0);
+        return;
+    }
     if (g_focus_armed.load(std::memory_order_relaxed) && from >= g_game_lo && from < g_game_hi) {
         uint64_t a[6] = {};
         const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
@@ -189,6 +251,14 @@ bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kO
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
+    if (g_box_on.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
+        caller < g_game_hi) {
+        uint64_t a[6] = {};
+        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
+        for (int i = 0; i < n && i < 6; ++i)
+            a[i] = c->args[i];
+        box_note(kSites + alias_index, a, n, false, 0); // called before the native ran: no answer yet
+    }
     if (g_focus_armed.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
         caller < g_game_hi) {
         uint64_t a[6] = {};
@@ -284,6 +354,53 @@ void wide_trace_tick(double dt)
                       watch);
         g_log(line);
     }
+}
+
+} // namespace extshops
+
+namespace extshops {
+
+void wide_trace_set_purchase_box(bool on) { g_box_on = on; }
+bool wide_trace_purchase_box() { return g_box_on.load(std::memory_order_relaxed); }
+
+void wide_trace_purchase_started(const std::string& why)
+{
+    if (!g_box_on.load() || !g_log)
+        return;
+    static std::atomic<int> dumps{0};
+    if (dumps.fetch_add(1) >= 40)
+        return;
+    const uint64_t now = GetTickCount64();
+    std::vector<BoxEntry> got;
+    {
+        std::lock_guard<std::mutex> g(g_box_mutex);
+        const uint64_t head = g_box_head.load();
+        const uint64_t first = head > kBoxSize ? head - kBoxSize : 0;
+        for (uint64_t i = first; i < head; ++i) {
+            const BoxEntry& e = g_box[i % kBoxSize];
+            if (now - e.ms <= 5000)
+                got.push_back(e);
+        }
+    }
+    g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" +
+          std::to_string(got.size()) + "):");
+    const size_t skip = got.size() > 800 ? got.size() - 800 : 0; // the newest 800 when there are more
+    if (skip)
+        g_log("purchase black box: the oldest " + std::to_string(skip) + " events left out");
+    for (size_t i = skip; i < got.size(); ++i) {
+        const BoxEntry& e = got[i];
+        char line[420];
+        int len = std::snprintf(line, sizeof line, "  box -%llu ms %s(", static_cast<unsigned long long>(now - e.ms),
+                                slot_name(e.slot));
+        for (int i = 0; i < e.n && i < 4 && len > 0 && len < static_cast<int>(sizeof line); ++i)
+            len += std::snprintf(line + len, sizeof line - len, "%s%llX", i ? ", " : "",
+                                 static_cast<unsigned long long>(e.a[i]));
+        if (len > 0 && len < static_cast<int>(sizeof line))
+            std::snprintf(line + len, sizeof line - len, e.have_result ? ") -> %llX" : ")",
+                          static_cast<unsigned long long>(e.result));
+        g_log(line);
+    }
+    g_log("purchase black box: end");
 }
 
 } // namespace extshops

@@ -298,6 +298,185 @@ public:
         return api_->resolve_native_name(api_->ctx, view(name), out_hash);
     }
 
+    vise_status_t is_menu_open(int32_t *out_open) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, is_menu_open), sizeof(api_->is_menu_open)) ||
+            !api_->is_menu_open)
+            return VISE_ERR_NOT_SUPPORTED;
+        if (!out_open)
+            return VISE_ERR_INVALID_ARG;
+        return api_->is_menu_open(api_->ctx, out_open);
+    }
+
+    [[nodiscard]] bool is_menu_open() const noexcept
+    {
+        int32_t open = 0;
+        return is_menu_open(&open) == VISE_OK && open != 0;
+    }
+
+    vise_status_t target_image(vise_target_image_info_v1 *out_info) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, target_image), sizeof(api_->target_image)) ||
+            !api_->target_image)
+            return VISE_ERR_NOT_SUPPORTED;
+        if (!out_info)
+            return VISE_ERR_INVALID_ARG;
+        if (out_info->size == 0u)
+            out_info->size = sizeof(*out_info);
+        return api_->target_image(api_->ctx, out_info);
+    }
+
+    [[nodiscard]] bool has_events() const noexcept { return has_capability("events"); }
+
+    vise_status_t subscribe_event(std::string_view name, vise_event_fn fn, void *user,
+                                  vise_handle_t *out_handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, subscribe_event),
+                      sizeof(api_->subscribe_event)) ||
+            !api_->subscribe_event)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->subscribe_event(api_->ctx, view(name), fn, user, out_handle);
+    }
+
+    vise_status_t unsubscribe_event(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, unsubscribe_event),
+                      sizeof(api_->unsubscribe_event)) ||
+            !api_->unsubscribe_event)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->unsubscribe_event(api_->ctx, handle);
+    }
+
+    vise_status_t emit_event(std::string_view name, std::string_view payload_json = {},
+                             uint32_t flags = VISE_EVENT_EMIT_NONE) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, emit_event), sizeof(api_->emit_event)) ||
+            !api_->emit_event)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->emit_event(api_->ctx, view(name), view(payload_json), flags);
+    }
+
+    [[nodiscard]] bool has_fibers() const noexcept { return has_capability("fibers"); }
+    [[nodiscard]] bool has_overlay_draw() const noexcept { return has_capability("overlay_draw"); }
+    [[nodiscard]] bool has_keyboard() const noexcept { return has_capability("keyboard"); }
+    [[nodiscard]] bool has_pause_menu() const noexcept { return has_capability("pause_menu"); }
+
+    vise_status_t register_script(vise_script_fn fn, void *user,
+                                  vise_handle_t *out_handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, register_script),
+                      sizeof(api_->register_script)) ||
+            !api_->register_script)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->register_script(api_->ctx, fn, user, out_handle);
+    }
+
+    vise_status_t unregister_script(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, unregister_script),
+                      sizeof(api_->unregister_script)) ||
+            !api_->unregister_script)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->unregister_script(api_->ctx, handle);
+    }
+
+    vise_status_t script_wait(double ms) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, script_wait), sizeof(api_->script_wait)) ||
+            !api_->script_wait)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->script_wait(api_->ctx, ms);
+    }
+
+    vise_status_t register_hud(vise_hud_fn fn, void *user,
+                               vise_handle_t *out_handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, register_hud), sizeof(api_->register_hud)) ||
+            !api_->register_hud)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->register_hud(api_->ctx, fn, user, out_handle);
+    }
+
+    vise_status_t unregister_hud(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, unregister_hud),
+                      sizeof(api_->unregister_hud)) ||
+            !api_->unregister_hud)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->unregister_hud(api_->ctx, handle);
+    }
+
+    vise_status_t register_key(vise_key_fn fn, void *user,
+                               vise_handle_t *out_handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, register_key), sizeof(api_->register_key)) ||
+            !api_->register_key)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->register_key(api_->ctx, fn, user, out_handle);
+    }
+
+    vise_status_t unregister_key(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, unregister_key),
+                      sizeof(api_->unregister_key)) ||
+            !api_->unregister_key)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->unregister_key(api_->ctx, handle);
+    }
+
+    vise_status_t register_pause_entry(const vise_pause_entry_desc_v1 *desc,
+                                       vise_handle_t *out_handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, register_pause_entry),
+                      sizeof(api_->register_pause_entry)) ||
+            !api_->register_pause_entry)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->register_pause_entry(api_->ctx, desc, out_handle);
+    }
+
+    vise_status_t register_pause_entry(std::string_view label,
+                                       vise_pause_select_fn on_select,
+                                       vise_pause_command_fn on_command,
+                                       void *user,
+                                       vise_handle_t *out_handle) const noexcept
+    {
+        vise_pause_entry_desc_v1 desc{};
+        desc.size = sizeof(desc);
+        desc.flags = 0u;
+        desc.label = view(label);
+        desc.on_select = on_select;
+        desc.on_command = on_command;
+        desc.user = user;
+        return register_pause_entry(&desc, out_handle);
+    }
+
+    vise_status_t unregister_pause_entry(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, unregister_pause_entry),
+                      sizeof(api_->unregister_pause_entry)) ||
+            !api_->unregister_pause_entry)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->unregister_pause_entry(api_->ctx, handle);
+    }
+
+    vise_status_t set_pause_page_active(vise_handle_t handle, bool active) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, set_pause_page_active),
+                      sizeof(api_->set_pause_page_active)) ||
+            !api_->set_pause_page_active)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->set_pause_page_active(api_->ctx, handle, active ? 1 : 0);
+    }
+
+    vise_status_t return_to_pause_entry(vise_handle_t handle) const noexcept
+    {
+        if (!has_slot(offsetof(vise_host_api_v1, return_to_pause_entry),
+                      sizeof(api_->return_to_pause_entry)) ||
+            !api_->return_to_pause_entry)
+            return VISE_ERR_NOT_SUPPORTED;
+        return api_->return_to_pause_entry(api_->ctx, handle);
+    }
+
 private:
     [[nodiscard]] bool has_slot(std::size_t offset, std::size_t slot_size) const noexcept
     {

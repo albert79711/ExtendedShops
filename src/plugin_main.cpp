@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.220";
+constexpr const char* kVersion = "0.32.225";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -1609,6 +1609,7 @@ void VISE_CALL on_tick(void*, double dt)
     struct TickEnd {
         ~TickEnd() { extshops::tick_ended(); }
     } tick_end;
+    extshops::input_device_game_tick(g_host); // 0.32.223: the game's own accept controls, before anything acts on them
     if (!g_menu_done)
         try_register_menu(dt);
     gui_main_tick(dt);
@@ -1946,8 +1947,12 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     vise::fill_info(info, kName, kVersion, kAuthor);
+    // 0.32.223: built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
+    // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
+    if (info)
+        info->abi_minor = 1;
     vise::Host h(host);
-    if (h.check() != VISE_OK)
+    if (!host || host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1)
         return VISE_ERR_ABI_MISMATCH;
     g_host = host;
 
@@ -1967,6 +1972,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
+    extshops::input_device_set_log(&log_line);
+    extshops::input_device_start_hooks();
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
@@ -2052,8 +2059,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
+    // 0.32.221: purchase black box (what the game did in the 5 s before each purchase), on with developer=1
+    const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace", g_rules.settings().developer ? 1 : 0,
+                                                    g_ini.c_str()) != 0;
+    extshops::wide_trace_set_purchase_box(purchase_box);
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir));
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box);
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_line);
     g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) != 0; // 0.32.189+: off by default (research done)
@@ -2188,6 +2199,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                     " hooks installed, see ExtendedShops.log");
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
+    extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
@@ -2199,6 +2211,8 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     vise::Host h(host);
     extshops::update_check_stop();
     extshops::tick_watch_stop();
+    extshops::input_device_detach_vise(host);
+    extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();
     extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)

@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <vise.hpp>
+
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -106,9 +108,10 @@ void check_pad_kind()
 
 
 // 0.32.195: the last presses (pad buttons and keys), to tell which press made the game run a purchase.
+void (*g_focus_log)(const std::string&) = nullptr; // set by input_device_set_log
 struct Press {
     unsigned long long at;
-    char name[12];
+    char name[40];
     bool mod; // while the mod's own synthetic keys may be in flight
 };
 std::mutex g_trail_mutex;
@@ -126,6 +129,12 @@ void note_press(const char* name)
 
 std::atomic<unsigned long long> g_confirm_at{0};
 std::atomic<unsigned long long> g_trail_alive{0};
+std::atomic<unsigned long long> g_focus_back_at{0}; // 0.32.223: the click that brings the window back is no confirm
+std::atomic<unsigned long long> g_vise_key_at{0};   // 0.32.223: last key VISE's window callback delivered
+std::atomic<bool> g_vise_keys{false};               // the callback is registered
+
+// VISE's callback has delivered a key at some point = it works (the overlay's window hook is in).
+bool vise_keys_live() { return g_vise_keys.load() && g_vise_key_at.load() != 0; }
 
 void trail_tick()
 {
@@ -150,17 +159,44 @@ void trail_tick()
     if (now & 0x1000)
         g_confirm_at = GetTickCount64(); // held counts too (the shop may act on the release)
     pad_was = now;
-    if (!game_is_foreground())
+    // 0.32.221 (Nico: alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
+    // the click that brings the window back is caught too (bit 0 = pressed since the last call, between frames).
+    static int fg_was = -1;
+    const int fg = game_is_foreground() ? 1 : 0;
+    if (fg != fg_was) {
+        if (fg_was != -1)
+            note_press(fg ? "focus back" : "focus lost");
+        if (fg_was != -1 && g_focus_log)
+            g_focus_log(fg ? "input: the game window got the focus back" : "input: the game window lost the focus");
+        fg_was = fg;
+        if (fg)
+            g_focus_back_at = GetTickCount64();
+        if (fg) {
+            const bool clicked = (GetAsyncKeyState(VK_LBUTTON) & 0x8001) != 0;
+            for (auto& w : key_was)
+                w = false;
+            if (clicked) {
+                // not counted as a confirm press: the click only brings the window back
+                note_press("mouse L (focus click)");
+                key_was[VK_LBUTTON] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                if (g_focus_log)
+                    g_focus_log("input: the focus came back with a left click");
+            }
+            return;
+        }
+    }
+    if (!fg)
         return;
     static const struct { int vk; const char* name; } kKeys[] = {
         {VK_RETURN, "Enter"}, {VK_SPACE, "Space"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"}, {VK_LEFT, "Left"},
         {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"}, {'R', "R"},
         {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}, {VK_LBUTTON, "mouse L"}, {VK_RBUTTON, "mouse R"}};
     for (const auto& k : kKeys) {
-        const bool down = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
-        if (down && !key_was[k.vk])
+        const SHORT st = GetAsyncKeyState(k.vk);
+        const bool down = (st & 0x8000) != 0;
+        if ((down && !key_was[k.vk]) || (!down && (st & 1)))
             note_press(k.name);
-        if (down && (k.vk == VK_RETURN || k.vk == VK_SPACE || k.vk == VK_LBUTTON))
+        if ((down || (st & 1)) && (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
             g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
@@ -176,6 +212,179 @@ bool game_is_foreground()
 }
 
 void input_device_press_tick() { trail_tick(); }
+void input_device_set_log(void (*log)(const std::string&)) { g_focus_log = log; }
+
+// 0.32.222: low-level keyboard and mouse hooks on a thread of their own. They see every press Windows hands out,
+// also short clicks between two frames and the click that brings the window back (polling with GetAsyncKeyState
+// missed presses: 2026-12-13 06:29:55 a purchase whose press the mod did not see, so the guard refused it).
+namespace {
+HANDLE g_hook_thread = nullptr;
+DWORD g_hook_thread_id = 0;
+
+LRESULT CALLBACK ll_keyboard(int code, WPARAM w, LPARAM l)
+{
+    if (code == HC_ACTION && (w == WM_KEYDOWN || w == WM_SYSKEYDOWN)) {
+        const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(l);
+        if ((k->vkCode == VK_RETURN || k->vkCode == VK_SPACE) && !(k->flags & LLKHF_INJECTED) && game_is_foreground() &&
+            !vise_keys_live()) {
+            note_press(k->vkCode == VK_RETURN ? "Enter (hook)" : "Space (hook)");
+            g_confirm_at = GetTickCount64();
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
+LRESULT CALLBACK ll_mouse(int code, WPARAM w, LPARAM l)
+{
+    if (code == HC_ACTION && w == WM_LBUTTONDOWN) {
+        const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
+        if (!(m->flags & LLMHF_INJECTED)) {
+            if (game_is_foreground()) {
+                note_press("mouse L (hook)");
+                g_confirm_at = GetTickCount64();
+            } else {
+                note_press("mouse L, other window in front");
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
+DWORD WINAPI hook_thread(void*)
+{
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&ll_mouse), &self);
+    HHOOK kb = SetWindowsHookExW(WH_KEYBOARD_LL, ll_keyboard, self, 0);
+    HHOOK ms = SetWindowsHookExW(WH_MOUSE_LL, ll_mouse, self, 0);
+    if (g_focus_log)
+        g_focus_log(std::string("input: low-level hooks ") + (kb ? "keyboard on" : "keyboard FAILED") + ", " +
+                    (ms ? "mouse on" : "mouse FAILED"));
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    }
+    if (kb)
+        UnhookWindowsHookEx(kb);
+    if (ms)
+        UnhookWindowsHookEx(ms);
+    return 0;
+}
+} // namespace
+
+void input_device_start_hooks()
+{
+    if (g_hook_thread)
+        return;
+    g_hook_thread = CreateThread(nullptr, 0, hook_thread, nullptr, 0, &g_hook_thread_id);
+}
+
+void input_device_stop_hooks()
+{
+    if (!g_hook_thread)
+        return;
+    PostThreadMessageW(g_hook_thread_id, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_hook_thread, 2000);
+    CloseHandle(g_hook_thread);
+    g_hook_thread = nullptr;
+}
+
+// 0.32.223: VISE 0.5.0's game-window key callback. Runs on the window thread: no natives, only the trail.
+namespace {
+vise_handle_t g_key_handle{};
+
+void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
+{
+    if (!down || (mods & VISE_KEY_MOD_REPEAT))
+        return;
+    const bool first = g_vise_key_at.exchange(GetTickCount64()) == 0;
+    if (first && g_focus_log)
+        g_focus_log("input: VISE delivers the game window's keys (register_key); keyboard presses come from there now");
+    static const struct { uint32_t vk; const char* name; } kNames[] = {
+        {VK_RETURN, "Enter (game window)"}, {VK_SPACE, "Space (game window)"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"},
+        {VK_LEFT, "Left"}, {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"},
+        {'R', "R"}, {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}};
+    for (const auto& k : kNames)
+        if (k.vk == vk) {
+            // the mod's own synthetic keys (arrows, Insert) arrive here too: note_press marks them "mod key time"
+            if (vk == VK_RETURN || vk == VK_SPACE) {
+                note_press(k.name);
+                g_confirm_at = GetTickCount64();
+            }
+            return;
+        }
+}
+} // namespace
+
+void input_device_attach_vise(const vise_host_api_v1* host)
+{
+    if (!host || g_vise_keys)
+        return;
+    const vise::Host h(host);
+    const vise_status_t st = h.register_key(&on_vise_key, nullptr, &g_key_handle);
+    g_vise_keys = st == VISE_OK;
+    if (g_focus_log)
+        g_focus_log(st == VISE_OK ? "input: VISE key callback registered (keys arrive once VISE's overlay hooks the window)"
+                                  : std::string("input: VISE key callback not available (") + vise_status_name(st) +
+                                        "), low-level keyboard hook stays");
+}
+
+void input_device_detach_vise(const vise_host_api_v1* host)
+{
+    if (!host || !g_vise_keys.exchange(false))
+        return;
+    vise::Host(host).unregister_key(g_key_handle);
+    g_key_handle = {};
+}
+
+// 0.32.223: the game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
+// the control names (VISE's vise-menu uses the same: joaat("INPUT_GAME_MENU_UP") = 911CB09E is what the game's
+// scripts ask for). A press within 600 ms after the focus came back is logged but not counted.
+void input_device_game_tick(const vise_host_api_v1* host)
+{
+    if (!host)
+        return;
+    const vise::Host h(host);
+    static uint64_t pressed_fn = 0;
+    static bool tried = false;
+    if (!tried) {
+        tried = true;
+        if (h.resolve_native_name("PAD::IS_CONTROL_PRESSED", &pressed_fn) != VISE_OK)
+            pressed_fn = 0;
+        if (g_focus_log)
+            g_focus_log(pressed_fn ? "input: the game's own accept controls are read each tick (any device)"
+                                   : "input: PAD::IS_CONTROL_PRESSED not found, the game's accept controls are not read");
+    }
+    if (!pressed_fn)
+        return;
+    static const struct { uint32_t hash; const char* name; } kAccept[] = {
+        {0x43DBF61Fu, "game: menu accept"},     // INPUT_GAME_MENU_ACCEPT
+        {0xC7B5340Au, "game: frontend accept"}, // INPUT_FRONTEND_ACCEPT
+        {0x9D2AEA88u, "game: cursor accept"},   // INPUT_CURSOR_ACCEPT
+    };
+    static bool was[3] = {};
+    const unsigned long long now = GetTickCount64();
+    for (int i = 0; i < 3; ++i) {
+        bool down = false;
+        for (const int32_t group : {2, 0}) {
+            vise::NativeCall c;
+            c.push_i32(group);
+            c.push_u32(kAccept[i].hash);
+            if (h.invoke_native(pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0) {
+                down = true;
+                break;
+            }
+        }
+        if (down) {
+            const bool focus_click = now - g_focus_back_at.load() < 600;
+            if (!was[i])
+                note_press(focus_click ? (i == 2 ? "game: cursor accept (focus click)" : "game: accept (focus click)")
+                                       : kAccept[i].name);
+            if (!focus_click && game_is_foreground())
+                g_confirm_at = now; // held counts too (the shop may act on the release)
+        }
+        was[i] = down;
+    }
+}
 
 long long input_device_ms_since_confirm()
 {
@@ -218,7 +427,7 @@ std::string input_device_recent(unsigned ms)
         const Press& p = g_trail[i % 24];
         if (now - p.at > ms)
             continue;
-        char part[48];
+        char part[80];
         std::snprintf(part, sizeof part, "%s%s %.1f s ago%s", out.empty() ? "" : ", ", p.name, (now - p.at) / 1000.0,
                       p.mod ? " (mod key time)" : "");
         out += part;

@@ -4,6 +4,8 @@
 
 #include <string>
 
+struct vise_host_api_v1;
+
 namespace extshops {
 
 enum class InputDevice { Keyboard = 0, Controller = 1 };
@@ -18,6 +20,17 @@ bool game_is_foreground();
 std::string input_device_recent(unsigned ms);
 // 0.32.209: read the presses (called every 4 ms from the random look pad thread).
 void input_device_press_tick();
+void input_device_start_hooks(); // 0.32.222: low-level keyboard/mouse hooks (own thread)
+void input_device_stop_hooks();
+void input_device_set_log(void (*log)(const std::string&)); // 0.32.221: focus changes
+// 0.32.223 (VISE 0.5.0): keys from VISE's game-window callback (register_key, ABI 1.4; only the keys the game window
+// really gets, needs VISE's DX12 overlay). While it delivers, the low-level keyboard hook is not used for presses.
+void input_device_attach_vise(const vise_host_api_v1* host);
+void input_device_detach_vise(const vise_host_api_v1* host);
+// 0.32.223: what the GAME sees as a confirm (PAD::IS_CONTROL_PRESSED on the menu/frontend/cursor accept controls),
+// whatever device it came from (XInput, SDL3 PlayStation pads under Vodka/LarpCity, keyboard turned into a pad by
+// the runner). Call from the script tick.
+void input_device_game_tick(const vise_host_api_v1* host);
 // Milliseconds since the last confirm press (pad A, Enter, Space, left mouse button; held counts), -1 = not known.
 long long input_device_ms_since_confirm();
 // The device used last (keyboard until a pad is touched).

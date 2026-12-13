@@ -59,6 +59,13 @@ const wchar_t* const kRunnersUrlHost = L"raw.githubusercontent.com";
 const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/runners.txt";
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
+// The separate uninstaller the installer puts next to the mod (and lists in Windows' Apps & features).
+const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
+#ifdef ES_UNINSTALLER
+constexpr bool kIsUninstaller = true;
+#else
+constexpr bool kIsUninstaller = false;
+#endif
 const char* const kMinVise = "0.4.0";
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
@@ -375,6 +382,7 @@ void read_status(Runner& r) {
         size_t sp = t.find(' ');
         if (sp != std::string::npos) {
             std::string v = t.substr(sp + 1);
+            v = v.substr(0, v.find('\n'));  // line 1 is "ExtendedShops <version>", then the file list
             while (!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' ')) v.pop_back();
             r.es_version = v;
         }
@@ -918,6 +926,49 @@ struct InstallStep {
 };
 
 // Copies the mod into one runner folder. `report` gets one line per step.
+// Apps & features entry, one per runner folder (per user, so no admin rights are needed).
+std::wstring uninstall_key(const std::wstring& dir) {
+    uint32_t h = 2166136261u;
+    for (wchar_t ch : lower(normalize(dir))) {
+        h ^= (uint32_t)ch;
+        h *= 16777619u;
+    }
+    wchar_t buf[96];
+    swprintf(buf, 96, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExtendedShops_%08x", h);
+    return buf;
+}
+
+void register_uninstall(const Runner& r, DWORD size_kb) {
+    HKEY k;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, uninstall_key(r.dir).c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) !=
+        ERROR_SUCCESS)
+        return;
+    auto str = [&](const wchar_t* name, const std::wstring& v) {
+        RegSetValueExW(k, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(v.c_str()), DWORD((v.size() + 1) * sizeof(wchar_t)));
+    };
+    auto num = [&](const wchar_t* name, DWORD v) { RegSetValueExW(k, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v), sizeof v); };
+    std::wstring exe = join(r.dir, kUninstallerRel);
+    str(L"DisplayName", L"ExtendedShops (" + r.name + L")");
+    str(L"DisplayVersion", kVersion);
+    str(L"Publisher", L"iMex6K");
+    str(L"DisplayIcon", exe);
+    str(L"InstallLocation", r.dir);
+    str(L"URLInfoAbout", kRepoUrl);
+    str(L"UninstallString", L"\"" + exe + L"\" --folder \"" + r.dir + L"\"");
+    num(L"NoModify", 1);
+    num(L"NoRepair", 1);
+    num(L"EstimatedSize", size_kb);
+    RegCloseKey(k);
+}
+
+void unregister_uninstall(const std::wstring& dir) { RegDeleteKeyW(HKEY_CURRENT_USER, uninstall_key(dir).c_str()); }
+
+std::wstring self_path() {
+    wchar_t buf[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH * 2);
+    return std::wstring(buf, n);
+}
+
 template <class Report>
 bool install_into(Runner r, bool want_vise, Report report) {
     bool all_ok = true;
@@ -925,11 +976,13 @@ bool install_into(Runner r, bool want_vise, Report report) {
         report(InstallStep{false, L"Folder not found: " + r.dir});
         return false;
     }
+    bool vise_reported = false;
     if (want_vise && (!r.vise || r.vise_too_old || r.vise_off)) {
+        vise_reported = true;
         if (r.vise_off) {
             report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off), so it was left alone"});
         } else {
-            report(InstallStep{true, L"Getting the newest VISE from GitHub..."});
+            report(InstallStep{true, L"Getting the newest VISE from GitHub"});
             std::wstring err = install_vise(r.dir);
             read_status(r);
             if (err.empty()) report(InstallStep{true, L"VISE " + widen(r.vise_version) + L" installed (by VISE's own installer)"});
@@ -940,7 +993,15 @@ bool install_into(Runner r, bool want_vise, Report report) {
         }
     }
     bool files_ok = true;
-    for (const auto& f : g_payload) {
+    // The .asi goes last: with VISE's plugin watch the running game reloads it at once, and its pictures and
+    // tools must already be the new ones by then.
+    std::vector<const PayloadFile*> order;
+    for (const auto& f : g_payload) order.push_back(&f);
+    std::stable_partition(order.begin(), order.end(), [](const PayloadFile* f) {
+        return lower(f->rel).size() < 4 || lower(f->rel).substr(lower(f->rel).size() - 4) != L".asi";
+    });
+    for (const PayloadFile* fp : order) {
+        const PayloadFile& f = *fp;
         std::wstring err;
         if (write_file_atomic(join(r.dir, f.rel), f.data, f.size, err)) {
             report(InstallStep{true, f.rel});
@@ -950,8 +1011,22 @@ bool install_into(Runner r, bool want_vise, Report report) {
         }
     }
     if (files_ok) {
-        std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
+        // The uninstaller goes next to the mod and into Apps & features; installed.txt lists what was put here,
+        // so the uninstaller (which carries no mod files) knows what to take away.
+        std::string uninst = load_resource(IDR_UNINSTALLER);
         std::wstring err;
+        DWORD size_kb = 0;
+        for (const auto& f : g_payload) size_kb += DWORD(f.size / 1024);
+        if (!uninst.empty()) {
+            if (write_file_atomic(join(r.dir, kUninstallerRel), uninst.data(), uninst.size(), err)) {
+                report(InstallStep{true, kUninstallerRel});
+                register_uninstall(r, size_kb + DWORD(uninst.size() / 1024));
+            } else {
+                report(InstallStep{false, std::wstring(kUninstallerRel) + L": " + err});
+            }
+        }
+        std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
+        for (const auto& f : g_payload) stamp += "file " + narrow(f.rel) + "\n";
         write_file_atomic(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), stamp.data(), stamp.size(), err);
     }
     // The mod's old name: its loader would fight ExtendedShops, so it goes to plugins\.disabled (VISE skips it).
@@ -964,8 +1039,10 @@ bool install_into(Runner r, bool want_vise, Report report) {
         else
             report(InstallStep{false, L"Old plugins\\AllStyles.asi is still there: please delete it"});
     }
-    if (!r.vise)
-        report(InstallStep{false, L"VISE is missing here: ExtendedShops only runs with VISE " + widen(kMinVise) + L" or newer"});
+    if (vise_reported) {
+        // the VISE step above already said how it went
+    } else if (!r.vise)
+        report(InstallStep{false, L"No VISE here. ExtendedShops runs only with VISE " + widen(kMinVise) + L" or newer"});
     else if (r.vise_off)
         report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off). Rename it back to xinput1_4.dll to use the mod"});
     else if (r.vise_too_old)
@@ -1031,9 +1108,28 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
     remove(L"plugins\\ExtendedShops.asi.old", L"plugins\\ExtendedShops.asi.old");
     remove(L"plugins\\.disabled\\ExtendedShops.asi", L"plugins\\.disabled\\ExtendedShops.asi");
     if (keep_settings) {
-        // Only the mod's own program files and logs; the player's files stay.
-        for (const auto& f : g_payload)
-            if (lower(f.rel) != L"plugins\\extendedshops.asi") remove(f.rel, f.rel);
+        // Only the mod's own program files and logs; the player's files stay. Which files: what this program
+        // carries, what installed.txt lists, and the usual set (for builds copied in by hand).
+        std::vector<std::wstring> files = {L"plugins\\ExtendedShops\\logo.png", L"plugins\\ExtendedShops\\symbol.png",
+                                           L"plugins\\ExtendedShops\\convert_models.txt", L"plugins\\ExtendedShops\\esconvert.exe"};
+        for (const auto& f : g_payload) files.push_back(f.rel);
+        std::string listed = read_file(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
+        for (size_t at = 0; at < listed.size();) {
+            size_t nl = listed.find('\n', at);
+            std::string line = listed.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
+            at = nl == std::string::npos ? listed.size() : nl + 1;
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.rfind("file ", 0) == 0 && line.find("..") == std::string::npos) files.push_back(widen(line.substr(5)));
+        }
+        std::vector<std::wstring> done;
+        for (const auto& rel : files) {
+            std::wstring lr = lower(rel);
+            if (lr == L"plugins\\extendedshops.asi" || lr.rfind(L"plugins\\", 0) != 0) continue;  // only inside plugins
+            if (std::find(done.begin(), done.end(), lr) != done.end()) continue;
+            done.push_back(lr);
+            remove(rel, rel);
+        }
+        if (lower(join(r.dir, kUninstallerRel)) != lower(self_path())) remove(kUninstallerRel, kUninstallerRel);
         remove(L"plugins\\ExtendedShops\\installed.txt", L"plugins\\ExtendedShops\\installed.txt");
         WIN32_FIND_DATAW fd;
         HANDLE h = FindFirstFileW(join(r.dir, L"plugins\\ExtendedShops\\*.log").c_str(), &fd);
@@ -1044,7 +1140,8 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             } while (FindNextFileW(h, &fd));
             FindClose(h);
         }
-        if (dir_exists(join(r.dir, L"plugins\\ExtendedShops")))
+        std::wstring own = join(r.dir, L"plugins\\ExtendedShops");
+        if (dir_exists(own) && !RemoveDirectoryW(own.c_str()))  // only goes when nothing of the player's is left
             report(InstallStep{true, L"Kept your settings and lists in plugins\\ExtendedShops"});
     } else {
         remove(L"plugins\\ExtendedShops", L"plugins\\ExtendedShops\\ (settings, lists, logs)");
@@ -1063,6 +1160,7 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             }
         }
     }
+    unregister_uninstall(r.dir);
     if (all_ok) report(InstallStep{true, L"Everything removed went to the Recycle Bin"});
     return all_ok;
 }
@@ -1088,25 +1186,29 @@ enum HotId {
     HOT_KEEP_TOGGLE,
     HOT_REMOVE_VISE_TOGGLE,
     HOT_ROW = 1000,
+    HOT_SHOW = 2000,
+    HOT_SHOT = 2001,  // the shop menu shot on the overview: a click shows the next one  // the showcase on the right: a click shows the next picture
 };
 
-enum Page { PAGE_WELCOME, PAGE_FEATURES, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
+enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
 
-// Colours: the banner's dark purple and the mod's pink (the game's menu pink, same as the mod's own window).
-const Color kBg(255, 22, 16, 30);
-const Color kPanel(255, 32, 24, 42);
-const Color kPanel2(255, 42, 32, 54);
-const Color kBorder(255, 66, 52, 82);
-const Color kText(255, 226, 222, 232);
-const Color kDim(255, 150, 140, 165);
+// Look: a dark graphite ramp (Tailwind zinc steps, unslop's graphite tokens) with one accent, the pink of the
+// game's shop menus (Tailwind pink-600, so white text on it stays readable). The chrome stays quiet; the colour
+// lives in the in-game screenshots. Spacing is on a 4 px grid.
+const Color kSidebar(255, 15, 15, 16);      // #0f0f10
+const Color kBg(255, 20, 20, 21);           // #141415
+const Color kCard(255, 25, 25, 27);         // #19191b
+const Color kRaised(255, 35, 35, 37);       // #232325
+const Color kHairline(255, 38, 38, 40);     // primary text at ~8 % on the page
+const Color kControl(255, 63, 63, 70);      // zinc-700, outlines of tick boxes and secondary buttons
+const Color kText(255, 237, 237, 237);      // #ededed
+const Color kText2(255, 161, 161, 166);     // #a1a1a6
+const Color kMuted(255, 133, 133, 139);     // #85858b
 const Color kWhite(255, 255, 255, 255);
-const Color kAccent(255, 232, 74, 160);
-const Color kAccentHover(255, 255, 110, 186);
-const Color kAccentSoft(255, 74, 32, 62);
-const Color kCyan(255, 64, 224, 208);
-const Color kGreen(255, 90, 210, 120);
-const Color kAmber(255, 255, 184, 77);
-const Color kRed(255, 255, 96, 96);
+const Color kAccent(255, 219, 39, 119);     // pink-600
+const Color kAccentHover(255, 236, 72, 153);// pink-500
+const Color kGood(255, 76, 195, 138);       // #4cc38a
+const Color kWarn(255, 245, 165, 36);       // amber, toned
 
 struct Hot {
     RectF r;
@@ -1119,14 +1221,71 @@ struct InstallLine {
     std::wstring text;
 };
 
+enum Picture { PIC_LOGO, PIC_G0, PIC_U0 = PIC_G0 + 11, PIC_COUNT = PIC_U0 + 8 };
+
+// The showcase on the right: one in-game picture (images/s01..s11) and a line about a feature each.
+struct Slide {
+    const wchar_t* title;
+    const wchar_t* text;
+};
+const Slide kSlides[11] = {
+    {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
+    {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
+    {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
+    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
+    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
+    {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
+    {L"Make-up, brows and nails", L"NPC make-up, brows and nail styles in the barber and the nail salon."},
+    {L"Beards and body tattoos", L"Beards and back, torso, arm and leg tattoos the game never sold."},
+    {L"Random look", L"One press puts together a new look from everything the shops sell."},
+    {L"Part of the game", L"No overlay and no extra shop menu. It sits in the normal menus and works next to other mods."},
+    {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
+};
+
+// In-game menu shots for the overview page (wide, so the shop menu stays readable).
+const wchar_t* const kShopShots[8] = {
+    L"The barber menu, with Remove Mod Styles at the end",
+    L"The NPCs tab in the barber, with names and picture tiles",
+    L"NPC face tattoos in the tattoo studio",
+    L"NPC hair colours, shown on Jason before you buy",
+    L"NPC make-up with its price, next to the game's own",
+    L"Lucia with an NPC hair colour",
+    L"Face tattoos for Jason from NPCs",
+    L"Back tattoos the game never sold",
+};
+constexpr int kShopShotCount = 8;
+constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
+constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
+constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo screen, then it fades into the window
+constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
+constexpr UINT kSlideMs = 4500, kFadeMs = 320;
+
+struct Fader {
+    Image* shown = nullptr;  // picture on screen now, and the one it fades from
+    Image* from = nullptr;
+    DWORD start = 0;
+};
+
 struct App {
     HWND hwnd = nullptr;
     float dpi = 1.0f;
     Page page = PAGE_WELCOME;
-    std::unique_ptr<Image> banner, logo;
+    std::unique_ptr<Image> pics[PIC_COUNT];
     std::vector<Hot> hots;
     int hover = HOT_NONE;
     int pressed = HOT_NONE;
+    int slide = 0;             // showcase picture on screen (index into kSlides)
+    int shot = 0;              // shop menu shot on the overview page
+    Fader show_fade, shot_fade;
+    std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
+    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (it deletes itself at the end)
+    bool intro = !kIsUninstaller;  // logo intro at start; a click or key skips it
+    DWORD intro_start = 0;
+    std::string clip;                     // intro clip (make_intro.py), frames as JPEG
+    std::vector<std::pair<size_t, size_t>> clip_frames;  // offset, size in clip
+    int clip_fps = 30;
+    int clip_decoded = -1;                // frame in clip_frame
+    std::unique_ptr<Image> clip_frame, clip_last, clip_bg;  // current frame, last frame, small copy for the backdrop
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1151,8 +1310,11 @@ struct App {
 
 App g;
 
-std::unique_ptr<Image> image_from_resource(int id) {
-    std::string data = load_resource(id);
+std::unique_ptr<Image> image_from_bytes(const std::string& data);
+
+std::unique_ptr<Image> image_from_resource(int id) { return image_from_bytes(load_resource(id)); }
+
+std::unique_ptr<Image> image_from_bytes(const std::string& data) {
     if (data.empty()) return nullptr;
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, data.size());
     if (!mem) return nullptr;
@@ -1177,38 +1339,63 @@ std::unique_ptr<Image> image_from_resource(int id) {
     return out;
 }
 
+// Pictures scaled once per size and kept, so hovering doesn't rescale a 1200 px JPEG on every repaint.
+struct ScaledPic {
+    Image* src = nullptr;
+    int w = 0, h = 0;
+    std::unique_ptr<Bitmap> bmp;
+};
+std::vector<ScaledPic> g_scaled;
+
+// The picture cropped to fill w x h (like CSS object-fit: cover), from the cache.
+Bitmap* cover(Image* src, int w, int h) {
+    if (!src || w <= 0 || h <= 0) return nullptr;
+    for (auto& s : g_scaled)
+        if (s.src == src && s.w == w && s.h == h) return s.bmp.get();
+    float sw = (float)src->GetWidth(), sh = (float)src->GetHeight();
+    float scale = std::max(w / sw, h / sh);
+    float cw = w / scale, ch = h / scale;
+    auto bmp = std::make_unique<Bitmap>(w, h, PixelFormat32bppPARGB);
+    {
+        Graphics gc(bmp.get());
+        gc.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        gc.SetPixelOffsetMode(PixelOffsetModeHalf);
+        gc.DrawImage(src, RectF(0, 0, (REAL)w, (REAL)h), (sw - cw) / 2, (sh - ch) / 2, cw, ch, UnitPixel);
+    }
+    if (g_scaled.size() > 24) g_scaled.erase(g_scaled.begin());
+    g_scaled.push_back({src, w, h, std::move(bmp)});
+    return g_scaled.back().bmp.get();
+}
+
 // ---- drawing helpers ----
 
-const wchar_t* font_family_name(bool heavy) {
-    static std::wstring regular, black;
-    if (regular.empty()) {
-        auto pick = [](std::initializer_list<const wchar_t*> names) {
-            for (const wchar_t* n : names) {
-                FontFamily f(n);
-                if (f.IsAvailable()) return std::wstring(n);
-            }
-            return std::wstring(L"Arial");
-        };
-        regular = pick({L"Segoe UI", L"Tahoma", L"Arial", L"DejaVu Sans"});
-        black = pick({L"Segoe UI Black", L"Arial Black", L"Segoe UI", L"Tahoma"});
+std::wstring pick_family(std::initializer_list<const wchar_t*> names) {
+    for (const wchar_t* n : names) {
+        FontFamily f(n);
+        if (f.IsAvailable()) return n;
     }
-    return heavy ? black.c_str() : regular.c_str();
+    return L"Arial";
 }
 
 struct Fonts {
-    std::unique_ptr<Font> body, body_bold, small, small_bold, h1, h2, button, title;
+    std::unique_ptr<Font> body, body_semi, small, small_semi, meta, title, brand;
     void make(float dpi) {
-        auto f = [&](float px, int style, bool heavy = false) {
-            return std::make_unique<Font>(font_family_name(heavy), px * dpi, style, UnitPixel);
+        // Segoe UI is what Windows itself uses, so the installer reads like a part of the system.
+        std::wstring ui = pick_family({L"Segoe UI Variable Text", L"Segoe UI", L"Tahoma", L"DejaVu Sans"});
+        std::wstring semi = pick_family({L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold", ui.c_str()});
+        std::wstring display = pick_family({L"Segoe UI Variable Display Semib", L"Segoe UI Semibold", ui.c_str()});
+        std::wstring mono = pick_family({L"Cascadia Mono", L"Consolas", L"DejaVu Sans Mono", L"Courier New"});
+        bool semi_is_ui = semi == ui;
+        auto f = [&](const std::wstring& fam, float px, int style) {
+            return std::make_unique<Font>(fam.c_str(), px * dpi, style, UnitPixel);
         };
-        body = f(15, FontStyleRegular);
-        body_bold = f(15, FontStyleBold);
-        small = f(13, FontStyleRegular);
-        small_bold = f(13, FontStyleBold);
-        h1 = f(30, FontStyleRegular, true);
-        h2 = f(18, FontStyleBold);
-        button = f(15, FontStyleBold);
-        title = f(22, FontStyleRegular, true);
+        body = f(ui, 14, FontStyleRegular);
+        body_semi = f(semi, 14, semi_is_ui ? FontStyleBold : FontStyleRegular);
+        small = f(ui, 13, FontStyleRegular);
+        small_semi = f(semi, 13, semi_is_ui ? FontStyleBold : FontStyleRegular);
+        meta = f(mono, 12, FontStyleRegular);
+        title = f(display, 24, display == ui ? FontStyleBold : FontStyleRegular);
+        brand = f(semi, 16, semi_is_ui ? FontStyleBold : FontStyleRegular);
     }
 } g_fonts;
 
@@ -1225,30 +1412,35 @@ void round_rect_path(GraphicsPath& p, const RectF& r, float rad) {
     p.CloseFigure();
 }
 
-void box(Graphics& gc, const RectF& r, float rad, const Color& fill, const Color* line = nullptr, float lw = 1) {
+void box(Graphics& gc, const RectF& r, float rad, const Color& fill, const Color* line = nullptr) {
     GraphicsPath p;
     round_rect_path(p, r, rad);
     SolidBrush b(fill);
     gc.FillPath(&b, &p);
     if (line) {
-        Pen pen(*line, lw);
+        Pen pen(*line, 1);
         gc.DrawPath(&pen, &p);
     }
 }
 
+void hairline(Graphics& gc, float x1, float y1, float x2, float y2) {
+    Pen pen(kHairline, 1);
+    gc.DrawLine(&pen, PointF(x1, y1), PointF(x2, y2));
+}
+
 // Draws wrapped text in the rect; returns the height used.
 float text(Graphics& gc, const std::wstring& t, const Font* f, const Color& c, const RectF& r,
-           StringAlignment h = StringAlignmentNear, StringAlignment v = StringAlignmentNear, bool measure_only = false) {
+           StringAlignment h = StringAlignmentNear, StringAlignment v = StringAlignmentNear, bool one_line = false,
+           bool path = false) {
     StringFormat fmt;
     fmt.SetAlignment(h);
     fmt.SetLineAlignment(v);
-    fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+    fmt.SetTrimming(path ? StringTrimmingEllipsisPath : StringTrimmingEllipsisCharacter);
+    if (one_line) fmt.SetFormatFlags(StringFormatFlagsNoWrap);
     RectF bounds;
-    gc.MeasureString(t.c_str(), (INT)t.size(), f, RectF(r.X, r.Y, r.Width, 10000), &fmt, &bounds);
-    if (!measure_only) {
-        SolidBrush b(c);
-        gc.DrawString(t.c_str(), (INT)t.size(), f, r, &fmt, &b);
-    }
+    gc.MeasureString(t.c_str(), (INT)t.size(), f, RectF(r.X, r.Y, r.Width, one_line ? r.Height : 10000), &fmt, &bounds);
+    SolidBrush b(c);
+    gc.DrawString(t.c_str(), (INT)t.size(), f, r, &fmt, &b);
     return bounds.Height;
 }
 
@@ -1262,137 +1454,265 @@ float text_width(Graphics& gc, const std::wstring& t, const Font* f) {
 
 void hot(const RectF& r, int id) { g.hots.push_back({r, id}); }
 
-// A pill button. `primary` = pink fill, otherwise outlined.
+// A button, 8 px radius. Primary = pink fill, secondary = raised surface with an outline.
+float button_width(Graphics& gc, const std::wstring& label) {
+    return std::max(g.s(96), text_width(gc, label, g_fonts.body_semi.get()) + g.s(40));
+}
+
 void button(Graphics& gc, const RectF& r, const std::wstring& label, int id, bool primary, bool enabled = true) {
     bool over = enabled && g.hover == id;
-    Color fill = !enabled ? kPanel : primary ? (over ? kAccentHover : kAccent) : (over ? kPanel2 : kPanel);
-    Color line = !enabled ? kBorder : primary ? fill : (over ? kAccent : kBorder);
-    box(gc, r, r.Height / 2, fill, &line, g.s(1.2f));
-    text(gc, label, g_fonts.button.get(), enabled ? (primary ? kWhite : kText) : kDim, r, StringAlignmentCenter,
-         StringAlignmentCenter);
+    bool down = over && g.pressed == id;
+    RectF rr = r;
+    if (down) rr.Inflate(-g.s(1), -g.s(1));  // a tiny press, nothing that jumps
+    if (primary) {
+        Color fill = !enabled ? kRaised : over ? kAccentHover : kAccent;
+        box(gc, rr, g.s(8), fill);
+    } else {
+        Color line = over ? Color(255, 82, 82, 91) : kControl;
+        box(gc, rr, g.s(8), over ? kRaised : kCard, &line);
+    }
+    text(gc, label, g_fonts.body_semi.get(), !enabled ? kMuted : primary ? kWhite : kText, rr, StringAlignmentCenter,
+         StringAlignmentCenter, true);
     if (enabled) hot(r, id);
 }
 
-// A small rounded label like "VISE 0.4.0".
-float chip(Graphics& gc, float x, float y, const std::wstring& label, const Color& c) {
-    float w = text_width(gc, label, g_fonts.small_bold.get()) + g.s(18);
-    float h = g.s(22);
-    RectF r(x, y, w, h);
-    Color fill(48, c.GetR(), c.GetG(), c.GetB());
-    box(gc, r, h / 2, fill, &c, g.s(1));
-    text(gc, label, g_fonts.small_bold.get(), c, r, StringAlignmentCenter, StringAlignmentCenter);
-    return w;
+// A text link: muted, primary on hover.
+void link(Graphics& gc, const RectF& r, const std::wstring& label, int id, StringAlignment align = StringAlignmentNear) {
+    text(gc, label, g_fonts.small.get(), g.hover == id ? kText : kText2, r, align, StringAlignmentCenter, true);
+    hot(r, id);
 }
 
-void check_mark(Graphics& gc, const RectF& r, bool on, bool over) {
-    Color line = on ? kAccent : (over ? kAccent : kBorder);
-    box(gc, r, g.s(5), on ? kAccent : kPanel, &line, g.s(1.5f));
+void stroke_check(Graphics& gc, float cx, float cy, float size, const Color& c, float width) {
+    Pen pen(c, width);
+    pen.SetLineJoin(LineJoinRound);
+    pen.SetStartCap(LineCapRound);
+    pen.SetEndCap(LineCapRound);
+    PointF pts[3] = {PointF(cx - size * 0.45f, cy + size * 0.02f), PointF(cx - size * 0.12f, cy + size * 0.32f),
+                     PointF(cx + size * 0.45f, cy - size * 0.30f)};
+    gc.DrawLines(&pen, pts, 3);
+}
+
+void stroke_cross(Graphics& gc, float cx, float cy, float size, const Color& c, float width) {
+    Pen pen(c, width);
+    pen.SetStartCap(LineCapRound);
+    pen.SetEndCap(LineCapRound);
+    float h = size * 0.32f;
+    gc.DrawLine(&pen, PointF(cx - h, cy - h), PointF(cx + h, cy + h));
+    gc.DrawLine(&pen, PointF(cx + h, cy - h), PointF(cx - h, cy + h));
+}
+
+void tick_box(Graphics& gc, const RectF& r, bool on, bool over) {
     if (on) {
-        Pen pen(kWhite, g.s(2.4f));
-        pen.SetLineJoin(LineJoinRound);
-        pen.SetStartCap(LineCapRound);
-        pen.SetEndCap(LineCapRound);
-        PointF pts[3] = {PointF(r.X + r.Width * 0.24f, r.Y + r.Height * 0.52f),
-                         PointF(r.X + r.Width * 0.43f, r.Y + r.Height * 0.70f),
-                         PointF(r.X + r.Width * 0.77f, r.Y + r.Height * 0.32f)};
-        gc.DrawLines(&pen, pts, 3);
+        box(gc, r, g.s(4), over ? kAccentHover : kAccent);
+        stroke_check(gc, r.X + r.Width / 2, r.Y + r.Height / 2, r.Width * 0.62f, kWhite, g.s(1.75f));
+    } else {
+        Color line = over ? Color(255, 113, 113, 122) : kControl;
+        box(gc, r, g.s(4), kCard, &line);
     }
 }
 
-void bullet_list(Graphics& gc, float x, float& y, float w, const std::vector<std::pair<std::wstring, std::wstring>>& items) {
-    for (const auto& [head, body] : items) {
-        SolidBrush dot(kAccent);
-        gc.FillEllipse(&dot, x, y + g.s(7), g.s(7), g.s(7));
-        float hx = x + g.s(18);
-        float used = text(gc, head, g_fonts.body_bold.get(), kWhite, RectF(hx, y, w - g.s(18), g.s(24)));
-        float bw = text_width(gc, head + L"  ", g_fonts.body_bold.get());
-        (void)used;
-        float h = text(gc, body, g_fonts.body.get(), kText, RectF(hx + bw, y, w - g.s(18) - bw, g.s(400)));
-        y += std::max(h, g.s(22)) + g.s(8);
+// A tick box with a label; the whole row is clickable.
+void option(Graphics& gc, const RectF& r, bool on, const std::wstring& label, int id, const Color& color) {
+    bool over = g.hover == id;
+    float bs = g.s(18);
+    tick_box(gc, RectF(r.X, r.Y + (r.Height - bs) / 2, bs, bs), on, over);
+    text(gc, label, g_fonts.small.get(), color, RectF(r.X + bs + g.s(12), r.Y, r.Width - bs - g.s(12), r.Height),
+         StringAlignmentNear, StringAlignmentCenter);
+    hot(r, id);
+}
+
+void picture(Graphics& gc, Image* img, const RectF& r, float radius, float alpha = 1.0f) {
+    Bitmap* b = cover(img, (int)r.Width, (int)r.Height);
+    if (!b) {
+        box(gc, r, radius, kCard);
+        return;
     }
+    GraphicsPath p;
+    round_rect_path(p, r, radius);
+    Region clip(&p);
+    gc.SetClip(&clip);
+    // Explicit size: DrawImage(b, x, y) scales by the bitmap's 96 dpi against the screen's and zooms the picture.
+    Rect dst((INT)r.X, (INT)r.Y, (INT)b->GetWidth(), (INT)b->GetHeight());
+    if (alpha < 1.0f) {
+        ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, alpha, 0}, {0, 0, 0, 0, 1}}};
+        ImageAttributes ia;
+        ia.SetColorMatrix(&m);
+        gc.DrawImage(b, dst, 0, 0, dst.Width, dst.Height, UnitPixel, &ia);
+    } else {
+        gc.DrawImage(b, dst, 0, 0, dst.Width, dst.Height, UnitPixel);
+    }
+    gc.ResetClip();
+    Pen pen(Color(20, 255, 255, 255), 1);  // hairline so dark pictures keep an edge on the dark page
+    gc.DrawPath(&pen, &p);
+}
+
+// The page's big picture: a new one fades in over the old one.
+void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float radius) {
+    if (want != f.shown) {
+        f.from = f.shown;
+        f.shown = want;
+        f.start = GetTickCount();
+        if (f.from) SetTimer(g.hwnd, kFadeTimer, 15, nullptr);
+    }
+    float t = f.from ? std::min(1.0f, float(GetTickCount() - f.start) / kFadeMs) : 1.0f;
+    if (t < 1.0f) {
+        picture(gc, f.from, r, radius);
+        picture(gc, want, r, radius, t * t * (3 - 2 * t));
+    } else {
+        f.from = nullptr;
+        picture(gc, want, r, radius);
+    }
+}
+
+// ---- layout ----
+
+constexpr float kSidebarW = 240;   // logical px
+constexpr float kBarH = 72;        // action bar under the content
+constexpr float kPad = 32;         // content padding
+constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height
+
+struct Content {
+    float x, y, w, h;  // inside the padding, above the action bar
+};
+
+Content content_area(float W, float H) {
+    float x = g.s(kSidebarW + kPad);
+    return {x, g.s(kPad), W - x - g.s(kShowW + kPad), H - g.s(kBarH) - g.s(kPad) * 2};
+}
+
+float page_title(Graphics& gc, const Content& c, const std::wstring& title, const std::wstring& sub) {
+    text(gc, title, g_fonts.title.get(), kText, RectF(c.x, c.y, c.w, g.s(32)), StringAlignmentNear, StringAlignmentNear, true);
+    float y = c.y + g.s(40);
+    if (!sub.empty()) y += text(gc, sub, g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(44))) + g.s(4);
+    return y + g.s(20);
+}
+
+// ---- sidebar ----
+
+void draw_sidebar(Graphics& gc, float H) {
+    float W = g.s(kSidebarW);
+    SolidBrush bg(g.clip_bg ? Color(150, kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()) : kSidebar);
+    gc.FillRectangle(&bg, RectF(0, 0, W, H));
+    hairline(gc, W - 0.5f, 0, W - 0.5f, H);
+
+    // Brand: the mod's logo tile and its name.
+    float x = g.s(24), y = g.s(24);
+    if (g.pics[PIC_LOGO]) gc.DrawImage(g.pics[PIC_LOGO].get(), RectF(x - g.s(4), y - g.s(4), g.s(48), g.s(48)));
+    text(gc, L"ExtendedShops", g_fonts.brand.get(), kText, RectF(x + g.s(52), y + g.s(1), W - x - g.s(60), g.s(22)),
+         StringAlignmentNear, StringAlignmentNear, true);
+    text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(), kMuted, RectF(x + g.s(52), y + g.s(22), W - x - g.s(60), g.s(16)),
+         StringAlignmentNear, StringAlignmentNear, true);
+
+    // Steps.
+    struct Step {
+        Page page;
+        const wchar_t* name;
+    };
+    static const Step install_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
+                                         {PAGE_INSTALL, L"Install"}};
+    static const Step remove_steps[] = {{PAGE_FOLDER, L"Runner folders"}, {PAGE_INSTALL, L"Remove"}};
+    const Step* steps = g.uninstall ? remove_steps : install_steps;
+    int count = g.uninstall ? 2 : 3;
+    y = g.s(104);
+    text(gc, g.uninstall ? L"Uninstall" : L"Setup", g_fonts.small.get(), kMuted, RectF(x, y, W - x * 2, g.s(16)));
+    y += g.s(24);
+    float rx = g.s(12), rw = W - g.s(24), rh = g.s(36);
+    for (int i = 0; i < count; ++i, y += rh + g.s(4)) {
+        bool cur = steps[i].page == g.page;
+        bool done = steps[i].page < g.page;
+        RectF row(rx, y, rw, rh);
+        if (cur) {
+            box(gc, row, g.s(8), kRaised);
+            Pen top(Color(18, 255, 255, 255), 1);  // the hairline highlight of an active row
+            gc.DrawLine(&top, PointF(row.X + g.s(8), row.Y + 0.5f), PointF(row.X + row.Width - g.s(8), row.Y + 0.5f));
+        }
+        float ix = row.X + g.s(12), icy = row.Y + rh / 2;
+        if (done) {
+            stroke_check(gc, ix + g.s(8), icy, g.s(12), kText2, g.s(1.5f));
+        } else {
+            text(gc, std::to_wstring(i + 1), g_fonts.meta.get(), cur ? kText : kMuted, RectF(ix, row.Y, g.s(16), rh),
+                 StringAlignmentCenter, StringAlignmentCenter, true);
+        }
+        text(gc, steps[i].name, cur ? g_fonts.body_semi.get() : g_fonts.body.get(), cur ? kText : done ? kText2 : kMuted,
+             RectF(ix + g.s(28), row.Y, rw - g.s(52), rh), StringAlignmentNear, StringAlignmentCenter, true);
+    }
+
+    // Quiet links at the bottom.
+    float ly = H - g.s(24) - g.s(32);
+    link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
 }
 
 // ---- pages ----
 
-void draw_header(Graphics& gc, float W, const std::wstring& title, const std::wstring& sub) {
-    RectF band(0, 0, W, g.s(96));
-    SolidBrush flat(Color(255, 30, 20, 38));
-    gc.FillRectangle(&flat, band);
-    if (g.logo) gc.DrawImage(g.logo.get(), RectF(g.s(20), g.s(8), g.s(80), g.s(80)));
-    text(gc, title, g_fonts.title.get(), kWhite, RectF(g.s(116), g.s(18), W - g.s(140), g.s(34)));
-    text(gc, sub, g_fonts.body.get(), kDim, RectF(g.s(117), g.s(54), W - g.s(140), g.s(24)));
-    SolidBrush line(kAccent);
-    gc.FillRectangle(&line, RectF(0, g.s(96), W, g.s(2)));
-}
-
 void draw_welcome(Graphics& gc, float W, float H) {
-    float bh = W * 560.0f / 1600.0f;
-    if (g.banner) gc.DrawImage(g.banner.get(), RectF(0, 0, W, bh));
-    {
-        // Fade the banner's lower edge into the window.
-        LinearGradientBrush fade(PointF(0, bh - g.s(40)), PointF(0, bh + 1), Color(0, 22, 16, 30), kBg);
-        gc.FillRectangle(&fade, RectF(0, bh - g.s(40), W, g.s(41)));
-    }
-    float x = g.s(36), y = bh + g.s(6), w = W - g.s(72);
-    std::wstring head = std::wstring(L"Welcome to ExtendedShops ") + kVersion;
-    text(gc, head, g_fonts.h2.get(), kWhite, RectF(x, y, w, g.s(28)));
-    y += g.s(30);
+    Content c = content_area(W, H);
+    float y = c.y + g.s(8);
+    text(gc, std::wstring(L"Install ExtendedShops ") + kVersion, g_fonts.title.get(), kText, RectF(c.x, y, c.w, g.s(32)),
+         StringAlignmentNear, StringAlignmentNear, true);
+    y += g.s(44);
     y += text(gc,
-              L"This puts the ExtendedShops mod into your GTA VI runner. It only adds its own files next to the runner: "
-              L"the game itself is not changed, and on an update your settings stay as they are.",
-              g_fonts.body.get(), kText, RectF(x, y, w, g.s(80))) + g.s(12);
-
-    RectF card(x, y, w, H - g.s(76) - y - g.s(14));
-    box(gc, card, g.s(12), kPanel, &kBorder);
-    float cx = card.X + g.s(18), cy = card.Y + g.s(12), cw = card.Width - g.s(36);
-    text(gc, L"WHAT GETS INSTALLED", g_fonts.small_bold.get(), kCyan, RectF(cx, cy, cw, g.s(20)));
-    cy += g.s(24);
-    size_t extra = g_payload.size() > 0 ? g_payload.size() - 1 : 0;
-    bullet_list(gc, cx, cy, cw,
-                {{L"plugins\\ExtendedShops.asi", L"the mod, loaded by VISE"},
-                 {L"plugins\\ExtendedShops\\", L"its pictures and tools (" + std::to_wstring(extra) +
-                                                    L" files); settings and logs land here too"},
-                 {L"Needs", L"a runner on game build 1.0.2.1 and VISE " + widen(kMinVise) +
-                                L" or newer (the installer can get VISE for you)"},
-                 {L"Runners", L"tested with LarpCity and Vodka; it should work on every other larp fork too"}});
-
+              L"Every hairstyle, beard, colour, tattoo, piercing, nail style and grill in GTA VI for sale in the barber, "
+              L"the tattoo studio and the nail salon, including 1,630 looks that only NPCs wore.",
+              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(66))) + g.s(20);
+    struct Row {
+        const wchar_t* label;
+        std::wstring value;
+    };
+    const Row rows[] = {
+        {L"Adds", L"ExtendedShops.asi and its folder in your runner's plugins folder"},
+        {L"Needs", L"Game build 1.0.2.1 and VISE " + widen(kMinVise) + L" or newer. The installer can add VISE for you"},
+        {L"Tested on", L"LarpCity and Vodka. Other larp forks should work"},
+        {L"Keeps", L"Your settings, kept styles and saves. The game files are not touched"},
+    };
+    float lw = g.s(88);
+    hairline(gc, c.x, y, c.x + c.w, y);
+    for (const auto& r : rows) {
+        RectF vr(c.x + lw, y + g.s(9), c.w - lw, g.s(40));
+        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(9), lw, g.s(20)), StringAlignmentNear,
+             StringAlignmentNear, true);
+        float th = text(gc, r.value, g_fonts.small.get(), kText, vr);
+        y += std::max(g.s(20), th) + g.s(18);
+        hairline(gc, c.x, y, c.x + c.w, y);
+    }
+    // a shop menu as it looks in the game, changing with the column on the right
+    y += g.s(20);
+    float cap = g.s(28), ph = c.y + c.h - y - cap;
+    if (ph > g.s(120)) {
+        float pw = std::min(c.w, ph * 1.9f);
+        RectF pr(c.x, y, pw, ph);
+        slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
+        hot(pr, HOT_SHOT);
+        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), pw, g.s(20)),
+             StringAlignmentNear, StringAlignmentNear, true);
+    }
 }
 
-void draw_features(Graphics& gc, float W, float H) {
-    draw_header(gc, W, L"What ExtendedShops does", L"Every style in every shop, inside the game's own menus");
-    struct F {
-        const wchar_t* title;
-        const wchar_t* body;
-    };
-    static const F items[] = {
-        {L"Every style in every shop",
-         L"Hair, beards, colours, make-up, tattoos, piercings, nails and grillz that the game hides behind magazines, "
-         L"story chapters, editions or other branches are for sale."},
-        {L"Styles of both characters",
-         L"Jason can wear Lucia's half of the styles and the other way round, if you want that."},
-        {L"1,630 NPC looks",
-         L"Face tattoos, hairstyles, beards and more that only NPCs had, as normal shop items with their own tabs."},
-        {L"Made to fit your body",
-         L"NPC styles are fitted to Jason and Lucia from your own game files, so they sit where they should."},
-        {L"Random look",
-         L"One press gives you a fresh random look from the shops, with your own picks of what may change."},
-        {L"Feels like the original",
-         L"Everything happens in the game's own shops, without an overlay or a cheat menu. When another mod dresses "
-         L"your character, ExtendedShops leaves it alone."},
-    };
-    // A plain two-column list: title, then its text. No boxes.
-    float top = g.s(124), pad = g.s(40), gap = g.s(40);
-    float cw = (W - pad * 2 - gap) / 2;
-    float rh = (H - g.s(76) - top - g.s(10)) / 3;
-    for (int i = 0; i < 6; ++i) {
-        float x = pad + (i % 2) * (cw + gap), y = top + (i / 2) * rh;
-        text(gc, items[i].title, g_fonts.h2.get(), kWhite, RectF(x, y, cw, g.s(26)));
-        text(gc, items[i].body, g_fonts.body.get(), kText, RectF(x, y + g.s(30), cw, rh - g.s(40)));
-        if (i / 2 < 2) {
-            Pen sep(kBorder, 1);
-            gc.DrawLine(&sep, PointF(x, y + rh - g.s(14)), PointF(x + cw, y + rh - g.s(14)));
-        }
+// Right column, full height: the pictures change by themselves, each with a line about a feature.
+void draw_showcase(Graphics& gc, float W, float H) {
+    if (kShowW <= 0) return;
+    RectF r(W - g.s(kShowW), 0, g.s(kShowW), H);
+    const Slide& sl = kSlides[g.slide];
+    slide_picture(gc, g.show_fade, g.pics[PIC_G0 + g.slide].get(), r, 0);
+    hairline(gc, r.X + 0.5f, 0, r.X + 0.5f, H);
+    float m = g.s(16), pad = g.s(20);
+    RectF card(r.X + m, H - m - g.s(164), r.Width - m * 2, g.s(164));
+    box(gc, card, g.s(12), Color(230, 17, 17, 18));
+    Pen edge(Color(28, 255, 255, 255), 1);
+    {
+        GraphicsPath p;
+        round_rect_path(p, card, g.s(12));
+        gc.DrawPath(&edge, &p);
     }
+    // one short bar per picture; the current one in the accent colour
+    float gap = g.s(4), bw = (card.Width - pad * 2 - gap * (kSlideCount - 1)) / kSlideCount;
+    for (int i = 0; i < kSlideCount; ++i) {
+        SolidBrush b(i == g.slide ? kAccent : Color(60, 255, 255, 255));
+        gc.FillRectangle(&b, RectF(card.X + pad + i * (bw + gap), card.Y + pad, bw, g.s(3)));
+    }
+    text(gc, sl.title, g_fonts.body_semi.get(), kText, RectF(card.X + pad, card.Y + pad + g.s(16), card.Width - pad * 2, g.s(24)),
+         StringAlignmentNear, StringAlignmentNear, true);
+    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(46), card.Width - pad * 2, g.s(62)));
+    hot(r, HOT_SHOW);
 }
 
 int checked_count() {
@@ -1401,200 +1721,335 @@ int checked_count() {
     return n;
 }
 
+bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
+
 void draw_folder(Graphics& gc, float W, float H) {
-    if (g.uninstall)
-        draw_header(gc, W, L"Remove ExtendedShops", L"Tick the runner folders to remove the mod from. Removed files go to the Recycle Bin.");
-    else
-        draw_header(gc, W, L"Where should it go?", L"Tick the runner folders to install into. You can pick more than one.");
-    float pad = g.s(28);
-    float top = g.s(116);
-    float bottom = H - g.s(76) - g.s(58);
-    g.list_rect = RectF(pad, top, W - pad * 2, bottom - top);
-    box(gc, g.list_rect, g.s(12), kPanel, &kBorder);
+    Content c = content_area(W, H);
+    float y = g.uninstall
+                  ? page_title(gc, c, L"Remove from runner folders",
+                               L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
+                  : page_title(gc, c, L"Choose runner folders",
+                               L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
+    float tools_h = g.s(40);
+    float bottom = c.y + c.h - tools_h - g.s(16);
+    g.list_rect = RectF(c.x, y, c.w, bottom - y);
+    box(gc, g.list_rect, g.s(12), kCard, &kHairline);
 
     if (g.scanning) {
-        text(gc, L"Looking for runners on this PC...", g_fonts.body.get(), kDim, g.list_rect, StringAlignmentCenter,
+        text(gc, L"Looking for runners on this PC", g_fonts.body.get(), kText2, g.list_rect, StringAlignmentCenter,
              StringAlignmentCenter);
     } else if (g.runners.empty()) {
+        RectF r(g.list_rect.X + g.s(48), g.list_rect.Y, g.list_rect.Width - g.s(96), g.list_rect.Height);
         text(gc,
-             L"No runner found in the usual places.\nPick its folder with \"Add a folder\": the one with the runner's "
-             L".exe (for CNF-Larp that is the bin folder).",
-             g_fonts.body.get(), kDim, RectF(g.list_rect.X + pad, g.list_rect.Y, g.list_rect.Width - pad * 2, g.list_rect.Height),
-             StringAlignmentCenter, StringAlignmentCenter);
+             L"No runner found in the usual places. Use Add folder and pick the folder that holds the runner's .exe "
+             L"(for CNF-Larp that is the bin folder).",
+             g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
-        float row_h = g.s(70);
+        float row_h = g.s(64);
         float content = row_h * g.runners.size();
-        g.scroll_max = std::max(0.0f, content - (g.list_rect.Height - g.s(12)));
+        float inner_h = g.list_rect.Height - g.s(8);
+        g.scroll_max = std::max(0.0f, content - inner_h);
         g.scroll = std::clamp(g.scroll, 0.0f, g.scroll_max);
-        Region clip(RectF(g.list_rect.X + 1, g.list_rect.Y + g.s(6), g.list_rect.Width - 2, g.list_rect.Height - g.s(12)));
+        GraphicsPath clip_path;
+        round_rect_path(clip_path, RectF(g.list_rect.X + 1, g.list_rect.Y + g.s(4), g.list_rect.Width - 2, inner_h), g.s(8));
+        Region clip(&clip_path);
         gc.SetClip(&clip);
-        float y = g.list_rect.Y + g.s(6) - g.scroll;
-        for (size_t i = 0; i < g.runners.size(); ++i, y += row_h) {
+        float ry = g.list_rect.Y + g.s(4) - g.scroll;
+        float sb = g.scroll_max > 0 ? g.s(8) : 0;
+        for (size_t i = 0; i < g.runners.size(); ++i, ry += row_h) {
             const Runner& r = g.runners[i];
-            bool usable = !g.uninstall || r.es_installed;
-            RectF row(g.list_rect.X + g.s(6), y, g.list_rect.Width - g.s(12) - (g.scroll_max > 0 ? g.s(8) : 0), row_h - g.s(4));
+            RectF row(g.list_rect.X + g.s(4), ry, g.list_rect.Width - g.s(8) - sb, row_h);
             if (row.Y + row.Height < g.list_rect.Y || row.Y > g.list_rect.Y + g.list_rect.Height) continue;
+            bool usable = !g.uninstall || r.es_installed;
             int id = HOT_ROW + (int)i;
             bool over = usable && g.hover == id;
-            if (r.checked || over) box(gc, row, g.s(9), r.checked ? kAccentSoft : kPanel2);
-            check_mark(gc, RectF(row.X + g.s(14), row.Y + (row.Height - g.s(22)) / 2, g.s(22), g.s(22)), r.checked, over);
-            float tx = row.X + g.s(50);
-            float nw = text_width(gc, r.name, g_fonts.body_bold.get());
-            text(gc, r.name, g_fonts.body_bold.get(), kWhite, RectF(tx, row.Y + g.s(10), nw + g.s(10), g.s(22)));
-            float cx = tx + nw + g.s(12), cy = row.Y + g.s(9);
-            if (!r.vise) cx += chip(gc, cx, cy, L"VISE missing", kAmber) + g.s(6);
-            else if (r.vise_off) cx += chip(gc, cx, cy, L"VISE switched off", kAmber) + g.s(6);
+            if (i > 0) hairline(gc, row.X + g.s(12), row.Y + 0.5f, row.X + row.Width - g.s(12), row.Y + 0.5f);
+            if (over) box(gc, RectF(row.X, row.Y + g.s(2), row.Width, row.Height - g.s(4)), g.s(8), kRaised);
+            float bs = g.s(18);
+            if (usable) tick_box(gc, RectF(row.X + g.s(16), row.Y + (row_h - bs) / 2, bs, bs), r.checked, over);
+            float tx = row.X + g.s(50), sw = g.s(220);
+            float tw = row.Width - (tx - row.X) - sw - g.s(16);
+            text(gc, r.name, g_fonts.body_semi.get(), usable ? kText : kMuted, RectF(tx, row.Y + g.s(12), tw, g.s(20)),
+                 StringAlignmentNear, StringAlignmentNear, true);
+            text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(34), tw, g.s(18)), StringAlignmentNear,
+                 StringAlignmentNear, true, true);
+            // Status on the right: VISE first (it decides whether the mod runs), then the rest as quiet text.
+            std::wstring vise;
+            Color vc = kText2;
+            if (!r.vise) vise = L"No VISE", vc = kWarn;
+            else if (r.vise_off) vise = L"VISE switched off", vc = kWarn;
             else if (r.vise_too_old)
-                cx += chip(gc, cx, cy, L"VISE " + (r.vise_version.empty() ? std::wstring(L"too old") : widen(r.vise_version) + L" too old"), kAmber) + g.s(6);
-            else cx += chip(gc, cx, cy, L"VISE " + widen(r.vise_version), kGreen) + g.s(6);
-            if (r.es_newer)
-                cx += chip(gc, cx, cy, L"newer " + widen(r.es_version) + L" installed", kAmber) + g.s(6);
-            else if (r.es_installed)
-                cx += chip(gc, cx, cy, r.es_version.empty() ? L"ExtendedShops installed" : L"ExtendedShops " + widen(r.es_version) + L" installed", kAccent) + g.s(6);
-            if (r.running) cx += chip(gc, cx, cy, L"running", kCyan) + g.s(6);
-            cx += chip(gc, cx, cy, r.tested ? L"tested" : L"should work, untested", r.tested ? kGreen : kDim) + g.s(6);
-            text(gc, r.dir, g_fonts.small.get(), kDim, RectF(tx, row.Y + g.s(38), row.Width - g.s(60), g.s(20)));
-            if (!usable)
-                text(gc, L"ExtendedShops is not installed here", g_fonts.small.get(), kDim,
-                     RectF(row.X + row.Width - g.s(260), row.Y + g.s(38), g.s(250), g.s(20)), StringAlignmentFar);
+                vise = L"VISE " + (r.vise_version.empty() ? std::wstring(L"too old") : widen(r.vise_version)) + L", needs " +
+                       widen(kMinVise),
+                vc = kWarn;
+            else vise = L"VISE " + widen(r.vise_version);
+            std::wstring meta;
+            auto add = [&](const std::wstring& s) { meta += (meta.empty() ? L"" : L" · ") + s; };
+            if (r.es_newer) add(L"Newer " + widen(r.es_version) + L" installed");
+            else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
+            else if (g.uninstall) add(L"Not installed");
+            add(r.tested ? L"Tested" : L"Untested fork");
+            if (r.running) add(L"Running");
+            float sx = row.X + row.Width - sw - g.s(16);
+            text(gc, vise, g_fonts.small.get(), vc, RectF(sx, row.Y + g.s(12), sw, g.s(20)), StringAlignmentFar,
+                 StringAlignmentNear, true);
+            text(gc, meta, g_fonts.small.get(), r.es_newer ? kWarn : kMuted, RectF(sx, row.Y + g.s(34), sw, g.s(18)),
+                 StringAlignmentFar, StringAlignmentNear, true);
             RectF hit = row;
             hit.Intersect(g.list_rect);
             if (usable) hot(hit, id);
         }
         gc.ResetClip();
         if (g.scroll_max > 0) {
-            float track_h = g.list_rect.Height - g.s(16);
-            float thumb_h = std::max(g.s(30), track_h * (g.list_rect.Height / content));
-            float thumb_y = g.list_rect.Y + g.s(8) + (track_h - thumb_h) * (g.scroll / g.scroll_max);
-            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(10), thumb_y, g.s(4), thumb_h), g.s(2), kBorder);
+            float track = inner_h - g.s(8);
+            float thumb = std::max(g.s(32), track * (inner_h / content));
+            float ty = g.list_rect.Y + g.s(8) + (track - thumb) * (g.scroll / g.scroll_max);
+            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(8), ty, g.s(4), thumb), g.s(2), kControl);
         }
     }
-    float by = bottom + g.s(14);
-    button(gc, RectF(pad, by, g.s(150), g.s(36)), L"Add a folder...", HOT_ADD, false, !g.scanning);
-    button(gc, RectF(pad + g.s(162), by, g.s(130), g.s(36)), L"Search again", HOT_RESCAN, false, !g.scanning);
+
+    float by = bottom + g.s(16);
+    float bw1 = button_width(gc, L"Add folder"), bw2 = button_width(gc, L"Search again");
+    button(gc, RectF(c.x, by, bw1, tools_h), L"Add folder", HOT_ADD, false, !g.scanning);
+    button(gc, RectF(c.x + bw1 + g.s(8), by, bw2, tools_h), L"Search again", HOT_RESCAN, false, !g.scanning);
+    float ox = c.x + bw1 + bw2 + g.s(32);
+    RectF opt(ox, by, c.x + c.w - ox, tools_h);
     if (g.uninstall) {
-        float ox = pad + g.s(306), ow = (W - pad * 2 - g.s(306)) / 2;
-        RectF k(ox, by - g.s(4), ow - g.s(10), g.s(44)), v(ox + ow, by - g.s(4), ow, g.s(44));
-        check_mark(gc, RectF(k.X, k.Y + (k.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.keep_settings, g.hover == HOT_KEEP_TOGGLE);
-        text(gc, L"Keep my settings, kept styles and fitted styles", g_fonts.small.get(), kText,
-             RectF(k.X + g.s(30), k.Y, k.Width - g.s(30), k.Height), StringAlignmentNear, StringAlignmentCenter);
-        hot(k, HOT_KEEP_TOGGLE);
-        check_mark(gc, RectF(v.X, v.Y + (v.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.remove_vise, g.hover == HOT_REMOVE_VISE_TOGGLE);
-        text(gc, g.remove_vise ? L"Also remove VISE (other mods that need it stop working)" : L"Also remove VISE",
-             g_fonts.small.get(), g.remove_vise ? kAmber : kText, RectF(v.X + g.s(30), v.Y, v.Width - g.s(30), v.Height),
-             StringAlignmentNear, StringAlignmentCenter);
-        hot(v, HOT_REMOVE_VISE_TOGGLE);
+        float half = (opt.Width - g.s(16)) / 2;
+        option(gc, RectF(opt.X, opt.Y, half, opt.Height), g.keep_settings, L"Keep settings and kept styles", HOT_KEEP_TOGGLE,
+               kText2);
+        option(gc, RectF(opt.X + half + g.s(16), opt.Y, half, opt.Height), g.remove_vise,
+               g.remove_vise ? L"Remove VISE too (other VISE mods stop)" : L"Remove VISE too", HOT_REMOVE_VISE_TOGGLE,
+               g.remove_vise ? kWarn : kText2);
         return;
     }
-    bool need_vise = false;
-    for (auto& r : g.runners) need_vise |= r.checked && (!r.vise || r.vise_too_old);
-    if (need_vise) {
-        RectF row(pad + g.s(306), by - g.s(4), W - pad * 2 - g.s(306), g.s(44));
-        bool over = g.hover == HOT_VISE_TOGGLE;
-        check_mark(gc, RectF(row.X, row.Y + (row.Height - g.s(20)) / 2, g.s(20), g.s(20)), g.install_vise, over);
-        text(gc, g.install_vise
-                     ? L"Also install VISE where it is missing or too old (newest official release from GitHub, checked "
-                       L"and installed by VISE's own installer)"
-                     : L"VISE will not be installed. The mod runs there only after you install VISE 0.4.0 or newer yourself.",
-             g_fonts.small.get(), g.install_vise ? kText : kAmber, RectF(row.X + g.s(30), row.Y, row.Width - g.s(30), row.Height),
-             StringAlignmentNear, StringAlignmentCenter);
-        hot(row, HOT_VISE_TOGGLE);
-    }
+    bool need = false;
+    for (auto& r : g.runners) need |= r.checked && needs_vise(r);
+    if (need)
+        option(gc, opt, g.install_vise,
+               g.install_vise ? L"Add VISE where it is missing or too old (official release from GitHub)"
+                              : L"No VISE will be added. The mod runs there only after you install VISE yourself",
+               HOT_VISE_TOGGLE, g.install_vise ? kText2 : kWarn);
 }
 
 void draw_install(Graphics& gc, float W, float H) {
-    std::wstring sub, title;
+    Content c = content_area(W, H);
+    std::wstring title, sub;
     if (g.uninstall) {
-        sub = g.installing ? L"Removing files..."
-            : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
-                               : L"Done. You can get removed files back from the Recycle Bin.";
-        title = g.installing ? L"Removing..." : g.failed_runners ? L"Removal finished with errors" : L"ExtendedShops removed";
+        title = g.installing ? L"Removing" : g.failed_runners ? L"Removal finished with problems" : L"ExtendedShops removed";
+        sub = g.installing ? L"Moving files to the Recycle Bin"
+            : g.failed_runners ? L"The orange lines say what did not work and why"
+                               : L"You can get removed files back from the Recycle Bin";
     } else {
-        sub = g.installing ? L"Copying files..."
-            : g.failed_runners ? L"Some steps failed. The orange lines below say which and why."
-                               : L"Done. Start the game: ExtendedShops opens its setup window on the first start.";
-        title = g.installing ? L"Installing..." : g.failed_runners ? L"Install finished with errors" : L"Installed";
+        title = g.installing ? L"Installing" : g.failed_runners ? L"Install finished with problems" : L"ExtendedShops is installed";
+        sub = g.installing ? L"Copying files"
+            : g.failed_runners ? L"The orange lines say what did not work and why"
+                               : L"Start the game. The mod opens its setup window on the first start";
     }
-    draw_header(gc, W, title, sub);
-    float pad = g.s(28), top = g.s(116), bottom = H - g.s(76) - g.s(58);
-    g.log_rect = RectF(pad, top, W - pad * 2, bottom - top);
-    box(gc, g.log_rect, g.s(12), kPanel, &kBorder);
-    Region clip(RectF(g.log_rect.X + 1, g.log_rect.Y + g.s(8), g.log_rect.Width - 2, g.log_rect.Height - g.s(16)));
+    float y = page_title(gc, c, title, sub);
+    g.log_rect = RectF(c.x, y, c.w, c.y + c.h - y);
+    box(gc, g.log_rect, g.s(12), kCard, &kHairline);
+    float inner_h = g.log_rect.Height - g.s(16);
+    Region clip(RectF(g.log_rect.X + 1, g.log_rect.Y + g.s(8), g.log_rect.Width - 2, inner_h));
     gc.SetClip(&clip);
-    float lh = g.s(22);
-    // Height of everything first, to scroll to the end while it runs.
+    float lh = g.s(28), head_h = g.s(48);
     float total = 0;
-    int last_runner = -1;
+    int last = -1;
     for (auto& l : g.lines) {
-        if (l.runner != last_runner) total += g.s(34), last_runner = l.runner;
+        if (l.runner != last) total += head_h, last = l.runner;
         total += lh;
     }
-    g.log_scroll_max = std::max(0.0f, total - (g.log_rect.Height - g.s(20)));
+    g.log_scroll_max = std::max(0.0f, total - inner_h + g.s(8));
     if (g.installing) g.log_scroll = g.log_scroll_max;
     g.log_scroll = std::clamp(g.log_scroll, 0.0f, g.log_scroll_max);
-    float y = g.log_rect.Y + g.s(10) - g.log_scroll, x = g.log_rect.X + g.s(18), w = g.log_rect.Width - g.s(36);
-    last_runner = -1;
+    float ly = g.log_rect.Y + g.s(8) - g.log_scroll, x = g.log_rect.X + g.s(20), w = g.log_rect.Width - g.s(40);
+    last = -1;
     for (auto& l : g.lines) {
-        if (l.runner != last_runner) {
-            last_runner = l.runner;
+        if (l.runner != last) {
+            if (last != -1) hairline(gc, x, ly + g.s(8), x + w, ly + g.s(8));
+            last = l.runner;
             const Runner& r = g.runners[l.runner];
-            y += g.s(6);
-            float nw = text_width(gc, r.name, g_fonts.body_bold.get());
-            text(gc, r.name, g_fonts.body_bold.get(), kWhite, RectF(x, y, nw + g.s(8), g.s(22)));
-            text(gc, r.dir, g_fonts.small.get(), kDim, RectF(x + nw + g.s(12), y + g.s(2), w - nw - g.s(12), g.s(20)));
-            y += g.s(28);
+            float nw = std::min(text_width(gc, r.name, g_fonts.body_semi.get()) + g.s(16), w * 0.4f);
+            text(gc, r.name, g_fonts.body_semi.get(), kText, RectF(x, ly + g.s(16), nw, g.s(20)), StringAlignmentNear,
+                 StringAlignmentNear, true);
+            text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(x + nw + g.s(8), ly + g.s(18), w - nw - g.s(8), g.s(18)),
+                 StringAlignmentNear, StringAlignmentNear, true, true);
+            ly += head_h;
         }
-        text(gc, l.ok ? L"\u2713" : L"\u2717", g_fonts.body_bold.get(), l.ok ? kGreen : kAmber, RectF(x + g.s(4), y, g.s(20), lh));
-        text(gc, l.text, g_fonts.small.get(), l.ok ? kText : kAmber, RectF(x + g.s(26), y + g.s(2), w - g.s(26), lh));
-        y += lh;
+        float icy = ly + lh / 2;
+        if (l.ok) stroke_check(gc, x + g.s(8), icy, g.s(12), kGood, g.s(1.5f));
+        else stroke_cross(gc, x + g.s(8), icy, g.s(12), kWarn, g.s(1.5f));
+        text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : kWarn, RectF(x + g.s(28), ly, w - g.s(28), lh),
+             StringAlignmentNear, StringAlignmentCenter, true);
+        ly += lh;
     }
     gc.ResetClip();
-    if (!g.installing) {
-        float by = bottom + g.s(14);
-        button(gc, RectF(pad, by, g.s(170), g.s(36)), L"Open plugins folder", HOT_OPEN, false);
-        bool need_vise = false;
-        for (int i : g.install_targets) need_vise |= !g.uninstall && (!g.runners[i].vise || g.runners[i].vise_too_old);
-        if (need_vise) button(gc, RectF(pad + g.s(182), by, g.s(118), g.s(36)), L"Get VISE", HOT_VISE, false);
-        button(gc, RectF(W - pad - g.s(190), by, g.s(190), g.s(36)), L"ExtendedShops on GitHub", HOT_REPO, false);
-    }
 }
 
-void draw_footer(Graphics& gc, float W, float H) {
-    float fy = H - g.s(76);
-    SolidBrush bar(Color(255, 17, 12, 24));
-    gc.FillRectangle(&bar, RectF(0, fy, W, g.s(76)));
-    Pen line(kBorder, 1);
-    gc.DrawLine(&line, PointF(0, fy), PointF(W, fy));
-    // Step dots.
-    static const wchar_t* install_names[PAGE_COUNT] = {L"Welcome", L"Features", L"Folder", L"Install"};
-    static const wchar_t* remove_names[PAGE_COUNT] = {L"Welcome", L"", L"Folder", L"Remove"};
-    const wchar_t* const* names = g.uninstall ? remove_names : install_names;
-    float x = g.s(28), cy = fy + g.s(38);
-    for (int i = 0; i < PAGE_COUNT; ++i) {
-        if (!names[i][0]) continue;
-        bool cur = i == g.page, done = i < g.page;
-        SolidBrush dot(cur ? kAccent : done ? Color(255, 140, 60, 110) : kBorder);
-        float d = g.s(cur ? 10 : 8);
-        gc.FillEllipse(&dot, x, cy - d / 2, d, d);
-        x += d + g.s(6);
-        float tw = text_width(gc, names[i], g_fonts.small_bold.get());
-        text(gc, names[i], cur ? g_fonts.small_bold.get() : g_fonts.small.get(), cur ? kWhite : kDim,
-             RectF(x, cy - g.s(10), tw + g.s(6), g.s(20)));
-        x += tw + g.s(18);
-    }
-    float bw = g.s(130), bh = g.s(40), by = fy + (g.s(76) - bh) / 2;
-    float rx = W - g.s(28) - bw;
+// Action bar: the main action on the right, back/secondary next to it.
+void draw_bar(Graphics& gc, float W, float H) {
+    float x0 = g.s(kSidebarW), by = H - g.s(kBarH);
+    W -= g.s(kShowW);
+    hairline(gc, x0, by + 0.5f, W, by + 0.5f);
+    float bh = g.s(40), y = by + (g.s(kBarH) - bh) / 2;
+    float rx = W - g.s(kPad);
+    auto right = [&](const std::wstring& label, int id, bool primary, bool enabled) {
+        float w = button_width(gc, label);
+        rx -= w;
+        button(gc, RectF(rx, y, w, bh), label, id, primary, enabled);
+        rx -= g.s(8);
+    };
     if (g.page == PAGE_INSTALL) {
-        button(gc, RectF(rx, by, bw, bh), L"Finish", HOT_CANCEL, true, !g.installing);
+        right(L"Close", HOT_CANCEL, true, !g.installing);
+        if (!g.installing && !g.uninstall) right(L"Open plugins folder", HOT_OPEN, false, true);
+        bool need = false;
+        for (int i : g.install_targets) need |= !g.uninstall && needs_vise(g.runners[i]);
+        if (!g.installing && need) right(L"Get VISE", HOT_VISE, false, true);
         return;
     }
     bool next_ok = g.page != PAGE_FOLDER || (!g.scanning && checked_count() > 0);
-    button(gc, RectF(rx, by, bw, bh), g.page == PAGE_FOLDER ? (g.uninstall ? L"Remove" : L"Install") : L"Next", HOT_NEXT, true, next_ok);
-    if (g.page > PAGE_WELCOME) button(gc, RectF(rx - bw - g.s(12), by, bw, bh), L"Back", HOT_BACK, false);
-    else {
-        button(gc, RectF(rx - bw - g.s(12), by, bw, bh), L"Cancel", HOT_CANCEL, false);
-        float uw = g.s(150);
-        button(gc, RectF(rx - bw - g.s(24) - uw, by, uw, bh), L"Uninstall...", HOT_UNINSTALL_MODE, false);
+    std::wstring next = g.page == PAGE_FOLDER ? (g.uninstall ? L"Remove" : L"Install") : L"Continue";
+    right(next, HOT_NEXT, true, next_ok);
+    if (g.page > PAGE_WELCOME && !g.uninstall) right(L"Back", HOT_BACK, false, true);
+    if (g.page == PAGE_FOLDER && !g.scanning) {
+        int n = checked_count();
+        std::wstring count = n == 0 ? L"Nothing ticked" : n == 1 ? L"1 runner ticked" : std::to_wstring(n) + L" runners ticked";
+        text(gc, count, g_fonts.small.get(), kMuted, RectF(x0 + g.s(kPad), by, g.s(200), g.s(kBarH)), StringAlignmentNear,
+             StringAlignmentCenter, true);
+    }
+}
+
+float ease_out(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+void load_clip() {
+    g.clip = load_resource(IDR_INTRO);
+    const std::string& d = g.clip;
+    if (d.size() < 12 || d.compare(0, 4, "ESIV") != 0) return;
+    uint32_t n, fps;
+    std::memcpy(&n, d.data() + 4, 4);
+    std::memcpy(&fps, d.data() + 8, 4);
+    size_t at = 12;
+    for (uint32_t i = 0; i < n && at + 4 <= d.size(); ++i) {
+        uint32_t len;
+        std::memcpy(&len, d.data() + at, 4);
+        at += 4;
+        if (at + len > d.size()) break;
+        g.clip_frames.push_back({at, len});
+        at += len;
+    }
+    if (g.clip_frames.empty()) return;
+    g.clip_fps = fps ? (int)fps : 30;
+    auto [off, len] = g.clip_frames.back();
+    g.clip_last = image_from_bytes(d.substr(off, len));
+    if (g.clip_last) {
+        // The backdrop: the last frame shrunk hard; scaled back up it reads as a soft blur.
+        auto small = std::make_unique<Bitmap>(96, 56, PixelFormat32bppPARGB);
+        Graphics sg(small.get());
+        sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        sg.DrawImage(g.clip_last.get(), 0, 0, 96, 56);
+        g.clip_bg = std::move(small);
+    }
+}
+
+bool has_clip() { return g.clip_last != nullptr; }
+DWORD clip_ms() { return DWORD(g.clip_frames.size() * 1000 / g.clip_fps); }
+
+Image* clip_frame_at(DWORD ms) {
+    int i = std::min<int>((int)g.clip_frames.size() - 1, int(ms * (DWORD)g.clip_fps / 1000));
+    if (i == (int)g.clip_frames.size() - 1) return g.clip_last.get();
+    if (i != g.clip_decoded) {
+        auto [off, len] = g.clip_frames[i];
+        g.clip_frame = image_from_bytes(g.clip.substr(off, len));
+        g.clip_decoded = i;
+    }
+    return g.clip_frame.get();
+}
+
+void draw_full(Graphics& gc, Image* img, float W, float H, float alpha) {
+    if (!img) return;
+    float sw = (float)img->GetWidth(), sh = (float)img->GetHeight();
+    float scale = std::max(W / sw, H / sh), cw = W / scale, ch = H / scale;
+    ImageAttributes ia;
+    ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, alpha, 0}, {0, 0, 0, 0, 1}}};
+    ia.SetColorMatrix(&m);
+    gc.DrawImage(img, RectF(0, 0, W, H), (sw - cw) / 2, (sh - ch) / 2, cw, ch, UnitPixel, alpha < 1 ? &ia : nullptr);
+}
+
+// The logo screen: the logo lands in the middle, a pink line draws out under it, the name fades in.
+void draw_logo_screen(Graphics& gc, float W, float H, float t, float a) {
+    SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
+    gc.FillRectangle(&bg, RectF(0, 0, W, H));
+    float cx = W / 2, cy = H / 2 - g.s(40);
+    if (Image* logo = g.pics[PIC_LOGO].get()) {
+        float in = ease_out(t / 700);
+        float sz = g.s(176) * (0.82f + 0.18f * in);
+        float la = in * a;
+        ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, la, 0}, {0, 0, 0, 0, 1}}};
+        ImageAttributes ia;
+        ia.SetColorMatrix(&m);
+        gc.DrawImage(logo, RectF(cx - sz / 2, cy - sz / 2, sz, sz), 0, 0, (REAL)logo->GetWidth(), (REAL)logo->GetHeight(),
+                     UnitPixel, &ia);
+    }
+    float line = ease_out((t - 450) / 500) * g.s(160);
+    if (line > 0) {
+        SolidBrush pink(Color(BYTE(255 * a), kAccent.GetR(), kAccent.GetG(), kAccent.GetB()));
+        gc.FillRectangle(&pink, RectF(cx - line / 2, cy + g.s(104), line, g.s(2)));
+    }
+    float ta = ease_out((t - 700) / 450) * a;
+    if (ta > 0) {
+        text(gc, L"ExtendedShops", g_fonts.title.get(), Color(BYTE(255 * ta), kText.GetR(), kText.GetG(), kText.GetB()),
+             RectF(0, cy + g.s(120), W, g.s(32)), StringAlignmentCenter, StringAlignmentNear, true);
+        text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(),
+             Color(BYTE(255 * ta), kMuted.GetR(), kMuted.GetG(), kMuted.GetB()), RectF(0, cy + g.s(158), W, g.s(20)),
+             StringAlignmentCenter, StringAlignmentNear, true);
+    }
+}
+
+// Start: logo screen -> soft fade into the clip (if there is one) -> soft fade into the window, whose backdrop is
+// the clip's last frame. The window is already painted underneath; this draws over it.
+void draw_intro(Graphics& gc, float W, float H) {
+    DWORD t = GetTickCount() - g.intro_start;
+    DWORD clip = has_clip() ? clip_ms() : 0;
+    DWORD to_clip = clip ? kIntroHold : 0, clip_end = to_clip + clip;  // clip runs from to_clip to clip_end
+    DWORD out = clip ? kClipOut : kIntroOut;
+    if (t >= (clip ? clip_end : kIntroHold) + out) {
+        g.intro = false;
+        KillTimer(g.hwnd, kIntroTimer);
+        g.clip_frame.reset();
+        g.clip_decoded = -1;
+        return;
+    }
+    if (!clip) {
+        float a = t < kIntroHold ? 1.0f : 1.0f - ease_out(float(t - kIntroHold) / kIntroOut);
+        draw_logo_screen(gc, W, H, (float)t, a);
+        return;
+    }
+    InterpolationMode im = gc.GetInterpolationMode();
+    gc.SetInterpolationMode(InterpolationModeBilinear);  // a frame every 33 ms: speed over the last bit of quality
+    if (t < to_clip) {
+        draw_logo_screen(gc, W, H, (float)t, 1.0f);
+    } else if (t < clip_end) {
+        draw_full(gc, clip_frame_at(t - to_clip), W, H, 1.0f);
+        if (t < to_clip + kClipIn) draw_logo_screen(gc, W, H, (float)t, 1.0f - ease_out(float(t - to_clip) / kClipIn));
+    } else {
+        draw_full(gc, g.clip_last.get(), W, H, 1.0f - ease_out(float(t - clip_end) / out));
+    }
+    gc.SetInterpolationMode(im);
+}
+
+// A click or key ends the part that is playing: logo -> clip -> window.
+void skip_intro() {
+    DWORD now = GetTickCount(), t = now - g.intro_start;
+    DWORD clip = has_clip() ? clip_ms() : 0;
+    if (!clip) {
+        if (t < kIntroHold) g.intro_start = now - kIntroHold;
+    } else if (t < kIntroHold) {
+        g.intro_start = now - kIntroHold;
+    } else if (t < kIntroHold + clip) {
+        g.intro_start = now - (kIntroHold + clip);
     }
 }
 
@@ -1608,16 +2063,24 @@ void paint(HDC hdc, const RECT& rc) {
     gc.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     gc.SetPixelOffsetMode(PixelOffsetModeHalf);
     gc.Clear(kBg);
+    if (g.clip_bg) {
+        // the clip's last frame stays behind the window, blurred and dark
+        if (Bitmap* b = cover(g.clip_bg.get(), W, H)) gc.DrawImage(b, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
+        SolidBrush dim(Color(206, kBg.GetR(), kBg.GetG(), kBg.GetB()));
+        gc.FillRectangle(&dim, 0, 0, W, H);
+    }
     g.hots.clear();
     switch (g.page) {
     case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
-    case PAGE_FEATURES: draw_features(gc, (float)W, (float)H); break;
     case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
     case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
     default: break;
     }
-    draw_footer(gc, (float)W, (float)H);
+    draw_sidebar(gc, (float)H);
+    draw_bar(gc, (float)W, (float)H);
+    draw_showcase(gc, (float)W, (float)H);
     Graphics screen(hdc);
+    if (g.intro) draw_intro(gc, (float)W, (float)H);
     screen.DrawImage(&back, 0, 0);
 }
 
@@ -1662,6 +2125,25 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
     g.runners = std::move(merged);
     if (g.uninstall)
         for (auto& r : g.runners) r.checked = r.es_installed;
+    if (!g.preselect.empty()) {
+        // Started from Apps & features or the mod's folder: only that folder is ticked.
+        std::wstring want = lower(normalize(g.preselect));
+        bool found = false;
+        for (auto& r : g.runners) {
+            r.checked = lower(normalize(r.dir)) == want;
+            found |= r.checked;
+        }
+        if (!found && dir_exists(g.preselect)) {
+            Runner r;
+            r.dir = normalize(g.preselect);
+            r.name = L"This folder";
+            r.source = L"picked by you";
+            read_status(r);
+            r.checked = true;
+            g.runners.insert(g.runners.begin(), r);
+        }
+        g.preselect.clear();
+    }
     g.scanning = false;
     g.scanned_once = true;
     redraw();
@@ -1797,6 +2279,17 @@ void start_install() {
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
 void on_click(int id) {
+    if (id == HOT_SHOT) {
+        g.shot = (g.shot + 1) % kShopShotCount;
+        redraw();
+        return;
+    }
+    if (id == HOT_SHOW) {
+        g.slide = (g.slide + 1) % kSlideCount;
+        SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
+        redraw();
+        return;
+    }
     if (id >= HOT_ROW) {
         size_t i = id - HOT_ROW;
         if (i < g.runners.size()) g.runners[i].checked = !g.runners[i].checked;
@@ -1809,7 +2302,7 @@ void on_click(int id) {
             if (g.uninstall) start_uninstall();
             else start_install();
         } else {
-            g.page = Page(g.page + 1);
+            g.page = PAGE_FOLDER;
             if (g.page == PAGE_FOLDER && !g.scanned_once) start_scan();
         }
         break;
@@ -1817,8 +2310,8 @@ void on_click(int id) {
         if (g.uninstall && g.page == PAGE_FOLDER) {
             set_uninstall_mode(false);
             g.page = PAGE_WELCOME;
-        } else if (g.page > PAGE_WELCOME) {
-            g.page = Page(g.page - 1);
+        } else if (g.page == PAGE_FOLDER) {
+            g.page = PAGE_WELCOME;
         }
         break;
     case HOT_UNINSTALL_MODE:
@@ -1857,6 +2350,21 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_ERASEBKGND: return 1;
+    case WM_TIMER:
+        if (wp == kFadeTimer) {
+            if (!g.show_fade.from && !g.shot_fade.from) KillTimer(hwnd, kFadeTimer);
+            redraw();
+        } else if (wp == kIntroTimer) {
+            redraw();
+        } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
+            SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // the first wait can be longer (intro)
+            if (g.hover != HOT_SHOW && !g.intro) {  // stays while the mouse is on the picture
+                g.slide = (g.slide + 1) % kSlideCount;
+                if (g.hover != HOT_SHOT) g.shot = (g.shot + 1) % kShopShotCount;
+                redraw();
+            }
+        }
+        return 0;
     case WM_MOUSEMOVE: {
         int h = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         if (h != g.hover) {
@@ -1881,6 +2389,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break;
     case WM_LBUTTONDOWN:
+        if (g.intro) {
+            skip_intro();
+            return 0;
+        }
         g.pressed = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         SetCapture(hwnd);
         return 0;
@@ -1899,6 +2411,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_KEYDOWN:
+        if (g.intro) {
+            skip_intro();
+            return 0;
+        }
         if (wp == VK_RETURN) {
             if (g.page == PAGE_INSTALL) {
                 if (!g.installing) on_click(HOT_CANCEL);
@@ -1932,12 +2448,27 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_DPICHANGED: {
         g.dpi = HIWORD(wp) / 96.0f;
         g_fonts.make(g.dpi);
+        g_scaled.clear();
         const RECT* r = reinterpret_cast<const RECT*>(lp);
         SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
         redraw();
         return 0;
     }
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY:
+        if (g.relaunched) {
+            // the copy in %TEMP% removes itself once it has exited
+            std::wstring cmd = L"cmd.exe /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
+            STARTUPINFOW si{};
+            si.cb = sizeof si;
+            PROCESS_INFORMATION pi{};
+            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr,
+                               nullptr, &si, &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            }
+        }
+        PostQuitMessage(0);
+        return 0;
     default: break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -2016,12 +2547,46 @@ int run_cli(int argc, wchar_t** argv) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!load_payload()) {
+    bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
+                             std::wstring(argv[1]) == L"--uninstall");
+    if (kIsUninstaller) {
+        for (int i = 1; i < argc; ++i) {
+            std::wstring a = argv[i];
+            if (a == L"--folder" && i + 1 < argc) g.preselect = argv[++i];
+            else if (a == L"--relaunched") g.relaunched = true;
+        }
+        if (g.preselect.empty()) {
+            // Started from <runner>\plugins\ExtendedShops\: that runner is the one to clean.
+            std::wstring dir = parent_of(self_path());
+            if (lower(dir).size() > 22 && lower(dir).substr(lower(dir).size() - 22) == L"\\plugins\\extendedshops")
+                g.preselect = parent_of(parent_of(dir));
+        }
+        if (!cli && !g.relaunched) {
+            // A running .exe can't be deleted, so the uninstaller works from a copy in %TEMP%, like other uninstallers.
+            wchar_t tmp[MAX_PATH];
+            GetTempPathW(MAX_PATH, tmp);
+            std::wstring copy = std::wstring(tmp) + L"ExtendedShops-Uninstall-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
+            if (CopyFileW(self_path().c_str(), copy.c_str(), FALSE)) {
+                std::wstring cmd = L"\"" + copy + L"\" --relaunched";
+                if (!g.preselect.empty()) cmd += L" --folder \"" + g.preselect + L"\"";
+                STARTUPINFOW si{};
+            si.cb = sizeof si;
+                PROCESS_INFORMATION pi{};
+                if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                    CloseHandle(pi.hThread);
+                    CloseHandle(pi.hProcess);
+                    return 0;
+                }
+            }
+        }
+        g.uninstall = true;
+        g.page = PAGE_FOLDER;
+    } else if (!load_payload()) {
         MessageBoxW(nullptr, L"The mod's files are missing from this installer. Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
         return 1;
     }
-    if (argc >= 2 && argv[1][0] == L'-' && argv[1][1] == L'-') return run_cli(argc, argv);
+    if (cli) return run_cli(argc, argv);
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -2029,8 +2594,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     ULONG_PTR token = 0;
     GdiplusStartup(&token, &gsi, nullptr);
     {
-        g.banner = image_from_resource(IDR_BANNER);
-        g.logo = image_from_resource(IDR_LOGO);
+        g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
+        if (!kIsUninstaller) {
+            for (int i = 0; i < kSlideCount + kShopShotCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+            load_clip();
+        }
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
@@ -2048,12 +2616,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(1000), (LONG)g.s(700)};
+        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(700)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-        std::wstring title = std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
+        std::wstring title = kIsUninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
         // Dark title bar on Windows 10 20H1+ / 11 (attribute 20); ignored elsewhere.
@@ -2065,15 +2633,22 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
+        if (!kIsUninstaller) {
+            SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
+            g.intro_start = GetTickCount();
+            if (has_clip()) SetTimer(g.hwnd, kSlideTimer, kSlideMs + kIntroHold + clip_ms(), nullptr);
+            SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
+        }
         UpdateWindow(g.hwnd);
+        start_scan();  // runs while the user reads the first pages, so the folder list is ready
 
         MSG m;
         while (GetMessageW(&m, nullptr, 0, 0) > 0) {
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }
-        g.banner.reset();
-        g.logo.reset();
+        g_scaled.clear();
+        for (auto& p : g.pics) p.reset();
         g_fonts = Fonts();
     }
     GdiplusShutdown(token);

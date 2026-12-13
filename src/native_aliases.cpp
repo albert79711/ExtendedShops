@@ -622,7 +622,7 @@ template <size_t I>
 void detour(NativeCallContext* c)
 {
     void* const caller = __builtin_return_address(0);
-    if (wide_trace_running())
+    if (wide_trace_running() || wide_trace_purchase_box())
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     const HookTimer timer(Timed::ItemNatives);
     if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
@@ -821,6 +821,10 @@ void detour(NativeCallContext* c)
         const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
         if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
             note_item_record_type(record[0]);
+        // 0.32.221: the "put in" record of a purchase (second cell = slot 05A6C39D with a high half, third cell =
+        // item << 32 | reason) names exactly what is bought; the mod books that item, not its own guess.
+        if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && (record[1] >> 32) != 0)
+            on_purchase_add_record(static_cast<uint32_t>(record[2] >> 32));
         // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
             static std::atomic<uint64_t> last{0};
@@ -859,6 +863,9 @@ void detour(NativeCallContext* c)
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
             g_purchase_guard && shop_menu_open_for_guard()) {
             const long long since = input_device_ms_since_confirm();
+            wide_trace_purchase_started(std::string("purchase started (confirm press ") +
+                                        (since > 2500 ? "NONE" : std::to_string(since) + " ms ago") +
+                                        "; presses: " + input_device_recent(5000) + ")");
             if (since > 2500) {
                 c->result[0] = 0xB1362542u; // the game's own "not unlocked for purchase": nothing is booked
                 static std::atomic<int> lines{0};
@@ -869,6 +876,9 @@ void detour(NativeCallContext* c)
                 return;
             }
         }
+        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
+            !(g_purchase_guard && shop_menu_open_for_guard()))
+            wide_trace_purchase_started("purchase started outside the guard (presses: " + input_device_recent(5000) + ")");
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) && g_dev_log) {
             // 0.32.220: every purchase the guard let through, with why (the 23:30:29 one left no line at all)
             static std::atomic<int> lines{0};
