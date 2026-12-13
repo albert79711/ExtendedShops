@@ -46,6 +46,7 @@ struct KeptStylesOptions {
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
+    bool lucia_beards = false; // 0.32.242: cross_character + missing_tabs give Lucia the beard tabs: the random look too
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -54,7 +55,7 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // 0.32.63: how much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, Count };
+enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, MaxInk, Count };
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
 const char* random_what_name(RandomWhat w);
 
@@ -65,6 +66,7 @@ struct RandomLookOptions {
     int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
     int makeup_chance = 80;     // percent: one make-up
     int npc_weight = 150;       // an NPC style's weight against a game style's 100
+    bool only_es = false;       // 0.32.237 (Nico): only NPC styles the mod brings, no game styles
     bool better_random = true;  // 0.32.202 (Nico): a rolled style sits out the next 10 to 20 rolls
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
     // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
@@ -121,6 +123,7 @@ const char* random_tag_title(int i);
 const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
+int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
 int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
 void kept_styles_tags_loaded();

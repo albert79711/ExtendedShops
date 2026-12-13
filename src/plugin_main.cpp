@@ -82,7 +82,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
             g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz,
-            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia};
+            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia, s.enabled && s.cross_character && s.missing_tabs};
 }
 
 constexpr const char* kName = "ExtendedShops";
@@ -179,6 +179,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.npc_weight = num(L"npc_weight", 150, 1, 10000);
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
+    g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -1774,6 +1775,8 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
+        WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
         WritePrivateProfileStringW(L"Random", L"better_random", b ? L"1" : L"0", g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
