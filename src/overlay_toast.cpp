@@ -556,6 +556,8 @@ void side_build()
 
     // Two passes: measure (draw = false), then draw at the measured size.
     int w = 0, h = 0;
+    std::wstring bubble_text; // "?text": the tooltip of the row above it
+    int bubble_cy = 0, last_row_cy = 0;
     int val_col = u * 9; // 0.32.270: one width for all values between their arrows (measured in the first pass)
     auto layout = [&](bool draw) {
         const int x0 = bar_w + pad;
@@ -668,6 +670,11 @@ void side_build()
                     rows_h = ch;
                 }
                 y += rows_h + u / 2;
+            } else if (k == L'?') {
+                if (!draw) {
+                    bubble_text = rest;
+                    bubble_cy = last_row_cy;
+                }
             } else if (k == L'[' && rest.size() >= 2) {
                 // 0.32.102 menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value, b = button.
                 // 0.32.126 (Nico 14:55: Tailwind-like): every row spans the full panel width, same height, rounded-md;
@@ -677,7 +684,10 @@ void side_build()
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2] : std::wstring();
+                // 0.32.291 (Nico: "More" showed left / right arrows with nothing to choose): a value that starts with
+                // \x03 belongs to a row that only opens; it is shown plain at the right, without arrows
+                const bool plain = type == L'v' && parts.size() > 2 && !parts[2].empty() && parts[2][0] == L'\x03';
+                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
                 const int idx = parts.size() > 3 && !parts[3].empty() ? _wtoi(parts[3].c_str()) : -1;
                 // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
                 // draws <key> as a small key cap inside the row (same row height)
@@ -706,7 +716,7 @@ void side_build()
                 }
                 const int rx = x0 - u / 2;
                 const int ab = row - u / 3; // 0.32.270: the arrow buttons, big enough for the mouse
-                if (!draw && type == L'v')
+                if (!draw && type == L'v' && !plain)
                     val_col = std::max<int>(val_col, vs.cx + u * 2);
                 const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
                 const int full = std::max(row_w, w - pad - u / 2 - rx);
@@ -767,15 +777,17 @@ void side_build()
                         text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, label);
                         const int rb = rx + full - px / 3, lb = rb - ab - val_col - ab;
                         const int abx[2] = {lb, rb - ab};
-                        for (int side = 0; side < 2; ++side) {
+                        for (int side = 0; side < 2 && !plain; ++side) {
                             const std::wstring g = side ? L"\x203A" : L"\x2039";
                             const SIZE gs = measure(f_arrow, g);
                             text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
                         }
-                        text_at(f_chip, sel ? kText : kText2, lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
+                        text_at(f_chip, sel ? kText : kText2, plain ? rb - u / 2 - vs.cx : lb + ab + (val_col - vs.cx) / 2,
+                                cy - vs.cy / 2, value);
                     }
                 }
                 right = std::max<int>(right, rx + row_w);
+                last_row_cy = y + row / 2;
                 y += row + u / 4; // gap-1
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
@@ -804,16 +816,48 @@ void side_build()
     };
     layout(false);
 
+    // 0.32.280 (Nico: the tooltip as a speech bubble right of the panel, at the height of its row): the "?text"
+    // line. The picture gets wider by the bubble; only the panel and the bubble are opaque.
+    HFONT f_bubble = font(14, FW_NORMAL);
+    int bub_w = 0, bub_h = 0, bub_x = 0, bub_y = 0;
+    const int bub_gap = u * 3 / 2, bub_pad = u * 3 / 2;
+    if (!bubble_text.empty()) {
+        SelectObject(mem, f_bubble);
+        RECT m{0, 0, u * 26, 10000};
+        DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &m, DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
+        bub_w = (m.right - m.left) + bub_pad * 2;
+        bub_h = (m.bottom - m.top) + bub_pad * 2;
+        bub_x = w + bub_gap;
+        bub_y = std::max(0, bubble_cy - bub_h / 2);
+    }
+    const int tw = bub_w ? bub_x + bub_w + 1 : w, th = std::max(h, bub_y + bub_h + 1);
+
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = w;
-    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biWidth = tw;
+    bi.bmiHeader.biHeight = -th;
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr;
     HBITMAP bmp = w > 0 && h > 0 ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
     if (bmp) {
         HGDIOBJ old_bmp = SelectObject(mem, bmp);
+        if (bub_w) {
+            // the bubble: a raised card with a hairline and a small tip pointing at the row
+            round_box(bub_x, bub_y, bub_w, bub_h, kRaised, kChipLine);
+            const int tip = u, ty = std::clamp(bubble_cy, bub_y + tip * 2, bub_y + bub_h - tip * 2);
+            const POINT tri[3] = {{bub_x - tip, ty}, {bub_x + 1, ty - tip}, {bub_x + 1, ty + tip}};
+            HBRUSH tb = CreateSolidBrush(kRaised);
+            HGDIOBJ ob = SelectObject(mem, tb), op = SelectObject(mem, GetStockObject(NULL_PEN));
+            Polygon(mem, tri, 3);
+            SelectObject(mem, ob);
+            SelectObject(mem, op);
+            DeleteObject(tb);
+            RECT tr{bub_x + bub_pad, bub_y + bub_pad, bub_x + bub_w - bub_pad, bub_y + bub_h - bub_pad};
+            SelectObject(mem, f_bubble);
+            SetTextColor(mem, kText);
+            DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &tr, DT_WORDBREAK | DT_NOPREFIX);
+        }
         RECT all{0, 0, w, h};
         HBRUSH panel_brush = CreateSolidBrush(kPanel);
         FillRect(mem, &all, panel_brush);
@@ -831,7 +875,7 @@ void side_build()
                 for (int x = 0; x < logo; ++x) {
                     const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
                                                 static_cast<size_t>(x * g_logo_size / logo)) * 4];
-                    uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
+                    uint8_t* d = &px[(static_cast<size_t>(ly + y) * tw + lx + x) * 4];
                     const int a = s[3];
                     d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
                     d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
@@ -839,14 +883,19 @@ void side_build()
                 }
         }
         const int r = u;
-        for (int y = 0; y < h; ++y)
-            for (int x = 0; x < w; ++x) {
+        for (int y = 0; y < th; ++y)
+            for (int x = 0; x < tw; ++x) {
                 int a = kPanelAlpha;
-                const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
-                const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
-                if (cx && cy && cx * cx + cy * cy > r * r)
-                    a = 0;
-                uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
+                uint8_t* d = &px[(static_cast<size_t>(y) * tw + x) * 4];
+                if (x >= w || y >= h) {
+                    // right of / below the panel: only what the bubble drew shows
+                    a = (d[0] | d[1] | d[2]) ? 250 : 0;
+                } else {
+                    const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
+                    const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
+                    if (cx && cy && cx * cx + cy * cy > r * r)
+                        a = 0;
+                }
                 d[0] = static_cast<uint8_t>(d[0] * a / 255);
                 d[1] = static_cast<uint8_t>(d[1] * a / 255);
                 d[2] = static_cast<uint8_t>(d[2] * a / 255);
@@ -856,14 +905,14 @@ void side_build()
     }
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
-    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line, f_group, f_arrow})
+    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line, f_group, f_arrow, f_bubble})
         DeleteObject(f);
     if (!bmp)
         return;
     if (g_side_bitmap)
         DeleteObject(g_side_bitmap);
     g_side_bitmap = bmp;
-    g_side_size = {w, h};
+    g_side_size = {tw, th};
     // 0.32.185 (Nico 19:13, screenshot): the shop menus put their tag, price and item name in the lower left from
     // about 62 % of the height down: the panel ends above 59 % (and starts below the menu title, 11 %).
     const int bottom_max = screen_h * 59 / 100, top_min = screen_h * 11 / 100;
