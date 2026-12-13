@@ -31,6 +31,8 @@ inline constexpr FacePartModel kFacePartModels[] = {
     {0xF4D6D049C5142F02ull, 1}, // lashesopen_fr1_001_full
     {0x0ABB081921A33E3Dull, 1}, // lashesopen_fr1_002_full
     {0x2E7F8DF4DEE62C2Full, 1}, // lashesopen_fr1_003_full
+    {0x8EDB7A29D80DED8Dull, 1}, // player_story000_00_lashesnatural_fr1_000_full
+    {0xBF639A8546D0B208ull, 1}, // player_story000_01_lashesnatural_mr1_000_full
     {0xD22027601ADFE592ull, 2}, // browsangle_fr1_000_medium_n_full
     {0xDA7D4806D144CB42ull, 2}, // browsangle_mr1_000_medium_n_full
     {0xAEFFD2A520D50845ull, 2}, // browsangle_mr1_001_long_m_full
@@ -50,5 +52,7 @@ inline constexpr FacePartModel kFacePartModels[] = {
     {0x5B4462DEF38456DEull, 2}, // browsround_fr1_001_short_n_full
     {0xF37EDFD9E2E60134ull, 2}, // browsround_fr1_002_long_m_full
     {0x0D1E04506332C4CCull, 2}, // browsround_fr1_003_short_n_full
+    {0x45F1A7AE9D081E38ull, 2}, // player_story000_00_browsangle_fr1_000_medium_n_full
+    {0x349A49614E216AB8ull, 2}, // player_story000_01_browsflat_mr1_000_medium_m_full
 };
 } // namespace extshops
