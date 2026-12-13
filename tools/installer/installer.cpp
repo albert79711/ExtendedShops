@@ -1134,7 +1134,24 @@ struct InstallLine {
     std::wstring text;
 };
 
-enum Picture { PIC_LOGO, PIC_HERO, PIC_F0, PIC_COUNT = PIC_F0 + 6 };
+enum Picture { PIC_LOGO, PIC_G0, PIC_COUNT = PIC_G0 + 20 };
+
+// Which screenshots (images/g00..g19) the pages cycle through.
+const int kHeroPics[] = {2, 0, 6, 9, 19, 3, 5, 8, 10, 7, 1, 18};
+struct PicList {
+    int n;
+    int ids[4];
+};
+const PicList kFeaturePics[6] = {
+    {4, {13, 11, 16, 17}},  // every style in every shop: the shop menus
+    {3, {12, 15, 6}},       // both characters
+    {3, {4, 14, 11}},       // NPC looks
+    {3, {9, 3, 5}},         // made to fit
+    {3, {0, 1, 19}},        // random look
+    {4, {18, 2, 10, 7}},    // part of the game
+};
+constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2;
+constexpr UINT kSlideMs = 4500, kFadeMs = 320;
 
 struct App {
     HWND hwnd = nullptr;
@@ -1145,6 +1162,11 @@ struct App {
     int hover = HOT_NONE;
     int pressed = HOT_NONE;
     int feature = 0;           // feature shown in the big picture
+    int slide = 0;             // counts up every kSlideMs: picks the screenshot of the moment
+    Image* shown = nullptr;    // picture on screen now, and the one it fades from
+    Image* fade_from = nullptr;
+    Page shown_page = PAGE_WELCOME;
+    DWORD fade_start = 0;
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1377,7 +1399,7 @@ void option(Graphics& gc, const RectF& r, bool on, const std::wstring& label, in
     hot(r, id);
 }
 
-void picture(Graphics& gc, Image* img, const RectF& r, float radius) {
+void picture(Graphics& gc, Image* img, const RectF& r, float radius, float alpha = 1.0f) {
     Bitmap* b = cover(img, (int)r.Width, (int)r.Height);
     if (!b) {
         box(gc, r, radius, kCard);
@@ -1387,10 +1409,46 @@ void picture(Graphics& gc, Image* img, const RectF& r, float radius) {
     round_rect_path(p, r, radius);
     Region clip(&p);
     gc.SetClip(&clip);
-    gc.DrawImage(b, (INT)r.X, (INT)r.Y);
+    // Explicit size: DrawImage(b, x, y) scales by the bitmap's 96 dpi against the screen's and zooms the picture.
+    Rect dst((INT)r.X, (INT)r.Y, (INT)b->GetWidth(), (INT)b->GetHeight());
+    if (alpha < 1.0f) {
+        ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, alpha, 0}, {0, 0, 0, 0, 1}}};
+        ImageAttributes ia;
+        ia.SetColorMatrix(&m);
+        gc.DrawImage(b, dst, 0, 0, dst.Width, dst.Height, UnitPixel, &ia);
+    } else {
+        gc.DrawImage(b, dst, 0, 0, dst.Width, dst.Height, UnitPixel);
+    }
     gc.ResetClip();
     Pen pen(Color(20, 255, 255, 255), 1);  // hairline so dark pictures keep an edge on the dark page
     gc.DrawPath(&pen, &p);
+}
+
+// The page's big picture: a new one fades in over the old one.
+void slide_picture(Graphics& gc, Image* want, const RectF& r, float radius) {
+    if (g.shown_page != g.page) {
+        g.shown_page = g.page;
+        g.shown = want;
+        g.fade_from = nullptr;
+    } else if (want != g.shown) {
+        g.fade_from = g.shown;
+        g.shown = want;
+        g.fade_start = GetTickCount();
+        if (g.fade_from) SetTimer(g.hwnd, kFadeTimer, 15, nullptr);
+    }
+    float t = g.fade_from ? std::min(1.0f, float(GetTickCount() - g.fade_start) / kFadeMs) : 1.0f;
+    if (t < 1.0f) {
+        picture(gc, g.fade_from, r, radius);
+        picture(gc, want, r, radius, t * t * (3 - 2 * t));
+    } else {
+        g.fade_from = nullptr;
+        picture(gc, want, r, radius);
+    }
+}
+
+Image* feature_pic(int f) {
+    const PicList& l = kFeaturePics[f];
+    return g.pics[PIC_G0 + l.ids[(g.slide / 6) % l.n]].get();
 }
 
 // ---- layout ----
@@ -1482,7 +1540,8 @@ void draw_sidebar(Graphics& gc, float H) {
 void draw_welcome(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     float ph = std::round(c.w * 0.43f);
-    picture(gc, g.pics[PIC_HERO].get(), RectF(c.x, c.y, c.w, ph), g.s(12));
+    constexpr int kHeroCount = sizeof kHeroPics / sizeof kHeroPics[0];
+    slide_picture(gc, g.pics[PIC_G0 + kHeroPics[g.slide % kHeroCount]].get(), RectF(c.x, c.y, c.w, ph), g.s(12));
     float y = c.y + ph + g.s(24);
     text(gc, std::wstring(L"Install ExtendedShops ") + kVersion, g_fonts.title.get(), kText, RectF(c.x, y, c.w, g.s(32)),
          StringAlignmentNear, StringAlignmentNear, true);
@@ -1529,7 +1588,7 @@ void draw_features(Graphics& gc, float W, float H) {
     float y = page_title(gc, c, L"What it adds", L"");
     float rows_h = g.s(60) * 3;
     float ph = c.y + c.h - y - rows_h - g.s(16);
-    picture(gc, g.pics[PIC_F0 + g.feature].get(), RectF(c.x, y, c.w, ph), g.s(12));
+    slide_picture(gc, feature_pic(g.feature), RectF(c.x, y, c.w, ph), g.s(12));
     y += ph + g.s(16);
     float gap = g.s(16), cw = (c.w - gap) / 2;
     for (int i = 0; i < 6; ++i) {
@@ -2014,11 +2073,27 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_ERASEBKGND: return 1;
+    case WM_TIMER:
+        if (wp == kFadeTimer) {
+            if (!g.fade_from) KillTimer(hwnd, kFadeTimer);
+            redraw();
+        } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
+            bool on_feature = g.hover >= HOT_FEATURE && g.hover < HOT_FEATURE + 6;
+            if (g.page == PAGE_WELCOME || (g.page == PAGE_FEATURES && !on_feature)) {
+                ++g.slide;
+                if (g.page == PAGE_FEATURES) g.feature = (g.feature + 1) % 6;
+                redraw();
+            }
+        }
+        return 0;
     case WM_MOUSEMOVE: {
         int h = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         if (h != g.hover) {
             g.hover = h;
-            if (h >= HOT_FEATURE && h < HOT_FEATURE + 6) g.feature = h - HOT_FEATURE;
+            if (h >= HOT_FEATURE && h < HOT_FEATURE + 6) {
+                g.feature = h - HOT_FEATURE;
+                SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // stay on what the mouse points at
+            }
             redraw();
         }
         TRACKMOUSEEVENT t{};
@@ -2189,8 +2264,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     GdiplusStartup(&token, &gsi, nullptr);
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        g.pics[PIC_HERO] = image_from_resource(IDR_HERO);
-        for (int i = 0; i < 6; ++i) g.pics[PIC_F0 + i] = image_from_resource(IDR_F0 + i);
+        for (int i = 0; i < 20; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
@@ -2225,6 +2299,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
+        SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
 

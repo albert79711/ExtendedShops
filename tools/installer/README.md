@@ -3,9 +3,10 @@
 `ExtendedShops-Setup-<version>.exe` is a small Windows program that puts the mod into a GTA VI runner for the
 player. One window with a step list on the left:
 
-1. **Overview**: a screenshot, what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it
+1. **Overview**: a screenshot (changes every few seconds), what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it
    was tested and that settings are kept.
-2. **What it adds**: six features, each with an in-game screenshot (hover or click a row to show it).
+2. **What it adds**: six features, each with its own in-game screenshots. The page steps through them by itself;
+   hover or click a row to stay on one.
 3. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.4.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
@@ -18,7 +19,9 @@ player. One window with a step list on the left:
 The window follows the [unslop](https://github.com/heydamir/unslop) rules (CC BY 4.0) with Tailwind colour
 tokens: a dark graphite ramp (zinc), one accent (pink-600, the colour of the game's shop menus), 4 px grid,
 radius 8 for controls and 12 for cards, sentence case, no gradients, glows, pills or uppercase labels. The
-pictures are real in-game screenshots in [`images/`](images) (JPEG crops, about 600 KB, built in as resources).
+pictures are real in-game screenshots in [`images/`](images): 20 JPEG crops at 2.4:1 (1440x600, about 1.8 MB),
+built in as resources 110..129. Which page shows which picture is set in `kHeroPics` / `kFeaturePics` in
+installer.cpp. Pictures are scaled once per size (object-fit: cover, never stretched) and fade into each other.
 
 ## Uninstall
 
