@@ -4980,6 +4980,23 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // 0.32.268 (Nico: Lucia's own beard stayed): Lucia rolled with the beard off wears no beard at all
     if (all && model == kLuciaModel && !beard_wanted)
         rolled_groups |= group_bit(StyleGroup::FacialHair);
+    // 0.32.281 (Nico 16:53, screenshots: the same smeared eye make-up on every look): the game keeps a separate
+    // make-up DEGRADATION state per character (faded / smeared after water, shared.cs ~1313575 sets it with 2); the
+    // barber's make-up purchase sets it back with 0 (shared.cs ~1625617). A roll that changes make-up does the same.
+    if (rolled_groups & group_bit(StyleGroup::Makeup)) {
+        const uint32_t character = model == 0x1545B75Du ? 0x072B3FF4u : model == kLuciaModel ? 0xD058819Fu : 0;
+        if (character) {
+            vise::NativeCall c;
+            c.push_u32(character);
+            c.push_i32(0);
+            const int rc = host.invoke_native(0xB21EAEECFFE1B337ull, c); // PERSCHAR::_TRIGGER_PERSCHAR_MAKEUP_DEGRADATION
+            static bool logged = false;
+            if (!logged || rc != VISE_OK) {
+                logged = true;
+                log("random look: make-up fading of character %08X set back (like the barber's purchase), answer %d", character, rc);
+            }
+        }
+    }
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
