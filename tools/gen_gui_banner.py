@@ -31,13 +31,47 @@ def figure(name):
     return f.crop(f.getbbox())
 
 
+def cover(path, fx, fy, zoom, cw, ch):
+    pic = Image.open(path).convert("RGB")
+    sh = pic.size[1] * zoom
+    sw = sh * cw / ch
+    if sw > pic.size[0]:
+        sw, sh = pic.size[0], pic.size[0] * ch / cw
+    x0 = min(max(pic.size[0] * fx - sw / 2, 0), pic.size[0] - sw)
+    y0 = min(max(pic.size[1] * fy - sh / 2, 0), pic.size[1] - sh)
+    return pic.crop((round(x0), round(y0), round(x0 + sw), round(y0 + sh))).resize((cw, ch), Image.LANCZOS)
+
+
+# 0.32.353 (Nico: the menu keeps its old shape, a strip as wide as the window): the README banner's design laid out
+# for the strip: the logo in the middle, Lucia and Jason beside it, two feature cards on each side, the palms behind.
+CARDS = [("barber-npc-tab", 0.42, 0.56, 0.86, 20, 14), ("nails", 0.3, 0.52, 0.86, 20, 136),
+         ("random-panel", 0.3, 0.42, 0.62, 958, 14), ("tattoo-camera", 0.34, 0.55, 0.88, 958, 136)]
+CARD_W, CARD_H = 222, 110
+MAIN = [("lucia-black", 330, 368, 18), ("jason-orange", 300, 846, 14)]
+
 if __name__ == "__main__":
-    # 0.32.35x (Nico 2026-12-13 23:28, "das kann überall rein"): the README banner he approved, as it is (logo in
-    # the middle, two figures beside it, feature cards outside, the tagline). docs/images/banner_src/readme_banner.jpg
-    # is a copy of docs/images/readme/banner.jpg (tools/gen_readme_banners.py); copy it again when that one changes.
-    src = Image.open("docs/images/banner_src/readme_banner.jpg").convert("RGB")
-    W, H = 1144, 400
-    strip = src.resize((W, H), Image.LANCZOS)
+    im = Image.new("RGB", (w, h), GROUND)
+    bg = cover("docs/images/shots/bg-palms.jpg", 0.5, 0.45, 1.0, w, h).filter(ImageFilter.GaussianBlur(3 * SS))
+    im.paste(Image.blend(im, bg, 0.5))
+    for name, fx, fy, zoom, x, cy in CARDS:
+        cw, ch = CARD_W * SS, CARD_H * SS
+        m = Image.new("L", (cw, ch), 0)
+        ImageDraw.Draw(m).rounded_rectangle([0, 0, cw - 1, ch - 1], 10 * SS, fill=255)
+        im.paste(cover(f"docs/screenshots/{name}.jpg", fx, fy, zoom, cw, ch), (x * SS, cy * SS), m)
+    logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    lh = 228 * SS
+    logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
+    im.paste(logo, ((w - logo.size[0]) // 2, 16 * SS), logo)
+    for name, fh, cx, top in MAIN:
+        f = figure(name)
+        f = f.resize((round(f.size[0] * fh * SS / f.size[1]), fh * SS), Image.LANCZOS)
+        im.paste(f, (cx * SS - f.size[0] // 2, top * SS), f)
+    fade = 60 * SS
+    mask = Image.new("L", (1, h), 0)
+    mask.putdata([0] * (h - fade) + [round(200 * (y / fade) ** 1.5) for y in range(fade)])
+    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), mask.resize((w, h)))
+    strip = im.resize((W, H), Image.LANCZOS)
     strip.save("docs/images/menu_banner.jpg", quality=92)
     buf = io.BytesIO()
     strip.save(buf, "JPEG", quality=90, optimize=True)
