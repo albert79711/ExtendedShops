@@ -22,7 +22,7 @@ HAIR = "864B03AE"
 EXTRA_BEARDS = []
 
 src, scan, failed = sys.argv[1], sys.argv[2], set(x.strip().upper() for x in sys.argv[3].split(",") if x.strip())
-failed.add("5EA5E8E8")  # 0.32.304: the green iguana's back crest in the hair category, not a hairstyle
+failed.add("5EA5E8E8")  # 0.32.313: the green iguana's back crest in the hair category, not a hairstyle
 dumps = []
 for path in sys.argv[4:]:
     d = {}

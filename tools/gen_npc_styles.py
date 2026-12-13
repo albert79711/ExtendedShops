@@ -101,7 +101,7 @@ for line in open(store_path):
 for kit, other in variant_of.items():
     if kit not in category and other in category:
         category[kit] = category[other]
-# Not a style although the game files it under a style category (0.32.304, Nico's choice): 5EA5E8E8 is the back
+# Not a style although the game files it under a style category (0.32.313, Nico's choice): 5EA5E8E8 is the back
 # crest of the green iguana (crr_iguana_green_m_02_crown_00) in the hair category; it was "NPC Hairstyle 472".
 NOT_STYLES = {0x5EA5E8E8}
 holders = {kit: ms for kit, ms in holders.items() if kit in category and kit not in NOT_STYLES}
