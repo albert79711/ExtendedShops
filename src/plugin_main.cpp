@@ -54,9 +54,11 @@
 #include <cstddef>
 #include <cstring>
 #include <windows.h>
+#include <shellapi.h>
 
 #include <cstdio>
 #include <cwchar>
+#include <sstream>
 #include <string>
 #include <set>
 #include <unordered_set>
@@ -516,7 +518,10 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
 
 // 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
-void VISE_CALL on_mod_info(void*)
+bool g_gui_info_open = false; // the About page lists the mod info
+std::string g_gui_note;       // what the last menu action answered, shown on the About page for a while
+ULONGLONG g_gui_note_at = 0;
+std::string mod_info_lines()
 {
     const extshops::RuleSettings& s = g_rules.settings();
     wchar_t exe[MAX_PATH] = {};
@@ -540,8 +545,13 @@ void VISE_CALL on_mod_info(void*)
              (g_info_random_loop ? "on" : "off") + "\n";
     lines += std::string("Worn styles panel: ") + (g_info_worn_on ? "on" : "off") + "\n";
     lines += std::string("Another look mod active: ") + (extshops::other_mod_changes_look() ? "yes" : "no") + "\n";
-    lines += "-- ini switches (ExtendedShops.ini) --\n";
+    lines += "ini switches (ExtendedShops.ini)\n";
     lines += extshops::describe_switches(s);
+    return lines;
+}
+void VISE_CALL on_mod_info(void*)
+{
+    const std::string lines = mod_info_lines();
     log_line("mod info:\n" + lines);
     extshops::overlay_show_list(std::string("ExtendedShops ") + kVersion + " - mod info", lines, 12.0f);
 }
@@ -964,7 +974,6 @@ const GuiSwitch kGuiSwitches[] = {
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
 const int kLoopSteps[] = {3, 5, 10, 20, 30};
-const int kSoundSteps[] = {0, 25, 50, 75, 100};
 const char* kNotifyNames[] = {"Off", "Problems only", "Problems and actions"};
 const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom left"};
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
@@ -1172,22 +1181,17 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(std::move(start));
     }
 
-    GuiPage shops{"Shops", "What the barbers, tattoo studios and nail salons sell.", {}};
+    GuiPage shops{"Settings", "What the barbers, tattoo studios and nail salons sell.", {}};
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
+    // 0.32.356 (Nico): the Random look tab and its sound volume row are gone; the one way to open the random look's
+    // panel without a controller stays, as a button here
+    shops.rows.push_back(section_row("Random look"));
+    shops.rows.push_back(action_row("random_panel_open", "Open the random look panel",
+                                    "Switches Random look on (your look is saved first) and shows its panel at the left: new "
+                                    "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
+                                    "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
     pages.push_back(std::move(shops));
-
-    // 0.32.144 (Nico): what the random look's own panel sets (style, loop, underwear, categories) is not repeated here,
-    // and the categories page is gone (they are only for the random look: its panel has them)
-    GuiPage random{"Random look", "A random look from every style in the game, free. Your own look comes back afterwards.", {}};
-    random.rows.push_back(action_row("random_panel_open", "Open the random look panel",
-                                     "Switches Random look on (your look is saved first) and shows its panel at the left: new "
-                                     "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
-                                     "and your own look comes back. Controller anywhere: hold R3 + D-pad up."));
-    random.rows.push_back(section_row("Settings"));
-    random.rows.push_back(choice_row("sound", "Sound volume", "The short sound on every new random look. 0 = silent.",
-                                     std::to_string(g_random.sound) + " %", "50 %"));
-    pages.push_back(std::move(random));
 
     // 0.32.152 (Nico): "NPC style conversion", with what it does and why on the page
     GuiPage fit{"NPC style conversion", "Makes NPC styles made for the other body fit Jason or Lucia.", {}};
@@ -1267,13 +1271,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
                                   "symbols when a PlayStation controller is plugged in.",
                                   kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
-    msg.rows.push_back(toggle_row("updates", "Look for updates at game start",
-                                  "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
-                                  "so in a message. Nothing is downloaded.",
-                                  g_check_updates, true));
-    msg.rows.push_back(action_row("update_now", "Check for updates now",
-                                  "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
-                                  "the small window. Nothing is downloaded."));
     pages.push_back(std::move(msg));
 
     // 0.32.241 (Nico): a Help page that takes the mod's styles off the current character at once, should something
@@ -1309,23 +1306,49 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         size_t styles = 0;
         const bool all = extshops::npc_outfits_loaded(&styles);
         about.rows.push_back(info_row("NPC styles loaded", std::to_string(styles) + (all ? " (all)" : "")));
+        if (!g_gui_note.empty() && GetTickCount64() - g_gui_note_at < 20000)
+            about.rows.push_back(info_row("Last action", g_gui_note));
         about.rows.push_back(action_row("report", "Report a problem: write a report file",
-                                        "Writes ExtendedShops_report.txt into plugins\\ExtendedShops: version, game and runner, "
-                                        "settings, worn styles and the end of the log. Nothing is sent: write what happened at "
-                                        "the top and attach the file to your report (GitHub issue, Discord ...)."));
-        about.rows.push_back(action_row("mod_info", "Show mod info and settings",
-                                        "Version, game, folder, loaded NPC styles and every ini switch, in the small window "
-                                        "and in ExtendedShops.log (for bug reports)."));
+                                        "Writes a report into plugins\\ExtendedShops\\reports (one file per report, older ones "
+                                        "stay) and opens that folder: version, game and runner, settings, worn styles and the "
+                                        "end of the log. Nothing is sent: write what happened at the top and attach the file to "
+                                        "your report (GitHub issue, Discord ...)."));
+        about.rows.push_back(action_row("mod_info", g_gui_info_open ? "Hide mod info and settings" : "Show mod info and settings",
+                                        "Version, game, folder, loaded NPC styles and every ini switch, listed at the end of "
+                                        "this page (and written to ExtendedShops.log for bug reports)."));
         about.rows.push_back(toggle_row("worn", "Worn styles panel",
                                         "A panel at the right edge lists every style you wear (name, number, kind). Also "
                                         "written to ExtendedShops_worn_styles.txt for bug reports.",
                                         g_info_worn_on.load(), false));
         about.rows.back().recommended.clear();
         about.rows.back().changed = false;
-        about.rows.push_back(action_row("setup_again", "Show the first-start setup again",
-                                        "Opens this window as the setup with its steps, like on the first start."));
         about.rows.push_back(action_row("reset_all", "Reset everything to the recommended settings",
                                         "Every setting on every page goes back to its recommended value."));
+        about.rows.push_back(section_row("Updates"));
+        about.rows.push_back(toggle_row("updates", "Look for updates at game start",
+                                        "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
+                                        "so in a message. Nothing is downloaded.",
+                                        g_check_updates, true));
+        about.rows.push_back(action_row("update_now", "Check for updates now",
+                                        "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
+                                        "the small window. Nothing is downloaded."));
+        if (g_gui_info_open) {
+            // 0.32.356 (Nico): the mod info inside the menu, not in the small window behind it
+            about.rows.push_back(section_row("Mod info and settings"));
+            std::istringstream in(mod_info_lines());
+            for (std::string line; std::getline(in, line);) {
+                if (line.empty())
+                    continue;
+                const size_t c = line.find(": ");
+                const size_t e = line.find(" = ");
+                if (c != std::string::npos)
+                    about.rows.push_back(info_row(line.substr(0, c), line.substr(c + 2)));
+                else if (e != std::string::npos)
+                    about.rows.push_back(info_row(line.substr(0, e), line.substr(e + 3)));
+                else
+                    about.rows.push_back(section_row(line));
+            }
+        }
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data", "Writes ExtendedShops_dump.txt for the generators in tools/."));
@@ -1465,7 +1488,12 @@ void write_problem_report()
     r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) + "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 400 * 1024) + "\n";
-    const std::wstring path = g_dir + L"ExtendedShops_report.txt";
+    // 0.32.356 (Nico): a folder of its own, one file per report, and the folder opens with the new file marked
+    const std::wstring folder = g_dir + L"reports\\";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    wchar_t stamp[64];
+    swprintf(stamp, 64, L"%04u-%02u-%02u_%02u%02u%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+    const std::wstring path = folder + L"ExtendedShops_report_" + stamp + L".txt";
     FILE* f = _wfopen(path.c_str(), L"wb");
     if (!f) {
         menu_message("The report file could not be written", "report");
@@ -1474,8 +1502,8 @@ void write_problem_report()
     fwrite(r.data(), 1, r.size(), f);
     fclose(f);
     log_line("menu window: problem report written (" + std::to_string(r.size() / 1024) + " KB)");
-    menu_message("Report saved: plugins\\ExtendedShops\\ExtendedShops_report.txt. Nothing was sent: attach it to your report",
-                 "report");
+    menu_message("Report saved in plugins\\ExtendedShops\\reports. Nothing was sent: attach it to your report", "report");
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
 
 void finish_setup()
@@ -1523,7 +1551,7 @@ void gui_do(const extshops::GuiInput& in)
                     start_fitting_if_needed();
             }
             if (extshops::gui_in_setup())
-                extshops::gui_set_page(5); // the setup's last page: Start, Shops, Random look, Fit, Messages, Done
+                extshops::gui_set_page(4); // the setup's last page: Start, Settings, Fit, Messages, Done
         }
         g_gui_build_wait = 0.0;
         return;
@@ -1559,11 +1587,6 @@ void gui_do(const extshops::GuiInput& in)
         g_random.panel = flip(g_random.panel);
         extshops::kept_styles_set_random(g_random);
         ini_write(L"Random", L"panel", g_random.panel ? L"1" : L"0");
-    } else if (id == "sound") {
-        g_random.sound = step_in(kSoundSteps, 5, g_random.sound, dir < 0 ? -1 : 1);
-        extshops::sound_cue_volume(g_random.sound);
-        extshops::kept_styles_set_random(g_random);
-        ini_write(L"Random", L"sound_volume", std::to_wstring(g_random.sound));
     } else if (id == "pad_symbols") {
         g_pad_symbols = (g_pad_symbols + (dir < 0 ? 2 : 1)) % 3;
         extshops::set_pad_symbols(g_pad_symbols);
@@ -1630,12 +1653,11 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "report") {
         write_problem_report();
     } else if (id == "mod_info") {
-        on_mod_info(nullptr);
+        g_gui_info_open = !g_gui_info_open;
+        if (g_gui_info_open)
+            log_line("mod info:\n" + mod_info_lines());
     } else if (id == "worn") {
         on_worn_styles(nullptr, flip(g_info_worn_on.load()) ? 1 : 0);
-    } else if (id == "setup_again") {
-        extshops::gui_open(true);
-        extshops::gui_set_page(0);
     } else if (id == "dev_dump") {
         g_dump_requested = true;
     } else if (id == "help_all") {
@@ -1739,6 +1761,11 @@ int g_outfits_max = 60;
 void menu_message(const std::string& line, const std::string& key)
 {
     extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
+    if (extshops::gui_is_open()) { // messages do not show over the menu (0.32.351): the About page shows the last one
+        g_gui_note = line;
+        g_gui_note_at = GetTickCount64();
+        g_gui_build_wait = 0.0;
+    }
 }
 
 bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
