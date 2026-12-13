@@ -1100,10 +1100,10 @@ enum HotId {
     HOT_KEEP_TOGGLE,
     HOT_REMOVE_VISE_TOGGLE,
     HOT_ROW = 1000,
-    HOT_FEATURE = 2000,
+    HOT_SHOW = 2000,  // the showcase on the right: a click shows the next picture
 };
 
-enum Page { PAGE_WELCOME, PAGE_FEATURES, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
+enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
 
 // Look: a dark graphite ramp (Tailwind zinc steps, unslop's graphite tokens) with one accent, the pink of the
 // game's shop menus (Tailwind pink-600, so white text on it stays readable). The chrome stays quiet; the colour
@@ -1134,23 +1134,29 @@ struct InstallLine {
     std::wstring text;
 };
 
-enum Picture { PIC_LOGO, PIC_G0, PIC_COUNT = PIC_G0 + 20 };
+enum Picture { PIC_LOGO, PIC_G0, PIC_COUNT = PIC_G0 + 11 };
 
-// Which screenshots (images/g00..g19) the pages cycle through.
-const int kHeroPics[] = {2, 0, 6, 9, 19, 3, 5, 8, 10, 7, 1, 18};
-struct PicList {
-    int n;
-    int ids[4];
+// The showcase on the right: one in-game picture (images/s01..s11) and a line about a feature each.
+struct Slide {
+    const wchar_t* title;
+    const wchar_t* text;
 };
-const PicList kFeaturePics[6] = {
-    {4, {13, 11, 16, 17}},  // every style in every shop: the shop menus
-    {3, {12, 15, 6}},       // both characters
-    {3, {4, 14, 11}},       // NPC looks
-    {3, {9, 3, 5}},         // made to fit
-    {3, {0, 1, 19}},        // random look
-    {4, {18, 2, 10, 7}},    // part of the game
+const Slide kSlides[11] = {
+    {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
+    {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
+    {L"NPC face tattoos", L"Face tattoos from the street, in the tattoo studio's Head & Neck menu."},
+    {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
+    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
+    {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
+    {L"Make-up, brows and nails", L"NPC make-up, brows and nail styles in the barber and the nail salon."},
+    {L"Body tattoos", L"Back, torso, arm and leg tattoos the game never sold."},
+    {L"Random look", L"One press puts together a new look from everything the shops sell."},
+    {L"Part of the game", L"No overlay and no extra shop menu. It sits in the normal menus and works next to other mods."},
+    {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
 };
-constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2;
+constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
+constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
+constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo intro, then it fades into the window
 constexpr UINT kSlideMs = 4500, kFadeMs = 320;
 
 struct App {
@@ -1161,12 +1167,12 @@ struct App {
     std::vector<Hot> hots;
     int hover = HOT_NONE;
     int pressed = HOT_NONE;
-    int feature = 0;           // feature shown in the big picture
-    int slide = 0;             // counts up every kSlideMs: picks the screenshot of the moment
+    int slide = 0;             // showcase picture on screen (index into kSlides)
     Image* shown = nullptr;    // picture on screen now, and the one it fades from
     Image* fade_from = nullptr;
-    Page shown_page = PAGE_WELCOME;
     DWORD fade_start = 0;
+    bool intro = true;         // logo intro at start; a click or key skips it
+    DWORD intro_start = 0;
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1426,11 +1432,7 @@ void picture(Graphics& gc, Image* img, const RectF& r, float radius, float alpha
 
 // The page's big picture: a new one fades in over the old one.
 void slide_picture(Graphics& gc, Image* want, const RectF& r, float radius) {
-    if (g.shown_page != g.page) {
-        g.shown_page = g.page;
-        g.shown = want;
-        g.fade_from = nullptr;
-    } else if (want != g.shown) {
+    if (want != g.shown) {
         g.fade_from = g.shown;
         g.shown = want;
         g.fade_start = GetTickCount();
@@ -1446,16 +1448,12 @@ void slide_picture(Graphics& gc, Image* want, const RectF& r, float radius) {
     }
 }
 
-Image* feature_pic(int f) {
-    const PicList& l = kFeaturePics[f];
-    return g.pics[PIC_G0 + l.ids[(g.slide / 6) % l.n]].get();
-}
-
 // ---- layout ----
 
 constexpr float kSidebarW = 240;   // logical px
 constexpr float kBarH = 72;        // action bar under the content
 constexpr float kPad = 32;         // content padding
+constexpr float kShowW = 380;      // showcase column on the right, full height
 
 struct Content {
     float x, y, w, h;  // inside the padding, above the action bar
@@ -1463,7 +1461,7 @@ struct Content {
 
 Content content_area(float W, float H) {
     float x = g.s(kSidebarW + kPad);
-    return {x, g.s(kPad), W - x - g.s(kPad), H - g.s(kBarH) - g.s(kPad) * 2};
+    return {x, g.s(kPad), W - x - g.s(kShowW + kPad), H - g.s(kBarH) - g.s(kPad) * 2};
 }
 
 float page_title(Graphics& gc, const Content& c, const std::wstring& title, const std::wstring& sub) {
@@ -1494,12 +1492,12 @@ void draw_sidebar(Graphics& gc, float H) {
         Page page;
         const wchar_t* name;
     };
-    static const Step install_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FEATURES, L"What it adds"},
-                                         {PAGE_FOLDER, L"Runner folders"}, {PAGE_INSTALL, L"Install"}};
+    static const Step install_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
+                                         {PAGE_INSTALL, L"Install"}};
     static const Step remove_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
                                         {PAGE_INSTALL, L"Remove"}};
     const Step* steps = g.uninstall ? remove_steps : install_steps;
-    int count = g.uninstall ? 3 : 4;
+    int count = 3;  // both lists have three steps
     y = g.s(104);
     text(gc, g.uninstall ? L"Uninstall" : L"Setup", g_fonts.small.get(), kMuted, RectF(x, y, W - x * 2, g.s(16)));
     y += g.s(24);
@@ -1539,17 +1537,14 @@ void draw_sidebar(Graphics& gc, float H) {
 
 void draw_welcome(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
-    float ph = std::round(c.w * 0.43f);
-    constexpr int kHeroCount = sizeof kHeroPics / sizeof kHeroPics[0];
-    slide_picture(gc, g.pics[PIC_G0 + kHeroPics[g.slide % kHeroCount]].get(), RectF(c.x, c.y, c.w, ph), g.s(12));
-    float y = c.y + ph + g.s(24);
+    float y = c.y + g.s(8);
     text(gc, std::wstring(L"Install ExtendedShops ") + kVersion, g_fonts.title.get(), kText, RectF(c.x, y, c.w, g.s(32)),
          StringAlignmentNear, StringAlignmentNear, true);
-    y += g.s(40);
+    y += g.s(44);
     y += text(gc,
               L"Every hairstyle, beard, colour, tattoo, piercing, nail style and grill in GTA VI for sale in the barber, "
               L"the tattoo studio and the nail salon, including 1,630 looks that only NPCs wore.",
-              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(44))) + g.s(20);
+              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(66))) + g.s(28);
     struct Row {
         const wchar_t* label;
         std::wstring value;
@@ -1560,49 +1555,43 @@ void draw_welcome(Graphics& gc, float W, float H) {
         {L"Tested on", L"LarpCity and Vodka. Other larp forks should work"},
         {L"Keeps", L"Your settings, kept styles and saves. The game files are not touched"},
     };
-    float lw = g.s(96);
+    float lw = g.s(88);
+    hairline(gc, c.x, y, c.x + c.w, y);
     for (const auto& r : rows) {
-        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(1), lw, g.s(20)), StringAlignmentNear,
+        RectF vr(c.x + lw, y + g.s(12), c.w - lw, g.s(40));
+        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(12), lw, g.s(20)), StringAlignmentNear,
              StringAlignmentNear, true);
-        text(gc, r.value, g_fonts.small.get(), kText, RectF(c.x + lw, y + g.s(1), c.w - lw, g.s(20)), StringAlignmentNear,
-             StringAlignmentNear, true);
-        y += g.s(28);
+        float th = text(gc, r.value, g_fonts.small.get(), kText, vr);
+        y += std::max(g.s(20), th) + g.s(24);
+        hairline(gc, c.x, y, c.x + c.w, y);
     }
 }
 
-struct Feature {
-    const wchar_t* title;
-    const wchar_t* line;
-};
-const Feature kFeatures[6] = {
-    {L"Every style in every shop", L"Magazine, story and edition styles for sale"},
-    {L"Styles of both characters", L"Jason wears Lucia's styles and back"},
-    {L"1,630 NPC looks", L"An NPCs tab with names and tiles"},
-    {L"Made to fit", L"NPC styles reshaped for Jason and Lucia"},
-    {L"Random look", L"A new look from the shop pools in one press"},
-    {L"Part of the game", L"No overlay, works next to other mods"},
-};
-
-void draw_features(Graphics& gc, float W, float H) {
-    Content c = content_area(W, H);
-    float y = page_title(gc, c, L"What it adds", L"");
-    float rows_h = g.s(60) * 3;
-    float ph = c.y + c.h - y - rows_h - g.s(16);
-    slide_picture(gc, feature_pic(g.feature), RectF(c.x, y, c.w, ph), g.s(12));
-    y += ph + g.s(16);
-    float gap = g.s(16), cw = (c.w - gap) / 2;
-    for (int i = 0; i < 6; ++i) {
-        RectF r(c.x + (i % 2) * (cw + gap), y + (i / 2) * g.s(60), cw, g.s(56));
-        int id = HOT_FEATURE + i;
-        bool sel = g.feature == i;
-        if (sel) box(gc, r, g.s(8), kRaised);
-        else if (g.hover == id) box(gc, r, g.s(8), kCard);
-        text(gc, kFeatures[i].title, g_fonts.body_semi.get(), sel ? kText : Color(255, 212, 212, 216),
-             RectF(r.X + g.s(12), r.Y + g.s(8), r.Width - g.s(24), g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
-        text(gc, kFeatures[i].line, g_fonts.small.get(), sel ? kText2 : kMuted,
-             RectF(r.X + g.s(12), r.Y + g.s(29), r.Width - g.s(24), g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
-        hot(r, id);
+// Right column, full height: the pictures change by themselves, each with a line about a feature.
+void draw_showcase(Graphics& gc, float W, float H) {
+    RectF r(W - g.s(kShowW), 0, g.s(kShowW), H);
+    const Slide& sl = kSlides[g.slide];
+    slide_picture(gc, g.pics[PIC_G0 + g.slide].get(), r, 0);
+    hairline(gc, r.X + 0.5f, 0, r.X + 0.5f, H);
+    float m = g.s(16), pad = g.s(20);
+    RectF card(r.X + m, H - m - g.s(164), r.Width - m * 2, g.s(164));
+    box(gc, card, g.s(12), Color(230, 17, 17, 18));
+    Pen edge(Color(28, 255, 255, 255), 1);
+    {
+        GraphicsPath p;
+        round_rect_path(p, card, g.s(12));
+        gc.DrawPath(&edge, &p);
     }
+    // one short bar per picture; the current one in the accent colour
+    float gap = g.s(4), bw = (card.Width - pad * 2 - gap * (kSlideCount - 1)) / kSlideCount;
+    for (int i = 0; i < kSlideCount; ++i) {
+        SolidBrush b(i == g.slide ? kAccent : Color(60, 255, 255, 255));
+        gc.FillRectangle(&b, RectF(card.X + pad + i * (bw + gap), card.Y + pad, bw, g.s(3)));
+    }
+    text(gc, sl.title, g_fonts.body_semi.get(), kText, RectF(card.X + pad, card.Y + pad + g.s(16), card.Width - pad * 2, g.s(24)),
+         StringAlignmentNear, StringAlignmentNear, true);
+    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(46), card.Width - pad * 2, g.s(62)));
+    hot(r, HOT_SHOW);
 }
 
 int checked_count() {
@@ -1779,6 +1768,7 @@ void draw_install(Graphics& gc, float W, float H) {
 // Action bar: the main action on the right, back/secondary next to it.
 void draw_bar(Graphics& gc, float W, float H) {
     float x0 = g.s(kSidebarW), by = H - g.s(kBarH);
+    W -= g.s(kShowW);
     hairline(gc, x0, by + 0.5f, W, by + 0.5f);
     float bh = g.s(40), y = by + (g.s(kBarH) - bh) / 2;
     float rx = W - g.s(kPad);
@@ -1808,6 +1798,54 @@ void draw_bar(Graphics& gc, float W, float H) {
     }
 }
 
+float ease_out(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return 1 - (1 - t) * (1 - t) * (1 - t);
+}
+
+// Start: the logo lands in the middle, a pink line draws out under it, the name fades in, then all of it fades
+// away and leaves the window.
+void draw_intro(Graphics& gc, float W, float H) {
+    float t = float(GetTickCount() - g.intro_start);
+    if (t >= kIntroHold + kIntroOut) {
+        g.intro = false;
+        KillTimer(g.hwnd, kIntroTimer);
+        return;
+    }
+    float a = t < kIntroHold ? 1.0f : 1.0f - ease_out((t - kIntroHold) / kIntroOut);
+    SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
+    gc.FillRectangle(&bg, RectF(0, 0, W, H));
+    float cx = W / 2, cy = H / 2 - g.s(40);
+    if (Image* logo = g.pics[PIC_LOGO].get()) {
+        float in = ease_out(t / 700);
+        float sz = g.s(176) * (0.82f + 0.18f * in);
+        float la = in * a;
+        ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, la, 0}, {0, 0, 0, 0, 1}}};
+        ImageAttributes ia;
+        ia.SetColorMatrix(&m);
+        gc.DrawImage(logo, RectF(cx - sz / 2, cy - sz / 2, sz, sz), 0, 0, (REAL)logo->GetWidth(), (REAL)logo->GetHeight(),
+                     UnitPixel, &ia);
+    }
+    float line = ease_out((t - 450) / 500) * g.s(160);
+    if (line > 0) {
+        SolidBrush pink(Color(BYTE(255 * a), kAccent.GetR(), kAccent.GetG(), kAccent.GetB()));
+        gc.FillRectangle(&pink, RectF(cx - line / 2, cy + g.s(104), line, g.s(2)));
+    }
+    float ta = ease_out((t - 700) / 450) * a;
+    if (ta > 0) {
+        text(gc, L"ExtendedShops", g_fonts.title.get(), Color(BYTE(255 * ta), kText.GetR(), kText.GetG(), kText.GetB()),
+             RectF(0, cy + g.s(120), W, g.s(32)), StringAlignmentCenter, StringAlignmentNear, true);
+        text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(),
+             Color(BYTE(255 * ta), kMuted.GetR(), kMuted.GetG(), kMuted.GetB()), RectF(0, cy + g.s(158), W, g.s(20)),
+             StringAlignmentCenter, StringAlignmentNear, true);
+    }
+}
+
+void skip_intro() {
+    DWORD now = GetTickCount();
+    if (now - g.intro_start < kIntroHold) g.intro_start = now - kIntroHold;
+}
+
 void paint(HDC hdc, const RECT& rc) {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0) return;
@@ -1821,14 +1859,15 @@ void paint(HDC hdc, const RECT& rc) {
     g.hots.clear();
     switch (g.page) {
     case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
-    case PAGE_FEATURES: draw_features(gc, (float)W, (float)H); break;
     case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
     case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
     default: break;
     }
     draw_sidebar(gc, (float)H);
     draw_bar(gc, (float)W, (float)H);
+    draw_showcase(gc, (float)W, (float)H);
     Graphics screen(hdc);
+    if (g.intro) draw_intro(gc, (float)W, (float)H);
     screen.DrawImage(&back, 0, 0);
 }
 
@@ -2008,8 +2047,9 @@ void start_install() {
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
 void on_click(int id) {
-    if (id >= HOT_FEATURE) {
-        g.feature = std::clamp(id - HOT_FEATURE, 0, 5);
+    if (id == HOT_SHOW) {
+        g.slide = (g.slide + 1) % kSlideCount;
+        SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
         redraw();
         return;
     }
@@ -2025,7 +2065,7 @@ void on_click(int id) {
             if (g.uninstall) start_uninstall();
             else start_install();
         } else {
-            g.page = Page(g.page + 1);
+            g.page = PAGE_FOLDER;
             if (g.page == PAGE_FOLDER && !g.scanned_once) start_scan();
         }
         break;
@@ -2033,8 +2073,8 @@ void on_click(int id) {
         if (g.uninstall && g.page == PAGE_FOLDER) {
             set_uninstall_mode(false);
             g.page = PAGE_WELCOME;
-        } else if (g.page > PAGE_WELCOME) {
-            g.page = Page(g.page - 1);
+        } else if (g.page == PAGE_FOLDER) {
+            g.page = PAGE_WELCOME;
         }
         break;
     case HOT_UNINSTALL_MODE:
@@ -2077,11 +2117,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (wp == kFadeTimer) {
             if (!g.fade_from) KillTimer(hwnd, kFadeTimer);
             redraw();
+        } else if (wp == kIntroTimer) {
+            redraw();
         } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
-            bool on_feature = g.hover >= HOT_FEATURE && g.hover < HOT_FEATURE + 6;
-            if (g.page == PAGE_WELCOME || (g.page == PAGE_FEATURES && !on_feature)) {
-                ++g.slide;
-                if (g.page == PAGE_FEATURES) g.feature = (g.feature + 1) % 6;
+            if (g.hover != HOT_SHOW) {  // stays while the mouse is on the picture
+                g.slide = (g.slide + 1) % kSlideCount;
                 redraw();
             }
         }
@@ -2090,10 +2130,6 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         int h = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         if (h != g.hover) {
             g.hover = h;
-            if (h >= HOT_FEATURE && h < HOT_FEATURE + 6) {
-                g.feature = h - HOT_FEATURE;
-                SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // stay on what the mouse points at
-            }
             redraw();
         }
         TRACKMOUSEEVENT t{};
@@ -2114,6 +2150,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         break;
     case WM_LBUTTONDOWN:
+        if (g.intro) {
+            skip_intro();
+            return 0;
+        }
         g.pressed = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         SetCapture(hwnd);
         return 0;
@@ -2132,6 +2172,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_KEYDOWN:
+        if (g.intro) {
+            skip_intro();
+            return 0;
+        }
         if (wp == VK_RETURN) {
             if (g.page == PAGE_INSTALL) {
                 if (!g.installing) on_click(HOT_CANCEL);
@@ -2264,7 +2308,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     GdiplusStartup(&token, &gsi, nullptr);
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        for (int i = 0; i < 20; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+        for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
@@ -2282,7 +2326,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(1000), (LONG)g.s(680)};
+        RECT r{0, 0, (LONG)g.s(1200), (LONG)g.s(700)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
@@ -2300,6 +2344,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         ShowWindow(g.hwnd, show);
         SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
+        g.intro_start = GetTickCount();
+        SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
 

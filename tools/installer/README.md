@@ -1,27 +1,27 @@
 # ExtendedShops installer
 
 `ExtendedShops-Setup-<version>.exe` is a small Windows program that puts the mod into a GTA VI runner for the
-player. One window with a step list on the left:
+player. It opens with a short logo intro (a click or key skips it). Then one window: steps on the left, the page in
+the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
+each with a line about a feature (click for the next one, the mouse on it holds it).
 
-1. **Overview**: a screenshot (changes every few seconds), what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it
-   was tested and that settings are kept.
-2. **What it adds**: six features, each with its own in-game screenshots. The page steps through them by itself;
-   hover or click a row to stay on one.
-3. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
+1. **Overview**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.4.0+), where it was tested and
+   that settings are kept.
+2. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.4.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
    lines in runners.txt) or "Untested fork" (other larp forks) and whether the runner is running.
    When a ticked folder lacks VISE 0.4.0+, a tick box (on by default) installs it too.
-4. **Install**: copies the files and shows a line per file. Failed lines say what went wrong.
+3. **Install**: copies the files and shows a line per file. Failed lines say what went wrong.
 
 ## Look
 
 The window follows the [unslop](https://github.com/heydamir/unslop) rules (CC BY 4.0) with Tailwind colour
 tokens: a dark graphite ramp (zinc), one accent (pink-600, the colour of the game's shop menus), 4 px grid,
 radius 8 for controls and 12 for cards, sentence case, no gradients, glows, pills or uppercase labels. The
-pictures are real in-game screenshots in [`images/`](images): 20 JPEG crops at 2.4:1 (1440x600, about 1.8 MB),
-built in as resources 110..129. Which page shows which picture is set in `kHeroPics` / `kFeaturePics` in
-installer.cpp. Pictures are scaled once per size (object-fit: cover, never stretched) and fade into each other.
+pictures are real in-game screenshots in [`images/`](images): 11 portrait crops (600x1104, about 800 KB), built in as
+resources 110..120 in the order of `kSlides` in installer.cpp (title + text per picture). They are scaled once per
+size (object-fit: cover, never stretched) and fade into each other.
 
 ## Uninstall
 
