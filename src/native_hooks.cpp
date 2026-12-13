@@ -2715,6 +2715,7 @@ void detour_layout_parse(void* parser, void* element, void* destination)
 bool g_pause_research = false;
 void detour_layout_parse_pause(void* parser, void* element, void* destination)
 {
+    pause_icon_before_parse(element);
     pause_research(element, false);
     g_orig_layout_parse(parser, element, destination);
     pause_research(element, true);
@@ -2857,7 +2858,7 @@ void set_layout_research(bool on)
     g_layout_research = on;
 }
 
-void set_pause_research(bool on) { g_pause_research = on; }
+void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
 {
