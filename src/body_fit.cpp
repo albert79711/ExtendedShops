@@ -1876,6 +1876,16 @@ uint64_t body_fit_kit_clash(uint32_t kit, int body)
             hit = m;
             return true;
         }
+        // 0.32.330 (Nico 19:46: the NPC guard must also cover this): the player needs the fitted file, but the slot
+        // is still loaded with the game's own file and this NPC of the other body holds it (RemoveObject refuses
+        // while it is worn). The NPC gets its stand-in, lets go, and the slot is unloaded and swapped.
+        if (!r.ours && g_rig && r.rig == g_rig && r.rig != body && !r.failed && !r.never && needed(q)) {
+            const uint32_t str = str_of(r.hash, r.type);
+            if (str != 0xFFFFFFFF && slot_loaded(str)) {
+                hit = m;
+                return true;
+            }
+        }
         return false;
     });
     return hit;
