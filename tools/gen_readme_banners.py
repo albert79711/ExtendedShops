@@ -3,7 +3,7 @@
 and the in-game menu: graphite ground, one pink accent, in-game shots as slanted slices edge to edge.
   main banner  1600 x 560: logo, headline, the slices
   per feature  1600 x 360: title and one line on the left, four slices on the right
-  per chapter  1600 x 180: the chapter's title on the left, three slices on the right; English and German
+  per chapter  1600 x 180: logo and the chapter's title on the left, one shot on the right fading into the ground; English and German
 Swap a picture: put the shot into docs/images/shots, change its name (and face position) in the json, run this again.
 Needs Pillow; the text uses Inter (SIL OFL) when installed, else DejaVu Sans."""
 import json, os
@@ -48,17 +48,36 @@ def slices(im, shots, left, slant):
         d.line([(x + slant / 2, 0), (x - slant / 2, h)], fill=GROUND, width=3 * SS)
 
 def section(b, title, name):
+    """A chapter banner: the logo and the title on the left, one shot on the right that fades into the ground."""
     W, H = 1600, 180
     w, h = W * SS, H * SS
     im = Image.new("RGB", (w, h), GROUND)
-    slices(im, b["shots"], 1000 * SS, 30 * SS)
+    px, pw, fade = 760 * SS, 840 * SS, 420 * SS  # where the shot starts, its width, the fade's length
+    shot, fx, fy = b["shot"]
+    path = f"{SHOTS}/{shot}.jpg"
+    if os.path.exists(path):
+        pic = Image.open(path).convert("RGB")
+        cw = pic.size[0] * 0.62
+        ch = cw * h / pw
+        x0 = min(max(pic.size[0] * fx - cw * 0.38, 0), pic.size[0] - cw)  # the face right of the fade
+        y0 = min(max(pic.size[1] * fy - ch / 2, 0), pic.size[1] - ch)
+        pic = pic.crop((round(x0), round(y0), round(x0 + cw), round(y0 + ch))).resize((pw, h), Image.LANCZOS)
+        mask = Image.new("L", (pw, 1))
+        mask.putdata([round(255 * min(1.0, x / fade) ** 1.6) for x in range(pw)])
+        im.paste(pic, (px, 0), mask.resize((pw, h)))
     d = ImageDraw.Draw(im)
-    pad = 64 * SS
-    f = font("SemiBold", 52)
+    pad = 48 * SS
+    logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    lh = 124 * SS
+    logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
+    im.paste(logo, (pad, (h - lh) // 2), logo)
+    tx = pad + logo.size[0] + 40 * SS
+    f = font("SemiBold", 46)
     box = d.textbbox((0, 0), title, font=f)
-    y = (h - (box[3] - box[1])) // 2 - box[1] - 6 * SS
-    d.text((pad, y), title, font=f, fill=TEXT)
-    d.rectangle([pad, y + box[3] + 16 * SS, pad + 56 * SS, y + box[3] + 19 * SS], fill=ACCENT)
+    y = (h - (box[3] - box[1])) // 2 - box[1] - 8 * SS
+    d.text((tx, y), title, font=f, fill=TEXT)
+    d.rectangle([tx, y + box[3] + 16 * SS, tx + 56 * SS, y + box[3] + 19 * SS], fill=ACCENT)
     os.makedirs(OUT, exist_ok=True)
     im.resize((W, H), Image.LANCZOS).save(f"{OUT}/{name}.jpg", quality=90, optimize=True)
     print(f"{OUT}/{name}.jpg")
