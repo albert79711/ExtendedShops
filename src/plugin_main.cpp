@@ -2402,6 +2402,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
+    // The tick goes first: nothing below may be torn down while a tick could still run on it.
+    if (vise_handle_valid(g_tick)) {
+        h.unregister_tick(g_tick);
+        g_tick = {};
+    }
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
@@ -2416,15 +2421,16 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::mouse_ui_stop();
     extshops::gui_stop();
     extshops::overlay_stop();
-    if (vise_handle_valid(g_tick))
-        h.unregister_tick(g_tick);
     unregister_menu();
     if (g_hooked) {
         extshops::stop_item_tables();
         extshops::remove_hooks();
     }
     g_hooked = false;
+    // Under the log's lock: a background thread may be in the middle of a line.
+    EnterCriticalSection(&g_log_lock);
     if (g_log != INVALID_HANDLE_VALUE)
         CloseHandle(g_log);
     g_log = INVALID_HANDLE_VALUE;
+    LeaveCriticalSection(&g_log_lock);
 }
