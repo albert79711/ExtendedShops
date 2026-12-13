@@ -9151,16 +9151,6 @@ void kept_styles_random_style_next()
 
 const char* kept_styles_random_style_name() { return random_style_title(g_random_style.load()); }
 
-void kept_styles_set_random_include(int kind, bool on)
-{
-    bool* f[] = {&g_random.inc_hair, &g_random.inc_hair_colour, &g_random.inc_makeup, &g_random.inc_tattoos, &g_random.inc_piercings,
-                 &g_random.inc_grillz};
-    if (kind >= 0 && kind < 6)
-        *f[kind] = on;
-    g_random_include_gen.fetch_add(1);
-    play_sound_cue(on ? SoundCue::Up : SoundCue::Down);
-}
-
 int kept_styles_take_include_change() { return g_include_change.exchange(-1); }
 int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }

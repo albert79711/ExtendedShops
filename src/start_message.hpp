@@ -14,8 +14,6 @@ namespace extshops {
 // No loading screen, and the player has a character.
 bool player_in_game(const vise::Host& host);
 
-// The game's hint box (VISE::_SHOW_HINT); false when this VISE has none or the game turned the hint down.
-bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);
 // The hint box for a message inside a shop's menu (the cards are hidden there); closes after `seconds` or when the
 // player presses accept. shop_hint_tick: every tick.
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds);

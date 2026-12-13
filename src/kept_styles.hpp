@@ -118,7 +118,6 @@ bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();
 void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
-void kept_styles_set_random_include(int kind, bool on);
 // 0.32.98: a kind switched in or out of "Everything" on the controller: kind | on << 8, -1 when none (for the menu/ini)
 int kept_styles_take_include_change();
 // 0.32.102: the tags of "Everything" (the shops' categories, tattoos by studio zone)

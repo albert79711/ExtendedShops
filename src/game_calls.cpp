@@ -171,53 +171,41 @@ bool guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2])
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
-// The item object's "equipped" bit (byte +0x44, bit 0: what the game's own equip function 0x3EABAB0 compares),
-// read the way that function finds the object: inventory object, id from the guid, item by id.
-// -1: not found. INVENTORY_IS_INVENTORY_ITEM_EQUIPPED answers something else (a slot, not a yes or no).
-int inventory_item_equipped(uint32_t inventory, uint32_t item)
+// The inventory's item object, found the way the game's own equip function 0x3EABAB0 finds it: inventory object,
+// id from the guid, item by id. nullptr: not found.
+static const uint8_t* inventory_item_object(uint32_t inventory, uint32_t item)
 {
     constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
                         kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0;
     const uintptr_t base = find_game_image();
     uint64_t guid[2];
     if (!base || !guid_of_item(inventory, item, guid))
-        return -1;
+        return nullptr;
     void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
     auto* inv = manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
     if (!inv)
-        return -1;
+        return nullptr;
     uint64_t id[2] = {0, 0};
     reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
     reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
     uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
-    const uint8_t* found =
-        list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                   *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-               nullptr;
+    return list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
+                      *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
+                  nullptr;
+}
+
+// The item object's "equipped" bit (byte +0x44, bit 0: what the game's own equip function 0x3EABAB0 compares).
+// -1: not found. INVENTORY_IS_INVENTORY_ITEM_EQUIPPED answers something else (a slot, not a yes or no).
+int inventory_item_equipped(uint32_t inventory, uint32_t item)
+{
+    const uint8_t* found = inventory_item_object(inventory, item);
     return found ? found[0x44] & 1 : -1;
 }
 
 // 0.32.298: research - the inventory item object's first 0x60 bytes (same lookup as inventory_item_equipped).
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60])
 {
-    constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
-                        kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0;
-    const uintptr_t base = find_game_image();
-    uint64_t guid[2];
-    if (!base || !guid_of_item(inventory, item, guid))
-        return false;
-    void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
-    auto* inv = manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
-    if (!inv)
-        return false;
-    uint64_t id[2] = {0, 0};
-    reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
-    reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
-    uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
-    const uint8_t* found =
-        list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                   *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-               nullptr;
+    const uint8_t* found = inventory_item_object(inventory, item);
     if (!found)
         return false;
     std::memcpy(out, found, sizeof(out));
