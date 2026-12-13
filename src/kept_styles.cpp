@@ -8540,6 +8540,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         npc_outfit_let_go(kit, 12000); // 0.32.235: the mod's own outfit request held the slot loaded
                     }
                     g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
+                    // 0.32.352 (Nico 23:39: NPC Hairstyle 559 stayed the old shape, also in the switch wheel): the
+                    // wheel portrait drawn with the old look keeps holding its slots; drawn again without the style
+                    // it lets go (and once more with the new shape after the style is back on)
+                    portrait_refresh_redraw(0);
+                    portrait_refresh_redraw(1);
                     log("body fit: %zu worn styles hold models converted for the other body: off until the game's own files are back", parked.size());
                     start_dressing(ped, model, true);
                     return;
