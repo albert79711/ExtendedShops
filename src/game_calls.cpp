@@ -171,53 +171,41 @@ bool guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2])
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
-// The item object's "equipped" bit (byte +0x44, bit 0: what the game's own equip function 0x3EABAB0 compares),
-// read the way that function finds the object: inventory object, id from the guid, item by id.
-// -1: not found. INVENTORY_IS_INVENTORY_ITEM_EQUIPPED answers something else (a slot, not a yes or no).
-int inventory_item_equipped(uint32_t inventory, uint32_t item)
+// The inventory's item object, found the way the game's own equip function 0x3EABAB0 finds it: inventory object,
+// id from the guid, item by id. nullptr: not found.
+static const uint8_t* inventory_item_object(uint32_t inventory, uint32_t item)
 {
     constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
                         kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0;
     const uintptr_t base = find_game_image();
     uint64_t guid[2];
     if (!base || !guid_of_item(inventory, item, guid))
-        return -1;
+        return nullptr;
     void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
     auto* inv = manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
     if (!inv)
-        return -1;
+        return nullptr;
     uint64_t id[2] = {0, 0};
     reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
     reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
     uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
-    const uint8_t* found =
-        list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                   *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-               nullptr;
+    return list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
+                      *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
+                  nullptr;
+}
+
+// The item object's "equipped" bit (byte +0x44, bit 0: what the game's own equip function 0x3EABAB0 compares).
+// -1: not found. INVENTORY_IS_INVENTORY_ITEM_EQUIPPED answers something else (a slot, not a yes or no).
+int inventory_item_equipped(uint32_t inventory, uint32_t item)
+{
+    const uint8_t* found = inventory_item_object(inventory, item);
     return found ? found[0x44] & 1 : -1;
 }
 
 // 0.32.298: research - the inventory item object's first 0x60 bytes (same lookup as inventory_item_equipped).
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60])
 {
-    constexpr uintptr_t kManagerPtr = 0x0A922BD8, kInventoryOf = 0x00B44D50, kIdInit = 0x050E1440,
-                        kIdOfGuid = 0x010FF7B0, kItemOfId = 0x054164A0;
-    const uintptr_t base = find_game_image();
-    uint64_t guid[2];
-    if (!base || !guid_of_item(inventory, item, guid))
-        return false;
-    void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
-    auto* inv = manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
-    if (!inv)
-        return false;
-    uint64_t id[2] = {0, 0};
-    reinterpret_cast<void (*)(uint64_t*, uint32_t)>(base + kIdInit)(id, 0);
-    reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
-    uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
-    const uint8_t* found =
-        list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                   *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-               nullptr;
+    const uint8_t* found = inventory_item_object(inventory, item);
     if (!found)
         return false;
     std::memcpy(out, found, sizeof(out));
@@ -365,6 +353,52 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
     for (uint32_t i = 0; part && i < part_count && i < 1024; ++i)
         if (part[i])
             parts.push_back(*part[i]);
+    return true;
+}
+
+// 0.32.324: the peds near a ped, read the way PED::GET_PED_NEARBY_PEDS (handler 0x4BCB640, inner 0x4BEAD50) does,
+// without its script array: ped -> +0x9C id -> 0x4F20050 (the ped's scanner object) -> 0x5454950 fills {0, begin,
+// end} with up to 24 entity ids; an id names pool (id >> 17) & 0x1F of the table 0xABBE7C0 (pool +0 base, +8 stride,
+// +0x28 per-index words whose bits 17..26 are the generation = id >> 22, +0x30 the "in use" mask), index id & 0x1FFFF.
+// The handle comes from 0x1FBBAC0(entity, &handle, 2), the native's own call. Peds 0x4E59120 says to skip are left out.
+bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
+{
+    out.clear();
+    constexpr uintptr_t kScannerOfId = 0x04F20050, kNearbyList = 0x05454950, kEntityPools = 0x0ABBE7C0,
+                        kHandleOfEntity = 0x01FBBAC0, kSkipEntity = 0x04E59120;
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return false;
+    void* scanner = reinterpret_cast<void* (*)(uint32_t)>(w.base + kScannerOfId)(w.id);
+    if (!scanner)
+        return false;
+    struct Span { uint64_t zero; const uint32_t* begin; const uint32_t* end; } span{};
+    reinterpret_cast<void (*)(void*, Span*)>(w.base + kNearbyList)(scanner, &span);
+    if (!span.begin || span.end < span.begin || span.end - span.begin > 64)
+        return false;
+    const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
+    for (const uint32_t* it = span.begin; it != span.end; ++it) {
+        const uint32_t id = *it, idx = id & 0x1FFFF;
+        if (idx == 0x1FFFF)
+            continue;
+        const uint8_t* pool = pools[(id >> 17) & 0x1F];
+        if (!pool)
+            continue;
+        const uint32_t word = (*reinterpret_cast<uint32_t* const*>(pool + 0x28))[idx];
+        const uint32_t mask = *reinterpret_cast<const uint32_t*>(pool + 0x30);
+        if (((word >> 17) & 0x3FF) != (id >> 22) || (word & mask) != mask)
+            continue;
+        uint8_t* base = *reinterpret_cast<uint8_t* const*>(pool);
+        if (!base)
+            continue;
+        uint8_t* entity = base + size_t(idx) * *reinterpret_cast<const uint32_t*>(pool + 8);
+        if (reinterpret_cast<bool (*)(uint32_t)>(w.base + kSkipEntity)(*reinterpret_cast<uint32_t*>(entity + 0x9C)))
+            continue;
+        alignas(16) uint64_t h[2] = {0, 0};
+        reinterpret_cast<void (*)(void*, uint64_t*, int)>(w.base + kHandleOfEntity)(entity, h, 2);
+        if (h[0] || h[1])
+            out.push_back({h[0], h[1]});
+    }
     return true;
 }
 

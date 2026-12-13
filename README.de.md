@@ -489,6 +489,7 @@ Weitere Schlüssel im selben Abschnitt; die meisten setzt das Menü des Mods:
 | `check_updates` | 1 | Fragt GitHub einmal pro Spielstart, ob es ein neueres Release gibt. Es wird nichts heruntergeladen |
 | `pause_icon` | 1 | Die ExtendedShops-Zeile im Pause-Menü zeigt das Logo des Mods |
 | `purchase_guard` | 1 | Ein Kauf im Shop ohne deinen Bestätigen-Druck wird abgelehnt |
+| `npc_guard` | 1 | Ein NPC mit dem anderen Körper zeigt nie eine für deine Figur angepasste Style-Datei: er bekommt einen passenden Style seines eigenen Körpers |
 | `body_fit` | 1 | Hat das Spiel denselben Style schon für deinen Körper, wird dieses Modell benutzt |
 | `tattoo_hair` | 1 | Die Vorschauen von Kopf & Hals können bei Tattoos und Piercings des Mods die Haare zurückbinden |
 | `logo_size` | 75 | Größe des Logos auf den Kacheln, in Prozent |

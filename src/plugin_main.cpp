@@ -88,7 +88,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.298";
+constexpr const char* kVersion = "0.32.348";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -184,6 +184,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
     g_random.hair_length = num(L"hair_length", 0, 0, 3);              // 0.32.253
     g_random.dreads = num(L"dreads", 0, 0, 2);
+    g_random.hair_colour = num(L"hair_colour", 0, 0, 7);          // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -589,11 +590,20 @@ std::atomic<int> g_pause_foreign{0};
 
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
-    if (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) {
+    // 0.32.295 (Nico 18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
+    // there up to 15 min after its last preview) also held after leaving the shop, so the pause row's own select was
+    // passed on and the game ran the copied Settings action. The pause menu is built anew each time it opens (the
+    // layout parser sees VISE put the row in): a select after that and after the shop's last preview is this row's.
+    const uint64_t now = GetTickCount64();
+    const uint64_t pause_built = extshops::pause_list_parsed_ms();
+    const uint64_t since_preview = extshops::ms_since_last_preview();
+    const uint64_t last_preview = since_preview < now ? now - since_preview : 0;
+    const bool pause_newer = pause_built && pause_built > last_preview;
+    if (!pause_newer && (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard())) {
         g_pause_foreign.fetch_add(1);
         return 0;
     }
-    g_pause_select_at = GetTickCount64();
+    g_pause_select_at = now;
     g_pause_owned = true;
     extshops::gui_open_over_pause_menu();
     return 1; // handled: no VISE default page, no cloned Settings action
@@ -1262,7 +1272,14 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                       kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
     }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
-                                  "The game's own models are used again. A new Start replaces the fitted files."));
+                                  "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
+                                  "them again at once and only converts what is missing."));
+    fit.rows.push_back(action_row("conv_redo", "Delete fitted styles and convert again",
+                                  "Deletes every fitted style and converts all chosen styles anew from your game files "
+                                  "(e.g. after a game or mod update). Runs in the background."));
+    fit.rows.push_back(action_row("conv_wipe", "Delete fitted styles",
+                                  "Deletes every fitted style; the game's own models are used. The files on disk go at the "
+                                  "next game start."));
     pages.push_back(std::move(fit));
 
     GuiPage msg{"Messages", "The mod's small message window and the buttons it shows.", {}};
@@ -1605,6 +1622,10 @@ void gui_do(const extshops::GuiInput& in)
         extshops::convert_start();
     } else if (id == "conv_off") {
         extshops::convert_delete();
+    } else if (id == "conv_redo") {
+        extshops::convert_wipe(true);
+    } else if (id == "conv_wipe") {
+        extshops::convert_wipe(false);
     } else if (id == "notify") {
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
         extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_line);
@@ -1795,6 +1816,8 @@ void VISE_CALL on_tick(void*, double dt)
         WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
     }
+    if (const int hc = extshops::kept_styles_take_hair_colour_change(); hc >= 0)
+        WritePrivateProfileStringW(L"Random", L"hair_colour", std::to_wstring(hc).c_str(), g_ini.c_str());
     if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
         WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
@@ -2218,6 +2241,15 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
     g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
+    {
+        // [ExtendedShops] npc_guard (0.32.324, default 1): NPCs of the other body never wear a file fitted for the player
+        int guard = GetPrivateProfileIntW(L"ExtendedShops", L"npc_guard", -1, g_ini.c_str());
+        if (guard < 0) {
+            guard = 1;
+            WritePrivateProfileStringW(L"ExtendedShops", L"npc_guard", L"1", g_ini.c_str());
+        }
+        extshops::kept_styles_set_npc_guard(guard != 0);
+    }
     g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
     g_tidy_old_styles = GetPrivateProfileIntW(L"Developer", L"tidy_old_styles", 1, g_ini.c_str()) != 0;
     g_unworn_grillz = GetPrivateProfileIntW(L"Developer", L"unworn_grillz", 1, g_ini.c_str()) != 0;
@@ -2321,6 +2353,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
         }
         extshops::set_purchase_guard(guard != 0);
+        if (!g_hot_reloaded) // 0.32.320: a "Delete fitted styles" of the last session removes the files now
+            extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);

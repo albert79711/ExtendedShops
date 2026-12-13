@@ -38,20 +38,6 @@ bool player_in_game(const vise::Host& host)
     return h.lo != 0 || h.hi != 0;
 }
 
-bool show_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
-{
-    uint64_t show = 0;
-    if (host.resolve_native_name(kShowHint, &show) != VISE_OK || !show)
-        return false;
-    vise::NativeCall c;
-    c.push_u64(reinterpret_cast<uint64_t>(title.c_str()));
-    c.push_u64(reinterpret_cast<uint64_t>(body.c_str()));
-    c.push_f32(seconds);
-    for (int i = 0; i < 4; ++i)
-        c.push_u32(0);
-    return host.invoke_native(show, c) == VISE_OK && c.return_i32() != 0;
-}
-
 // The hint box the shops themselves use (it shows while a shop's menu is open, the message cards do not). VISE's
 // own takes no input, so the mod closes it when the player presses accept: Enter, Space, or A on a controller.
 namespace {

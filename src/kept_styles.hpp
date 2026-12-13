@@ -69,6 +69,7 @@ struct RandomLookOptions {
     uint32_t lucia_beard = 0;   // 0.32.253 (Nico): Lucia's own beard / beard colour tags (bits 0, 1), default off
     int hair_length = 0;        // 0.32.253 (Nico): 0 any, 1 short, 2 medium, 3 long
     int dreads = 0;             // 0.32.253: 0 any, 1 no dreads, 2 only dreads
+    int hair_colour = 0;        // 0.32.340 (Nico): 0 any, else colour family (hair_colour_families.hpp)
     bool only_es = false;       // 0.32.237 (Nico): only NPC styles the mod brings, no game styles
     bool better_random = true;  // 0.32.202 (Nico): a rolled style sits out the next 10 to 20 rolls
     bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
@@ -117,7 +118,6 @@ bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();
 void kept_styles_set_loop_seconds(int seconds); // from the menu (0.32.65)
-void kept_styles_set_random_include(int kind, bool on);
 // 0.32.98: a kind switched in or out of "Everything" on the controller: kind | on << 8, -1 when none (for the menu/ini)
 int kept_styles_take_include_change();
 // 0.32.102: the tags of "Everything" (the shops' categories, tattoos by studio zone)
@@ -127,6 +127,7 @@ const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
 int kept_styles_take_hair_pref_change();
+int kept_styles_take_hair_colour_change(); // 0.32.340: -1, or the Hair colour row's family after a change
 void kept_styles_set_style_settings(int style, const std::string& text); // 0.32.259: [Random] style_settings
 std::string kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme" or empty
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change // -1, or hair_length | dreads << 4 after a change in the panel
@@ -218,4 +219,5 @@ void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 // Whether random mode is on (any thread).
 bool random_look_on();
 
+void kept_styles_set_npc_guard(bool on); // 0.32.324: [ExtendedShops] npc_guard
 } // namespace extshops

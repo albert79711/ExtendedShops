@@ -1,3 +1,4 @@
+#include <filesystem>
 #include "convert.hpp"
 #include "text.hpp"
 #include "dev_triggers.hpp"
@@ -250,7 +251,7 @@ void convert_set_kind(int k, bool on)
 bool convert_running() { return g_proc != nullptr; }
 
 bool esconvert_running_elsewhere();
-void convert_start()
+void convert_start(bool fresh)
 {
     if (g_proc || esconvert_running_elsewhere()) {
         notify(Notice::Action, "convert", "Fitting styles to the body is already running");
@@ -276,9 +277,9 @@ void convert_start()
     // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
-    g_proc = launch(L"--kinds " + kinds + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
+    g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
     g_since_start = 0.0;
-    log("started for " + narrow(kinds));
+    log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     if (g_proc)
         notify(Notice::Action, "convert", "Fitting styles to the body started: it runs in the background, you can keep playing");
     else
@@ -295,6 +296,42 @@ void convert_delete()
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     // the files themselves stay until the next start (a slot may still stream one); they are overwritten by a new run
     notify(Notice::Action, "convert", "Fitted styles switched off: the game's own models are used again");
+}
+
+// 0.32.320 (Nico: delete the conversions and convert again, e.g. after updates). The list is emptied at once (the
+// game's own models come back); the files may still be streamed this session, so the folder goes at the next start.
+void convert_wipe(bool redo)
+{
+    convert_shutdown();
+    if (FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"w")) {
+        fputs("# converted models deleted\n", f);
+        fclose(f);
+    }
+    for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt", L"convert_live.txt",
+                             L"convert_running.txt", L"convert_progress.txt"})
+        DeleteFileW((g_dir + n).c_str());
+    body_fit_reload_converted_later(g_dir + L"converted.txt");
+    if (redo) {
+        log("fitted styles deleted, converting anew");
+        notify(Notice::Action, "convert", "Fitted styles deleted: converting everything anew in the background");
+        convert_start(true);
+    } else {
+        if (FILE* f = _wfopen((g_dir + L"converted_delete.request").c_str(), L"w"))
+            fclose(f);
+        log("fitted styles deleted (files are removed at the next game start)");
+        notify(Notice::Action, "convert", "Fitted styles deleted: the game's own models are used; the files go at the next game start");
+    }
+}
+
+void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::string&))
+{
+    if (GetFileAttributesW((dir + L"converted_delete.request").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return;
+    std::error_code ec;
+    const auto n = std::filesystem::remove_all(std::filesystem::path(dir + L"converted"), ec);
+    DeleteFileW((dir + L"converted_delete.request").c_str());
+    if (logf)
+        logf("convert: deleted the fitted styles' files (" + std::to_string(n) + ")" + (ec ? " - some could not be deleted" : ""));
 }
 
 void convert_shutdown()
@@ -500,9 +537,20 @@ static void refresh_old_conversion()
     static double last = 0.0;
     const bool marker = exists(g_dir + L"convert_running.txt");
     // 0.32.210: a cut-off run goes on 30 s after the start (it picks up where it stopped)
-    if (g_since_start < (marker ? 30.0 : 90.0) || g_proc || g_game.empty() || g_since_start - last < 5.0)
+    // 0.32.337 (Nico: why wait 90 s?): the run needs the game's kit list (kit_models.txt is written from it), which
+    // is filled during the loading screen. It starts as soon as that list is there and has stopped growing for 5 s
+    // (hot reload: right away), at the latest 90 s after the start.
+    static size_t kits_seen = 0;
+    if (g_since_start < 10.0 || g_proc || g_game.empty() || g_since_start - last < 5.0)
         return;
     last = g_since_start;
+    if (g_since_start < 90.0) {
+        const size_t kits = body_fit_kit_store_size();
+        const bool ready = kits > 1000 && kits == kits_seen;
+        kits_seen = kits;
+        if (!ready)
+            return;
+    }
     if (marker) {
         if (redone || esconvert_running_elsewhere())
             return;
@@ -525,7 +573,7 @@ static void refresh_old_conversion()
     char line[512];
     bool fit2 = false, any = false;
     if (fgets(line, sizeof line, f))
-        fit2 = strstr(line, "esconvert fit 7") != nullptr;
+        fit2 = strstr(line, "esconvert fit 12") != nullptr;
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
@@ -550,6 +598,23 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
+    // 0.32.338 (Nico: how do I know a style is done or still coming?): a notice as soon as a worn style or the one
+    // looked at in the shop got its fitted files during a run
+    static double fresh = 0.0;
+    if ((fresh += 1.0) >= 4.0) {
+        fresh = 0.0;
+        bool worn = false, shop = false;
+        for (const auto& [kit, w] : body_fit_take_fresh_styles()) {
+            (w ? worn : shop) = true;
+            char line[96];
+            snprintf(line, sizeof line, "style %08X is fitted now (%s)", kit, w ? "worn" : "looked at in the shop");
+            log(line);
+        }
+        if (shop)
+            notify(Notice::Action, "convert_fresh", "The style you are looking at is fitted now");
+        else if (worn)
+            notify(Notice::Action, "convert_fresh", "A style you wear is fitted now: it takes the fitted shape in a moment");
+    }
     // test triggers (developer=1 only, dev_triggers.hpp)
     if (dev_triggers() && exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones

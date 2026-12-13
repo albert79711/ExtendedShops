@@ -1900,7 +1900,6 @@ inline constexpr NpcKitCategory kNpcKitCategories[] = {
     {0x5E985C31u, 0x864B03AEu},
     {0x5E98809Du, 0x864B03AEu},
     {0x5E98A8BCu, 0x9B1A6338u},
-    {0x5EA5E8E8u, 0x864B03AEu},
     {0x5EAA442Eu, 0x864B03AEu},
     {0x5EBECC80u, 0xBC5D1108u},
     {0x5EC12EF4u, 0x9B1A6338u},
