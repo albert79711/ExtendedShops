@@ -1152,6 +1152,31 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     }
     return out;
 }
+bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
+{
+    if (!g_base)
+        return false;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    const auto it = index.find(kit);
+    if (it == index.end())
+        return false;
+    uintptr_t props = 0;
+    uint16_t n = 0;
+    if (!rd(it->second + 0x30, props) || !rd(it->second + 0x38, n) || !props || !n || n > 64)
+        return false;
+    for (uint16_t i = 0; i < n; ++i) {
+        const uintptr_t e = props + size_t(i) * 24;
+        uint32_t k = 0, c = 0;
+        uintptr_t v = 0;
+        if (!rd(e, k) || k != key)
+            continue;
+        if (!rd(e + 8, c) || !rd(e + 16, v) || !c || c > 16 || !v)
+            return false;
+        return rd(v, value);
+    }
+    return false;
+}
 namespace { std::mutex g_prev_mx; std::vector<std::pair<uint32_t, uint64_t>> g_prev_times; }
 static std::atomic<uint32_t> g_last_stuck_kit{0}; // see body_fit_stuck_kits
 static std::atomic<uint64_t> g_last_stuck_ms{0};

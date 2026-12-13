@@ -29,6 +29,9 @@ void body_fit_reload_converted_later(const std::wstring& file);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
+// 0.32.340: first value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
+// entry 24 B = key, count at +8, value array at +16). false while the kit is not in the store or has no such key.
+bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value);
 // 0.32.317: per kit: 1 = brings its own lashes, 2 = its own brows (NPC make-ups do); cached, no lock
 std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits);      // 0.32.210: part models of a kit (no lock)
 void body_fit_note_shop_preview(uint32_t kit);              // 0.32.214: a preview by the shop (not the mod)
