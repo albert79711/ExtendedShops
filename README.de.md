@@ -53,7 +53,7 @@ starten. Es findet deinen Runner, installiert auf Wunsch VISE und bringt einen U
 und Vodka mit VISE 0.5.0, GTA VI Build 1.0.2.1.
 
 <p align="center">
-  <img src="docs/screenshots/placeholders/random-loop.png" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
+  <img src="docs/screenshots/random-loop.gif" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
   <sub>Alle paar Sekunden ein neuer Look: der Zufalls-Look in der Schleife</sub>
 </p>
 

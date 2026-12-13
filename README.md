@@ -53,7 +53,7 @@ finds your runner, installs VISE if you want and comes with an uninstaller. Test
 0.5.0, GTA VI build 1.0.2.1.
 
 <p align="center">
-  <img src="docs/screenshots/placeholders/random-loop.png" alt="The random look in a loop" width="100%"><br>
+  <img src="docs/screenshots/random-loop.gif" alt="The random look in a loop" width="100%"><br>
   <sub>A new look every few seconds: the random look in a loop</sub>
 </p>
 
