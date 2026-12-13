@@ -19,6 +19,7 @@
 #include "hair_types.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
+#include "portrait_refresh.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -1522,6 +1523,7 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 }
 
 SafeMutex g_preview_mutex;
+std::atomic<uint32_t> g_switches{0}; // 0.32.289: character switches seen this session
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
@@ -4384,6 +4386,7 @@ constexpr StyleRecipe kStyleRecipes[] = {
 };
 // 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
 // style_rigs by kit, others by the 3D model the kit store names (cached once known).
+bool g_hair_asked = false; // 0.32.294: the warm-up asked for an outfit in this pass (script thread only)
 uint8_t hair_type_of(uint32_t key, bool warm = false)
 {
     static const std::unordered_map<uint32_t, uint8_t> by_kit = [] {
@@ -4417,25 +4420,44 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     for (uint32_t k : kits)
         for (uint64_t m : body_fit_kit_models(k))
             models.push_back(m);
-    const bool any_model = !models.empty();
-    // 0.32.279 (hair length audit, Nico: every style documented): every hairstyle without a kit entry writes its
-    // models once per session to hair_kit_models.txt ("<kit> <model>"), so the docs can list it with its measured
-    // length (the converter's kit_models.txt names each model under one kit only)
-    static std::unordered_set<uint32_t> written;
-    if (any_model && written.insert(key).second) {
-        std::wstring path = backup_file();
-        path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+    // 0.32.286 (hair length audit, Nico: every style documented and usable): every hairstyle's models are kept in
+    // hair_kit_models.txt ("<kit> <model>") for good, read at the first call. A hairstyle that is not in the kit store
+    // right now (NPC styles come and go) uses the models seen in an earlier moment or session, so it never drops
+    // out of the hair length rows; the file also feeds the docs (tools/gen_hair_types.py).
+    static std::unordered_map<uint32_t, std::vector<uint64_t>> saved;
+    static bool saved_read = false;
+    std::wstring path = backup_file();
+    path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+    if (!saved_read) {
+        saved_read = true;
+        if (FILE* f = _wfopen(path.c_str(), L"r")) {
+            unsigned int k = 0;
+            unsigned long long m = 0;
+            while (fscanf(f, "%8X %16llX", &k, &m) == 2) {
+                auto& v = saved[k];
+                if (std::find(v.begin(), v.end(), m) == v.end())
+                    v.push_back(m);
+            }
+            fclose(f);
+        }
+    }
+    if (models.empty()) {
+        if (const auto it = saved.find(key); it != saved.end())
+            models = it->second;
+    } else if (!saved.count(key)) {
+        saved[key] = models;
         std::string lines;
         char b[48];
         for (uint64_t m : models) {
             snprintf(b, sizeof b, "%08X %016llX\n", key, static_cast<unsigned long long>(m));
             lines += b;
         }
-        if (FILE* f = _wfopen(path.c_str(), written.size() == 1 ? L"w" : L"a")) {
+        if (FILE* f = _wfopen(path.c_str(), L"a")) {
             fputs(lines.c_str(), f);
             fclose(f);
         }
     }
+    const bool any_model = !models.empty();
     for (uint64_t m : models)
         if (const auto it = by_model.find(m); it != by_model.end()) {
             cache[key] = it->second;
@@ -4445,6 +4467,23 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         cache[key] = 0;
     else if (!warm) // the background warm-up never blocks a key (the kit store may not be ready yet)
         unknown_until[key] = now + 600000;
+    else if (is_virtual_hair(key) && npc_kit_has_model(key)) {
+        // 0.32.294 (Nico: can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
+        // is asked for through its outfit (as a tile would); the next warm-up pass (15 s later) reads its models. At
+        // most 6 asks per pass, so only a few outfits are held at a time (they are given back after keep_seconds).
+        static uint64_t asked_window = 0;
+        static int asked = 0;
+        if (now - asked_window > 10000) {
+            asked_window = now;
+            asked = 0;
+        }
+        if (asked < 6) {
+            ++asked;
+            g_hair_asked = true;
+            npc_outfit_wanted(key);
+            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model", key);
+        }
+    }
     return 0;
 }
 
@@ -4538,13 +4577,27 @@ void hair_warm_tick(bool in_game)
     static size_t pos = 0;
     static uint64_t last = 0;
     const size_t total = std::size(kVirtualHairKits) + std::size(kAppearanceItems);
-    if (pos >= total || !in_game || g_random_on.load() || shop_menu_open())
-        return;
     const uint64_t now = GetTickCount64();
+    // 0.32.286: a new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
+    // not in the kit store at the last pass get their models when they come
+    static uint64_t pass_done = 0;
+    static bool repass = false; // later passes look up fewer keys per tick (each unknown key walks the kit store)
+    if (pos >= total) {
+        if (!pass_done)
+            pass_done = now;
+        if (now - pass_done < (g_hair_asked ? 15000u : 120000u))
+            return;
+        g_hair_asked = false;
+        pos = 0;
+        pass_done = 0;
+        repass = true;
+    }
+    if (!in_game || g_random_on.load() || shop_menu_open())
+        return;
     if (now - last < 100)
         return;
     last = now;
-    for (int n = 0; n < 12 && pos < total; ++pos) {
+    for (int n = 0; n < (repass ? 3 : 12) && pos < total; ++pos) {
         if (pos < std::size(kVirtualHairKits)) {
             hair_type_of(kVirtualHairKits[pos], true);
             ++n;
@@ -5403,6 +5456,9 @@ EntityHandle g_companion{};
 uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
+// 0.32.290: kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
+SafeMutex g_kit_back_mutex;
+std::vector<uint32_t> g_kit_back;
 
 // ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
 // A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
@@ -5988,7 +6044,7 @@ void random_panel_tick()
                 }
                 count = std::to_string(on_n) + " of " + std::to_string(all_n) + "  ";
             }
-            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|" + count + "\n";
+            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|\x03" + count + "\n"; // 0.32.291: \x03 = no left / right arrows
             break;
         }
         case MenuRow::Tag:
@@ -6017,20 +6073,10 @@ void random_panel_tick()
         }
         if (r == cur) {
             // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
+            // 0.32.280 (Nico): as a speech bubble right of the panel, at the row's height ("?text" line)
             const std::string cap = menu_caption(it);
-            size_t from = 0;
-            while (from < cap.size()) {
-                size_t len = std::min<size_t>(34, cap.size() - from);
-                if (from + len < cap.size()) {
-                    const size_t sp = cap.rfind(' ', from + len);
-                    if (sp != std::string::npos && sp > from)
-                        len = sp - from;
-                }
-                menu += "=" + cap.substr(from, len) + "\n";
-                from += len;
-                while (from < cap.size() && cap[from] == ' ')
-                    ++from;
-            }
+            if (!cap.empty())
+                menu += "?" + cap + "\n";
         }
     }
     if (first + kVisible < total)
@@ -7709,6 +7755,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                                           g_player_hi.load(std::memory_order_relaxed)},
                              purchase_model());
     watch_out_item_tick();
+    body_fit_swap_tick();
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
@@ -7734,6 +7781,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
+    if (model && body_fit_model_seen(model)) {
+        // 0.32.289: a character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
+        // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)
+        g_switches.fetch_add(1, std::memory_order_relaxed);
+        npc_outfits_let_go_all(8000);
+    }
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
     if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed)) {
@@ -8033,6 +8086,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 looked = now;
                 // 0.32.219: at most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
                 static std::unordered_map<uint32_t, int> park_tries;
+                static uint32_t tries_of_switch = 0;
+                if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
+                    tries_of_switch = g_switches.load(std::memory_order_relaxed);
+                    park_tries.clear(); // 0.32.289: per switch, not per session
+                }
                 parked.clear();
                 for (uint32_t kit : body_fit_stuck_kits(ped))
                     if (park_tries[kit]++ < 3)
@@ -8086,6 +8144,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static uint64_t held_at = 0, looked = 0;
         static std::unordered_map<uint32_t, int> tries;
         const uint64_t now = GetTickCount64();
+        static uint32_t tries_of_switch = 0;
+        if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
+            tries_of_switch = g_switches.load(std::memory_order_relaxed);
+            tries.clear(); // 0.32.289: per switch, not per session
+        }
         if (!shop_menu_open() || g_in_loading) {
             held.clear();
         } else if (held.empty()) {
@@ -8274,12 +8337,47 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_store_due = 0;
         store_players_look(ped, model);
     }
+    {
+        // 0.32.290: a kept style of the other character came back into the kit store after it had left (the body
+        // fit gives an NPC outfit back for a slot swap, an NPC nearby that brought it went away): the ped standing
+        // by wore it meanwhile without its model (Nico 17:59: Lucia bald beside Jason after a game start, in the
+        // world and in the wheel, until he switched to her; log 17:58:04 her hair 062C9306 left the store with
+        // the outfit given back for Jason's parked style, 17:58:12 it came back, nothing dressed her again).
+        std::vector<uint32_t> back;
+        {
+            std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+            back.swap(g_kit_back);
+        }
+        if (!back.empty() && g_companion.valid() && g_companion_model && g_companion_model != model) {
+            std::vector<uint32_t> theirs;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+                    theirs = it->second;
+            }
+            uint32_t hit = 0;
+            for (uint32_t kit : back)
+                if (std::find(theirs.begin(), theirs.end(), kit) != theirs.end()) {
+                    hit = kit;
+                    break;
+                }
+            if (hit && entity_model(host, g_companion) == g_companion_model) {
+                const uint64_t due = GetTickCount64() + 1500;
+                if (!g_companion_due || g_companion_due > due)
+                    g_companion_due = due;
+                g_companion_tries = std::max(g_companion_tries, 1);
+                log("kept NPC style %08X of the other character (model %08X) is back in the kit store: their look is "
+                    "loaded again in a moment", hit, g_companion_model);
+            }
+        }
+    }
     if (g_companion_due && GetTickCount64() >= g_companion_due && g_state == Dress::Idle) {
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
             g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
+            portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
             return;
         }
         log("the other character's ped (model %08X) is gone: nothing put on", g_companion_model);
@@ -8681,6 +8779,13 @@ void set_tattoo_camera_keys(bool on)
 }
 
 // 0.32.224: the other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
+void kept_style_kit_back(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_kit_back_mutex);
+    if (std::find(g_kit_back.begin(), g_kit_back.end(), kit) == g_kit_back.end())
+        g_kit_back.push_back(kit);
+}
+
 EntityHandle companion_ped(uint32_t& model)
 {
     model = g_companion_model;
