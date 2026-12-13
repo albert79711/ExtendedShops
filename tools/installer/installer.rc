@@ -9,7 +9,6 @@ IDI_APP ICON "build/installer/app.ico"
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
 IDR_UNINSTALLER RCDATA "build/installer/uninstall.exe"
 IDR_RUNNERS RCDATA "runners.txt"
-IDR_INTRO RCDATA "build/installer/intro.bin"
 130 RCDATA "images/b01.png"
 131 RCDATA "images/b02.png"
 132 RCDATA "images/b03.png"
@@ -40,7 +39,6 @@ IDR_INTRO RCDATA "build/installer/intro.bin"
 175 RCDATA "images/f16.jpg"
 176 RCDATA "images/f17.jpg"
 177 RCDATA "images/f18.jpg"
-#endif
 110 RCDATA "images/s01.jpg"
 111 RCDATA "images/s02.jpg"
 112 RCDATA "images/s03.jpg"
@@ -54,6 +52,7 @@ IDR_INTRO RCDATA "build/installer/intro.bin"
 120 RCDATA "images/s11.jpg"
 121 RCDATA "images/s12.jpg"
 IDR_BANNER RCDATA "images/banner.jpg"
+#endif
 IDR_LOGO RCDATA "../../assets/logo/logo_256.png"
 
 VS_VERSION_INFO VERSIONINFO

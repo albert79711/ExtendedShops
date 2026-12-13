@@ -198,7 +198,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     since_check = 0.0;
     if (quiet < kQuietSeconds)
         return;
-    if (overlay_show(title, body, kShownSeconds)) {
+    if (overlay_show_first(title, body, kShownSeconds)) {
         done = true;
         SetEnvironmentVariableW(kShownMark, L"1");
         if (log)
@@ -209,6 +209,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
         const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
         if (id) {
             done = true;
+            overlay_hold(false);
             SetEnvironmentVariableW(kShownMark, L"1");
             if (log)
                 log("start message shown as a card with the logo (message id " + std::to_string(id) + ")");
@@ -218,12 +219,13 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
         }
     }
     // 0.32.28: without the logo card the mod's own small window (never the hint box: Nico wants small messages).
-    const bool shown = overlay_show(title, body, kShownSeconds);
+    const bool shown = overlay_show_first(title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds
         return;
     }
     done = true;
+    overlay_hold(false);
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
