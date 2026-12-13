@@ -87,7 +87,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.275";
+constexpr const char* kVersion = "0.32.276";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -2303,8 +2303,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         // 0.32.256 (Nico): the mod's pause row shows the mod's logo instead of the Settings icon
         const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
         g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
-        extshops::pause_icon_configure(icon, &log_line);
-        extshops::set_pause_research(icon); // the same parser detour carries it
+        const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
+        extshops::pause_icon_configure(icon, &log_line, rename);
+        extshops::set_pause_research(icon || rename); // the same parser detour carries it
     }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
