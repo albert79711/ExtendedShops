@@ -368,6 +368,52 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
     return true;
 }
 
+// 0.32.324: the peds near a ped, read the way PED::GET_PED_NEARBY_PEDS (handler 0x4BCB640, inner 0x4BEAD50) does,
+// without its script array: ped -> +0x9C id -> 0x4F20050 (the ped's scanner object) -> 0x5454950 fills {0, begin,
+// end} with up to 24 entity ids; an id names pool (id >> 17) & 0x1F of the table 0xABBE7C0 (pool +0 base, +8 stride,
+// +0x28 per-index words whose bits 17..26 are the generation = id >> 22, +0x30 the "in use" mask), index id & 0x1FFFF.
+// The handle comes from 0x1FBBAC0(entity, &handle, 2), the native's own call. Peds 0x4E59120 says to skip are left out.
+bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
+{
+    out.clear();
+    constexpr uintptr_t kScannerOfId = 0x04F20050, kNearbyList = 0x05454950, kEntityPools = 0x0ABBE7C0,
+                        kHandleOfEntity = 0x01FBBAC0, kSkipEntity = 0x04E59120;
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return false;
+    void* scanner = reinterpret_cast<void* (*)(uint32_t)>(w.base + kScannerOfId)(w.id);
+    if (!scanner)
+        return false;
+    struct Span { uint64_t zero; const uint32_t* begin; const uint32_t* end; } span{};
+    reinterpret_cast<void (*)(void*, Span*)>(w.base + kNearbyList)(scanner, &span);
+    if (!span.begin || span.end < span.begin || span.end - span.begin > 64)
+        return false;
+    const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
+    for (const uint32_t* it = span.begin; it != span.end; ++it) {
+        const uint32_t id = *it, idx = id & 0x1FFFF;
+        if (idx == 0x1FFFF)
+            continue;
+        const uint8_t* pool = pools[(id >> 17) & 0x1F];
+        if (!pool)
+            continue;
+        const uint32_t word = (*reinterpret_cast<uint32_t* const*>(pool + 0x28))[idx];
+        const uint32_t mask = *reinterpret_cast<const uint32_t*>(pool + 0x30);
+        if (((word >> 17) & 0x3FF) != (id >> 22) || (word & mask) != mask)
+            continue;
+        uint8_t* base = *reinterpret_cast<uint8_t* const*>(pool);
+        if (!base)
+            continue;
+        uint8_t* entity = base + size_t(idx) * *reinterpret_cast<const uint32_t*>(pool + 8);
+        if (reinterpret_cast<bool (*)(uint32_t)>(w.base + kSkipEntity)(*reinterpret_cast<uint32_t*>(entity + 0x9C)))
+            continue;
+        alignas(16) uint64_t h[2] = {0, 0};
+        reinterpret_cast<void (*)(void*, uint64_t*, int)>(w.base + kHandleOfEntity)(entity, h, 2);
+        if (h[0] || h[1])
+            out.push_back({h[0], h[1]});
+    }
+    return true;
+}
+
 int kit_known_for_ped(EntityHandle ped, uint32_t kit)
 {
     const Wearer w = wearer_of(ped);

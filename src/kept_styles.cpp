@@ -28,6 +28,7 @@
 #include "virtual_styles.hpp"
 #include "kit_probe_samples.hpp"
 #include "npc_kit_categories.hpp"
+#include "style_rigs.hpp"
 
 #include <vise.hpp>
 #include <windows.h>
@@ -7695,6 +7696,172 @@ void inv_probe_tick()
     }
 }
 
+EntityHandle companion_ped(uint32_t& model); // below
+
+// 0.32.324 NPC guard (Nico 19:18 local 12-13: an NPC wearing exactly the player's style must stay right). A
+// converted file replaces the model's one slot, which every ped shares; an NPC of the OTHER body wearing a kit
+// whose model streams the player's fitted file draws it 9 cm off (floating brows, lashes, nails, hair). Twice a
+// second the peds near the player are read; such an NPC gets a stand-in of its own body for that kit (same
+// category, a model streaming its own file, not wanted by any character style), dressed the way the player is
+// (copy of its look, kit out, stand-in in, the game's load and apply), and the kit taken off. Without a stand-in the
+// kit only comes off. NPCs of the played body are left alone: the fitted file is right for them.
+namespace {
+std::atomic<bool> g_npc_guard{true};
+struct GuardJob {
+    EntityHandle ped{};
+    uint32_t bad = 0, stand_in = 0, coll = 0;
+    OutfitRequest req{};
+    bool have_req = false;
+    uint64_t since = 0;
+};
+std::optional<GuardJob> g_guard_job;
+std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries; // (ped, kit) -> tries
+struct RigKit { uint32_t kit, cat; uint8_t rig; };
+std::vector<RigKit> g_rig_kits;
+size_t g_guard_fixed = 0;
+
+uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
+{
+    const uint32_t cat = kit_category(bad);
+    if (!cat)
+        return 0;
+    if (g_rig_kits.empty())
+        for (const StyleRig& r : kStyleRigs)
+            if (r.rig == 1 || r.rig == 2)
+                g_rig_kits.push_back({r.kit, 0, r.rig});
+    std::vector<size_t> pool;
+    for (size_t i = 0; i < g_rig_kits.size(); ++i) {
+        RigKit& r = g_rig_kits[i];
+        if (r.rig != body || r.kit == bad)
+            continue;
+        if (!r.cat)
+            r.cat = kit_category(r.kit); // 0 while not in the store: asked again next time
+        if (r.cat == cat)
+            pool.push_back(i);
+    }
+    if (pool.empty())
+        return 0;
+    // the same NPC gets the same stand-in each time (a stable look), different NPCs different ones
+    const size_t start = size_t((ped.lo ^ (ped.lo >> 17) ^ ped.hi) % pool.size());
+    for (size_t n = 0; n < pool.size() && n < 60; ++n) {
+        const uint32_t k = g_rig_kits[pool[(start + n) % pool.size()]].kit;
+        if (kit_in_store_now(k) && body_fit_kit_free(k) && !body_fit_kit_clash(k, body))
+            return k;
+    }
+    return 0;
+}
+
+void guard_finish(bool applied)
+{
+    GuardJob& j = *g_guard_job;
+    const bool was = g_dressing.exchange(true);
+    if (applied)
+        apply_outfit_request(j.ped, j.req);
+    remove_kit_from_ped(j.ped, j.bad);
+    g_dressing = was;
+    if (j.coll)
+        release_outfit_collection(j.coll);
+    std::vector<uint32_t> kits, parts;
+    const bool read = ped_worn_kits(j.ped, kits, parts);
+    const bool off = read && std::find(kits.begin(), kits.end(), j.bad) == kits.end();
+    const bool on = read && j.stand_in && std::find(kits.begin(), kits.end(), j.stand_in) != kits.end();
+    g_guard_fixed += off ? 1 : 0;
+    log("NPC guard: kit %08X %s the NPC, stand-in %08X %s (%zu NPCs fixed this session)", j.bad,
+        !read ? "- NPC gone -" : off ? "is off" : "is STILL ON", j.stand_in,
+        !j.stand_in ? "none found" : on ? "is on" : applied ? "did not go on" : "not loaded in time", g_guard_fixed);
+    g_guard_job.reset();
+}
+
+void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    if (!g_npc_guard.load(std::memory_order_relaxed) || !player.valid() || !outfit_calls_ready())
+        return;
+    if (g_guard_job) {
+        GuardJob& j = *g_guard_job;
+        if (!j.have_req) {
+            j.req = outfit_request(j.coll);
+            j.have_req = j.req.lo != 0 || j.req.hi != 0;
+        }
+        if (j.have_req && outfit_request_loaded(j.req))
+            guard_finish(true);
+        else if (GetTickCount64() - j.since > 8000)
+            guard_finish(false);
+        return;
+    }
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - last < 500)
+        return;
+    last = now;
+    std::vector<EntityHandle> peds;
+    if (!nearby_peds(player, peds))
+        return;
+    uint32_t comp_model = 0;
+    const EntityHandle comp = companion_ped(comp_model);
+    for (const EntityHandle& ped : peds) {
+        if (ped == player || ped == comp)
+            continue;
+        const uint32_t m = entity_model(host, ped);
+        if (!m || m == 0x1545B75Du || m == 0x3F959856u || m == model)
+            continue; // the two characters (shop copies, companion) are the mod's own business
+        vise::NativeCall human;
+        human.push_handle({ped.lo, ped.hi});
+        if (host.invoke_native(0x566D8862467FF9E2ull, human) != VISE_OK || !human.return_bool()) // PED::IS_PED_HUMAN
+            continue;
+        vise::NativeCall male;
+        male.push_handle({ped.lo, ped.hi});
+        if (host.invoke_native(0x8B7745B99260A055ull, male) != VISE_OK) // PED::IS_PED_MALE
+            continue;
+        const int body = male.return_bool() ? 2 : 1;
+        std::vector<uint32_t> kits, parts;
+        if (!ped_worn_kits(ped, kits, parts))
+            continue;
+        for (uint32_t kit : kits) {
+            const uint64_t clash = body_fit_kit_clash(kit, body);
+            if (!clash)
+                continue;
+            int& tries = g_guard_tries[{ped.lo ^ (ped.hi << 1), kit}];
+            if (tries >= 3)
+                continue;
+            ++tries;
+            GuardJob j;
+            j.ped = ped;
+            j.bad = kit;
+            j.since = now;
+            j.stand_in = guard_stand_in(kit, body, ped);
+            log("NPC guard: an NPC (model %08X, %s body) wears kit %08X whose model %016llX streams the file fitted "
+                "for the other body; stand-in %08X (try %d)", m, body == 2 ? "male" : "female", kit,
+                static_cast<unsigned long long>(clash), j.stand_in, tries);
+            if (j.stand_in) {
+                const bool was = g_dressing.exchange(true);
+                j.coll = request_outfit_collection();
+                bool taken = false;
+                if (j.coll && copy_ped_to_collection(ped, j.coll)) {
+                    remove_collection_item(j.coll, kit);
+                    remove_slot_rivals(j.coll, j.stand_in);
+                    taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
+                }
+                g_dressing = was;
+                if (!taken) {
+                    if (j.coll)
+                        release_outfit_collection(j.coll);
+                    j.coll = 0;
+                    j.stand_in = 0;
+                }
+            }
+            g_guard_job = j;
+            if (!j.stand_in)
+                guard_finish(false);
+            return; // one NPC at a time
+        }
+    }
+    if (g_guard_tries.size() > 4000)
+        g_guard_tries.clear();
+}
+} // namespace
+
+void kept_styles_set_npc_guard(bool on) { g_npc_guard = on; }
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
@@ -8200,6 +8367,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tied_hair_tick(ped, model);
     if (!g_in_loading)
         base_face_tick(ped, model);
+    if (!g_in_loading)
+        npc_guard_tick(host, ped, model);
     // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
     // character standing by, a companion): its look is not the mod's.
     if (const EntityHandle other = shop_ped(); other.valid() && model) {
