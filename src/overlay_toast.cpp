@@ -1,7 +1,6 @@
 #include "overlay_toast.hpp"
 
 #include "mod_picture.hpp"
-#include "mouse_ui.hpp"
 
 #include <windows.h>
 
@@ -469,66 +468,14 @@ SIZE g_side_size{};
 POINT g_side_place{};
 std::wstring g_side_title, g_side_text; // UI thread only
 
-// 0.32.270 (Nico: the panel needs the mouse): rows that carry their menu index ("[..|label|value|index") can be
-// clicked; value rows get two arrow buttons. Hits in window pixels, written by side_build, read by the mouse hook.
-struct SideHit {
-    RECT r;
-    int idx, part; // part: 0 the row, -1 / +1 its left / right arrow
-};
-std::mutex g_side_hit_mutex;
-std::vector<SideHit> g_side_hits;
-POINT g_side_hit_place{};
-SIZE g_side_hit_size{};
-std::atomic<OverlaySideMouse> g_side_mouse_fn{nullptr};
-int g_side_hover_idx = -1, g_side_hover_part = 0; // UI thread
-constexpr UINT kSideHoverMsg = WM_APP + 0x56;      // wParam idx + 1, lParam part + 1
-std::atomic<DWORD> g_ui_thread_for_side{0};
-
-bool side_mouse(MouseEv ev, POINT pt, int wheel)
-{
-    static int last_idx = -1, last_part = 0; // hook thread only
-    const OverlaySideMouse fn = g_side_mouse_fn.load();
-    int idx = -1, part = 0;
-    bool inside = false;
-    {
-        std::lock_guard<std::mutex> lock(g_side_hit_mutex);
-        const POINT q{pt.x - g_side_hit_place.x, pt.y - g_side_hit_place.y};
-        inside = q.x >= 0 && q.y >= 0 && q.x < g_side_hit_size.cx && q.y < g_side_hit_size.cy;
-        if (inside)
-            for (const SideHit& h : g_side_hits)
-                if (PtInRect(&h.r, q)) {
-                    idx = h.idx;
-                    part = h.part;
-                    break;
-                }
-    }
-    if (ev == MouseEv::Move && (idx != last_idx || part != last_part)) {
-        last_idx = idx;
-        last_part = part;
-        if (const DWORD id = g_ui_thread_for_side.load())
-            PostThreadMessageW(id, kSideHoverMsg, static_cast<WPARAM>(idx + 1), static_cast<LPARAM>(part + 1));
-        if (fn && idx >= 0)
-            fn(0, idx, part, 0);
-    }
-    if (!inside || !fn)
-        return false;
-    if (ev == MouseEv::Left && idx >= 0)
-        fn(1, idx, part, 0);
-    else if (ev == MouseEv::Wheel)
-        fn(3, -1, 0, wheel);
-    return true;
-}
-
 void side_push(bool show)
 {
     if (!g_side_window)
         return;
     if (!show || !g_side_bitmap) {
         ShowWindow(g_side_window, SW_HIDE);
-        mouse_ui_client(1, nullptr, nullptr);
         return;
     }
-    mouse_ui_client(1, g_side_mouse_fn.load() ? g_side_window : nullptr, g_side_mouse_fn.load() ? &side_mouse : nullptr);
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     HGDIOBJ old = SelectObject(mem, g_side_bitmap);
@@ -619,7 +566,6 @@ void side_build()
     // Two passes: measure (draw = false), then draw at the measured size.
     int w = 0, h = 0;
     int val_col = u * 9; // 0.32.270: one width for all values between their arrows (measured in the first pass)
-    std::vector<SideHit> hits;
     auto layout = [&](bool draw) {
         const int x0 = bar_w + pad;
         int y = pad, right = 0;
@@ -741,7 +687,6 @@ void side_build()
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
                 const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2] : std::wstring();
-                const int idx = parts.size() > 3 && !parts[3].empty() ? _wtoi(parts[3].c_str()) : -1;
                 // 0.32.238: a group row (tick row with a right mark, no indent) reads as a heading: semibold
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
@@ -801,21 +746,12 @@ void side_build()
                         const int rb = rx + full - px / 3, lb = rb - ab - val_col - ab;
                         const int abx[2] = {lb, rb - ab};
                         for (int side = 0; side < 2; ++side) {
-                            const bool hov = idx >= 0 && idx == g_side_hover_idx && g_side_hover_part == (side ? 1 : -1);
-                            if (hov)
-                                round_box(abx[side], cy - ab / 2, ab, ab, kChipLine, kChipLine);
                             const std::wstring g = side ? L"\x203A" : L"\x2039";
                             const SIZE gs = measure(f_arrow, g);
-                            text_at(f_arrow, hov || sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
+                            text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
                         }
                         text_at(f_chip, sel ? kText : kText2, lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
-                        if (idx >= 0) {
-                            hits.push_back({{lb, y, lb + ab, y + row}, idx, -1});
-                            hits.push_back({{rb - ab, y, rb, y + row}, idx, 1});
-                        }
                     }
-                    if (idx >= 0)
-                        hits.push_back({{rx, y, rx + full, y + row + u / 4}, idx, 0});
                 }
                 right = std::max<int>(right, rx + row_w);
                 y += row + u / 4; // gap-1
@@ -911,10 +847,6 @@ void side_build()
     const int bottom_max = screen_h * 59 / 100, top_min = screen_h * 11 / 100;
     const int y = std::max(top_min, std::min((screen_h - h) / 2, bottom_max - h));
     g_side_place = {area.left + screen_w / 40, area.top + y};
-    std::lock_guard<std::mutex> lock(g_side_hit_mutex);
-    g_side_hits = std::move(hits);
-    g_side_hit_place = g_side_place;
-    g_side_hit_size = g_side_size;
 }
 
 // 0.32.141 (Nico): the logo small in the bottom right while the random look's panel is hidden (for screenshots).
@@ -1077,20 +1009,7 @@ DWORD WINAPI ui_thread(void*)
         SetTimer(g_slots[0].window, kWaitTimer, 100, nullptr);
     g_window = g_slots[0].window;
     g_thread_id = GetCurrentThreadId();
-    g_ui_thread_for_side = GetCurrentThreadId();
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-        if (msg.message == kSideHoverMsg) {
-            const int hi = static_cast<int>(msg.wParam) - 1, hp = static_cast<int>(msg.lParam) - 1;
-            if (hi != g_side_hover_idx || hp != g_side_hover_part) {
-                g_side_hover_idx = hi;
-                g_side_hover_part = hp;
-                if (!g_side_title.empty()) {
-                    side_build();
-                    side_push(game_in_front());
-                }
-            }
-            continue;
-        }
         if (msg.message == kSideMsg) {
             auto* p = reinterpret_cast<std::pair<std::wstring, std::wstring>*>(msg.lParam);
             g_side_title = p->first;
@@ -1320,15 +1239,5 @@ void overlay_logo_mark(bool show)
         PostThreadMessageW(id, kMarkMsg, show ? 1 : 0, 0);
 }
 void overlay_set_corner(int corner) { g_corner = std::clamp(corner, 0, 3); }
-
-void overlay_side_panel_mouse(OverlaySideMouse fn)
-{
-    if (g_side_mouse_fn.exchange(fn) == fn)
-        return;
-    if (!fn)
-        mouse_ui_client(1, nullptr, nullptr);
-    else if (g_side_window && IsWindowVisible(g_side_window))
-        mouse_ui_client(1, g_side_window, &side_mouse);
-}
 
 } // namespace extshops

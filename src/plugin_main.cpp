@@ -19,6 +19,7 @@
 #include "game_dump.hpp"
 #include "body_fit.hpp"
 #include "convert.hpp"
+#include "dev_triggers.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -41,7 +42,6 @@
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 #include "mod_gui.hpp"
-#include "mouse_ui.hpp"
 #include "worn_styles.hpp"
 #include "wheel_probe.hpp"
 #include "wide_trace.hpp"
@@ -464,6 +464,7 @@ void on_random_state(bool on, bool loop)
 void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
+    extshops::g_dev_triggers = s.developer;
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
@@ -2151,6 +2152,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
+    extshops::g_dev_triggers = s.developer;
     g_rules.set_logger(&log_line);
     extshops::input_device_set_log(&log_line);
     extshops::input_device_start_hooks();
@@ -2365,7 +2367,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         GetPrivateProfileStringW(L"Random", L"pad_symbols", L"auto", text, 16, g_ini.c_str());
         g_pad_symbols = _wcsicmp(text, L"xbox") == 0 ? 1 : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2 : 0;
         extshops::gui_start(&log_line);
-        // 0.32.273 (Nico 13:07: the runners keep the mouse to themselves, stay with keys/pad): mouse_ui not started
     }
     {
         // 0.32.35: once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
@@ -2418,7 +2419,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();
     extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
-    extshops::mouse_ui_stop();
     extshops::gui_stop();
     extshops::overlay_stop();
     unregister_menu();

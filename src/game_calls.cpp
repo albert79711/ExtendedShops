@@ -343,20 +343,6 @@ int kit_known_for_ped(EntityHandle ped, uint32_t kit)
     return 0;
 }
 
-bool take_kit_off_wearer(EntityHandle ped, uint32_t kit)
-{
-    const Wearer w = wearer_of(ped);
-    if (!w.wearer || !kit)
-        return false;
-    const uint8_t* info = reinterpret_cast<uint8_t* (*)(uint32_t)>(w.base + kWearerInfoOfId)(w.id);
-    if (!info)
-        return false;
-    const uint8_t flag = info[0x2A];
-    reinterpret_cast<void (*)(uint8_t*, uint32_t, uint8_t, uint32_t)>(w.base + kTakeKitOff)(w.wearer, kit, flag, 0);
-    reinterpret_cast<void (*)(uint8_t*, uint32_t, uint8_t)>(w.base + kTakePartOff)(w.wearer, kit, flag);
-    return true;
-}
-
 // The kit a style item puts on the ped: the fourth cell of the game's item info (what the shop script reads before
 // it previews an item). An NPC style's kit is its key; a real shop item's kit has another hash.
 uint32_t kit_of_item(uint32_t item)

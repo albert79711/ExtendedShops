@@ -1,4 +1,5 @@
 #include "game_dump.hpp"
+#include "dev_triggers.hpp"
 
 #include <windows.h>
 
@@ -84,7 +85,7 @@ void game_dump_configure(uintptr_t image_base, const std::wstring& dir, void (*l
 void game_dump_tick(double dt)
 {
     g_since += dt;
-    if (g_since < 2.0 || g_dir.empty() || !g_base)
+    if (g_since < 2.0 || g_dir.empty() || !g_base || !dev_triggers())
         return;
     g_since = 0.0;
     if (take(L"image_dump.delete")) {

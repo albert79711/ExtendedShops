@@ -615,7 +615,7 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | File | Purpose |
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, the pages of the mod's menu, pause menu row, tick |
-| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `mouse_ui.cpp` | The mod's own menu window, the small message window and side panels, input |
+| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp` | The mod's own menu window, the small message window and side panels, input |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup |
