@@ -22,14 +22,7 @@ constexpr uint32_t kPlayerPedRva = 0x0AB56E38; // CPed* of the played character 
 
 bool readable(uintptr_t p, size_t n)
 {
-    if (p < 0x10000)
-        return false;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
-        return false;
-    if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
-        return false;
-    return p + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return p >= 0x10000 && extshops::readable(reinterpret_cast<const void*>(p), n);
 }
 // Copies through ReadProcessMemory: a page the game frees between a check and the copy fails the call, it does not
 // fault the game.
@@ -273,24 +266,6 @@ void dump(const Skel& s, bool whole_body, void (*log)(const std::string&))
 // ped +0x28 draw handler, handler +0x150 appearance, appearance +0x28 count / +0x30 list of pieces (0x50 bytes,
 // up to three models 0x18 apart, the model's address first). A model's vertex blob (u32 0x4042, stream table,
 // base f32x3 +0x60, step f32x3 +0x70, positions 8 bytes each from +0x80) is one or two pointers away.
-struct Region {
-    uintptr_t lo = 0, hi = 0;
-};
-Region g_reg;
-bool fast_readable(uintptr_t p, size_t n)
-{
-    if (p < 0x10000 || p > 0x00007FFFFFFFFFFFull)
-        return false;
-    if (p >= g_reg.lo && p + n <= g_reg.hi)
-        return true;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
-        (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || (mbi.Protect & 0xFF) == 0)
-        return false;
-    g_reg.lo = reinterpret_cast<uintptr_t>(mbi.BaseAddress);
-    g_reg.hi = g_reg.lo + mbi.RegionSize;
-    return p + n <= g_reg.hi;
-}
 
 struct Blob {
     uintptr_t at = 0;
@@ -1030,7 +1005,6 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
         return;
     const double step = g_since;
     g_since = 0.0;
-    g_reg = Region{}; // regions can change between ticks
     std::vector<Piece> pieces;
     const bool have_pieces = pieces_of(image_base, pieces);
     g_image_base_for_walk = image_base;

@@ -5,6 +5,7 @@
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "catalog_file.hpp"
+#include "text.hpp"
 #include "safe_lock.hpp"
 #include "character_kit_scan.hpp"
 #include "config.hpp"
@@ -19,6 +20,7 @@
 #include "game_dump.hpp"
 #include "body_fit.hpp"
 #include "convert.hpp"
+#include "dev_triggers.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "kept_styles.hpp"
@@ -41,7 +43,6 @@
 #include "notify.hpp"
 #include "overlay_toast.hpp"
 #include "mod_gui.hpp"
-#include "mouse_ui.hpp"
 #include "worn_styles.hpp"
 #include "wheel_probe.hpp"
 #include "wide_trace.hpp"
@@ -420,19 +421,6 @@ void VISE_CALL on_random_tag(void* user, int32_t on)
     write_tags_off();
 }
 
-void VISE_CALL on_random_include(void* user, int32_t on)
-{
-    if (g_menu_echo.load())
-        return; // 0.32.98: the controller switched it, ini written already
-    static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup", L"everything_tattoos",
-                                    L"everything_piercings", L"everything_grillz"};
-    const int kind = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    if (kind < 0 || kind > 5)
-        return;
-    extshops::kept_styles_set_random_include(kind, on != 0);
-    WritePrivateProfileStringW(L"Random", keys[kind], on ? L"1" : L"0", g_ini.c_str());
-}
-
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();
@@ -477,6 +465,7 @@ void on_random_state(bool on, bool loop)
 void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
+    extshops::g_dev_triggers = s.developer;
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
@@ -544,16 +533,6 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
     extshops::worn_styles_set(on != 0);
 }
 
-std::string narrow_path(const std::wstring& w)
-{
-    if (w.empty())
-        return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string out(static_cast<size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), out.data(), n, nullptr, nullptr);
-    return out;
-}
-
 // 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
 void VISE_CALL on_mod_info(void*)
@@ -570,8 +549,8 @@ void VISE_CALL on_mod_info(void*)
     std::string lines;
     lines += std::string("Version: ") + kVersion + "\n";
     lines += std::string("Loaded at: ") + loaded + (g_info_hot_loaded ? " (hot reload)" : " (game start)") + "\n";
-    lines += "Game: " + narrow_path(exe_name) + "\n";
-    lines += "Folder: " + narrow_path(g_dir) + "\n";
+    lines += "Game: " + extshops::narrow(exe_name) + "\n";
+    lines += "Folder: " + extshops::narrow(g_dir) + "\n";
     size_t styles = 0;
     const bool all_loaded = extshops::npc_outfits_loaded(&styles);
     lines += "NPC styles loaded: " + std::to_string(styles) + (all_loaded ? " (all)" : "") + "\n";
@@ -1444,7 +1423,7 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE)
-        return "(not found: " + narrow_path(path) + ")\n";
+        return "(not found: " + extshops::narrow(path) + ")\n";
     LARGE_INTEGER size{};
     GetFileSizeEx(f, &size);
     const long long from = size.QuadPart > static_cast<long long>(max_bytes) ? size.QuadPart - static_cast<long long>(max_bytes) : 0;
@@ -1486,8 +1465,8 @@ void write_problem_report()
     r += "----------------------------------------------------------------------------------------------\n";
     r += std::string("Written: ") + when + "\n";
     r += std::string("ExtendedShops: ") + kVersion + (g_info_hot_loaded ? " (hot reload)" : "") + "\n";
-    r += "Game / runner: " + narrow_path(exe) + "\n";
-    r += "Mod folder: " + narrow_path(g_dir) + "\n";
+    r += "Game / runner: " + extshops::narrow(exe) + "\n";
+    r += "Mod folder: " + extshops::narrow(g_dir) + "\n";
     r += std::string("Preset: ") + (preset >= 0 ? kPresets[preset].name : "Custom") + "\n";
     r += "NPC styles loaded: " + std::to_string(styles) + (all ? " (all)" : "") + "\n";
     r += "Kept NPC styles: " + std::to_string(extshops::kept_style_kits().size()) + "\n";
@@ -1795,7 +1774,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::input_device_game_tick(g_host); // 0.32.223: the game's own accept controls, before anything acts on them
     if (!g_menu_done)
         try_register_menu(dt);
+    extshops::tick_step("menu window");
     gui_main_tick(dt);
+    extshops::tick_step("menu state");
     if (const int st = g_random_menu_state.exchange(-1); st >= 0 && g_menu_ext && g_menu_ext->set_toggle_state) {
         ++g_menu_echo; // a callback the menu may call for this is no use of the menu
         if (g_random_mode_item < g_menu_items.size() && g_menu_items[g_random_mode_item])
@@ -1889,8 +1870,10 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
+    extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::game_dump_tick(dt);
+    extshops::tick_step("converter");
     extshops::convert_tick(dt);
     {
         uint64_t sum = 0;
@@ -1899,11 +1882,15 @@ void VISE_CALL on_tick(void*, double dt)
         if (g_menu_convert_page && sum != g_convert_items_bytes)
             register_convert_items(); // the measured sizes arrived
     }
+    extshops::tick_step("messages");
     extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
+    extshops::tick_step("tattoo camera");
     if (npc_styles)
         extshops::tattoo_camera_tick(vise::Host(g_host));
+    extshops::tick_step("hair variants");
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
+    extshops::tick_step("store checks, logo");
     // 0.32.149: hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
     // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
     if (npc_styles) {
@@ -2164,6 +2151,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
+    extshops::g_dev_triggers = s.developer;
     g_rules.set_logger(&log_line);
     extshops::input_device_set_log(&log_line);
     extshops::input_device_start_hooks();
@@ -2307,7 +2295,14 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::pause_icon_configure(icon, &log_line, rename);
         extshops::set_pause_research(icon || rename); // the same parser detour carries it
     }
-    extshops::hook_times_enable(s.developer);
+    {
+        // [Developer] hook_times (default: on with developer=1). With developer=0 and hook_times=1 the log shows what
+        // the mod costs a player: the hooks' time each second and the tick's steps every 10 s, without the developer
+        // log lines that take time themselves.
+        const bool times = GetPrivateProfileIntW(L"Developer", L"hook_times", s.developer ? 1 : 0, g_ini.c_str()) != 0;
+        extshops::hook_times_enable(times);
+        extshops::tick_step_times_enable(times);
+    }
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
     {
@@ -2378,7 +2373,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         GetPrivateProfileStringW(L"Random", L"pad_symbols", L"auto", text, 16, g_ini.c_str());
         g_pad_symbols = _wcsicmp(text, L"xbox") == 0 ? 1 : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2 : 0;
         extshops::gui_start(&log_line);
-        // 0.32.273 (Nico 13:07: the runners keep the mouse to themselves, stay with keys/pad): mouse_ui not started
     }
     {
         // 0.32.35: once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
@@ -2415,6 +2409,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
+    // The tick goes first: nothing below may be torn down while a tick could still run on it.
+    if (vise_handle_valid(g_tick)) {
+        h.unregister_tick(g_tick);
+        g_tick = {};
+    }
     extshops::update_check_stop();
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
@@ -2426,18 +2425,18 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();
     extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
-    extshops::mouse_ui_stop();
     extshops::gui_stop();
     extshops::overlay_stop();
-    if (vise_handle_valid(g_tick))
-        h.unregister_tick(g_tick);
     unregister_menu();
     if (g_hooked) {
         extshops::stop_item_tables();
         extshops::remove_hooks();
     }
     g_hooked = false;
+    // Under the log's lock: a background thread may be in the middle of a line.
+    EnterCriticalSection(&g_log_lock);
     if (g_log != INVALID_HANDLE_VALUE)
         CloseHandle(g_log);
     g_log = INVALID_HANDLE_VALUE;
+    LeaveCriticalSection(&g_log_lock);
 }

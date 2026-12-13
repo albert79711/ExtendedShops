@@ -1,5 +1,6 @@
 // ExtendedShops - research probe for the character wheel's portraits (see wheel_probe.hpp).
 #include "wheel_probe.hpp"
+#include "dev_triggers.hpp"
 
 #include <windows.h>
 
@@ -254,7 +255,7 @@ void wheel_probe_tick(const vise::Host& host, double dt)
             }
         }
     }
-    if (g_since_check < 1.0 || g_dir.empty())
+    if (g_since_check < 1.0 || g_dir.empty() || !dev_triggers())
         return;
     g_since_check = 0.0;
     for (int step = 1; step <= 9; ++step) {

@@ -192,11 +192,11 @@ void trail_tick()
         {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"}, {'R', "R"},
         {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}, {VK_LBUTTON, "mouse L"}, {VK_RBUTTON, "mouse R"}};
     for (const auto& k : kKeys) {
-        const SHORT st = GetAsyncKeyState(k.vk);
-        const bool down = (st & 0x8000) != 0;
-        if ((down && !key_was[k.vk]) || (!down && (st & 1)))
+        const SHORT state = GetAsyncKeyState(k.vk);
+        const bool down = (state & 0x8000) != 0;
+        if ((down && !key_was[k.vk]) || (!down && (state & 1)))
             note_press(k.name);
-        if ((down || (st & 1)) && (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
+        if ((down || (state & 1)) && (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
             g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
@@ -438,11 +438,6 @@ std::string input_device_recent(unsigned ms)
 PadKind last_pad_kind()
 {
     return g_playstation.load(std::memory_order_relaxed) ? PadKind::PlayStation : PadKind::Xbox;
-}
-
-const char* pad_confirm_key()
-{
-    return last_pad_kind() == PadKind::PlayStation ? "\xE2\x9C\x95" : "A"; // cross / A
 }
 
 } // namespace extshops

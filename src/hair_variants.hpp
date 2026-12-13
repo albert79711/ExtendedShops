@@ -20,7 +20,6 @@ namespace extshops {
 // 2587FED1 below the tab, as the tattoo studios' Standard tabs and Lucia's Signature tab have them): the game steps
 // through them with up / down itself, so no kit swap, no own keys and no tile hop.
 void hair_variants_configure(bool on, bool native, void (*log)(const std::string&));
-bool hair_variants_on();
 bool hair_variants_native(); // on and native
 // The groups of 2+ NPC hairstyles (kits[0] = the tile), in a fixed order; empty while off.
 size_t hair_variant_group_count();
@@ -31,7 +30,6 @@ uint32_t hair_variant_tile(uint32_t kit);
 uint32_t hair_variant_count(uint32_t kit);
 // The NPC hairstyle the tile stands for now (the variant picked last), else the kit itself.
 uint32_t hair_variant_chosen(uint32_t kit);
-uint32_t hair_variant_index(uint32_t tile); // 0-based
 // Variant number k (0-based) of a group.
 uint32_t hair_variant_at(uint32_t tile, uint32_t k);
 

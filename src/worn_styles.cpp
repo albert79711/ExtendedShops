@@ -1,4 +1,5 @@
 #include "worn_styles.hpp"
+#include "dev_triggers.hpp"
 
 #include "appearance_items.hpp"
 #include "game_calls.hpp"
@@ -257,7 +258,6 @@ void worn_styles_configure(const std::wstring& file, void (*log)(const std::stri
     g_log = log;
 }
 
-void worn_styles_request() { g_asked = true; }
 void worn_styles_set(bool on) { g_switch = on ? 1 : 0; }
 
 void worn_styles_tick(const vise::Host& host, double dt)
@@ -265,7 +265,7 @@ void worn_styles_tick(const vise::Host& host, double dt)
     // A file "worn_styles.request" beside the ini writes one list to the file and the log (testing without the menu);
     // "worn_styles.on" / "worn_styles.off" switch the panel. The files are deleted.
     g_since_file_check += dt;
-    if (g_since_file_check >= 2.0 && !g_file.empty()) {
+    if (g_since_file_check >= 2.0 && !g_file.empty() && dev_triggers()) {
         g_since_file_check = 0.0;
         const std::wstring dir = g_file.substr(0, g_file.find_last_of(L'\\') + 1);
         auto take = [&](const wchar_t* name) {

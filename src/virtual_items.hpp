@@ -31,7 +31,6 @@ uint32_t pose_stand_in(uint32_t item);
 // NPC tattoo of the current zone (0 = none). Set by tattoo_camera.cpp.
 void set_pose_override(bool on);
 bool pose_override();
-void set_sticky_pose(uint32_t pose_item);
 uint32_t current_studio();
 // A camera the player picked for one NPC tattoo in one studio (tattoo_camera.cpp); it wins over the stand-in the
 // lists set. 0 takes the pick back.

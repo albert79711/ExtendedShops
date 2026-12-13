@@ -1,4 +1,5 @@
 #include "body_fit.hpp"
+#include "dev_triggers.hpp"
 
 #include "rig_pairs.hpp"
 #include "appearance_items.hpp"
@@ -608,6 +609,8 @@ bool body_fit_style_missing(uint32_t kit)
 namespace { RigPair g_probe{}; bool g_probe_added = false; }
 uint32_t body_fit_probe_begin(const std::wstring& dir)
 {
+    if (!dev_triggers())
+        return 0;
     const std::wstring file = dir + L"convert_probe.request";
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
@@ -674,6 +677,8 @@ void body_fit_probe_end(uint32_t kit)
 
 void body_fit_stream_test(const std::wstring& dir)
 {
+    if (!dev_triggers())
+        return;
     const std::wstring file = dir + L"stream_test.request";
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
