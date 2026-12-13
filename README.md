@@ -24,18 +24,25 @@ ExtendedShops opens up the barber, the tattoo studio and the nail salon of GTA V
   chapters, editions and packs can be bought right away.
 - **Jason's and Lucia's styles for both.** Each character gets the other's hairstyles, colors, tattoos and more, in a
   tab of their own.
+- **Set up the way you like it.** Nothing is forced on you: prices or everything free, every shop with everything or
+  a range per shop like the original game, with or without the other character's styles and the NPC looks. A setup
+  on the first start offers ready presets, and every single setting can be changed later in the mod's own menu,
+  reachable from the pause menu.
 - **Fitted to your body.** Styles made for the other body are reshaped from your own game files, so hair, beards,
   piercings and grillz sit where they belong.
 - **Random look.** One button gives you a new look from everything in the game, by style and category. Your own look
   comes back when you leave.
-- **Your rules.** A setup on the first start asks how you want to play: with prices and a range per shop like the
-  original game, or everything free everywhere. All settings sit in one menu, reachable from the pause menu.
 - **Feels like the original.** New tabs and tiles look and work like the game's own, bought styles go into your
   inventory and stay with your save, and one tile takes the mod's styles off again.
 - **And as an extra: the looks NPCs wear.** Thousands of hairstyles, beards, tattoos, piercings, make-up, nails and
   grillz the game only ever puts on NPCs, in **NPCs** tabs of their own.
 
 Install it with the setup program from the release. Tested on LarpCity and Vodka with VISE.
+
+<p align="center">
+  <img src="docs/screenshots/menu.jpg" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
+</p>
 
 <p align="center">
   <a href="#install">Install</a> · <a href="#your-choice">Your choice</a> · <a href="#settings">Settings</a> · <a href="#known-issues">Known issues</a> · <a href="#found-a-bug">Report a bug</a> · <a href="#for-modders">For modders</a>
@@ -194,6 +201,8 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
 
 ### Random look
 
+<img src="docs/screenshots/random-look.jpg" alt="The random look panel" width="100%">
+
 - **A new look at the press of a button,** from every style in the game, free. Your own look is saved first and comes
   back when you leave the mode
 - **A panel at the left** picks what is randomized: everything or one kind, a style (Gang, 80s, Hip-hop, Rockabilly,
@@ -326,6 +335,8 @@ In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or n
 | **Messages** | How many messages the mod shows and where, button symbols, update check |
 | **Help** | Take off all styles of the mod, or one kind, without a shop |
 | **About** | Version, report file for bug reports, worn styles panel, the first-start setup again, reset to the recommended settings |
+
+<img src="docs/screenshots/menu.jpg" alt="The mod's menu" width="100%">
 
 Every row shows an explanation and its recommended value. Move with the D-pad or the arrow keys, change pages with
 <kbd>LB</kbd> / <kbd>RB</kbd> or <kbd>Q</kbd> / <kbd>E</kbd>.
