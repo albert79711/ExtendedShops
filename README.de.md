@@ -239,7 +239,9 @@ Die Einrichtung beim ersten Start bietet das als Voreinstellungen an (**Immersiv
 ### Voraussetzungen
 
 - GTA VI, Xbox-Series-Build **1.0.2.1**, auf einem larp-basierten Runner: LarpCity (getestet mit CNF / LarpCity v1.2.6)
-  oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14)
+  oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14). Nur dieser Build: der Mod prüft jede
+  Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der Code nicht passt, auf anderen Builds tut
+  er also nichts Sinnvolles
 - [VISE](https://github.com/letilav0/VISE) **0.4.0** oder neuer; **0.5.0** oder neuer für die ExtendedShops-Zeile im
   Pause-Menü des Spiels. Das Setup-Programm kann VISE für dich installieren
 - Optional: `vise-menu.asi` (gehört zu VISE): dessen F4-Menü hat ebenfalls einen Eintrag, der das Menü des Mods öffnet
@@ -449,6 +451,8 @@ Alle in `bin\plugins\ExtendedShops\`:
   Umzieh-Natives des Spiels, oder ein gekaufter NPC-Style wird dreimal innerhalb einer Minute wieder abgenommen,
   nachdem ExtendedShops ihn angezogen hat. Mit `other_look_mods=0` zieht ExtendedShops trotzdem
   weiter an.
+- **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
+  sie kommen sich auch nicht in die Quere.
 - **Andere Mods, die die Textsuche des Spiels hooken,** werden verkettet, nicht ersetzt.
 - **vise-menu** ist optional; ohne geht alles über die ini.
 
@@ -467,10 +471,6 @@ Alle in `bin\plugins\ExtendedShops\`:
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
-- **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt. Sie
-  kommen sich dann aber auch nicht in die Quere.
-- **Nur Build 1.0.2.1.** Der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der
-  Code nicht passt, auf anderen Builds tut er aber nichts Sinnvolles.
 
 <a name="fehler-gefunden"></a>
 <img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">

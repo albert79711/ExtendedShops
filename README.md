@@ -239,7 +239,9 @@ The setup on the first start offers these as presets (**Immersive**, **Complete*
 ### Requirements
 
 - GTA VI, Xbox Series build **1.0.2.1**, running on a larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6)
-  or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14)
+  or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). Only this build: the mod checks every
+  address it touches and switches the affected feature off when the code does not match, so on other builds it does
+  nothing useful
 - [VISE](https://github.com/letilav0/VISE) **0.4.0** or newer; **0.5.0** or newer for the ExtendedShops row in the
   game's pause menu. The setup program can install VISE for you
 - Optional: `vise-menu.asi` (comes with VISE): its F4 menu has an entry that opens the mod's menu too
@@ -445,6 +447,8 @@ All in `bin\plugins\ExtendedShops\`:
   mod dresses the player, ExtendedShops notices it, stops putting its own styles back on for the rest of the session
   and shows a short message. It notices it in two ways: the other mod uses the game's dressing natives, or a bought NPC
   style is taken off again three times within a minute after ExtendedShops put it back on. Set `other_look_mods=0` if you want ExtendedShops to keep re-dressing.
+- **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
+  get in each other's way either.
 - **Other mods that hook the game's text lookup** are chained, not replaced.
 - **vise-menu** is optional; without it, use the ini.
 
@@ -460,10 +464,6 @@ All in `bin\plugins\ExtendedShops\`:
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
-- **Other look mods** that only add things and never take off one of your NPC styles are not noticed. They don't get
-  in each other's way either.
-- **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
-  code does not match, but it will not do anything useful on other builds.
 
 <a name="found-a-bug"></a>
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
