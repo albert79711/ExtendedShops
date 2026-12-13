@@ -21,3 +21,11 @@ void ui_research_layout(void* element);
 bool ui_research_colors(uintptr_t image_base);
 
 } // namespace extshops
+
+namespace extshops {
+// 0.32.240 research (developer, [Developer] pause_dump, default 1 with developer=1): element lists with 5..10
+// children handed to the layout parser, before and after the call, to ExtendedShops_pause_layout.txt (read only,
+// ReadProcessMemory). Goal: the pause menu row's fields, to give the mod's pause row its own icon.
+void pause_research_configure(const std::wstring& folder, void (*log)(const std::string&));
+void pause_research(void* element, bool after);
+} // namespace extshops
