@@ -1,7 +1,10 @@
 # ExtendedShops installer
 
 `ExtendedShops-Setup-<version>.exe` is a small Windows program that puts the mod into a GTA VI runner for the
-player. It opens with a short logo intro (a click or key skips it). Then one window: steps on the left, the page in
+player. It opens with a short logo intro, then (when `intro/intro.bin` exists) a soft fade into a short in-game
+clip, then a soft fade into the window, which keeps the clip's last frame blurred and dark as its backdrop. A click
+or key skips the part that is playing. Make the clip with `python3 make_intro.py <video> [--start S --length S]`
+(ffmpeg; 1200x700 JPEG frames, 30 fps) and commit `intro/intro.bin`. Then one window: steps on the left, the page in
 the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
 each with a line about a feature (click for the next one, the mouse on it holds it).
 

@@ -7,6 +7,7 @@ IDI_APP ICON "build/installer/app.ico"
 
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
 IDR_RUNNERS RCDATA "runners.txt"
+IDR_INTRO RCDATA "build/installer/intro.bin"
 110 RCDATA "images/s01_shop_menu.jpg"
 111 RCDATA "images/s02_npc_tab.jpg"
 112 RCDATA "images/s03_face_tattoo.jpg"

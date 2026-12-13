@@ -1156,7 +1156,8 @@ const Slide kSlides[11] = {
 };
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
-constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo intro, then it fades into the window
+constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo screen, then it fades into the window
+constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
 constexpr UINT kSlideMs = 4500, kFadeMs = 320;
 
 struct App {
@@ -1173,6 +1174,11 @@ struct App {
     DWORD fade_start = 0;
     bool intro = true;         // logo intro at start; a click or key skips it
     DWORD intro_start = 0;
+    std::string clip;                     // intro clip (make_intro.py), frames as JPEG
+    std::vector<std::pair<size_t, size_t>> clip_frames;  // offset, size in clip
+    int clip_fps = 30;
+    int clip_decoded = -1;                // frame in clip_frame
+    std::unique_ptr<Image> clip_frame, clip_last, clip_bg;  // current frame, last frame, small copy for the backdrop
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1197,8 +1203,11 @@ struct App {
 
 App g;
 
-std::unique_ptr<Image> image_from_resource(int id) {
-    std::string data = load_resource(id);
+std::unique_ptr<Image> image_from_bytes(const std::string& data);
+
+std::unique_ptr<Image> image_from_resource(int id) { return image_from_bytes(load_resource(id)); }
+
+std::unique_ptr<Image> image_from_bytes(const std::string& data) {
     if (data.empty()) return nullptr;
     HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, data.size());
     if (!mem) return nullptr;
@@ -1475,7 +1484,7 @@ float page_title(Graphics& gc, const Content& c, const std::wstring& title, cons
 
 void draw_sidebar(Graphics& gc, float H) {
     float W = g.s(kSidebarW);
-    SolidBrush bg(kSidebar);
+    SolidBrush bg(g.clip_bg ? Color(150, kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()) : kSidebar);
     gc.FillRectangle(&bg, RectF(0, 0, W, H));
     hairline(gc, W - 0.5f, 0, W - 0.5f, H);
 
@@ -1803,16 +1812,62 @@ float ease_out(float t) {
     return 1 - (1 - t) * (1 - t) * (1 - t);
 }
 
-// Start: the logo lands in the middle, a pink line draws out under it, the name fades in, then all of it fades
-// away and leaves the window.
-void draw_intro(Graphics& gc, float W, float H) {
-    float t = float(GetTickCount() - g.intro_start);
-    if (t >= kIntroHold + kIntroOut) {
-        g.intro = false;
-        KillTimer(g.hwnd, kIntroTimer);
-        return;
+void load_clip() {
+    g.clip = load_resource(IDR_INTRO);
+    const std::string& d = g.clip;
+    if (d.size() < 12 || d.compare(0, 4, "ESIV") != 0) return;
+    uint32_t n, fps;
+    std::memcpy(&n, d.data() + 4, 4);
+    std::memcpy(&fps, d.data() + 8, 4);
+    size_t at = 12;
+    for (uint32_t i = 0; i < n && at + 4 <= d.size(); ++i) {
+        uint32_t len;
+        std::memcpy(&len, d.data() + at, 4);
+        at += 4;
+        if (at + len > d.size()) break;
+        g.clip_frames.push_back({at, len});
+        at += len;
     }
-    float a = t < kIntroHold ? 1.0f : 1.0f - ease_out((t - kIntroHold) / kIntroOut);
+    if (g.clip_frames.empty()) return;
+    g.clip_fps = fps ? (int)fps : 30;
+    auto [off, len] = g.clip_frames.back();
+    g.clip_last = image_from_bytes(d.substr(off, len));
+    if (g.clip_last) {
+        // The backdrop: the last frame shrunk hard; scaled back up it reads as a soft blur.
+        auto small = std::make_unique<Bitmap>(96, 56, PixelFormat32bppPARGB);
+        Graphics sg(small.get());
+        sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        sg.DrawImage(g.clip_last.get(), 0, 0, 96, 56);
+        g.clip_bg = std::move(small);
+    }
+}
+
+bool has_clip() { return g.clip_last != nullptr; }
+DWORD clip_ms() { return DWORD(g.clip_frames.size() * 1000 / g.clip_fps); }
+
+Image* clip_frame_at(DWORD ms) {
+    int i = std::min<int>((int)g.clip_frames.size() - 1, int(ms * (DWORD)g.clip_fps / 1000));
+    if (i == (int)g.clip_frames.size() - 1) return g.clip_last.get();
+    if (i != g.clip_decoded) {
+        auto [off, len] = g.clip_frames[i];
+        g.clip_frame = image_from_bytes(g.clip.substr(off, len));
+        g.clip_decoded = i;
+    }
+    return g.clip_frame.get();
+}
+
+void draw_full(Graphics& gc, Image* img, float W, float H, float alpha) {
+    if (!img) return;
+    float sw = (float)img->GetWidth(), sh = (float)img->GetHeight();
+    float scale = std::max(W / sw, H / sh), cw = W / scale, ch = H / scale;
+    ImageAttributes ia;
+    ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, alpha, 0}, {0, 0, 0, 0, 1}}};
+    ia.SetColorMatrix(&m);
+    gc.DrawImage(img, RectF(0, 0, W, H), (sw - cw) / 2, (sh - ch) / 2, cw, ch, UnitPixel, alpha < 1 ? &ia : nullptr);
+}
+
+// The logo screen: the logo lands in the middle, a pink line draws out under it, the name fades in.
+void draw_logo_screen(Graphics& gc, float W, float H, float t, float a) {
     SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
     gc.FillRectangle(&bg, RectF(0, 0, W, H));
     float cx = W / 2, cy = H / 2 - g.s(40);
@@ -1841,9 +1896,49 @@ void draw_intro(Graphics& gc, float W, float H) {
     }
 }
 
+// Start: logo screen -> soft fade into the clip (if there is one) -> soft fade into the window, whose backdrop is
+// the clip's last frame. The window is already painted underneath; this draws over it.
+void draw_intro(Graphics& gc, float W, float H) {
+    DWORD t = GetTickCount() - g.intro_start;
+    DWORD clip = has_clip() ? clip_ms() : 0;
+    DWORD to_clip = clip ? kIntroHold : 0, clip_end = to_clip + clip;  // clip runs from to_clip to clip_end
+    DWORD out = clip ? kClipOut : kIntroOut;
+    if (t >= (clip ? clip_end : kIntroHold) + out) {
+        g.intro = false;
+        KillTimer(g.hwnd, kIntroTimer);
+        g.clip_frame.reset();
+        g.clip_decoded = -1;
+        return;
+    }
+    if (!clip) {
+        float a = t < kIntroHold ? 1.0f : 1.0f - ease_out(float(t - kIntroHold) / kIntroOut);
+        draw_logo_screen(gc, W, H, (float)t, a);
+        return;
+    }
+    InterpolationMode im = gc.GetInterpolationMode();
+    gc.SetInterpolationMode(InterpolationModeBilinear);  // a frame every 33 ms: speed over the last bit of quality
+    if (t < to_clip) {
+        draw_logo_screen(gc, W, H, (float)t, 1.0f);
+    } else if (t < clip_end) {
+        draw_full(gc, clip_frame_at(t - to_clip), W, H, 1.0f);
+        if (t < to_clip + kClipIn) draw_logo_screen(gc, W, H, (float)t, 1.0f - ease_out(float(t - to_clip) / kClipIn));
+    } else {
+        draw_full(gc, g.clip_last.get(), W, H, 1.0f - ease_out(float(t - clip_end) / out));
+    }
+    gc.SetInterpolationMode(im);
+}
+
+// A click or key ends the part that is playing: logo -> clip -> window.
 void skip_intro() {
-    DWORD now = GetTickCount();
-    if (now - g.intro_start < kIntroHold) g.intro_start = now - kIntroHold;
+    DWORD now = GetTickCount(), t = now - g.intro_start;
+    DWORD clip = has_clip() ? clip_ms() : 0;
+    if (!clip) {
+        if (t < kIntroHold) g.intro_start = now - kIntroHold;
+    } else if (t < kIntroHold) {
+        g.intro_start = now - kIntroHold;
+    } else if (t < kIntroHold + clip) {
+        g.intro_start = now - (kIntroHold + clip);
+    }
 }
 
 void paint(HDC hdc, const RECT& rc) {
@@ -1856,6 +1951,12 @@ void paint(HDC hdc, const RECT& rc) {
     gc.SetInterpolationMode(InterpolationModeHighQualityBicubic);
     gc.SetPixelOffsetMode(PixelOffsetModeHalf);
     gc.Clear(kBg);
+    if (g.clip_bg) {
+        // the clip's last frame stays behind the window, blurred and dark
+        if (Bitmap* b = cover(g.clip_bg.get(), W, H)) gc.DrawImage(b, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
+        SolidBrush dim(Color(206, kBg.GetR(), kBg.GetG(), kBg.GetB()));
+        gc.FillRectangle(&dim, 0, 0, W, H);
+    }
     g.hots.clear();
     switch (g.page) {
     case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
@@ -2120,7 +2221,8 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (wp == kIntroTimer) {
             redraw();
         } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
-            if (g.hover != HOT_SHOW) {  // stays while the mouse is on the picture
+            SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // the first wait can be longer (intro)
+            if (g.hover != HOT_SHOW && !g.intro) {  // stays while the mouse is on the picture
                 g.slide = (g.slide + 1) % kSlideCount;
                 redraw();
             }
@@ -2309,6 +2411,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
         for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+        load_clip();
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
@@ -2345,6 +2448,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         ShowWindow(g.hwnd, show);
         SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
         g.intro_start = GetTickCount();
+        if (has_clip()) SetTimer(g.hwnd, kSlideTimer, kSlideMs + kIntroHold + clip_ms(), nullptr);
         SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
