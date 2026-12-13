@@ -775,13 +775,10 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
                 set_handle(str, r.own);
         }
     g_repl.clear();
-<<<<<<< HEAD
     g_listed_n = size_t(-1);
-=======
     g_repl_cursor = 0;
     g_pass_quiet = true;
     g_model_repl_size = SIZE_MAX;
->>>>>>> f3d700b9fb8519c91b741dafed93f0ca127b4eef
     {
         const size_t slash = file.find_last_of(L"\\/");
         const std::wstring dir = slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1);
@@ -1323,7 +1320,6 @@ void body_fit_on_preview(uint32_t kit)
         g_preview_queue.push_back(kit);
 }
 
-<<<<<<< HEAD
 namespace {
 int& last_body_rig()
 {
@@ -1366,7 +1362,8 @@ void body_fit_early_tick(double dt)
         g_log(std::string("body fit: converted files of the ") + (last_rig == 1 ? "female" : "male") +
               " body (played last) switched on before the first look loads" + (on ? "" : " (nothing to switch)"));
     }
-=======
+}
+
 // 0.32.289, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
 // only went on inside body_fit_tick, which kept_styles calls twice a second: 15 ms of work per half second.
 void body_fit_swap_tick()
@@ -1433,7 +1430,6 @@ bool body_fit_model_seen(uint32_t model)
                   ": the converted files are switched now, the mod's own NPC outfit requests are given back for a moment");
     }
     return switched;
->>>>>>> f3d700b9fb8519c91b741dafed93f0ca127b4eef
 }
 
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
