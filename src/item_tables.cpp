@@ -427,7 +427,12 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
         const uint32_t g = static_cast<uint32_t>(v.group);
         // A shop item named for the page comes first: the shop menu only shows items whose record belongs to the
         // list (face tattoos, beards).
-        const auto sp = by_shop_page.find((g << 8) | v.sub_page);
+        // 0.32.269 (log 10:56:34: the purchase of the Clean Shaven tile answered 59CD03F1 "no place" and booked
+        // nothing): the tile sits on page 4, the beard COLOURS, so its item entries were copies of a colour's
+        // (0DD7D3D0: no beard slot in its definition). It is a beard: the entries of the beards' page 3, like every
+        // NPC beard.
+        const int page = v.hash == kBeardOffTile ? 3 : v.sub_page;
+        const auto sp = by_shop_page.find((g << 8) | page);
         uint32_t tmpl = sp != by_shop_page.end() ? sp->second : 0;
         if (const uint32_t cat = !tmpl && categories ? kit_category(v.hash) : 0) {
             const auto c = by_category.find(cat);
@@ -437,7 +442,7 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
             }
         }
         if (!tmpl) {
-            const auto p = by_page.find((g << 8) | v.sub_page);
+            const auto p = by_page.find((g << 8) | page);
             tmpl = p != by_page.end() ? p->second : 0;
         }
         if (!tmpl) {

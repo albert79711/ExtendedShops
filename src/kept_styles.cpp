@@ -1638,6 +1638,7 @@ struct FilledCollection {
     int kind_sub = -1;
     int inserts = 0;                         // 0.32.232: style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;          // 0.32.232: kits of the worn game item an NPC style looked at replaces
+    bool beard_off = false;                  // 0.32.269: the look of the Clean Shaven tile: no beard goes in
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -2372,6 +2373,23 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went
     // into the look the shop puts on after the purchase and took the bought beard's place again. The mod does what
     // the game does for its own items: an NPC style of the kind of the game item (or remove tile) looked at stays out.
+    // 0.32.269 (Nico 10:57: with a normal beard worn, Clean Shaven in the NPC tab showed that beard): the tile has no
+    // kit, so the game sees nothing of the worn beard's kind in the look and puts the worn beard in after it. In the
+    // tile's look the worn game beard's kits and every NPC beard stay out.
+    if (filled.beard_off && kit != kBeardOffTile) {
+        AppearanceItem b{};
+        const bool npc_beard = is_virtual_item(kit) && !is_reset_item(kit) && describe(kit, b) &&
+                               b.group == StyleGroup::FacialHair && b.sub_page == 3;
+        if (npc_beard || std::find(filled.worn_out.begin(), filled.worn_out.end(), kit) != filled.worn_out.end()) {
+            g_dressing = true;
+            remove_collection_item(coll, kit);
+            g_dressing = false;
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 20)
+                log("shop look %08X of the Clean Shaven tile: worn beard kit %08X left out", coll, kit);
+            return;
+        }
+    }
     const bool first_style = filled.inserts++ == 0;
     if (!first_style && is_virtual_item(kit)) {
         bool gone;
@@ -4848,6 +4866,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                                           (ro.inc_grillz ? 0u : group_bit(StyleGroup::Grills)) |
                                           (ro.inc_tattoos ? 0u : group_bit(StyleGroup::Tattoos)) |
                                           (ro.inc_piercings ? 0u : group_bit(StyleGroup::Piercings)));
+    // 0.32.268 (Nico: Lucia's own beard stayed): Lucia rolled with the beard off wears no beard at all
+    if (all && model == kLuciaModel && !beard_wanted)
+        rolled_groups |= group_bit(StyleGroup::FacialHair);
     // Everything else back to nothing first (0.32.17): make-up, and the beard when the roll gives one.
     // NPC styles an earlier roll gave that the inventory still wears (the game booked them when they were dressed).
     if (inventory && inventory_calls_ready())
@@ -5144,7 +5165,20 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         if (g_options.developer)
             log("dev: remove tile: preview without %zu styles the inventory holds", held.size());
     }
+    std::vector<uint32_t> beard_kits;
+    if (tile == kBeardOffTile) {
+        beard_kits = worn_game_kits_of_kind(StyleGroup::FacialHair);
+        for (uint32_t kit : held)
+            for (uint32_t real : kits_of_item(kit))
+                beard_kits.push_back(real);
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        FilledCollection& filled = g_filled[coll];
+        filled.beard_off = true;
+        filled.worn_out = beard_kits;
+    }
     g_dressing = true;
+    for (uint32_t kit : beard_kits)
+        remove_collection_item(coll, kit);
     for (uint32_t kit : kits)
         if (style_is_of(kit, action->groups))
             remove_collection_item(coll, kit);
@@ -5704,7 +5738,9 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::Kind: return "What a new look changes";
     case MenuRow::Style: {
         const int st = std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1);
-        return kStyleText[st];
+        // 0.32.268 (Nico): how to open the style's settings
+        return std::string(last_input_device() == InputDevice::Keyboard ? "Enter" : pad_name(0x1000)) +
+               (g_style_open.load() ? ": close settings. " : ": open settings. ") + "Left / right: style. " + kStyleText[st];
     }
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
     case MenuRow::Tag:
@@ -5714,7 +5750,10 @@ std::string menu_caption(const MenuItem& it)
             return "";
         return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
     }
-    case MenuRow::Section: return it.tag == 0 ? "Which kinds Everything changes" : "Better randomness, only ES styles, bikini sets";
+    case MenuRow::Section: // 0.32.268 (Nico: no hint how to open a closed group)
+        return std::string(last_input_device() == InputDevice::Keyboard ? "Enter or right" : std::string(pad_name(0x1000)) + " or right") +
+               ((g_section_open.load() >> it.tag) & 1u ? ": close (left)" : ": open") + " - " +
+               (it.tag == 0 ? "which kinds Everything changes" : "better randomness, bikini sets");
     case MenuRow::TattooDensity: return "How many tattoos a new look gets";
     case MenuRow::FaceTattoos: return "Tattoos on head and face, put on before the others";
     case MenuRow::PiercingAmount: return "How many piercings a new look gets";
@@ -7340,12 +7379,13 @@ void random_pad_tick(const vise::Host& host)
             const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
             int c = menu_cursor_clamped(rows);
             const int step = (ev & 8) ? -1 : 1;
-            const int from = c;
-            c = std::clamp(c + step, 0, static_cast<int>(rows.size()) - 1);
-            while (row_disabled(rows[c]) && c + step >= 0 && c + step < static_cast<int>(rows.size()))
-                c += step;
-            if (row_disabled(rows[c]))
-                c = from;
+            // 0.32.268 (Nico): past the end the cursor starts at the other end again
+            const int n = static_cast<int>(rows.size());
+            for (int i = 0; i < n; ++i) {
+                c = (c + step + n) % n;
+                if (!row_disabled(rows[c]))
+                    break;
+            }
             g_menu_cursor = c;
             play_sound_cue(SoundCue::Tick);
         } else {
