@@ -451,15 +451,18 @@ All in `bin\plugins\ExtendedShops\`:
 <a name="known-issues"></a>
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
-- **Not every style fits every character model.** NPC styles were made for NPC heads and bodies, and some of the other
-  character's styles for the other body. On Jason or Lucia hair can float above the head or clip through it, and grillz
-  can sit in the wrong place. Preview a style before you buy it.
+- **Some single styles still look wrong.** NPC styles were made for NPC heads and bodies, and the mod fits them to
+  Jason and Lucia, but a few still don't sit right: hair can float above the head or clip through it, grillz can sit
+  in the wrong place, and some single NPC styles look broken. Preview a style before you buy it.
+- **Lucia with male NPC beards:** a black shadow can show along her jaw under the beard.
+- **Clean Shaven in the NPC beard tab:** after you buy it, the tick stays on your old NPC beard instead of moving to
+  Clean Shaven.
+- **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Tattoo camera:** for NPC face tattoos on the left cheek the studio camera can stay on the right of the face, so
-  the tattoo is hidden. Try another camera with <kbd>Page Up</kbd> / <kbd>Page Down</kbd>.
+  the tattoo is hidden. Pick another camera with <kbd>Page Up</kbd> / <kbd>Page Down</kbd> (D-pad up / down on a
+  controller); the mod remembers your pick for that tattoo.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
-- **Character switch wheel:** after a game start the wheel's portrait can show your character without NPC hairstyles.
-  Saving and loading once in the session fixes it.
 - **NPC body tattoos** (below the head) only appear in the studio once the game has loaded them, for example when an NPC
   who wears them was nearby. `list_outfits_body_tattoos=1` loads them all (in test: they are spread over about 400 NPC
   models).
