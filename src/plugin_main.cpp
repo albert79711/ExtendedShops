@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.249";
+constexpr const char* kVersion = "0.32.261";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -180,6 +180,8 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
+    g_random.hair_length = num(L"hair_length", 0, 0, 3);              // 0.32.253
+    g_random.dreads = num(L"dreads", 0, 0, 2);
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -328,6 +330,12 @@ void load_random_options(const extshops::RuleSettings& s)
                     bits &= ~(1u << i);
             }
         }
+        // 0.32.253 (Nico): Jason's beard tags on by default (once), Lucia's own bits off by default.
+        if (GetPrivateProfileIntW(L"Random", L"beard_default_done", 0, g_ini.c_str()) == 0) {
+            bits |= 0xCu;
+            WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
+        }
+        g_random.lucia_beard = static_cast<uint32_t>(num(L"lucia_beard", 0, 0, 3));
         g_random.tags = bits;
         extshops::kept_styles_tags_loaded();
         write_tags_off();
@@ -1775,6 +1783,12 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
+        WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
+    if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
+        WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
+    }
     if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
         WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
@@ -2261,6 +2275,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                            GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
         extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
         extshops::set_pause_research(pause);
+        // 0.32.256 (Nico): the mod's pause row shows the mod's logo instead of the Settings icon
+        const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
+        extshops::pause_icon_configure(icon, &log_line);
+        extshops::set_pause_research(icon); // the same parser detour carries it
     }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);

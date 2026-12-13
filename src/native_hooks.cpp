@@ -30,6 +30,7 @@
 #include <MinHook.h>
 
 #include <algorithm>
+#include <cctype>
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -1254,9 +1255,79 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     g_log(line);
                 }
             }
-            SetEntry e = merged[0];
-            e.item = kBeardOffTile;
-            merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+            // 0.32.250 (Nico 09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
+            // own check of the purchase answers 59CD03F1 for the mod's tile E57D5A3E - no kit of that name exists -
+            // so nothing is booked and the shop never moves its tick). The barber's own "Shaves" list (node
+            // 6683B22B, Jason's shop; Lucia's shows it too) holds the game's real shave items: the one named clean
+            // shaven (else one whose outfit puts on no kit) takes the tile's place, bought, ticked and saved by the
+            // game like any of its items. Every item of the list is logged once with its name and kits.
+            static uint32_t shave_item = 0;
+            static SetEntry shave_entry{};
+            static bool looked = false;
+            if (!looked) {
+                std::vector<TabItem> shaves;
+                std::vector<uint32_t> shave_nodes;
+                // 0.32.256 (log 09:54:32: "Shaves" 6683B22B are 27 shaved HAIR designs, no beard item): the game's
+                // beard lists are looked through instead - Standard 9D468CD0, Signature 67EC88AD, Magazine 84CD3221.
+                for (uint32_t node : {0x9D468CD0u, 0x67EC88ADu, 0x84CD3221u}) {
+                    std::vector<TabItem> part;
+                    std::vector<uint32_t> part_nodes;
+                    if (items_below(g_game_base, kBarberJason, node, part, part_nodes))
+                        for (const TabItem& it : part)
+                            if (!is_virtual_item(it.item))
+                                shaves.push_back(it);
+                }
+                if (!shaves.empty()) {
+                    looked = true;
+                    uint32_t by_name = 0, by_kits = 0;
+                    for (const TabItem& it : shaves) {
+                        uint32_t name = 0, title = 0;
+                        std::string n, tt;
+                        if (ui_text_labels(g_game_base, it.item, name, title)) {
+                            game_text(name, n);
+                            game_text(title, tt);
+                        }
+                        const std::vector<uint32_t> kits = kits_of_item(it.item);
+                        std::string low_name = n + " " + tt;
+                        for (char& ch : low_name)
+                            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        if (!by_name && (low_name.find("clean") != std::string::npos ||
+                                         low_name.find("shaven") != std::string::npos ||
+                                         low_name.find("no beard") != std::string::npos ||
+                                         low_name.find("rasiert") != std::string::npos ||
+                                         low_name.find("glatt") != std::string::npos))
+                            by_name = it.item;
+                        if (!by_kits && kits.empty())
+                            by_kits = it.item;
+                        if (g_log) {
+                            char line[200];
+                            std::snprintf(line, sizeof line, "barber beards: item %08X \"%s\" / \"%s\", %zu kits%s%08X",
+                                          it.item, n.c_str(), tt.c_str(), kits.size(), kits.empty() ? " " : ", first ",
+                                          kits.empty() ? 0u : kits[0]);
+                            g_log(line);
+                        }
+                    }
+                    shave_item = by_name ? by_name : by_kits;
+                    for (const TabItem& it : shaves)
+                        if (it.item == shave_item)
+                            std::memcpy(&shave_entry, &it, sizeof shave_entry);
+                    set_beard_off_item(shave_item);
+                    if (g_log) {
+                        char line[160];
+                        std::snprintf(line, sizeof line, "barber beards: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
+                                      shaves.size(), shave_item ? (by_name ? "the game's item (by name)" : "the game's item (no kits)")
+                                                                : "the mod's own tile, no shave item found:", shave_item ? shave_item : kBeardOffTile);
+                        g_log(line);
+                    }
+                }
+            }
+            if (shave_item) {
+                merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), shave_entry);
+            } else {
+                SetEntry e = merged[0];
+                e.item = kBeardOffTile;
+                merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+            }
         }
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
@@ -2035,7 +2106,12 @@ const void* detour_item_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
-    if (is_reset_item(key) &&
+    // 0.32.261 (log 10:05:25: the purchase of the Clean Shaven tile goes through the game's whole transaction, yet
+    // the inventory holds 0 of E57D5A3E afterwards; the barber's tick for a beard is nothing but "the inventory
+    // holds the item and it is equipped", shared.cs func_605A5B / func_605414): this very line told the purchase
+    // code that the tile is no item, so it could never be booked. The beard tile is booked like an NPC beard now:
+    // the game takes the old beard out, puts the tile's item in, and ticks it. The other remove tiles stay as before.
+    if (is_reset_item(key) && key != kBeardOffTile &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         return nullptr; // should a tile of the mod's own ever get this far: it is no item to hand out
     if (is_virtual_item(key) &&
@@ -2518,11 +2594,43 @@ void detour_picture_size(float* size, uint64_t key)
     g_orig_picture_size(size, key);
 }
 
+// 0.32.252 research (developer, pause_dump): which picture keys the game asks for while the pause menu is built.
+// The pause rows' icons are UIImage elements naming TextureDictionary "pausemenu_textures" and a Texture such as
+// "index_settings"; the key format (which hash in which half) is what this is to show.
+void pause_icon_research(uint64_t key, void* entry)
+{
+    if (!developer())
+        return;
+    static constexpr uint32_t kKnown[] = {0x11A94CD9u /*pausemenu_textures*/, 0xEEEF2841u /*index_settings*/,
+                                          0xB832F9A3u /*index_settings_focus*/};
+    const uint32_t hi = static_cast<uint32_t>(key >> 32), lo = static_cast<uint32_t>(key);
+    bool known = false;
+    for (uint32_t k : kKnown)
+        known = known || hi == k || lo == k;
+    const uint64_t at = pause_list_parsed_ms();
+    const bool window = at && GetTickCount64() - at < 4000;
+    if (!known && !window)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint64_t> seen;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (seen.size() >= 300 || !seen.insert(key).second)
+            return;
+    }
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: pause icon research: picture key %016llX asked%s, entry %p%s",
+                  static_cast<unsigned long long>(key), window ? " while the pause menu was built" : "", entry,
+                  known ? " (holds a pause menu texture hash)" : "");
+    g_log(line);
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
     if (key != kModPictureKey || !mod_picture_key()) {
         void* const entry = g_orig_asset_entry(key);
+        pause_icon_research(key, entry);
         // Remembered at most a few times a second: menus ask thousands of times.
         static std::atomic<uint64_t> noted_ms{0};
         const uint64_t now = GetTickCount64();
@@ -2612,6 +2720,7 @@ void detour_layout_parse(void* parser, void* element, void* destination)
 bool g_pause_research = false;
 void detour_layout_parse_pause(void* parser, void* element, void* destination)
 {
+    pause_icon_before_parse(element);
     pause_research(element, false);
     g_orig_layout_parse(parser, element, destination);
     pause_research(element, true);
@@ -2754,7 +2863,7 @@ void set_layout_research(bool on)
     g_layout_research = on;
 }
 
-void set_pause_research(bool on) { g_pause_research = on; }
+void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))
 {
