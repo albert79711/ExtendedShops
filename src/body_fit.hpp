@@ -47,6 +47,8 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 void body_fit_on_preview(uint32_t kit);
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body
 bool body_fit_any_stuck();
+// 0.32.235: kept styles of the other character (companion) and of the played one, every few seconds
+void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops
