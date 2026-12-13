@@ -3,12 +3,14 @@
 #include "gui_banner.hpp"
 #include "gui_presets.hpp"
 #include "input_device.hpp"
+#include "mouse_ui.hpp"
 
 #include <windows.h>
 #include <objidl.h>
 #include <wincodec.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
@@ -42,9 +44,24 @@ struct State {
     InputDevice device = InputDevice::Keyboard;
     PadKind pad = PadKind::Xbox;
     uint64_t serial = 0; // + 1 on every change the window must draw
+    int hover_kind = 0, hover_row = -1; // 0.32.270: the mouse over an arrow of a row
 };
 std::mutex g_mutex;
 State g_state;
+
+std::vector<GuiInput> g_mouse_out; // 0.32.270: clicks, handed out by gui_tick (g_mutex)
+
+// 0.32.270: what can be clicked, in window pixels (written by render on the UI thread, read by the mouse hook)
+enum HitKind { kHitNone = 0, kHitTab, kHitRow, kHitLeft, kHitRight, kHitCard, kHitUp, kHitDown, kHitPageL, kHitPageR, kHitClose };
+struct Hit {
+    RECT r;
+    int kind, row, sub;
+};
+std::mutex g_hit_mutex;
+std::vector<Hit> g_hits;
+POINT g_hit_place{};
+SIZE g_hit_size{};
+bool g_hit_valid = false;
 
 std::atomic<bool> g_open_flag{false};
 std::atomic<int> g_open_request{0}; // 1 open, 2 open as setup, 3 close
@@ -406,6 +423,8 @@ void render(const State& s)
     }
     HGDIOBJ old_bmp = SelectObject(mem, bmp);
     auto* px = static_cast<uint8_t*>(bits);
+    std::vector<Hit> hits;
+    auto hit = [&](int l, int t, int r2, int b, int kind, int row, int sub = 0) { hits.push_back({{l, t, r2, b}, kind, row, sub}); };
     {
         Painter p(mem, u);
         p.fill(0, 0, W, H, kPanel);
@@ -451,6 +470,7 @@ void render(const State& s)
             HFONT f = p.font(14, FW_SEMIBOLD);
             const int cap_h = tabs_h * 3 / 4;
             const int lw = p.keycap(pad, y + (tabs_h - cap_h) / 2, cap_h, k.page_l);
+            hit(pad, y, pad + lw, y + tabs_h, kHitPageL, -1);
             int x = pad + lw + u;
             const int right_w = p.keycap(0, 0, cap_h, k.page_r, false);
             for (size_t i = 0; i < s.pages.size(); ++i) {
@@ -466,9 +486,11 @@ void render(const State& s)
                 p.text(f, on ? kText : kText2, x + (pw - ns.cx) / 2, y + (tabs_h - ns.cy) / 2, name);
                 if (on)
                     p.fill(x + u / 2, y + tabs_h - std::max(2, u / 5), pw - u, std::max(2, u / 5), kAccent);
+                hit(x, y, x + pw, y + tabs_h, kHitTab, static_cast<int>(i));
                 x += pw + u / 2;
             }
             p.keycap(W - pad - right_w, y + (tabs_h - cap_h) / 2, cap_h, k.page_r);
+            hit(W - pad - right_w, y, W - pad, y + tabs_h, kHitPageR, -1);
             p.fill(pad, y + tabs_h, W - 2 * pad, std::max(1, u / 10), kBorder);
             y += tabs_h + u * 2;
         }
@@ -565,6 +587,8 @@ void render(const State& s)
                         DeleteObject(thin);
                         SelectObject(mem, ob);
                     }
+                    for (int c = 0; c < n; ++c)
+                        hit(border(c, ch / 2), y0, border(c + 1, ch / 2), y0 + ch, kHitCard, i, c);
                     for (int c = 0; c < n; ++c) {
                         const GuiCard& card = r.cards[c];
                         const bool on = c == pick;
@@ -641,6 +665,7 @@ void render(const State& s)
                     p.box(rx, y, rw, row_h, u * 8 / 10, sel ? kAccent : kPanel2, sel ? kAccent : kControl);
                     const SIZE ls = p.measure(lfb, label);
                     p.text(lfb, sel ? kWhite : kText, rx + (rw - ls.cx) / 2, cy - ls.cy / 2, label);
+                    hit(rx, y, rx + rw, y + row_h + row_gap, kHitRow, i);
                     y += row_h + row_gap;
                     continue;
                 }
@@ -668,9 +693,25 @@ void render(const State& s)
                         p.text(nf, kDim, tx - u * 3 / 2 - vs.cx, cy - vs.cy / 2, v);
                     }
                 } else if (r.kind == GuiKind::Choice) {
-                    const std::wstring v = L"\x2039   " + wide(r.value) + L"   \x203A";
+                    // 0.32.270 (Nico: arrows too small for the mouse): two arrow buttons with the value between them
+                    // at a fixed width, so the arrows stay in one column
+                    const std::wstring v = wide(r.value);
                     const SIZE vs = p.measure(vf, v);
-                    p.text(vf, sel ? kText : kText2, right - vs.cx, cy - vs.cy / 2, v);
+                    const int ab = row_h * 3 / 4, vw = std::max(u * 15, static_cast<int>(vs.cx) + u * 2);
+                    const int rb = right + u, lb = rb - ab - vw - ab;
+                    HFONT af = p.font(20, FW_SEMIBOLD);
+                    const int abx[2] = {lb, rb - ab};
+                    for (int side = 0; side < 2; ++side) {
+                        const bool hov = s.hover_row == i && s.hover_kind == (side ? kHitRight : kHitLeft);
+                        if (hov)
+                            p.box(abx[side], cy - ab / 2, ab, ab, u * 6 / 10, kControl, CLR_INVALID);
+                        const std::wstring g = side ? L"\x203A" : L"\x2039";
+                        const SIZE gs = p.measure(af, g);
+                        p.text(af, hov || sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
+                    }
+                    hit(lb, y, lb + ab, y + row_h, kHitLeft, i);
+                    hit(rb - ab, y, rb, y + row_h, kHitRight, i);
+                    p.text(vf, sel ? kText : kText2, lb + ab + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
                 } else {
                     const std::wstring v = wide(r.value);
                     const SIZE vs = p.measure(vf, v);
@@ -682,14 +723,20 @@ void render(const State& s)
                               CLR_INVALID);
                     }
                 }
+                if (selectable(r))
+                    hit(rx, y, rx + rw, y + row_h + row_gap, kHitRow, i);
                 y += row_h + row_gap;
             }
             // scroll marks
             HFONT mf = p.font(12, FW_SEMIBOLD);
-            if (first > 0)
+            if (first > 0) {
                 p.text(mf, kDim, W - pad - u * 6, list_y - u * 2, L"\x25B2 more");
-            if (first + kVisible < n)
+                hit(W - pad - u * 7, list_y - u * 2, W - pad, list_y, kHitUp, -1);
+            }
+            if (first + kVisible < n) {
                 p.text(mf, kDim, W - pad - u * 6, list_y + list_h - u / 2, L"\x25BC more");
+                hit(W - pad - u * 7, list_y + list_h - u / 2, W - pad, list_y + list_h + u * 2, kHitDown, -1);
+            }
         }
         y = list_y + list_h + u;
         // help box for the selected row
@@ -744,10 +791,13 @@ void render(const State& s)
                                                                    {k.page_l + L" " + k.page_r, L"Pages"},
                                                                    {k.close, s.setup ? L"Done" : L"Close"}};
             for (const auto& [cap, what] : items) {
+                const int x_start = x;
                 x += p.keycap(x, fy, cap_h, cap) + u * 2 / 3;
                 const SIZE ws = p.measure(f, what);
                 p.text(f, kDim, x, fy + (cap_h - ws.cy) / 2, what);
                 x += ws.cx + u * 2;
+                if (&cap == &items[4].first)
+                    hit(x_start, fy - u / 2, x - u, fy + cap_h + u / 2, kHitClose, -1);
             }
         }
         GdiFlush();
@@ -780,6 +830,11 @@ void render(const State& s)
     g_bitmap = bmp;
     g_size = {W, H};
     g_place = {area.left + (sw - W) / 2, area.top + (sh - H) / 2};
+    std::lock_guard<std::mutex> lock(g_hit_mutex);
+    g_hits = std::move(hits);
+    g_hit_place = g_place;
+    g_hit_size = g_size;
+    g_hit_valid = true;
 }
 
 void push(bool show)
@@ -804,6 +859,108 @@ void push(bool show)
 
 uint64_t g_drawn_serial = ~0ull;
 bool g_shown = false;
+void poke();
+
+// 0.32.270: the mouse (mouse_ui's hook thread). Hover = the cursor follows the mouse, a click = the row's A, the
+// arrows = left / right, the wheel moves, a right click closes.
+bool on_mouse(MouseEv ev, POINT pt, int wheel)
+{
+    Hit h{{0, 0, 0, 0}, kHitNone, -1, 0};
+    bool inside = false;
+    {
+        std::lock_guard<std::mutex> lock(g_hit_mutex);
+        if (!g_hit_valid)
+            return false;
+        const POINT q{pt.x - g_hit_place.x, pt.y - g_hit_place.y};
+        inside = q.x >= 0 && q.y >= 0 && q.x < g_hit_size.cx && q.y < g_hit_size.cy;
+        if (inside)
+            for (const Hit& x : g_hits)
+                if (PtInRect(&x.r, q)) {
+                    h = x;
+                    break;
+                }
+    }
+    if (!inside && ev != MouseEv::Right)
+        return false;
+    if (ev == MouseEv::Right) {
+        g_open_request = 3;
+        return true;
+    }
+    std::lock_guard<std::mutex> lock(g_mutex);
+    State& s = g_state;
+    if (!s.open || s.waiting_vise)
+        return true;
+    const int pages = static_cast<int>(s.pages.size());
+    if (s.page < 0 || s.page >= pages)
+        return true;
+    s.cursor.resize(s.pages.size(), -1);
+    const std::vector<GuiRow>& rows = s.pages[s.page].rows;
+    const bool on_row = h.row >= 0 && h.row < static_cast<int>(rows.size()) &&
+                        (h.kind == kHitRow || h.kind == kHitLeft || h.kind == kHitRight || h.kind == kHitCard);
+    const uint64_t before = s.serial;
+    switch (ev) {
+    case MouseEv::Move: {
+        const int hk = h.kind == kHitLeft || h.kind == kHitRight ? h.kind : 0;
+        const int hr = hk ? h.row : -1;
+        if (hk != s.hover_kind || hr != s.hover_row) {
+            s.hover_kind = hk;
+            s.hover_row = hr;
+            ++s.serial;
+        }
+        if (on_row && selectable(rows[h.row]) && s.cursor[s.page] != h.row) {
+            s.cursor[s.page] = h.row;
+            ++s.serial;
+        }
+        break;
+    }
+    case MouseEv::Wheel:
+        for (int n = std::abs(wheel); n > 0; --n)
+            move_cursor(s, wheel > 0 ? -1 : 1);
+        ++s.serial;
+        break;
+    case MouseEv::Left:
+        if (h.kind == kHitTab && h.row >= 0 && h.row < pages && h.row != s.page) {
+            s.page = h.row;
+            fix_cursor(s, s.page, 1);
+            ++s.serial;
+        } else if ((h.kind == kHitPageL || h.kind == kHitPageR) && pages) {
+            s.page = (s.page + (h.kind == kHitPageR ? 1 : -1) + pages) % pages;
+            fix_cursor(s, s.page, 1);
+            ++s.serial;
+        } else if (h.kind == kHitUp || h.kind == kHitDown) {
+            move_cursor(s, h.kind == kHitUp ? -1 : 1);
+            ++s.serial;
+        } else if (h.kind == kHitClose) {
+            g_open_request = 3;
+        } else if (on_row) {
+            const GuiRow& r = rows[h.row];
+            if (!selectable(r))
+                break;
+            s.cursor[s.page] = h.row;
+            ++s.serial;
+            if (h.kind == kHitCard) {
+                const int n = static_cast<int>(r.cards.size());
+                const int c = std::clamp(h.sub, 0, std::max(0, n - 1));
+                if (picked_card(s, s.page, r) == c) {
+                    g_mouse_out.push_back({r.id, c}); // a second click on the picked card uses it
+                } else {
+                    s.card.resize(s.pages.size(), -1);
+                    s.card[s.page] = c;
+                }
+            } else if (h.kind == kHitLeft || h.kind == kHitRight) {
+                g_mouse_out.push_back({r.id, h.kind == kHitRight ? 1 : -1});
+            } else {
+                g_mouse_out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
+            }
+        }
+        break;
+    default:
+        break;
+    }
+    if (s.serial != before)
+        poke();
+    return true;
+}
 
 void ui_update()
 {
@@ -814,6 +971,9 @@ void ui_update()
             if (g_shown) {
                 push(false);
                 g_shown = false;
+                mouse_ui_client(0, nullptr, nullptr);
+                std::lock_guard<std::mutex> hl(g_hit_mutex);
+                g_hit_valid = false;
             }
             return;
         }
@@ -832,6 +992,8 @@ void ui_update()
         g_drawn_serial = copy.serial;
     }
     push(true);
+    if (!g_shown)
+        mouse_ui_client(0, g_window, &on_mouse);
     g_shown = true;
 }
 
@@ -1270,6 +1432,14 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         open = g_state.open;
+    }
+    if (open) {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        out.insert(out.end(), g_mouse_out.begin(), g_mouse_out.end());
+        g_mouse_out.clear();
+    } else {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_mouse_out.clear();
     }
     if (!open) {
         if (g_closed_pending) {

@@ -5770,6 +5770,22 @@ std::string menu_caption(const MenuItem& it)
     }
 }
 
+// 0.32.270 (Nico: the panel cannot be used with the mouse): the mouse on the panel's rows (mouse hook thread).
+// Over a row = the cursor goes there; a click = A on it, on an arrow = left / right; the wheel moves.
+void random_panel_mouse(int ev, int idx, int part, int wheel)
+{
+    if (!g_random_on.load() || g_panel_hidden.load())
+        return;
+    if (ev == 0 && idx >= 0) {
+        g_menu_cursor = idx;
+    } else if (ev == 1 && idx >= 0) {
+        g_menu_cursor = idx;
+        g_pad_events.fetch_or(part == 0 ? 1024u : part > 0 ? 2u : 4u);
+    } else if (ev == 3 && wheel) {
+        g_pad_events.fetch_or(wheel > 0 ? 8u : 16u);
+    }
+}
+
 void random_panel_tick()
 {
     {
@@ -5786,6 +5802,7 @@ void random_panel_tick()
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
+    overlay_side_panel_mouse(on ? &random_panel_mouse : nullptr);
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
                             (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0)) : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
@@ -5821,6 +5838,7 @@ void random_panel_tick()
     for (int r = first; r < std::min(total, first + kVisible); ++r) {
         const MenuItem& it = rows[r];
         const std::string sel = r == cur ? "1" : "0";
+        const size_t line_start = menu.size();
         switch (it.type) {
         case MenuRow::Randomize:
             if (!g_loop_armed.load())
@@ -5916,6 +5934,10 @@ void random_panel_tick()
             break;
         }
         }
+        // 0.32.270: a menu row carries its index, so the panel can be clicked (overlay_side_panel_mouse)
+        if (menu.size() > line_start && menu[line_start] == '[' && menu.back() == '\n' &&
+            menu.find('\n', line_start) == menu.size() - 1)
+            menu.insert(menu.size() - 1, "|" + std::to_string(r));
         if (r == cur) {
             // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
             const std::string cap = menu_caption(it);
