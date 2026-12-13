@@ -751,6 +751,26 @@ void detour(NativeCallContext* c)
     // when the shop's look does not wear it (the script then checks outfit 0 itself: nothing worn, not applied).
     if (I == g_included_kits) {
         g_orig[I](c);
+        // 0.32.240: the beard tab's Clean Shaven tile reads "Applied" while no beard is worn. Whatever the game
+        // answers for it, the answer is logged; a "found" is turned into the failure that means applied.
+        if (c->arg_count >= 1 && c->args && c->result) {
+            const uint32_t tile = low(c->args[0]) ? low(c->args[0]) : t_kit_asked;
+            if (tile == kBeardOffTile) {
+                const long long game = static_cast<long long>(c->result[0]);
+                const int applied = npc_style_applied(tile);
+                if (applied == 1 && c->result[0])
+                    c->result[0] = 0;
+                static std::atomic<int> lines{0};
+                if (g_dev_log && lines.fetch_add(1) < 40) {
+                    char line[200];
+                    std::snprintf(line, sizeof line, "dev: the kits of the Clean Shaven tile were asked for a model (%s): "
+                                  "the game answered %lld, no beard worn: %s -> %lld", low(c->args[0]) ? "by its key" : "outfit 0",
+                                  game, applied == 1 ? "yes (applied)" : applied == 0 ? "no" : "unknown",
+                                  static_cast<long long>(c->result[0]));
+                    g_dev_log(line);
+                }
+            }
+        }
         if (c->arg_count >= 1 && c->args && c->result && !c->result[0]) {
             const uint32_t asked = low(c->args[0]);
             const uint32_t key = asked ? asked : t_kit_asked;
@@ -787,7 +807,7 @@ void detour(NativeCallContext* c)
                     }
                 }
             }
-            if (key && !looping && is_virtual_item(key) && !is_reset_item(key)) {
+            if (key && !looping && is_virtual_item(key) && (!is_reset_item(key) || key == kBeardOffTile)) {
                 const int worn = npc_style_applied(key);
                 const uint32_t stand_in = worn == 0 && asked ? unworn_game_beard_colour() : 0;
                 if (stand_in)
