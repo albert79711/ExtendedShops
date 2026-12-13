@@ -366,8 +366,95 @@ void flush_slots()
 // wears them: Jason's bought pixie hair was the broken original next to Lucia, Nico 08:25); their slots stream the
 // file converted for that character unless the played character keeps the same model
 std::unordered_set<size_t> g_comp;
+size_t g_model_repl_size = SIZE_MAX; // 0.32.289: g_repl size the model index below was built for
 size_t g_repl_cursor = 0; // 0.32.184: where the last tick's time ran out (0 = a pass is done)
 bool g_repl_pass_on = false;
+// 0.32.289: what a pass over the list did. The pass after a character switch (and the first of a session) writes
+// one line instead of one per slot: 12,000 log lines were a good part of the 80-120 s such a pass took.
+struct PassCount {
+    int on = 0, back = 0, busy = 0;
+};
+PassCount g_pass;
+bool g_pass_quiet = true;
+int g_pass_rig = 0;      // the body of the pass that is under way (g_repl_cursor != 0)
+bool g_pass_redo = false; // a pass that ended in the per-frame tick put replacements on: fitted kits are redone
+// One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
+// Returns true when a converted file went on.
+bool repl_one(size_t idx, int rig)
+{
+    bool on_now = false;
+    Repl& r = g_repl[idx];
+    if (r.never && !r.checked) {
+        // left on the converted file by an older build: give the slot its own file back once it is free
+        const uint32_t s0 = str_of(r.hash, r.type);
+        uint32_t h0 = 0;
+        if (s0 != 0xFFFFFFFF && slot_handle(s0, h0)) {
+            r.checked = true;
+            const uint32_t raw = raw_entry((g_dir_utf8 + r.path).c_str());
+            if (raw != 0xFFFF && h0 == raw && (r.own = saved_own(r.hash)) != 0)
+                r.ours = true;
+        }
+    }
+    const bool want = (rig == r.rig || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+    if (r.fresh && (r.failed || r.never || r.rig != rig)) {
+        r.fresh = false;
+    } else if (r.fresh && want == r.ours) {
+        const uint32_t s1 = str_of(r.hash, r.type);
+        if (s1 == 0xFFFFFFFF || !slot_loaded(s1))
+            r.fresh = false; // the next load reads the new file
+    }
+    if (want == r.ours)
+        return false;
+    const uint32_t str = str_of(r.hash, r.type);
+    uint32_t h = 0;
+    if (str == 0xFFFFFFFF || !slot_handle(str, h))
+        return false;
+    if (want && r.raw == 0xFFFF)
+        r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+    if (want && r.raw != 0xFFFF && h == r.raw) {
+        // still ours from before a hot reload (the slot was in use when the old instance left)
+        r.ours = true;
+        r.own = saved_own(r.hash);
+        if (g_log && !g_pass_quiet) {
+            char line[300];
+            snprintf(line, sizeof line, "body fit: model %016llX still streams the converted file (own file %08X)", (unsigned long long)r.hash, r.own);
+            g_log(line);
+        }
+        return false;
+    }
+    if (slot_loaded(str))
+    {
+        if (want != r.ours)
+            ++g_pass.busy;
+        return false; // in use: try again later
+    }
+    char line[400];
+    if (want) {
+        if (r.raw == 0xFFFF)
+            r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+        if (r.raw == 0xFFFF) {
+            r.failed = true;
+            snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened", r.path.c_str(), (unsigned long long)r.hash);
+        } else {
+            r.own = h;
+            save_own(r.hash, h);
+            set_handle(str, r.raw);
+            r.ours = on_now = true;
+            ++g_pass.on;
+            r.fresh = false;
+            snprintf(line, sizeof line, "body fit: model %016llX now streams from the converted file %s (own file %08X)", (unsigned long long)r.hash, r.path.c_str(), h);
+        }
+    } else {
+        if (r.own)
+            set_handle(str, r.own);
+        r.ours = false;
+        ++g_pass.back;
+        snprintf(line, sizeof line, "body fit: model %016llX streams from its own file again", (unsigned long long)r.hash);
+    }
+    if (g_log && (!g_pass_quiet || r.failed))
+        g_log(line);
+    return on_now;
+}
 // Returns true when a replacement went on (kits fitted with a stand-in model must be dressed again).
 bool repl_tick(int rig, double budget_ms = 15.0)
 {
@@ -376,76 +463,16 @@ bool repl_tick(int rig, double budget_ms = 15.0)
     QueryPerformanceCounter(&t0);
     QueryPerformanceFrequency(&fq);
     size_t idx = g_repl_cursor;
+    if (idx == 0)
+        g_pass = PassCount{};
+    g_pass_rig = rig;
     for (; idx < g_repl.size(); ++idx) {
         if (budget_ms > 0 && (idx & 15) == 15) {
             QueryPerformanceCounter(&t1);
             if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > budget_ms)
                 break;
         }
-        Repl& r = g_repl[idx];
-        if (r.never && !r.checked) {
-            // left on the converted file by an older build: give the slot its own file back once it is free
-            const uint32_t s0 = str_of(r.hash, r.type);
-            uint32_t h0 = 0;
-            if (s0 != 0xFFFFFFFF && slot_handle(s0, h0)) {
-                r.checked = true;
-                const uint32_t raw = raw_entry((g_dir_utf8 + r.path).c_str());
-                if (raw != 0xFFFF && h0 == raw && (r.own = saved_own(r.hash)) != 0)
-                    r.ours = true;
-            }
-        }
-        const bool want = (rig == r.rig || (rig && g_comp.count(idx))) && !r.failed && !r.never;
-        if (r.fresh && (r.failed || r.never || r.rig != rig)) {
-            r.fresh = false;
-        } else if (r.fresh && want == r.ours) {
-            const uint32_t s1 = str_of(r.hash, r.type);
-            if (s1 == 0xFFFFFFFF || !slot_loaded(s1))
-                r.fresh = false; // the next load reads the new file
-        }
-        if (want == r.ours)
-            continue;
-        const uint32_t str = str_of(r.hash, r.type);
-        uint32_t h = 0;
-        if (str == 0xFFFFFFFF || !slot_handle(str, h))
-            continue;
-        if (want && r.raw == 0xFFFF)
-            r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
-        if (want && r.raw != 0xFFFF && h == r.raw) {
-            // still ours from before a hot reload (the slot was in use when the old instance left)
-            r.ours = true;
-            r.own = saved_own(r.hash);
-            if (g_log) {
-                char line[300];
-                snprintf(line, sizeof line, "body fit: model %016llX still streams the converted file (own file %08X)", (unsigned long long)r.hash, r.own);
-                g_log(line);
-            }
-            continue;
-        }
-        if (slot_loaded(str))
-            continue; // in use: try again later
-        char line[400];
-        if (want) {
-            if (r.raw == 0xFFFF)
-                r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
-            if (r.raw == 0xFFFF) {
-                r.failed = true;
-                snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened", r.path.c_str(), (unsigned long long)r.hash);
-            } else {
-                r.own = h;
-                save_own(r.hash, h);
-                set_handle(str, r.raw);
-                r.ours = on_now = true;
-                r.fresh = false;
-                snprintf(line, sizeof line, "body fit: model %016llX now streams from the converted file %s (own file %08X)", (unsigned long long)r.hash, r.path.c_str(), h);
-            }
-        } else {
-            if (r.own)
-                set_handle(str, r.own);
-            r.ours = false;
-            snprintf(line, sizeof line, "body fit: model %016llX streams from its own file again", (unsigned long long)r.hash);
-        }
-        if (g_log)
-            g_log(line);
+        on_now = repl_one(idx, rig) || on_now;
     }
     flush_slots();
     g_repl_pass_on = g_repl_pass_on || on_now;
@@ -454,6 +481,16 @@ bool repl_tick(int rig, double budget_ms = 15.0)
         return false;
     }
     g_repl_cursor = 0;
+    if (g_pass_quiet) {
+        g_pass_quiet = false;
+        if (g_log && (g_pass.on || g_pass.back || g_pass.busy)) {
+            char line[240];
+            snprintf(line, sizeof line,
+                     "body fit: pass for body %d done: %d slots stream the converted files now, %d their own again, %d still in use by the game (they follow once it lets go)",
+                     rig, g_pass.on, g_pass.back, g_pass.busy);
+            g_log(line);
+        }
+    }
     const bool any = g_repl_pass_on;
     g_repl_pass_on = false;
     return any;
@@ -738,7 +775,13 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
                 set_handle(str, r.own);
         }
     g_repl.clear();
+<<<<<<< HEAD
     g_listed_n = size_t(-1);
+=======
+    g_repl_cursor = 0;
+    g_pass_quiet = true;
+    g_model_repl_size = SIZE_MAX;
+>>>>>>> f3d700b9fb8519c91b741dafed93f0ca127b4eef
     {
         const size_t slash = file.find_last_of(L"\\/");
         const std::wstring dir = slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1);
@@ -1183,13 +1226,104 @@ void body_fit_note_shop_preview(uint32_t kit)
     if (g_prev_times.size() > 2000)
         g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 1000);
 }
+// 0.32.289: the slots of one kit (its models and their named strand parts) are brought to the played body's files
+// right now, ahead of the pass over the whole list. Nico 17:53: after a switch to Jason "many hairstyles broken"
+// (NPC Hairstyle 27, 141, 389, 592, 601, 708): the pass after the switch took 80 s and what was previewed in that
+// time loaded half its parts from the files fitted for Lucia's head, and kept them while it stayed loaded.
+namespace {
+std::unordered_map<uint64_t, std::vector<uint32_t>> g_model_repl; // model -> its entries and its strand parts'
+void build_model_repl()
+{
+    g_model_repl.clear();
+    g_model_repl_size = g_repl.size();
+    std::vector<std::pair<std::string, uint32_t>> stems;
+    stems.reserve(g_repl.size());
+    for (size_t q = 0; q < g_repl.size(); ++q)
+        stems.emplace_back(stem_of(g_repl[q].path), uint32_t(q));
+    std::sort(stems.begin(), stems.end());
+    for (size_t q = 0; q < g_repl.size(); ++q) {
+        const Repl& r = g_repl[q];
+        if (r.type != 4)
+            continue;
+        std::string base = stem_of(r.path);
+        if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+            base.resize(base.size() - 5);
+        std::vector<uint32_t>& list = g_model_repl[r.hash];
+        list.push_back(uint32_t(q));
+        if (base.size() < 8)
+            continue;
+        for (auto it = std::lower_bound(stems.begin(), stems.end(), std::make_pair(base, uint32_t(0)));
+             it != stems.end() && it->first.compare(0, base.size(), base) == 0; ++it)
+            if (it->second != q && g_repl[it->second].rig == r.rig)
+                list.push_back(it->second);
+    }
+}
+// g_mx held, game thread. Returns how many slots changed.
+int swap_kit_now(uint32_t kit)
+{
+    const int rig = g_rig;
+    if (!g_base || !rig || g_repl.empty() || !kit)
+        return 0;
+    if (g_model_repl_size != g_repl.size())
+        build_model_repl();
+    static uint64_t indexed_at = 0;
+    uintptr_t rec = kit_record(kit);
+    if (!rec && GetTickCount64() - indexed_at > 1000) {
+        indexed_at = GetTickCount64();
+        build_index();
+        rec = kit_record(kit);
+    }
+    const PassCount before = g_pass;
+    const bool quiet = g_pass_quiet;
+    g_pass_quiet = true;
+    uint32_t k = kit;
+    for (int depth = 0; depth < 4 && rec; ++depth) {
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            uint64_t m = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            const auto it = g_model_repl.find(m);
+            if (it == g_model_repl.end())
+                continue;
+            for (uint32_t q : it->second)
+                if (q < g_repl.size())
+                    repl_one(q, rig);
+        }
+        k = base;
+        rec = k ? kit_record(k) : 0;
+    }
+    g_pass_quiet = quiet;
+    flush_slots();
+    const int on = g_pass.on - before.on, back = g_pass.back - before.back, busy = g_pass.busy - before.busy;
+    static std::unordered_map<uint32_t, uint64_t> told;
+    if (g_log && (on || back || busy) && told.size() < 4000) {
+        uint64_t& at = told[kit];
+        if (on || back || GetTickCount64() - at > 30000) {
+            at = GetTickCount64();
+            char line[220];
+            std::snprintf(line, sizeof line,
+                          "body fit: kit %08X shown: %d of its slots got the converted file first, %d their own again, %d are in use by the game (old shape until it lets go)",
+                          kit, on, back, busy);
+            g_log(line);
+        }
+    }
+    return on + back;
+}
+} // namespace
+
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
+    swap_kit_now(kit);
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
 }
 
+<<<<<<< HEAD
 namespace {
 int& last_body_rig()
 {
@@ -1232,12 +1366,86 @@ void body_fit_early_tick(double dt)
         g_log(std::string("body fit: converted files of the ") + (last_rig == 1 ? "female" : "male") +
               " body (played last) switched on before the first look loads" + (on ? "" : " (nothing to switch)"));
     }
+=======
+// 0.32.289, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
+// only went on inside body_fit_tick, which kept_styles calls twice a second: 15 ms of work per half second.
+void body_fit_swap_tick()
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base || g_repl.empty())
+        return;
+    if (g_repl_cursor) {
+        if (repl_tick(g_pass_rig, 6.0))
+            g_pass_redo = true;
+        return;
+    }
+    // file entries of the converted files looked up ahead (both bodies), 1.5 ms per frame: a pass after a switch
+    // then only sets handles
+    static size_t warm = 0;
+    if (warm >= g_repl.size())
+        return;
+    LARGE_INTEGER t0, fq, t1;
+    QueryPerformanceCounter(&t0);
+    QueryPerformanceFrequency(&fq);
+    for (; warm < g_repl.size(); ++warm) {
+        Repl& r = g_repl[warm];
+        if (r.raw == 0xFFFF && !r.failed && !r.never)
+            r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+        QueryPerformanceCounter(&t1);
+        if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > 1.5) {
+            ++warm;
+            break;
+        }
+    }
+}
+
+namespace {
+// g_mx held: the played body changed
+void rig_changed(int rig)
+{
+    undo_all();
+    g_rig = rig;
+    g_repl_cursor = 0;
+    g_repl_pass_on = false;
+    g_pass_quiet = true;
+    if (g_base && !g_repl.empty() && rig && repl_tick(rig, 8.0))
+        g_pass_redo = true;
+}
+int g_last_played_rig = 0;
+double g_since_fit = 0.0;
+} // namespace
+
+// 0.32.289: the played model as soon as kept_styles knows it (also in a loading screen and while it dresses, where
+// body_fit_tick is not reached): a switch starts the pass at once. True when the played character changed.
+bool body_fit_model_seen(uint32_t model)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    if (!rig)
+        return false;
+    const bool switched = g_last_played_rig && g_last_played_rig != rig;
+    g_last_played_rig = rig;
+    if (rig != g_rig) {
+        rig_changed(rig);
+        g_since_fit = 10.0;
+        if (g_log && switched)
+            g_log(std::string("body fit: the played character changed to ") + (rig == 1 ? "Lucia" : "Jason") +
+                  ": the converted files are switched now, the mod's own NPC outfit requests are given back for a moment");
+    }
+    return switched;
+>>>>>>> f3d700b9fb8519c91b741dafed93f0ca127b4eef
 }
 
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 {
     std::vector<uint32_t> reload;
-    static double since = 0.0;
+    // 0.32.289: real time. dt is one frame's time, but this runs twice a second: "every 2 s" was about every
+    // minute, so a slot the game had in use at a switch got its file a minute or more after it was free
+    double& since = g_since_fit;
+    static uint64_t last_ms = 0;
+    const uint64_t now_ms = GetTickCount64();
+    dt = last_ms ? std::min(5.0, double(now_ms - last_ms) / 1000.0) : dt;
+    last_ms = now_ms;
     since += dt;
     {
         std::wstring file;
@@ -1263,8 +1471,12 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
     if (rig != g_rig) {
-        undo_all();
-        g_rig = rig;
+        if (rig) {
+            rig_changed(rig);
+        } else {
+            undo_all();
+            g_rig = rig;
+        }
         since = 10.0;
     }
     // Converted files go on as early as possible (before the models stream in): until the played body is known,
@@ -1303,12 +1515,14 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     }
     if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
         // a pass that ran over several ticks (0.32.184) ended with replacements: the 2 s tick dresses again
-        since = 2.0;
+        g_pass_redo = true;
     }
-    if (since < 2.0)
+    if (g_pass_redo)
+        since = 2.0;
+    if (since < 2.0 || g_repl_cursor)
         return reload;
     since = 0.0;
-    if (!g_repl.empty() && repl_tick(rig)) {
+    if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself
         std::vector<uint32_t> again;
         for (const Patch& pt : g_patches)
