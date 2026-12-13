@@ -2201,6 +2201,11 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
         extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
         extshops::set_layout_research(research);
+        // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+        const bool pause = !research && s.developer &&
+                           GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
+        extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
+        extshops::set_pause_research(pause);
     }
     extshops::hook_times_enable(s.developer);
     extshops::set_game_calls_host(host);
