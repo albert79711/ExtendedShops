@@ -184,6 +184,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
     g_random.hair_length = num(L"hair_length", 0, 0, 3);              // 0.32.253
     g_random.dreads = num(L"dreads", 0, 0, 2);
+    g_random.hair_colour = num(L"hair_colour", 0, 0, 7);          // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -1815,6 +1816,8 @@ void VISE_CALL on_tick(void*, double dt)
         WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
     }
+    if (const int hc = extshops::kept_styles_take_hair_colour_change(); hc >= 0)
+        WritePrivateProfileStringW(L"Random", L"hair_colour", std::to_wstring(hc).c_str(), g_ini.c_str());
     if (const int o = extshops::kept_styles_take_only_es_change(); o >= 0)
         WritePrivateProfileStringW(L"Random", L"only_es_styles", o ? L"1" : L"0", g_ini.c_str());
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)

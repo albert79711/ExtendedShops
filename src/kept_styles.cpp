@@ -18,6 +18,7 @@
 #include "style_themes.hpp"
 #include "hair_types.hpp"
 #include "hair_duplicates.hpp"
+#include "hair_colour_families.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
 #include "portrait_refresh.hpp"
@@ -4440,6 +4441,43 @@ std::atomic<int> g_tag_change{-1};
 std::atomic<int> g_better_change{-1};
 std::atomic<int> g_only_es_change{-1};
 std::atomic<int> g_hair_pref_change{-1};
+// 0.32.340 (Nico): Hair colour row = the game's colour families (kit property 7B0E292D)
+std::atomic<int> g_hair_colour_change{-1};
+constexpr const char* kHairColourNames[] = {"Any", "Blonde", "Brown", "Black", "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
+constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
+// family of a hair colour key: the generated table, else the kit store's property (kits not in the offline files);
+// a kit not in the store now is asked again after a minute
+uint8_t hair_colour_family(uint32_t key)
+{
+    {
+        const HairColourFamily* const end = std::end(kHairColourFamilies);
+        const HairColourFamily* const it = std::lower_bound(std::begin(kHairColourFamilies), end, key,
+                                            [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
+        if (it != end && it->kit == key)
+            return it->family;
+    }
+    static std::unordered_map<uint32_t, uint8_t> cache;
+    static std::unordered_map<uint32_t, uint64_t> retry_at;
+    if (const auto it = cache.find(key); it != cache.end())
+        return it->second;
+    const uint64_t now = GetTickCount64();
+    if (const auto it = retry_at.find(key); it != retry_at.end() && now < it->second)
+        return 0;
+    std::vector<uint32_t> kits = kits_of_item(key);
+    if (std::find(kits.begin(), kits.end(), key) == kits.end())
+        kits.insert(kits.begin(), key);
+    for (uint32_t k : kits) {
+        uint32_t v = 0;
+        if (body_fit_kit_property(k, 0x7B0E292Du, v)) {
+            const uint8_t f = hair_colour_family_of_value(v);
+            cache[key] = f;
+            log("random look: hair color %08X: family %08X read from the kit store (%s)", key, v, f ? kHairColourNames[f] : "unknown");
+            return f;
+        }
+    }
+    retry_at[key] = now + 60000;
+    return 0;
+}
 std::atomic<int> g_lucia_beard_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
@@ -4841,6 +4879,20 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
         if (!q.npc.empty() || !q.game.empty())
             hair = std::move(q);
+    }
+    // 0.32.340 (Nico): preferred hair colour family; a family no colour meets leaves the pool as it is
+    if (g_random.hair_colour > 0 && g_random.hair_colour < kHairColourCount) {
+        RandomPools q;
+        for (uint32_t k : hair_colour.npc)
+            if (hair_colour_family(k) == g_random.hair_colour)
+                q.npc.push_back(k);
+        for (uint32_t k : hair_colour.game)
+            if (hair_colour_family(k) == g_random.hair_colour)
+                q.game.push_back(k);
+        log("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour], q.npc.size() + q.game.size(),
+            hair_colour.npc.size() + hair_colour.game.size());
+        if (!q.npc.empty() || !q.game.empty())
+            hair_colour = std::move(q);
     }
     if (g_random.only_es)
         for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz})
@@ -5852,7 +5904,7 @@ extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads,
-                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section }; // 0.32.259, 266
+                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section, HairColour }; // 0.32.259, 266
 // 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
@@ -5951,7 +6003,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Label, 1},      {MenuRow::Style, -1}};
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
-                          MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads})
+                          MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
             rows.push_back({r, -1});
     rows.push_back({MenuRow::Label, 0});
     rows.push_back({MenuRow::Section, 0});
@@ -6038,6 +6090,7 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::Theme: return "Styles of this theme are picked first (hair, makeup, tattoos ...)";
     case MenuRow::HairLength: return "Which hair lengths new looks pick";
     case MenuRow::Dreads: return "Dreadlocks allowed, left out, or only them";
+    case MenuRow::HairColour: return "Which hair colors new looks pick (the game's own color groups)";
     case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
     case MenuRow::Better: return "On: a style that was just worn sits out the next 10 to 20 looks";
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
@@ -6140,6 +6193,9 @@ void random_panel_tick()
             menu += "[" + sel + "v|Hair length|" + kLen[std::clamp(g_random.hair_length, 0, 3)] + "\n";
             break;
         }
+        case MenuRow::HairColour:
+            menu += "[" + sel + "v|Hair color|" + kHairColourNames[std::clamp(g_random.hair_colour, 0, kHairColourCount - 1)] + "\n";
+            break;
         case MenuRow::Dreads: {
             static const char* const kDr[] = {"Allowed", "None", "Only dreads"};
             menu += "[" + sel + "v|Dreads|" + kDr[std::clamp(g_random.dreads, 0, 2)] + "\n";
@@ -7339,6 +7395,12 @@ bool menu_value_change(int dir)
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
         return true;
+    case MenuRow::HairColour:
+        g_random.hair_colour = (g_random.hair_colour + (dir > 0 ? 1 : kHairColourCount - 1)) % kHairColourCount;
+        g_hair_colour_change = g_random.hair_colour;
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
     case MenuRow::Dreads:
         g_random.dreads = (g_random.dreads + (dir > 0 ? 1 : 2)) % 3;
         g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
@@ -7544,6 +7606,12 @@ void random_pad_tick(const vise::Host& host)
         case MenuRow::HairLength:
             g_random.hair_length = (g_random.hair_length + 1) % 4;
             g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
+            play_sound_cue(SoundCue::Up);
+            g_random_include_gen.fetch_add(1);
+            break;
+        case MenuRow::HairColour:
+            g_random.hair_colour = (g_random.hair_colour + 1) % kHairColourCount;
+            g_hair_colour_change = g_random.hair_colour;
             play_sound_cue(SoundCue::Up);
             g_random_include_gen.fetch_add(1);
             break;
@@ -9071,6 +9139,7 @@ int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }
 int kept_styles_take_only_es_change() { return g_only_es_change.exchange(-1); }
 int kept_styles_take_hair_pref_change() { return g_hair_pref_change.exchange(-1); }
+int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange(-1); }
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 bool lucia_played() { return g_player_model.load() == kLuciaModel; }
 bool kept_styles_random_tag(int i) { return tag_on(i); }
