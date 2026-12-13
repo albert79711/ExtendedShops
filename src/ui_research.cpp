@@ -448,6 +448,8 @@ void pause_research(void* element, bool after)
 namespace extshops {
 namespace {
 std::atomic<bool> g_icon_on{false};
+std::atomic<bool> g_rename_on{true};
+std::atomic<bool> g_any_on{false};
 void (*g_icon_log)(const std::string&) = nullptr;
 SafeMutex g_icon_mutex;
 const void* g_icon_lists[16] = {};
@@ -525,16 +527,18 @@ bool rewrite_leaf(const void* element, const char* text)
 }
 } // namespace
 
-void pause_icon_configure(bool on, void (*log)(const std::string&))
+void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
 {
     g_icon_log = log;
     g_icon_since = GetTickCount64();
     g_icon_on = on;
+    g_rename_on = rename;
+    g_any_on = on || rename;
 }
 
 void pause_icon_before_parse(void* element)
 {
-    if (!element || !g_icon_on.load(std::memory_order_relaxed) || GetTickCount64() - g_icon_since < 45000)
+    if (!element || !g_any_on.load(std::memory_order_relaxed) || GetTickCount64() - g_icon_since < 45000)
         return; // not at boot: the parser reads all game data then
     // up the parents to a row list ("Children" with 6..12 rows) that holds two Settings icons
     const void* at = element;
@@ -590,6 +594,11 @@ void pause_icon_before_parse(void* element)
                 find_leaves(copy, "Texture", tex, 0, b1);
                 find_leaves(copy, "TextureDictionary", dict, 0, b2);
                 int changed = 0, failed = 0;
+                const bool icon = g_icon_on.load();
+                if (!icon) {
+                    tex.clear();
+                    dict.clear();
+                }
                 for (const Leaf& t : tex)
                     if (t.text.rfind("index_settings", 0) == 0)
                         (rewrite_leaf(t.element, kIconName) ? changed : failed)++;
@@ -601,15 +610,36 @@ void pause_icon_before_parse(void* element)
                 // symbols. Their target paths are pointed at nothing in the copy, so the logo keeps its colours.
                 std::vector<Leaf> paths;
                 int b3 = 1500;
-                find_leaves(copy, "Path", paths, 0, b3);
+                if (icon)
+                    find_leaves(copy, "Path", paths, 0, b3);
                 int untinted = 0;
                 for (const Leaf& p : paths)
                     if (p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon" ||
                         p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon_Focused")
                         (rewrite_leaf(p.element, "GRD_List_Item_Content.PAN_Icon.NO_TINT") ? untinted : failed)++;
                 changed += untinted;
+                // 0.32.276 (Nico 13:24-13:27: the row stayed drawn as highlighted after the cursor left it, also with
+                // the game's own icon): the copy keeps the Settings row's name PREFAB_List_Item_Settings, so two rows of
+                // the list share one name and the highlight is taken off the first of them only. The copy gets a name
+                // of its own. [ExtendedShops] pause_row_name=0 leaves it.
+                bool renamed = false;
+                if (g_rename_on.load()) {
+                    uint8_t r[kElementBytes];
+                    if (rd(copy, r, sizeof r))
+                        for (const void* c : children_of(r)) {
+                            uint8_t ce[kElementBytes];
+                            std::string t;
+                            if (rd(c, ce, sizeof ce) && elem_name(ce) == "Name" && leaf_text(ce, t) &&
+                                t == "PREFAB_List_Item_Settings") {
+                                renamed = rewrite_leaf(c, "PREFAB_List_Item_ExtShop");
+                                if (!renamed)
+                                    ++failed;
+                                break;
+                            }
+                        }
+                }
                 if (g_icon_log && g_icon_lines++ < 20)
-                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " names changed, " + std::to_string(untinted) + " of them icon tints" +
+                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " names changed, " + std::to_string(untinted) + " of them icon tints" + (renamed ? ", row renamed" : "") +
                                (failed ? ", " + std::to_string(failed) + " could not be changed" : std::string()) + ")");
                 return;
             }
