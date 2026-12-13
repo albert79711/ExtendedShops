@@ -4239,7 +4239,14 @@ constexpr RandomTag kRandomTags[kRandomTagCount] = {
 constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i) { return i >= 0 && i < kRandomTagCount ? kRandomTags[i].title : "?"; }
 const char* random_tag_key(int i) { return i >= 0 && i < kRandomTagCount ? kRandomTags[i].key : ""; }
-bool tag_on(int i) { return (g_random.tags >> i) & 1u; }
+// 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character.
+bool lucia_played();
+bool tag_on(int i)
+{
+    if ((i == 2 || i == 3) && lucia_played())
+        return (g_random.lucia_beard >> (i - 2)) & 1u;
+    return (g_random.tags >> i) & 1u;
+}
 // The old kind switches follow the tags.
 void sync_inc_from_tags()
 {
@@ -4291,6 +4298,7 @@ std::atomic<int> g_tag_change{-1};
 std::atomic<int> g_better_change{-1};
 std::atomic<int> g_only_es_change{-1};
 std::atomic<int> g_hair_pref_change{-1};
+std::atomic<int> g_lucia_beard_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
 
@@ -4629,7 +4637,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted = (model != kLuciaModel || g_options.lucia_beards) &&
-                              (forced ? forced->beard : all ? g_random.beard : what == RandomWhat::Beard || beard_colour_only);
+                              (forced ? forced->beard : all ? (tag_on(kTagBeard) || tag_on(kTagBeardColour)) : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
             add(pick_themed(beard));
@@ -5293,10 +5301,7 @@ void pad_thread_main()
                 g_report_style = true;
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(32);
-            else if (o.pad_back && (pressed & o.pad_back) && g_random_on.load(std::memory_order_relaxed))
-                g_pad_events.fetch_or(64);
-            else if (o.pad_keep && (pressed & o.pad_keep) && g_random_on.load(std::memory_order_relaxed))
-                g_pad_events.fetch_or(128);
+            // 0.32.253 (Nico): R3 + left / right combos removed (previous / keep are panel buttons)
             else if (o.pad_style && (pressed & o.pad_style) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(256);
             else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
@@ -6078,6 +6083,15 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
         if (!in(shop, k) && !is_style_kit(k))
             if (const uint32_t c = kit_category(k); c && !in(cats, c) && !in(style_cats, c))
                 cats.push_back(c);
+    if (add.empty() && model && !cats.empty()) {
+        // 0.32.253 (Nico: Jason's underwear only took off the shoes): Jason wears his underwear under his clothes all
+        // the time, so the studio copy wears no kit he lacks and nothing was learned after the first outfit. When the
+        // copy wears the known underwear, the player's other categories are his current clothes: learn them too.
+        const auto known = g_uw_looks.find(model);
+        if (known != g_uw_looks.end() && !known->second.add.empty() &&
+            std::all_of(known->second.add.begin(), known->second.add.end(), [&](uint32_t k) { return in(shop, k); }))
+            add = known->second.add;
+    }
     if (add.empty() || cats.empty() || !model)
         return;
     if (cats.size() > kUnderwearMaxCats) {
@@ -6576,6 +6590,20 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         for (uint32_t k : uw->second.add)
             if (const uint32_t c = kit_category(k); c && std::find(look.cats.begin(), look.cats.end(), c) == look.cats.end())
                 look.cats.push_back(c);
+        // 0.32.253: clothing categories learned for the other character count too (both share most clothing
+        // categories, e.g. 7B420F92); the other character's underwear categories stay out.
+        std::vector<uint32_t> other_uw;
+        for (const auto& [m, l] : g_uw_looks)
+            if (m != uw_model)
+                for (uint32_t k : l.add)
+                    if (const uint32_t c = kit_category(k))
+                        other_uw.push_back(c);
+        for (const auto& [m, l] : g_uw_looks)
+            if (m != uw_model)
+                for (uint32_t c : l.cats)
+                    if (std::find(look.cats.begin(), look.cats.end(), c) == look.cats.end() &&
+                        std::find(other_uw.begin(), other_uw.end(), c) == other_uw.end())
+                        look.cats.push_back(c);
     }
     static const uint64_t base_copy = native_of(host, "MISC::_COPY_PED_BASE_OUTFIT_TO_COLLECTION"),
                           kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
@@ -7067,14 +7095,8 @@ void random_pad_tick(const vise::Host& host)
         }
     } else if ((ev & (2 | 4)) && g_random.panel && !g_panel_hidden.load() && menu_value_change((ev & 2) ? 1 : -1)) {
         // 0.32.110: left / right changed the value of the panel menu's row
-    } else if (ev & 2) {
-        g_random_asked = true;
-        log("random look: new look asked on the controller");
-        random_message(host, std::string("New random look (") + random_what_name(static_cast<RandomWhat>(g_random_what.load())) + ")");
-    } else if (ev & 4) {
-        // 0.32.102: D-pad left = the look before (the loop is a row of the panel menu now)
-        g_pad_events.fetch_or(64);
     }
+    // 0.32.253 (Nico): left / right only change values; no new / previous look on them any more
 }
 
 // 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop). The shop plays a facial clip from its
@@ -8080,12 +8102,18 @@ int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }
 int kept_styles_take_only_es_change() { return g_only_es_change.exchange(-1); }
 int kept_styles_take_hair_pref_change() { return g_hair_pref_change.exchange(-1); }
+int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
+bool lucia_played() { return g_player_model.load() == kLuciaModel; }
 bool kept_styles_random_tag(int i) { return tag_on(i); }
 void kept_styles_set_random_tag(int i, bool on)
 {
     if (i < 0 || i >= kRandomTagCount)
         return;
-    if (on)
+    if ((i == 2 || i == 3) && lucia_played()) {
+        const uint32_t bit = 1u << (i - 2);
+        g_random.lucia_beard = on ? (g_random.lucia_beard | bit) : (g_random.lucia_beard & ~bit);
+        g_lucia_beard_change = static_cast<int>(g_random.lucia_beard);
+    } else if (on)
         g_random.tags |= 1u << i;
     else
         g_random.tags &= ~(1u << i);

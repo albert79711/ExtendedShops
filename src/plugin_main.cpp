@@ -330,6 +330,12 @@ void load_random_options(const extshops::RuleSettings& s)
                     bits &= ~(1u << i);
             }
         }
+        // 0.32.253 (Nico): Jason's beard tags on by default (once), Lucia's own bits off by default.
+        if (GetPrivateProfileIntW(L"Random", L"beard_default_done", 0, g_ini.c_str()) == 0) {
+            bits |= 0xCu;
+            WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
+        }
+        g_random.lucia_beard = static_cast<uint32_t>(num(L"lucia_beard", 0, 0, 3));
         g_random.tags = bits;
         extshops::kept_styles_tags_loaded();
         write_tags_off();
@@ -1777,6 +1783,8 @@ void VISE_CALL on_tick(void*, double dt)
     }
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
+    if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
+        WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
     if (const int hp = extshops::kept_styles_take_hair_pref_change(); hp >= 0) {
         WritePrivateProfileStringW(L"Random", L"hair_length", std::to_wstring(hp & 15).c_str(), g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"dreads", std::to_wstring(hp >> 4).c_str(), g_ini.c_str());
