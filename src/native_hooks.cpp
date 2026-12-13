@@ -2576,11 +2576,43 @@ void detour_picture_size(float* size, uint64_t key)
     g_orig_picture_size(size, key);
 }
 
+// 0.32.252 research (developer, pause_dump): which picture keys the game asks for while the pause menu is built.
+// The pause rows' icons are UIImage elements naming TextureDictionary "pausemenu_textures" and a Texture such as
+// "index_settings"; the key format (which hash in which half) is what this is to show.
+void pause_icon_research(uint64_t key, void* entry)
+{
+    if (!developer())
+        return;
+    static constexpr uint32_t kKnown[] = {0x11A94CD9u /*pausemenu_textures*/, 0xEEEF2841u /*index_settings*/,
+                                          0xB832F9A3u /*index_settings_focus*/};
+    const uint32_t hi = static_cast<uint32_t>(key >> 32), lo = static_cast<uint32_t>(key);
+    bool known = false;
+    for (uint32_t k : kKnown)
+        known = known || hi == k || lo == k;
+    const uint64_t at = pause_list_parsed_ms();
+    const bool window = at && GetTickCount64() - at < 4000;
+    if (!known && !window)
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint64_t> seen;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (seen.size() >= 300 || !seen.insert(key).second)
+            return;
+    }
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: pause icon research: picture key %016llX asked%s, entry %p%s",
+                  static_cast<unsigned long long>(key), window ? " while the pause menu was built" : "", entry,
+                  known ? " (holds a pause menu texture hash)" : "");
+    g_log(line);
+}
+
 void* detour_asset_entry(uint64_t key)
 {
     const HookTimer timer(Timed::Pictures);
     if (key != kModPictureKey || !mod_picture_key()) {
         void* const entry = g_orig_asset_entry(key);
+        pause_icon_research(key, entry);
         // Remembered at most a few times a second: menus ask thousands of times.
         static std::atomic<uint64_t> noted_ms{0};
         const uint64_t now = GetTickCount64();

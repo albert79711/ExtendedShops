@@ -28,4 +28,5 @@ namespace extshops {
 // ReadProcessMemory). Goal: the pause menu row's fields, to give the mod's pause row its own icon.
 void pause_research_configure(const std::wstring& folder, void (*log)(const std::string&));
 void pause_research(void* element, bool after);
+uint64_t pause_list_parsed_ms(); // 0.32.252: GetTickCount64 when the list VISE puts its row into was last parsed, 0 = never
 } // namespace extshops
