@@ -2106,7 +2106,12 @@ const void* detour_item_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
-    if (is_reset_item(key) &&
+    // 0.32.261 (log 10:05:25: the purchase of the Clean Shaven tile goes through the game's whole transaction, yet
+    // the inventory holds 0 of E57D5A3E afterwards; the barber's tick for a beard is nothing but "the inventory
+    // holds the item and it is equipped", shared.cs func_605A5B / func_605414): this very line told the purchase
+    // code that the tile is no item, so it could never be booked. The beard tile is booked like an NPC beard now:
+    // the game takes the old beard out, puts the tile's item in, and ticks it. The other remove tiles stay as before.
+    if (is_reset_item(key) && key != kBeardOffTile &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         return nullptr; // should a tile of the mod's own ever get this far: it is no item to hand out
     if (is_virtual_item(key) &&
