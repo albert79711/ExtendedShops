@@ -440,9 +440,4 @@ PadKind last_pad_kind()
     return g_playstation.load(std::memory_order_relaxed) ? PadKind::PlayStation : PadKind::Xbox;
 }
 
-const char* pad_confirm_key()
-{
-    return last_pad_kind() == PadKind::PlayStation ? "\xE2\x9C\x95" : "A"; // cross / A
-}
-
 } // namespace extshops

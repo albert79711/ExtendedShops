@@ -420,19 +420,6 @@ void VISE_CALL on_random_tag(void* user, int32_t on)
     write_tags_off();
 }
 
-void VISE_CALL on_random_include(void* user, int32_t on)
-{
-    if (g_menu_echo.load())
-        return; // 0.32.98: the controller switched it, ini written already
-    static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup", L"everything_tattoos",
-                                    L"everything_piercings", L"everything_grillz"};
-    const int kind = static_cast<int>(reinterpret_cast<intptr_t>(user));
-    if (kind < 0 || kind > 5)
-        return;
-    extshops::kept_styles_set_random_include(kind, on != 0);
-    WritePrivateProfileStringW(L"Random", keys[kind], on ? L"1" : L"0", g_ini.c_str());
-}
-
 void VISE_CALL on_random_style(void*)
 {
     extshops::kept_styles_random_style_next();

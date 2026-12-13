@@ -257,7 +257,6 @@ void worn_styles_configure(const std::wstring& file, void (*log)(const std::stri
     g_log = log;
 }
 
-void worn_styles_request() { g_asked = true; }
 void worn_styles_set(bool on) { g_switch = on ? 1 : 0; }
 
 void worn_styles_tick(const vise::Host& host, double dt)

@@ -1872,17 +1872,6 @@ bool studio_head_neck_open()
 
 uint32_t last_studio_node() { return g_last_studio_node.load(); }
 
-bool studio_npc_tattoo_tab_open()
-{
-    if (!current_studio())
-        return false;
-    const uint32_t node = g_last_studio_node.load();
-    for (const NpcKindTab& k : kNpcKindTabs)
-        if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
-            return true;
-    return false;
-}
-
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {
     const uint32_t node = g_last_studio_node.load();

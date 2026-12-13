@@ -139,14 +139,6 @@ bool describe(uint32_t kit, AppearanceItem& out)
 
 // Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
 // Tattoos and piercings go by their kit category (the exact body position), the rest by Z-ROX group and page.
-// Whether the inventory holds a style: its count, or else a guid for it. Bought NPC nails read count 0 a moment
-// after the next purchase although the shop still shows them as owned (log of 2026-12-11 23:58).
-bool owned_style(uint32_t inventory, uint32_t item)
-{
-    uint64_t guid[2];
-    return inventory_item_count(inventory, item) > 0 || inventory_guid_of_item(inventory, item, guid);
-}
-
 uint64_t slot_of(uint32_t kit)
 {
     AppearanceItem a{};
@@ -1756,9 +1748,6 @@ std::vector<uint32_t> tied_hair_worn_any(EntityHandle ped, uint32_t model)
     return out;
 }
 
-std::atomic<bool> g_hair_refresh_wanted{false};
-bool take_hair_refresh_request() { return g_hair_refresh_wanted.exchange(false); }
-
 // The stored outfit (wheel portrait, part of the save) is not written while the player wears the tied hair.
 bool tied_hair_blocks_store(EntityHandle ped, uint32_t model)
 {
@@ -2246,18 +2235,6 @@ void note_focus_kit(uint32_t coll, uint32_t kit)
     }
 }
 } // namespace
-
-uint32_t shop_focus_kit(int* group)
-{
-    const uint32_t kit = g_focus_kit.load(std::memory_order_relaxed);
-    if (group) {
-        AppearanceItem a{};
-        *group = kit && describe(kit, a) ? static_cast<int>(a.group) : -1;
-        if (is_reset_item(kit) && *group < 0)
-            *group = -2; // a remove tile without a known group
-    }
-    return kit;
-}
 
 // 0.32.230: the kind of a game shop item (price table) or a remove tile, as StyleGroup bits (+ sub page for hair and
 // beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
@@ -5556,26 +5533,6 @@ std::string pad_name(uint16_t b)
     return out.empty() ? "-" : out;
 }
 
-
-// 0.32.98: index of the "Everything" switch of a kind (menu order), -1 for none.
-int random_include_index(RandomWhat w)
-{
-    switch (w) {
-    case RandomWhat::Hair: return 0;
-    case RandomWhat::HairColour: return 1;
-    case RandomWhat::Makeup: return 2;
-    case RandomWhat::Tattoos: return 3;
-    case RandomWhat::Piercings: return 4;
-    case RandomWhat::Grillz: return 5;
-    default: return -1;
-    }
-}
-bool random_include_on(int i)
-{
-    const RandomLookOptions& o = g_random;
-    const bool v[] = {o.inc_hair, o.inc_hair_colour, o.inc_makeup, o.inc_tattoos, o.inc_piercings, o.inc_grillz};
-    return i >= 0 && i < 6 ? v[i] : true;
-}
 std::atomic<int> g_include_change{-1};
 
 const char* random_what_title(RandomWhat w)
@@ -6678,12 +6635,14 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             std::vector<uint32_t> kits;
             char word[32];
             std::vector<uint32_t> added;
-            if (std::fscanf(f, "model %x", &model) == 1)
-                while (std::fscanf(f, "%31s", word) == 1)
+            if (std::fscanf(f, "model %x", &model) == 1) {
+                while (std::fscanf(f, "%31s", word) == 1) {
                     if (std::strlen(word) == 8)
                         kits.push_back(static_cast<uint32_t>(std::strtoul(word, nullptr, 16)));
                     else if (word[0] == '-' && std::strlen(word) == 9)
                         added.push_back(static_cast<uint32_t>(std::strtoul(word + 1, nullptr, 16)));
+                }
+            }
             std::fclose(f);
             std::vector<uint32_t> on, parts;
             if (model == g_player_model.load() && ped_worn_kits(ped, on, parts)) {
@@ -8510,18 +8469,6 @@ std::vector<uint32_t> kept_style_kits()
     for (const auto& [model, list] : g_kept)
         kits.insert(kits.end(), list.begin(), list.end());
     return kits;
-}
-
-void kept_styles_forget()
-{
-    std::lock_guard<SafeMutex> g(g_mutex);
-    g_kept.clear();
-    g_off.clear();
-    g_free.clear();
-    g_dirty = true;
-    g_look_check_off = false;
-    g_look_strikes = 0;
-    log("kept NPC styles forgotten");
 }
 
 bool tie_hair_on()
