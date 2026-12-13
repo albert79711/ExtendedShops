@@ -44,12 +44,15 @@ void watch_loop()
 
 void set_safe_lock_log(void (*log)(const char* text)) { g_log.store(log, std::memory_order_relaxed); }
 
-void note_safe_lock_reentry(const char* what)
+void note_safe_lock_reentry(const char* what, const char* file, int line_no)
 {
     if (auto* log = g_log.load(std::memory_order_relaxed)) {
-        char line[200];
-        std::snprintf(line, sizeof line, "HANG GUARD: %s (tick step: %s); went on instead of waiting", what,
-                      g_tick_step.load(std::memory_order_relaxed));
+        char where[120] = "";
+        if (file)
+            std::snprintf(where, sizeof where, ", lock of %s:%d", file, line_no);
+        char line[360];
+        std::snprintf(line, sizeof line, "HANG GUARD: %s (tick step: %s%s); went on instead of waiting", what,
+                      g_tick_step.load(std::memory_order_relaxed), where);
         log(line);
     }
 }

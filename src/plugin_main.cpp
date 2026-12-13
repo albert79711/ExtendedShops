@@ -5,6 +5,7 @@
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "catalog_file.hpp"
+#include "text.hpp"
 #include "safe_lock.hpp"
 #include "character_kit_scan.hpp"
 #include "config.hpp"
@@ -532,16 +533,6 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
     extshops::worn_styles_set(on != 0);
 }
 
-std::string narrow_path(const std::wstring& w)
-{
-    if (w.empty())
-        return {};
-    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string out(static_cast<size_t>(n), '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), out.data(), n, nullptr, nullptr);
-    return out;
-}
-
 // 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
 void VISE_CALL on_mod_info(void*)
@@ -558,8 +549,8 @@ void VISE_CALL on_mod_info(void*)
     std::string lines;
     lines += std::string("Version: ") + kVersion + "\n";
     lines += std::string("Loaded at: ") + loaded + (g_info_hot_loaded ? " (hot reload)" : " (game start)") + "\n";
-    lines += "Game: " + narrow_path(exe_name) + "\n";
-    lines += "Folder: " + narrow_path(g_dir) + "\n";
+    lines += "Game: " + extshops::narrow(exe_name) + "\n";
+    lines += "Folder: " + extshops::narrow(g_dir) + "\n";
     size_t styles = 0;
     const bool all_loaded = extshops::npc_outfits_loaded(&styles);
     lines += "NPC styles loaded: " + std::to_string(styles) + (all_loaded ? " (all)" : "") + "\n";
@@ -1432,7 +1423,7 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
                            OPEN_EXISTING, 0, nullptr);
     if (f == INVALID_HANDLE_VALUE)
-        return "(not found: " + narrow_path(path) + ")\n";
+        return "(not found: " + extshops::narrow(path) + ")\n";
     LARGE_INTEGER size{};
     GetFileSizeEx(f, &size);
     const long long from = size.QuadPart > static_cast<long long>(max_bytes) ? size.QuadPart - static_cast<long long>(max_bytes) : 0;
@@ -1474,8 +1465,8 @@ void write_problem_report()
     r += "----------------------------------------------------------------------------------------------\n";
     r += std::string("Written: ") + when + "\n";
     r += std::string("ExtendedShops: ") + kVersion + (g_info_hot_loaded ? " (hot reload)" : "") + "\n";
-    r += "Game / runner: " + narrow_path(exe) + "\n";
-    r += "Mod folder: " + narrow_path(g_dir) + "\n";
+    r += "Game / runner: " + extshops::narrow(exe) + "\n";
+    r += "Mod folder: " + extshops::narrow(g_dir) + "\n";
     r += std::string("Preset: ") + (preset >= 0 ? kPresets[preset].name : "Custom") + "\n";
     r += "NPC styles loaded: " + std::to_string(styles) + (all ? " (all)" : "") + "\n";
     r += "Kept NPC styles: " + std::to_string(extshops::kept_style_kits().size()) + "\n";
