@@ -2260,10 +2260,18 @@ uint32_t shop_focus_kit(int* group)
 
 // 0.32.230: the kind of a game shop item (price table) or a remove tile, as StyleGroup bits (+ sub page for hair and
 // beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
+std::atomic<uint32_t> g_beard_off_item{0};
+void set_beard_off_item(uint32_t item) { g_beard_off_item.store(item, std::memory_order_relaxed); }
+
 bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 {
     groups = 0;
     sub = -1;
+    if (kit && kit == g_beard_off_item.load(std::memory_order_relaxed)) {
+        groups = group_bit(StyleGroup::FacialHair); // the game's shave item: a beard like any other
+        sub = 3;
+        return true;
+    }
     if (const ResetAction* r = reset_action_of_item(kit)) {
         groups = r->groups;
         return true;
