@@ -4580,7 +4580,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // 0.32.253 (Nico): preferred hair length and dreads (unknown types are left out while a preference is set; a
     // preference no hairstyle meets leaves the pool as it is).
     if (g_random.hair_length || g_random.dreads) {
-        // 0.32.276 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
+        // 0.32.277 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
         // given up (before, the whole pool came back and any hairstyle could be picked)
         const auto pick = [&](bool use_length, bool use_dreads) {
             const auto fits = [&](uint32_t k) {
