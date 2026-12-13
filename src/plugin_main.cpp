@@ -2053,6 +2053,8 @@ void VISE_CALL on_tick(void*, double dt)
                          ? "hot reload: message shown" : "hot reload: message not shown");
         }
     }
+    if (!(s.enabled && s.start_message))
+        extshops::overlay_hold(false); // no start message: nothing waits for it
     if (s.enabled && s.start_message)
         extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
     // Once per game session: every NPC style is loaded. Not before the start message has had its time.
@@ -2208,6 +2210,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
     // 0.32.33: the start message was already shown in this game session, so this load is a hot reload.
     g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
+    // 0.32.356 (Nico): at game start the "loaded" message comes first, every other message of the mod after it
+    extshops::overlay_hold(!g_hot_reloaded);
     g_info_hot_loaded = g_hot_reloaded;
     GetLocalTime(&g_info_loaded_at);
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");

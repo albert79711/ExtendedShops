@@ -21,6 +21,10 @@ bool overlay_ready();
 // at once. Up to four messages show at a time, stacked from the corner.
 bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key = {});
 // A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
+// 0.32.356: overlay_hold(true) makes every message wait until one sent with overlay_show_first went up (the
+// "loaded" message at game start comes first); overlay_hold(false) lets them go without it.
+bool overlay_show_first(const std::string& title, const std::string& line, float seconds);
+void overlay_hold(bool on);
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds);
 // 0.32.47: the debug panel, a window of its own at the right edge below the messages; stays (refreshed by calling
 // again) until overlay_panel_hide. Shown only while the game is in front.
