@@ -1679,6 +1679,13 @@ bool is_hair_kit(uint32_t kit)
             }
         for (uint32_t h : kVirtualHairKits)
             g_hair_kit_set.insert(h);
+        // 0.32.325: the tied hairstyles of the ini always count as hair
+        for (uint32_t item : {g_options.tattoo_hair_lucia, g_options.tattoo_hair_jason})
+            if (item) {
+                g_hair_kit_set.insert(item);
+                for (uint32_t k : kits_of_item(item))
+                    g_hair_kit_set.insert(k);
+            }
         log("tied-back hair for Head & Neck: %zu hair kits known", g_hair_kit_set.size());
     }
     return g_hair_kit_set.count(kit) != 0;
@@ -1883,7 +1890,9 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             for (uint32_t k : *t.want)
                 missing = missing || std::find(on.begin(), on.end(), k) == on.end();
             for (uint32_t k : on)
-                if (is_hair_kit(k) && std::find(t.want->begin(), t.want->end(), k) == t.want->end() &&
+                // 0.32.325: the tied hairstyle counts as hair even where the hair list lacks it (Lucia's Sleek Bun
+                // BF6FF707 was never taken off on "off": 19:21:27 "player gets 321BAC2E, off: none")
+                if ((is_hair_kit(k) || is_tied(k)) && std::find(t.want->begin(), t.want->end(), k) == t.want->end() &&
                     std::find(off.begin(), off.end(), k) == off.end())
                     off.push_back(k);
             if (!missing && off.empty())

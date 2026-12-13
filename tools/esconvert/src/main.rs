@@ -85,6 +85,23 @@ fn f32_to_f16(v: f32) -> u16 {
 /// between the offsets at words 17 and 18 of the physical block; the two boxes at +0x30 and +0x50 move along
 /// (with the plain head move `t`). `fit` moves each point (surface fit, see field.rs); without it `t` does.
 /// Returns the points before and after.
+/// 0.32.327 (Nico: after an update only the styles whose conversion changed or was broken are converted again).
+/// Every converted unit (m: model, h: hairstyle strands, a: unnamed strand part) is recorded with the rule version it
+/// was made with and the converter build. A new run uses a recorded unit again only if its rules did not change since;
+/// a unit that failed or whose self-check said OUTLIER is tried again whenever the converter build changed.
+/// Raise RULES_* when a change affects every unit of that kind, add a FIXES line when it affects some of them
+/// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
+/// that changes the converter.
+const RULES_M: u32 = 7;
+const RULES_H: u32 = 7;
+const RULES_A: u32 = 8; // 0.32.260: inside-the-head test for strand parts near both heads
+const FIXES: &[(&str, u32)] = &[];
+const CONVERTER_BUILD: u32 = 327;
+fn rules_for(key: &str) -> u32 {
+    let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
+    FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
+}
+
 fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> Result<(Vec<V3>, Vec<V3>)> {
     let w = |i: usize| -> Result<usize> {
         let o = virt + 4 * i;
@@ -912,7 +929,7 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal fit 7 kinds={} fit={} all88={}",
+    let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
@@ -943,14 +960,22 @@ fn run() -> Result<()> {
             let mut it = done_txt.lines();
             if it.next() == Some(jhead.as_str()) {
                 let (mut ul, mut uc): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-                let (mut kept, mut missing) = (0usize, 0usize);
+                let (mut kept, mut missing, mut changed, mut retried) = (0usize, 0usize, 0usize, 0usize);
                 for l in it {
                     if let Some(x) = l.strip_prefix("L ") { ul.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("C ") { uc.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("D ") {
                         let files_ok = ul.iter().all(|x| x.split_whitespace().last().is_some_and(|f| out.join(f.replace('\\', "/")).is_file()));
                         let mut w = x.split(' ');
-                        if let (true, Some(k), Some(b), Some(f)) = (files_ok, w.next(), w.next(), w.next()) {
+                        let (k, b, f) = (w.next(), w.next(), w.next());
+                        let (mut r, mut bd) = (0u32, 0u32);
+                        for t in w { if let Some(v) = t.strip_prefix('r') { r = v.parse().unwrap_or(0); } else if let Some(v) = t.strip_prefix('b') { bd = v.parse().unwrap_or(0); } }
+                        // rules changed since -> again; broken (failed / OUTLIER) and a new converter build -> again
+                        let current = k.is_some_and(|k| r >= rules_for(k));
+                        let broken = f.is_some_and(|f| f != "0") || uc.iter().any(|c| c.contains("OUTLIER"));
+                        let reuse = files_ok && current && !(broken && bd != CONVERTER_BUILD);
+                        if !current { changed += 1; } else if broken && bd != CONVERTER_BUILD { retried += 1; }
+                        if let (true, Some(k), Some(b), Some(f)) = (reuse, k, b, f) {
                             if jdone.insert(k.to_string()) {
                                 bytes += b.parse::<u64>().unwrap_or(0);
                                 failed += f.parse::<usize>().unwrap_or(0);
@@ -959,12 +984,13 @@ fn run() -> Result<()> {
                                 seeded.push_str("D "); seeded.push_str(x); seeded.push('\n');
                                 kept += 1;
                             }
-                        } else { missing += 1; }
+                        } else if files_ok && current { } else if !files_ok { missing += 1; }
                         ul.clear();
                         uc.clear();
                     }
                 }
-                eprintln!("already converted before: {kept} parts used again, {missing} with missing files converted anew");
+                eprintln!("already converted before: {kept} parts used again; converted anew: {changed} with changed rules, {retried} broken ones (new converter), {missing} with missing files");
+                let _ = std::fs::write(out.join("convert_reuse.txt"), format!("used again {kept}\nchanged rules {changed}\nbroken, tried again {retried}\nfiles missing {missing}\n"));
             }
             let _ = std::fs::write(&jpath, seeded);
         }
@@ -984,7 +1010,7 @@ fn run() -> Result<()> {
         let mut t = String::new();
         for l in &lines[l0..] { t.push_str("L "); t.push_str(l); t.push('\n'); }
         for l in chk[c0..].lines() { t.push_str("C "); t.push_str(l); t.push('\n'); }
-        t.push_str(&format!("D {key} {b} {f}\n"));
+        t.push_str(&format!("D {key} {b} {f} r{} b{CONVERTER_BUILD}\n", rules_for(key)));
         let _ = journal.write_all(t.as_bytes());
         if l0 < lines.len() {
             let mut v = String::new();
@@ -1218,7 +1244,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 7): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 8): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
