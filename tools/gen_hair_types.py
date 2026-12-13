@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Hair length and dreads of every hair 3D model, for the random look's hair preferences (0.32.253, 0.32.277).
+"""Hair length and dreads of every hair 3D model, for the random look's hair preferences (0.32.253, 0.32.279).
 
-0.32.277 (Nico: "the hair length setting is not always followed", audit of every setting): the length now comes
+0.32.279 (Nico: "the hair length setting is not always followed", audit of every setting): the length now comes
 from the MEASURED hair, docs/styles/hair_lengths.txt (esconvert --hairlen on the game files: every strand point of
 every hair model, female points moved into male head space). The length is how far the lowest strands (1 % of the
 points, z1) hang down:
