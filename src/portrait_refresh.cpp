@@ -100,8 +100,17 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
         character = static_cast<uint32_t>(call(host, kPlayerCharacter, {idx.r0}).r0);
         return {ped.r0, ped.r1};
     }
-    if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0)
-        return {};
+    if ((call(host, kPartnerActive, {}).r0 & 0xFF) == 0) {
+        // 0.32.224 (Nico 2026-12-13 06:40: after a load Lucia's portrait right, Jason's wrong): no active switch
+        // partner, but the other character stands by as a ped the scripts dressed and the mod put their kept
+        // styles on. That ped is drawn for their portrait (the game drew it at load, before the styles were on).
+        uint32_t model = 0;
+        const EntityHandle other = companion_ped(model);
+        if (!other.valid())
+            return {};
+        character = model == 0x1545B75Du ? 0x072B3FF4u : model == 0x3F959856u ? 0xD058819Fu : 0;
+        return character ? other : EntityHandle{};
+    }
     const Ret ped = call(host, kPartnerPed, {});
     character = static_cast<uint32_t>(call(host, kPartnerCharacter, {}).r0);
     return ped.ok ? EntityHandle{ped.r0, ped.r1} : EntityHandle{};
