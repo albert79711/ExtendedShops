@@ -181,6 +181,9 @@ void kept_styles_forget();
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
 void on_preview_without_kept(uint32_t collection, uint32_t tile);
 void kept_styles_remove_all(uint32_t tile);
+// 0.32.241: the mod window's Help page: take the mod's styles off the current character like a shop's remove tile.
+// Bits 0-7 = StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only. Done by the next tick.
+void kept_styles_help_remove(uint32_t ask);
 void on_inventory_seen(uint32_t inventory);
 // The player's inventory as the game last named it, 0 before that.
 uint32_t known_inventory(); // the inventory a shop's purchase goes to
