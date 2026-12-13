@@ -4482,7 +4482,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         add(chosen ? chosen : pick_themed(makeup));
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
-    const bool beard_wanted = model != kLuciaModel &&
+    const bool beard_wanted = (model != kLuciaModel || g_options.lucia_beards) &&
                               (forced ? forced->beard : all ? g_random.beard : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
@@ -5347,7 +5347,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i) {
-        if (lucia && (i == kTagBeard || i == kTagBeardColour))
+        if (lucia && !g_options.lucia_beards && (i == kTagBeard || i == kTagBeardColour))
             continue;
         const int g = tag_group_of(i);
         if (g < 0) {
@@ -6071,6 +6071,51 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
                 l.studio[i].clear();
                 changed = true;
             }
+    // 0.32.242 (Nico: some sets change only the top or only the bottom, some hold normal clothes): a studio set is
+    // one piece of every category of the studio's own underwear (Lucia: top 768BC00A, bottom A997270C); pieces of
+    // other categories go, and the pieces found are paired anew so every set changes every piece.
+    {
+        std::vector<uint32_t> base_cats;
+        bool known = !l.add.empty();
+        for (uint32_t k : l.add) {
+            const uint32_t c = kit_category(k);
+            known = known && c != 0;
+            if (c && std::find(base_cats.begin(), base_cats.end(), c) == base_cats.end())
+                base_cats.push_back(c);
+        }
+        if (known) {
+            std::vector<std::vector<uint32_t>> per_cat(base_cats.size());
+            const auto take = [&](uint32_t k) {
+                const uint32_t c = kit_category(k);
+                for (size_t i = 0; i < base_cats.size(); ++i)
+                    if (c == base_cats[i] && std::find(per_cat[i].begin(), per_cat[i].end(), k) == per_cat[i].end())
+                        per_cat[i].push_back(k);
+            };
+            for (uint32_t k : l.add)
+                take(k);
+            for (const auto& set : l.studio)
+                for (uint32_t k : set)
+                    take(k);
+            size_t n = 0;
+            for (const auto& v : per_cat)
+                n = std::max(n, v.size());
+            std::vector<std::vector<uint32_t>> rebuilt;
+            for (size_t i = 0; i < n; ++i) {
+                std::vector<uint32_t> set;
+                for (const auto& v : per_cat)
+                    if (!v.empty())
+                        set.push_back(v[i % v.size()]);
+                if (std::find(rebuilt.begin(), rebuilt.end(), set) == rebuilt.end())
+                    rebuilt.push_back(set);
+            }
+            if (!rebuilt.empty() && rebuilt != l.studio) {
+                log("underwear: studio sets of model %08X rebuilt: %zu sets from %zu categories (were %zu)", it->first,
+                    rebuilt.size(), base_cats.size(), l.studio.size());
+                l.studio = rebuilt;
+                changed = true;
+            }
+        }
+    }
     if (!changed)
         return;
     // empty or now equal sets go
@@ -6532,7 +6577,7 @@ void ev_next_kind(int dir)
         w = (w + (dir > 0 ? 1 : n - 1)) % n;
         // No beard for Lucia.
         if (!((w == static_cast<int>(RandomWhat::Beard) || w == static_cast<int>(RandomWhat::BeardColour)) &&
-              g_player_model.load() == kLuciaModel))
+              g_player_model.load() == kLuciaModel && !g_options.lucia_beards))
             break;
     }
     g_random_what = w;

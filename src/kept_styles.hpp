@@ -46,6 +46,7 @@ struct KeptStylesOptions {
     bool tattoo_hair = true;
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
+    bool lucia_beards = false; // 0.32.242: cross_character + missing_tabs give Lucia the beard tabs: the random look too
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and

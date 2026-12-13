@@ -82,11 +82,11 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 {
     return {s.enabled && s.npc_styles, s.enabled && s.redress_after_load, s.developer, s.other_look_mods, g_mod_name,
             g_other_mod_text, g_removed_text, s.remove_alert, s.developer ? g_self_test : 0, g_price_rows, g_menu_look_fix, g_outfit_repair, g_per_save, g_applied_fix, g_companion_look, g_wheel_look, g_makeup_replace, g_start_refresh, g_tidy_old_styles, g_unworn_grillz,
-            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia};
+            g_tattoo_hair, g_tattoo_hair_jason, g_tattoo_hair_lucia, s.enabled && s.cross_character && s.missing_tabs};
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.237";
+constexpr const char* kVersion = "0.32.242";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
