@@ -90,6 +90,10 @@ struct RandomLookOptions {
     uint32_t tags = 0x3FFFF;         // 0.32.102: the tags of "Everything" (kRandomTags order)
     uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
     uint16_t pad_report = 0x0002; // 0.32.210: with pad_hold (R3 + D-pad down) in a shop, random look off: report a wrong style
+    // 0.32.360 (Nico): the keyboard combo that switches the random look on / off: key_mod 0 Ctrl+Shift, 1 Ctrl+Alt,
+    // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
+    int key_mod = 0;
+    int key_vk = 'R';
     int report_key = 0;           // 0.32.210: keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
     bool pad_messages = true;
     bool panel = true;          // a panel with the settings and buttons while random mode is on
