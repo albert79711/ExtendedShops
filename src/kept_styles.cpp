@@ -2757,8 +2757,18 @@ void on_purchase_applied(bool ok)
             log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
         return;
     }
-    if (is_reset_item(item))
+    if (is_reset_item(item)) {
+        if (item == kBeardOffTile) {
+            // 0.32.233: bought for real; the mod's own lists follow (kept list, stored outfit, the shop's own ped)
+            log("purchase applied: the game put in the beard remove tile %08X, the mod's lists follow", item);
+            g_wo_pending_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
+                                       ? g_record_out.exchange(0, std::memory_order_relaxed) : 0,
+                                   std::memory_order_relaxed);
+            g_wo_pending_in.store(item, std::memory_order_relaxed);
+            kept_styles_remove_all(item);
+        }
         return;
+    }
     const uint32_t model = purchase_model();
     log("purchase applied: the game put in item %08X (%s)", item, is_virtual_item(item) ? "NPC style" : "game item");
     {

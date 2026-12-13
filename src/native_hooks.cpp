@@ -1971,7 +1971,9 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     // A tile that takes the mod's styles off is checked here when it is bought (the menu's own checks at
     // highlighting do not come this way): the check that asked for this notes it and refuses the purchase
     // (native_aliases.cpp), so nothing is booked or paid.
-    if (is_reset_item(id) &&
+    // 0.32.233 (Nico 07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
+    // real, like the game's own shave item - the game takes the worn beard out itself and builds its tiles again.
+    if (is_reset_item(id) && id != kBeardOffTile &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
         note_reset_tile_in_purchase(id);
         if (developer())
