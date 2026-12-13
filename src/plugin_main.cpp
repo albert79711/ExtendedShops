@@ -1223,13 +1223,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     GuiPage shops{"Settings", "What the barbers, tattoo studios and nail salons sell.", {}};
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
-    // 0.32.356 (Nico): the Random look tab and its sound volume row are gone; the one way to open the random look's
-    // panel without a controller stays, as a button here
-    shops.rows.push_back(section_row("Random look"));
-    shops.rows.push_back(action_row("random_panel_open", "Open the random look panel",
-                                    "Switches Random look on (your look is saved first) and shows its panel at the left: new "
-                                    "look, style, loop speed, underwear and the categories. B / circle or Esc there ends it "
-                                    "and your own look comes back. Shortcuts: see the Controls tab."));
+    // 0.32.360 (Nico): no Random look tab and no button here: the card left of the menu shows the combos that open it
     pages.push_back(std::move(shops));
 
     if (!setup) {
@@ -1818,6 +1812,7 @@ void gui_main_tick(double dt)
     if (g_gui_build_wait > 0.0)
         return;
     g_gui_build_wait = 0.1;
+    extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(), random_pad_text());
     extshops::gui_set_content("ExtendedShops", kVersion, build_gui_pages(extshops::gui_in_setup()));
 }
 

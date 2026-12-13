@@ -3,6 +3,7 @@
 
 #include "gui_banner.hpp"
 #include "gui_presets.hpp"
+#include "gui_tips.hpp"
 #include "input_device.hpp"
 
 #include <windows.h>
@@ -43,6 +44,7 @@ struct State {
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
     PadKind pad = PadKind::Xbox;
+    std::string hint_key, hint_pad; // 0.32.360: the random look's combos, shown on the card left of the menu
     uint64_t serial = 0; // + 1 on every change the window must draw
 };
 std::mutex g_mutex;
@@ -374,8 +376,31 @@ const wchar_t* const kTips[] = {
     L"The conversion fits NPC styles to Jason's and Lucia's bodies. It runs once in the background while you play.",
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
+// the picture of each tip (number in tools/gen_gui_tips.py; 0 is the Random look card's)
+constexpr int kTipPicture[kTipCount] = {1, 2, 3, 4, 5, 6, 7, 8, 7, 9, 10};
 constexpr ULONGLONG kTipMs = 9000;
-int tip_now() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
+// which tip, and how far its time has run (in half seconds: the progress bar's steps)
+int tip_now() { return static_cast<int>(GetTickCount64() / 500); }
+int tip_index() { return static_cast<int>(GetTickCount64() / kTipMs % kTipCount); }
+// a side picture at the size it is drawn (decoded and scaled by WIC, kept until the size changes)
+struct SidePic {
+    std::vector<uint8_t> px;
+    int w = 0, h = 0;
+};
+SidePic g_side_pics[kGuiTipPicCount];
+const SidePic* side_picture(int i, int w, int h)
+{
+    if (i < 0 || i >= kGuiTipPicCount || w <= 0 || h <= 0)
+        return nullptr;
+    SidePic& sp = g_side_pics[i];
+    if (sp.w != w || sp.h != h) {
+        sp.w = w;
+        sp.h = h;
+        if (!decode_image(kGuiTipPics[i], kGuiTipPicSizes[i], w, h, sp.px))
+            sp.px.clear();
+    }
+    return sp.px.empty() ? nullptr : &sp;
+}
 int g_drawn_tip = -1;
 
 void render(const State& s)
@@ -781,24 +806,81 @@ void render(const State& s)
             }
             y = foot_y;
         }
-        // tips: a quiet box right of the content, level with the list (only when the screen is wide enough)
+        // 0.32.360 (Nico): beside the content, level with the list (only when the screen is wide enough): on the left
+        // a card for the Random look with its picture and the combos that open it, on the right the tips with a picture
+        // each and a bar that shows how long the tip stays
         {
-            const int tx = W - pad + u * 3, tw = W - edge - tx;
-            if (tw >= u * 22 && !s.setup) {
-                HFONT hf = p.font(13, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL);
-                const int tip = tip_now();
-                RECT mr{tx + u * 2, 0, tx + tw - u * 2, 10000};
-                const int text_h = p.wrapped(tf, kText2, mr, kTips[tip], false);
-                const int head_h3 = p.measure(hf, L"Tip").cy;
-                const int th = u * 3 / 2 + head_h3 + u + text_h + u * 3;
-                p.box(tx, list_top, tw, th, u * 8 / 10, kPanel2, kBorder);
-                p.text(hf, kAccent, tx + u * 2, list_top + u * 3 / 2, L"Tip");
-                RECT tr{tx + u * 2, list_top + u * 3 / 2 + head_h3 + u, tx + tw - u * 2, list_top + th};
-                p.wrapped(tf, kText2, tr, kTips[tip]);
-                // one small dot per tip, the shown one pink
-                const int d = std::max(3, u * 4 / 10), gap = d;
-                for (int i = 0; i < kTipCount; ++i)
-                    p.ellipse(tx + u * 2 + i * (d + gap), list_top + th - u * 3 / 2 - d / 2, d, i == tip ? kAccent : kControl);
+            const int side_w = pad - u * 3 - edge;
+            auto picture = [&](int index, int x0, int y0, int w, int h) {
+                const SidePic* sp = side_picture(index, w, h);
+                if (!sp)
+                    return false;
+                GdiFlush();
+                for (int yy = 0; yy < h && y0 + yy < H; ++yy)
+                    for (int xx = 0; xx < w && x0 + xx < W; ++xx) {
+                        const uint8_t* b = &sp->px[(static_cast<size_t>(yy) * w + xx) * 4];
+                        uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + x0 + xx) * 4];
+                        d[0] = b[0];
+                        d[1] = b[1];
+                        d[2] = b[2];
+                    }
+                return true;
+            };
+            if (side_w >= u * 22 && !s.setup) {
+                // left: the Random look
+                {
+                    const int x0 = edge, ph = side_w * kGuiTipPicH[0] / kGuiTipPicW[0];
+                    HFONT gf = CreateFontW(-(u * 34 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                                           L"Bahnschrift Condensed");
+                    HFONT tf = p.font(14, FW_NORMAL), lf2 = p.font(12, FW_NORMAL), vf2 = p.font(15, FW_SEMIBOLD);
+                    const std::wstring note = L"A random look from every style in the game, free. Your own look comes back when you close it.";
+                    RECT mr{x0 + u * 2, 0, x0 + side_w - u * 2, 10000};
+                    const int note_h = p.wrapped(tf, kText2, mr, note, false);
+                    const int head_h3 = p.measure(gf, L"RANDOM LOOK").cy;
+                    const int line_h = p.measure(lf2, L"Keyboard").cy + p.measure(vf2, L"Ctrl").cy + u;
+                    const int th = ph + u * 3 / 2 + head_h3 + u / 2 + note_h + u * 3 / 2 + line_h * 2 + u;
+                    p.box(x0, list_top, side_w, th, 0, kPanel2, kBorder);
+                    picture(0, x0, list_top, side_w, ph);
+                    int ty = list_top + ph + u * 3 / 2;
+                    p.text(gf, RGB(255, 255, 255), x0 + u * 2, ty, L"RANDOM LOOK");
+                    ty += head_h3 + u / 2;
+                    RECT tr{x0 + u * 2, ty, x0 + side_w - u * 2, ty + note_h + u};
+                    p.wrapped(tf, kText2, tr, note);
+                    ty += note_h + u * 3 / 2;
+                    const std::pair<const wchar_t*, std::wstring> combos[] = {{L"Open with the keyboard", wide(s.hint_key)},
+                                                                               {L"Open with the controller", wide(s.hint_pad)}};
+                    for (const auto& [what, combo] : combos) {
+                        p.text(lf2, kDim, x0 + u * 2, ty, what);
+                        ty += p.measure(lf2, what).cy;
+                        p.text(vf2, kText, x0 + u * 2, ty, combo.empty() ? L"Off" : combo);
+                        ty += p.measure(vf2, L"Ctrl").cy + u;
+                    }
+                    GdiFlush();
+                    p.measure(tf, L" "); // another font selected before this one goes
+                    DeleteObject(gf);
+                }
+                // right: the tips
+                {
+                    const int tx = W - pad + u * 3, tw = side_w;
+                    HFONT hf = p.font(13, FW_SEMIBOLD), tf = p.font(14, FW_NORMAL);
+                    const int tip = tip_index();
+                    const int pic = kTipPicture[tip];
+                    const int ph = tw * kGuiTipPicH[pic] / kGuiTipPicW[pic];
+                    RECT mr{tx + u * 2, 0, tx + tw - u * 2, 10000};
+                    const int text_h = p.wrapped(tf, kText2, mr, kTips[tip], false);
+                    const int head_h3 = p.measure(hf, L"Tip").cy;
+                    const int bar_h = std::max(3, u * 3 / 10);
+                    const int th = ph + u * 3 / 2 + head_h3 + u + text_h + u * 2 + bar_h;
+                    p.box(tx, list_top, tw, th, 0, kPanel2, kBorder);
+                    picture(pic, tx, list_top, tw, ph);
+                    p.text(hf, kAccent, tx + u * 2, list_top + ph + u * 3 / 2, L"Tip");
+                    RECT tr{tx + u * 2, list_top + ph + u * 3 / 2 + head_h3 + u, tx + tw - u * 2, list_top + th - bar_h};
+                    p.wrapped(tf, kText2, tr, kTips[tip]);
+                    // how long this tip stays: a bar along the box's lower edge
+                    const int run = static_cast<int>(GetTickCount64() % kTipMs);
+                    p.fill(tx, list_top + th - bar_h, tw, bar_h, kTrackOff);
+                    p.fill(tx, list_top + th - bar_h, std::min(tw, static_cast<int>(static_cast<int64_t>(tw) * (run + 500) / kTipMs)), bar_h, kAccent);
+                }
             }
         }
         // footer: keys for the device in use
@@ -1268,6 +1350,16 @@ void gui_set_page(int page)
     fix_cursor(g_state, page, 1);
     ++g_state.serial;
     poke();
+}
+
+void gui_set_random_hint(const std::string& keys, const std::string& pad)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (g_state.hint_key == keys && g_state.hint_pad == pad)
+        return;
+    g_state.hint_key = keys;
+    g_state.hint_pad = pad;
+    ++g_state.serial;
 }
 
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages)
