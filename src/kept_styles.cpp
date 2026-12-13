@@ -85,6 +85,7 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
+std::atomic<bool> g_npc_guard_dressing{false}; // 0.32.334: the NPC guard's own collection calls (no body fit, no preview)
 
 SafeMutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
@@ -1550,6 +1551,10 @@ bool remove_tile_shown()
 
 void on_preview_kit(uint32_t kit)
 {
+    // 0.32.334: the NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
+    // and clashed itself (live 19:53 local 12-13: one NPC went through 10 stand-ins in 10 s)
+    if (g_npc_guard_dressing.load(std::memory_order_relaxed))
+        return;
     body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
@@ -7804,10 +7809,11 @@ struct GuardJob {
     EntityHandle ped{};
     uint32_t bad = 0, stand_in = 0, coll = 0;
     OutfitRequest req{};
-    bool have_req = false;
-    uint64_t since = 0;
+    bool have_req = false, applied = false;
+    uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
 };
 std::optional<GuardJob> g_guard_job;
+std::map<uint64_t, std::pair<uint64_t, int>> g_guard_ped_jobs; // ped -> (first job time, jobs) : max 2 a minute
 std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries; // (ped, kit) -> tries
 struct RigKit { uint32_t kit, cat; uint8_t rig; };
 std::vector<RigKit> g_rig_kits;
@@ -7844,16 +7850,26 @@ uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
     return 0;
 }
 
-void guard_finish(bool applied)
+void guard_act(bool applied)
 {
     GuardJob& j = *g_guard_job;
     const bool was = g_dressing.exchange(true);
+    g_npc_guard_dressing = true;
     if (applied)
         apply_outfit_request(j.ped, j.req);
     remove_kit_from_ped(j.ped, j.bad);
+    g_npc_guard_dressing = false;
     g_dressing = was;
     if (j.coll)
         release_outfit_collection(j.coll);
+    j.coll = 0;
+    j.applied = applied;
+    j.check_at = GetTickCount64() + 1500;
+}
+
+void guard_report()
+{
+    GuardJob& j = *g_guard_job;
     std::vector<uint32_t> kits, parts;
     const bool read = ped_worn_kits(j.ped, kits, parts);
     const bool off = read && std::find(kits.begin(), kits.end(), j.bad) == kits.end();
@@ -7861,7 +7877,7 @@ void guard_finish(bool applied)
     g_guard_fixed += off ? 1 : 0;
     log("NPC guard: kit %08X %s the NPC, stand-in %08X %s (%zu NPCs fixed this session)", j.bad,
         !read ? "- NPC gone -" : off ? "is off" : "is STILL ON", j.stand_in,
-        !j.stand_in ? "none found" : on ? "is on" : applied ? "did not go on" : "not loaded in time", g_guard_fixed);
+        !j.stand_in ? "none found" : on ? "is on" : j.applied ? "did not go on" : "not loaded in time", g_guard_fixed);
     g_guard_job.reset();
 }
 
@@ -7875,10 +7891,14 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             j.req = outfit_request(j.coll);
             j.have_req = j.req.lo != 0 || j.req.hi != 0;
         }
-        if (j.have_req && outfit_request_loaded(j.req))
-            guard_finish(true);
-        else if (GetTickCount64() - j.since > 8000)
-            guard_finish(false);
+        if (j.check_at) {
+            if (GetTickCount64() >= j.check_at)
+                guard_report();
+        } else if (j.have_req && outfit_request_loaded(j.req)) {
+            guard_act(true);
+        } else if (GetTickCount64() - j.since > 8000) {
+            guard_act(false);
+        }
         return;
     }
     static uint64_t last = 0;
@@ -7914,8 +7934,14 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             if (!clash)
                 continue;
             int& tries = g_guard_tries[{ped.lo ^ (ped.hi << 1), kit}];
-            if (tries >= 3)
+            if (tries >= 2)
                 continue;
+            auto& pj = g_guard_ped_jobs[ped.lo ^ (ped.hi << 1)];
+            if (now - pj.first > 60000)
+                pj = {now, 0};
+            if (pj.second >= 2)
+                continue; // a stand-in that clashes again must not start a chain
+            ++pj.second;
             ++tries;
             GuardJob j;
             j.ped = ped;
@@ -7927,6 +7953,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
                 static_cast<unsigned long long>(clash), j.stand_in, tries);
             if (j.stand_in) {
                 const bool was = g_dressing.exchange(true);
+                g_npc_guard_dressing = true;
                 j.coll = request_outfit_collection();
                 bool taken = false;
                 if (j.coll && copy_ped_to_collection(ped, j.coll)) {
@@ -7934,6 +7961,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
                     remove_slot_rivals(j.coll, j.stand_in);
                     taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
                 }
+                g_npc_guard_dressing = false;
                 g_dressing = was;
                 if (!taken) {
                     if (j.coll)
@@ -7944,12 +7972,14 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             }
             g_guard_job = j;
             if (!j.stand_in)
-                guard_finish(false);
+                guard_act(false);
             return; // one NPC at a time
         }
     }
     if (g_guard_tries.size() > 4000)
         g_guard_tries.clear();
+    if (g_guard_ped_jobs.size() > 4000)
+        g_guard_ped_jobs.clear();
 }
 } // namespace
 
