@@ -17,7 +17,7 @@ namespace extshops {
 
 void portrait_refresh_configure(bool on, void (*log)(const std::string&));
 void portrait_refresh_tick(const vise::Host& host, double dt);
-// 0.32.283: the portrait of the player (0) or the other character (1) is drawn again once the look has stayed the
+// 0.32.290: the portrait of the player (0) or the other character (1) is drawn again once the look has stayed the
 // same for a moment, even when its kit list did not change (a kit was missing in the store when it was last drawn).
 void portrait_refresh_redraw(int who);
 

@@ -248,7 +248,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             // models (their tiles need their kits when the lists are made).
             for (size_t i = 0; i < kModels; ++i)
                 g_pinned[i] = !npc_tiles_always() && wishes.face_tattoos && kNpcKitModels[i].face_tattoos;
-            // 0.32.283: kept kits seen missing, to tell kept_styles when one is back (a ped that wore it meanwhile
+            // 0.32.290: kept kits seen missing, to tell kept_styles when one is back (a ped that wore it meanwhile
             // shows nothing for it until its look is loaded again)
             static std::vector<uint32_t> was_missing;
             static bool told_held[kModels];
@@ -267,7 +267,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                 if (mi != SIZE_MAX)
                     g_pinned[mi] = 1;
                 if (in_store) {
-                    // 0.32.283: in the store through an outfit that is not the mod's (an NPC nearby, a tile's
+                    // 0.32.290: in the store through an outfit that is not the mod's (an NPC nearby, a tile's
                     // model): the kept style's own model is held as well, else the kit leaves with that outfit
                     // and the ped wearing it shows nothing for it
                     if (mi != SIZE_MAX && g_held[mi].empty() &&
