@@ -53,7 +53,7 @@ starten. Es findet deinen Runner, installiert auf Wunsch VISE und bringt einen U
 und Vodka mit VISE 0.5.0, GTA VI Build 1.0.2.1.
 
 <p align="center">
-  <img src="docs/screenshots/placeholders/random-loop.png" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
+  <img src="docs/screenshots/random-loop.gif" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
   <sub>Alle paar Sekunden ein neuer Look: der Zufalls-Look in der Schleife</sub>
 </p>
 
@@ -157,16 +157,20 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/barber-npc-tab.png" alt="Der NPCs-Tab beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>Der NPCs-Tab beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/partner-tab.png" alt="Lucias Styles bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Styles bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/tattoo-camera.png" alt="Ein NPC-Tattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Tattoo mit dem Kamera-Panel</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/remove-tiles.png" alt="Remove Mod Tattoos mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/placeholders/nails.png" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
-    <td width="50%"><img src="docs/screenshots/placeholders/piercings-grillz.png" alt="NPC-Piercings und Grillz"><br><sub>NPC-Piercings und Grillz</sub></td>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
   </tr>
 </table>
 
@@ -222,7 +226,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 ### Passend für deinen Körper
 
 <p align="center">
-  <img src="docs/screenshots/placeholders/fit-before-after.png" alt="Vor und nach der Umwandlung" width="100%"><br>
+  <img src="docs/screenshots/fit-before-after.jpg" alt="Vor und nach der Umwandlung" width="100%"><br>
   <sub>Derselbe NPC-Style vor und nach der Umwandlung</sub>
 </p>
 
@@ -235,7 +239,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 ### Zufalls-Look
 
-<img src="docs/screenshots/placeholders/random-panel.png" alt="Das Zufalls-Look-Panel" width="100%">
+<img src="docs/screenshots/random-panel.jpg" alt="Das Zufalls-Look-Panel" width="100%">
 
 - **Ein neuer Look auf Knopfdruck,** aus allen Styles des Spiels, kostenlos. Dein eigener Look wird vorher gesichert
   und kommt zurück, wenn du den Modus verlässt
@@ -260,6 +264,13 @@ Bewegen mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, best�
 <kbd>Enter</kbd>. <kbd>R3</kbd> + Steuerkreuz runter oder <kbd>H</kbd> blendet das Panel für Screenshots aus.
 
 ### Das Menü des Mods
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
+  </tr>
+</table>
 
 - **Einrichtung beim ersten Start:** vier Voreinstellungen mit Bildern, **Immersive** (empfohlen), **Complete**,
   **Lite** und **Custom**, jede erklärt
@@ -366,6 +377,11 @@ Standardmäßig hat jeder Shop alle. Mit `all_styles_everywhere=0` hat jeder Sho
 Filiale hat andere.
 
 ### Mod-Styles wieder entfernen
+
+<p align="center">
+  <img src="docs/screenshots/menu-help.jpg" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <sub>Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
+</p>
 
 Die Shops haben eigene Menüpunkte des Mods mit je einer Kachel (`remove_entry=0` schaltet sie ab dem nächsten
 Spielstart ab):
