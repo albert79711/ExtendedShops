@@ -45,9 +45,9 @@ void body_fit_material_test(bool on);
 // changed just now (they must be taken off and put on again to show it).
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
 void body_fit_on_preview(uint32_t kit);
-// 0.32.289: every frame (game thread): goes on with a pass over the converted files that is under way
+// 0.32.292: every frame (game thread): goes on with a pass over the converted files that is under way
 void body_fit_swap_tick();
-// 0.32.289: the played model, as soon as it is known. True when the played character changed (a switch)
+// 0.32.292: the played model, as soon as it is known. True when the played character changed (a switch)
 bool body_fit_model_seen(uint32_t model);
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body
 bool body_fit_any_stuck();
