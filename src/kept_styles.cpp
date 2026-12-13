@@ -4386,6 +4386,7 @@ constexpr StyleRecipe kStyleRecipes[] = {
 };
 // 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
 // style_rigs by kit, others by the 3D model the kit store names (cached once known).
+bool g_hair_asked = false; // 0.32.294: the warm-up asked for an outfit in this pass (script thread only)
 uint8_t hair_type_of(uint32_t key, bool warm = false)
 {
     static const std::unordered_map<uint32_t, uint8_t> by_kit = [] {
@@ -4466,6 +4467,23 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         cache[key] = 0;
     else if (!warm) // the background warm-up never blocks a key (the kit store may not be ready yet)
         unknown_until[key] = now + 600000;
+    else if (is_virtual_hair(key) && npc_kit_has_model(key)) {
+        // 0.32.294 (Nico: can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
+        // is asked for through its outfit (as a tile would); the next warm-up pass (15 s later) reads its models. At
+        // most 6 asks per pass, so only a few outfits are held at a time (they are given back after keep_seconds).
+        static uint64_t asked_window = 0;
+        static int asked = 0;
+        if (now - asked_window > 10000) {
+            asked_window = now;
+            asked = 0;
+        }
+        if (asked < 6) {
+            ++asked;
+            g_hair_asked = true;
+            npc_outfit_wanted(key);
+            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model", key);
+        }
+    }
     return 0;
 }
 
@@ -4567,8 +4585,9 @@ void hair_warm_tick(bool in_game)
     if (pos >= total) {
         if (!pass_done)
             pass_done = now;
-        if (now - pass_done < 120000)
+        if (now - pass_done < (g_hair_asked ? 15000u : 120000u))
             return;
+        g_hair_asked = false;
         pos = 0;
         pass_done = 0;
         repass = true;
@@ -7598,9 +7617,70 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         clip(ped, loop, dict);
 }
 
+// 0.32.298 (Nico: a make-up kept from the random look shows no tick in the shop): research request
+// plugins\ExtendedShops\inv_probe.request with item keys (hex, empty = the player's kept styles): logs what the
+// inventory holds of each - count, equipped bit, instance and parent for any slot and the shop slots, item bytes.
+void inv_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - last < 2000)
+        return;
+    last = now;
+    const size_t slash = g_file.find_last_of(L"\\/");
+    const std::wstring path = (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"inv_probe.request";
+    std::FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<uint32_t> items;
+    unsigned v = 0;
+    while (std::fscanf(f, "%x", &v) == 1)
+        items.push_back(v);
+    std::fclose(f);
+    DeleteFileW(path.c_str());
+    const uint32_t model = g_player_model.load();
+    if (items.empty()) {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            items = it->second;
+    }
+    const uint32_t inv = model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+    log("inventory probe: model %08X inventory %08X, %zu items", model, inv, items.size());
+    static const uint32_t kSlots[] = {0, 0xD1845892u, 0x05A6C39Du, 0x908CE235u, 0x6D815602u};
+    for (uint32_t item : items) {
+        std::string line;
+        char b[160];
+        std::snprintf(b, sizeof b, "%08X count %u equipped %d", item, inventory_item_count(inv, item), inventory_item_equipped(inv, item));
+        line += b;
+        for (uint32_t slot : kSlots) {
+            uint64_t guid[2], parent[2];
+            if (inventory_guid_and_parent(inv, item, slot, guid, parent)) {
+                std::snprintf(b, sizeof b, " | slot %08X: guid %llX:%llX parent %llX:%llX", slot, (unsigned long long)guid[0],
+                              (unsigned long long)guid[1], (unsigned long long)parent[0], (unsigned long long)parent[1]);
+                line += b;
+            }
+        }
+        uint8_t bytes[0x60];
+        if (inventory_item_bytes(inv, item, bytes)) {
+            line += " | bytes";
+            for (size_t i = 0; i < sizeof bytes; i += 4) {
+                std::snprintf(b, sizeof b, " %08X", *reinterpret_cast<const uint32_t*>(bytes + i));
+                line += b;
+            }
+        }
+        AppearanceItem a{};
+        if (describe(item, a)) {
+            std::snprintf(b, sizeof b, " | group %d sub %d", static_cast<int>(a.group), a.sub_page);
+            line += b;
+        }
+        log("inventory probe: %s", line.c_str());
+    }
+}
+
 void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
+    inv_probe_tick();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");

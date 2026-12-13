@@ -130,7 +130,16 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     // number, the tile's name shows the variant shown now (a text buffer of its own, rewritten on each step).
     size_t n = 0;
     std::unordered_map<uint32_t, size_t> group_number; // tile -> number
+    // 0.32.304: a kit taken out of the list keeps its number unused, so every other hairstyle keeps the number
+    // Nico knows it by. 5EA5E8E8 ("NPC Hairstyle 472") was the back crest of the green iguana
+    // (crr_iguana_green_m_02_crown_00), which the game files under the hair category.
+    static constexpr uint32_t kRetiredHair[] = {0x5EA5E8E8u}; // sorted
+    size_t retired = 0;
     for (uint32_t kit : kVirtualHairKits) {
+        while (retired < std::size(kRetiredHair) && kRetiredHair[retired] < kit) {
+            ++retired;
+            ++n;
+        }
         const uint32_t tile = hair_variant_tile(kit);
         size_t number;
         if (const auto it = group_number.find(tile); it != group_number.end())
