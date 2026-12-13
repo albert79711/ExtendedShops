@@ -29,8 +29,6 @@ void set_kit_dump_path(const std::wstring& path);
 std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
-// Developer: logs which item's UI data holds this picture key (and, when not 0, this texture name beside it).
-void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t texture);
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);

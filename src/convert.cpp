@@ -1,4 +1,5 @@
 #include "convert.hpp"
+#include "dev_triggers.hpp"
 
 #include "body_fit.hpp"
 #include "kept_styles.hpp"
@@ -554,8 +555,8 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
-    // developer / test triggers
-    if (exists(g_dir + L"convert.request")) {
+    // test triggers (developer=1 only, dev_triggers.hpp)
+    if (dev_triggers() && exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
         char kinds[128] = {};
         if (FILE* f = _wfopen((g_dir + L"convert.request").c_str(), L"r")) {
@@ -576,7 +577,7 @@ void convert_tick(double dt)
                 g_want[k] = saved[k];
     }
     // developer (0.32.199): esconvert.request holds extra arguments for a research run (e.g. --findkits findkits.txt)
-    if (exists(g_dir + L"esconvert.request")) {
+    if (dev_triggers() && exists(g_dir + L"esconvert.request")) {
         wchar_t extra[512] = {};
         if (FILE* f = _wfopen((g_dir + L"esconvert.request").c_str(), L"r")) {
             fgetws(extra, 511, f);
@@ -593,7 +594,7 @@ void convert_tick(double dt)
             log("research run of esconvert started: " + narrow(e));
         }
     }
-    if (exists(g_dir + L"convert_measure.request")) {
+    if (dev_triggers() && exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
         g_game = find_game(g_base);
         log("game folder " + narrow(g_game));

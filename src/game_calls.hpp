@@ -102,8 +102,6 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
 // Whether the game's removal would act for this ped: 1 kit of the ped's kit store, 2 a part of it, 0 neither
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);
-// What that native does once it knows the kit, without asking the kit store first.
-bool take_kit_off_wearer(EntityHandle ped, uint32_t kit);
 uint32_t kit_of_item(uint32_t item); // the kit a style item puts on the ped (0: no such item, or no kit)
 std::vector<uint32_t> kits_of_item(uint32_t item); // every kit a style item puts on the ped (an item can name an outfit)
 int item_cost_count(uint32_t item);                                  // -1: calls missing
