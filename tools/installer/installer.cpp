@@ -2070,18 +2070,28 @@ void paint(HDC hdc, const RECT& rc) {
         gc.FillRectangle(&dim, 0, 0, W, H);
     }
     g.hots.clear();
-    switch (g.page) {
+    // While the intro covers the whole window, the window under it is not drawn: each intro frame stays cheap.
+    DWORD it = GetTickCount() - g.intro_start;
+    bool covered = g.intro && it < (has_clip() ? kIntroHold + clip_ms() : kIntroHold);
+    if (covered) {
+        draw_intro(gc, (float)W, (float)H);
+    } else switch (g.page) {
     case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
     case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
     case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
     default: break;
     }
-    draw_sidebar(gc, (float)H);
-    draw_bar(gc, (float)W, (float)H);
-    draw_showcase(gc, (float)W, (float)H);
+    if (!covered) {
+        draw_sidebar(gc, (float)H);
+        draw_bar(gc, (float)W, (float)H);
+        draw_showcase(gc, (float)W, (float)H);
+        if (g.intro) draw_intro(gc, (float)W, (float)H);
+    }
+    // 1:1 copy to the screen: no scaling, no blending
     Graphics screen(hdc);
-    if (g.intro) draw_intro(gc, (float)W, (float)H);
-    screen.DrawImage(&back, 0, 0);
+    screen.SetCompositingMode(CompositingModeSourceCopy);
+    screen.SetInterpolationMode(InterpolationModeNearestNeighbor);
+    screen.DrawImage(&back, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
 }
 
 int hit_test(int x, int y) {
