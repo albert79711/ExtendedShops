@@ -204,6 +204,80 @@ bool game_is_foreground()
 void input_device_press_tick() { trail_tick(); }
 void input_device_set_log(void (*log)(const std::string&)) { g_focus_log = log; }
 
+// 0.32.222: low-level keyboard and mouse hooks on a thread of their own. They see every press Windows hands out,
+// also short clicks between two frames and the click that brings the window back (polling with GetAsyncKeyState
+// missed presses: 2026-12-13 06:29:55 a purchase whose press the mod did not see, so the guard refused it).
+namespace {
+HANDLE g_hook_thread = nullptr;
+DWORD g_hook_thread_id = 0;
+
+LRESULT CALLBACK ll_keyboard(int code, WPARAM w, LPARAM l)
+{
+    if (code == HC_ACTION && (w == WM_KEYDOWN || w == WM_SYSKEYDOWN)) {
+        const auto* k = reinterpret_cast<const KBDLLHOOKSTRUCT*>(l);
+        if ((k->vkCode == VK_RETURN || k->vkCode == VK_SPACE) && !(k->flags & LLKHF_INJECTED) && game_is_foreground()) {
+            note_press(k->vkCode == VK_RETURN ? "Enter (hook)" : "Space (hook)");
+            g_confirm_at = GetTickCount64();
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
+LRESULT CALLBACK ll_mouse(int code, WPARAM w, LPARAM l)
+{
+    if (code == HC_ACTION && w == WM_LBUTTONDOWN) {
+        const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
+        if (!(m->flags & LLMHF_INJECTED)) {
+            if (game_is_foreground()) {
+                note_press("mouse L (hook)");
+                g_confirm_at = GetTickCount64();
+            } else {
+                note_press("mouse L, other window in front");
+            }
+        }
+    }
+    return CallNextHookEx(nullptr, code, w, l);
+}
+
+DWORD WINAPI hook_thread(void*)
+{
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&ll_mouse), &self);
+    HHOOK kb = SetWindowsHookExW(WH_KEYBOARD_LL, ll_keyboard, self, 0);
+    HHOOK ms = SetWindowsHookExW(WH_MOUSE_LL, ll_mouse, self, 0);
+    if (g_focus_log)
+        g_focus_log(std::string("input: low-level hooks ") + (kb ? "keyboard on" : "keyboard FAILED") + ", " +
+                    (ms ? "mouse on" : "mouse FAILED"));
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    }
+    if (kb)
+        UnhookWindowsHookEx(kb);
+    if (ms)
+        UnhookWindowsHookEx(ms);
+    return 0;
+}
+} // namespace
+
+void input_device_start_hooks()
+{
+    if (g_hook_thread)
+        return;
+    g_hook_thread = CreateThread(nullptr, 0, hook_thread, nullptr, 0, &g_hook_thread_id);
+}
+
+void input_device_stop_hooks()
+{
+    if (!g_hook_thread)
+        return;
+    PostThreadMessageW(g_hook_thread_id, WM_QUIT, 0, 0);
+    WaitForSingleObject(g_hook_thread, 2000);
+    CloseHandle(g_hook_thread);
+    g_hook_thread = nullptr;
+}
+
+
 long long input_device_ms_since_confirm()
 {
     const unsigned long long now = GetTickCount64();

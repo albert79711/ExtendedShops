@@ -18,6 +18,8 @@ bool game_is_foreground();
 std::string input_device_recent(unsigned ms);
 // 0.32.209: read the presses (called every 4 ms from the random look pad thread).
 void input_device_press_tick();
+void input_device_start_hooks(); // 0.32.222: low-level keyboard/mouse hooks (own thread)
+void input_device_stop_hooks();
 void input_device_set_log(void (*log)(const std::string&)); // 0.32.221: focus changes
 // Milliseconds since the last confirm press (pad A, Enter, Space, left mouse button; held counts), -1 = not known.
 long long input_device_ms_since_confirm();

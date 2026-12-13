@@ -1968,6 +1968,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_rules.configure(s);
     g_rules.set_logger(&log_line);
     extshops::input_device_set_log(&log_line);
+    extshops::input_device_start_hooks();
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
@@ -2204,6 +2205,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     vise::Host h(host);
     extshops::update_check_stop();
     extshops::tick_watch_stop();
+    extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();
     extshops::body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)

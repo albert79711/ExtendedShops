@@ -134,7 +134,12 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
     const uint64_t now = GetTickCount64();
     const uint64_t prev = g_box_last_ms[slot].exchange(now, std::memory_order_relaxed);
     const uint64_t prev_res = g_box_last_res[slot].exchange(result, std::memory_order_relaxed);
-    if (!(now - prev > 1000 || (have_result && prev_res != result)))
+    // events only: first call after a quiet second, or a small answer (a state, a flag) that changed; pointers,
+    // vectors and quaternions change every call and would flood the ring
+    if (!(now - prev > 1000 || (have_result && prev_res != result && result <= 0xFFFF && prev_res <= 0xFFFF)))
+        return;
+    const char* nm = slot_name(slot);
+    if (std::strncmp(nm, "MISC::_QUATERNION", 17) == 0 || std::strncmp(nm, "MISC::_VECTOR", 13) == 0)
         return;
     if (!g_box_mutex.try_lock())
         return; // never wait inside a native
@@ -379,12 +384,11 @@ void wide_trace_purchase_started(const std::string& why)
     }
     g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" +
           std::to_string(got.size()) + "):");
-    int lines = 0;
-    for (const BoxEntry& e : got) {
-        if (++lines > 600) {
-            g_log("purchase black box: ... cut at 600 lines");
-            break;
-        }
+    const size_t skip = got.size() > 800 ? got.size() - 800 : 0; // the newest 800 when there are more
+    if (skip)
+        g_log("purchase black box: the oldest " + std::to_string(skip) + " events left out");
+    for (size_t i = skip; i < got.size(); ++i) {
+        const BoxEntry& e = got[i];
         char line[420];
         int len = std::snprintf(line, sizeof line, "  box -%llu ms %s(", static_cast<unsigned long long>(now - e.ms),
                                 slot_name(e.slot));
