@@ -348,8 +348,9 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // named the template's costs (free for NPC hair) while every cost native named a cash price: the menu's
     // purchase check found no cost of the kind it asked for and showed "Sold Out". A style whose own entry holds
     // its costs is asked as itself; the cells that named the template before still do.
-    if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result && !is_reset_item(key) &&
-        is_virtual_item(key) && npc_style_has_own_costs(key)) {
+    // 0.32.266 (Nico 10:41: Clean Shaven read "Sold Out" once its costs were its own, 0.32.265): the beard tile too.
+    if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result &&
+        (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key) && npc_style_has_own_costs(key)) {
         g_orig[site](c);
         if (c->result[0]) {
             const uint32_t stands_on = virtual_template(key);
