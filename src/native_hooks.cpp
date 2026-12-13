@@ -1267,7 +1267,17 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
             if (!looked) {
                 std::vector<TabItem> shaves;
                 std::vector<uint32_t> shave_nodes;
-                if (items_below(g_game_base, kBarberJason, 0x6683B22Bu, shaves, shave_nodes) && !shaves.empty()) {
+                // 0.32.256 (log 09:54:32: "Shaves" 6683B22B are 27 shaved HAIR designs, no beard item): the game's
+                // beard lists are looked through instead - Standard 9D468CD0, Signature 67EC88AD, Magazine 84CD3221.
+                for (uint32_t node : {0x9D468CD0u, 0x67EC88ADu, 0x84CD3221u}) {
+                    std::vector<TabItem> part;
+                    std::vector<uint32_t> part_nodes;
+                    if (items_below(g_game_base, kBarberJason, node, part, part_nodes))
+                        for (const TabItem& it : part)
+                            if (!is_virtual_item(it.item))
+                                shaves.push_back(it);
+                }
+                if (!shaves.empty()) {
                     looked = true;
                     uint32_t by_name = 0, by_kits = 0;
                     for (const TabItem& it : shaves) {
@@ -1282,13 +1292,16 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                         for (char& ch : low_name)
                             ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
                         if (!by_name && (low_name.find("clean") != std::string::npos ||
+                                         low_name.find("shaven") != std::string::npos ||
+                                         low_name.find("no beard") != std::string::npos ||
+                                         low_name.find("rasiert") != std::string::npos ||
                                          low_name.find("glatt") != std::string::npos))
                             by_name = it.item;
                         if (!by_kits && kits.empty())
                             by_kits = it.item;
                         if (g_log) {
                             char line[200];
-                            std::snprintf(line, sizeof line, "barber shaves: item %08X \"%s\" / \"%s\", %zu kits%s%08X",
+                            std::snprintf(line, sizeof line, "barber beards: item %08X \"%s\" / \"%s\", %zu kits%s%08X",
                                           it.item, n.c_str(), tt.c_str(), kits.size(), kits.empty() ? " " : ", first ",
                                           kits.empty() ? 0u : kits[0]);
                             g_log(line);
@@ -1301,7 +1314,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     set_beard_off_item(shave_item);
                     if (g_log) {
                         char line[160];
-                        std::snprintf(line, sizeof line, "barber shaves: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
+                        std::snprintf(line, sizeof line, "barber beards: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
                                       shaves.size(), shave_item ? (by_name ? "the game's item (by name)" : "the game's item (no kits)")
                                                                 : "the mod's own tile, no shave item found:", shave_item ? shave_item : kBeardOffTile);
                         g_log(line);
