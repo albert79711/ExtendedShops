@@ -30,6 +30,7 @@
 #include <MinHook.h>
 
 #include <algorithm>
+#include <cctype>
 #include <array>
 #include <atomic>
 #include <cstring>
@@ -1254,9 +1255,66 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     g_log(line);
                 }
             }
-            SetEntry e = merged[0];
-            e.item = kBeardOffTile;
-            merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+            // 0.32.250 (Nico 09:37: Clean Shaven must work exactly like the other beards; log 09:37:06: the game's
+            // own check of the purchase answers 59CD03F1 for the mod's tile E57D5A3E - no kit of that name exists -
+            // so nothing is booked and the shop never moves its tick). The barber's own "Shaves" list (node
+            // 6683B22B, Jason's shop; Lucia's shows it too) holds the game's real shave items: the one named clean
+            // shaven (else one whose outfit puts on no kit) takes the tile's place, bought, ticked and saved by the
+            // game like any of its items. Every item of the list is logged once with its name and kits.
+            static uint32_t shave_item = 0;
+            static SetEntry shave_entry{};
+            static bool looked = false;
+            if (!looked) {
+                std::vector<TabItem> shaves;
+                std::vector<uint32_t> shave_nodes;
+                if (items_below(g_game_base, kBarberJason, 0x6683B22Bu, shaves, shave_nodes) && !shaves.empty()) {
+                    looked = true;
+                    uint32_t by_name = 0, by_kits = 0;
+                    for (const TabItem& it : shaves) {
+                        uint32_t name = 0, title = 0;
+                        std::string n, tt;
+                        if (ui_text_labels(g_game_base, it.item, name, title)) {
+                            game_text(name, n);
+                            game_text(title, tt);
+                        }
+                        const std::vector<uint32_t> kits = kits_of_item(it.item);
+                        std::string low_name = n + " " + tt;
+                        for (char& ch : low_name)
+                            ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+                        if (!by_name && (low_name.find("clean") != std::string::npos ||
+                                         low_name.find("glatt") != std::string::npos))
+                            by_name = it.item;
+                        if (!by_kits && kits.empty())
+                            by_kits = it.item;
+                        if (g_log) {
+                            char line[200];
+                            std::snprintf(line, sizeof line, "barber shaves: item %08X \"%s\" / \"%s\", %zu kits%s%08X",
+                                          it.item, n.c_str(), tt.c_str(), kits.size(), kits.empty() ? " " : ", first ",
+                                          kits.empty() ? 0u : kits[0]);
+                            g_log(line);
+                        }
+                    }
+                    shave_item = by_name ? by_name : by_kits;
+                    for (const TabItem& it : shaves)
+                        if (it.item == shave_item)
+                            std::memcpy(&shave_entry, &it, sizeof shave_entry);
+                    set_beard_off_item(shave_item);
+                    if (g_log) {
+                        char line[160];
+                        std::snprintf(line, sizeof line, "barber shaves: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
+                                      shaves.size(), shave_item ? (by_name ? "the game's item (by name)" : "the game's item (no kits)")
+                                                                : "the mod's own tile, no shave item found:", shave_item ? shave_item : kBeardOffTile);
+                        g_log(line);
+                    }
+                }
+            }
+            if (shave_item) {
+                merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), shave_entry);
+            } else {
+                SetEntry e = merged[0];
+                e.item = kBeardOffTile;
+                merged.insert(merged.begin() + static_cast<std::ptrdiff_t>(own), e);
+            }
         }
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
