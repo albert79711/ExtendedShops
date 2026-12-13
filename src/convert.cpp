@@ -1,3 +1,4 @@
+#include <filesystem>
 #include "convert.hpp"
 #include "text.hpp"
 #include "dev_triggers.hpp"
@@ -250,7 +251,7 @@ void convert_set_kind(int k, bool on)
 bool convert_running() { return g_proc != nullptr; }
 
 bool esconvert_running_elsewhere();
-void convert_start()
+void convert_start(bool fresh)
 {
     if (g_proc || esconvert_running_elsewhere()) {
         notify(Notice::Action, "convert", "Fitting styles to the body is already running");
@@ -276,9 +277,9 @@ void convert_start()
     // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
-    g_proc = launch(L"--kinds " + kinds + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
+    g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
     g_since_start = 0.0;
-    log("started for " + narrow(kinds));
+    log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     if (g_proc)
         notify(Notice::Action, "convert", "Fitting styles to the body started: it runs in the background, you can keep playing");
     else
@@ -295,6 +296,42 @@ void convert_delete()
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     // the files themselves stay until the next start (a slot may still stream one); they are overwritten by a new run
     notify(Notice::Action, "convert", "Fitted styles switched off: the game's own models are used again");
+}
+
+// 0.32.320 (Nico: delete the conversions and convert again, e.g. after updates). The list is emptied at once (the
+// game's own models come back); the files may still be streamed this session, so the folder goes at the next start.
+void convert_wipe(bool redo)
+{
+    convert_shutdown();
+    if (FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"w")) {
+        fputs("# converted models deleted\n", f);
+        fclose(f);
+    }
+    for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt", L"convert_live.txt",
+                             L"convert_running.txt", L"convert_progress.txt"})
+        DeleteFileW((g_dir + n).c_str());
+    body_fit_reload_converted_later(g_dir + L"converted.txt");
+    if (redo) {
+        log("fitted styles deleted, converting anew");
+        notify(Notice::Action, "convert", "Fitted styles deleted: converting everything anew in the background");
+        convert_start(true);
+    } else {
+        if (FILE* f = _wfopen((g_dir + L"converted_delete.request").c_str(), L"w"))
+            fclose(f);
+        log("fitted styles deleted (files are removed at the next game start)");
+        notify(Notice::Action, "convert", "Fitted styles deleted: the game's own models are used; the files go at the next game start");
+    }
+}
+
+void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::string&))
+{
+    if (GetFileAttributesW((dir + L"converted_delete.request").c_str()) == INVALID_FILE_ATTRIBUTES)
+        return;
+    std::error_code ec;
+    const auto n = std::filesystem::remove_all(std::filesystem::path(dir + L"converted"), ec);
+    DeleteFileW((dir + L"converted_delete.request").c_str());
+    if (logf)
+        logf("convert: deleted the fitted styles' files (" + std::to_string(n) + ")" + (ec ? " - some could not be deleted" : ""));
 }
 
 void convert_shutdown()
