@@ -748,28 +748,45 @@ void render(const State& s)
         }
         // footer: keys for the device in use
         {
-            // 0.32.273 (Nico: show how to navigate at the bottom): a hairline over the hint row, the row centred,
-            // keys of the device used last (keyboard or controller)
+            // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
+            // white bold condensed capitals with a black outline, each followed by a white rounded key with dark text
             const Keys k = keys_for(s.device, s.pad, s.setup);
-            HFONT f = p.font(14, FW_NORMAL);
-            const int cap_h = u * 3;
-            const int fy = y + (foot_h - cap_h) / 2 + u / 3;
-            p.fill(pad, y + u / 3, W - 2 * pad, std::max(1, u / 10), kBorder);
-            const std::pair<std::wstring, std::wstring> items[] = {{k.move, L"Move"},
-                                                                   {k.change, L"Change value"},
-                                                                   {k.select, L"Confirm"},
-                                                                   {k.page_l + L" " + k.page_r, L"Switch tab"},
-                                                                   {k.close, s.setup ? L"Done" : L"Back"}};
+            HFONT f = CreateFontW(-(u * 30 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                                  L"Bahnschrift Condensed");
+            HFONT kf = p.font(13, FW_BOLD);
+            const int cap_h = u * 34 / 10, o = std::max(2, u / 4);
+            const int fy = y + (foot_h - cap_h) / 2;
+            const std::pair<std::wstring, std::wstring> items[] = {{k.move, L"MOVE"},
+                                                                   {k.change, L"CHANGE"},
+                                                                   {k.page_l + L" " + k.page_r, L"TAB"},
+                                                                   {k.select, L"SELECT"},
+                                                                   {k.close, s.setup ? L"DONE" : L"BACK"}};
+            auto key_w = [&](const std::wstring& cap) {
+                return std::max(cap_h, static_cast<int>(p.measure(kf, cap).cx) + u * 3 / 2);
+            };
+            const int gap_in = u * 12 / 10, gap_out = u * 3;
             int total = 0;
             for (const auto& [cap, what] : items)
-                total += p.keycap(0, 0, cap_h, cap, false) + u * 2 / 3 + p.measure(f, what).cx + u * 5 / 2;
-            int x = std::max(pad, (W - (total - u * 5 / 2)) / 2);
+                total += p.measure(f, what).cx + gap_in + key_w(cap) + gap_out;
+            int x = W - pad - (total - gap_out);
             for (const auto& [cap, what] : items) {
-                x += p.keycap(x, fy, cap_h, cap) + u * 2 / 3;
                 const SIZE ws = p.measure(f, what);
-                p.text(f, kText2, x, fy + (cap_h - ws.cy) / 2, what);
-                x += ws.cx + u * 5 / 2;
+                const int ty = fy + (cap_h - ws.cy) / 2;
+                for (int dy = -o; dy <= o; ++dy)
+                    for (int dx = -o; dx <= o; ++dx)
+                        if ((dx || dy) && dx * dx + dy * dy <= o * o + 1)
+                            p.text(f, RGB(8, 8, 8), x + dx, ty + dy, what);
+                p.text(f, RGB(255, 255, 255), x, ty, what);
+                x += ws.cx + gap_in;
+                const int kw = key_w(cap);
+                p.box(x, fy, kw, cap_h, u * 7 / 10, RGB(255, 255, 255), CLR_INVALID);
+                const SIZE ks = p.measure(kf, cap);
+                p.text(kf, RGB(24, 24, 27), x + (kw - ks.cx) / 2, fy + (cap_h - ks.cy) / 2, cap);
+                x += kw + gap_out;
             }
+            GdiFlush();
+            p.measure(kf, L" "); // another font selected before this one goes
+            DeleteObject(f);
         }
         GdiFlush();
     }
