@@ -4409,6 +4409,65 @@ const char* random_style_title(int s)
     return s >= 0 && s < static_cast<int>(RandomStyle::Count) ? kStyleRecipes[s].title : "?";
 }
 
+// 0.32.259 (Nico): "Style" is only a preset; its settings are rows of their own below it (tattoo density, face
+// tattoos, piercings, make-up, grillz, theme). Changing one of them makes the style "Custom".
+struct LevelRange {
+    const char* name;
+    int lo, hi;
+    bool low;
+};
+constexpr LevelRange kTattooLevels[] = {{"None", 0, 0, false},  {"Very few", 0, 2, true}, {"Few", 0, 4, true},
+                                        {"Some", 2, 6, false},  {"Many", 5, 12, false},   {"Lots", 14, 26, false},
+                                        {"Max ink", 60, 200, false}};
+constexpr LevelRange kFaceLevels[] = {{"None", 0, 0, false}, {"Rare", 0, 1, false}, {"Many", 4, 9, false}, {"Full face", 11, 20, false}};
+constexpr LevelRange kPiercingLevels[] = {{"None", 0, 0, false},    {"Few", 0, 1, true},  {"Some", 0, 2, true},
+                                          {"Several", 1, 3, false}, {"Many", 2, 6, false}, {"Lots", 3, 6, false}};
+struct ThemeChoice {
+    const char* name;
+    uint8_t bits;
+};
+constexpr ThemeChoice kThemeChoices[] = {{"None", 0},      {"Glam", kThGlam},  {"Punk", kThPunk},
+                                         {"Gang", kThGang}, {"80s", kTh80s},   {"Hip-hop", kThHipHop},
+                                         {"Rockabilly", kThRockabilly}, {"Raver", kThRaver}, {"Biker", kThBiker}};
+struct StyleSettings {
+    int tattoos = 2, face = 0, piercings = 2, makeup = -1, grill = 20, theme = 0; // makeup / grill percent, -1 = ini
+};
+// The presets (same order as kStyleRecipes).
+constexpr StyleSettings kStylePresets[] = {
+    {0, 0, 0, 30, 0, 0},  {1, 0, 1, 50, 10, 0}, {2, 0, 2, -1, 20, 0}, {1, 0, 3, 100, 30, 1}, {3, 0, 3, 90, 40, 0},
+    {4, 0, 1, 60, 30, 0}, {3, 0, 5, 100, 50, 2}, {4, 0, 4, 100, 60, 0}, {5, 2, 2, 40, 90, 3}, {1, 0, 3, 100, 0, 4},
+    {3, 1, 2, 50, 70, 5}, {3, 0, 1, 100, 0, 6}, {1, 0, 4, 100, 10, 7}, {4, 0, 2, 30, 10, 8}, {6, 3, 1, 30, 20, 0},
+};
+static_assert(std::size(kStylePresets) == static_cast<size_t>(RandomStyle::Count));
+StyleSettings g_style_set = kStylePresets[2];
+std::atomic<bool> g_style_custom{false};
+std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
+int g_style_loaded_for = -1; // the style whose rows came from the ini
+void apply_style_preset(int style)
+{
+    g_style_set = kStylePresets[std::clamp(style, 0, static_cast<int>(RandomStyle::Count) - 1)];
+    g_style_custom = false;
+}
+// The recipe a roll uses: the rows below "Style".
+StyleRecipe current_recipe()
+{
+    const StyleSettings& v = g_style_set;
+    const LevelRange& t = kTattooLevels[std::clamp(v.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)];
+    const LevelRange& f = kFaceLevels[std::clamp(v.face, 0, static_cast<int>(std::size(kFaceLevels)) - 1)];
+    const LevelRange& p = kPiercingLevels[std::clamp(v.piercings, 0, static_cast<int>(std::size(kPiercingLevels)) - 1)];
+    StyleRecipe r{"Custom", t.lo, t.hi, t.low, p.lo, p.hi, p.low, v.makeup, v.grill,
+                  kThemeChoices[std::clamp(v.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].bits, f.lo, f.hi};
+    return r;
+}
+std::string style_settings_text()
+{
+    const StyleSettings& v = g_style_set;
+    char b[96];
+    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
+                  v.makeup, v.grill, v.theme);
+    return b;
+}
+
 SafeMutex g_enforce_mutex;
 uint32_t g_enforce_groups = 0;
 std::vector<uint32_t> g_enforce_keep;
@@ -4558,7 +4617,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     std::map<const RandomPools*, RandomPools> themed;
     const auto pick_any = pick;
     const auto pick_themed = [&](const RandomPools& p) -> uint32_t {
-        const uint8_t th = kStyleRecipes[std::clamp(g_random_style.load(), 0, static_cast<int>(RandomStyle::Count) - 1)].theme;
+        const uint8_t th = current_recipe().theme;
         if (!th)
             return pick_any(p);
         auto it = themed.find(&p);
@@ -4587,8 +4646,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
     // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
-    const int style = std::clamp(g_random_style.load(), 0, static_cast<int>(RandomStyle::Count) - 1);
-    const StyleRecipe& rec = kStyleRecipes[style];
+    // 0.32.259: the rows below "Style" (a style only presets them)
+    const StyleRecipe rec = current_recipe();
     struct Range {
         int lo, hi;
         bool low; // two rolls, the lower one counts: fewer more often
@@ -4897,7 +4956,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
         "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
-        random_what_name(what), random_style_title(style), forced ? ", put on again from the history" : "",
+        random_what_name(what), g_style_custom.load() ? "Custom" : random_style_title(g_random_style.load()), forced ? ", put on again from the history" : "",
         model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
         beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
         tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
@@ -5477,7 +5536,8 @@ int underwear_set_count();
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads };
+enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads,
+                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme }; // 0.32.259
 // 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
@@ -5537,7 +5597,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
 {
     // 0.32.110 (Nico): buttons on top (A), options below change with left / right.
     std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Save, -1}, {MenuRow::Previous, -1},
-                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::HairLength, -1}, {MenuRow::Dreads, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
+                                  {MenuRow::Kind, -1},      {MenuRow::Style, -1}, {MenuRow::TattooDensity, -1}, {MenuRow::FaceTattoos, -1}, {MenuRow::PiercingAmount, -1}, {MenuRow::MakeupChance, -1}, {MenuRow::GrillChance, -1}, {MenuRow::Theme, -1}, {MenuRow::HairLength, -1}, {MenuRow::Dreads, -1}, {MenuRow::Loop, -1}, {MenuRow::Better, -1}, {MenuRow::OnlyEs, -1}, {MenuRow::Camera, -1},
                                   {MenuRow::Underwear, -1}, {MenuRow::UnderwearSave, -1}, {MenuRow::Label, -1}};
     for (int i = 0; i < kRandomTagCount; ++i) {
         if (lucia && !g_options.lucia_beards && (i == kTagBeard || i == kTagBeardColour))
@@ -5598,6 +5658,12 @@ std::string menu_caption(const MenuItem& it)
             return "";
         return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
     }
+    case MenuRow::TattooDensity: return "How many tattoos a new look gets";
+    case MenuRow::FaceTattoos: return "Tattoos on head and face, put on before the others";
+    case MenuRow::PiercingAmount: return "How many piercings a new look gets";
+    case MenuRow::MakeupChance: return "How often a new look gets makeup";
+    case MenuRow::GrillChance: return "How often grillz come with Everything";
+    case MenuRow::Theme: return "Styles of this theme are picked first (hair, makeup, tattoos ...)";
     case MenuRow::HairLength: return "Which hair lengths new looks pick";
     case MenuRow::Dreads: return "Dreadlocks allowed, left out, or only them";
     case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
@@ -5671,7 +5737,25 @@ void random_panel_tick()
         case MenuRow::Save: menu += "[" + sel + "b|Save this look|\n"; break;
         case MenuRow::Previous: menu += "[" + sel + "b|Previous look|\n"; break;
         case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
-        case MenuRow::Style: menu += "[" + sel + "v|Style|" + random_style_title(g_random_style.load()) + "\n"; break;
+        case MenuRow::Style:
+            menu += "[" + sel + "v|Style|" + (g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
+            break;
+        case MenuRow::TattooDensity:
+            menu += "[" + sel + "v|   Tattoos|" + kTattooLevels[std::clamp(g_style_set.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)].name + "\n";
+            break;
+        case MenuRow::FaceTattoos:
+            menu += "[" + sel + "v|   Face tattoos|" + kFaceLevels[std::clamp(g_style_set.face, 0, static_cast<int>(std::size(kFaceLevels)) - 1)].name + "\n";
+            break;
+        case MenuRow::PiercingAmount:
+            menu += "[" + sel + "v|   Piercings|" + kPiercingLevels[std::clamp(g_style_set.piercings, 0, static_cast<int>(std::size(kPiercingLevels)) - 1)].name + "\n";
+            break;
+        case MenuRow::MakeupChance:
+            menu += "[" + sel + "v|   Makeup|" + (g_style_set.makeup < 0 ? std::to_string(g_random.makeup_chance) : std::to_string(g_style_set.makeup)) + " %\n";
+            break;
+        case MenuRow::GrillChance: menu += "[" + sel + "v|   Grillz|" + std::to_string(g_style_set.grill) + " %\n"; break;
+        case MenuRow::Theme:
+            menu += "[" + sel + "v|   Theme|" + kThemeChoices[std::clamp(g_style_set.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].name + "\n";
+            break;
         case MenuRow::Loop:
             menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
                                                                   : std::string("Off")) + "\n";
@@ -6885,9 +6969,40 @@ bool menu_value_change(int dir)
         return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
-        g_random_style = (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        apply_style_preset(g_random_style.load()); // 0.32.259: the style sets the rows below it
+        g_style_set_change = 1;
+        g_random_include_gen.fetch_add(1);
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
-        log("random look: style %s", random_style_title(g_random_style.load()));
+        log("random look: style %s (%s)", random_style_title(g_random_style.load()), style_settings_text().c_str());
+        return true;
+    }
+    case MenuRow::TattooDensity:
+    case MenuRow::FaceTattoos:
+    case MenuRow::PiercingAmount:
+    case MenuRow::MakeupChance:
+    case MenuRow::GrillChance:
+    case MenuRow::Theme: {
+        // 0.32.259 (Nico): the style's settings one by one; the style becomes "Custom"
+        const auto step = [dir](int& v, int n) { v = (std::clamp(v, 0, n - 1) + (dir > 0 ? 1 : n - 1)) % n; };
+        StyleSettings& v = g_style_set;
+        switch (cur_item.type) {
+        case MenuRow::TattooDensity: step(v.tattoos, static_cast<int>(std::size(kTattooLevels))); break;
+        case MenuRow::FaceTattoos: step(v.face, static_cast<int>(std::size(kFaceLevels))); break;
+        case MenuRow::PiercingAmount: step(v.piercings, static_cast<int>(std::size(kPiercingLevels))); break;
+        case MenuRow::MakeupChance: {
+            int pct = v.makeup < 0 ? (g_random.makeup_chance + 5) / 10 * 10 : v.makeup;
+            v.makeup = std::clamp(pct + (dir > 0 ? 10 : -10), 0, 100);
+            break;
+        }
+        case MenuRow::GrillChance: v.grill = std::clamp((v.grill + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100); break;
+        default: step(v.theme, static_cast<int>(std::size(kThemeChoices))); break;
+        }
+        g_style_custom = true;
+        g_style_set_change = 1;
+        g_random_include_gen.fetch_add(1);
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        log("random look: style settings %s", style_settings_text().c_str());
         return true;
     }
     case MenuRow::Loop: {
@@ -7044,7 +7159,7 @@ void random_pad_tick(const vise::Host& host)
             g_random_include_gen.fetch_add(1);
             play_sound_cue(SoundCue::Tick);
             break;
-        case MenuRow::Style: kept_styles_random_style_next(); break;
+        case MenuRow::Style: kept_styles_random_style_next(); g_random_include_gen.fetch_add(1); break;
         case MenuRow::Loop: {
             const bool armed = !g_loop_armed.load();
             g_loop_armed = armed;
@@ -7978,7 +8093,33 @@ void kept_styles_set_report_keys(uint16_t pad, int key)
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
-    g_random_style = std::clamp(o.style, 0, static_cast<int>(RandomStyle::Count) - 1);
+    // 0.32.259: only a changed start style counts (this is called again on every menu setting; the panel's style and
+    // its rows stayed reset to the ini's before)
+    static int applied = -1;
+    const int st = std::clamp(o.style, 0, static_cast<int>(RandomStyle::Count) - 1);
+    if (st != applied) {
+        applied = st;
+        g_random_style = st;
+        if (g_style_loaded_for != st)
+            apply_style_preset(st);
+    }
+}
+// 0.32.259: [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
+void kept_styles_set_style_settings(int style, const std::string& text)
+{
+    int c = 0;
+    StyleSettings v;
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme) != 7)
+        return;
+    g_style_set = v;
+    g_style_custom = c != 0;
+    g_style_loaded_for = style;
+}
+std::string kept_styles_take_style_settings_change()
+{
+    if (!g_style_set_change.exchange(0))
+        return {};
+    return std::to_string(g_random_style.load()) + ";" + style_settings_text();
 }
 
 const char* random_what_name(RandomWhat w)
@@ -8102,6 +8243,8 @@ void kept_styles_random_style_next()
 {
     const int n = static_cast<int>(RandomStyle::Count);
     g_random_style = (g_random_style.load() + 1) % n;
+    apply_style_preset(g_random_style.load());
+    g_style_set_change = 1;
     play_sound_cue(SoundCue::Tick);
     log("random look: style %s", random_style_title(g_random_style.load()));
 }

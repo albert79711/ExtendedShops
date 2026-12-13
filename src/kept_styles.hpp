@@ -127,6 +127,8 @@ const char* random_tag_key(int i);
 bool kept_styles_random_tag(int i);
 void kept_styles_set_random_tag(int i, bool on);
 int kept_styles_take_hair_pref_change();
+void kept_styles_set_style_settings(int style, const std::string& text); // 0.32.259: [Random] style_settings
+std::string kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme" or empty
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change // -1, or hair_length | dreads << 4 after a change in the panel
 int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
