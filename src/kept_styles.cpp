@@ -6025,7 +6025,7 @@ void random_panel_tick()
                 }
                 count = std::to_string(on_n) + " of " + std::to_string(all_n) + "  ";
             }
-            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|" + count + "\n";
+            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|\x03" + count + "\n"; // 0.32.291: \x03 = no left / right arrows
             break;
         }
         case MenuRow::Tag:
