@@ -13,6 +13,7 @@
 #include <cstring>
 #include <atomic>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -330,8 +331,14 @@ bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(
 // itself refuses (returns false) while anything holds the object (refs / dependents / pending request), so only
 // unused leftovers go; the next load reads the file for the played body.
 uint32_t g_evicted = 0;
+// 0.32.352: true while the start thread (not the game thread) runs a pass: no RemoveObject, no "failed" marks
+bool g_early_thread = false;
+std::atomic<bool> g_tick_running{false}; // the mod's tick runs (or the plugin leaves): the start thread stops
+std::thread g_early_thr;
 bool slot_evict(uint32_t str)
 {
+    if (g_early_thread)
+        return false;
     if (!reinterpret_cast<bool (*)(uint32_t)>(g_base + 0x4F665F0)(str))
         return false;
     if (slot_loaded(str))
@@ -496,6 +503,8 @@ bool repl_one(size_t idx, int rig)
     if (want) {
         if (r.raw == 0xFFFF)
             r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
+        if (r.raw == 0xFFFF && g_early_thread)
+            return false; // file entries may not be ready this early: the game thread's pass decides
         if (r.raw == 0xFFFF) {
             r.failed = true;
             snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened", r.path.c_str(), (unsigned long long)r.hash);
@@ -1247,6 +1256,9 @@ void body_fit_material_test(bool on)
 }
 void body_fit_shutdown()
 {
+    g_tick_running.store(true, std::memory_order_relaxed);
+    if (g_early_thr.joinable())
+        g_early_thr.join(); // before the lock: the thread takes it
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
     g_repl_cursor = 0;
@@ -1691,10 +1703,71 @@ void body_fit_early_tick(double dt)
     }
 }
 
+// 0.32.352 (Nico 23:38: NPC Hairstyle 559 stayed the original male shape on Lucia even after a restart): the
+// mod's tick only starts once the saved game is read and the player's look is ALREADY streamed (log: first tick
+// 23:39:01, save read 23:38:48, "21 still in use by the game" in the very first pass), so body_fit_early_tick
+// came too late and the worn hair kept the game's own files for the whole session. A thread started with the
+// plugin now points the slots of the styles worn last session (needed_models.txt, body from last_body.txt) at
+// the converted files while the game sits in its start screens, until the mod's own tick runs. It only sets file
+// handles of slots that are not loaded (no RemoveObject, nothing marked failed off the game thread).
+namespace {
+void early_thread_pass(int& logged)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (g_rig || !g_on || !g_base || g_repl.empty() || g_list_skipped)
+        return;
+    const int last_rig = last_body_rig();
+    if (!last_rig)
+        return;
+    uintptr_t inst = 0;
+    if (!rd(g_base + 0x7BC7FC0, inst) || !inst)
+        return; // streamer not up yet
+    if (!reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(4) || !reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88))
+        return;
+    need_load_saved();
+    if (!g_need_ready)
+        return; // no saved list: the whole body's list is too much for this
+    g_early_thread = true;
+    const bool quiet = g_pass_quiet;
+    g_pass_quiet = true; // one summary line, not one per slot
+    bool done = false;
+    for (int i = 0; i < 64 && !done; ++i) {
+        repl_tick(last_rig, 40.0);
+        done = g_repl_cursor == 0;
+    }
+    g_pass_quiet = quiet;
+    g_early_thread = false;
+    if (g_log && logged < 3 && (g_pass.on || logged == 0)) {
+        ++logged;
+        char line[240];
+        snprintf(line, sizeof line, "body fit: start screens: %d slots of the styles worn last session point at the converted files now, %d already loaded", g_pass.on, g_pass.busy);
+        g_log(line);
+    }
+}
+} // namespace
+
+void body_fit_start_early_thread()
+{
+    static bool started = false;
+    if (started)
+        return;
+    started = true;
+    g_early_thr = std::thread([] {
+        int logged = 0;
+        for (int i = 0; i < 1500 && !g_tick_running.load(std::memory_order_relaxed); ++i) { // up to 5 minutes
+            Sleep(200);
+            if (g_tick_running.load(std::memory_order_relaxed))
+                break;
+            early_thread_pass(logged);
+        }
+    });
+}
+
 // 0.32.292, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
 // only went on inside body_fit_tick, which kept_styles calls twice a second: 15 ms of work per half second.
 void body_fit_swap_tick()
 {
+    g_tick_running.store(true, std::memory_order_relaxed);
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
     if (!l.owns_lock() || !g_base || g_repl.empty())
         return;
