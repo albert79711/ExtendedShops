@@ -28,15 +28,21 @@ size (object-fit: cover, never stretched) and fade into each other.
 
 ## Uninstall
 
-"Uninstall ExtendedShops" in the step list switches the window to removal. The runner list then ticks the folders that
-have the mod. Options:
+Like other Windows programs, the mod comes with its own uninstaller. The installer writes
+`plugins\ExtendedShops\Uninstall ExtendedShops.exe` into each runner folder and lists it in Windows'
+**Apps & features** as "ExtendedShops (<runner>)" (per user, under `HKCU\...\Uninstall\ExtendedShops_<hash>`, no admin
+rights). The uninstaller is the same program built with `-DES_UNINSTALLER`: no mod files, no pictures, about 600 KB.
+Started from Apps & features or from the mod folder, it ticks that runner; it can also remove from any other runner
+it finds. It runs from a copy in `%TEMP%` (a running .exe can't delete itself) and that copy removes itself at the end.
+Options:
 
-- **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the
-  payload files, `installed.txt` and the logs. `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay.
-  Off: `plugins\ExtendedShops\` and `mods\stream\ExtendedShops\` go completely.
+- **Keep settings and kept styles** (on by default): removes `plugins\ExtendedShops.asi`, the files listed in
+  `installed.txt` (and the usual set for builds copied in by hand), the uninstaller, `installed.txt` and the logs.
+  `ExtendedShops.ini`, the lists and `mods\stream\ExtendedShops` stay. Off: `plugins\ExtendedShops\` and
+  `mods\stream\ExtendedShops\` go completely.
 - **Remove VISE too** (off by default): runs VISE's own `Install-VISE.cmd /uninstall` from the newest release.
 
-Everything removed goes to the Recycle Bin.
+Everything removed goes to the Recycle Bin, and the Apps & features entry is removed.
 
 ## VISE
 

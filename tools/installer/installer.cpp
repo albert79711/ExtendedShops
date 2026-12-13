@@ -59,6 +59,13 @@ const wchar_t* const kRunnersUrlHost = L"raw.githubusercontent.com";
 const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/runners.txt";
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
+// The separate uninstaller the installer puts next to the mod (and lists in Windows' Apps & features).
+const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
+#ifdef ES_UNINSTALLER
+constexpr bool kIsUninstaller = true;
+#else
+constexpr bool kIsUninstaller = false;
+#endif
 const char* const kMinVise = "0.4.0";
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
@@ -375,6 +382,7 @@ void read_status(Runner& r) {
         size_t sp = t.find(' ');
         if (sp != std::string::npos) {
             std::string v = t.substr(sp + 1);
+            v = v.substr(0, v.find('\n'));  // line 1 is "ExtendedShops <version>", then the file list
             while (!v.empty() && (v.back() == '\n' || v.back() == '\r' || v.back() == ' ')) v.pop_back();
             r.es_version = v;
         }
@@ -918,6 +926,49 @@ struct InstallStep {
 };
 
 // Copies the mod into one runner folder. `report` gets one line per step.
+// Apps & features entry, one per runner folder (per user, so no admin rights are needed).
+std::wstring uninstall_key(const std::wstring& dir) {
+    uint32_t h = 2166136261u;
+    for (wchar_t ch : lower(normalize(dir))) {
+        h ^= (uint32_t)ch;
+        h *= 16777619u;
+    }
+    wchar_t buf[96];
+    swprintf(buf, 96, L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\ExtendedShops_%08x", h);
+    return buf;
+}
+
+void register_uninstall(const Runner& r, DWORD size_kb) {
+    HKEY k;
+    if (RegCreateKeyExW(HKEY_CURRENT_USER, uninstall_key(r.dir).c_str(), 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) !=
+        ERROR_SUCCESS)
+        return;
+    auto str = [&](const wchar_t* name, const std::wstring& v) {
+        RegSetValueExW(k, name, 0, REG_SZ, reinterpret_cast<const BYTE*>(v.c_str()), DWORD((v.size() + 1) * sizeof(wchar_t)));
+    };
+    auto num = [&](const wchar_t* name, DWORD v) { RegSetValueExW(k, name, 0, REG_DWORD, reinterpret_cast<const BYTE*>(&v), sizeof v); };
+    std::wstring exe = join(r.dir, kUninstallerRel);
+    str(L"DisplayName", L"ExtendedShops (" + r.name + L")");
+    str(L"DisplayVersion", kVersion);
+    str(L"Publisher", L"iMex6K");
+    str(L"DisplayIcon", exe);
+    str(L"InstallLocation", r.dir);
+    str(L"URLInfoAbout", kRepoUrl);
+    str(L"UninstallString", L"\"" + exe + L"\" --folder \"" + r.dir + L"\"");
+    num(L"NoModify", 1);
+    num(L"NoRepair", 1);
+    num(L"EstimatedSize", size_kb);
+    RegCloseKey(k);
+}
+
+void unregister_uninstall(const std::wstring& dir) { RegDeleteKeyW(HKEY_CURRENT_USER, uninstall_key(dir).c_str()); }
+
+std::wstring self_path() {
+    wchar_t buf[MAX_PATH * 2];
+    DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH * 2);
+    return std::wstring(buf, n);
+}
+
 template <class Report>
 bool install_into(Runner r, bool want_vise, Report report) {
     bool all_ok = true;
@@ -960,8 +1011,22 @@ bool install_into(Runner r, bool want_vise, Report report) {
         }
     }
     if (files_ok) {
-        std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
+        // The uninstaller goes next to the mod and into Apps & features; installed.txt lists what was put here,
+        // so the uninstaller (which carries no mod files) knows what to take away.
+        std::string uninst = load_resource(IDR_UNINSTALLER);
         std::wstring err;
+        DWORD size_kb = 0;
+        for (const auto& f : g_payload) size_kb += DWORD(f.size / 1024);
+        if (!uninst.empty()) {
+            if (write_file_atomic(join(r.dir, kUninstallerRel), uninst.data(), uninst.size(), err)) {
+                report(InstallStep{true, kUninstallerRel});
+                register_uninstall(r, size_kb + DWORD(uninst.size() / 1024));
+            } else {
+                report(InstallStep{false, std::wstring(kUninstallerRel) + L": " + err});
+            }
+        }
+        std::string stamp = "ExtendedShops " + narrow(kVersion) + "\n";
+        for (const auto& f : g_payload) stamp += "file " + narrow(f.rel) + "\n";
         write_file_atomic(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), stamp.data(), stamp.size(), err);
     }
     // The mod's old name: its loader would fight ExtendedShops, so it goes to plugins\.disabled (VISE skips it).
@@ -1043,9 +1108,28 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
     remove(L"plugins\\ExtendedShops.asi.old", L"plugins\\ExtendedShops.asi.old");
     remove(L"plugins\\.disabled\\ExtendedShops.asi", L"plugins\\.disabled\\ExtendedShops.asi");
     if (keep_settings) {
-        // Only the mod's own program files and logs; the player's files stay.
-        for (const auto& f : g_payload)
-            if (lower(f.rel) != L"plugins\\extendedshops.asi") remove(f.rel, f.rel);
+        // Only the mod's own program files and logs; the player's files stay. Which files: what this program
+        // carries, what installed.txt lists, and the usual set (for builds copied in by hand).
+        std::vector<std::wstring> files = {L"plugins\\ExtendedShops\\logo.png", L"plugins\\ExtendedShops\\symbol.png",
+                                           L"plugins\\ExtendedShops\\convert_models.txt", L"plugins\\ExtendedShops\\esconvert.exe"};
+        for (const auto& f : g_payload) files.push_back(f.rel);
+        std::string listed = read_file(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
+        for (size_t at = 0; at < listed.size();) {
+            size_t nl = listed.find('\n', at);
+            std::string line = listed.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
+            at = nl == std::string::npos ? listed.size() : nl + 1;
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+            if (line.rfind("file ", 0) == 0 && line.find("..") == std::string::npos) files.push_back(widen(line.substr(5)));
+        }
+        std::vector<std::wstring> done;
+        for (const auto& rel : files) {
+            std::wstring lr = lower(rel);
+            if (lr == L"plugins\\extendedshops.asi" || lr.rfind(L"plugins\\", 0) != 0) continue;  // only inside plugins
+            if (std::find(done.begin(), done.end(), lr) != done.end()) continue;
+            done.push_back(lr);
+            remove(rel, rel);
+        }
+        if (lower(join(r.dir, kUninstallerRel)) != lower(self_path())) remove(kUninstallerRel, kUninstallerRel);
         remove(L"plugins\\ExtendedShops\\installed.txt", L"plugins\\ExtendedShops\\installed.txt");
         WIN32_FIND_DATAW fd;
         HANDLE h = FindFirstFileW(join(r.dir, L"plugins\\ExtendedShops\\*.log").c_str(), &fd);
@@ -1056,7 +1140,8 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             } while (FindNextFileW(h, &fd));
             FindClose(h);
         }
-        if (dir_exists(join(r.dir, L"plugins\\ExtendedShops")))
+        std::wstring own = join(r.dir, L"plugins\\ExtendedShops");
+        if (dir_exists(own) && !RemoveDirectoryW(own.c_str()))  // only goes when nothing of the player's is left
             report(InstallStep{true, L"Kept your settings and lists in plugins\\ExtendedShops"});
     } else {
         remove(L"plugins\\ExtendedShops", L"plugins\\ExtendedShops\\ (settings, lists, logs)");
@@ -1075,6 +1160,7 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             }
         }
     }
+    unregister_uninstall(r.dir);
     if (all_ok) report(InstallStep{true, L"Everything removed went to the Recycle Bin"});
     return all_ok;
 }
@@ -1100,7 +1186,8 @@ enum HotId {
     HOT_KEEP_TOGGLE,
     HOT_REMOVE_VISE_TOGGLE,
     HOT_ROW = 1000,
-    HOT_SHOW = 2000,  // the showcase on the right: a click shows the next picture
+    HOT_SHOW = 2000,
+    HOT_SHOT = 2001,  // the shop menu shot on the overview: a click shows the next one  // the showcase on the right: a click shows the next picture
 };
 
 enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
@@ -1134,7 +1221,7 @@ struct InstallLine {
     std::wstring text;
 };
 
-enum Picture { PIC_LOGO, PIC_G0, PIC_COUNT = PIC_G0 + 11 };
+enum Picture { PIC_LOGO, PIC_G0, PIC_U0 = PIC_G0 + 11, PIC_COUNT = PIC_U0 + 8 };
 
 // The showcase on the right: one in-game picture (images/s01..s11) and a line about a feature each.
 struct Slide {
@@ -1144,21 +1231,40 @@ struct Slide {
 const Slide kSlides[11] = {
     {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
     {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
-    {L"NPC face tattoos", L"Face tattoos from the street, in the tattoo studio's Head & Neck menu."},
+    {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
     {L"Make-up, brows and nails", L"NPC make-up, brows and nail styles in the barber and the nail salon."},
-    {L"Body tattoos", L"Back, torso, arm and leg tattoos the game never sold."},
+    {L"Beards and body tattoos", L"Beards and back, torso, arm and leg tattoos the game never sold."},
     {L"Random look", L"One press puts together a new look from everything the shops sell."},
     {L"Part of the game", L"No overlay and no extra shop menu. It sits in the normal menus and works next to other mods."},
     {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
 };
+
+// In-game menu shots for the overview page (wide, so the shop menu stays readable).
+const wchar_t* const kShopShots[8] = {
+    L"The barber menu, with Remove Mod Styles at the end",
+    L"The NPCs tab in the barber, with names and picture tiles",
+    L"NPC face tattoos in the tattoo studio",
+    L"NPC hair colours, shown on Jason before you buy",
+    L"NPC make-up with its price, next to the game's own",
+    L"Lucia with an NPC hair colour",
+    L"Face tattoos for Jason from NPCs",
+    L"Back tattoos the game never sold",
+};
+constexpr int kShopShotCount = 8;
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
 constexpr DWORD kIntroHold = 1500, kIntroOut = 400;  // ms: logo screen, then it fades into the window
 constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
 constexpr UINT kSlideMs = 4500, kFadeMs = 320;
+
+struct Fader {
+    Image* shown = nullptr;  // picture on screen now, and the one it fades from
+    Image* from = nullptr;
+    DWORD start = 0;
+};
 
 struct App {
     HWND hwnd = nullptr;
@@ -1169,10 +1275,11 @@ struct App {
     int hover = HOT_NONE;
     int pressed = HOT_NONE;
     int slide = 0;             // showcase picture on screen (index into kSlides)
-    Image* shown = nullptr;    // picture on screen now, and the one it fades from
-    Image* fade_from = nullptr;
-    DWORD fade_start = 0;
-    bool intro = true;         // logo intro at start; a click or key skips it
+    int shot = 0;              // shop menu shot on the overview page
+    Fader show_fade, shot_fade;
+    std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
+    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (it deletes itself at the end)
+    bool intro = !kIsUninstaller;  // logo intro at start; a click or key skips it
     DWORD intro_start = 0;
     std::string clip;                     // intro clip (make_intro.py), frames as JPEG
     std::vector<std::pair<size_t, size_t>> clip_frames;  // offset, size in clip
@@ -1440,19 +1547,19 @@ void picture(Graphics& gc, Image* img, const RectF& r, float radius, float alpha
 }
 
 // The page's big picture: a new one fades in over the old one.
-void slide_picture(Graphics& gc, Image* want, const RectF& r, float radius) {
-    if (want != g.shown) {
-        g.fade_from = g.shown;
-        g.shown = want;
-        g.fade_start = GetTickCount();
-        if (g.fade_from) SetTimer(g.hwnd, kFadeTimer, 15, nullptr);
+void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float radius) {
+    if (want != f.shown) {
+        f.from = f.shown;
+        f.shown = want;
+        f.start = GetTickCount();
+        if (f.from) SetTimer(g.hwnd, kFadeTimer, 15, nullptr);
     }
-    float t = g.fade_from ? std::min(1.0f, float(GetTickCount() - g.fade_start) / kFadeMs) : 1.0f;
+    float t = f.from ? std::min(1.0f, float(GetTickCount() - f.start) / kFadeMs) : 1.0f;
     if (t < 1.0f) {
-        picture(gc, g.fade_from, r, radius);
+        picture(gc, f.from, r, radius);
         picture(gc, want, r, radius, t * t * (3 - 2 * t));
     } else {
-        g.fade_from = nullptr;
+        f.from = nullptr;
         picture(gc, want, r, radius);
     }
 }
@@ -1462,7 +1569,7 @@ void slide_picture(Graphics& gc, Image* want, const RectF& r, float radius) {
 constexpr float kSidebarW = 240;   // logical px
 constexpr float kBarH = 72;        // action bar under the content
 constexpr float kPad = 32;         // content padding
-constexpr float kShowW = 380;      // showcase column on the right, full height
+constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height
 
 struct Content {
     float x, y, w, h;  // inside the padding, above the action bar
@@ -1503,10 +1610,9 @@ void draw_sidebar(Graphics& gc, float H) {
     };
     static const Step install_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
                                          {PAGE_INSTALL, L"Install"}};
-    static const Step remove_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
-                                        {PAGE_INSTALL, L"Remove"}};
+    static const Step remove_steps[] = {{PAGE_FOLDER, L"Runner folders"}, {PAGE_INSTALL, L"Remove"}};
     const Step* steps = g.uninstall ? remove_steps : install_steps;
-    int count = 3;  // both lists have three steps
+    int count = g.uninstall ? 2 : 3;
     y = g.s(104);
     text(gc, g.uninstall ? L"Uninstall" : L"Setup", g_fonts.small.get(), kMuted, RectF(x, y, W - x * 2, g.s(16)));
     y += g.s(24);
@@ -1533,12 +1639,6 @@ void draw_sidebar(Graphics& gc, float H) {
 
     // Quiet links at the bottom.
     float ly = H - g.s(24) - g.s(32);
-    if (g.page != PAGE_INSTALL || !g.installing) {
-        if (!g.uninstall && g.page != PAGE_INSTALL)
-            link(gc, RectF(x, ly - g.s(32), W - x * 2, g.s(32)), L"Uninstall ExtendedShops", HOT_UNINSTALL_MODE);
-        else if (g.uninstall && g.page != PAGE_INSTALL)
-            link(gc, RectF(x, ly - g.s(32), W - x * 2, g.s(32)), L"Back to setup", HOT_BACK);
-    }
     link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
 }
 
@@ -1553,13 +1653,13 @@ void draw_welcome(Graphics& gc, float W, float H) {
     y += text(gc,
               L"Every hairstyle, beard, colour, tattoo, piercing, nail style and grill in GTA VI for sale in the barber, "
               L"the tattoo studio and the nail salon, including 1,630 looks that only NPCs wore.",
-              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(66))) + g.s(28);
+              g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(66))) + g.s(20);
     struct Row {
         const wchar_t* label;
         std::wstring value;
     };
     const Row rows[] = {
-        {L"Adds", L"plugins\\ExtendedShops.asi and the plugins\\ExtendedShops folder next to your runner"},
+        {L"Adds", L"ExtendedShops.asi and its folder in your runner's plugins folder"},
         {L"Needs", L"Game build 1.0.2.1 and VISE " + widen(kMinVise) + L" or newer. The installer can add VISE for you"},
         {L"Tested on", L"LarpCity and Vodka. Other larp forks should work"},
         {L"Keeps", L"Your settings, kept styles and saves. The game files are not touched"},
@@ -1567,20 +1667,32 @@ void draw_welcome(Graphics& gc, float W, float H) {
     float lw = g.s(88);
     hairline(gc, c.x, y, c.x + c.w, y);
     for (const auto& r : rows) {
-        RectF vr(c.x + lw, y + g.s(12), c.w - lw, g.s(40));
-        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(12), lw, g.s(20)), StringAlignmentNear,
+        RectF vr(c.x + lw, y + g.s(9), c.w - lw, g.s(40));
+        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(9), lw, g.s(20)), StringAlignmentNear,
              StringAlignmentNear, true);
         float th = text(gc, r.value, g_fonts.small.get(), kText, vr);
-        y += std::max(g.s(20), th) + g.s(24);
+        y += std::max(g.s(20), th) + g.s(18);
         hairline(gc, c.x, y, c.x + c.w, y);
+    }
+    // a shop menu as it looks in the game, changing with the column on the right
+    y += g.s(20);
+    float cap = g.s(28), ph = c.y + c.h - y - cap;
+    if (ph > g.s(120)) {
+        float pw = std::min(c.w, ph * 1.9f);
+        RectF pr(c.x, y, pw, ph);
+        slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
+        hot(pr, HOT_SHOT);
+        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), pw, g.s(20)),
+             StringAlignmentNear, StringAlignmentNear, true);
     }
 }
 
 // Right column, full height: the pictures change by themselves, each with a line about a feature.
 void draw_showcase(Graphics& gc, float W, float H) {
+    if (kShowW <= 0) return;
     RectF r(W - g.s(kShowW), 0, g.s(kShowW), H);
     const Slide& sl = kSlides[g.slide];
-    slide_picture(gc, g.pics[PIC_G0 + g.slide].get(), r, 0);
+    slide_picture(gc, g.show_fade, g.pics[PIC_G0 + g.slide].get(), r, 0);
     hairline(gc, r.X + 0.5f, 0, r.X + 0.5f, H);
     float m = g.s(16), pad = g.s(20);
     RectF card(r.X + m, H - m - g.s(164), r.Width - m * 2, g.s(164));
@@ -1798,7 +1910,7 @@ void draw_bar(Graphics& gc, float W, float H) {
     bool next_ok = g.page != PAGE_FOLDER || (!g.scanning && checked_count() > 0);
     std::wstring next = g.page == PAGE_FOLDER ? (g.uninstall ? L"Remove" : L"Install") : L"Continue";
     right(next, HOT_NEXT, true, next_ok);
-    if (g.page > PAGE_WELCOME) right(L"Back", HOT_BACK, false, true);
+    if (g.page > PAGE_WELCOME && !g.uninstall) right(L"Back", HOT_BACK, false, true);
     if (g.page == PAGE_FOLDER && !g.scanning) {
         int n = checked_count();
         std::wstring count = n == 0 ? L"Nothing ticked" : n == 1 ? L"1 runner ticked" : std::to_wstring(n) + L" runners ticked";
@@ -2013,6 +2125,25 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
     g.runners = std::move(merged);
     if (g.uninstall)
         for (auto& r : g.runners) r.checked = r.es_installed;
+    if (!g.preselect.empty()) {
+        // Started from Apps & features or the mod's folder: only that folder is ticked.
+        std::wstring want = lower(normalize(g.preselect));
+        bool found = false;
+        for (auto& r : g.runners) {
+            r.checked = lower(normalize(r.dir)) == want;
+            found |= r.checked;
+        }
+        if (!found && dir_exists(g.preselect)) {
+            Runner r;
+            r.dir = normalize(g.preselect);
+            r.name = L"This folder";
+            r.source = L"picked by you";
+            read_status(r);
+            r.checked = true;
+            g.runners.insert(g.runners.begin(), r);
+        }
+        g.preselect.clear();
+    }
     g.scanning = false;
     g.scanned_once = true;
     redraw();
@@ -2148,6 +2279,11 @@ void start_install() {
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
 void on_click(int id) {
+    if (id == HOT_SHOT) {
+        g.shot = (g.shot + 1) % kShopShotCount;
+        redraw();
+        return;
+    }
     if (id == HOT_SHOW) {
         g.slide = (g.slide + 1) % kSlideCount;
         SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
@@ -2216,7 +2352,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_ERASEBKGND: return 1;
     case WM_TIMER:
         if (wp == kFadeTimer) {
-            if (!g.fade_from) KillTimer(hwnd, kFadeTimer);
+            if (!g.show_fade.from && !g.shot_fade.from) KillTimer(hwnd, kFadeTimer);
             redraw();
         } else if (wp == kIntroTimer) {
             redraw();
@@ -2224,6 +2360,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // the first wait can be longer (intro)
             if (g.hover != HOT_SHOW && !g.intro) {  // stays while the mouse is on the picture
                 g.slide = (g.slide + 1) % kSlideCount;
+                if (g.hover != HOT_SHOT) g.shot = (g.shot + 1) % kShopShotCount;
                 redraw();
             }
         }
@@ -2317,7 +2454,21 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         redraw();
         return 0;
     }
-    case WM_DESTROY: PostQuitMessage(0); return 0;
+    case WM_DESTROY:
+        if (g.relaunched) {
+            // the copy in %TEMP% removes itself once it has exited
+            std::wstring cmd = L"cmd.exe /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
+            STARTUPINFOW si{};
+            si.cb = sizeof si;
+            PROCESS_INFORMATION pi{};
+            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW | DETACHED_PROCESS, nullptr,
+                               nullptr, &si, &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            }
+        }
+        PostQuitMessage(0);
+        return 0;
     default: break;
     }
     return DefWindowProcW(hwnd, msg, wp, lp);
@@ -2396,12 +2547,46 @@ int run_cli(int argc, wchar_t** argv) {
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    if (!load_payload()) {
+    bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
+                             std::wstring(argv[1]) == L"--uninstall");
+    if (kIsUninstaller) {
+        for (int i = 1; i < argc; ++i) {
+            std::wstring a = argv[i];
+            if (a == L"--folder" && i + 1 < argc) g.preselect = argv[++i];
+            else if (a == L"--relaunched") g.relaunched = true;
+        }
+        if (g.preselect.empty()) {
+            // Started from <runner>\plugins\ExtendedShops\: that runner is the one to clean.
+            std::wstring dir = parent_of(self_path());
+            if (lower(dir).size() > 22 && lower(dir).substr(lower(dir).size() - 22) == L"\\plugins\\extendedshops")
+                g.preselect = parent_of(parent_of(dir));
+        }
+        if (!cli && !g.relaunched) {
+            // A running .exe can't be deleted, so the uninstaller works from a copy in %TEMP%, like other uninstallers.
+            wchar_t tmp[MAX_PATH];
+            GetTempPathW(MAX_PATH, tmp);
+            std::wstring copy = std::wstring(tmp) + L"ExtendedShops-Uninstall-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
+            if (CopyFileW(self_path().c_str(), copy.c_str(), FALSE)) {
+                std::wstring cmd = L"\"" + copy + L"\" --relaunched";
+                if (!g.preselect.empty()) cmd += L" --folder \"" + g.preselect + L"\"";
+                STARTUPINFOW si{};
+            si.cb = sizeof si;
+                PROCESS_INFORMATION pi{};
+                if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+                    CloseHandle(pi.hThread);
+                    CloseHandle(pi.hProcess);
+                    return 0;
+                }
+            }
+        }
+        g.uninstall = true;
+        g.page = PAGE_FOLDER;
+    } else if (!load_payload()) {
         MessageBoxW(nullptr, L"The mod's files are missing from this installer. Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
         return 1;
     }
-    if (argc >= 2 && argv[1][0] == L'-' && argv[1][1] == L'-') return run_cli(argc, argv);
+    if (cli) return run_cli(argc, argv);
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -2410,8 +2595,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     GdiplusStartup(&token, &gsi, nullptr);
     {
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
-        load_clip();
+        if (!kIsUninstaller) {
+            for (int i = 0; i < kSlideCount + kShopShotCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
+            load_clip();
+        }
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof wc;
@@ -2429,12 +2616,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(1200), (LONG)g.s(700)};
+        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(700)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
-        std::wstring title = std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
+        std::wstring title = kIsUninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
         // Dark title bar on Windows 10 20H1+ / 11 (attribute 20); ignored elsewhere.
@@ -2446,10 +2633,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
-        SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
-        g.intro_start = GetTickCount();
-        if (has_clip()) SetTimer(g.hwnd, kSlideTimer, kSlideMs + kIntroHold + clip_ms(), nullptr);
-        SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
+        if (!kIsUninstaller) {
+            SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
+            g.intro_start = GetTickCount();
+            if (has_clip()) SetTimer(g.hwnd, kSlideTimer, kSlideMs + kIntroHold + clip_ms(), nullptr);
+            SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
+        }
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
 

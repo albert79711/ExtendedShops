@@ -6,7 +6,7 @@
 # The payload folder holds the files as they go next to the runner .exe (plugins\ExtendedShops.asi,
 # plugins\ExtendedShops\...). Default: dist/bin, the folder the CI build assembles. Without it, the mod is
 # built first and a payload is assembled from build/ExtendedShops.asi + assets.
-# Output: build/ExtendedShops-Setup-<version>.exe
+# Output: build/ExtendedShops-Setup-<version>.exe (and build/Uninstall ExtendedShops.exe, which it carries inside)
 # Needs: MinGW-w64 (g++-mingw-w64-x86-64-posix), python3 with Pillow (for the icon).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -49,11 +49,16 @@ im.save(sys.argv[2], sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (1
 PY
 
 IFS=. read -r v1 v2 v3 v4 <<<"$version.0.0.0"
-"$WINDRES" -I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},0" \
-    installer.rc -O coff -o build/installer/installer.res
-"$CXX" -O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"" \
-    installer.cpp build/installer/installer.res -o "$root/build/ExtendedShops-Setup-$version.exe" \
-    -static -static-libgcc -static-libstdc++ \
-    -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32
+rcdefs=(-I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},0")
+cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"")
+libs=(-static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32)
+# 1. the uninstaller (no mod files inside); the installer writes it next to the mod
+"$WINDRES" "${rcdefs[@]}" -DES_UNINSTALLER installer.rc -O coff -o build/installer/uninstall.res
+"$CXX" "${cxxflags[@]}" -DES_UNINSTALLER installer.cpp build/installer/uninstall.res -o build/installer/uninstall.exe "${libs[@]}"
+"$STRIP" build/installer/uninstall.exe
+# 2. the installer
+"$WINDRES" "${rcdefs[@]}" installer.rc -O coff -o build/installer/installer.res
+"$CXX" "${cxxflags[@]}" installer.cpp build/installer/installer.res -o "$root/build/ExtendedShops-Setup-$version.exe" "${libs[@]}"
 "$STRIP" "$root/build/ExtendedShops-Setup-$version.exe"
+cp build/installer/uninstall.exe "$root/build/Uninstall ExtendedShops.exe"
 echo "built build/ExtendedShops-Setup-$version.exe"
