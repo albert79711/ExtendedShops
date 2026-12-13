@@ -1157,7 +1157,7 @@ void gui_stop()
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }
-// 0.32.227: opened from the game's pause menu, which already lays its own pause look over the world. The window
+// 0.32.228: opened from the game's pause menu, which already lays its own pause look over the world. The window
 // then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
 std::atomic<bool> g_open_without_look{false};
 bool g_look_played = false;

@@ -86,7 +86,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.227";
+constexpr const char* kVersion = "0.32.228";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -569,7 +569,7 @@ bool g_vise_pages = false; // [Developer] vise_menu_pages (0.32.137): the old fu
 void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
 
 // ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
-// 0.32.227 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
+// 0.32.228 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
 // opens the window over the paused game; while it is open this row owns the pause menu's commands (Back, Accept, ...),
 // so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
 // Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
@@ -2278,7 +2278,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
-    register_pause_entry(host);               // 0.32.227: own row in the game's pause menu
+    register_pause_entry(host);               // 0.32.228: own row in the game's pause menu
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
