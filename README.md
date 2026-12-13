@@ -377,7 +377,7 @@ Section `[ExtendedShops]`. `1` = on, `0` = off.
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
 | `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
 | `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
-| `remove_nails_entry` | 0 | In test: with `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
+| `remove_nails_entry` | 0 | With `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `remove_alert` | 0 | In test: the message after a removal is the game's alert screen with a button instead of a message card |
 | `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
@@ -473,8 +473,6 @@ All in `bin\plugins\ExtendedShops\`:
   models).
 - **Game restart for new styles:** the item tables are extended once per session, so new styles from an update only
   appear after a restart. New menu entries also only show after a game start.
-- **Remove Mod Nails** in the nail salon is still in test (off by default, `remove_nails_entry`); it crashed the game
-  once.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed. They don't get
   in each other's way either.
 - **Game build 1.0.2.1 only.** The mod checks every address it touches and switches the affected feature off when the
