@@ -861,7 +861,7 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal fit 6 kinds={} fit={} all88={}",
+    let jhead = format!("# esconvert journal fit 7 kinds={} fit={} all88={}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
@@ -1092,19 +1092,28 @@ fn run() -> Result<()> {
                 dm.sort_by(|x, y| x.partial_cmp(y).unwrap());
                 df.sort_by(|x, y| x.partial_cmp(y).unwrap());
                 let (qm, qf) = (dm[dm.len() / 10], df[df.len() / 10]);
-                // 0.32.217: near both heads (Lucia's upper skull lies where Jason's jaw is), the median decides: hair
-                // hugs the scalp of its own head all over, the other head is only touched in that one zone
-                let (hm, hf) = (dm[dm.len() / 2], df[df.len() / 2]);
-                // 0.32.216: the lowest tenth of the distances (roots, skin-near points) decides, up to 3.5 cm (a hair
-                // cap 2-3 cm above the scalp stayed unconverted and floated 9 cm above Lucia's head, Nico 23:02)
-                let body = if qm < 0.035 && qm < 0.6 * qf { 1u8 } else if qf < 0.035 && qf < 0.6 * qm { 2u8 }
-                    else if qm < 0.035 && hm < 0.03 && hm < 0.5 * hf { 1u8 } else if qf < 0.035 && hf < 0.03 && hf < 0.5 * hm { 2u8 } else {
-                    if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm (median {:.1}), female head {:.1} cm (median {:.1})\n", e.name, probe.len(), qm * 100.0, hm * 100.0, qf * 100.0, hf * 100.0)); }
+                // 0.32.260: near both heads (Lucia's upper skull lies where Jason's jaw is) the old median rule put big
+                // female hair on the male body (Nico 12-13: an NPC's red box braids broke while Lucia was played, 12 of
+                // 50 new parts lay 1-2 cm inside her head). Now: hair never lies inside its OWN head; tested against
+                // the other body's head, a part sinks into it (female scalp inside his skull, male beard inside her face).
+                let sample: Vec<V3> = probe.iter().step_by(step).cloned().collect();
+                let (im, if_) = (fm.src_inside(&sample, 0.01), ff.src_inside(&sample, 0.01));
+                let body = if qm < 0.035 && qm < 0.6 * qf && im <= if_ + 0.02 { 1u8 } else if qf < 0.035 && qf < 0.6 * qm && if_ <= im + 0.02 { 2u8 }
+                    else if qm.min(qf) < 0.035 && im < 0.02 && if_ > (3.0 * im).max(0.05) { 1u8 }
+                    else if qm.min(qf) < 0.035 && if_ < 0.02 && im > (3.0 * if_).max(0.05) { 2u8 } else {
+                    if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm, female head {:.1} cm, inside male {:.0}%, inside female {:.0}%\n", e.name, probe.len(), qm * 100.0, qf * 100.0, im * 100.0, if_ * 100.0)); }
                     return Ok(None)
                 };
                 let (from, to) = if body == 1 { (&male, &female) } else { (&female, &male) };
                 let t = head_move(from, to);
                 let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(body))?;
+                // 0.32.260: safety net - a converted part must not sink into the played character's head
+                let after: Vec<V3> = sa.iter().step_by(step).cloned().collect();
+                let sunk = fit_for(body).map_or(0.0, |f| f.dst_inside(&after, 0.01));
+                if sunk > 0.04 {
+                    unplaced.borrow_mut().push_str(&format!("{:016X} {} points, for body {body}: {:.0}% inside the head after the fit, left as it is\n", e.name, probe.len(), sunk * 100.0));
+                    return Ok(None);
+                }
                 check_line(&format!("{:016X}", e.name), body, &sb, &sa, &t);
                 let dir = out.join("converted").join(format!("r{body}"));
                 std::fs::create_dir_all(&dir)?;
@@ -1125,7 +1134,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 6): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 7): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
