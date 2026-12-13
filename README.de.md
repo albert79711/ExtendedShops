@@ -53,6 +53,11 @@ starten. Es findet deinen Runner, installiert auf Wunsch VISE und bringt einen U
 und Vodka mit VISE 0.5.0, GTA VI Build 1.0.2.1.
 
 <p align="center">
+  <img src="docs/screenshots/placeholders/random-loop.png" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
+  <sub>Alle paar Sekunden ein neuer Look: der Zufalls-Look in der Schleife</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
@@ -152,12 +157,16 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/shop-3.jpg" alt="NPC-Frisur im Haarsalon"><br><sub>Eine NPC-Frisur im Haarsalon</sub></td>
-    <td width="50%"><img src="docs/screenshots/shop-4.jpg" alt="Noch eine NPC-Frisur"><br><sub>Noch eine NPC-Frisur</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/barber-npc-tab.png" alt="Der NPCs-Tab beim Friseur, Kacheln mit dem Logo des Mods"><br><sub>Der NPCs-Tab beim Friseur, Kacheln mit dem Logo des Mods</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/partner-tab.png" alt="Lucias Styles bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Styles bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/shop-2.jpg" alt="Menü des Haarsalons"><br><sub>Über 200 Frisuren statt der üblichen Auswahl</sub></td>
-    <td width="50%"><img src="docs/screenshots/shop-1.jpg" alt="Rücken-Tattoo im Tattoostudio"><br><sub>Die erweiterten Tattoo-Listen</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/tattoo-camera.png" alt="Ein NPC-Tattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Tattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/remove-tiles.png" alt="Remove Mod Tattoos mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos mit seinen zwei Kacheln</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/placeholders/nails.png" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/piercings-grillz.png" alt="NPC-Piercings und Grillz"><br><sub>NPC-Piercings und Grillz</sub></td>
   </tr>
 </table>
 
@@ -212,6 +221,11 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 ### Passend für deinen Körper
 
+<p align="center">
+  <img src="docs/screenshots/placeholders/fit-before-after.png" alt="Vor und nach der Umwandlung" width="100%"><br>
+  <sub>Derselbe NPC-Style vor und nach der Umwandlung</sub>
+</p>
+
 - **NPC-Style-Umwandlung:** viele NPC-Styles sind nur für einen Körper gemacht und würden am anderen schweben oder
   falsch sitzen. Der Mod formt sie aus deinen eigenen Spieldateien auf Jasons und Lucias Kopf um, im Hintergrund mit
   niedriger Priorität, und macht nach einem Neustart dort weiter, wo er aufgehört hat
@@ -221,7 +235,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 ### Zufalls-Look
 
-<img src="docs/screenshots/random-look.jpg" alt="Das Zufalls-Look-Panel" width="100%">
+<img src="docs/screenshots/placeholders/random-panel.png" alt="Das Zufalls-Look-Panel" width="100%">
 
 - **Ein neuer Look auf Knopfdruck,** aus allen Styles des Spiels, kostenlos. Dein eigener Look wird vorher gesichert
   und kommt zurück, wenn du den Modus verlässt

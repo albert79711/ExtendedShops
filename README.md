@@ -53,6 +53,11 @@ finds your runner, installs VISE if you want and comes with an uninstaller. Test
 0.5.0, GTA VI build 1.0.2.1.
 
 <p align="center">
+  <img src="docs/screenshots/placeholders/random-loop.png" alt="The random look in a loop" width="100%"><br>
+  <sub>A new look every few seconds: the random look in a loop</sub>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/menu.jpg" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
@@ -151,17 +156,18 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/shop-3.jpg" alt="NPC hairstyle in the hair salon"><br><sub>An NPC hairstyle in the hair salon</sub></td>
-    <td width="50%"><img src="docs/screenshots/shop-4.jpg" alt="Another NPC hairstyle"><br><sub>Another NPC hairstyle</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/barber-npc-tab.png" alt="The NPCs tab at the barber, tiles with the mod's logo"><br><sub>The NPCs tab at the barber, tiles with the mod's logo</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/partner-tab.png" alt="Lucia's styles in Jason's barber, in a tab of their own"><br><sub>Lucia's styles in Jason's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/shop-2.jpg" alt="Hair salon menu"><br><sub>Over 200 hairstyles instead of the usual selection</sub></td>
-    <td width="50%"><img src="docs/screenshots/shop-1.jpg" alt="Back tattoo in the tattoo studio"><br><sub>The extended tattoo lists</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/tattoo-camera.png" alt="An NPC tattoo with the camera panel"><br><sub>An NPC tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/remove-tiles.png" alt="Remove Mod Tattoos with its two tiles"><br><sub>Remove Mod Tattoos with its two tiles</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/placeholders/nails.png" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+    <td width="50%"><img src="docs/screenshots/placeholders/piercings-grillz.png" alt="NPC piercings and grillz"><br><sub>NPC piercings and grillz</sub></td>
   </tr>
 </table>
-
-<!-- More screenshots to add: the NPCs tab with the logo tiles, a gang face tattoo, the "Remove Mod Styles" entry,
-     the Jason / Lucia partner tab, the F4 menu page. -->
 
 <a name="features"></a>
 <img src="docs/images/readme/section-features.jpg" alt="Features" width="100%">
@@ -212,6 +218,11 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 ### Fitted to your body
 
+<p align="center">
+  <img src="docs/screenshots/placeholders/fit-before-after.png" alt="Before and after the conversion" width="100%"><br>
+  <sub>The same NPC style before and after the conversion</sub>
+</p>
+
 - **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
   the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
   priority, and picks up where it stopped after a restart
@@ -221,7 +232,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 ### Random look
 
-<img src="docs/screenshots/random-look.jpg" alt="The random look panel" width="100%">
+<img src="docs/screenshots/placeholders/random-panel.png" alt="The random look panel" width="100%">
 
 - **A new look at the press of a button,** from every style in the game, free. Your own look is saved first and comes
   back when you leave the mode
