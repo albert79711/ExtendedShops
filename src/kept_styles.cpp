@@ -25,6 +25,7 @@
 #include "virtual_items.hpp"
 #include "virtual_styles.hpp"
 #include "kit_probe_samples.hpp"
+#include "npc_kit_categories.hpp"
 
 #include <vise.hpp>
 #include <windows.h>
@@ -3496,8 +3497,27 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
         }
     }
     const auto it = map.find(kit);
-    if (it == map.end())
-        return false;
+    if (it == map.end()) {
+        // 0.32.237 (Nico: the random look left original tattoos and make-up on): kits of no shop item (the
+        // character's own tattoos, nails ... from its base look) by their kit category, learnt from the NPC styles of
+        // that category. Not hair (the base hair is no style to strip).
+        static const std::unordered_map<uint32_t, StyleGroup> by_category = [] {
+            std::unordered_map<uint32_t, StyleGroup> m;
+            for (const NpcKitCategory& c : kNpcKitCategories) {
+                AppearanceItem d{};
+                if (describe_style(c.kit, d) && d.group != StyleGroup::Hair && d.group != StyleGroup::Brows)
+                    m.emplace(c.category, d.group);
+            }
+            return m;
+        }();
+        const uint32_t cat = kit_category(kit);
+        const auto c = cat ? by_category.find(cat) : by_category.end();
+        if (c == by_category.end())
+            return false;
+        item = kit;
+        group = c->second;
+        return true;
+    }
     item = it->second.first;
     group = it->second.second;
     return true;
@@ -4139,6 +4159,46 @@ const char* random_style_title(int s)
     return s >= 0 && s < static_cast<int>(RandomStyle::Count) ? kStyleRecipes[s].title : "?";
 }
 
+SafeMutex g_enforce_mutex;
+uint32_t g_enforce_groups = 0;
+std::vector<uint32_t> g_enforce_keep;
+uint64_t g_enforce_until = 0;
+size_t g_enforce_removed = 0;
+
+// 0.32.237: see apply_random_look. Every 400 ms while the window is open; logs what it took off once at the end.
+void roll_enforce_tick(EntityHandle ped, bool in_game)
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> g(g_enforce_mutex);
+    if (!g_enforce_until)
+        return;
+    if (now >= g_enforce_until || !g_random_on.load()) {
+        if (g_enforce_removed)
+            log("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)", g_enforce_removed);
+        g_enforce_until = 0;
+        return;
+    }
+    if (now - last < 400 || !in_game || !ped.valid() || shop_menu_open() || g_dressing)
+        return;
+    last = now;
+    for (uint32_t kit : worn_style_kits(ped, g_enforce_groups)) {
+        uint32_t item = 0;
+        StyleGroup grp{};
+        if (std::find(g_enforce_keep.begin(), g_enforce_keep.end(), kit) != g_enforce_keep.end() ||
+            (style_of_kit(kit, item, grp) && std::find(g_enforce_keep.begin(), g_enforce_keep.end(), item) != g_enforce_keep.end()))
+            continue;
+        g_dressing = true;
+        remove_kit_from_ped(ped, kit);
+        g_dressing = false;
+        if (std::find(g_take_off.begin(), g_take_off.end(), kit) == g_take_off.end())
+            g_take_off.push_back(kit);
+        if (g_enforce_removed < 3)
+            log("random look: leftover %08X (group %d) taken off after the roll", kit, static_cast<int>(grp));
+        ++g_enforce_removed;
+    }
+}
+
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     const uint64_t started = GetTickCount64();
@@ -4386,9 +4446,38 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                     to->push_back(k);
         head_got = several(head, Range{rec.head_lo, rec.head_hi, false}, 0).second;
     }
+    // 0.32.237 (Nico: better looks): tattoos gather on one to three body zones (a sleeve, a back piece ...) instead of
+    // spreading one here, one there; about two thirds of them, the rest anywhere.
+    int focus_got = 0, focus_want = 0;
+    std::string focus_names;
+    if (do_tattoos && rec.head_hi == 0 && rec.tat_hi >= 2 && !forced) {
+        std::vector<int> zones;
+        for (int i = kTagZoneFirst + 1; i <= kTagZoneLast; ++i) // not the head (only Gang inks the face)
+            if (tag_on(i) || !all)
+                zones.push_back(i);
+        std::shuffle(zones.begin(), zones.end(), rng);
+        zones.resize(std::min<size_t>(zones.size(), rec.tat_hi <= 4 ? 1 : rec.tat_hi <= 8 ? 2 : 3));
+        RandomPools focus;
+        for (const auto& [from, to] : {std::make_pair(&tattoos.npc, &focus.npc), std::make_pair(&tattoos.game, &focus.game)})
+            for (uint32_t k : *from)
+                for (int z : zones)
+                    if (category_in_zone(kit_category(k), kRandomTags[z].zone)) {
+                        to->push_back(k);
+                        break;
+                    }
+        for (int z : zones)
+            focus_names += std::string(focus_names.empty() ? "" : ", ") + kRandomTags[z].title;
+        const auto r = several(focus, Range{rec.tat_lo * 2 / 3, std::max(1, rec.tat_hi * 2 / 3), rec.tat_low}, 0);
+        focus_want = r.first;
+        focus_got = r.second;
+    }
+    const Range rest{std::max(0, tat.lo - focus_got), std::max(0, tat.hi - focus_got), tat.low};
     auto [tattoos_wanted, tattoos_got] =
-        do_tattoos ? several(tattoos, tat, all ? 0 : 1) : std::make_pair(0, 0);
-    tattoos_got += head_got;
+        do_tattoos ? several(tattoos, focus_want ? rest : tat, all || focus_got ? 0 : 1) : std::make_pair(0, 0);
+    tattoos_got += head_got + focus_got;
+    tattoos_wanted += focus_want;
+    if (focus_want)
+        log("random look: tattoos gathered on %s (%d of them)", focus_names.c_str(), focus_got);
     const auto [piercings_wanted, piercings_got] =
         do_piercings ? several(piercings, pie, all ? 0 : 1) : std::make_pair(0, 0);
     if (!forced && g_random.better_random) {
@@ -4436,6 +4525,19 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                            rolled_groups & ~group_bit(StyleGroup::Hair) &
                                ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u),
                            picks);
+    // 0.32.237 (Nico: original tattoos and make-up stayed): for some seconds after the roll, every style kit of the
+    // stripped kinds that is no pick comes off again, whoever put it back (the game from its look, the inventory).
+    {
+        std::lock_guard<SafeMutex> g(g_enforce_mutex);
+        g_enforce_groups = rolled_groups & ~group_bit(StyleGroup::Hair) &
+                           ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u);
+        g_enforce_keep = picks;
+        for (uint32_t k : picks)
+            for (uint32_t kk : kits_of_item(k))
+                g_enforce_keep.push_back(kk);
+        g_enforce_until = GetTickCount64() + 8000;
+        g_enforce_removed = 0;
+    }
 
     // Kept NPC styles a pick replaces come off the ped (dressing only puts kits on).
     std::vector<uint32_t> kept_before;
@@ -6686,6 +6788,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
                   !g_in_loading);
     mouth_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                !g_in_loading);
+    roll_enforce_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+                      !g_in_loading);
     underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                    !g_in_loading);
     restore_verify_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
