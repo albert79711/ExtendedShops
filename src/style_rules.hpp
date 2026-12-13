@@ -61,7 +61,7 @@ struct RuleSettings {
     bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
     bool partner_tab = true;           // the other character's styles in a tab of their own ("Jason", "Lucia")
     bool remove_entry = true;          // the shops' menu entries that take the mod's styles off again
-    bool remove_nails_entry = false;   // the same in the nail salon (its tile crashed the game once, 0.26.2)
+    bool remove_nails_entry = true;    // the same in the nail salon (confirmed by Nico 2026-12-13 10:20; on by default since 0.32.263)
     bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
     bool other_look_mods = true;       // yield to another mod that dresses the player (kept_styles.cpp)
     bool random_beard = false;         // the menu's random look also gives a beard with a random colour
