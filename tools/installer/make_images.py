@@ -23,7 +23,7 @@ V = os.path.join(shots, "vodka")
 kSlides = [
     ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.48), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
     ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.51),
-    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.43), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.48),
+    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.43), ("noUIOutdoor/Screenshot 2026-12-12 205745.png", 0.51),
     ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.45),
     ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.42),
     ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.415), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.46),
