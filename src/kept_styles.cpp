@@ -17,6 +17,8 @@
 #include "native_hooks.hpp"
 #include "style_themes.hpp"
 #include "hair_types.hpp"
+#include "hair_duplicates.hpp"
+#include "hair_colour_families.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
 #include "portrait_refresh.hpp"
@@ -85,6 +87,7 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
+std::atomic<bool> g_npc_guard_dressing{false}; // 0.32.334: the NPC guard's own collection calls (no body fit, no preview)
 
 SafeMutex g_mutex;
 std::map<uint32_t, std::vector<uint32_t>> g_kept; // ped model -> bought NPC style kits, oldest first
@@ -1582,6 +1585,10 @@ bool remove_tile_shown()
 
 void on_preview_kit(uint32_t kit)
 {
+    // 0.32.334: the NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
+    // and clashed itself (live 19:53 local 12-13: one NPC went through 10 stand-ins in 10 s)
+    if (g_npc_guard_dressing.load(std::memory_order_relaxed))
+        return;
     body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
@@ -4461,9 +4468,59 @@ std::atomic<int> g_tag_change{-1};
 std::atomic<int> g_better_change{-1};
 std::atomic<int> g_only_es_change{-1};
 std::atomic<int> g_hair_pref_change{-1};
+// 0.32.340 (Nico): Hair colour row = the game's colour families (kit property 7B0E292D)
+std::atomic<int> g_hair_colour_change{-1};
+constexpr const char* kHairColourNames[] = {"Any", "Blonde", "Brown", "Black", "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
+constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
+// family of a hair colour key: the generated table, else the kit store's property (kits not in the offline files);
+// a kit not in the store now is asked again after a minute
+uint8_t hair_colour_family(uint32_t key)
+{
+    {
+        const HairColourFamily* const end = std::end(kHairColourFamilies);
+        const HairColourFamily* const it = std::lower_bound(std::begin(kHairColourFamilies), end, key,
+                                            [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
+        if (it != end && it->kit == key)
+            return it->family;
+    }
+    static std::unordered_map<uint32_t, uint8_t> cache;
+    static std::unordered_map<uint32_t, uint64_t> retry_at;
+    if (const auto it = cache.find(key); it != cache.end())
+        return it->second;
+    const uint64_t now = GetTickCount64();
+    if (const auto it = retry_at.find(key); it != retry_at.end() && now < it->second)
+        return 0;
+    std::vector<uint32_t> kits = kits_of_item(key);
+    if (std::find(kits.begin(), kits.end(), key) == kits.end())
+        kits.insert(kits.begin(), key);
+    for (uint32_t k : kits) {
+        uint32_t v = 0;
+        if (body_fit_kit_property(k, 0x7B0E292Du, v)) {
+            const uint8_t f = hair_colour_family_of_value(v);
+            cache[key] = f;
+            log("random look: hair color %08X: family %08X read from the kit store (%s)", key, v, f ? kHairColourNames[f] : "unknown");
+            return f;
+        }
+    }
+    retry_at[key] = now + 60000;
+    return 0;
+}
 std::atomic<int> g_lucia_beard_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
+// 0.32.339 (Nico: variants of a style that sits out must sit out too): hairstyles of one 3D model (the barber's
+// variants, tied / untied ...) share one key here, everything else is its own key.
+uint32_t sit_out_key(uint32_t k)
+{
+    static const std::unordered_map<uint32_t, uint16_t> group = [] {
+        std::unordered_map<uint32_t, uint16_t> m;
+        for (const HairDuplicate& h : kHairDuplicates)
+            m[h.kit] = h.group;
+        return m;
+    }();
+    const auto it = group.find(k);
+    return it == group.end() ? k : 0xF0000000u | it->second;
+}
 
 // 0.32.65: the styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
 // 0.32.205 (Nico: more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
@@ -4653,6 +4710,7 @@ constexpr StyleSettings kStylePresets[] = {
 static_assert(std::size(kStylePresets) == static_cast<size_t>(RandomStyle::Count));
 StyleSettings g_style_set = kStylePresets[2];
 std::atomic<bool> g_style_custom{false};
+std::atomic<bool> g_style_random{false}; // 0.32.336 (Nico): every new look takes another style
 std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
 int g_style_loaded_for = -1; // the style whose rows came from the ini
 void apply_style_preset(int style)
@@ -4675,8 +4733,8 @@ std::string style_settings_text()
 {
     const StyleSettings& v = g_style_set;
     char b[96];
-    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
-                  v.makeup, v.grill, v.theme);
+    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
+                  v.makeup, v.grill, v.theme, g_style_random.load() ? 1 : 0);
     return b;
 }
 
@@ -4849,6 +4907,20 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (!q.npc.empty() || !q.game.empty())
             hair = std::move(q);
     }
+    // 0.32.340 (Nico): preferred hair colour family; a family no colour meets leaves the pool as it is
+    if (g_random.hair_colour > 0 && g_random.hair_colour < kHairColourCount) {
+        RandomPools q;
+        for (uint32_t k : hair_colour.npc)
+            if (hair_colour_family(k) == g_random.hair_colour)
+                q.npc.push_back(k);
+        for (uint32_t k : hair_colour.game)
+            if (hair_colour_family(k) == g_random.hair_colour)
+                q.game.push_back(k);
+        log("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour], q.npc.size() + q.game.size(),
+            hair_colour.npc.size() + hair_colour.game.size());
+        if (!q.npc.empty() || !q.game.empty())
+            hair_colour = std::move(q);
+    }
     if (g_random.only_es)
         for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz})
             p->game.clear();
@@ -4858,10 +4930,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz}) {
             RandomPools q;
             for (uint32_t k : p->npc)
-                if (!g_sit_out.count(k))
+                if (!g_sit_out.count(sit_out_key(k)))
                     q.npc.push_back(k);
             for (uint32_t k : p->game)
-                if (!g_sit_out.count(k))
+                if (!g_sit_out.count(sit_out_key(k)))
                     q.game.push_back(k);
             if (q.npc.empty() && q.game.empty())
                 continue;
@@ -4913,6 +4985,16 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
     // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
+    // 0.32.336 (Nico: in the loop always other styles): Style "Random" picks another style for every new look
+    if (g_style_random.load() && !forced) {
+        const int n = static_cast<int>(RandomStyle::Count);
+        int st = roll(0, n - 1);
+        if (n > 1 && st == g_random_style.load())
+            st = (st + roll(1, n - 1)) % n;
+        g_random_style = st;
+        apply_style_preset(st);
+        g_random_include_gen.fetch_add(1); // the panel shows the style now in use
+    }
     // 0.32.259: the rows below "Style" (a style only presets them)
     const StyleRecipe rec = current_recipe();
     struct Range {
@@ -5090,7 +5172,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (auto it = g_sit_out.begin(); it != g_sit_out.end();)
             it = --it->second <= 0 ? g_sit_out.erase(it) : std::next(it);
         for (uint32_t k : picks)
-            g_sit_out[k] = roll(10, 20);
+            g_sit_out[sit_out_key(k)] = roll(10, 20);
         log("random look: better randomness: %zu styles sat out this roll, %zu sit out now", sat_out, g_sit_out.size());
     }
     if (forced)
@@ -5849,7 +5931,7 @@ extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 // 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads,
-                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section }; // 0.32.259, 266
+                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section, HairColour }; // 0.32.259, 266
 // 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 // 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
@@ -5948,7 +6030,7 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Label, 1},      {MenuRow::Style, -1}};
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
-                          MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads})
+                          MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
             rows.push_back({r, -1});
     rows.push_back({MenuRow::Label, 0});
     rows.push_back({MenuRow::Section, 0});
@@ -6016,6 +6098,8 @@ std::string menu_caption(const MenuItem& it)
     // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
     case MenuRow::Style: // 0.32.274 (Nico): the open key is a small cap in the row now, the caption only describes
+        if (g_style_random.load())
+            return "Every new look takes another style (now: " + std::string(random_style_title(g_random_style.load())) + ")";
         return kStyleText[std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1)];
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
     case MenuRow::Tag:
@@ -6033,6 +6117,7 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::Theme: return "Styles of this theme are picked first (hair, makeup, tattoos ...)";
     case MenuRow::HairLength: return "Which hair lengths new looks pick";
     case MenuRow::Dreads: return "Dreadlocks allowed, left out, or only them";
+    case MenuRow::HairColour: return "Which hair colors new looks pick (the game's own color groups)";
     case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
     case MenuRow::Better: return "On: a style that was just worn sits out the next 10 to 20 looks";
     case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
@@ -6107,7 +6192,8 @@ void random_panel_tick()
         case MenuRow::Style:
             // 0.32.267 (Nico): the open / close arrow in front of the title
             menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + "Style|" +
-                    (g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
+                    (g_style_random.load() ? std::string("Random \xC2\xB7 ") + random_style_title(g_random_style.load())
+                     : g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
             break;
         case MenuRow::TattooDensity:
             menu += "[" + sel + "v|   Tattoos|" + kTattooLevels[std::clamp(g_style_set.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)].name + "\n";
@@ -6134,6 +6220,9 @@ void random_panel_tick()
             menu += "[" + sel + "v|Hair length|" + kLen[std::clamp(g_random.hair_length, 0, 3)] + "\n";
             break;
         }
+        case MenuRow::HairColour:
+            menu += "[" + sel + "v|Hair color|" + kHairColourNames[std::clamp(g_random.hair_colour, 0, kHairColourCount - 1)] + "\n";
+            break;
         case MenuRow::Dreads: {
             static const char* const kDr[] = {"Allowed", "None", "Only dreads"};
             menu += "[" + sel + "v|Dreads|" + kDr[std::clamp(g_random.dreads, 0, 2)] + "\n";
@@ -7333,6 +7422,12 @@ bool menu_value_change(int dir)
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
         return true;
+    case MenuRow::HairColour:
+        g_random.hair_colour = (g_random.hair_colour + (dir > 0 ? 1 : kHairColourCount - 1)) % kHairColourCount;
+        g_hair_colour_change = g_random.hair_colour;
+        play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
     case MenuRow::Dreads:
         g_random.dreads = (g_random.dreads + (dir > 0 ? 1 : 2)) % 3;
         g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
@@ -7367,7 +7462,15 @@ bool menu_value_change(int dir)
         return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
-        g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        // 0.32.336: "Random" sits before the first and after the last style
+        if (g_style_random.load()) {
+            g_style_random = false;
+            g_random_style = dir > 0 ? 0 : n - 1;
+        } else if (!g_style_custom.load() && ((dir > 0 && g_random_style.load() == n - 1) || (dir < 0 && g_random_style.load() == 0))) {
+            g_style_random = true;
+        } else {
+            g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        }
         apply_style_preset(g_random_style.load()); // 0.32.259: the style sets the rows below it
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
@@ -7397,6 +7500,7 @@ bool menu_value_change(int dir)
         default: step(v.theme, static_cast<int>(std::size(kThemeChoices))); break;
         }
         g_style_custom = true;
+        g_style_random = false; // 0.32.336: a changed setting ends "Random"
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
@@ -7532,6 +7636,12 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Up);
             g_random_include_gen.fetch_add(1);
             break;
+        case MenuRow::HairColour:
+            g_random.hair_colour = (g_random.hair_colour + 1) % kHairColourCount;
+            g_hair_colour_change = g_random.hair_colour;
+            play_sound_cue(SoundCue::Up);
+            g_random_include_gen.fetch_add(1);
+            break;
         case MenuRow::Dreads:
             g_random.dreads = (g_random.dreads + 1) % 3;
             g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
@@ -7599,14 +7709,16 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Tick);
             break;
         case MenuRow::Group: {
-            const TagGroup& g = kTagGroups[it.tag];
-            const bool on = group_on_count(it.tag) == 0;
-            for (int t = g.first; t <= g.last; ++t)
-                kept_styles_set_random_tag(t, on);
-            g_tag_change = g.first | (on ? 256 : 0);
+            // 0.32.339 (Nico: the categories with sub-items cannot be opened with A / X): A opens / closes the group
+            // like Style and the sections (right / left still do too)
+            const unsigned bit = 1u << it.tag;
+            const bool open = !((g_group_open.load() >> it.tag) & 1u);
+            if (open)
+                g_group_open.fetch_or(bit);
+            else
+                g_group_open.fetch_and(~bit);
             g_random_include_gen.fetch_add(1);
-            play_sound_cue(on ? SoundCue::On : SoundCue::Off);
-            log("random look: group %s all %s (panel menu)", g.title, on ? "on" : "off");
+            play_sound_cue(open ? SoundCue::Up : SoundCue::Down);
             break;
         }
         case MenuRow::Tag: {
@@ -7808,14 +7920,17 @@ struct GuardJob {
     EntityHandle ped{};
     uint32_t bad = 0, stand_in = 0, coll = 0;
     OutfitRequest req{};
-    bool have_req = false;
-    uint64_t since = 0;
+    bool have_req = false, applied = false;
+    uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
 };
 std::optional<GuardJob> g_guard_job;
+std::map<uint64_t, std::pair<uint64_t, int>> g_guard_ped_jobs; // ped -> (first job time, jobs) : max 2 a minute
 std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries; // (ped, kit) -> tries
 struct RigKit { uint32_t kit, cat; uint8_t rig; };
 std::vector<RigKit> g_rig_kits;
 size_t g_guard_fixed = 0;
+
+int g_played_rig_for_guard(uint32_t model) { return model == 0x1545B75Du ? 2 : model == 0x3F959856u ? 1 : 0; }
 
 uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
 {
@@ -7848,16 +7963,26 @@ uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
     return 0;
 }
 
-void guard_finish(bool applied)
+void guard_act(bool applied)
 {
     GuardJob& j = *g_guard_job;
     const bool was = g_dressing.exchange(true);
+    g_npc_guard_dressing = true;
     if (applied)
         apply_outfit_request(j.ped, j.req);
     remove_kit_from_ped(j.ped, j.bad);
+    g_npc_guard_dressing = false;
     g_dressing = was;
     if (j.coll)
         release_outfit_collection(j.coll);
+    j.coll = 0;
+    j.applied = applied;
+    j.check_at = GetTickCount64() + 1500;
+}
+
+void guard_report()
+{
+    GuardJob& j = *g_guard_job;
     std::vector<uint32_t> kits, parts;
     const bool read = ped_worn_kits(j.ped, kits, parts);
     const bool off = read && std::find(kits.begin(), kits.end(), j.bad) == kits.end();
@@ -7865,7 +7990,7 @@ void guard_finish(bool applied)
     g_guard_fixed += off ? 1 : 0;
     log("NPC guard: kit %08X %s the NPC, stand-in %08X %s (%zu NPCs fixed this session)", j.bad,
         !read ? "- NPC gone -" : off ? "is off" : "is STILL ON", j.stand_in,
-        !j.stand_in ? "none found" : on ? "is on" : applied ? "did not go on" : "not loaded in time", g_guard_fixed);
+        !j.stand_in ? "none found" : on ? "is on" : j.applied ? "did not go on" : "not loaded in time", g_guard_fixed);
     g_guard_job.reset();
 }
 
@@ -7879,10 +8004,14 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             j.req = outfit_request(j.coll);
             j.have_req = j.req.lo != 0 || j.req.hi != 0;
         }
-        if (j.have_req && outfit_request_loaded(j.req))
-            guard_finish(true);
-        else if (GetTickCount64() - j.since > 8000)
-            guard_finish(false);
+        if (j.check_at) {
+            if (GetTickCount64() >= j.check_at)
+                guard_report();
+        } else if (j.have_req && outfit_request_loaded(j.req)) {
+            guard_act(true);
+        } else if (GetTickCount64() - j.since > 8000) {
+            guard_act(false);
+        }
         return;
     }
     static uint64_t last = 0;
@@ -7895,6 +8024,18 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         return;
     uint32_t comp_model = 0;
     const EntityHandle comp = companion_ped(comp_model);
+    // once a minute: what the guard sees (Nico's testing rule: the log must show it works without an NPC case)
+    static uint64_t said_at = 0;
+    static size_t seen_peds = 0, seen_other = 0, seen_clash = 0, scans = 0;
+    ++scans;
+    seen_peds += peds.size();
+    if (now - said_at > 60000) {
+        if (said_at)
+            log("NPC guard: last minute %zu scans, %.1f peds near on average, %zu NPC looks of the other body read, %zu clashes",
+                scans, scans ? double(seen_peds) / double(scans) : 0.0, seen_other, seen_clash);
+        said_at = now;
+        scans = seen_peds = seen_other = seen_clash = 0;
+    }
     for (const EntityHandle& ped : peds) {
         if (ped == player || ped == comp)
             continue;
@@ -7913,13 +8054,22 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         std::vector<uint32_t> kits, parts;
         if (!ped_worn_kits(ped, kits, parts))
             continue;
+        if (body != g_played_rig_for_guard(model))
+            ++seen_other;
         for (uint32_t kit : kits) {
             const uint64_t clash = body_fit_kit_clash(kit, body);
             if (!clash)
                 continue;
+            ++seen_clash;
             int& tries = g_guard_tries[{ped.lo ^ (ped.hi << 1), kit}];
-            if (tries >= 3)
+            if (tries >= 2)
                 continue;
+            auto& pj = g_guard_ped_jobs[ped.lo ^ (ped.hi << 1)];
+            if (now - pj.first > 60000)
+                pj = {now, 0};
+            if (pj.second >= 2)
+                continue; // a stand-in that clashes again must not start a chain
+            ++pj.second;
             ++tries;
             GuardJob j;
             j.ped = ped;
@@ -7931,6 +8081,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
                 static_cast<unsigned long long>(clash), j.stand_in, tries);
             if (j.stand_in) {
                 const bool was = g_dressing.exchange(true);
+                g_npc_guard_dressing = true;
                 j.coll = request_outfit_collection();
                 bool taken = false;
                 if (j.coll && copy_ped_to_collection(ped, j.coll)) {
@@ -7938,6 +8089,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
                     remove_slot_rivals(j.coll, j.stand_in);
                     taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
                 }
+                g_npc_guard_dressing = false;
                 g_dressing = was;
                 if (!taken) {
                     if (j.coll)
@@ -7948,12 +8100,14 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             }
             g_guard_job = j;
             if (!j.stand_in)
-                guard_finish(false);
+                guard_act(false);
             return; // one NPC at a time
         }
     }
     if (g_guard_tries.size() > 4000)
         g_guard_tries.clear();
+    if (g_guard_ped_jobs.size() > 4000)
+        g_guard_ped_jobs.clear();
 }
 } // namespace
 
@@ -8826,10 +8980,11 @@ void kept_styles_set_random(const RandomLookOptions& o)
 // 0.32.259: [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
 void kept_styles_set_style_settings(int style, const std::string& text)
 {
-    int c = 0;
+    int c = 0, rnd = 0;
     StyleSettings v;
-    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme) != 7)
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme, &rnd) < 7)
         return;
+    g_style_random = rnd != 0;
     g_style_set = v;
     g_style_custom = c != 0;
     g_style_loaded_for = style;
@@ -9011,6 +9166,7 @@ int kept_styles_take_tag_change() { return g_tag_change.exchange(-1); }
 int kept_styles_take_better_change() { return g_better_change.exchange(-1); }
 int kept_styles_take_only_es_change() { return g_only_es_change.exchange(-1); }
 int kept_styles_take_hair_pref_change() { return g_hair_pref_change.exchange(-1); }
+int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange(-1); }
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 bool lucia_played() { return g_player_model.load() == kLuciaModel; }
 bool kept_styles_random_tag(int i) { return tag_on(i); }

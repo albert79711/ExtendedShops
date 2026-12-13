@@ -93,10 +93,10 @@ fn f32_to_f16(v: f32) -> u16 {
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
 const RULES_M: u32 = 7;
-const RULES_H: u32 = 7;
-const RULES_A: u32 = 8; // 0.32.260: inside-the-head test for strand parts near both heads
+const RULES_H: u32 = 10; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
+const RULES_A: u32 = 11; // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[];
-const CONVERTER_BUILD: u32 = 327;
+const CONVERTER_BUILD: u32 = 343;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -134,6 +134,14 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> R
             }
             Some(f) => f.map(&p),
             None => mv(p),
+        };
+        // 0.32.335: never deeper inside the played character's head than the point lay inside its own (at most
+        // 2 mm below the skin, hair roots). 0.32.343: and as far ABOVE the skin as it lay above its own head, up to
+        // 15 mm (a female style moved with its roots onto Jason's bigger skull was pushed flat onto the skin: 60-85%
+        // of a bun's top points within 1 mm, the scalp showed through, Nico 12-13 21:06)
+        let q = match fit {
+            Some(f) => { let own = f.src_signed(&p).unwrap_or(0.0).clamp(-0.002, 0.015); f.push_out(&q, own) }
+            None => q,
         };
         for c in 0..3 { d[o + 2 * c..o + 2 * c + 2].copy_from_slice(&f32_to_f16(q[c] as f32).to_le_bytes()); }
         before.push(p);
@@ -1208,9 +1216,11 @@ fn run() -> Result<()> {
                 // the other body's head, a part sinks into it (female scalp inside his skull, male beard inside her face).
                 let sample: Vec<V3> = probe.iter().step_by(step).cloned().collect();
                 let (im, if_) = (fm.src_inside(&sample, 0.01), ff.src_inside(&sample, 0.01));
-                let body = if qm < 0.035 && qm < 0.6 * qf && im <= if_ + 0.02 { 1u8 } else if qf < 0.035 && qf < 0.6 * qm && if_ <= im + 0.02 { 2u8 }
-                    else if qm.min(qf) < 0.035 && im < 0.02 && if_ > (3.0 * im).max(0.05) { 1u8 }
-                    else if qm.min(qf) < 0.035 && if_ < 0.02 && im > (3.0 * if_).max(0.05) { 2u8 } else {
+                let body = if qm < 0.035 && qm < 0.6 * qf && im <= if_ + 0.05 { 1u8 } else if qf < 0.035 && qf < 0.6 * qm && if_ <= im + 0.05 { 2u8 }
+                    // 0.32.335: deep points counted too; a clear gap (3 points of 100) on a part that hardly sinks
+                    // into one head decides (Nico 12-13: a few hairs of NPC Hairstyle 559 stayed 9 cm high on Lucia)
+                    else if qm.min(qf) < 0.035 && im < 0.05 && if_ >= im + 0.03 { 1u8 }
+                    else if qm.min(qf) < 0.035 && if_ < 0.05 && im >= if_ + 0.03 { 2u8 } else {
                     if qm.min(qf) < 0.12 { unplaced.borrow_mut().push_str(&format!("{:016X} {} points, male head {:.1} cm, female head {:.1} cm, inside male {:.0}%, inside female {:.0}%\n", e.name, probe.len(), qm * 100.0, qf * 100.0, im * 100.0, if_ * 100.0)); }
                     return Ok(None)
                 };
@@ -1220,7 +1230,7 @@ fn run() -> Result<()> {
                 // 0.32.260: safety net - a converted part must not sink into the played character's head
                 let after: Vec<V3> = sa.iter().step_by(step).cloned().collect();
                 let sunk = fit_for(body).map_or(0.0, |f| f.dst_inside(&after, 0.01));
-                if sunk > 0.04 {
+                if sunk > 0.25 { // 0.32.335: points are pushed out of the head now; only a part that is mostly inside is wrong
                     unplaced.borrow_mut().push_str(&format!("{:016X} {} points, for body {body}: {:.0}% inside the head after the fit, left as it is\n", e.name, probe.len(), sunk * 100.0));
                     return Ok(None);
                 }
@@ -1244,7 +1254,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 8): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 11): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
