@@ -456,6 +456,9 @@ All in `bin\plugins\ExtendedShops\`:
   in the wrong place, and some single NPC styles look broken. Preview a style before you buy it.
 - **NPCs in the world:** the hairstyle of some NPCs can look broken while the mod runs (for example long braids
   scattered around the head with a bald patch). Under investigation.
+- **Inputs reach the game behind the mod's windows:** while the mod's menu or the random look panel is open, some
+  buttons also act in the game (closing the random panel with Circle next to a barber chair also uses the chair). A fix
+  is on the way.
 - **Lucia with male NPC beards:** a black shadow can show along her jaw under the beard.
 - **Clean Shaven in the NPC beard tab:** after you buy it, the tick stays on your old NPC beard instead of moving to
   Clean Shaven.

@@ -460,6 +460,9 @@ Alle in `bin\plugins\ExtendedShops\`:
   Vorschau an, bevor du ihn kaufst.
 - **NPCs in der Welt:** bei manchen NPCs kann die Frisur kaputt aussehen, solange der Mod läuft (zum Beispiel lange
   Zöpfe, die um den Kopf verstreut sind, mit einer kahlen Stelle). Wird untersucht.
+- **Eingaben kommen hinter den Fenstern des Mods im Spiel an:** solange das Mod-Menü oder das Zufalls-Panel offen
+  ist, wirken manche Tasten auch im Spiel (wer das Zufalls-Panel neben einem Friseurstuhl mit Kreis schließt, setzt
+  sich auch in den Stuhl). Ein Fix ist unterwegs.
 - **Lucia mit männlichen NPC-Bärten:** unter dem Bart kann ein schwarzer Schatten an ihrem Kiefer zu sehen sein.
 - **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
   wechseln.
