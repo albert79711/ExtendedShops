@@ -587,6 +587,7 @@ void pause_icon_before_parse(void* element)
                 }
                 if (settings_rows.size() < 2)
                     return; // not the pause list, or VISE's copy is not in yet
+                g_pause_list_ms = GetTickCount64(); // 0.32.295: the pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
                 const void* copy = settings_rows.back();
                 std::vector<Leaf> tex, dict;
