@@ -495,26 +495,6 @@ void VISE_CALL on_dump(void*)
     g_dump_requested = true;
     menu_message("Writing style data");
 }
-void VISE_CALL on_fit_test(void*)
-{
-    extshops::fit_test_request(1);
-    menu_message("Grill test started");
-}
-void VISE_CALL on_fit_flatten(void*)
-{
-    extshops::fit_test_request(3);
-    menu_message("Grill flatten test");
-}
-void VISE_CALL on_fit_swap(void*)
-{
-    extshops::fit_test_request(4);
-    menu_message("Grill model swap test");
-}
-void VISE_CALL on_fit_undo(void*)
-{
-    extshops::fit_test_request(2);
-    menu_message("Grill test undone");
-}
 
 void VISE_CALL on_body_fit(void*, int32_t on)
 {
@@ -935,15 +915,8 @@ void try_register_menu(double dt)
     if (s.developer) {
         ext->register_action(dbg, "Dev: write style data", "Writes ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: grill test - onto the teeth", "Moves a worn NPC grill down onto the player's own mouth",
-                             &on_fit_test, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: grill test - flatten", "After the grill test: draws the grill flat, to see whether the mod's changes show",
-                             &on_fit_flatten, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: grill test - female grill model", "Male-body grills get the female grill model; then take the grill off and on",
-                             &on_fit_swap, nullptr, next_handle());
         ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose color would be black get a material set the new model draws",
                              &on_body_fit_material, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: grill test - undo", "Undoes the grill test", &on_fit_undo, nullptr, next_handle());
     }
     g_menu_done = true;
     log_line("added a page to vise-menu");
@@ -1358,10 +1331,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data", "Writes ExtendedShops_dump.txt for the generators in tools/."));
-            about.rows.push_back(action_row("dev_fit_test", "Grill test: onto the teeth", "Moves a worn NPC grill down onto the player's own mouth."));
-            about.rows.push_back(action_row("dev_fit_flat", "Grill test: flatten", "After the grill test: draws the grill flat."));
-            about.rows.push_back(action_row("dev_fit_swap", "Grill test: female grill model", "Male-body grills get the female grill model."));
-            about.rows.push_back(action_row("dev_fit_undo", "Grill test: undo", "Undoes the grill test."));
         }
         pages.push_back(std::move(about));
     }
@@ -1671,14 +1640,6 @@ void gui_do(const extshops::GuiInput& in)
         extshops::gui_set_page(0);
     } else if (id == "dev_dump") {
         g_dump_requested = true;
-    } else if (id == "dev_fit_test") {
-        extshops::fit_test_request(1);
-    } else if (id == "dev_fit_flat") {
-        extshops::fit_test_request(3);
-    } else if (id == "dev_fit_swap") {
-        extshops::fit_test_request(4);
-    } else if (id == "dev_fit_undo") {
-        extshops::fit_test_request(2);
     } else if (id == "help_all") {
         extshops::kept_styles_help_remove(0xFFu);
         log_line("menu window: help: remove all styles of the mod");
