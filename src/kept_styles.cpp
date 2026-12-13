@@ -1638,6 +1638,7 @@ struct FilledCollection {
     int kind_sub = -1;
     int inserts = 0;                         // 0.32.232: style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out;          // 0.32.232: kits of the worn game item an NPC style looked at replaces
+    bool beard_off = false;                  // 0.32.269: the look of the Clean Shaven tile: no beard goes in
 };
 SafeMutex g_filled_mutex;
 std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -2372,6 +2373,23 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went
     // into the look the shop puts on after the purchase and took the bought beard's place again. The mod does what
     // the game does for its own items: an NPC style of the kind of the game item (or remove tile) looked at stays out.
+    // 0.32.269 (Nico 10:57: with a normal beard worn, Clean Shaven in the NPC tab showed that beard): the tile has no
+    // kit, so the game sees nothing of the worn beard's kind in the look and puts the worn beard in after it. In the
+    // tile's look the worn game beard's kits and every NPC beard stay out.
+    if (filled.beard_off && kit != kBeardOffTile) {
+        AppearanceItem b{};
+        const bool npc_beard = is_virtual_item(kit) && !is_reset_item(kit) && describe(kit, b) &&
+                               b.group == StyleGroup::FacialHair && b.sub_page == 3;
+        if (npc_beard || std::find(filled.worn_out.begin(), filled.worn_out.end(), kit) != filled.worn_out.end()) {
+            g_dressing = true;
+            remove_collection_item(coll, kit);
+            g_dressing = false;
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 20)
+                log("shop look %08X of the Clean Shaven tile: worn beard kit %08X left out", coll, kit);
+            return;
+        }
+    }
     const bool first_style = filled.inserts++ == 0;
     if (!first_style && is_virtual_item(kit)) {
         bool gone;
@@ -5147,7 +5165,20 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         if (g_options.developer)
             log("dev: remove tile: preview without %zu styles the inventory holds", held.size());
     }
+    std::vector<uint32_t> beard_kits;
+    if (tile == kBeardOffTile) {
+        beard_kits = worn_game_kits_of_kind(StyleGroup::FacialHair);
+        for (uint32_t kit : held)
+            for (uint32_t real : kits_of_item(kit))
+                beard_kits.push_back(real);
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        FilledCollection& filled = g_filled[coll];
+        filled.beard_off = true;
+        filled.worn_out = beard_kits;
+    }
     g_dressing = true;
+    for (uint32_t kit : beard_kits)
+        remove_collection_item(coll, kit);
     for (uint32_t kit : kits)
         if (style_is_of(kit, action->groups))
             remove_collection_item(coll, kit);
