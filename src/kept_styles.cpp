@@ -5488,7 +5488,7 @@ void random_panel_tick()
             menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) + "\n";
             break;
         case MenuRow::UnderwearSave: menu += "[" + sel + "b|Save worn bikini as my set|\n"; break;
-        case MenuRow::Label: menu += "=CATEGORIES\n"; break;
+        case MenuRow::Label: menu += "=Categories\n"; break;
         case MenuRow::Tag:
             menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + (tag_group_of(it.tag) >= 0 ? "      " : "") +
                     random_tag_title(it.tag) + "|\n";
@@ -5497,10 +5497,9 @@ void random_panel_tick()
             const TagGroup& g = kTagGroups[it.tag];
             const int n = g.last - g.first + 1, on_n = group_on_count(it.tag);
             const bool open = (g_group_open.load() >> it.tag) & 1u;
-            // 0.32.151 (Nico): groups stand out: bold-looking title in capitals, how many are on, the arrow
-            std::string title = g.title;
-            for (char& ch : title)
-                ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+            // 0.32.151 (Nico): groups stand out: how many are on, the arrow. 0.32.238: no capitals; the panel draws a
+            // group row (right mark, no indent) semibold instead
+            const std::string title = g.title;
             menu += "[" + sel + (on_n ? "c" : "o") + "|" + title + "|" + std::to_string(on_n) + "/" + std::to_string(n) + "  " +
                     (open ? "\xE2\x96\xBE" : "\xE2\x96\xB8") + "\n";
             break;
