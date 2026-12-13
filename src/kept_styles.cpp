@@ -17,6 +17,7 @@
 #include "native_hooks.hpp"
 #include "style_themes.hpp"
 #include "hair_types.hpp"
+#include "hair_duplicates.hpp"
 #include "native_aliases.hpp"
 #include "start_message.hpp"
 #include "portrait_refresh.hpp"
@@ -4442,6 +4443,19 @@ std::atomic<int> g_hair_pref_change{-1};
 std::atomic<int> g_lucia_beard_change{-1};
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
+// 0.32.339 (Nico: variants of a style that sits out must sit out too): hairstyles of one 3D model (the barber's
+// variants, tied / untied ...) share one key here, everything else is its own key.
+uint32_t sit_out_key(uint32_t k)
+{
+    static const std::unordered_map<uint32_t, uint16_t> group = [] {
+        std::unordered_map<uint32_t, uint16_t> m;
+        for (const HairDuplicate& h : kHairDuplicates)
+            m[h.kit] = h.group;
+        return m;
+    }();
+    const auto it = group.find(k);
+    return it == group.end() ? k : 0xF0000000u | it->second;
+}
 
 // 0.32.65: the styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
 // 0.32.205 (Nico: more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
@@ -4837,10 +4851,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (RandomPools* p : {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz}) {
             RandomPools q;
             for (uint32_t k : p->npc)
-                if (!g_sit_out.count(k))
+                if (!g_sit_out.count(sit_out_key(k)))
                     q.npc.push_back(k);
             for (uint32_t k : p->game)
-                if (!g_sit_out.count(k))
+                if (!g_sit_out.count(sit_out_key(k)))
                     q.game.push_back(k);
             if (q.npc.empty() && q.game.empty())
                 continue;
@@ -5079,7 +5093,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (auto it = g_sit_out.begin(); it != g_sit_out.end();)
             it = --it->second <= 0 ? g_sit_out.erase(it) : std::next(it);
         for (uint32_t k : picks)
-            g_sit_out[k] = roll(10, 20);
+            g_sit_out[sit_out_key(k)] = roll(10, 20);
         log("random look: better randomness: %zu styles sat out this roll, %zu sit out now", sat_out, g_sit_out.size());
     }
     if (forced)
@@ -7600,14 +7614,16 @@ void random_pad_tick(const vise::Host& host)
             play_sound_cue(SoundCue::Tick);
             break;
         case MenuRow::Group: {
-            const TagGroup& g = kTagGroups[it.tag];
-            const bool on = group_on_count(it.tag) == 0;
-            for (int t = g.first; t <= g.last; ++t)
-                kept_styles_set_random_tag(t, on);
-            g_tag_change = g.first | (on ? 256 : 0);
+            // 0.32.339 (Nico: the categories with sub-items cannot be opened with A / X): A opens / closes the group
+            // like Style and the sections (right / left still do too)
+            const unsigned bit = 1u << it.tag;
+            const bool open = !((g_group_open.load() >> it.tag) & 1u);
+            if (open)
+                g_group_open.fetch_or(bit);
+            else
+                g_group_open.fetch_and(~bit);
             g_random_include_gen.fetch_add(1);
-            play_sound_cue(on ? SoundCue::On : SoundCue::Off);
-            log("random look: group %s all %s (panel menu)", g.title, on ? "on" : "off");
+            play_sound_cue(open ? SoundCue::Up : SoundCue::Down);
             break;
         }
         case MenuRow::Tag: {
