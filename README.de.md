@@ -24,19 +24,25 @@ ExtendedShops öffnet Friseur, Tattoostudio und Nagelstudio von GTA VI, direkt i
   Kapiteln, Editionen und Packs sind sofort kaufbar.
 - **Jasons und Lucias Styles für beide.** Jede Figur bekommt Frisuren, Farben, Tattoos und mehr der anderen, in einem
   eigenen Tab.
+- **So eingestellt, wie du es willst.** Nichts wird dir aufgezwungen: Preise oder alles kostenlos, jeder Shop mit allem
+  oder eigenes Sortiment pro Shop wie im Originalspiel, mit oder ohne die Styles der anderen Figur und die NPC-Looks.
+  Die Einrichtung beim ersten Start bietet fertige Voreinstellungen, und jede einzelne Einstellung lässt sich später
+  im eigenen Menü des Mods ändern, erreichbar über das Pause-Menü.
 - **Passend für deinen Körper.** Styles für den anderen Körper werden aus deinen eigenen Spieldateien umgeformt, damit
   Haare, Bärte, Piercings und Grillz dort sitzen, wo sie hingehören.
 - **Zufalls-Look.** Ein Knopf gibt dir einen neuen Look aus allem, was das Spiel hat, nach Stil und Kategorie. Dein
   eigener Look kommt zurück, wenn du den Modus verlässt.
-- **Deine Regeln.** Die Einrichtung beim ersten Start fragt, wie du spielen willst: mit Preisen und eigenem Sortiment
-  pro Shop wie im Originalspiel, oder alles kostenlos und überall. Alle Einstellungen stehen in einem Menü, erreichbar
-  über das Pause-Menü.
 - **Fühlt sich an wie das Original.** Neue Tabs und Kacheln sehen aus und funktionieren wie die des Spiels, gekaufte
   Styles landen im Inventar und bleiben im Spielstand, und eine Kachel nimmt die Styles des Mods wieder ab.
 - **Und als Extra: die Looks der NPCs.** Tausende Frisuren, Bärte, Tattoos, Piercings, Make-ups, Nägel und Grillz, die
   das Spiel sonst nur NPCs anzieht, in eigenen **NPCs**-Tabs.
 
 Installiert wird mit dem Setup-Programm aus dem Release. Getestet auf LarpCity und Vodka mit VISE.
+
+<p align="center">
+  <img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
+</p>
 
 <p align="center">
   <a href="#installieren">Installieren</a> · <a href="#deine-wahl">Deine Wahl</a> · <a href="#einstellungen">Einstellungen</a> · <a href="#bekannte-probleme">Bekannte Probleme</a> · <a href="#fehler-gefunden">Fehler melden</a> · <a href="#für-modder">Für Modder</a>
@@ -194,6 +200,8 @@ Die Einrichtung beim ersten Start bietet das als Voreinstellungen an (**Immersiv
 
 ### Zufalls-Look
 
+<img src="docs/screenshots/random-look.jpg" alt="Das Zufalls-Look-Panel" width="100%">
+
 - **Ein neuer Look auf Knopfdruck,** aus allen Styles des Spiels, kostenlos. Dein eigener Look wird vorher gesichert
   und kommt zurück, wenn du den Modus verlässt
 - **Ein Panel links** legt fest, was gewürfelt wird: alles oder eine Art, ein Stil (Gang, 80s, Hip-hop, Rockabilly,
@@ -328,6 +336,8 @@ Im Spiel: Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 
 | **Messages** | Wie viele Meldungen der Mod zeigt und wo, Tastensymbole, Update-Prüfung |
 | **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
 | **About** | Version, Berichtsdatei für Fehlerberichte, Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
+
+<img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods" width="100%">
 
 Jede Zeile zeigt eine Erklärung und ihren empfohlenen Wert. Bewegen mit Steuerkreuz oder Pfeiltasten, Seiten wechseln
 mit <kbd>LB</kbd> / <kbd>RB</kbd> oder <kbd>Q</kbd> / <kbd>E</kbd>.
