@@ -51,7 +51,7 @@ PY
 IFS=. read -r v1 v2 v3 v4 <<<"$version.0.0.0"
 rcdefs=(-I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},0")
 cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"")
-libs=(-static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32)
+libs=(-static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lmsimg32)
 # 1. the uninstaller (no mod files inside); the installer writes it next to the mod
 "$WINDRES" "${rcdefs[@]}" -DES_UNINSTALLER installer.rc -O coff -o build/installer/uninstall.res
 "$CXX" "${cxxflags[@]}" -DES_UNINSTALLER installer.cpp build/installer/uninstall.res -o build/installer/uninstall.exe "${libs[@]}"

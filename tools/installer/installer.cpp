@@ -1187,7 +1187,7 @@ enum HotId {
     HOT_REMOVE_VISE_TOGGLE,
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
-    HOT_SHOT = 2001,  // the shop menu shot on the overview: a click shows the next one  // the showcase on the right: a click shows the next picture
+    HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
 };
 
 enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_COUNT };
@@ -1255,9 +1255,10 @@ const wchar_t* const kShopShots[8] = {
 };
 constexpr int kShopShotCount = 8;
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
-constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;
+constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;  // kSlideTimer: ~30 fps clock for both picture sets
 constexpr DWORD kIntroHold = 1500, kIntroOut = 750;  // ms: logo screen, then it fades into the window
 constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
+constexpr UINT kShotMs = 7000;  // the overview's menu shots change on their own clock
 constexpr UINT kSlideMs = 4500, kFadeMs = 320;
 
 struct Fader {
@@ -1276,6 +1277,9 @@ struct App {
     int pressed = HOT_NONE;
     int slide = 0;             // showcase picture on screen (index into kSlides)
     int shot = 0;              // shop menu shot on the overview page
+    DWORD slide_start = 0, shot_start = 0, last_tick = 0;  // when the current pictures came; held while hovered
+    float click_x = 0;         // where the last click was (left half of a menu shot = back)
+    RectF shot_rect, progress_rect;
     Fader show_fade, shot_fade;
     std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
     bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (it deletes itself at the end)
@@ -1683,11 +1687,43 @@ void draw_welcome(Graphics& gc, float W, float H) {
         float pw = std::min(c.w, ph * 1.9f);
         RectF pr(c.x, y, pw, ph);
         slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
+        g.shot_rect = pr;
         hot(pr, HOT_SHOT);
-        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), pw, g.s(20)),
+        if (g.hover == HOT_SHOT) {
+            // arrows while the mouse is on it: the left half goes back, the right half forward
+            float bs = g.s(32);
+            for (int side = 0; side < 2; ++side) {
+                RectF b(side ? pr.X + pw - bs - g.s(10) : pr.X + g.s(10), pr.Y + (ph - bs) / 2, bs, bs);
+                box(gc, b, bs / 2, Color(200, 15, 15, 16));
+                Pen pen(kText, g.s(1.75f));
+                pen.SetStartCap(LineCapRound);
+                pen.SetEndCap(LineCapRound);
+                float cx = b.X + bs / 2, cy = b.Y + bs / 2, d = g.s(5), k = side ? 1.0f : -1.0f;
+                PointF pts[3] = {PointF(cx - k * d / 2, cy - d), PointF(cx + k * d / 2, cy), PointF(cx - k * d / 2, cy + d)};
+                gc.DrawLines(&pen, pts, 3);
+            }
+        }
+        std::wstring count = std::to_wstring(g.shot + 1) + L" / " + std::to_wstring(kShopShotCount);
+        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), pw - g.s(56), g.s(20)),
              StringAlignmentNear, StringAlignmentNear, true);
+        text(gc, count, g_fonts.meta.get(), kMuted, RectF(c.x + pw - g.s(56), y + ph + g.s(8), g.s(56), g.s(20)),
+             StringAlignmentFar, StringAlignmentNear, true);
     }
 }
+
+float slide_progress() {
+    return std::clamp(float(GetTickCount() - g.slide_start) / kSlideMs, 0.0f, 1.0f);
+}
+
+void draw_progress(Graphics& gc) {
+    const RectF& p = g.progress_rect;
+    SolidBrush track(Color(255, 44, 44, 47)), fill(kAccent);
+    gc.FillRectangle(&track, p);
+    gc.FillRectangle(&fill, RectF(p.X, p.Y, p.Width * slide_progress(), p.Height));
+}
+
+// Between pictures only the bar moves: it is drawn into the frame buffer and just that strip goes to the screen.
+void tick_progress();
 
 // Right column, full height: the pictures change by themselves, each with a line about a feature.
 void draw_showcase(Graphics& gc, float W, float H) {
@@ -1696,24 +1732,16 @@ void draw_showcase(Graphics& gc, float W, float H) {
     const Slide& sl = kSlides[g.slide];
     slide_picture(gc, g.show_fade, g.pics[PIC_G0 + g.slide].get(), r, 0);
     hairline(gc, r.X + 0.5f, 0, r.X + 0.5f, H);
-    float m = g.s(16), pad = g.s(20);
-    RectF card(r.X + m, H - m - g.s(164), r.Width - m * 2, g.s(164));
-    box(gc, card, g.s(12), Color(230, 17, 17, 18));
-    Pen edge(Color(28, 255, 255, 255), 1);
-    {
-        GraphicsPath p;
-        round_rect_path(p, card, g.s(12));
-        gc.DrawPath(&edge, &p);
-    }
-    // one short bar per picture; the current one in the accent colour
-    float gap = g.s(4), bw = (card.Width - pad * 2 - gap * (kSlideCount - 1)) / kSlideCount;
-    for (int i = 0; i < kSlideCount; ++i) {
-        SolidBrush b(i == g.slide ? kAccent : Color(60, 255, 255, 255));
-        gc.FillRectangle(&b, RectF(card.X + pad + i * (bw + gap), card.Y + pad, bw, g.s(3)));
-    }
-    text(gc, sl.title, g_fonts.body_semi.get(), kText, RectF(card.X + pad, card.Y + pad + g.s(16), card.Width - pad * 2, g.s(24)),
+    // Caption over the full width at the bottom; its top edge is a bar that fills up until the next picture.
+    float pad = g.s(24), ch = g.s(150);
+    RectF card(r.X, H - ch, r.Width, ch);
+    SolidBrush shade(Color(226, 15, 15, 16));
+    gc.FillRectangle(&shade, card);
+    g.progress_rect = RectF(card.X, card.Y, card.Width, g.s(3));
+    draw_progress(gc);
+    text(gc, sl.title, g_fonts.body_semi.get(), kText, RectF(card.X + pad, card.Y + pad, card.Width - pad * 2, g.s(24)),
          StringAlignmentNear, StringAlignmentNear, true);
-    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(46), card.Width - pad * 2, g.s(62)));
+    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(32), card.Width - pad * 2, g.s(62)));
     hot(r, HOT_SHOW);
 }
 
@@ -1987,18 +2015,85 @@ float ease_in_out(float t) {
 }
 
 // fly 0..1: the logo travels to its place at the top left of the window and shrinks to its size there.
-void draw_logo_screen(Graphics& gc, float W, float H, float t, float a, float fly = 0) {
-    SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
-    gc.FillRectangle(&bg, RectF(0, 0, W, H));
-    if (g.intro_bg) {
-        // the blurred screenshot comes up slowly behind the logo, kept dark so the logo stays the point
-        if (Bitmap* b = cover(g.intro_bg.get(), (int)W, (int)H)) {
-            float ba = a * 0.55f * ease_out(t / 900);
-            ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, ba, 0}, {0, 0, 0, 0, 1}}};
-            ImageAttributes ia;
-            ia.SetColorMatrix(&m);
-            gc.DrawImage(b, Rect(0, 0, (INT)W, (INT)H), 0, 0, (INT)W, (INT)H, UnitPixel, &ia);
+// A 32-bit GDI bitmap with its own DC: plain GDI copies and constant-alpha blends between these are much
+// cheaper than GDI+ image drawing, which keeps the intro at the screen's frame rate.
+struct Dib {
+    HDC dc = nullptr;
+    HBITMAP bmp = nullptr, old = nullptr;
+    int w = 0, h = 0;
+    bool make(int W, int H) {
+        if (dc && w == W && h == H) return true;
+        release();
+        BITMAPINFO bi{};
+        bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+        bi.bmiHeader.biWidth = W;
+        bi.bmiHeader.biHeight = -H;
+        bi.bmiHeader.biPlanes = 1;
+        bi.bmiHeader.biBitCount = 32;
+        bi.bmiHeader.biCompression = BI_RGB;
+        void* bits = nullptr;
+        dc = CreateCompatibleDC(nullptr);
+        bmp = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!bmp) {
+            DeleteDC(dc);
+            dc = nullptr;
+            return false;
         }
+        old = (HBITMAP)SelectObject(dc, bmp);
+        w = W;
+        h = H;
+        return true;
+    }
+    void release() {
+        if (!dc) return;
+        SelectObject(dc, old);
+        DeleteObject(bmp);
+        DeleteDC(dc);
+        dc = nullptr;
+        w = h = 0;
+    }
+};
+Dib g_back, g_ui, g_intro_bg;  // frame buffer, the window drawn once for the intro's end, the intro backdrop
+bool g_ui_ready = false, g_intro_bg_ready = false;
+
+void blend(HDC dst, const Dib& src, float alpha) {
+    BLENDFUNCTION bf{AC_SRC_OVER, 0, BYTE(std::clamp(alpha, 0.0f, 1.0f) * 255), 0};
+    AlphaBlend(dst, 0, 0, src.w, src.h, src.dc, 0, 0, src.w, src.h, bf);
+}
+
+void draw_logo_screen(Graphics& gc, float W, float H, float t, float a, float fly = 0) {
+    // Backdrop (dark, with the blurred screenshot) is made once per size; each frame only blends it.
+    if (!g_intro_bg_ready || g_intro_bg.w != (int)W || g_intro_bg.h != (int)H) {
+        if (g_intro_bg.make((int)W, (int)H)) {
+            Graphics bg(g_intro_bg.dc);
+            bg.Clear(kSidebar);
+            if (g.intro_bg) {
+                bg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                bg.SetPixelOffsetMode(PixelOffsetModeHalf);
+                float sw = (float)g.intro_bg->GetWidth(), sh = (float)g.intro_bg->GetHeight();
+                float sc = std::max(W / sw, H / sh), cw = W / sc, ch = H / sc;
+                ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, 0.55f, 0}, {0, 0, 0, 0, 1}}};
+                ImageAttributes ia;
+                ia.SetColorMatrix(&m);
+                ia.SetWrapMode(WrapModeTileFlipXY);  // no dark seam at the edges when scaling up this much
+                bg.DrawImage(g.intro_bg.get(), RectF(0, 0, W, H), (sw - cw) / 2, (sh - ch) / 2, cw, ch, UnitPixel, &ia);
+            }
+            g_intro_bg_ready = true;
+        }
+    }
+    {
+        HDC dc = gc.GetHDC();
+        if (fly <= 0 && a >= 0.999f) {
+            // the logo screen: dark, then the blurred screenshot comes up slowly behind the logo
+            RECT rc{0, 0, (LONG)W, (LONG)H};
+            HBRUSH dark = CreateSolidBrush(RGB(kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
+            FillRect(dc, &rc, dark);
+            DeleteObject(dark);
+            blend(dc, g_intro_bg, ease_out(t / 900));
+        } else {
+            blend(dc, g_intro_bg, a);  // over the window, fading out
+        }
+        gc.ReleaseHDC(dc);
     }
     float cx = W / 2, cy = H / 2 - g.s(40);
     if (Image* logo = g.pics[PIC_LOGO].get()) {
@@ -2081,43 +2176,70 @@ void skip_intro() {
 
 void paint(HDC hdc, const RECT& rc) {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
-    if (W <= 0 || H <= 0) return;
-    Bitmap back(W, H, PixelFormat32bppPARGB);
-    Graphics gc(&back);
-    gc.SetSmoothingMode(SmoothingModeAntiAlias);
-    gc.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-    gc.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-    gc.SetPixelOffsetMode(PixelOffsetModeHalf);
-    gc.Clear(kBg);
-    if (g.clip_bg) {
-        // the clip's last frame stays behind the window, blurred and dark
-        if (Bitmap* b = cover(g.clip_bg.get(), W, H)) gc.DrawImage(b, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
-        SolidBrush dim(Color(206, kBg.GetR(), kBg.GetG(), kBg.GetB()));
-        gc.FillRectangle(&dim, 0, 0, W, H);
-    }
-    g.hots.clear();
-    // While the intro covers the whole window, the window under it is not drawn: each intro frame stays cheap.
+    if (W <= 0 || H <= 0 || !g_back.make(W, H)) return;
+    // While the intro covers the whole window, the window under it is not drawn; at the intro's end the window
+    // is drawn once and reused for every frame of the fade.
     DWORD it = GetTickCount() - g.intro_start;
     bool covered = g.intro && it < (has_clip() ? kIntroHold + clip_ms() : kIntroHold);
-    if (covered) {
+    bool reuse = g.intro && !covered && g_ui_ready && g_ui.w == W && g_ui.h == H;
+    if (!covered && !g.intro) g_ui_ready = false;
+    if (reuse) {
+        BitBlt(g_back.dc, 0, 0, W, H, g_ui.dc, 0, 0, SRCCOPY);
+    } else {
+        Graphics gc(g_back.dc);
+        gc.SetSmoothingMode(SmoothingModeAntiAlias);
+        gc.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
+        gc.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        gc.SetPixelOffsetMode(PixelOffsetModeHalf);
+        gc.Clear(kBg);
+        if (!covered) {
+            if (g.clip_bg) {
+                // the clip's last frame stays behind the window, blurred and dark
+                if (Bitmap* b = cover(g.clip_bg.get(), W, H)) gc.DrawImage(b, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
+                SolidBrush dim(Color(206, kBg.GetR(), kBg.GetG(), kBg.GetB()));
+                gc.FillRectangle(&dim, 0, 0, W, H);
+            }
+            g.hots.clear();
+            switch (g.page) {
+            case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
+            case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
+            case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
+            default: break;
+            }
+            draw_sidebar(gc, (float)H);
+            draw_bar(gc, (float)W, (float)H);
+            draw_showcase(gc, (float)W, (float)H);
+            gc.Flush(FlushIntentionSync);
+            if (g.intro && g_ui.make(W, H)) {
+                BitBlt(g_ui.dc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
+                g_ui_ready = true;
+            }
+        }
+    }
+    if (g.intro) {
+        Graphics gc(g_back.dc);
+        gc.SetSmoothingMode(SmoothingModeAntiAlias);
+        gc.SetTextRenderingHint(TextRenderingHintAntiAliasGridFit);
+        gc.SetInterpolationMode(InterpolationModeHighQualityBilinear);
+        gc.SetPixelOffsetMode(PixelOffsetModeHalf);
         draw_intro(gc, (float)W, (float)H);
-    } else switch (g.page) {
-    case PAGE_WELCOME: draw_welcome(gc, (float)W, (float)H); break;
-    case PAGE_FOLDER: draw_folder(gc, (float)W, (float)H); break;
-    case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
-    default: break;
     }
-    if (!covered) {
-        draw_sidebar(gc, (float)H);
-        draw_bar(gc, (float)W, (float)H);
-        draw_showcase(gc, (float)W, (float)H);
-        if (g.intro) draw_intro(gc, (float)W, (float)H);
+    BitBlt(hdc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
+}
+
+void tick_progress() {
+    if (kShowW <= 0 || g.show_fade.from || g.progress_rect.Width <= 0) return;
+    RECT rc;
+    GetClientRect(g.hwnd, &rc);
+    if (g_back.w != rc.right || g_back.h != rc.bottom) return;
+    {
+        Graphics gc(g_back.dc);
+        draw_progress(gc);
     }
-    // 1:1 copy to the screen: no scaling, no blending
-    Graphics screen(hdc);
-    screen.SetCompositingMode(CompositingModeSourceCopy);
-    screen.SetInterpolationMode(InterpolationModeNearestNeighbor);
-    screen.DrawImage(&back, Rect(0, 0, W, H), 0, 0, W, H, UnitPixel);
+    const RectF& p = g.progress_rect;
+    HDC dc = GetDC(g.hwnd);
+    BitBlt(dc, (int)p.X, (int)p.Y, (int)std::ceil(p.Width), (int)std::ceil(p.Height), g_back.dc, (int)p.X, (int)p.Y, SRCCOPY);
+    ReleaseDC(g.hwnd, dc);
 }
 
 int hit_test(int x, int y) {
@@ -2316,13 +2438,15 @@ void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr,
 
 void on_click(int id) {
     if (id == HOT_SHOT) {
-        g.shot = (g.shot + 1) % kShopShotCount;
+        bool back = g.click_x < g.shot_rect.X + g.shot_rect.Width / 2;
+        g.shot = (g.shot + (back ? kShopShotCount - 1 : 1)) % kShopShotCount;
+        g.shot_start = GetTickCount();
         redraw();
         return;
     }
     if (id == HOT_SHOW) {
         g.slide = (g.slide + 1) % kSlideCount;
-        SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
+        g.slide_start = GetTickCount();
         redraw();
         return;
     }
@@ -2393,11 +2517,26 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (wp == kIntroTimer) {
             redraw();
         } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
-            SetTimer(hwnd, kSlideTimer, kSlideMs, nullptr);  // the first wait can be longer (intro)
-            if (g.hover != HOT_SHOW && !g.intro) {  // stays while the mouse is on the picture
-                g.slide = (g.slide + 1) % kSlideCount;
-                if (g.hover != HOT_SHOT) g.shot = (g.shot + 1) % kShopShotCount;
-                redraw();
+            DWORD now = GetTickCount(), dt = now - g.last_tick;
+            g.last_tick = now;
+            if (g.intro) {
+                g.slide_start = g.shot_start = now;  // the clocks start when the window shows
+            } else {
+                if (g.hover == HOT_SHOW) g.slide_start += dt;  // held while the mouse is on it
+                if (g.hover == HOT_SHOT) g.shot_start += dt;
+                bool changed = false;
+                if (now - g.slide_start >= kSlideMs && kShowW > 0) {
+                    g.slide = (g.slide + 1) % kSlideCount;
+                    g.slide_start = now;
+                    changed = true;
+                }
+                if (now - g.shot_start >= kShotMs && g.page == PAGE_WELCOME) {
+                    g.shot = (g.shot + 1) % kShopShotCount;
+                    g.shot_start = now;
+                    changed = true;
+                }
+                if (changed) redraw();
+                else tick_progress();
             }
         }
         return 0;
@@ -2434,6 +2573,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_LBUTTONUP: {
         ReleaseCapture();
+        g.click_x = (float)GET_X_LPARAM(lp);
         int h = hit_test(GET_X_LPARAM(lp), GET_Y_LPARAM(lp));
         if (h != HOT_NONE && h == g.pressed) on_click(h);
         g.pressed = HOT_NONE;
@@ -2636,13 +2776,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             load_clip();
             // each start: one random screenshot, blurred behind the logo; the picture column starts with it
             g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
-            if (Image* src = g.pics[PIC_G0 + g.slide].get()) {
-                auto small = std::make_unique<Bitmap>(84, 154, PixelFormat32bppPARGB);  // soft, still recognisable
-                Graphics sg(small.get());
-                sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-                sg.DrawImage(src, 0, 0, 84, 154);
-                g.intro_bg = std::move(small);
-            }
+            g.intro_bg = image_from_resource(IDR_B0 + g.slide);  // whole frame, tiny: scaled up it is a soft blur
         }
 
         WNDCLASSEXW wc{};
@@ -2679,9 +2813,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         ShowWindow(g.hwnd, show);
         if (!kIsUninstaller) {
-            SetTimer(g.hwnd, kSlideTimer, kSlideMs, nullptr);
-            g.intro_start = GetTickCount();
-            if (has_clip()) SetTimer(g.hwnd, kSlideTimer, kSlideMs + kIntroHold + clip_ms(), nullptr);
+            g.intro_start = g.last_tick = GetTickCount();
+            SetTimer(g.hwnd, kSlideTimer, 33, nullptr);
             SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         }
         UpdateWindow(g.hwnd);
