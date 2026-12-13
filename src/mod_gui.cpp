@@ -374,21 +374,27 @@ void render(const State& s)
     // title on top, the tabs under them, the list on the left, the help for the chosen row on the right, the key
     // hints at the bottom.
     const int W = sw, H = sh;
-    const int pad = std::max(u * 3, sw * 7 / 100); // left / right margin of the content
+    // 0.32.353 (Nico: "das Menü ist falsch", with a picture of the window before 0.32.287): the whole picture stays
+    // covered, but the content is the old window again, a column in the middle: the banner as wide as the column,
+    // title and intro under it, the tabs, the list (the preset cards) over the full width, the help box under it.
+    const int edge = std::max(u * 3, sw * 7 / 100); // the key hints' distance from the right edge
+    const int col_w = std::min(W - 2 * edge, u * 100);
+    const int pad = (W - col_w) / 2; // left / right margin of the content
     const int top = std::max(u * 2, sh * 5 / 100);
-    const int banner_h = u * 20; // 0.32.35x: the README banner (1144 x 400), big enough to read its cards
-    const int banner_w = banner_h * static_cast<int>(kGuiBannerWidth) / static_cast<int>(kGuiBannerHeight);
+    const int banner_w = col_w;
+    const int banner_h = banner_w * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
+    const int head_h = u * 7; // title + intro under the banner
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int tabs_h = u * 4;
     const int foot_h = u * 5;
-    const int list_top = top + banner_h + u * 3 + tabs_h + u * 3;
+    const int list_top = top + banner_h + u * 2 + head_h + u + tabs_h + u * 2;
     const int foot_y = H - top - foot_h;
-    const int kVisible = std::clamp((foot_y - u * 2 - list_top) / (row_h + row_gap), 5, 30);
+    const int help_h = u * 13;
+    const int kVisible = std::clamp((foot_y - u * 2 - help_h - u * 2 - list_top) / (row_h + row_gap), 4, 30);
     g_visible = kVisible;
     const int list_h = kVisible * (row_h + row_gap);
-    const int list_w = (W - 2 * pad) * 56 / 100;                        // the list column
-    const int help_x = pad + list_w + u * 3, help_w = W - pad - help_x; // the help column
-    const int help_h = std::min(list_h, u * 26);
+    const int list_w = col_w;
+    const int help_x = pad - u, help_w = col_w + u; // the help box under the list, as wide as the rows
 
     const bool have_banner = decode_banner(banner_w, banner_h);
     HDC screen = GetDC(nullptr);
@@ -423,11 +429,11 @@ void render(const State& s)
                     d[2] = b[2];
                 }
         }
-        int y = top + (banner_h - u * 7) / 2;
+        int y = top + banner_h + u * 2;
         // title + the page's intro, right of the banner
         const GuiPage* page = s.page >= 0 && s.page < static_cast<int>(s.pages.size()) ? &s.pages[s.page] : nullptr;
         {
-            const int hx = have_banner ? pad + banner_w + u * 4 : pad;
+            const int hx = pad;
             HFONT tf = p.font(30, FW_SEMIBOLD);
             const std::wstring title = wide(s.setup ? "Welcome to " + s.title : s.title);
             p.text(tf, kText, hx, y, title);
@@ -445,7 +451,7 @@ void render(const State& s)
                 intro = L"Close the VISE menu to use this window";
             HFONT inf = p.font(16, FW_NORMAL);
             p.text(inf, s.waiting_vise ? kAccent : kText2, hx, y + ts.cy + u / 4, intro);
-            y = top + banner_h + u * 3;
+            y = top + banner_h + u * 2 + head_h + u;
         }
         // tabs: key cap, pills, key cap
         {
@@ -472,7 +478,7 @@ void render(const State& s)
             }
             p.keycap(W - pad - right_w, y + (tabs_h - cap_h) / 2, cap_h, k.page_r);
             p.fill(pad, y + tabs_h, W - 2 * pad, std::max(1, u / 10), kBorder);
-            y += tabs_h + u * 3;
+            y += tabs_h + u * 2;
         }
         // rows
         const int list_y = y;
@@ -567,7 +573,7 @@ void render(const State& s)
                         DeleteObject(thin);
                         SelectObject(mem, ob);
                     }
-                    for (int c = 0; c < n; ++c) {
+                    for (int c = 0; c < card_count; ++c) {
                         const GuiCard& card = r.cards[c];
                         const bool on = c == pick;
                         // the text's left edge: right of the slanted border at the text's height
@@ -706,9 +712,9 @@ void render(const State& s)
                 p.text(mf, kDim, rx + rw - u * 6, list_y + list_h - u / 2, L"\x25BC more");
             }
         }
-        // help box for the selected row: the right column, as tall as the list
+        // help box for the selected row, under the list
         {
-            y = list_y;
+            y = list_y + list_h + u * 2;
             const int bx = help_x, bw = help_w;
             p.box(bx, y, bw, help_h, u * 8 / 10, kPanel2, kBorder);
             if (selected && selected->kind == GuiKind::Cards && selected_card >= 0 &&
@@ -768,7 +774,7 @@ void render(const State& s)
             int total = 0;
             for (const auto& [cap, what] : items)
                 total += p.measure(f, what).cx + gap_in + key_w(cap) + gap_out;
-            int x = W - pad - (total - gap_out);
+            int x = W - edge - (total - gap_out);
             for (const auto& [cap, what] : items) {
                 const SIZE ws = p.measure(f, what);
                 const int ty = fy + (cap_h - ws.cy) / 2;
