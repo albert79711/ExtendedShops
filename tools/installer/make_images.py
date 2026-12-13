@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Pictures of the installer and uninstaller.
+
+    python3 tools/installer/make_images.py <Nico's Screenshots folder> [repo root]
+
+The Screenshots folder is Nico's sorted one (F:\\nisto\\Pictures\\Screenshots): vodka\\noUIOutdoor (full-screen shots
+without UI), vodka\\Rethink GitHub (feature shots of the README), vodka\\frisuren, bartfarben, bärte, LuciaBart, makeup.
+
+1. images/banner.jpg: the README's main banner (docs/images/readme/banner.jpg) at the page's size.
+2. images/s01..s12.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b12.png (the same
+   frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
+3. images/f01..f18.jpg: the overview's feature shots (1.9 : 1). Captions: kShopShots in installer.cpp, same order.
+"""
+import os, sys
+from PIL import Image
+
+shots = sys.argv[1]
+root = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", ".."))
+out = os.path.join(root, "tools", "installer", "images")
+V = os.path.join(shots, "vodka")
+
+# (file under vodka\, x of the person 0..1)
+kSlides = [
+    ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.50), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
+    ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.58),
+    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.50), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.43),
+    ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.40),
+    ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.43),
+    ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.47), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.47),
+]
+# file under vodka\ (a pair = before / after side by side)
+kShots = [
+    "Rethink GitHub/1.jpg", "Rethink GitHub/2.jpg", "Rethink GitHub/3.jpg", "frisuren/vodka_zPLial3VYx.jpg",
+    "frisuren/vodka_XRu4SFI98U.jpg", "bartfarben/vodka_cCctjbp6kp.jpg", "bärte/vodka_ZclSs6R7J3.jpg",
+    "LuciaBart/vodka_VDyQ7RTIxu.jpg", "makeup/vodka_BIeDVR14nU.jpg", "Rethink GitHub/6.jpg",
+    "Rethink GitHub/7piercing.jpg", "Rethink GitHub/7grillz.jpg", "Rethink GitHub/4.jpg", "Rethink GitHub/5.jpg",
+    "Rethink GitHub/12.jpg", ("Rethink GitHub/13vorher.jpg", "Rethink GitHub/13nachher.jpg"),
+    "Rethink GitHub/10.jpg", "Rethink GitHub/11.jpg",
+]
+
+def cover(im, w, h, fx=0.5, fy=0.5):
+    s = max(w / im.size[0], h / im.size[1])
+    im = im.resize((round(im.size[0] * s), round(im.size[1] * s)), Image.LANCZOS)
+    x = min(max(round(im.size[0] * fx - w / 2), 0), im.size[0] - w)
+    y = min(max(round(im.size[1] * fy - h / 2), 0), im.size[1] - h)
+    return im.crop((x, y, x + w, y + h))
+
+def load(name):
+    return Image.open(os.path.join(V, name)).convert("RGB")
+
+im = Image.open(os.path.join(root, "docs", "images", "readme", "banner.jpg")).convert("RGB")
+im.resize((1032, round(im.size[1] * 1032 / im.size[0])), Image.LANCZOS).save(os.path.join(out, "banner.jpg"), quality=90)
+
+for f in os.listdir(out):
+    if f[:1] in "sbf" and f[1:3].isdigit():
+        os.remove(os.path.join(out, f))
+for i, (name, fx) in enumerate(kSlides, 1):
+    pic = load(name)
+    cover(pic, 600, 1104, fx).save(os.path.join(out, f"s{i:02d}.jpg"), quality=86)
+    small = pic.copy()
+    small.thumbnail((168, 98), Image.LANCZOS)
+    small.save(os.path.join(out, f"b{i:02d}.png"), optimize=True)
+for i, name in enumerate(kShots, 1):
+    if isinstance(name, tuple):
+        a, b = (cover(load(n), 640, 674, 0.5, 0.45) for n in name)
+        pic = Image.new("RGB", (1280, 674))
+        pic.paste(a, (0, 0))
+        pic.paste(b, (640, 0))
+    else:
+        pic = cover(load(name), 1280, 674)
+    pic.save(os.path.join(out, f"f{i:02d}.jpg"), quality=86)
+print(len(kSlides), "slides,", len(kShots), "feature shots, banner")
