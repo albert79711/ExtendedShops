@@ -780,22 +780,28 @@ void render(const State& s)
         }
         // footer: keys for the device in use
         {
+            // 0.32.273 (Nico: show how to navigate at the bottom): a hairline over the hint row, the row centred,
+            // keys of the device used last (keyboard or controller)
             const Keys k = keys_for(s.device, s.pad, s.setup);
-            HFONT f = p.font(13, FW_NORMAL);
+            HFONT f = p.font(14, FW_NORMAL);
             const int cap_h = u * 3;
-            const int fy = y + (foot_h - cap_h) / 2;
-            int x = pad;
+            const int fy = y + (foot_h - cap_h) / 2 + u / 3;
+            p.fill(pad, y + u / 3, W - 2 * pad, std::max(1, u / 10), kBorder);
             const std::pair<std::wstring, std::wstring> items[] = {{k.move, L"Move"},
-                                                                   {k.change, L"Change"},
-                                                                   {k.select, L"Select"},
-                                                                   {k.page_l + L" " + k.page_r, L"Pages"},
-                                                                   {k.close, s.setup ? L"Done" : L"Close"}};
+                                                                   {k.change, L"Change value"},
+                                                                   {k.select, L"Confirm"},
+                                                                   {k.page_l + L" " + k.page_r, L"Switch tab"},
+                                                                   {k.close, s.setup ? L"Done" : L"Back"}};
+            int total = 0;
+            for (const auto& [cap, what] : items)
+                total += p.keycap(0, 0, cap_h, cap, false) + u * 2 / 3 + p.measure(f, what).cx + u * 5 / 2;
+            int x = std::max(pad, (W - (total - u * 5 / 2)) / 2);
             for (const auto& [cap, what] : items) {
                 const int x_start = x;
                 x += p.keycap(x, fy, cap_h, cap) + u * 2 / 3;
                 const SIZE ws = p.measure(f, what);
-                p.text(f, kDim, x, fy + (cap_h - ws.cy) / 2, what);
-                x += ws.cx + u * 2;
+                p.text(f, kText2, x, fy + (cap_h - ws.cy) / 2, what);
+                x += ws.cx + u * 5 / 2;
                 if (&cap == &items[4].first)
                     hit(x_start, fy - u / 2, x - u, fy + cap_h + u / 2, kHitClose, -1);
             }
