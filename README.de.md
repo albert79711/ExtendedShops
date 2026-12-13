@@ -458,6 +458,8 @@ Alle in `bin\plugins\ExtendedShops\`:
   sie an Jason und Lucia an, aber ein paar sitzen trotzdem nicht: Haare können über dem Kopf schweben oder durch ihn
   ragen, Grillz an der falschen Stelle sitzen, und einzelne NPC-Styles sehen kaputt aus. Schau dir einen Style in der
   Vorschau an, bevor du ihn kaufst.
+- **NPCs in der Welt:** bei manchen NPCs kann die Frisur kaputt aussehen, solange der Mod läuft (zum Beispiel lange
+  Zöpfe, die um den Kopf verstreut sind, mit einer kahlen Stelle). Wird untersucht.
 - **Lucia mit männlichen NPC-Bärten:** unter dem Bart kann ein schwarzer Schatten an ihrem Kiefer zu sehen sein.
 - **Clean Shaven im NPC-Bart-Tab:** nach dem Kauf bleibt der Haken bei deinem alten NPC-Bart, statt zu Clean Shaven zu
   wechseln.

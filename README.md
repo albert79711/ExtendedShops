@@ -454,6 +454,8 @@ All in `bin\plugins\ExtendedShops\`:
 - **Some single styles still look wrong.** NPC styles were made for NPC heads and bodies, and the mod fits them to
   Jason and Lucia, but a few still don't sit right: hair can float above the head or clip through it, grillz can sit
   in the wrong place, and some single NPC styles look broken. Preview a style before you buy it.
+- **NPCs in the world:** the hairstyle of some NPCs can look broken while the mod runs (for example long braids
+  scattered around the head with a bald patch). Under investigation.
 - **Lucia with male NPC beards:** a black shadow can show along her jaw under the beard.
 - **Clean Shaven in the NPC beard tab:** after you buy it, the tick stays on your old NPC beard instead of moving to
   Clean Shaven.
