@@ -88,7 +88,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.353";
+constexpr const char* kVersion = "0.32.355";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -968,7 +968,7 @@ struct GuiSwitch {
     bool extshops::RuleSettings::*field;
     const char* label;
     const char* help;
-    bool rec; // the recommended value (preset Immersive)
+    bool rec; // the recommended value (preset Complete)
 };
 const GuiSwitch kGuiSwitches[] = {
     {"enabled", &extshops::RuleSettings::enabled, "ExtendedShops is on",
@@ -981,12 +981,12 @@ const GuiSwitch kGuiSwitches[] = {
      "as extra items in the shops.", true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see NPC style conversion).", false},
+     "(see NPC style conversion).", true},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
-     "keep their prices.", true},
+     "keep their prices.", false},
     {"every", &extshops::RuleSettings::all_styles_everywhere, "Every shop has every style",
-     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.", false},
+     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.", true},
 };
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
@@ -1021,6 +1021,7 @@ const GuiPreset kPresets[] = {
      true, true, true, false, true, false},
 };
 constexpr int kPresetCount = 3;
+constexpr int kRecommendedPreset = 1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
 bool g_fresh_ini = false;          // the ini did not exist before this start: a new install
 bool g_convert_on_finish = false;  // the setup's preset wants the styles fitted: started when the setup is done
 
@@ -1182,7 +1183,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         for (int i = 0; i < 4; ++i) {
             extshops::GuiCard c;
             c.title = i < kPresetCount ? kPresets[i].name : "Custom";
-            c.badge = i == 0 ? "Recommended" : "";
+            c.badge = i == kRecommendedPreset ? "Recommended" : "";
             c.bullets = bullets[i];
             c.picture = i;
             if (i == 2)
@@ -1193,7 +1194,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                 c.help += setup ? " The conversion starts when the setup is done." : " The conversion starts at once if it has not run yet.";
             cards.cards.push_back(std::move(c));
         }
-        cards.card = setup && active < 0 ? 0 : (active < 0 ? 3 : active);
+        cards.card = setup && active < 0 ? kRecommendedPreset : (active < 0 ? 3 : active);
         start.rows.push_back(std::move(cards));
         pages.push_back(std::move(start));
     }
@@ -1395,7 +1396,7 @@ void start_fitting_if_needed()
 
 void reset_to_recommended()
 {
-    apply_preset(0);
+    apply_preset(kRecommendedPreset);
     while (style_index() != 2)
         extshops::kept_styles_random_style_next();
     ini_write(L"Random", L"style", L"balanced");
@@ -1706,7 +1707,7 @@ void gui_main_tick(double dt)
                 in_game = -1e9; // once per load of the mod
                 log_line("menu window: first start with the mod, the setup opens");
                 if (g_fresh_ini) {
-                    apply_preset(0); // a new install starts with the recommended preset
+                    apply_preset(kRecommendedPreset); // a new install starts with the recommended preset
                     g_convert_on_finish = true;
                 }
                 extshops::gui_open(true);
