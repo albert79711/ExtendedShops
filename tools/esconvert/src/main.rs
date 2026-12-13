@@ -93,10 +93,10 @@ fn f32_to_f16(v: f32) -> u16 {
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
 const RULES_M: u32 = 7;
-const RULES_H: u32 = 9; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
-const RULES_A: u32 = 10; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
+const RULES_H: u32 = 10; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
+const RULES_A: u32 = 11; // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[];
-const CONVERTER_BUILD: u32 = 342;
+const CONVERTER_BUILD: u32 = 343;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -136,9 +136,11 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> R
             None => mv(p),
         };
         // 0.32.335: never deeper inside the played character's head than the point lay inside its own (at most
-        // 2 mm below the skin, hair roots)
+        // 2 mm below the skin, hair roots). 0.32.343: and as far ABOVE the skin as it lay above its own head, up to
+        // 15 mm (a female style moved with its roots onto Jason's bigger skull was pushed flat onto the skin: 60-85%
+        // of a bun's top points within 1 mm, the scalp showed through, Nico 12-13 21:06)
         let q = match fit {
-            Some(f) => { let own = f.src_signed(&p).unwrap_or(0.0).min(0.0).max(-0.002); f.push_out(&q, own) }
+            Some(f) => { let own = f.src_signed(&p).unwrap_or(0.0).clamp(-0.002, 0.015); f.push_out(&q, own) }
             None => q,
         };
         for c in 0..3 { d[o + 2 * c..o + 2 * c + 2].copy_from_slice(&f32_to_f16(q[c] as f32).to_le_bytes()); }
@@ -1252,7 +1254,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 10): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 11): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
