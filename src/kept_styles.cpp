@@ -1522,6 +1522,7 @@ void kept_styles_set_options(const KeptStylesOptions& o)
 }
 
 SafeMutex g_preview_mutex;
+std::atomic<uint32_t> g_switches{0}; // 0.32.282: character switches seen this session
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 std::string g_preview_line;
 uint64_t g_preview_line_ms = 0;
@@ -7631,6 +7632,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                                           g_player_hi.load(std::memory_order_relaxed)},
                              purchase_model());
     watch_out_item_tick();
+    body_fit_swap_tick();
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
@@ -7656,6 +7658,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
     const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
+    if (model && body_fit_model_seen(model)) {
+        // 0.32.282: a character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
+        // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)
+        g_switches.fetch_add(1, std::memory_order_relaxed);
+        npc_outfits_let_go_all(8000);
+    }
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
     if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed)) {
@@ -7955,6 +7963,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 looked = now;
                 // 0.32.219: at most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
                 static std::unordered_map<uint32_t, int> park_tries;
+                static uint32_t tries_of_switch = 0;
+                if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
+                    tries_of_switch = g_switches.load(std::memory_order_relaxed);
+                    park_tries.clear(); // 0.32.282: per switch, not per session
+                }
                 parked.clear();
                 for (uint32_t kit : body_fit_stuck_kits(ped))
                     if (park_tries[kit]++ < 3)
@@ -8008,6 +8021,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
         static uint64_t held_at = 0, looked = 0;
         static std::unordered_map<uint32_t, int> tries;
         const uint64_t now = GetTickCount64();
+        static uint32_t tries_of_switch = 0;
+        if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
+            tries_of_switch = g_switches.load(std::memory_order_relaxed);
+            tries.clear(); // 0.32.282: per switch, not per session
+        }
         if (!shop_menu_open() || g_in_loading) {
             held.clear();
         } else if (held.empty()) {

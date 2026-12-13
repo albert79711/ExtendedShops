@@ -133,6 +133,10 @@ std::vector<Request> g_held[std::size(kNpcKitModels)];
 uint8_t g_pinned[std::size(kNpcKitModels)];  // a kept style's model (or a face tattoo model without tiles_always)
 uint8_t g_evicted[std::size(kNpcKitModels)]; // over max_models this round: not needed although wanted lately
 std::atomic<uint64_t> g_let_go_until[std::size(kNpcKitModels)]; // 0.32.235: given back until then (slot swap)
+// 0.32.282: every outfit, after a character switch: the mod's requests kept hair models loaded, and a loaded slot
+// keeps the file fitted for the other character's head
+std::atomic<uint64_t> g_let_go_all_until{0};
+std::atomic<bool> g_round_now{false};
 bool let_go(size_t i, uint64_t now) { return now < g_let_go_until[i].load(std::memory_order_relaxed); }
 
 // Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
@@ -166,6 +170,9 @@ bool needed(size_t i, const NpcOutfitWishes& wishes, uint64_t now)
     const NpcKitModel& m = kNpcKitModels[i];
     if (let_go(i, now))
         return false;
+    // the kept styles' models stay (the player wears them; kept_styles parks those that hold a wrong file)
+    if (!g_pinned[i] && now < g_let_go_all_until.load(std::memory_order_relaxed))
+        return false;
     if (wishes.all && wishes.preload)
         return true;
     if (g_pinned[i])
@@ -192,6 +199,12 @@ void npc_outfit_let_go(uint32_t kit, uint32_t ms)
     const size_t i = model_of_kit(kit);
     if (i != SIZE_MAX)
         g_let_go_until[i].store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+
+void npc_outfits_let_go_all(uint32_t ms)
+{
+    g_let_go_all_until.store(GetTickCount64() + ms, std::memory_order_relaxed);
+    g_round_now.store(true, std::memory_order_relaxed);
 }
 
 void set_npc_tiles_always(bool on) { g_tiles_always.store(on, std::memory_order_relaxed); }
@@ -293,7 +306,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
     const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
     const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
-    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2))
+    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2) &&
+        !g_round_now.exchange(false, std::memory_order_relaxed))
         return;
     wanted_seen = wanted_now;
     since_check = 0.0;
