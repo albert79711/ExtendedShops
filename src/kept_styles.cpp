@@ -3385,7 +3385,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 if (f.match(a.hash))
                     add(a.hash);
         }
-        if (tile)
+        // 0.32.261: the beard tile stays booked and worn - that is its tick ("Applied") in the barber's list.
+        if (tile && tile != kBeardOffTile)
             items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
             const uint32_t item = items[i];
