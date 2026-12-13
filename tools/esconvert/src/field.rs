@@ -130,6 +130,9 @@ pub struct Field {
     disp: Vec<V3>,
     grid: Grid,
     dgrid: Grid,
+    /// outward normals of the source / target head vertices (0.32.260: inside test)
+    snorm: Vec<V3>,
+    dnorm: Vec<V3>,
     /// the plain head move (skeleton), used far away from the head
     pub rigid: V3,
 }
@@ -160,7 +163,9 @@ impl Field {
         let disp: Vec<V3> = s.iter().zip(&t).map(|(a, b)| [b[0] - a[0], b[1] - a[1], b[2] - a[2]]).collect();
         let grid = Grid::new(&s, 0.01);
         let dgrid = Grid::new(&t, 0.01);
-        let mut f = Field { src: s, dst: t, disp, grid, dgrid, rigid };
+        let snorm = normals(&grid, &s);
+        let dnorm = normals(&dgrid, &t);
+        let mut f = Field { src: s, dst: t, disp, grid, dgrid, snorm, dnorm, rigid };
         // a pair whose move differs a lot from its neighbours is a seam mix-up: use the neighbours' move
         let n = f.src.len();
         let mut fixed = f.disp.clone();
@@ -200,6 +205,48 @@ impl Field {
     pub fn src_dist(&self, p: &V3) -> f64 { knn(&self.grid, &self.src, p, 1).first().map(|x| x.1.sqrt()).unwrap_or(f64::MAX) }
     /// Distance of a point to the target head (nearest vertex).
     pub fn dst_dist(&self, p: &V3) -> f64 { knn(&self.dgrid, &self.dst, p, 1).first().map(|x| x.1.sqrt()).unwrap_or(f64::MAX) }
+    /// 0.32.260: share of points more than `depth` INSIDE the source head (hair never lies inside its own head;
+    /// a female part tested against the male base head lies inside his skull, Nico's broken NPC braids 12-13).
+    pub fn src_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.grid, &self.src, &self.snorm, pts, depth) }
+    /// Same against the target head (after the fit).
+    pub fn dst_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.dgrid, &self.dst, &self.dnorm, pts, depth) }
+}
+
+fn inside(g: &Grid, v: &[V3], n: &[V3], pts: &[V3], depth: f64) -> f64 {
+    if pts.is_empty() { return 0.0; }
+    let mut c = 0usize;
+    for p in pts {
+        if let Some(&(j, _)) = knn(g, v, p, 1).first() {
+            let s = (p[0] - v[j][0]) * n[j][0] + (p[1] - v[j][1]) * n[j][1] + (p[2] - v[j][2]) * n[j][2];
+            if s < -depth { c += 1; }
+        }
+    }
+    c as f64 / pts.len() as f64
+}
+
+/// Outward vertex normals: the flattest direction of the 12 nearest vertices, turned away from the head centre.
+fn normals(g: &Grid, v: &[V3]) -> Vec<V3> {
+    let mut cen = [0.0; 3];
+    for p in v { for k in 0..3 { cen[k] += p[k] / v.len() as f64; } }
+    v.iter().map(|p| {
+        let nb = knn(g, v, p, 12);
+        let mut m = [0.0; 3];
+        for &(j, _) in &nb { for k in 0..3 { m[k] += v[j][k] / nb.len().max(1) as f64; } }
+        let mut c = [[0.0f64; 3]; 3];
+        for &(j, _) in &nb { for a in 0..3 { for b in 0..3 { c[a][b] += (v[j][a] - m[a]) * (v[j][b] - m[b]); } } }
+        let tr = c[0][0] + c[1][1] + c[2][2];
+        // the largest eigenvector of (tr I - C) is the smallest of C
+        let mut x = [p[0] - cen[0], p[1] - cen[1], p[2] - cen[2]];
+        for _ in 0..40 {
+            let mut y = [0.0; 3];
+            for a in 0..3 { for b in 0..3 { y[a] += ((if a == b { tr } else { 0.0 }) - c[a][b]) * x[b]; } }
+            let l = (y[0] * y[0] + y[1] * y[1] + y[2] * y[2]).sqrt();
+            if l < 1e-12 { break; }
+            x = [y[0] / l, y[1] / l, y[2] / l];
+        }
+        if x[0] * (p[0] - cen[0]) + x[1] * (p[1] - cen[1]) + x[2] * (p[2] - cen[2]) < 0.0 { x = [-x[0], -x[1], -x[2]]; }
+        x
+    }).collect()
 }
 
 /// k nearest of `pts` (via `g`) to p: (index, squared distance), nearest first. Searches up to MAX_RING cells

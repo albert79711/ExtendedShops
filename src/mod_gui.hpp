@@ -65,6 +65,7 @@ void gui_stop();
 void gui_open(bool setup);
 void gui_open_over_pause_menu(); // 0.32.228: from the game's pause menu entry (no own pause look)
 void gui_close();
+void gui_block_game_controls(const vise::Host& host); // 0.32.259: the random panel blocks gameplay controls as well
 bool gui_is_open();    // any thread; other input users (random look panel) stay quiet while true
 bool gui_in_setup();
 // Plugin thread, every frame: reads the keys, hides them from the game, returns what was chosen. A closed window

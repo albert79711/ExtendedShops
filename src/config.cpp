@@ -130,8 +130,8 @@ constexpr Switch kSwitches[] = {
      ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
      ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, remove_nails, removed_message."},
     {L"remove_nails_entry", nullptr, &RuleSettings::remove_nails_entry,
-     "1 (in test): with remove_entry on, the nail salon gets such an entry too (a tab with one tile). Off by\n"
-     ";    default: its tile crashed the game once."},
+     "1: with remove_entry on, the nail salon gets such an entry too (a tab with one tile). On by default\n"
+     ";    since 0.32.263."},
     {L"remove_alert", nullptr, &RuleSettings::remove_alert,
      "1 (in test): the message after such a removal is the game's alert screen, closed with a button. 0: a\n"
      ";    message card that goes away by itself."},

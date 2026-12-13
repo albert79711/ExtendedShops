@@ -505,7 +505,10 @@ size_t sync_npc_style_costs(bool enabled)
     size_t changed = 0, missing = 0, entries = 0, same = 0;
     std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
-        if (is_reset_item(p.key))
+        // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
+        // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs like any
+        // NPC beard.
+        if (is_reset_item(p.key) && p.key != kBeardOffTile)
             continue;
         auto* e = const_cast<uint8_t*>(extras_entry(db, p.key));
         if (!e)
