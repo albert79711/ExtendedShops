@@ -58,6 +58,9 @@ const wchar_t* const kVersion = L"" ES_VERSION;
 const wchar_t* const kRunnersUrlHost = L"raw.githubusercontent.com";
 const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/runners.txt";
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
+const wchar_t* const kSaveWarning =
+    L"Before you remove it: in the game, take off every mod style (barber: Remove Mod Styles) and save. A save made "
+    L"while mod styles are worn can load with a wrong or broken look without the mod.";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 // The separate uninstaller the installer puts next to the mod (and lists in Windows' Apps & features).
 const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
@@ -1760,6 +1763,15 @@ void draw_folder(Graphics& gc, float W, float H) {
                                L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
                   : page_title(gc, c, L"Choose runner folders",
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
+    if (g.uninstall) {
+        // Saves remember what the character wears; styles only the mod knows can't be put back without it.
+        RectF note(c.x, y - g.s(8), c.w, g.s(62));
+        box(gc, note, g.s(8), Color(28, kWarn.GetR(), kWarn.GetG(), kWarn.GetB()), nullptr);
+        SolidBrush bar(kWarn);
+        gc.FillRectangle(&bar, RectF(note.X, note.Y, g.s(3), note.Height));
+        text(gc, kSaveWarning, g_fonts.small.get(), kText, RectF(note.X + g.s(16), note.Y + g.s(10), note.Width - g.s(28), g.s(44)));
+        y += g.s(66);
+    }
     float tools_h = g.s(40);
     float bottom = c.y + c.h - tools_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
@@ -2372,7 +2384,8 @@ void start_uninstall() {
     if (jobs.empty()) return;
     std::wstring msg = L"Remove ExtendedShops from:" + list + L"\n\n" +
                        (g.keep_settings ? L"Your settings and lists stay." : L"Your settings, lists and fitted styles are removed too.") +
-                       (g.remove_vise ? L"\nVISE is removed as well." : L"") + L"\nRemoved files go to the Recycle Bin.";
+                       (g.remove_vise ? L"\nVISE is removed as well." : L"") + L"\nRemoved files go to the Recycle Bin.\n\n" +
+                       kSaveWarning;
     if (MessageBoxW(g.hwnd, msg.c_str(), L"ExtendedShops", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) != IDOK) return;
     g.install_targets.clear();
     for (auto& j : jobs) g.install_targets.push_back(j.first);
