@@ -310,6 +310,23 @@ bool listed_for(uint64_t model, int rig)
     return false;
 }
 bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str) != 0; }
+// 0.32.299 (Nico 18:35: plates / clips / caps floating over Lucia's head with NPC Hairstyle 604, 653, 354): a slot
+// the game loaded while the OTHER character was played keeps that character's shape in memory. "In use" was only
+// "loaded": with ~28 GB the streamer never throws anything out, so such a slot never let go (854 slots at the
+// switch 18:31:06, every NPC hairstyle Lucia looked at afterwards showed "4 are in use"). Now the game's own
+// CStreaming::RemoveObject(strIndex) (0x4F665F0 -> strStreamingInfoManager 0xE9520) unloads it first: the game
+// itself refuses (returns false) while anything holds the object (refs / dependents / pending request), so only
+// unused leftovers go; the next load reads the file for the played body.
+uint32_t g_evicted = 0;
+bool slot_evict(uint32_t str)
+{
+    if (!reinterpret_cast<bool (*)(uint32_t)>(g_base + 0x4F665F0)(str))
+        return false;
+    if (slot_loaded(str))
+        return false;
+    ++g_evicted;
+    return true;
+}
 bool slot_handle(uint32_t str, uint32_t& h)
 {
     uintptr_t harr = 0;
@@ -334,9 +351,26 @@ uint32_t saved_own(uint64_t hash)
         if (FILE* f = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "r")) {
             unsigned long long h = 0;
             unsigned o = 0;
-            while (fscanf(f, "%llx %x", &h, &o) == 2)
+            size_t lines = 0;
+            while (fscanf(f, "%llx %x", &h, &o) == 2) {
                 g_slots[h] = o;
+                ++lines;
+            }
             fclose(f);
+            // 0.32.299: older builds appended every slot on every pass; written again once with one line per slot
+            if (lines > g_slots.size() * 2 + 1000) {
+                std::string all;
+                all.reserve(g_slots.size() * 26);
+                char line[40];
+                for (const auto& [k, v] : g_slots) {
+                    snprintf(line, sizeof line, "%016llX %08X\n", (unsigned long long)k, v);
+                    all += line;
+                }
+                if (FILE* w = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "w")) {
+                    fwrite(all.data(), 1, all.size(), w);
+                    fclose(w);
+                }
+            }
         }
     }
     const auto it = g_slots.find(hash);
@@ -347,6 +381,9 @@ void save_own(uint64_t hash, uint32_t own)
     if (own < 0x10000) // a loose file (collection 0) is not the game's own: keep what is saved
         return;
     saved_own(0); // map read first
+    // 0.32.299: only a changed value is appended (each pass appended all ~5,500 slots: 20 MB, 740,000 lines)
+    if (const auto it = g_slots.find(hash); it != g_slots.end() && it->second == own)
+        return;
     g_slots[hash] = own;
     char line[40];
     snprintf(line, sizeof line, "%016llX %08X\n", (unsigned long long)hash, own);
@@ -415,7 +452,7 @@ bool repl_one(size_t idx, int rig)
         r.fresh = false;
     } else if (r.fresh && want == r.ours) {
         const uint32_t s1 = str_of(r.hash, r.type);
-        if (s1 == 0xFFFFFFFF || !slot_loaded(s1))
+        if (s1 == 0xFFFFFFFF || !slot_loaded(s1) || slot_evict(s1))
             r.fresh = false; // the next load reads the new file
     }
     if (want == r.ours)
@@ -437,11 +474,11 @@ bool repl_one(size_t idx, int rig)
         }
         return false;
     }
-    if (slot_loaded(str))
+    if (slot_loaded(str) && !slot_evict(str))
     {
         if (want != r.ours)
             ++g_pass.busy;
-        return false; // in use: try again later
+        return false; // held by the game (worn, by an NPC too): try again later
     }
     char line[400];
     if (want) {
@@ -501,8 +538,8 @@ bool repl_tick(int rig, double budget_ms = 15.0)
         if (g_log && (g_pass.on || g_pass.back || g_pass.busy)) {
             char line[240];
             snprintf(line, sizeof line,
-                     "body fit: pass for body %d done: %d slots stream the converted files now, %d their own again, %d still in use by the game (they follow once it lets go)",
-                     rig, g_pass.on, g_pass.back, g_pass.busy);
+                     "body fit: pass for body %d done: %d slots stream the converted files now, %d their own again, %d still in use by the game (they follow once it lets go); %u unused loaded slots unloaded so far",
+                     rig, g_pass.on, g_pass.back, g_pass.busy, g_evicted);
             g_log(line);
         }
     }
@@ -1019,6 +1056,8 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     return out;
 }
 namespace { std::mutex g_prev_mx; std::vector<std::pair<uint32_t, uint64_t>> g_prev_times; }
+static std::atomic<uint32_t> g_last_stuck_kit{0}; // see body_fit_stuck_kits
+static std::atomic<uint64_t> g_last_stuck_ms{0};
 std::vector<uint32_t> body_fit_last_previewed()
 {
     std::lock_guard<std::mutex> l(g_prev_mx);
@@ -1059,6 +1098,12 @@ std::vector<uint32_t> body_fit_last_previewed()
     for (uint32_t k : bursts.back()) // then the newest burst as it is (a worn style looked at)
         if (std::find(out.begin(), out.end(), k) == out.end())
             out.push_back(k);
+    // 0.32.321: a worn style taken off the preview for its slots in the last 60 s is what the player sees broken
+    if (const uint32_t held = g_last_stuck_kit.load(std::memory_order_relaxed);
+        held && now - g_last_stuck_ms.load(std::memory_order_relaxed) < 60000) {
+        out.erase(std::remove(out.begin(), out.end(), held), out.end());
+        out.insert(out.begin(), held);
+    }
     return out;
 }
 void body_fit_material_test(bool on)
@@ -1169,6 +1214,9 @@ bool repl_holds(const Repl& r)
     const uint32_t str = str_of(r.hash, r.type);
     return str != 0xFFFFFFFF && slot_loaded(str);
 }
+// 0.32.321: the worn style last found holding a slot of the wrong shape. A report in the shop named the tile
+// before it (Nico 19:05, NPC Hairstyle 559 = AC80C910 worn, report took BA178A12): the held style had just been
+// taken off the preview, so it was in no preview burst.
 std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
 {
     std::vector<uint32_t> out;
@@ -1221,6 +1269,10 @@ std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped)
         }
         if (hit)
             out.push_back(kit);
+    }
+    if (!out.empty()) {
+        g_last_stuck_kit.store(out[0], std::memory_order_relaxed);
+        g_last_stuck_ms.store(GetTickCount64(), std::memory_order_relaxed);
     }
     return out;
 }
@@ -1293,6 +1345,7 @@ int swap_kit_now(uint32_t kit)
         rec = kit_record(kit);
     }
     const PassCount before = g_pass;
+    const uint32_t evicted_before = g_evicted;
     const bool quiet = g_pass_quiet;
     g_pass_quiet = true;
     uint32_t k = kit;
@@ -1325,8 +1378,8 @@ int swap_kit_now(uint32_t kit)
             at = GetTickCount64();
             char line[220];
             std::snprintf(line, sizeof line,
-                          "body fit: kit %08X shown: %d of its slots got the converted file first, %d their own again, %d are in use by the game (old shape until it lets go)",
-                          kit, on, back, busy);
+                          "body fit: kit %08X shown: %d of its slots got the converted file first, %d their own again, %d are in use by the game (old shape until it lets go), %u unloaded first",
+                          kit, on, back, busy, g_evicted - evicted_before);
             g_log(line);
         }
     }
