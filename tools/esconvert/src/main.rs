@@ -560,6 +560,57 @@ fn run() -> Result<()> {
     };
     let size_of = |name: &str| -> Option<u64> { index.get(&name64(name)).map(|f| arcs[f.arc].entries[f.entry].size + 16) };
 
+    if let Some(nf) = arg(&args, "--hairlen") {
+        // developer (hair length audit, 2026-12-13): how far down every hair model's strands reach. Lines of the
+        // file: a model name or its 16-hex hash (the name then comes from the model file). Strand parts = the
+        // name without "_full" + every known suffix (no lods). Female (fr1) points are moved up by the head move
+        // (0.0936) so that every line is in male head space. hairlen.txt: hash name parts points z (min p1 p5 p10
+        // p25 p50 max) y (min max) x (min max)
+        let mut rep = String::from("# hash name parts points zmin z1 z5 z10 z25 z50 zmax ymin ymax xmin xmax\n");
+        let mut seen: std::collections::HashSet<u64> = std::collections::HashSet::new();
+        for l in std::fs::read_to_string(&nf)?.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
+            let name = if l.len() == 16 && l.chars().all(|c| c.is_ascii_hexdigit()) {
+                let h = u64::from_str_radix(l, 16).unwrap_or(0);
+                let Some(f) = index.get(&h) else { continue };
+                let a = &arcs[f.arc];
+                let e = &a.entries[f.entry];
+                if e.ty != Some(4) { continue; }
+                let Ok(b) = a.read(&exe, e) else { continue };
+                let Some(n) = drawable_name(&b).filter(|n| name64(n) == h) else { continue };
+                n
+            } else { l.to_lowercase() };
+            if !seen.insert(name64(&name)) { continue; }
+            let base = name.strip_suffix("_full").unwrap_or(&name).to_string();
+            let dz = if base.contains("_fr1_") { 0.0936 } else { 0.0 };
+            let mut pts: Vec<V3> = Vec::new();
+            let mut parts = 0usize;
+            for sfx in HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty() && !x.contains("_lod")) {
+                let pn = format!("{base}{sfx}");
+                let Some(f) = index.get(&name64(&pn)) else { continue };
+                let a = &arcs[f.arc];
+                let e = &a.entries[f.entry];
+                if e.ty != Some(88) { continue; }
+                let Ok(mut b) = a.read(&exe, e) else { continue };
+                let Ok((p, _)) = retarget_strands(&mut b, e.virt as usize, &EYE, None) else { continue };
+                parts += 1;
+                pts.extend(p.into_iter().map(|q| [q[0], q[1], q[2] + dz]));
+            }
+            if pts.is_empty() {
+                rep.push_str(&format!("{:016X} {name} 0 0\n", name64(&name)));
+                continue;
+            }
+            let mut z: Vec<f64> = pts.iter().map(|p| p[2]).collect();
+            z.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            let q = |f: f64| z[((z.len() - 1) as f64 * f) as usize];
+            let mm = |c: usize| pts.iter().map(|p| p[c]).fold((f64::MAX, f64::MIN), |(lo, hi), v| (lo.min(v), hi.max(v)));
+            let (y0, y1) = mm(1);
+            let (x0, x1) = mm(0);
+            rep.push_str(&format!("{:016X} {name} {parts} {} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}\n",
+                name64(&name), pts.len(), q(0.0), q(0.01), q(0.05), q(0.10), q(0.25), q(0.5), q(1.0), y0, y1, x0, x1));
+        }
+        std::fs::write(out.join("hairlen.txt"), rep)?;
+        return Ok(());
+    }
     if let Some(nf) = arg(&args, "--classify88") {
         // developer (converter audit): EVERY type 88 entry, which body's head its points lie on (share within 1 cm
         // of the male / female base head) and where on the face (in male head space). names file = labels.

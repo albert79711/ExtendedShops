@@ -256,7 +256,7 @@ uint32_t g_use_up_model = 0;
 uint64_t g_use_up_ms = 0;
 
 // A style was bought for the character: it replaces kept NPC styles of its slot, and is kept if it is one itself.
-void note_bought(uint32_t model, uint32_t kit)
+void note_bought(uint32_t model, uint32_t kit, bool rolled = false)
 {
     const uint64_t slot = slot_of(kit);
     const bool npc = is_virtual_item(kit);
@@ -276,9 +276,14 @@ void note_bought(uint32_t model, uint32_t kit)
         (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
-        (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
-        g_bought_look_ms = GetTickCount64();
-        if (npc) {
+        // 0.32.278 (Nico: his own NPC make-up 160 was gone / came back during random): a random roll is no
+        // purchase - no tick passes, nothing owned is used up (log 12:53:32: the roll's 8C73BF94 had the game use
+        // up his bought C1F078D6), only the kept list changes (the backup puts it back)
+        if (!rolled) {
+            (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
+            g_bought_look_ms = GetTickCount64();
+        }
+        if (npc && !rolled) {
             g_mark_kit = kit;
             g_mark_model = model;
             g_mark_ms = GetTickCount64() + 1500;
@@ -289,7 +294,7 @@ void note_bought(uint32_t model, uint32_t kit)
         // (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
         const StyleGroup kind = a.group;
         for (uint32_t k : kits)
-            if (AppearanceItem o{}; k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
+            if (AppearanceItem o{}; !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
@@ -3713,6 +3718,32 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
 }
 
 // Style kits (NPC and game) the ped wears now, of `groups`.
+// 0.32.274 (Nico: lag in the random look): what a worn kit is, remembered (the lookup walks the item tables;
+// the random look's watch asks for every worn kit each 1.5 s). Per thread, emptied every 2 minutes.
+bool style_of_kit_cached(uint32_t kit, uint32_t& item, StyleGroup& group)
+{
+    struct Known {
+        bool style;
+        uint32_t item;
+        StyleGroup group;
+    };
+    thread_local std::unordered_map<uint32_t, Known> cache;
+    thread_local uint64_t since = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - since > 120000) {
+        cache.clear();
+        since = now;
+    }
+    if (const auto it = cache.find(kit); it != cache.end()) {
+        item = it->second.item;
+        group = it->second.group;
+        return it->second.style;
+    }
+    const bool style = style_of_kit(kit, item, group);
+    cache[kit] = {style, item, group};
+    return style;
+}
+
 std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
 {
     std::vector<uint32_t> kits, parts, out;
@@ -3721,7 +3752,7 @@ std::vector<uint32_t> worn_style_kits(EntityHandle ped, uint32_t groups)
     for (uint32_t k : kits) {
         uint32_t item = 0;
         StyleGroup g{};
-        if (style_of_kit(k, item, g) && (groups & group_bit(g)))
+        if (style_of_kit_cached(k, item, g) && (groups & group_bit(g)))
             out.push_back(k);
     }
     return out;
@@ -4353,7 +4384,7 @@ constexpr StyleRecipe kStyleRecipes[] = {
 };
 // 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
 // style_rigs by kit, others by the 3D model the kit store names (cached once known).
-uint8_t hair_type_of(uint32_t key)
+uint8_t hair_type_of(uint32_t key, bool warm = false)
 {
     static const std::unordered_map<uint32_t, uint8_t> by_kit = [] {
         std::unordered_map<uint32_t, uint8_t> m;
@@ -4381,19 +4412,39 @@ uint8_t hair_type_of(uint32_t key)
     std::vector<uint32_t> kits = kits_of_item(key);
     if (std::find(kits.begin(), kits.end(), key) == kits.end())
         kits.push_back(key);
-    bool any_model = false;
+    // the part models of the kit(s), read once (each body_fit_kit_models call walks the kit store index)
+    std::vector<uint64_t> models;
     for (uint32_t k : kits)
-        for (uint64_t m : body_fit_kit_models(k)) {
-            any_model = true;
-            if (const auto it = by_model.find(m); it != by_model.end()) {
-                cache[key] = it->second;
-                return it->second;
-            }
+        for (uint64_t m : body_fit_kit_models(k))
+            models.push_back(m);
+    const bool any_model = !models.empty();
+    // 0.32.279 (hair length audit, Nico: every style documented): every hairstyle without a kit entry writes its
+    // models once per session to hair_kit_models.txt ("<kit> <model>"), so the docs can list it with its measured
+    // length (the converter's kit_models.txt names each model under one kit only)
+    static std::unordered_set<uint32_t> written;
+    if (any_model && written.insert(key).second) {
+        std::wstring path = backup_file();
+        path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+        std::string lines;
+        char b[48];
+        for (uint64_t m : models) {
+            snprintf(b, sizeof b, "%08X %016llX\n", key, static_cast<unsigned long long>(m));
+            lines += b;
+        }
+        if (FILE* f = _wfopen(path.c_str(), written.size() == 1 ? L"w" : L"a")) {
+            fputs(lines.c_str(), f);
+            fclose(f);
+        }
+    }
+    for (uint64_t m : models)
+        if (const auto it = by_model.find(m); it != by_model.end()) {
+            cache[key] = it->second;
+            return it->second;
         }
     if (any_model)
         cache[key] = 0;
-    else
-        unknown_until[key] = now + 60000;
+    else if (!warm) // the background warm-up never blocks a key (the kit store may not be ready yet)
+        unknown_until[key] = now + 600000;
     return 0;
 }
 
@@ -4480,6 +4531,33 @@ std::vector<uint32_t> g_enforce_keep;
 uint64_t g_enforce_until = 0;
 size_t g_enforce_removed = 0;
 
+// 0.32.274 (Nico: opening Random lagged a moment): the hair types are worked out a few at a time in the background
+// (in game, no shop, random off), so the first roll with a hair length / dreads preference has nothing to look up.
+void hair_warm_tick(bool in_game)
+{
+    static size_t pos = 0;
+    static uint64_t last = 0;
+    const size_t total = std::size(kVirtualHairKits) + std::size(kAppearanceItems);
+    if (pos >= total || !in_game || g_random_on.load() || shop_menu_open())
+        return;
+    const uint64_t now = GetTickCount64();
+    if (now - last < 100)
+        return;
+    last = now;
+    for (int n = 0; n < 12 && pos < total; ++pos) {
+        if (pos < std::size(kVirtualHairKits)) {
+            hair_type_of(kVirtualHairKits[pos], true);
+            ++n;
+        } else {
+            const AppearanceItem& a = kAppearanceItems[pos - std::size(kVirtualHairKits)];
+            if (a.group == StyleGroup::Hair && a.sub_page == 0) {
+                hair_type_of(a.hash, true);
+                ++n;
+            }
+        }
+    }
+}
+
 // 0.32.237: see apply_random_look. Every 400 ms while the window is open; logs what it took off once at the end.
 void roll_enforce_tick(EntityHandle ped, bool in_game)
 {
@@ -4504,7 +4582,7 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         uint32_t item = 0;
         StyleGroup grp{};
         if (std::find(g_enforce_keep.begin(), g_enforce_keep.end(), kit) != g_enforce_keep.end() ||
-            (style_of_kit(kit, item, grp) && std::find(g_enforce_keep.begin(), g_enforce_keep.end(), item) != g_enforce_keep.end()))
+            (style_of_kit_cached(kit, item, grp) && std::find(g_enforce_keep.begin(), g_enforce_keep.end(), item) != g_enforce_keep.end()))
             continue;
         g_dressing = true;
         remove_kit_from_ped(ped, kit);
@@ -4567,27 +4645,38 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // 0.32.253 (Nico): preferred hair length and dreads (unknown types are left out while a preference is set; a
     // preference no hairstyle meets leaves the pool as it is).
     if (g_random.hair_length || g_random.dreads) {
-        const auto fits = [](uint32_t k) {
-            const uint8_t t = hair_type_of(k);
-            if (!t)
-                return false;
-            if (g_random.hair_length && (t & 3) != g_random.hair_length)
-                return false;
-            if (g_random.dreads == 1 && (t & 4))
-                return false;
-            if (g_random.dreads == 2 && !(t & 4))
-                return false;
-            return true;
+        // 0.32.279 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
+        // given up (before, the whole pool came back and any hairstyle could be picked)
+        const auto pick = [&](bool use_length, bool use_dreads) {
+            const auto fits = [&](uint32_t k) {
+                const uint8_t t = hair_type_of(k);
+                if (!t)
+                    return false;
+                if (use_length && g_random.hair_length && (t & 3) != g_random.hair_length)
+                    return false;
+                if (use_dreads && g_random.dreads == 1 && (t & 4))
+                    return false;
+                if (use_dreads && g_random.dreads == 2 && !(t & 4))
+                    return false;
+                return true;
+            };
+            RandomPools q;
+            for (uint32_t k : hair.npc)
+                if (fits(k))
+                    q.npc.push_back(k);
+            for (uint32_t k : hair.game)
+                if (fits(k))
+                    q.game.push_back(k);
+            return q;
         };
-        RandomPools q;
-        for (uint32_t k : hair.npc)
-            if (fits(k))
-                q.npc.push_back(k);
-        for (uint32_t k : hair.game)
-            if (fits(k))
-                q.game.push_back(k);
-        log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit", g_random.hair_length,
-            g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size());
+        RandomPools q = pick(true, true);
+        const char* relaxed = "";
+        if (q.npc.empty() && q.game.empty() && g_random.hair_length && g_random.dreads) {
+            q = pick(false, true);
+            relaxed = " (none with both: length given up)";
+        }
+        log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
+            g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
         if (!q.npc.empty() || !q.game.empty())
             hair = std::move(q);
     }
@@ -4933,7 +5022,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             }
     }
     for (uint32_t key : picks) {
-        note_bought(model, key); // kept when an NPC style; drops kept styles of its slot either way
+        note_bought(model, key, true); // kept when an NPC style; drops kept styles of its slot either way
         if (is_virtual_item(key)) {
             std::lock_guard<SafeMutex> g(g_mutex);
             auto& free = g_free[model];
@@ -5325,6 +5414,7 @@ uint16_t g_my_mask = 0;
 
 void set_my_mask(uint16_t want)
 {
+    want &= 0xF7FF; // 0.32.274: never 0xFFFF (VISE then also zeroes the sticks = camera locked)
     if (!g_set_mask || want == g_my_mask)
         return;
     const uint16_t now = g_get_mask ? static_cast<uint16_t>(g_get_mask()) : g_my_mask;
@@ -5462,8 +5552,10 @@ void pad_thread_main()
             want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
             // 0.32.259 (Nico: closing the panel with circle next to a barber chair sat down too): while the panel
             // shows, the game gets no pad button at all
+            // 0.32.274: NOT 0xFFFF - VISE's xinput proxy zeroes the whole pad (sticks too) for exactly 0xFFFF,
+            // that locked the camera. 0xF7FF = every button (0x0800 is unused), sticks and triggers pass.
             if (menu)
-                want = 0xFFFF;
+                want = 0xF7FF;
             if (menu && (pressed & 0x4000))
                 g_pad_events.fetch_or(2048); // 0.32.161 (Nico): X / square takes the category off
             else if (menu && (pressed & 0x2000))
@@ -5702,6 +5794,15 @@ int menu_cursor_clamped(const std::vector<MenuItem>& rows)
 }
 
 // 0.32.134: a line under the menu explaining the focused row (Nico: what does the chosen style do?)
+// 0.32.274 (Nico: "the key in front of the name"): the key that opens / closes a group, as a small key cap
+// (overlay side_build draws "\x01key\x02"), only on the row under the cursor.
+std::string open_key_cap(bool focused)
+{
+    if (!focused)
+        return "";
+    return std::string("\x01") + (last_input_device() == InputDevice::Keyboard ? std::string("Enter") : pad_name(0x1000)) + "\x02";
+}
+
 std::string menu_caption(const MenuItem& it)
 {
     static const char* const kStyleText[] = {
@@ -5725,12 +5826,8 @@ std::string menu_caption(const MenuItem& it)
     switch (it.type) {
     // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
-    case MenuRow::Style: {
-        const int st = std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1);
-        // 0.32.268 (Nico): how to open the style's settings
-        return std::string(last_input_device() == InputDevice::Keyboard ? "Enter" : pad_name(0x1000)) +
-               (g_style_open.load() ? ": close settings. " : ": open settings. ") + "Left / right: style. " + kStyleText[st];
-    }
+    case MenuRow::Style: // 0.32.274 (Nico): the open key is a small cap in the row now, the caption only describes
+        return kStyleText[std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1)];
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
     case MenuRow::Tag:
     case MenuRow::Group: {
@@ -5739,10 +5836,6 @@ std::string menu_caption(const MenuItem& it)
             return "";
         return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
     }
-    case MenuRow::Section: // 0.32.268 (Nico: no hint how to open a closed group)
-        return std::string(last_input_device() == InputDevice::Keyboard ? "Enter or right" : std::string(pad_name(0x1000)) + " or right") +
-               ((g_section_open.load() >> it.tag) & 1u ? ": close (left)" : ": open") + " - " +
-               (it.tag == 0 ? "which kinds Everything changes" : "better randomness, bikini sets");
     case MenuRow::TattooDensity: return "How many tattoos a new look gets";
     case MenuRow::FaceTattoos: return "Tattoos on head and face, put on before the others";
     case MenuRow::PiercingAmount: return "How many piercings a new look gets";
@@ -5824,7 +5917,7 @@ void random_panel_tick()
         case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
         case MenuRow::Style:
             // 0.32.267 (Nico): the open / close arrow in front of the title
-            menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + "Style|" +
+            menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + "Style|" +
                     (g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
             break;
         case MenuRow::TattooDensity:
@@ -5878,7 +5971,7 @@ void random_panel_tick()
                 }
                 count = std::to_string(on_n) + " of " + std::to_string(all_n) + "  ";
             }
-            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + (it.tag == 0 ? "Categories" : "More") + "|" + count + "\n";
+            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|" + count + "\n";
             break;
         }
         case MenuRow::Tag:
@@ -7193,6 +7286,8 @@ void random_pad_tick(const vise::Host& host)
     if (ev & 32) {
         const bool hide = !g_panel_hidden.load();
         g_panel_hidden = hide;
+        if (!hide)
+            g_menu_cursor = 0; // 0.32.274: shown again = first button
         play_sound_cue(SoundCue::Tick);
         log("random look: panel %s", hide ? "hidden" : "shown");
         return;
@@ -7469,6 +7564,16 @@ void kept_styles_tick(const vise::Host& host, double dt)
                   !g_in_loading);
     mouth_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                !g_in_loading);
+    {
+        // 0.32.274: hair types in the background, 20 s after the player is there
+        static uint64_t player_since = 0;
+        const bool has = !g_in_loading && g_player_lo.load(std::memory_order_relaxed) != 0;
+        if (!has)
+            player_since = 0;
+        else if (!player_since)
+            player_since = GetTickCount64();
+        hair_warm_tick(has && GetTickCount64() - player_since > 20000);
+    }
     roll_enforce_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                       !g_in_loading);
     underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
@@ -8318,6 +8423,7 @@ void kept_styles_open_panel()
 {
     g_random.panel = true;
     g_panel_hidden = false;
+    g_menu_cursor = 0; // 0.32.274 (Nico): opening always starts on the first button
     if (!g_random_on.load())
         kept_styles_random_mode(true);
 }
@@ -8329,6 +8435,7 @@ void kept_styles_random_mode(bool on)
     g_random_on = on;
     if (on) {
         g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
+        g_menu_cursor = 0; // 0.32.274 (Nico): opening always starts on the first button
         g_no_store = true;
         g_history.clear();
         g_history_pos = 0;

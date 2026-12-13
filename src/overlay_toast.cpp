@@ -676,14 +676,34 @@ void side_build()
                 const bool sel = rest[0] == L'1';
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
-                const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
+                std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
                 const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2] : std::wstring();
+                const int idx = parts.size() > 3 && !parts[3].empty() ? _wtoi(parts[3].c_str()) : -1;
+                // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
+                // draws <key> as a small key cap inside the row (same row height)
+                std::wstring cap_pre, cap_key;
+                if (type == L'v') {
+                    const size_t k1 = label.find(L'\x01'), k2 = label.find(L'\x02');
+                    if (k1 != std::wstring::npos && k2 != std::wstring::npos && k2 > k1) {
+                        cap_pre = label.substr(0, k1);
+                        cap_key = label.substr(k1 + 1, k2 - k1 - 1);
+                        label = label.substr(k2 + 1);
+                    }
+                }
                 // 0.32.238: a group row (tick row with a right mark, no indent) reads as a heading: semibold
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
                 HFONT lf = type == L'b' ? f_key : group ? f_group : f_line;
-                const SIZE ls = measure(lf, label), vs = measure(f_chip, value);
-                const int row = std::max<int>(ls.cy, vs.cy) + u * 6 / 5, box = ls.cy * 7 / 10, px = u; // px-3
+                const SIZE ls0 = measure(lf, label), vs = measure(f_chip, value);
+                const int row = std::max<int>(ls0.cy, vs.cy) + u * 6 / 5, box = ls0.cy * 7 / 10, px = u; // px-3
+                SIZE ls = ls0;
+                int cap_w = 0, pre_w = 0;
+                if (!cap_key.empty()) {
+                    const SIZE ks = measure(f_chip, cap_key);
+                    pre_w = cap_pre.empty() ? 0 : measure(lf, cap_pre).cx;
+                    cap_w = std::max<int>(ks.cx + u * 2 / 3, ks.cy);
+                    ls.cx += pre_w + cap_w + u / 2;
+                }
                 const int rx = x0 - u / 2;
                 const int ab = row - u / 3; // 0.32.270: the arrow buttons, big enough for the mouse
                 if (!draw && type == L'v')
@@ -733,7 +753,18 @@ void side_build()
                     } else if (type == L'b') {
                         text_at(f_key, sel ? kTitle : kText, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
                     } else {
-                        text_at(f_line, sel ? kText : kText2, rx + px, cy - ls.cy / 2, label);
+                        int lx = rx + px;
+                        if (!cap_key.empty()) {
+                            if (!cap_pre.empty())
+                                text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, cap_pre);
+                            lx += pre_w;
+                            const SIZE ks = measure(f_chip, cap_key);
+                            const int kh = ks.cy;
+                            round_box(lx, cy - kh / 2, cap_w, kh, kCard, kChipLine);
+                            text_at(f_chip, kText, lx + (cap_w - ks.cx) / 2, cy - ks.cy / 2, cap_key);
+                            lx += cap_w + u / 2;
+                        }
+                        text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, label);
                         const int rb = rx + full - px / 3, lb = rb - ab - val_col - ab;
                         const int abx[2] = {lb, rb - ab};
                         for (int side = 0; side < 2; ++side) {
