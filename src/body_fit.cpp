@@ -920,6 +920,7 @@ static bool parse_repl(const char* line, Repl& r)
     r.never = never_swap(path);
     return true;
 }
+static std::vector<uint64_t> g_fresh_models; // 0.32.338: models fitted during a run (g_mx), for the per-style notice
 static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines) // g_mx held
 {
     std::unordered_map<uint64_t, size_t> at;
@@ -936,6 +937,8 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
         const auto it = at.find(key(r.hash, r.type, r.rig));
         if (it != at.end() && !renew)
             continue; // the list at the end of a run: only what is still missing
+        if (r.type == 4 && r.rig == g_rig && g_fresh_models.size() < 20000)
+            g_fresh_models.push_back(r.hash);
         if (it == at.end()) {
             at[key(r.hash, r.type, r.rig)] = g_repl.size();
             g_repl.push_back(r);
@@ -964,6 +967,43 @@ bool body_fit_list_skipped() { return g_list_skipped; }
 // 0.32.206: every part model of every kit in store 0, for esconvert (--kitmodels): styles whose models are not in
 // the shipped list (unnamed in the name list, NPC kits the mod found later) get converted too; esconvert reads the
 // real name out of each model file. Returns the number of models written.
+// 0.32.338 (Nico: how do I know a style is done?): worn styles and the one looked at in the shop whose models were
+// fitted since the last call: (kit, worn)
+std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles()
+{
+    std::vector<uint64_t> fresh;
+    std::vector<uint32_t> own;
+    {
+        std::lock_guard<std::mutex> l(g_mx);
+        fresh.swap(g_fresh_models);
+        own = g_need_kept_own;
+    }
+    std::vector<std::pair<uint32_t, bool>> out;
+    if (fresh.empty())
+        return out;
+    std::sort(fresh.begin(), fresh.end());
+    const auto has = [&](uint32_t kit) {
+        for (uint64_t m : body_fit_kit_models(kit))
+            if (std::binary_search(fresh.begin(), fresh.end(), m))
+                return true;
+        return false;
+    };
+    for (uint32_t k : own)
+        if (has(k))
+            out.emplace_back(k, true);
+    const std::vector<uint32_t> prev = body_fit_last_previewed();
+    if (!prev.empty() && std::find(own.begin(), own.end(), prev.front()) == own.end() && has(prev.front()))
+        out.emplace_back(prev.front(), false);
+    return out;
+}
+size_t body_fit_kit_store_size()
+{
+    if (!g_base)
+        return 0;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    return index.size();
+}
 size_t body_fit_dump_kit_models(const std::wstring& path)
 {
     if (!g_base)

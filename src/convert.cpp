@@ -537,9 +537,20 @@ static void refresh_old_conversion()
     static double last = 0.0;
     const bool marker = exists(g_dir + L"convert_running.txt");
     // 0.32.210: a cut-off run goes on 30 s after the start (it picks up where it stopped)
-    if (g_since_start < (marker ? 30.0 : 90.0) || g_proc || g_game.empty() || g_since_start - last < 5.0)
+    // 0.32.337 (Nico: why wait 90 s?): the run needs the game's kit list (kit_models.txt is written from it), which
+    // is filled during the loading screen. It starts as soon as that list is there and has stopped growing for 5 s
+    // (hot reload: right away), at the latest 90 s after the start.
+    static size_t kits_seen = 0;
+    if (g_since_start < 10.0 || g_proc || g_game.empty() || g_since_start - last < 5.0)
         return;
     last = g_since_start;
+    if (g_since_start < 90.0) {
+        const size_t kits = body_fit_kit_store_size();
+        const bool ready = kits > 1000 && kits == kits_seen;
+        kits_seen = kits;
+        if (!ready)
+            return;
+    }
     if (marker) {
         if (redone || esconvert_running_elsewhere())
             return;
@@ -587,6 +598,23 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
+    // 0.32.338 (Nico: how do I know a style is done or still coming?): a notice as soon as a worn style or the one
+    // looked at in the shop got its fitted files during a run
+    static double fresh = 0.0;
+    if ((fresh += 1.0) >= 4.0) {
+        fresh = 0.0;
+        bool worn = false, shop = false;
+        for (const auto& [kit, w] : body_fit_take_fresh_styles()) {
+            (w ? worn : shop) = true;
+            char line[96];
+            snprintf(line, sizeof line, "style %08X is fitted now (%s)", kit, w ? "worn" : "looked at in the shop");
+            log(line);
+        }
+        if (shop)
+            notify(Notice::Action, "convert_fresh", "The style you are looking at is fitted now");
+        else if (worn)
+            notify(Notice::Action, "convert_fresh", "A style you wear is fitted now: it takes the fitted shape in a moment");
+    }
     // test triggers (developer=1 only, dev_triggers.hpp)
     if (dev_triggers() && exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
