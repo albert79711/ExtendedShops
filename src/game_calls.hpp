@@ -102,6 +102,8 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 // The kits (and loose parts) the ped wears right now, read from the ped's own lists. False: ped not found.
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
+// 0.32.324: the peds the game's scanner of this ped knows (what PED::GET_PED_NEARBY_PEDS lists, up to 24). False: none read.
+bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
 // Whether the game's removal would act for this ped: 1 kit of the ped's kit store, 2 a part of it, 0 neither
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);
