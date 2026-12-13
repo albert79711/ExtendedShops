@@ -1858,7 +1858,10 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         const char* name;
     };
     Target targets[2] = {{own_ped ? other : ped, tied ? &tied_kits : &own, own_ped ? "studio's ped" : "player"},
-                         {ped, &own, "player"}};
+                         // 0.32.303 (Nico 17:47: own hair flashes for a moment at each piercing): the studio
+                         // copies the player's look to its ped before each preview, so the player wears the
+                         // wanted hair too; the own hair comes back when the visit ends (tick below)
+                         {ped, tied ? &tied_kits : &own, "player"}};
     const int count = own_ped ? 2 : 1;
     static uint64_t blind_at[2] = {0, 0};
     static int last_state = -1;
@@ -2188,9 +2191,15 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                     if (is_hair_kit(k) && std::find(real.begin(), real.end(), k) == real.end())
                         real.push_back(k);
             }
+            // 0.32.303: the player may wear the tied hair itself now (hair_ensure): never take that for the own hair
+            real.erase(std::remove_if(real.begin(), real.end(),
+                                      [&](uint32_t k) { return std::find(tied.begin(), tied.end(), k) != tied.end(); }),
+                       real.end());
             std::lock_guard<SafeMutex> g(g_tied_mutex);
-            g_real_hair = real;
-            g_real_hair_model = model;
+            if (!real.empty() || g_real_hair_model != model) {
+                g_real_hair = real;
+                g_real_hair_model = model;
+            }
         }
         // Every hair kit the look holds comes out (game hairstyles name outfits of several kits, NPC ones are kits).
         is_hair_kit(0); // makes the list once
