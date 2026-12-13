@@ -4626,6 +4626,7 @@ constexpr StyleSettings kStylePresets[] = {
 static_assert(std::size(kStylePresets) == static_cast<size_t>(RandomStyle::Count));
 StyleSettings g_style_set = kStylePresets[2];
 std::atomic<bool> g_style_custom{false};
+std::atomic<bool> g_style_random{false}; // 0.32.336 (Nico): every new look takes another style
 std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
 int g_style_loaded_for = -1; // the style whose rows came from the ini
 void apply_style_preset(int style)
@@ -4648,8 +4649,8 @@ std::string style_settings_text()
 {
     const StyleSettings& v = g_style_set;
     char b[96];
-    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
-                  v.makeup, v.grill, v.theme);
+    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
+                  v.makeup, v.grill, v.theme, g_style_random.load() ? 1 : 0);
     return b;
 }
 
@@ -4886,6 +4887,16 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
     // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
+    // 0.32.336 (Nico: in the loop always other styles): Style "Random" picks another style for every new look
+    if (g_style_random.load() && !forced) {
+        const int n = static_cast<int>(RandomStyle::Count);
+        int st = roll(0, n - 1);
+        if (n > 1 && st == g_random_style.load())
+            st = (st + roll(1, n - 1)) % n;
+        g_random_style = st;
+        apply_style_preset(st);
+        g_random_include_gen.fetch_add(1); // the panel shows the style now in use
+    }
     // 0.32.259: the rows below "Style" (a style only presets them)
     const StyleRecipe rec = current_recipe();
     struct Range {
@@ -5989,6 +6000,8 @@ std::string menu_caption(const MenuItem& it)
     // 0.32.143 (Nico): buttons and categories need no caption, only the option rows
     case MenuRow::Kind: return "What a new look changes";
     case MenuRow::Style: // 0.32.274 (Nico): the open key is a small cap in the row now, the caption only describes
+        if (g_style_random.load())
+            return "Every new look takes another style (now: " + std::string(random_style_title(g_random_style.load())) + ")";
         return kStyleText[std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1)];
     case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
     case MenuRow::Tag:
@@ -6080,7 +6093,8 @@ void random_panel_tick()
         case MenuRow::Style:
             // 0.32.267 (Nico): the open / close arrow in front of the title
             menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + "Style|" +
-                    (g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
+                    (g_style_random.load() ? std::string("Random \xC2\xB7 ") + random_style_title(g_random_style.load())
+                     : g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
             break;
         case MenuRow::TattooDensity:
             menu += "[" + sel + "v|   Tattoos|" + kTattooLevels[std::clamp(g_style_set.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)].name + "\n";
@@ -7340,7 +7354,15 @@ bool menu_value_change(int dir)
         return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
-        g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        // 0.32.336: "Random" sits before the first and after the last style
+        if (g_style_random.load()) {
+            g_style_random = false;
+            g_random_style = dir > 0 ? 0 : n - 1;
+        } else if (!g_style_custom.load() && ((dir > 0 && g_random_style.load() == n - 1) || (dir < 0 && g_random_style.load() == 0))) {
+            g_style_random = true;
+        } else {
+            g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+        }
         apply_style_preset(g_random_style.load()); // 0.32.259: the style sets the rows below it
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
@@ -7370,6 +7392,7 @@ bool menu_value_change(int dir)
         default: step(v.theme, static_cast<int>(std::size(kThemeChoices))); break;
         }
         g_style_custom = true;
+        g_style_random = false; // 0.32.336: a changed setting ends "Random"
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
@@ -8799,10 +8822,11 @@ void kept_styles_set_random(const RandomLookOptions& o)
 // 0.32.259: [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
 void kept_styles_set_style_settings(int style, const std::string& text)
 {
-    int c = 0;
+    int c = 0, rnd = 0;
     StyleSettings v;
-    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme) != 7)
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme, &rnd) < 7)
         return;
+    g_style_random = rnd != 0;
     g_style_set = v;
     g_style_custom = c != 0;
     g_style_loaded_for = style;
