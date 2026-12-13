@@ -6050,20 +6050,10 @@ void random_panel_tick()
         }
         if (r == cur) {
             // 0.32.140 (Nico): the caption right under its row, wrapped so the panel keeps its width
+            // 0.32.280 (Nico): as a speech bubble right of the panel, at the row's height ("?text" line)
             const std::string cap = menu_caption(it);
-            size_t from = 0;
-            while (from < cap.size()) {
-                size_t len = std::min<size_t>(34, cap.size() - from);
-                if (from + len < cap.size()) {
-                    const size_t sp = cap.rfind(' ', from + len);
-                    if (sp != std::string::npos && sp > from)
-                        len = sp - from;
-                }
-                menu += "=" + cap.substr(from, len) + "\n";
-                from += len;
-                while (from < cap.size() && cap[from] == ' ')
-                    ++from;
-            }
+            if (!cap.empty())
+                menu += "?" + cap + "\n";
         }
     }
     if (first + kVisible < total)

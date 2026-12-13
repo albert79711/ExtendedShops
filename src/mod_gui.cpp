@@ -30,7 +30,7 @@ void log(const std::string& s)
 
 // ---- shared state (mutex) -----------------------------------------------------------------------------------------
 
-constexpr int kVisible = 9; // rows in the list at once (the rest scrolls)
+std::atomic<int> g_visible{9}; // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 
 struct State {
     bool open = false, setup = false;
@@ -94,10 +94,11 @@ void fix_cursor(State& s, int page, int dir)
         const int top = (c > 0 && rows[c - 1].kind == GuiKind::Section) ? c - 1 : c;
         if (top < sc)
             sc = top;
+        const int kVisible = g_visible.load(std::memory_order_relaxed);
         if (c >= sc + kVisible)
             sc = c - kVisible + 1;
     }
-    sc = std::clamp(sc, 0, std::max(0, n - kVisible));
+    sc = std::clamp(sc, 0, std::max(0, n - g_visible.load(std::memory_order_relaxed)));
 }
 
 void move_cursor(State& s, int dir)
@@ -369,18 +370,27 @@ void render(const State& s)
     }
     const int sw = std::max(640L, area.right - area.left), sh = std::max(360L, area.bottom - area.top);
     const int u = std::max(5, std::min(sh / 108, sw / 160)); // 10 at 1080p
-    const int W = std::min(u * 88, sw * 92 / 100);
-    const int pad = u * 3;
-    const int banner_h = W * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
+    // 0.32.280 (Nico: full screen, like the game's own menus): the window covers the whole game picture. Banner and
+    // title on top, the tabs under them, the list on the left, the help for the chosen row on the right, the key
+    // hints at the bottom.
+    const int W = sw, H = sh;
+    const int pad = std::max(u * 3, sw * 7 / 100); // left / right margin of the content
+    const int top = std::max(u * 2, sh * 5 / 100);
+    const int banner_h = u * 13;
+    const int banner_w = banner_h * static_cast<int>(kGuiBannerWidth) / static_cast<int>(kGuiBannerHeight);
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
-    const int list_h = kVisible * (row_h + row_gap);
-    const int help_h = u * 15; // 0.32.168: title + 3 lines + key line without overlap
     const int tabs_h = u * 4;
-    const int head_h = u * 7;
     const int foot_h = u * 5;
-    const int H = banner_h + u * 3 + head_h + tabs_h + u * 2 + list_h + u + help_h + foot_h + pad / 2;
+    const int list_top = top + banner_h + u * 3 + tabs_h + u * 3;
+    const int foot_y = H - top - foot_h;
+    const int kVisible = std::clamp((foot_y - u * 2 - list_top) / (row_h + row_gap), 5, 30);
+    g_visible = kVisible;
+    const int list_h = kVisible * (row_h + row_gap);
+    const int list_w = (W - 2 * pad) * 56 / 100;                        // the list column
+    const int help_x = pad + list_w + u * 3, help_w = W - pad - help_x; // the help column
+    const int help_h = std::min(list_h, u * 26);
 
-    const bool have_banner = decode_banner(W, banner_h);
+    const bool have_banner = decode_banner(banner_w, banner_h);
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
     BITMAPINFO bi{};
@@ -402,25 +412,25 @@ void render(const State& s)
         Painter p(mem, u);
         p.fill(0, 0, W, H, kPanel);
         GdiFlush();
-        // banner: the picture as it is, a hard edge and a hairline under it (0.32.238: no fade)
+        // banner top left at its own shape (0.32.238: no fade)
         if (have_banner) {
-            for (int y = 0; y < banner_h; ++y)
-                for (int x = 0; x < W; ++x) {
-                    const uint8_t* b = &g_banner[(static_cast<size_t>(y) * W + x) * 4];
-                    uint8_t* d = &px[(static_cast<size_t>(y) * W + x) * 4];
+            for (int y = 0; y < banner_h && top + y < H; ++y)
+                for (int x = 0; x < banner_w && pad + x < W; ++x) {
+                    const uint8_t* b = &g_banner[(static_cast<size_t>(y) * banner_w + x) * 4];
+                    uint8_t* d = &px[(static_cast<size_t>(top + y) * W + pad + x) * 4];
                     d[0] = b[0];
                     d[1] = b[1];
                     d[2] = b[2];
                 }
-            p.fill(0, banner_h, W, std::max(1, u / 10), kBorder);
         }
-        int y = banner_h + u * 2;
-        // title + the page's intro
+        int y = top + (banner_h - u * 7) / 2;
+        // title + the page's intro, right of the banner
         const GuiPage* page = s.page >= 0 && s.page < static_cast<int>(s.pages.size()) ? &s.pages[s.page] : nullptr;
         {
-            HFONT tf = p.font(24, FW_SEMIBOLD);
+            const int hx = have_banner ? pad + banner_w + u * 4 : pad;
+            HFONT tf = p.font(30, FW_SEMIBOLD);
             const std::wstring title = wide(s.setup ? "Welcome to " + s.title : s.title);
-            p.text(tf, kText, pad, y, title);
+            p.text(tf, kText, hx, y, title);
             const SIZE ts = p.measure(tf, title);
             {
                 // beside the title in quiet text: the setup step, else the version
@@ -428,14 +438,14 @@ void render(const State& s)
                 const std::wstring side = s.setup ? L"Step " + std::to_wstring(s.page + 1) + L" of " + std::to_wstring(s.pages.size())
                                                   : (s.version.empty() ? std::wstring() : wide(s.version));
                 const SIZE cs = p.measure(cf, side);
-                p.text(cf, kDim, pad + ts.cx + u * 3 / 2, y + ts.cy - cs.cy - u * 3 / 10, side);
+                p.text(cf, kDim, hx + ts.cx + u * 3 / 2, y + ts.cy - cs.cy - u * 3 / 10, side);
             }
             std::wstring intro = page ? wide(page->intro) : std::wstring();
             if (s.waiting_vise)
                 intro = L"Close the VISE menu to use this window";
-            HFONT inf = p.font(14, FW_NORMAL);
-            p.text(inf, s.waiting_vise ? kAccent : kText2, pad, y + ts.cy + u / 4, intro);
-            y += head_h;
+            HFONT inf = p.font(16, FW_NORMAL);
+            p.text(inf, s.waiting_vise ? kAccent : kText2, hx, y + ts.cy + u / 4, intro);
+            y = top + banner_h + u * 3;
         }
         // tabs: key cap, pills, key cap
         {
@@ -462,7 +472,7 @@ void render(const State& s)
             }
             p.keycap(W - pad - right_w, y + (tabs_h - cap_h) / 2, cap_h, k.page_r);
             p.fill(pad, y + tabs_h, W - 2 * pad, std::max(1, u / 10), kBorder);
-            y += tabs_h + u * 2;
+            y += tabs_h + u * 3;
         }
         // rows
         const int list_y = y;
@@ -474,7 +484,7 @@ void render(const State& s)
             const int n = static_cast<int>(page->rows.size());
             HFONT lf = p.font(16, FW_NORMAL), lfb = p.font(16, FW_SEMIBOLD), vf = p.font(15, FW_SEMIBOLD),
                   sf = p.font(13, FW_SEMIBOLD), nf = p.font(13, FW_NORMAL);
-            const int rx = pad - u, rw = W - 2 * rx;
+            const int rx = pad - u, rw = list_w + u;
             for (int i = first; i < n && i < first + kVisible; ++i) {
                 const GuiRow& r = page->rows[i];
                 const bool sel = i == cur;
@@ -690,16 +700,16 @@ void render(const State& s)
             // scroll marks
             HFONT mf = p.font(12, FW_SEMIBOLD);
             if (first > 0) {
-                p.text(mf, kDim, W - pad - u * 6, list_y - u * 2, L"\x25B2 more");
+                p.text(mf, kDim, rx + rw - u * 6, list_y - u * 2, L"\x25B2 more");
             }
             if (first + kVisible < n) {
-                p.text(mf, kDim, W - pad - u * 6, list_y + list_h - u / 2, L"\x25BC more");
+                p.text(mf, kDim, rx + rw - u * 6, list_y + list_h - u / 2, L"\x25BC more");
             }
         }
-        y = list_y + list_h + u;
-        // help box for the selected row
+        // help box for the selected row: the right column, as tall as the list
         {
-            const int bx = pad - u, bw = W - 2 * bx;
+            y = list_y;
+            const int bx = help_x, bw = help_w;
             p.box(bx, y, bw, help_h, u * 8 / 10, kPanel2, kBorder);
             if (selected && selected->kind == GuiKind::Cards && selected_card >= 0 &&
                 selected_card < static_cast<int>(selected->cards.size())) {
@@ -734,7 +744,7 @@ void render(const State& s)
                     }
                 }
             }
-            y += help_h;
+            y = foot_y;
         }
         // footer: keys for the device in use
         {
@@ -763,20 +773,12 @@ void render(const State& s)
         }
         GdiFlush();
     }
-    // alpha: rounded corners, the panel a little see-through, the banner solid
-    const int r = u * 3 / 2;
+    // alpha: the whole screen a little see-through (the world shows faintly behind, like the game's pause menu),
+    // the banner solid
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-            int a = y < banner_h * 55 / 100 ? 255 : kAlpha;
-            const int cx = x < r ? r - x : (x >= W - r ? x - (W - r - 1) : 0);
-            const int cy = y < r ? r - y : (y >= H - r ? y - (H - r - 1) : 0);
-            if (cx && cy) {
-                const int d2 = cx * cx + cy * cy;
-                if (d2 > r * r)
-                    a = 0;
-                else if (d2 > (r - 1) * (r - 1))
-                    a = a / 2;
-            }
+            const bool in_banner = have_banner && y >= top && y < top + banner_h && x >= pad && x < pad + banner_w;
+            const int a = in_banner ? 255 : kAlpha;
             uint8_t* d = &px[(static_cast<size_t>(y) * W + x) * 4];
             d[0] = static_cast<uint8_t>(d[0] * a / 255);
             d[1] = static_cast<uint8_t>(d[1] * a / 255);
