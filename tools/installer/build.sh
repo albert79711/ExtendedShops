@@ -31,6 +31,7 @@ if [[ ! -f "$payload/plugins/ExtendedShops.asi" ]]; then
     cp "$root/build/ExtendedShops.asi" "$payload/plugins/"
     cp "$root/assets/logo/logo_256.png" "$payload/plugins/ExtendedShops/logo.png"
     cp "$root/assets/symbol/symbol.png" "$payload/plugins/ExtendedShops/symbol.png"
+    if [[ -d "$root/assets/vise-scripts" ]]; then mkdir -p "$payload/scripts"; cp -r "$root/assets/vise-scripts/." "$payload/scripts/"; fi
     [[ -f "$root/assets/convert/convert_models.txt" ]] && cp "$root/assets/convert/convert_models.txt" "$payload/plugins/ExtendedShops/"
     for exe in "$root/build/esconvert.exe" "$root/tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe"; do
         if [[ -f "$exe" ]]; then cp "$exe" "$payload/plugins/ExtendedShops/"; break; fi
