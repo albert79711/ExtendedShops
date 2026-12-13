@@ -106,6 +106,7 @@ void check_pad_kind()
 
 
 // 0.32.195: the last presses (pad buttons and keys), to tell which press made the game run a purchase.
+void (*g_focus_log)(const std::string&) = nullptr; // set by input_device_set_log
 struct Press {
     unsigned long long at;
     char name[12];
@@ -150,17 +151,42 @@ void trail_tick()
     if (now & 0x1000)
         g_confirm_at = GetTickCount64(); // held counts too (the shop may act on the release)
     pad_was = now;
-    if (!game_is_foreground())
+    // 0.32.221 (Nico: alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
+    // the click that brings the window back is caught too (bit 0 = pressed since the last call, between frames).
+    static int fg_was = -1;
+    const int fg = game_is_foreground() ? 1 : 0;
+    if (fg != fg_was) {
+        if (fg_was != -1)
+            note_press(fg ? "focus back" : "focus lost");
+        if (fg_was != -1 && g_focus_log)
+            g_focus_log(fg ? "input: the game window got the focus back" : "input: the game window lost the focus");
+        fg_was = fg;
+        if (fg) {
+            const bool clicked = (GetAsyncKeyState(VK_LBUTTON) & 0x8001) != 0;
+            for (auto& w : key_was)
+                w = false;
+            if (clicked) {
+                // not counted as a confirm press: the click only brings the window back
+                note_press("mouse L (focus click)");
+                key_was[VK_LBUTTON] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                if (g_focus_log)
+                    g_focus_log("input: the focus came back with a left click");
+            }
+            return;
+        }
+    }
+    if (!fg)
         return;
     static const struct { int vk; const char* name; } kKeys[] = {
         {VK_RETURN, "Enter"}, {VK_SPACE, "Space"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"}, {VK_LEFT, "Left"},
         {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"}, {'R', "R"},
         {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}, {VK_LBUTTON, "mouse L"}, {VK_RBUTTON, "mouse R"}};
     for (const auto& k : kKeys) {
-        const bool down = (GetAsyncKeyState(k.vk) & 0x8000) != 0;
-        if (down && !key_was[k.vk])
+        const SHORT st = GetAsyncKeyState(k.vk);
+        const bool down = (st & 0x8000) != 0;
+        if ((down && !key_was[k.vk]) || (!down && (st & 1)))
             note_press(k.name);
-        if (down && (k.vk == VK_RETURN || k.vk == VK_SPACE || k.vk == VK_LBUTTON))
+        if ((down || (st & 1)) && (k.vk == VK_RETURN || k.vk == VK_SPACE || k.vk == VK_LBUTTON))
             g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
@@ -176,6 +202,7 @@ bool game_is_foreground()
 }
 
 void input_device_press_tick() { trail_tick(); }
+void input_device_set_log(void (*log)(const std::string&)) { g_focus_log = log; }
 
 long long input_device_ms_since_confirm()
 {

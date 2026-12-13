@@ -2399,9 +2399,26 @@ uint32_t purchase_model()
     return played;
 }
 
+// 0.32.221 (log 2026-12-12 23:30:29 / 23:36:23: "bought NPC style 10A25D66" = the last previewed make-up, while
+// the game bought hairstyle 00CFFADC): what a purchase buys is read from the game's own "put in" record, which the
+// transaction hands to INVENTORY_COMPARE_GUIDS before _INVENTORY_APPLY_ITEM_COLLECTION. No guess from previews.
+std::atomic<uint32_t> g_record_item{0};
+std::atomic<uint64_t> g_record_ms{0};
+std::atomic<uint32_t> g_record_booked{0};  // booked from the record: the later item lookup must not book it again
+std::atomic<uint64_t> g_record_booked_ms{0};
+
+void on_purchase_add_record(uint32_t item)
+{
+    g_record_item.store(item, std::memory_order_relaxed);
+    g_record_ms.store(GetTickCount64(), std::memory_order_relaxed);
+}
+
 void note_booked_purchase()
 {
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
+    if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
+        GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)
+        return; // already booked from the purchase's own record
     const uint32_t model = purchase_model();
     if (kit && model && g_options.remember)
         note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
@@ -2409,20 +2426,25 @@ void note_booked_purchase()
 
 void on_purchase_applied(bool ok)
 {
-    uint32_t kit = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        if (g_pending_kit && GetTickCount64() - g_pending_ms < 10000)
-            kit = g_pending_kit;
-        g_pending_kit = 0;
+        g_pending_kit = 0; // 0.32.221: the previewed kit is no longer used to book a purchase
     }
-    // An NPC style is noted from the purchase's own item lookup (note_booked_purchase): here only real styles,
-    // which take a kept NPC style of the same slot off the list.
-    if (GetTickCount64() - g_booked_ms.load(std::memory_order_relaxed) < 10000)
-        kit = 0;
+    const uint32_t item = g_record_item.exchange(0, std::memory_order_relaxed);
+    const bool fresh = item && GetTickCount64() - g_record_ms.load(std::memory_order_relaxed) < 3000;
+    if (!ok || !fresh) {
+        if (ok)
+            log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
+        return;
+    }
+    if (is_reset_item(item))
+        return;
     const uint32_t model = purchase_model();
-    if (ok && kit && model && g_options.remember && !is_reset_item(kit))
-        note_bought(model, hair_variant_chosen(kit));
+    log("purchase applied: the game put in item %08X (%s)", item, is_virtual_item(item) ? "NPC style" : "game item");
+    if (model && g_options.remember)
+        note_bought(model, hair_variant_chosen(item));
+    g_record_booked.store(item, std::memory_order_relaxed);
+    g_record_booked_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves

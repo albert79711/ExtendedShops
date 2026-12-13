@@ -28,5 +28,9 @@ bool wide_trace_focus_requested(const std::wstring& dir);
 void wide_trace_arm_focus(const std::wstring& dir);
 bool wide_trace_focus_armed();
 void wide_trace_focus(uint32_t key, bool npc_tattoo);
+// 0.32.221 purchase black box: ring of the game's native events, written out when a shop starts a purchase.
+void wide_trace_set_purchase_box(bool on);
+bool wide_trace_purchase_box();
+void wide_trace_purchase_started(const std::string& why);
 
 } // namespace extshops
