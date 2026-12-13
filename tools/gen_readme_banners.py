@@ -7,7 +7,7 @@ and the in-game menu: graphite ground, one pink accent, in-game shots as slanted
 Swap a picture: put the shot into docs/images/shots, change its name (and face position) in the json, run this again.
 Needs Pillow; the text uses Inter (SIL OFL) when installed, else DejaVu Sans."""
 import json, os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SS = 2  # drawn at 2x, scaled down for smooth slanted edges
 GROUND, TEXT, TEXT2, MUTED, ACCENT = (15, 15, 16), (237, 237, 237), (161, 161, 166), (133, 133, 139), (219, 39, 119)
@@ -46,6 +46,77 @@ def slices(im, shots, left, slant):
     for i in range(n):
         x = left + i * sw
         d.line([(x + slant / 2, 0), (x - slant / 2, h)], fill=GROUND, width=3 * SS)
+
+def cover(name, fx, fy, zoom, cw, ch):
+    """The shot cut to cw x ch around the face; zoom = share of the shot's height shown."""
+    pic = Image.open(f"{SHOTS}/{name}.jpg").convert("RGB")
+    sh = pic.size[1] * zoom
+    sw = sh * cw / ch
+    if sw > pic.size[0]:
+        sw, sh = pic.size[0], pic.size[0] * ch / cw
+    x0 = min(max(pic.size[0] * fx - sw / 2, 0), pic.size[0] - sw)
+    y0 = min(max(pic.size[1] * fy - sh / 2, 0), pic.size[1] - sh)
+    return pic.crop((round(x0), round(y0), round(x0 + sw), round(y0 + sh))).resize((cw, ch), Image.LANCZOS)
+
+def ground_picture(im, name, light, blur=5):
+    """A blurred, darkened shot behind everything; light = how much of it shows (0..1)."""
+    pic = cover(name, 0.5, 0.5, 1.0, *im.size).filter(ImageFilter.GaussianBlur(blur * SS))
+    im.paste(Image.blend(Image.new("RGB", im.size, GROUND), pic, light))
+
+def cards(im, shots, left):
+    """The shots as upright cards with round corners and air between them, from x = left to the right edge."""
+    w, h = im.size
+    n, gap, pad = len(shots), 20 * SS, 48 * SS
+    cw = (w - left - pad - gap * (n - 1)) // n
+    ch = h - 2 * 60 * SS
+    mask = Image.new("L", (cw, ch), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], 14 * SS, fill=255)
+    for i, shot in enumerate(shots):
+        name, fx, fy, zoom = shot[:4]
+        if not os.path.exists(f"{SHOTS}/{name}.jpg"):
+            continue
+        if len(shot) >= 8:  # a card with its own place: x, y, width, height in banner pixels
+            x, y, bw, bh = [v * SS for v in shot[4:8]]
+            m = Image.new("L", (bw, bh), 0)
+            ImageDraw.Draw(m).rounded_rectangle([0, 0, bw - 1, bh - 1], 14 * SS, fill=255)
+            im.paste(cover(name, fx, fy, zoom, bw, bh), (x, y), m)
+        else:
+            im.paste(cover(name, fx, fy, zoom, cw, ch), (left + i * (cw + gap), 60 * SS), mask)
+
+def stand(im, figs):
+    """Pastes the cut-out figures; then their feet end in the ground."""
+    w, h = im.size
+    for name, fh, cx, top in [f[:4] for f in figs]:
+        path = f"docs/images/cutouts/{name}.png"
+        if not os.path.exists(path):
+            continue
+        f = Image.open(path).convert("RGBA")
+        f = f.resize((round(f.size[0] * fh * SS / f.size[1]), fh * SS), Image.LANCZOS)
+        im.paste(f, (cx * SS - f.size[0] // 2, top * SS), f)
+    fade = 110 * SS
+    mask = Image.new("L", (1, h), 0)
+    mask.putdata([0] * (h - fade) + [round(230 * (y / fade) ** 1.5) for y in range(fade)])
+    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), mask.resize((w, h)))
+
+def figures(im, figs, left, pictured, centred=False):
+    """Cut-out people (docs/images/cutouts/<name>.png, made by tools/cut_readme_figures.py) lined up over a colour glow.
+    A figure = [name, height, centre x, top y] in banner pixels; later ones stand in front. A fifth value 1 puts
+    the figure in front of the logo too (make() draws those after the logo)."""
+    w, h = im.size
+    glow = Image.new("RGB", (w, h), GROUND)
+    d = ImageDraw.Draw(glow)
+    d.ellipse([880 * SS, 40 * SS, 1420 * SS, 580 * SS], fill=ACCENT)
+    d.ellipse([1150 * SS, -60 * SS, 1600 * SS, 400 * SS], fill=(124, 58, 237))
+    im.paste(Image.blend(im, glow.filter(ImageFilter.GaussianBlur(150 * SS)), 0.4 if pictured else 0.75))
+    stand(im, [f for f in figs if len(f) < 5 or not f[4]])
+    edge = Image.new("L", (w, 1), 0)  # and the ground stays calm under the logo and the text
+    full = 170 if pictured else 255
+    if centred:  # a dark band down the middle
+        half, soft = 150 * SS, 190 * SS
+        edge.putdata([round(full * min(1.0, max(0.0, 1 - (abs(x - w / 2) - half) / soft))) for x in range(w)])
+    else:
+        edge.putdata([full if x < left - 105 * SS else max(0, round(full * (1 - (x - (left - 105 * SS)) / ((260 if pictured else 55) * SS)))) for x in range(w)])
+    im.paste(Image.new("RGB", (w, h), GROUND), (0, 0), edge.resize((w, h)))
 
 def section(b, title, name):
     """A chapter banner: the logo and the title on the left, one shot on the right that fades into the ground."""
@@ -93,10 +164,41 @@ def make(b):
     w, h = W * SS, H * SS
     im = Image.new("RGB", (w, h), GROUND)
     left = (600 if main else 620) * SS
-    slices(im, b["shots"], left, (90 if main else 58) * SS)
+    if b.get("ground"):
+        ground_picture(im, *b["ground"])
+    if b.get("figures"):
+        figures(im, [], left, bool(b.get("ground")), bool(b.get("centred")))  # the glow and the calm middle
+        if b.get("cards"):
+            cards(im, b["cards"], left)
+        stand(im, [f for f in b["figures"] if len(f) < 5 or not f[4]])
+    elif b.get("cards"):
+        cards(im, b["cards"], left)
+    else:
+        slices(im, b["shots"], left, (90 if main else 58) * SS)
     d = ImageDraw.Draw(im)
     pad = 64 * SS
-    if main:
+    if main and b.get("centred"):  # the logo and the text in the middle, the figures around them
+        logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
+        logo = logo.crop(logo.getbbox())
+        lh = 370 * SS
+        logo = logo.resize((round(logo.size[0] * lh / logo.size[1]), lh), Image.LANCZOS)
+        im.paste(logo, ((w - logo.size[0]) // 2, 22 * SS), logo)
+        stand(im, [f for f in b.get("figures", []) if len(f) > 4 and f[4]])  # these reach over the logo
+        y = 22 * SS + lh + 22 * SS
+        f1, f2 = font("Medium", 30), font("Regular", 18)
+        d.text((w / 2, y), b["title"], font=f1, fill=TEXT, anchor="ma")
+        y += 46 * SS
+        words, line, lines = b["text"].split(), "", []
+        for word in words:
+            if d.textlength(line + " " + word, font=f2) > 350 * SS and line:
+                lines.append(line)
+                line = word
+            else:
+                line = (line + " " + word).strip()
+        for line in lines + [line]:
+            d.text((w / 2, y), line, font=f2, fill=TEXT2, anchor="ma")
+            y += 26 * SS
+    elif main:
         logo = Image.open("docs/images/banner_src/logo.png").convert("RGBA")
         logo = logo.crop(logo.getbbox())
         lh = 300 * SS
