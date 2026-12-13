@@ -1286,6 +1286,7 @@ struct App {
     int clip_fps = 30;
     int clip_decoded = -1;                // frame in clip_frame
     std::unique_ptr<Image> clip_frame, clip_last, clip_bg;  // current frame, last frame, small copy for the backdrop
+    std::unique_ptr<Image> intro_bg;      // a random screenshot, shrunk hard: scaled up it is a heavy blur
 
     RunnerList list;
     std::vector<Runner> runners;
@@ -1982,6 +1983,16 @@ void draw_full(Graphics& gc, Image* img, float W, float H, float alpha) {
 void draw_logo_screen(Graphics& gc, float W, float H, float t, float a) {
     SolidBrush bg(Color(BYTE(255 * a), kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
     gc.FillRectangle(&bg, RectF(0, 0, W, H));
+    if (g.intro_bg) {
+        // the blurred screenshot comes up slowly behind the logo, kept dark so the logo stays the point
+        if (Bitmap* b = cover(g.intro_bg.get(), (int)W, (int)H)) {
+            float ba = a * 0.55f * ease_out(t / 900);
+            ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, ba, 0}, {0, 0, 0, 0, 1}}};
+            ImageAttributes ia;
+            ia.SetColorMatrix(&m);
+            gc.DrawImage(b, Rect(0, 0, (INT)W, (INT)H), 0, 0, (INT)W, (INT)H, UnitPixel, &ia);
+        }
+    }
     float cx = W / 2, cy = H / 2 - g.s(40);
     if (Image* logo = g.pics[PIC_LOGO].get()) {
         float in = ease_out(t / 700);
@@ -2608,6 +2619,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         if (!kIsUninstaller) {
             for (int i = 0; i < kSlideCount + kShopShotCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
             load_clip();
+            // each start: one random screenshot, blurred behind the logo; the picture column starts with it
+            g.slide = int((GetTickCount() ^ GetCurrentProcessId()) % kSlideCount);
+            if (Image* src = g.pics[PIC_G0 + g.slide].get()) {
+                auto small = std::make_unique<Bitmap>(20, 36, PixelFormat32bppPARGB);
+                Graphics sg(small.get());
+                sg.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+                sg.DrawImage(src, 0, 0, 20, 36);
+                g.intro_bg = std::move(small);
+            }
         }
 
         WNDCLASSEXW wc{};
