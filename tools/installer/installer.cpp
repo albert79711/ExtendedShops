@@ -1765,12 +1765,18 @@ void draw_folder(Graphics& gc, float W, float H) {
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
     if (g.uninstall) {
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
-        RectF note(c.x, y - g.s(8), c.w, g.s(62));
+        // Height follows the wrapped text, so nothing is cut at any DPI or font.
+        float tw = c.w - g.s(16) - g.s(16);
+        StringFormat fmt;
+        RectF bounds;
+        gc.MeasureString(kSaveWarning, -1, g_fonts.small.get(), RectF(0, 0, tw, 10000), &fmt, &bounds);
+        float th = std::ceil(bounds.Height) + g.s(2);
+        RectF note(c.x, y - g.s(8), c.w, th + g.s(24));
         box(gc, note, g.s(8), Color(28, kWarn.GetR(), kWarn.GetG(), kWarn.GetB()), nullptr);
         SolidBrush bar(kWarn);
         gc.FillRectangle(&bar, RectF(note.X, note.Y, g.s(3), note.Height));
-        text(gc, kSaveWarning, g_fonts.small.get(), kText, RectF(note.X + g.s(16), note.Y + g.s(10), note.Width - g.s(28), g.s(44)));
-        y += g.s(66);
+        text(gc, kSaveWarning, g_fonts.small.get(), kText, RectF(note.X + g.s(16), note.Y + g.s(12), tw, th));
+        y += note.Height + g.s(4);
     }
     float tools_h = g.s(40);
     float bottom = c.y + c.h - tools_h - g.s(16);
