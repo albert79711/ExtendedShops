@@ -715,6 +715,21 @@ const char* g_dress_why = nullptr;
 bool g_dress_quiet = false; // 0.32.213: the dressing running is the tied-hair swap (no kept-style checks after it)
 size_t g_dress_put_on = 0;
 
+bool is_base_lash_kit(uint32_t k) { return k == 0x1C25D5E8 || k == 0x5D08BCE5 || k == 0x5305781B || k == 0xD76E68C3; }
+bool is_base_brow_kit(uint32_t k) { return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0; }
+// 1 = some kit of the list other than a base kit brings lashes, 2 = brows
+uint8_t style_face_parts(const std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> ask;
+    for (uint32_t k : kits)
+        if (!is_base_lash_kit(k) && !is_base_brow_kit(k))
+            ask.push_back(k);
+    uint8_t f = 0;
+    for (uint8_t x : body_fit_face_parts(ask))
+        f |= x;
+    return f;
+}
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
 {
     const char* why = g_dress_why; // only for this dressing, and only once it really runs
@@ -777,8 +792,25 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
                 ++put_on;
         }
     }
+    // 0.32.344: a style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
+    // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
+    // random rolls in a row used that up and the double rows stayed (Nico 2026-12-13 21:13)
+    size_t face_out = 0;
+    if (copied) {
+        std::vector<uint32_t> look = on_ped;
+        look.insert(look.end(), kits.begin(), kits.end());
+        look.insert(look.end(), put_extra.begin(), put_extra.end());
+        std::erase_if(look, [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
+        if (const uint8_t face = style_face_parts(look)) {
+            for (uint32_t b : {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
+                if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) && remove_collection_item(coll, b))
+                    ++face_out;
+            if (face_out)
+                log("dressing: the look has a style with its own %s: %zu base kits left out", face == 3 ? "lashes and brows" : face & 1 ? "lashes" : "brows", face_out);
+        }
+    }
     step("styles in, load asked");
-    const bool taken = (put_on || (refresh && copied)) && load_outfit_collection(coll);
+    const bool taken = (put_on || face_out || (refresh && copied)) && load_outfit_collection(coll);
     step("load %s", taken ? "taken" : "not needed or refused");
     g_dressing = false;
     // Kits the game has not streamed in yet cannot be inserted: try again a little later.
@@ -2025,21 +2057,6 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
 // base kit both were drawn: two rows of lashes, two pairs of brows (Nico 2026-12-13 18:14 / 18:55, shop and random
 // look alike). Like the game's own lash make-ups, which take the place of the base lash kit, the base kit goes out
 // while such a style is worn and comes back when it is gone.
-bool is_base_lash_kit(uint32_t k) { return k == 0x1C25D5E8 || k == 0x5D08BCE5 || k == 0x5305781B || k == 0xD76E68C3; }
-bool is_base_brow_kit(uint32_t k) { return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0; }
-// 1 = some kit of the list other than a base kit brings lashes, 2 = brows
-uint8_t style_face_parts(const std::vector<uint32_t>& kits)
-{
-    std::vector<uint32_t> ask;
-    for (uint32_t k : kits)
-        if (!is_base_lash_kit(k) && !is_base_brow_kit(k))
-            ask.push_back(k);
-    uint8_t f = 0;
-    for (uint8_t x : body_fit_face_parts(ask))
-        f |= x;
-    return f;
-}
-
 // 0.32.174: Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
 // "off" list: female lash strands hung 9 cm low across his cheeks (Nico 2026-12-12 18:17). The base face kits of
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
@@ -2078,9 +2095,17 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     if (foreign.empty()) {
         // 0.32.317: a worn style with lashes/brows of its own: the base kit of that part goes out
         const uint8_t face = style_face_parts(on);
+        // 0.32.344: the try limits count per look: every random roll is a new look
+        static std::vector<uint32_t> last_look;
+        std::vector<uint32_t> look = on;
+        std::sort(look.begin(), look.end());
+        const bool new_look = look != last_look;
+        last_look = std::move(look);
         {
             static int face_tries = 0;
             static uint64_t face_first = 0;
+            if (new_look)
+                face_tries = 0;
             if (!face_first || now - face_first > 120000) {
                 face_first = now;
                 face_tries = 0;
@@ -2105,6 +2130,8 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         // 23:12:56). The game sells no brows: no own base brows kit and no NPC brows on = the own base brows back.
         static int brow_tries = 0;
         static uint64_t brow_first = 0;
+        if (new_look)
+            brow_tries = 0;
         if (!brow_first || now - brow_first > 120000) {
             brow_first = now;
             brow_tries = 0;

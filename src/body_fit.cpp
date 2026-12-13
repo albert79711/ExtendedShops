@@ -290,6 +290,17 @@ bool replaced_now(uint64_t model, int rig)
             return r.ours;
     return false;
 }
+// 0.32.344: a file fitted to the played character's own head from a style made for the SAME body (an mr1 beard
+// refitted to Jason's face, if esconvert lists one): the kit is not one of the other body, its hidden head poly
+// stays (male beards carry the female poly and look right with it, 0.32.231)
+bool same_body_file(const Repl& r)
+{
+    const char* tag = r.rig == 2 ? "_mr1_" : r.rig == 1 ? "_fr1_" : nullptr;
+    if (!tag)
+        return false;
+    const size_t slash = r.path.find_last_of("\\/");
+    return r.path.find(tag, slash == std::string::npos ? 0 : slash) != std::string::npos;
+}
 // 0.32.288: a model converted.txt lists for this body (a converted file exists for it), whether or not its slot
 // streams that file yet; set rebuilt when the list changes
 std::unordered_set<uint64_t> g_listed;
@@ -300,13 +311,13 @@ bool listed_for(uint64_t model, int rig)
         g_listed_n = g_repl.size();
         g_listed.clear();
         for (const Repl& r : g_repl)
-            if (!r.never)
+            if (!r.never && !same_body_file(r))
                 g_listed.insert((r.hash << 2) ^ r.rig);
     }
     if (!g_listed.count((model << 2) ^ uint64_t(rig)))
         return false;
     for (const Repl& r : g_repl)
-        if (r.hash == model && r.rig == rig && !r.never && !r.failed) // a file that failed to open does not count
+        if (r.hash == model && r.rig == rig && !r.never && !r.failed && !same_body_file(r)) // a file that failed to open does not count
             return true;
     return false;
 }
