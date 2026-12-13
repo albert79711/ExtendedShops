@@ -161,7 +161,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_dropped_free; // "free" kits dropped
 void save_locked()
 {
     std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
-                       "; Delete the file (or use \"Forget kept NPC styles\" in the menu) to start over.\n";
+                       "; Delete the file to start over.\n";
     char line[40];
     std::map<uint32_t, std::vector<uint32_t>> kept_out = g_kept, off_out = g_off;
     for (const auto* m : {&g_kept, &g_off})
@@ -3787,9 +3787,19 @@ void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& lis
     std::fprintf(f, "\n");
 }
 
+// A file of the mod that must not be lost is written beside itself (.tmp) and then put in the old one's place, so
+// a crash in the middle of the write leaves the old file whole (as KeptStyles.txt is saved).
+std::FILE* open_new_version(const std::wstring& path) { return _wfopen((path + L".tmp").c_str(), L"w"); }
+void put_new_version(std::FILE* f, const std::wstring& path)
+{
+    const bool ok = !std::ferror(f);
+    if (std::fclose(f) == 0 && ok)
+        MoveFileExW((path + L".tmp").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+}
+
 void save_backup_file(const LookBackup& b)
 {
-    std::FILE* f = _wfopen(backup_file().c_str(), L"w");
+    std::FILE* f = open_new_version(backup_file());
     if (!f)
         return;
     std::fprintf(f, "# ExtendedShops: the look before the random look (put back when it is switched off)\n");
@@ -3800,7 +3810,7 @@ void save_backup_file(const LookBackup& b)
     write_list(f, "own", b.own_worn);
     write_list(f, "ped", b.ped_npc);
     write_list(f, "invnpc", b.inv_npc);
-    std::fclose(f);
+    put_new_version(f, backup_file());
 }
 
 void load_backup_file()
@@ -6158,7 +6168,7 @@ std::wstring underwear_look_file()
 
 void underwear_looks_save()
 {
-    if (std::FILE* f = _wfopen(underwear_look_file().c_str(), L"w")) {
+    if (std::FILE* f = open_new_version(underwear_look_file())) {
         std::fprintf(f, "# learned in the tattoo studio: model add <kits> / model cat <clothing categories>\n");
         for (const auto& [m, l] : g_uw_looks) {
             std::fprintf(f, "%08X add", m);
@@ -6181,7 +6191,7 @@ void underwear_looks_save()
                 std::fprintf(f, "\n");
             }
         }
-        std::fclose(f);
+        put_new_version(f, underwear_look_file());
     }
 }
 
@@ -6829,13 +6839,13 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
     std::vector<uint32_t> on, parts;
     ped_worn_kits(ped, on, parts);
-    if (std::FILE* f = _wfopen(underwear_file().c_str(), L"w")) {
+    if (std::FILE* f = open_new_version(underwear_file())) {
         std::fprintf(f, "model %08X\n", g_player_model.load());
         for (uint32_t k : on)
             std::fprintf(f, "%08X\n", k);
         for (uint32_t k : look.add)
             std::fprintf(f, "-%08X\n", k);
-        std::fclose(f);
+        put_new_version(f, underwear_file());
     }
     // 0.32.69: the clothes come off the ped by kit type (0.32.67's base outfit load changed nothing). Types from the
     // ini ([Random] underwear_types, default the scripts' strip list 1,3,5-9 and 11); the log names every kit's type.
