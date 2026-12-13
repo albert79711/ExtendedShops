@@ -860,6 +860,66 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
     g_log(line);
 }
 
+// 0.32.224 research (Nico 2026-12-13: "do exactly what the game does"; the game's own purchase does not un-wear the
+// old NPC make-up nor wear the new one, a game make-up's does): every table entry of the make-up template, of game
+// make-ups and of NPC make-ups as hex, to see which fields the copies share with the template.
+void dump_entry(size_t k, uint32_t key, const char* what)
+{
+    const TableState& st = g_tables[k];
+    const DbTable& t = kDbTables[k];
+    if (!st.db || !st.array)
+        return;
+    const uint16_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
+    const uint8_t* arr = *reinterpret_cast<uint8_t* const*>(st.db + t.ptr_off);
+    const uint8_t* e = arr ? find_entry(arr, n, t.stride, key) : nullptr;
+    std::string line = std::string("item entry ") + t.name + " " + what + " ";
+    char b[16];
+    std::snprintf(b, sizeof b, "%08X:", key);
+    line += b;
+    if (!e) {
+        g_log(line + " none");
+        return;
+    }
+    for (size_t i = 0; i + 4 <= t.stride; i += 4) {
+        std::snprintf(b, sizeof b, " %08X", *reinterpret_cast<const uint32_t*>(e + i));
+        line += b;
+    }
+    g_log(line);
+}
+
+void dump_makeup_entries()
+{
+    constexpr uint32_t kMakeupCategory = 0x4BDD4939u;
+    std::vector<uint32_t> game, npc;
+    const TableState& st = g_tables[2];
+    const DbTable& t = kDbTables[2];
+    const uint16_t n = *reinterpret_cast<const uint16_t*>(st.db + t.count_off);
+    const uint8_t* arr = *reinterpret_cast<uint8_t* const*>(st.db + t.ptr_off);
+    for (size_t i = 0; arr && i < n; ++i) {
+        const uint8_t* e = arr + i * t.stride;
+        bool cat = false;
+        for (size_t b = 4; b + 4 <= t.stride; b += 4)
+            cat = cat || *reinterpret_cast<const uint32_t*>(e + b) == kMakeupCategory;
+        if (!cat)
+            continue;
+        const uint32_t key = *reinterpret_cast<const uint32_t*>(e);
+        auto& v = is_virtual_item(key) ? npc : game;
+        if (v.size() < 4)
+            v.push_back(key);
+    }
+    g_log("item entry research: make-up template 515A57C5, " + std::to_string(game.size()) + " game and " +
+          std::to_string(npc.size()) + " NPC make-ups with category 4BDD4939 in the definitions");
+    for (size_t k = 0; k < 3; ++k) {
+        dump_entry(k, 0x515A57C5u, "template");
+        for (uint32_t g : game)
+            dump_entry(k, g, "game");
+        for (uint32_t v : npc)
+            dump_entry(k, v, "NPC");
+        dump_entry(k, 0x01BD932Cu, "NPC");
+        dump_entry(k, 0x061AD6FEu, "NPC");
+    }
+}
+
 void item_tables_tick(uintptr_t image_base)
 {
     if (!image_base)
@@ -887,6 +947,11 @@ void item_tables_tick(uintptr_t image_base)
             dump_kit_store(image_base, g_kit_dump_path.c_str());
     }
     extend_tables(image_base);
+    static bool dumped = false;
+    if (!dumped && g_log && g_tables[2].array) {
+        dumped = true;
+        dump_makeup_entries();
+    }
 }
 
 size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store)
