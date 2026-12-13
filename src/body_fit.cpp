@@ -1748,3 +1748,81 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 }
 
 } // namespace extshops
+
+namespace extshops {
+// 0.32.324 (Nico 19:18 local 12-13: "NPCs bleiben auch korrekt selbst wenn sie die gleiche Frisur tragen?" - no:
+// one file per model for everyone, so an NPC of the other body wearing exactly the player's style drew the shape
+// fitted for the player). The NPC guard in kept_styles asks these two for each kit an NPC nearby wears.
+namespace {
+// g_mx held: calls fn(model, repl index) for every part model of a kit and its base kits (up to 3)
+template <typename Fn>
+void each_kit_repl(uint32_t kit, Fn&& fn)
+{
+    if (!kit || g_repl.empty())
+        return;
+    if (g_model_repl_size != g_repl.size())
+        build_model_repl();
+    uintptr_t rec = kit_record(kit);
+    if (!rec) {
+        static uint64_t indexed_at = 0;
+        if (GetTickCount64() - indexed_at > 5000) {
+            indexed_at = GetTickCount64();
+            build_index();
+            rec = kit_record(kit);
+        }
+    }
+    for (int depth = 0; depth < 4 && rec; ++depth) {
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            uint64_t m = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            const auto it = g_model_repl.find(m);
+            if (it == g_model_repl.end())
+                continue;
+            for (uint32_t q : it->second)
+                if (q < g_repl.size() && fn(m, q))
+                    return;
+        }
+        rec = base ? kit_record(base) : 0;
+    }
+}
+} // namespace
+
+uint64_t body_fit_kit_clash(uint32_t kit, int body)
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base || (body != 1 && body != 2))
+        return 0;
+    uint64_t hit = 0;
+    each_kit_repl(kit, [&](uint64_t m, uint32_t q) {
+        const Repl& r = g_repl[q];
+        if (r.ours && r.rig != body) {
+            hit = m;
+            return true;
+        }
+        return false;
+    });
+    return hit;
+}
+
+bool body_fit_kit_free(uint32_t kit)
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base)
+        return false;
+    bool free = true;
+    each_kit_repl(kit, [&](uint64_t, uint32_t q) {
+        if (g_repl[q].ours || g_need.count(q) || g_comp.count(q)) {
+            free = false;
+            return true;
+        }
+        return false;
+    });
+    return free;
+}
+
+} // namespace extshops
