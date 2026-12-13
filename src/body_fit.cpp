@@ -378,6 +378,21 @@ PassCount g_pass;
 bool g_pass_quiet = true;
 int g_pass_rig = 0;      // the body of the pass that is under way (g_repl_cursor != 0)
 bool g_pass_redo = false; // a pass that ended in the per-frame tick put replacements on: fitted kits are redone
+// 0.32.297: ONLY the slots of styles the player wears, keeps or previews stream a converted file. Before, every
+// converted file of the played body was switched on (12,600 files): a slot is shared by everyone, so every NPC of
+// the other body wearing one of those models drew it fitted to the player's head - female NPCs with brows and
+// lashes floating 9 cm above/in front of the face while Jason was played (Nico 2026-12-13 18:40), male NPC beards
+// 9 cm low while Lucia was played. An NPC wearing the same model as the player at the same time still shares it.
+std::unordered_set<size_t> g_need;           // Repl indices wanted (both bodies; repl_one checks the body)
+bool g_need_ready = false;                   // false: nothing known yet, every listed slot of the body is wanted
+std::vector<uint32_t> g_need_worn;           // kits on the played ped (body_fit_tick)
+std::vector<uint32_t> g_need_kept_own, g_need_kept_other; // kept styles (kept_styles, every 5 s)
+std::unordered_map<uint32_t, uint64_t> g_need_prev; // kit -> time of the last shop preview
+uint64_t g_need_saved_at = 0;
+bool g_need_dirty = false;
+bool needed(size_t idx) { return !g_need_ready || g_need.count(idx) != 0; }
+void need_rebuild();
+void need_load_saved();
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -395,7 +410,7 @@ bool repl_one(size_t idx, int rig)
                 r.ours = true;
         }
     }
-    const bool want = (rig == r.rig || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+    const bool want = ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
     if (r.fresh && (r.failed || r.never || r.rig != rig)) {
         r.fresh = false;
     } else if (r.fresh && want == r.ours) {
@@ -776,6 +791,8 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         }
     g_repl.clear();
     g_listed_n = size_t(-1);
+    g_need.clear();
+    g_need_ready = false; // indices change: rebuilt from the kits at the next tick
     g_repl_cursor = 0;
     g_pass_quiet = true;
     g_model_repl_size = SIZE_MAX;
@@ -1116,6 +1133,11 @@ void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::
         g_comp.clear();
         return;
     }
+    if (g_need_kept_own != own || g_need_kept_other != other) {
+        g_need_kept_own = own;
+        g_need_kept_other = other;
+        need_rebuild();
+    }
     const int other_rig = g_rig == 1 ? 2 : 1;
     std::unordered_set<size_t> comp = repl_of_kits(other, other_rig);
     if (!comp.empty()) {
@@ -1142,7 +1164,7 @@ bool repl_holds(const Repl& r)
         return !g_comp.count(size_t(&r - g_repl.data()));
     // 0.32.219: also a slot that should stream the converted file but never got it because the game loaded it
     // first (worn at the game start: Nico 23:30, NPC beard 2's mustache kept the old shape for good)
-    if ((!r.fresh && r.ours) || r.rig != g_rig || r.failed || r.never)
+    if ((!r.fresh && r.ours) || r.rig != g_rig || r.failed || r.never || !needed(size_t(&r - g_repl.data())))
         return false;
     const uint32_t str = str_of(r.hash, r.type);
     return str != 0xFFFFFFFF && slot_loaded(str);
@@ -1310,11 +1332,128 @@ int swap_kit_now(uint32_t kit)
     }
     return on + back;
 }
+
+// g_mx held: the Repl indices of a kit (its record and up to 3 base records) for one body
+void need_add_kit(std::unordered_set<size_t>& out, uint32_t kit, int rig)
+{
+    if (!kit || !rig)
+        return;
+    if (g_model_repl_size != g_repl.size())
+        build_model_repl();
+    uintptr_t rec = kit_record(kit);
+    for (int depth = 0; depth < 4 && rec; ++depth) {
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            uint64_t m = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            const auto it = g_model_repl.find(m);
+            if (it == g_model_repl.end())
+                continue;
+            for (uint32_t q : it->second)
+                if (q < g_repl.size() && g_repl[q].rig == rig)
+                    out.insert(q);
+        }
+        rec = base ? kit_record(base) : 0;
+    }
+}
+void need_save()
+{
+    if (!g_need_dirty || g_dir_utf8.empty() || GetTickCount64() - g_need_saved_at < 10000)
+        return;
+    g_need_dirty = false;
+    g_need_saved_at = GetTickCount64();
+    if (FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "w")) {
+        fputs("# ExtendedShops: converted slots the characters' styles use (read at the next game start)\n", f);
+        for (size_t q : g_need)
+            if (q < g_repl.size())
+                fprintf(f, "%u %016llX %u\n", g_repl[q].type, (unsigned long long)g_repl[q].hash, unsigned(g_repl[q].rig));
+        fclose(f);
+    }
+}
+// g_mx held: the wanted set from the worn, kept and previewed kits
+void need_rebuild()
+{
+    if (!g_rig || g_repl.empty())
+        return;
+    const int other = g_rig == 1 ? 2 : 1;
+    std::unordered_set<size_t> out;
+    for (uint32_t k : g_need_worn)
+        need_add_kit(out, k, g_rig);
+    for (uint32_t k : g_need_kept_own)
+        need_add_kit(out, k, g_rig);
+    for (uint32_t k : g_need_kept_other) // ready for a switch (the companion streams them through g_comp)
+        need_add_kit(out, k, other);
+    const uint64_t now = GetTickCount64();
+    for (auto it = g_need_prev.begin(); it != g_need_prev.end();) {
+        if (now - it->second > 180000) {
+            it = g_need_prev.erase(it);
+            continue;
+        }
+        need_add_kit(out, it->first, g_rig);
+        ++it;
+    }
+    if (g_need_ready && out == g_need)
+        return;
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line, "body fit: %zu converted slots in use by the characters' styles (all other slots keep the game's own files for NPCs)", out.size());
+        g_log(line);
+    }
+    g_need = std::move(out);
+    g_need_ready = true;
+    g_need_dirty = true;
+    g_pass_redo = true; // a pass now: newly wanted slots on, the rest back
+}
+// g_mx held, game start: the list saved last session (before the player's kits can be read)
+void need_load_saved()
+{
+    if (g_need_ready || g_repl.empty())
+        return;
+    FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "r");
+    if (!f)
+        return; // first start with this build: every listed slot of the body, until the player's kits are read
+    std::unordered_map<uint64_t, size_t> at;
+    at.reserve(g_repl.size() * 2);
+    for (size_t q = 0; q < g_repl.size(); ++q)
+        at[g_repl[q].hash * 31 + uint64_t(g_repl[q].type) * 4 + g_repl[q].rig] = q;
+    char line[128];
+    std::unordered_set<size_t> out;
+    while (fgets(line, sizeof line, f)) {
+        unsigned type = 0, rig = 0;
+        unsigned long long h = 0;
+        if (line[0] == '#' || sscanf(line, "%u %llx %u", &type, &h, &rig) != 3)
+            continue;
+        const auto it = at.find(uint64_t(h) * 31 + uint64_t(type) * 4 + rig);
+        if (it != at.end())
+            out.insert(it->second);
+    }
+    fclose(f);
+    g_need = std::move(out);
+    g_need_ready = true;
+    if (g_log) {
+        char l2[160];
+        std::snprintf(l2, sizeof l2, "body fit: %zu converted slots of the last session's styles wanted at the start", g_need.size());
+        g_log(l2);
+    }
+}
 } // namespace
 
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
+    if (g_rig && g_need_ready) {
+        // 0.32.297: wanted before the swap (repl_one only swaps wanted slots)
+        const bool fresh = g_need_prev.find(kit) == g_need_prev.end();
+        g_need_prev[kit] = GetTickCount64();
+        if (fresh) {
+            need_add_kit(g_need, kit, g_rig);
+            g_need_dirty = true;
+        }
+    }
     swap_kit_now(kit);
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
@@ -1351,6 +1490,7 @@ void body_fit_early_tick(double dt)
     const int last_rig = last_body_rig();
     if (!last_rig)
         return;
+    need_load_saved();
     static double since = 2.0;
     static bool told = false;
     if ((since += dt) < 1.0 && !g_repl_cursor)
@@ -1400,6 +1540,7 @@ namespace {
 // g_mx held: the played body changed
 void rig_changed(int rig)
 {
+    need_load_saved(); // 0.32.297: a game start / hot reload: the saved wanted list before the first pass
     undo_all();
     g_rig = rig;
     g_repl_cursor = 0;
@@ -1518,6 +1659,18 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     if (since < 2.0 || g_repl_cursor)
         return reload;
     since = 0.0;
+    {
+        // 0.32.297: the wanted slots follow what the player wears (need_rebuild asks a pass when it changed)
+        std::vector<uint32_t> worn, wparts;
+        if (ped.valid() && ped_worn_kits(ped, worn, wparts)) {
+            std::sort(worn.begin(), worn.end());
+            if (worn != g_need_worn || !g_need_ready) {
+                g_need_worn = std::move(worn);
+                need_rebuild();
+            }
+        }
+        need_save();
+    }
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself
         std::vector<uint32_t> again;
