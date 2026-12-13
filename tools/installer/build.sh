@@ -40,8 +40,6 @@ fi
 
 mkdir -p build/installer "$root/build"
 python3 pack_payload.py "$payload" build/installer/payload.bin
-# Intro clip (make_intro.py writes intro/intro.bin); without one the installer shows only the logo intro.
-if [[ -f intro/intro.bin ]]; then cp intro/intro.bin build/installer/intro.bin; else printf 'NONE' >build/installer/intro.bin; fi
 python3 - "$root/assets/logo/logo_256.png" build/installer/app.ico <<'PY'
 import sys
 from PIL import Image
