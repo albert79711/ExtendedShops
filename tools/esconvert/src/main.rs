@@ -92,11 +92,11 @@ fn f32_to_f16(v: f32) -> u16 {
 /// Raise RULES_* when a change affects every unit of that kind, add a FIXES line when it affects some of them
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
-const RULES_M: u32 = 7;
+const RULES_M: u32 = 7; // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
 const RULES_H: u32 = 10; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
 const RULES_A: u32 = 11; // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[];
-const CONVERTER_BUILD: u32 = 343;
+const CONVERTER_BUILD: u32 = 348;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -831,6 +831,24 @@ fn run() -> Result<()> {
         let _ = std::fs::write(out.join("convert_coverage.txt"), cov);
         eprintln!("kit models: {added} models not in the list added");
     }
+    // 0.32.348 (Nico: beards don't fit even on Jason, mostly at the upper lip): face pieces fitted to the OWN body's
+    // character too - a male beard/brow/lash made for the male base head onto Jason's head (job body 3, file r2), a
+    // female one onto Lucia's (body 4, file r1); Jason's head differs from the base head by up to 8 mm at the lips
+    {
+        let mut extra: Vec<(String, u8)> = Vec::new();
+        for (n, b) in jobs.iter() {
+            let face = n.starts_with("beard") || n.starts_with("brows") || n.starts_with("lashes");
+            if !face { continue; }
+            let own = if *b == 1 { 3u8 } else if *b == 2 { 4u8 } else { continue };
+            if !extra.iter().any(|(m, x)| m == n && *x == own) { extra.push((n.clone(), own)); }
+        }
+        eprintln!("face pieces fitted to their own body's character too: {}", extra.len());
+        for (n, b) in extra {
+            let base = n.strip_suffix("_full").unwrap_or(&n).to_string();
+            hair.push((base, b));
+            jobs.push((n, b));
+        }
+    }
     let strand_parts = |base: &str| -> Vec<String> {
         HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty()).map(|x| format!("{base}{x}"))
             .filter(|n| index.get(&name64(n)).is_some_and(|f| arcs[f.arc].entries[f.entry].ty == Some(88))).collect()
@@ -906,8 +924,8 @@ fn run() -> Result<()> {
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
         match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }
     };
-    let fits: Option<(Field, Field)> = if args.iter().any(|a| a == "--no-fit") { None } else {
-        let r = (|| -> Result<(Field, Field)> {
+    let fits: Option<(Field, Field, Field, Field)> = if args.iter().any(|a| a == "--no-fit") { None } else {
+        let r = (|| -> Result<(Field, Field, Field, Field)> {
             let h = |n: &str| -> Result<field::Head> { let (d, v) = read(n)?; field::read_head(&d, v).with_context(|| n.to_string()) };
             let mbase = h("head_mr1_base_000_m_full+hi")?;
             let fbase = h("head_fr1_base_000_m_full+hi")?;
@@ -915,11 +933,13 @@ fn run() -> Result<()> {
             let jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
             let t1 = head_move(&male, &female);
             let t2 = head_move(&female, &male);
-            Ok((Field::new(&mbase, &lucia, [t1[3][0], t1[3][1], t1[3][2]])?, Field::new(&fbase, &jason, [t2[3][0], t2[3][1], t2[3][2]])?))
+            Ok((Field::new(&mbase, &lucia, [t1[3][0], t1[3][1], t1[3][2]])?, Field::new(&fbase, &jason, [t2[3][0], t2[3][1], t2[3][2]])?,
+                Field::new(&mbase, &jason, [0.0; 3])?, Field::new(&fbase, &lucia, [0.0; 3])?))
         })();
         match r { Ok(f) => Some(f), Err(e) => { eprintln!("surface fit off (heads not readable): {e:#}"); None } }
     };
-    let fit_for = |body: u8| -> Option<&Field> { fits.as_ref().map(|(a, b)| if body == 1 { a } else { b }) };
+    // body 1: male piece -> Lucia, 2: female -> Jason, 3: male -> Jason (own body), 4: female -> Lucia (own body)
+    let fit_for = |body: u8| -> Option<&Field> { fits.as_ref().map(|(a, b, c, d)| match body { 1 => a, 2 => b, 3 => c, _ => d }) };
     // self-check: every converted part, measured against the played character's head (see field::check)
     let check = std::cell::RefCell::new(String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n"));
     let check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
@@ -1071,14 +1091,15 @@ fn run() -> Result<()> {
         let key = format!("m:{body}:{n}");
         if jdone.contains(&key) && !reported.contains(&i) { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
-        let (from, to) = if *body == 1 { (&male, &female) } else { (&female, &male) };
-        let dir = out.join("converted").join(format!("r{body}"));
+        let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
+        let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
+        let dir = out.join("converted").join(format!("r{rig}"));
         std::fs::create_dir_all(&dir)?;
         // a style reported in a shop: four ways, the one that keeps the distances to the skin best is used
         let mut variant = 0usize;
         if reported.contains(&i) {
             if let (Some(f), Ok((d0, virt))) = (fit_for(*body), read(n)) {
-                let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
+                let remap = match *body { 1 => &remap_to_f, 2 => &remap_to_m, _ => &no_remap };
                 let base_fit = if n.starts_with("teethaccsgrills") { None } else { Some(f) };
                 let mut sc = [f64::MAX; 4]; // a way that fails stays at MAX
                 for v in 0..4 {
@@ -1106,7 +1127,7 @@ fn run() -> Result<()> {
                 let (mut d, virt) = read(&full)?;
                 // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
-                let remap = if *body == 1 { &remap_to_f } else { &remap_to_m };
+                let remap = match *body { 1 => &remap_to_f, 2 => &remap_to_m, _ => &no_remap };
                 let (fit, facev, remap) = match variant { 1 => (fit_for(*body), &face_all, remap), 2 => (None, &face, remap), 3 => (fit, &face, &no_remap), _ => (fit, &face, remap) };
                 let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, facev, remap)?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
@@ -1117,7 +1138,7 @@ fn run() -> Result<()> {
             match res {
                 Ok(z) => {
                     bytes += z;
-                    lines.push(format!("replace {:016X} {body} converted\\r{body}\\{full}.zdd", name64(&full)));
+                    lines.push(format!("replace {:016X} {rig} converted\\r{rig}\\{full}.zdd", name64(&full)));
                 }
                 Err(e) => {
                     failed += 1;
@@ -1135,9 +1156,10 @@ fn run() -> Result<()> {
         let key = format!("h:{body}:{b}");
         if jdone.contains(&key) && !reported.contains(&hi) { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
-        let (from, to) = if *body == 1 { (&male, &female) } else { (&female, &male) };
+        let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
+        let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
         let t = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => { eprintln!("{b}: head bone missing"); failed += 1; continue; } };
-        let dir = out.join("converted").join(format!("r{body}"));
+        let dir = out.join("converted").join(format!("r{rig}"));
         std::fs::create_dir_all(&dir)?;
         for part in strand_parts(b) {
             let res = (|| -> Result<u64> {
@@ -1163,7 +1185,7 @@ fn run() -> Result<()> {
             match res {
                 Ok(z) => {
                     bytes += z;
-                    lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{part}.strands", name64(&part)));
+                    lines.push(format!("replacet 88 {:016X} {rig} converted\\r{rig}\\{part}.strands", name64(&part)));
                 }
                 Err(e) => {
                     failed += 1;
@@ -1178,7 +1200,7 @@ fn run() -> Result<()> {
     // 0.32.206: strand parts the names list does not know (about 4,000: braids, coils, ties of NPC hair; Nico saw
     // them 9 cm too low on Jason): every other type 88 resource is placed by its points - the base head they lie on
     // decides the body - and converted for the other body. Off with --no-all88.
-    if let (Some((fm, ff)), false) = (fits.as_ref(), only || args.iter().any(|a| a == "--no-all88")) {
+    if let (Some((fm, ff, _, _)), false) = (fits.as_ref(), only || args.iter().any(|a| a == "--no-all88")) {
         let done: std::collections::HashSet<u64> = lines.iter().filter_map(|l| l.split_whitespace().nth(2).and_then(|h| u64::from_str_radix(h, 16).ok())).collect();
         let want_hair = kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
         let mut todo: Vec<(usize, usize)> = Vec::new();
@@ -1254,7 +1276,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 11): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 12): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
