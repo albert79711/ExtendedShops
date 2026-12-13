@@ -1,4 +1,5 @@
 #include "safe_lock.hpp"
+#include "game_image.hpp"
 #include <algorithm>
 #include <map>
 #include "item_tables.hpp"
@@ -61,22 +62,6 @@ struct TableState {
     bool failed = false;
 };
 TableState g_tables[std::size(kDbTables)];
-
-bool readable(const void* p, size_t n)
-{
-    auto at = reinterpret_cast<uintptr_t>(p);
-    const uintptr_t end = at + n;
-    if (!p || end < at)
-        return false;
-    while (at < end) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
-            (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !mbi.Protect)
-            return false;
-        at = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    }
-    return true;
-}
 
 const uint8_t* find_entry(const uint8_t* arr, size_t n, size_t stride, uint32_t key)
 {

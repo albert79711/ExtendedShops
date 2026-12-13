@@ -1,4 +1,5 @@
 #include "overlay_toast.hpp"
+#include "text.hpp"
 
 #include "mod_picture.hpp"
 
@@ -69,16 +70,6 @@ struct Slot {
 };
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
-
-std::wstring wide(const std::string& s)
-{
-    if (s.empty())
-        return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
-}
 
 // The largest visible window of this process is the game's.
 BOOL CALLBACK find_game_window(HWND h, LPARAM lp)

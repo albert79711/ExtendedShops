@@ -1,4 +1,5 @@
 #include "convert.hpp"
+#include "text.hpp"
 #include "dev_triggers.hpp"
 
 #include "body_fit.hpp"
@@ -41,12 +42,6 @@ void log(const std::string& s)
 {
     if (g_log)
         g_log("convert: " + s);
-}
-std::string narrow(const std::wstring& w)
-{
-    char b[1024] = {};
-    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, sizeof b, nullptr, nullptr);
-    return b;
 }
 int ini_int(const wchar_t* key, int def) { return GetPrivateProfileIntW(L"Convert", key, def, g_ini.c_str()); }
 void ini_set(const wchar_t* key, const std::wstring& v) { WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str()); }

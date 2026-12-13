@@ -7,18 +7,26 @@
 #include <cstring>
 
 namespace extshops {
-namespace {
 
-bool readable(const void* p, size_t n)
+bool readable(const void* p, size_t n, bool writable)
 {
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
+    auto at = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t end = at + n;
+    if (!p || end < at)
         return false;
-    if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
-        return false;
-    const auto end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    return reinterpret_cast<uintptr_t>(p) + n <= end;
+    do {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+            !mbi.Protect || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+            return false;
+        if (writable && !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY)))
+            return false;
+        at = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    } while (at < end);
+    return true;
 }
+
+namespace {
 
 template <typename T>
 bool read(uintptr_t addr, T& out)

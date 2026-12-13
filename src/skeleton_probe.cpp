@@ -22,14 +22,7 @@ constexpr uint32_t kPlayerPedRva = 0x0AB56E38; // CPed* of the played character 
 
 bool readable(uintptr_t p, size_t n)
 {
-    if (p < 0x10000)
-        return false;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<const void*>(p), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
-        return false;
-    if (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS))
-        return false;
-    return p + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return p >= 0x10000 && extshops::readable(reinterpret_cast<const void*>(p), n);
 }
 // Copies through ReadProcessMemory: a page the game frees between a check and the copy fails the call, it does not
 // fault the game.

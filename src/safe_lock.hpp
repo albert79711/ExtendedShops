@@ -13,12 +13,17 @@ namespace extshops {
 
 // Where re-entries are reported (the mod's log). Safe to call from any thread.
 void set_safe_lock_log(void (*log)(const char* text));
-void note_safe_lock_reentry(const char* what);
+void note_safe_lock_reentry(const char* what, const char* file = nullptr, int line = 0);
 
 // A mutex for std::lock_guard / std::unique_lock: the same thread may take it again (it is a recursive mutex
 // underneath); other threads wait as usual.
 class SafeMutex {
 public:
+    // Where the lock is declared (file and line, filled in by the compiler): a re-entry's log line names it.
+    explicit SafeMutex(const char* file = __builtin_FILE(), int line = __builtin_LINE()) : file_(file), line_(line) {}
+    SafeMutex(const SafeMutex&) = delete;
+    SafeMutex& operator=(const SafeMutex&) = delete;
+
     void lock()
     {
         mutex_.lock();
@@ -43,9 +48,11 @@ private:
     void reentered()
     {
         if (!reported_.exchange(true, std::memory_order_relaxed))
-            note_safe_lock_reentry("a lock of the mod was taken again on the thread that held it");
+            note_safe_lock_reentry("a lock of the mod was taken again on the thread that held it", file_, line_);
     }
     std::recursive_mutex mutex_;
+    const char* file_;
+    int line_;
     int depth_ = 0; // only touched by the thread that holds the lock
     std::atomic<bool> reported_{false};
 };

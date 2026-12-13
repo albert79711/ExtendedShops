@@ -1,4 +1,5 @@
 #include "mod_gui.hpp"
+#include "text.hpp"
 
 #include "gui_banner.hpp"
 #include "gui_presets.hpp"
@@ -211,16 +212,6 @@ bool decode_banner(int w, int h)
     g_banner_w = w;
     g_banner_h = h;
     return true;
-}
-
-std::wstring wide(const std::string& s)
-{
-    if (s.empty())
-        return {};
-    const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
-    std::wstring w(static_cast<size_t>(n), L'\0');
-    MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(), n);
-    return w;
 }
 
 bool game_in_front()

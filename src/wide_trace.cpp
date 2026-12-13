@@ -393,9 +393,9 @@ void wide_trace_purchase_started(const std::string& why)
         char line[420];
         int len = std::snprintf(line, sizeof line, "  box -%llu ms %s(", static_cast<unsigned long long>(now - e.ms),
                                 slot_name(e.slot));
-        for (int i = 0; i < e.n && i < 4 && len > 0 && len < static_cast<int>(sizeof line); ++i)
-            len += std::snprintf(line + len, sizeof line - len, "%s%llX", i ? ", " : "",
-                                 static_cast<unsigned long long>(e.a[i]));
+        for (int arg = 0; arg < e.n && arg < 4 && len > 0 && len < static_cast<int>(sizeof line); ++arg)
+            len += std::snprintf(line + len, sizeof line - len, "%s%llX", arg ? ", " : "",
+                                 static_cast<unsigned long long>(e.a[arg]));
         if (len > 0 && len < static_cast<int>(sizeof line))
             std::snprintf(line + len, sizeof line - len, e.have_result ? ") -> %llX" : ")",
                           static_cast<unsigned long long>(e.result));

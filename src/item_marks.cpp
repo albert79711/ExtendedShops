@@ -1,4 +1,5 @@
 #include "safe_lock.hpp"
+#include "game_image.hpp"
 #include "item_marks.hpp"
 #include "npc_outfits.hpp"
 #include "mod_actions.hpp"
@@ -50,19 +51,6 @@ struct UiBlock {
 static_assert(sizeof(UiBlock) == 0x28);
 
 constexpr uint16_t kMostLabels = 8;
-
-bool readable(const void* p, size_t n, bool writable = false)
-{
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!p || !VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
-        return false;
-    if (!mbi.Protect || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
-        return false;
-    if (writable && !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY)))
-        return false;
-    const auto end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    return reinterpret_cast<uintptr_t>(p) + n <= end;
-}
 
 // ---- labels of the other character's styles ---------------------------------------------------------------------
 
