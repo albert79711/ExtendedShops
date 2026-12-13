@@ -3,7 +3,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 0060FE0E,NPC Hairstyle 2,short,,hairtopknot_fr1_001_straight_l07_non_sm_p_full
 007641F6,NPC Hairstyle 3,short,,hairreceding_mr1_000_straight_l05_non_sb_m_full
 0091AC53,NPC Hairstyle 4,medium,,hairmullet_mr1_002_straight_l06_non_sb_m_full
-010C8F9C,NPC Hairstyle 5,not loaded by the game yet,,
+010C8F9C,NPC Hairstyle 5,long,,hairlob_fr1_000_wavy_l08_non_sb_m_full
 017AE5F6,NPC Hairstyle 6,long,,hairlob_fr1_041_straight_l09_non_sm_n_full
 01818E56,NPC Hairstyle 7,long,,hairponytail_fr1_036_straight_l08_non_sm_p_full
 01DCCFFF,NPC Hairstyle 8,medium,,hairreceding_mr1_008_straight_l04_f03_sb_n_full
@@ -14,7 +14,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 024914B8,NPC Hairstyle 13,short,,hairbun_fr1_001_wavy_l07_non_sb_m_full
 024CF158,NPC Hairstyle 14,medium,yes,hairdreadlocks_fr1_032_straight_l08_non_sb_n_full
 02779FB0,NPC Hairstyle 15,medium,,hairbob_mr1_014_straight_l06_non_sb_p_full
-027E576D,NPC Hairstyle 16,not loaded by the game yet,,
+027E576D,NPC Hairstyle 16,short,,hairflow_mr1_000_wavy_l03_non_sf_m_full
 02B84EE7,NPC Hairstyle 17,medium,,player_story000_00_hairponytail_fr1_002_wavy_l08_non_sm_m_full
 0304CF53,NPC Hairstyle 18,short,,hairmohawk_mr1_000_straight_l03_non_non_n_full
 0311046C,NPC Hairstyle 19,short,,haircaesar_mr1_010_straight_l04_non_sf_m_full
@@ -45,7 +45,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 0671ED12,NPC Hairstyle 44,long,,hairtopknot_fr1_000_wavy_l08_non_sb_m_full
 068EA7FA,NPC Hairstyle 45,short,,haircaesar_mr1_003_straight_l03_f01_sf_n_full
 069B1DCB,NPC Hairstyle 46,short,,hairbun_fr1_019_wavy_l07_non_sm_m_full
-06E09A76,NPC Hairstyle 47,not loaded by the game yet,,
+06E09A76,NPC Hairstyle 47,short,,hairmullet_mr1_000_straight_l06_non_sr_m_full
 0749B2D2,NPC Hairstyle 48,short,yes,hairdreadlocks_mr1_020_twisted_l04_non_sb_n_full
 0799433C,NPC Hairstyle 49,medium,,player_story000_00_hairponytail_fr1_002_wavy_l08_non_sm_p_full
 07BAC6E5,NPC Hairstyle 50,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
@@ -57,7 +57,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 091B60A3,NPC Hairstyle 56,short,,hairbun_mr1_011_curly_l03_non_non_n_full
 094CED3D,NPC Hairstyle 57,short,,hairbun_fr1_021_curly_l07_non_sb_n_full
 099DDF76,NPC Hairstyle 58,medium,,hairbun_fr1_004_wavy_l06_non_non_m_full
-09A1CCE0,NPC Hairstyle 59,not loaded by the game yet,,
+09A1CCE0,NPC Hairstyle 59,short,,hairknot_fr1_001_braided_l04_non_non_n_full
 09AB6F99,NPC Hairstyle 60,short,,hairbun_fr1_015_straight_l08_non_sb_p_full
 09F4EF4F,NPC Hairstyle 61,long,,hairlob_fr1_044_straight_l08_non_sm_n_full
 0AACAE9D,NPC Hairstyle 62,short,,hairflow_mr1_002_wavy_l05_non_non_m_full
@@ -156,7 +156,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 1DCDA41E,NPC Hairstyle 155,long,,hairponytail_fr1_008_curly_l08_non_sb_n_full
 1E2BD46E,NPC Hairstyle 156,long,,hairpigtails_fr1_002_wavy_l09_non_sm_n_full
 1E2CCC80,NPC Hairstyle 157,long,,hairlob_fr1_000_wavy_l08_non_sm_n_full
-1E4D5786,NPC Hairstyle 158,not loaded by the game yet,,
+1E4D5786,NPC Hairstyle 158,short,,haircrew_mr1_000_wavy_l03_non_sl_n_full
 1E6776EB,NPC Hairstyle 159,medium,,hairbob_fr1_000_straight_l05_non_sm_n_full
 1E9FC83D,NPC Hairstyle 160,medium,,hairafro_fr1_008_curly_l06_non_sm_n_full
 1EA3E1EE,NPC Hairstyle 161,medium,,hairmullet_mr1_001_wavy_l04_f03_sf_m_full
@@ -167,7 +167,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 1F251FFA,NPC Hairstyle 166,long,,hairlob_fr1_000_straight_l08_non_sr_n_full
 1F3412F4,NPC Hairstyle 167,short,,hairspiky_fr1_002_straight_l04_non_sl_n_full
 1F35EBFE,NPC Hairstyle 168,short,,hairpixie_fr1_001_straight_l03_non_sl_n_full
-1F69CEB2,NPC Hairstyle 169,not loaded by the game yet,,
+1F69CEB2,NPC Hairstyle 169,long,,hairlob_fr1_000_wavy_l08_non_sb_m_full
 1FB2996C,NPC Hairstyle 170,long,,hairlob_fr1_035_wavy_l08_non_sm_m_full
 1FD4854A,NPC Hairstyle 171,long,,hairpigtails_fr1_008_braided_l09_non_sm_n_full
 1FDB507F,NPC Hairstyle 172,long,,hairlob_fr1_042_straight_l07_non_sb_n_full
@@ -187,7 +187,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 2347F4A7,NPC Hairstyle 186,short,,hairafro_fr1_000_curly_l03_non_non_n_full
 2349F3AC,NPC Hairstyle 187,short,yes,hairdreadlocks_mr1_036_curly_l06_f01_sm_n_full
 24570322,NPC Hairstyle 188,short,,hairpixie_fr1_011_wavy_l04_f03_non_m_full
-248C8001,NPC Hairstyle 189,not loaded by the game yet,,
+248C8001,NPC Hairstyle 189,short,,hairbun_mr1_010_wavy_l05_non_sb_m_full
 249E520D,NPC Hairstyle 190,short,,hairflow_mr1_018_wavy_l04_non_sm_m_full
 24F828A8,NPC Hairstyle 191,medium,,hairafro_mr1_006_braided_l07_non_non_p_full
 25BB0C10,NPC Hairstyle 192,short,,hairbob_fr1_000_straight_l04_non_sr_n_full
@@ -195,7 +195,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 262C4C0D,NPC Hairstyle 194,short,,haircaesar_mr1_006_wavy_l01_non_sf_n_full
 262EB537,NPC Hairstyle 195,medium,,cs_asher_hairflow_mr1_000_wavy_l08_non_sm_m_full
 2637E515,NPC Hairstyle 196,medium,,hairbob_fr1_000_wavy_l06_non_sr_n_full
-26774779,NPC Hairstyle 197,not loaded by the game yet,,
+26774779,NPC Hairstyle 197,medium,,hairbob_fr1_028_curly_l06_non_sr_p_full
 26ABFCB5,NPC Hairstyle 198,medium,,hairmullet_mr1_002_straight_l07_f02_sf_m_full
 26D1688A,NPC Hairstyle 199,medium,,hairdreadlocks_mr1_018_braided_l06_non_sb_n_full
 27228947,NPC Hairstyle 200,long,,hairponytail_fr1_036_straight_l08_non_sm_p_full
@@ -277,7 +277,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 3672A27B,NPC Hairstyle 276,short,,hairmohawk_mr1_003_curly_l04_f02_sf_p_full
 36DD8A28,NPC Hairstyle 277,short,,hairreceding_mr1_005_wavy_l03_non_sr_m_full
 37199B3A,NPC Hairstyle 278,long,,hairafro_fr1_000_curly_l07_non_sm_m_full
-374B4D78,NPC Hairstyle 279,not loaded by the game yet,,
+374B4D78,NPC Hairstyle 279,medium,,hairlob_fr1_015_straight_l07_non_sl_m_full
 37BC807A,NPC Hairstyle 280,short,,hairbun_fr1_001_wavy_l07_non_sb_m_full
 37D50BF0,NPC Hairstyle 281,short,,hairbouffant_fr1_001_curly_l04_non_sf_n_full
 37FF72D2,NPC Hairstyle 282,short,,hairpixie_fr1_000_straight_l04_non_sr_n_full
@@ -307,16 +307,16 @@ kit,name in the shop,hair length (random look),dreads,hair model
 3DC66799,NPC Hairstyle 306,medium,,hairlob_fr1_019_wavy_l06_non_sr_m_full
 3DD43C5D,NPC Hairstyle 307,long,,hairponytail_fr1_015_straight_l08_non_sm_n_full
 3ECBC767,NPC Hairstyle 308,short,,hairbuzzcut_mr1_013_straight_l01_f01_non_n_full
-3EDF289B,NPC Hairstyle 309,not loaded by the game yet,,
+3EDF289B,NPC Hairstyle 309,short,,hairbun_mr1_032_braided_l07_non_sb_n_full
 3EFF8812,NPC Hairstyle 310,medium,,hairbob_fr1_000_wavy_l06_non_sr_n_full
 3F93A5D1,NPC Hairstyle 311,medium,,hairflow_mr1_027_wavy_l05_non_sf_n_full
-3FA7CF16,NPC Hairstyle 312,not loaded by the game yet,,
+3FA7CF16,NPC Hairstyle 312,medium,,u_m_m_raymond_hairdreadlocks_mr1_000_braided_l08_non_sb_n_full
 3FC4B6E2,NPC Hairstyle 313,medium,,hairbun_fr1_001_straight_l07_non_sb_m_full
 408EB235,NPC Hairstyle 314,medium,,hairfrenchbraid_fr1_000_straight_l07_non_sr_n_full
 41193C50,NPC Hairstyle 315,long,,hairlob_fr1_038_straight_l06_non_sm_n_full
 416C646B,NPC Hairstyle 316,short,,hairbuzzcut_mr1_002_straight_l01_non_non_n_full
 416E38DF,NPC Hairstyle 317,medium,,hairmullet_fr1_003_wavy_l08_non_non_m_full
-417B0E08,NPC Hairstyle 318,not loaded by the game yet,,
+417B0E08,NPC Hairstyle 318,short,,hairspiky_fr1_003_straight_l03_non_sb_p_full
 41D08EB7,NPC Hairstyle 319,short,,hairfohawk_mr1_001_straight_l03_f02_non_p_full
 4218A920,NPC Hairstyle 320,short,,hairbuzzcut_mr1_000_straight_l02_non_non_n_full
 422567B9,NPC Hairstyle 321,short,,haircombover_mr1_000_wavy_l03_f01_sl_m_full
@@ -369,7 +369,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 49B75CE1,NPC Hairstyle 368,not loaded by the game yet,,
 49DF6AC2,NPC Hairstyle 369,medium,,hairdreadlocks_fr1_008_braided_l07_non_non_n_full
 4A00164D,NPC Hairstyle 370,long,,hairboxbraid_fr1_001_braided_l09_non_sm_n_full
-4A15B82E,NPC Hairstyle 371,not loaded by the game yet,,
+4A15B82E,NPC Hairstyle 371,short,,hairponytail_fr1_043_braided_l04_non_sm_n_full
 4A34B485,NPC Hairstyle 372,short,,hairquiff_mr1_006_straight_l03_f02_sl_p_full
 4AEA963E,NPC Hairstyle 373,short,,hairreceding_mr1_004_straight_l04_non_sb_m_full
 4B5F8F53,NPC Hairstyle 374,long,,cs_baelux_hairafro_fr1_000_braided_l08_non_sr_p_full
@@ -384,7 +384,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 4D14A950,NPC Hairstyle 383,short,,hairquiff_mr1_007_straight_l03_f01_sf_p_full
 4D8422AF,NPC Hairstyle 384,short,,player_story000_00_hairbuzzcut_fr1_000_straight_l01_non_non_n_full
 4DB228CC,NPC Hairstyle 385,short,,hairafro_fr1_010_curly_l03_non_non_n_full
-4DC95309,NPC Hairstyle 386,not loaded by the game yet,,
+4DC95309,NPC Hairstyle 386,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
 4E975100,NPC Hairstyle 387,long,yes,hairdreadlocks_mr1_001_straight_l07_non_sb_m_full
 4EACD643,NPC Hairstyle 388,short,,hairmullet_fr1_004_straight_l05_non_non_p_full
 4EEC3D1E,NPC Hairstyle 389,short,,hairfohawk_mr1_000_straight_l03_non_sf_m_full
@@ -478,7 +478,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 5FE7AFEE,NPC Hairstyle 478,medium,,hairafro_mr1_014_curly_l05_non_sm_n_full
 5FFAF307,NPC Hairstyle 479,medium,,hairbob_fr1_016_straight_l06_non_sm_n_full
 6018910D,NPC Hairstyle 480,medium,,hairmullet_mr1_000_wavy_l04_non_sf_m_full
-60398C14,NPC Hairstyle 481,not loaded by the game yet,,
+60398C14,NPC Hairstyle 481,long,,hairlob_fr1_050_curly_l09_non_sr_n_full
 603B9276,NPC Hairstyle 482,short,,hairhightop_mr1_001_curly_l03_f01_non_n_full
 6065B7B2,NPC Hairstyle 483,short,,hairafro_mr1_001_curly_l02_non_non_n_full
 60B8CDFB,NPC Hairstyle 484,short,,hairafro_mr1_016_curly_l05_non_sf_m_full
@@ -492,7 +492,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 629185D4,NPC Hairstyle 492,medium,,hairbob_mr1_025_straight_l05_non_sm_m_full
 62B37705,NPC Hairstyle 493,long,,hairponytail_fr1_003_braided_l09_non_non_m_full
 62D9EEF5,NPC Hairstyle 494,medium,,hairmullet_mr1_002_straight_l07_f02_sf_m_full
-62F13CC6,NPC Hairstyle 495,not loaded by the game yet,,
+62F13CC6,NPC Hairstyle 495,short,,hairbun_mr1_010_wavy_l05_non_sb_m_full
 62FAAC6D,NPC Hairstyle 496,long,,hairlob_fr1_030_wavy_l08_non_sb_p_full
 63D7966D,NPC Hairstyle 497,short,yes,hairdreadlocks_mr1_015_curly_l06_non_non_m_full
 63FD9682,NPC Hairstyle 498,short,,hairafropuff_fr1_000_curly_l06_non_sb_n_full
@@ -511,7 +511,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 668D113F,NPC Hairstyle 511,short,,hairreceding_mr1_010_straight_l02_non_non_m_full
 668FD5A1,NPC Hairstyle 512,short,,hairpixie_fr1_001_wavy_l04_non_sr_n_full
 66B21197,NPC Hairstyle 513,short,,hairflow_mr1_015_wavy_l06_non_sf_m_full
-679EF0F1,NPC Hairstyle 514,not loaded by the game yet,,
+679EF0F1,NPC Hairstyle 514,medium,,hairflow_mr1_000_wavy_l08_non_sm_m_full
 67C23C7B,NPC Hairstyle 515,short,,hairpixie_fr1_016_straight_l03_non_sr_n_full
 68081E19,NPC Hairstyle 516,long,,hairponytail_fr1_044_wavy_l08_non_sb_m_full
 68132566,NPC Hairstyle 517,short,,hairafro_mr1_001_curly_l02_non_non_n_full
@@ -564,7 +564,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 722EFCB7,NPC Hairstyle 564,short,,hairbun_mr1_004_wavy_l06_non_sb_n_full
 725AF07D,NPC Hairstyle 565,short,,hairquiff_mr1_000_straight_l03_non_sl_m_full
 72B5A434,NPC Hairstyle 566,medium,,hairdreadlocks_mr1_028_braided_l06_non_sb_n_full
-72BC9B7B,NPC Hairstyle 567,not loaded by the game yet,,
+72BC9B7B,NPC Hairstyle 567,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
 72CC9F14,NPC Hairstyle 568,long,,hairponytail_fr1_006_straight_l09_non_non_n_full
 7344BFEB,NPC Hairstyle 569,medium,,hairreceding_mr1_000_straight_l06_non_sm_m_full
 7348FD6E,NPC Hairstyle 570,short,yes,hairdreadlocks_mr1_020_twisted_l04_non_sb_n_full
@@ -594,20 +594,20 @@ kit,name in the shop,hair length (random look),dreads,hair model
 7924F02B,NPC Hairstyle 594,medium,,hairmullet_mr1_000_wavy_l04_non_sf_m_full
 79325822,NPC Hairstyle 595,medium,,hairlob_mr1_047_straight_l07_non_sf_m_full
 794F2505,NPC Hairstyle 596,medium,,hairlob_fr1_009_straight_l07_non_sr_m_full
-79AA7BC6,NPC Hairstyle 597,not loaded by the game yet,,
+79AA7BC6,NPC Hairstyle 597,short,,hairpixie_fr1_001_wavy_l04_non_sr_n_full
 79C71A69,NPC Hairstyle 598,short,,haircornrows_fr1_004_braided_l07_non_non_n_full
-79D66BB2,NPC Hairstyle 599,not loaded by the game yet,,
+79D66BB2,NPC Hairstyle 599,short,,hairbun_mr1_011_curly_l03_non_non_n_full
 79E20F87,NPC Hairstyle 600,long,,hairpigtails_fr1_002_wavy_l09_non_sm_n_full
 79F766FB,NPC Hairstyle 601,medium,,hairpixie_fr1_003_straight_l04_non_non_m_full
 79FCA2F5,NPC Hairstyle 602,short,,haircrew_mr1_000_straight_l03_f03_sr_p_full
 7A1EAF49,NPC Hairstyle 603,short,,hairquiff_mr1_002_straight_l03_f02_sr_p_full
-7A20ABAB,NPC Hairstyle 604,not loaded by the game yet,,
+7A20ABAB,NPC Hairstyle 604,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
 7A538A07,NPC Hairstyle 605,short,,hairspiky_mr1_006_straight_l02_non_sf_p_full
 7AD2AE8E,NPC Hairstyle 606,long,,hairlob_fr1_035_wavy_l08_non_sm_m_full
 7AFF49B9,NPC Hairstyle 607,short,,hairtopknot_fr1_009_wavy_l06_non_sf_n_full
 7B0BD7A2,NPC Hairstyle 608,short,,hairafropuff_fr1_002_curly_l06_non_sb_n_full
 7BB8496F,NPC Hairstyle 609,short,,hairhightop_mr1_001_curly_l03_f01_non_n_full
-7BBC9B5A,NPC Hairstyle 610,not loaded by the game yet,,
+7BBC9B5A,NPC Hairstyle 610,short,,hairpixie_fr1_001_straight_l04_non_sl_n_full
 7C28EDF5,NPC Hairstyle 611,long,,hairponytail_fr1_010_straight_l08_non_sl_p_full
 7C45AA62,NPC Hairstyle 612,medium,,hairponytail_fr1_012_straight_l08_non_sb_p_full
 7C5B95D3,NPC Hairstyle 613,short,,cs_rafa_hairquiff_mr1_001_straight_l03_f02_sl_m_full
@@ -667,7 +667,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 85CF0F27,NPC Hairstyle 667,long,,hairpigtails_fr1_009_straight_l08_non_sf_m_full
 8671DF20,NPC Hairstyle 668,medium,,hairflow_mr1_020_wavy_l05_non_sr_n_full
 86A5DB96,NPC Hairstyle 669,medium,yes,hairdreadlocks_mr1_003_straight_l08_non_sb_m_full
-86F0E123,NPC Hairstyle 670,not loaded by the game yet,,
+86F0E123,NPC Hairstyle 670,medium,,u_m_m_raymond_hairdreadlocks_mr1_000_braided_l08_non_sb_n_full
 8722E103,NPC Hairstyle 671,long,,hairboxbraid_fr1_002_curly_l09_non_non_n_full
 872F1EF4,NPC Hairstyle 672,short,,haircornrows_mr1_011_braided_l04_f01_non_n_full
 87968436,NPC Hairstyle 673,short,,hairbob_fr1_002_straight_l05_non_sr_n_full
@@ -685,7 +685,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 8948731B,NPC Hairstyle 685,short,,hairtopknot_fr1_005_straight_l07_non_sb_m_full
 897264E3,NPC Hairstyle 686,short,,hairhightop_mr1_001_curly_l03_f01_non_n_full
 8985493A,NPC Hairstyle 687,short,,hairquiff_mr1_000_straight_l03_non_sl_n_full
-8A19D7D5,NPC Hairstyle 688,not loaded by the game yet,,
+8A19D7D5,NPC Hairstyle 688,short,,hairpompadour_mr1_000_straight_l03_f01_sb_p_full
 8A8FC6F6,NPC Hairstyle 689,medium,,hairponytail_fr1_012_straight_l08_non_sb_p_full
 8AB4E6C3,NPC Hairstyle 690,long,,hairlob_fr1_002_straight_l08_non_sf_n_full
 8ABB77A8,NPC Hairstyle 691,long,,hairponytail_fr1_028_curly_l08_non_sl_m_full
@@ -706,7 +706,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 8F048C05,NPC Hairstyle 706,medium,,hairbob_fr1_009_wavy_l07_non_sb_m_full
 8F20A9A1,NPC Hairstyle 707,short,,hairafropuff_mr1_006_curly_l06_non_sb_n_full
 8F2237AF,NPC Hairstyle 708,long,,hairponytail_fr1_035_wavy_l08_non_sm_n_full
-8F272733,NPC Hairstyle 709,not loaded by the game yet,,
+8F272733,NPC Hairstyle 709,short,,hairmullet_mr1_000_straight_l06_non_sr_m_full
 8F29141D,NPC Hairstyle 710,medium,,hairbun_fr1_007_straight_l07_non_sr_w_full
 8F3FF20C,NPC Hairstyle 711,medium,,hairhalfbun_mr1_000_wavy_l06_non_sb_m_full
 8F7D7A5D,NPC Hairstyle 712,long,,hairlob_fr1_050_curly_l09_non_sr_n_full
@@ -733,7 +733,7 @@ kit,name in the shop,hair length (random look),dreads,hair model
 95A458CF,NPC Hairstyle 733,medium,,hairbob_fr1_016_straight_l06_non_sm_n_full
 95A46945,NPC Hairstyle 734,long,,hairlob_fr1_031_wavy_l08_non_non_p_full
 95EB2E34,NPC Hairstyle 735,short,,hairponytail_fr1_037_straight_l05_non_sm_n_full
-95EC431C,NPC Hairstyle 736,not loaded by the game yet,,
+95EC431C,NPC Hairstyle 736,short,,hairafropuff_fr1_003_curly_l05_non_sm_n_full
 961B65D6,NPC Hairstyle 737,short,,haircaesar_mr1_004_wavy_l04_f03_sr_n_full
 962FE78C,NPC Hairstyle 738,short,,hairpixie_fr1_013_straight_l03_non_sf_m_full
 96394884,NPC Hairstyle 739,medium,,hairbob_fr1_013_wavy_l05_non_non_p_full
@@ -821,7 +821,7 @@ A56BA4BF,NPC Hairstyle 820,short,,hairflow_mr1_016_wavy_l04_non_sf_m_full
 A5B42FB1,NPC Hairstyle 821,short,,hairbob_fr1_002_straight_l05_non_sr_n_full
 A5C85C7E,NPC Hairstyle 822,short,,hairflow_mr1_008_straight_l03_f03_sr_n_full
 A6591179,NPC Hairstyle 823,long,,hairponytail_fr1_044_wavy_l08_non_sb_m_full
-A66082C2,NPC Hairstyle 824,not loaded by the game yet,,
+A66082C2,NPC Hairstyle 824,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
 A6A9A0AC,NPC Hairstyle 825,long,,hairbob_fr1_000_straight_l09_non_sm_m_full
 A6F94B32,NPC Hairstyle 826,short,,haircornrows_mr1_001_braided_l05_non_sb_n_full
 A726D028,NPC Hairstyle 827,short,,hairtopknot_fr1_004_straight_l05_non_sf_n_full
@@ -838,7 +838,7 @@ A983BA17,NPC Hairstyle 837,medium,,hairmullet_mr1_013_wavy_l05_non_sf_m_full
 A9DF8E6A,NPC Hairstyle 838,medium,,cs_kenton_hairdreadlocks_mr1_000_braided_l08_non_sb_m_full
 A9E95466,NPC Hairstyle 839,short,,hairponytail_mr1_022_straight_l05_non_sm_m_full
 A9EFE05A,NPC Hairstyle 840,medium,yes,hairdreadlocks_fr1_034_curly_l05_non_sl_n_full
-AA07A0FC,NPC Hairstyle 841,not loaded by the game yet,,
+AA07A0FC,NPC Hairstyle 841,medium,,haircornrows_fr1_005_braided_l09_non_non_n_full
 AA5DF7BE,NPC Hairstyle 842,short,,haircaesar_mr1_003_straight_l03_f01_sf_n_full
 AA693AD6,NPC Hairstyle 843,medium,,hairafro_fr1_016_curly_l06_non_sf_n_full
 AAC3E32E,NPC Hairstyle 844,long,,hairflow_fr1_001_straight_l09_non_sb_w_full
@@ -848,7 +848,7 @@ AB78D975,NPC Hairstyle 847,long,,hairlob_fr1_000_wavy_l08_non_sb_m_full
 AB82BD79,NPC Hairstyle 848,medium,,hairlob_fr1_004_straight_l06_non_sf_n_full
 ABD10B8D,NPC Hairstyle 849,short,,hairquiff_mr1_000_straight_l03_non_sl_n_full
 ABDD25CD,NPC Hairstyle 850,short,,hairspiky_mr1_004_straight_l02_f02_non_n_full
-AC04AFD8,NPC Hairstyle 851,not loaded by the game yet,,
+AC04AFD8,NPC Hairstyle 851,medium,,hairhalfbun_mr1_000_wavy_l06_non_sb_m_full
 AC0CF1B6,NPC Hairstyle 852,short,,hairflow_mr1_004_wavy_l06_non_sm_n_full
 AC48725A,NPC Hairstyle 853,long,,hairlob_fr1_041_straight_l09_non_sm_n_full
 AC5724F1,NPC Hairstyle 854,short,,hairbuzzcut_mr1_011_straight_l01_non_non_n_full
@@ -863,8 +863,8 @@ ADBF865C,NPC Hairstyle 862,short,,hairbob_fr1_001_straight_l06_non_sf_n_full
 ADC863B2,NPC Hairstyle 863,short,,cs_nate_hairquiff_mr1_001_straight_l03_f01_sf_p_full
 AE368101,NPC Hairstyle 864,short,,hairspiky_mr1_000_straight_l03_f02_sf_p_full
 AE52638E,NPC Hairstyle 865,short,,hairbuzzcut_fr1_006_straight_l02_non_non_n_full
-AE669B64,NPC Hairstyle 866,not loaded by the game yet,,
-AF29D902,NPC Hairstyle 867,not loaded by the game yet,,
+AE669B64,NPC Hairstyle 866,short,,hairknot_fr1_001_braided_l04_non_non_n_full
+AF29D902,NPC Hairstyle 867,short,,hairfohawk_mr1_002_straight_l04_f03_sm_p_full
 AF3CB795,NPC Hairstyle 868,short,,hairtopknot_fr1_001_straight_l07_non_sm_p_full
 AF883635,NPC Hairstyle 869,short,,hairbun_mr1_004_wavy_l06_non_sb_n_full
 AF8BC8DB,NPC Hairstyle 870,short,,haircaesar_mr1_007_straight_l02_non_sf_n_full
@@ -892,7 +892,7 @@ B2562EE4,NPC Hairstyle 891,medium,,hairbob_fr1_005_curly_l06_non_non_m_full
 B28952AB,NPC Hairstyle 892,medium,,hairlob_fr1_000_wavy_l07_non_sl_n_full
 B28999CF,NPC Hairstyle 893,medium,,hairdutchbraid_fr1_002_braided_l08_non_sm_n_full
 B2DAA974,NPC Hairstyle 894,long,,hairlob_fr1_017_wavy_l08_non_sr_n_full
-B34C0ECC,NPC Hairstyle 895,not loaded by the game yet,,
+B34C0ECC,NPC Hairstyle 895,long,,hairponytail_fr1_003_braided_l09_non_non_m_full
 B3545FF2,NPC Hairstyle 896,short,,hairreceding_mr1_011_straight_l04_non_sb_n_full
 B3CA8190,NPC Hairstyle 897,short,,hairdreadlocks_mr1_021_braided_l04_non_sf_m_full
 B41C6862,NPC Hairstyle 898,short,,hairbob_fr1_007_straight_l05_f01_sr_m_full
@@ -902,7 +902,7 @@ B44B4C7C,NPC Hairstyle 901,short,,hairtopknot_fr1_008_wavy_l06_non_sb_n_full
 B4C808CC,NPC Hairstyle 902,short,,hairponytail_fr1_043_braided_l04_non_sm_n_full
 B5237EF1,NPC Hairstyle 903,medium,,hairdutchbraid_fr1_004_wavy_l07_non_non_m_full
 B5725A4F,NPC Hairstyle 904,short,,cs_jason_haircaesar_mr1_000_straight_l02_non_sf_n_full
-B5AC433D,NPC Hairstyle 905,not loaded by the game yet,,
+B5AC433D,NPC Hairstyle 905,short,,cs_tyrone_russo_haircornrows_mr1_000_straight_l07_non_sb_n_full
 B6064A61,NPC Hairstyle 906,short,,hairpixie_fr1_015_curly_l02_f03_sl_n_full
 B622E0B0,NPC Hairstyle 907,short,,hairflow_mr1_024_wavy_l06_non_sm_n_full
 B651C3ED,NPC Hairstyle 908,medium,,hairlob_fr1_021_wavy_l07_non_sr_n_full
@@ -949,7 +949,7 @@ BEE1B65A,NPC Hairstyle 948,long,,hairtopknot_fr1_000_wavy_l08_non_sb_m_full
 BF06DA53,NPC Hairstyle 949,long,,hairponytail_fr1_023_curly_l09_non_sm_p_full
 BF10DD91,NPC Hairstyle 950,long,,hairponytail_fr1_017_braided_l09_non_sb_n_full
 BF396B32,NPC Hairstyle 951,medium,yes,hairdreadlocks_fr1_032_straight_l08_non_sb_n_full
-BF61A79C,NPC Hairstyle 952,not loaded by the game yet,,
+BF61A79C,NPC Hairstyle 952,medium,,hairmullet_mr1_001_wavy_l04_f03_sf_m_full
 BF6D03EF,NPC Hairstyle 953,long,,hairlob_fr1_000_straight_l08_non_sr_n_full
 BF710DA7,NPC Hairstyle 954,short,,haircombover_mr1_001_straight_l03_non_sb_w_full
 BF84F0BC,NPC Hairstyle 955,long,,hairponytail_fr1_023_curly_l09_non_sm_p_full
@@ -984,7 +984,7 @@ C4686E8D,NPC Hairstyle 983,medium,,hairlob_mr1_047_straight_l07_non_sf_m_full
 C488BD00,NPC Hairstyle 984,short,,hairquiff_mr1_000_straight_l03_non_sl_n_full
 C4AB4496,NPC Hairstyle 985,short,,haircornrows_mr1_001_braided_l05_non_sb_n_full
 C4CC667A,NPC Hairstyle 986,short,,hairafro_mr1_011_curly_l04_non_non_n_full
-C4CD8503,NPC Hairstyle 987,not loaded by the game yet,,
+C4CD8503,NPC Hairstyle 987,short,,hairponytail_mr1_002_straight_l06_non_sb_m_full
 C4DF3F68,NPC Hairstyle 988,short,,player_story000_01_hairbuzzcut_mr1_001_straight_l02_f02_non_n_full
 C4E1FBAD,NPC Hairstyle 989,short,,hairflow_mr1_005_straight_l04_non_sb_p_full
 C4F60BF9,NPC Hairstyle 990,medium,,player_story000_00_hairbob_fr1_000_straight_l06_non_non_m_full
@@ -1053,7 +1053,7 @@ D2E32648,NPC Hairstyle 1052,short,,hairquiff_mr1_000_straight_l03_non_sl_m_full
 D2ECD9F0,NPC Hairstyle 1053,medium,,player_story000_00_hairponytail_fr1_002_wavy_l08_non_sm_m_full
 D340732E,NPC Hairstyle 1054,medium,,hairlob_fr1_015_straight_l07_non_sl_m_full
 D344135F,NPC Hairstyle 1055,short,,hairbob_fr1_000_wavy_l05_non_sl_n_full
-D3916A09,NPC Hairstyle 1056,not loaded by the game yet,,
+D3916A09,NPC Hairstyle 1056,short,,hairponytail_fr1_031_braided_l09_non_sb_n_full
 D3C5BC78,NPC Hairstyle 1057,short,,hairbob_fr1_017_straight_l05_non_sb_p_full
 D3F83BE7,NPC Hairstyle 1058,medium,,hairdutchbraid_fr1_004_wavy_l07_non_non_m_full
 D45DE3FB,NPC Hairstyle 1059,short,,haircornrows_mr1_001_braided_l05_non_sb_n_full
@@ -1090,7 +1090,7 @@ DA1C2445,NPC Hairstyle 1089,medium,,hairbob_fr1_006_wavy_l06_non_sl_m_full
 DA28F8A8,NPC Hairstyle 1090,short,,hairreceding_mr1_000_straight_l05_non_sb_m_full
 DA5B2203,NPC Hairstyle 1091,short,,hairflow_mr1_005_straight_l04_non_sb_p_full
 DA67A94F,NPC Hairstyle 1092,long,,cs_isabella_hairheadbandbraid_fr1_000_wavy_l09_non_sb_p_full
-DAC3DEEA,NPC Hairstyle 1093,not loaded by the game yet,,
+DAC3DEEA,NPC Hairstyle 1093,short,,hairspiky_fr1_003_straight_l03_non_sb_p_full
 DADC2157,NPC Hairstyle 1094,short,,hairbuzzcut_mr1_000_straight_l03_non_sf_m_full
 DAFB5841,NPC Hairstyle 1095,medium,,cs_loz_billysgang_hairafro_mr1_000_braided_l07_non_non_p_full
 DB348EE4,NPC Hairstyle 1096,short,,haircrew_mr1_000_straight_l03_f03_sr_p_full
@@ -1144,7 +1144,7 @@ E52F8605,NPC Hairstyle 1143,short,,hairquiff_mr1_000_straight_l03_non_sl_n_full
 E52FD1C9,NPC Hairstyle 1144,short,,hairpixie_mr1_002_curly_l03_non_sf_m_full
 E5349F01,NPC Hairstyle 1145,medium,,hairboxbraid_mr1_005_braided_l07_non_non_p_full
 E6075A5D,NPC Hairstyle 1146,short,,haircrew_mr1_000_straight_l03_non_sl_n_full
-E634721F,NPC Hairstyle 1147,not loaded by the game yet,,
+E634721F,NPC Hairstyle 1147,medium,,cs_stefanie_hairafro_fr1_000_curly_l07_non_sm_m_full
 E6868106,NPC Hairstyle 1148,long,,hairlob_fr1_029_wavy_l08_non_sb_m_full
 E6B22465,NPC Hairstyle 1149,medium,,hairdreadlocks_fr1_008_braided_l07_non_non_n_full
 E6CD55E2,NPC Hairstyle 1150,medium,,hairdutchbraid_fr1_005_wavy_l08_non_non_m_full
@@ -1152,7 +1152,7 @@ E72BDAAF,NPC Hairstyle 1151,short,yes,hairdreadlocks_mr1_029_wavy_l05_non_sf_m_f
 E746BFF9,NPC Hairstyle 1152,short,,hairpixie_fr1_006_straight_l05_non_sl_m_full
 E78C26FF,NPC Hairstyle 1153,short,,haircaesar_mr1_007_straight_l02_non_sf_n_full
 E7C0529C,NPC Hairstyle 1154,short,,hairafro_mr1_010_curly_l05_non_sl_m_full
-E7C874CC,NPC Hairstyle 1155,not loaded by the game yet,,
+E7C874CC,NPC Hairstyle 1155,medium,,hairlob_fr1_003_wavy_l07_non_sm_n_full
 E7F752CB,NPC Hairstyle 1156,medium,,hairbun_fr1_005_curly_l06_non_non_p_full
 E808226A,NPC Hairstyle 1157,medium,,hairflow_fr1_014_straight_l06_non_sb_m_full
 E881F149,NPC Hairstyle 1158,long,,hairpigtails_fr1_005_twisted_l05_non_sm_n_full
@@ -1183,7 +1183,7 @@ EBD7CE1C,NPC Hairstyle 1182,medium,,hairlob_fr1_012_straight_l06_non_sl_n_full
 EBE70F3E,NPC Hairstyle 1183,medium,,hairdutchbraid_fr1_001_wavy_l08_non_non_n_full
 EBE8BE56,NPC Hairstyle 1184,medium,,hairmullet_fr1_003_wavy_l08_non_non_m_full
 EBFAEC96,NPC Hairstyle 1185,medium,,hairbob_fr1_000_straight_l06_non_sl_n_full
-EC0326D7,NPC Hairstyle 1186,not loaded by the game yet,,
+EC0326D7,NPC Hairstyle 1186,medium,,hairflow_mr1_000_wavy_l08_non_sm_m_full
 EC393436,NPC Hairstyle 1187,short,,hairflow_mr1_024_wavy_l06_non_sm_n_full
 ECA10CB6,NPC Hairstyle 1188,short,,hairspiky_mr1_008_straight_l03_f03_sb_m_full
 ECDD83EC,NPC Hairstyle 1189,short,,hairreceding_mr1_009_straight_l02_non_non_n_full
@@ -1191,7 +1191,7 @@ ED2B8C31,NPC Hairstyle 1190,short,,hairbuzzcut_mr1_000_straight_l03_non_sf_m_ful
 ED3E5AFE,NPC Hairstyle 1191,short,,hairquiff_mr1_000_straight_l03_non_sl_m_full
 ED78214A,NPC Hairstyle 1192,short,,hairafro_fr1_000_curly_l04_non_non_n_full
 EDABB147,NPC Hairstyle 1193,short,,hairspiky_mr1_000_straight_l03_f02_sf_p_full
-EDCE0D82,NPC Hairstyle 1194,not loaded by the game yet,,
+EDCE0D82,NPC Hairstyle 1194,short,,hairpixie_fr1_001_straight_l04_non_sl_n_full
 EE1DDF10,NPC Hairstyle 1195,short,,hairpixie_fr1_000_straight_l04_non_sr_n_full
 EE257325,NPC Hairstyle 1196,short,yes,hairdreadlocks_mr1_024_straight_l03_non_sl_n_full
 EE2977B3,NPC Hairstyle 1197,long,,haircornrows_fr1_000_straight_l07_non_sb_n_full
@@ -1217,7 +1217,7 @@ F116B600,NPC Hairstyle 1216,long,,hairhalfbun_fr1_004_wavy_l05_non_sm_n_full
 F124EFA8,NPC Hairstyle 1217,long,yes,hairdreadlocks_mr1_022_straight_l04_non_sf_m_full
 F15C7E3B,NPC Hairstyle 1218,short,,hairspiky_mr1_005_straight_l04_non_sf_p_full
 F197AC78,NPC Hairstyle 1219,short,,hairspiky_mr1_004_straight_l02_f02_non_n_full
-F1EABAB8,NPC Hairstyle 1220,not loaded by the game yet,,
+F1EABAB8,NPC Hairstyle 1220,medium,,cs_raul_hairflow_mr1_000_wavy_l06_non_sm_n_full
 F24A0D7D,NPC Hairstyle 1221,long,,hairflow_fr1_001_straight_l09_non_sb_w_full
 F280EEBD,NPC Hairstyle 1222,short,,haircornrows_mr1_003_curly_l05_non_sb_n_full
 F2A3C085,NPC Hairstyle 1223,short,,hairquiff_mr1_000_straight_l03_non_sl_m_full
@@ -1268,7 +1268,7 @@ FB04AEBB,NPC Hairstyle 1267,short,,hairpixie_fr1_014_straight_l02_f03_sr_m_full
 FB1E44ED,NPC Hairstyle 1268,short,,hairbuzzcut_mr1_002_straight_l01_non_non_n_full
 FB38C36C,NPC Hairstyle 1269,medium,yes,hairdreadlocks_fr1_032_straight_l08_non_sb_n_full
 FB500059,NPC Hairstyle 1270,medium,,haireartuck_mr1_000_straight_l07_non_sl_p_full
-FB63A14B,NPC Hairstyle 1271,not loaded by the game yet,,
+FB63A14B,NPC Hairstyle 1271,medium,,hairmullet_mr1_002_straight_l06_non_sb_m_full
 FB8C110F,NPC Hairstyle 1272,long,,hairlob_fr1_005_wavy_l08_non_sm_m_full
 FBA5A278,NPC Hairstyle 1273,short,,hairafro_mr1_015_curly_l05_non_non_m_full
 FBA87CA7,NPC Hairstyle 1274,short,,hairafro_fr1_015_curly_l05_non_non_n_full
