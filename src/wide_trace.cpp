@@ -1,5 +1,6 @@
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "wide_trace.hpp"
+#include "dev_triggers.hpp"
 
 #include <windows.h>
 
@@ -231,13 +232,13 @@ void wide_trace_configure(const std::wstring& dir)
 
 bool wide_trace_focus_requested(const std::wstring& dir)
 {
-    return GetFileAttributesW((dir + L"camera_trace.request").c_str()) != INVALID_FILE_ATTRIBUTES;
+    return dev_triggers() && GetFileAttributesW((dir + L"camera_trace.request").c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 
 void wide_trace_arm_focus(const std::wstring& dir)
 {
     const std::wstring path = dir + L"camera_trace.request";
-    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES || !g_game_hi)
+    if (!dev_triggers() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES || !g_game_hi)
         return;
     DeleteFileW(path.c_str());
     g_focus_armed_until = GetTickCount64() + 20ull * 60 * 1000;
@@ -324,7 +325,7 @@ void wide_trace_tick(double dt)
         return;
     }
     g_since_check += dt;
-    if (g_since_check < 1.0 || g_dir.empty() || !g_game_hi)
+    if (g_since_check < 1.0 || g_dir.empty() || !g_game_hi || !dev_triggers())
         return;
     g_since_check = 0.0;
     const std::wstring path = g_dir + L"wide_trace.request";
@@ -392,9 +393,9 @@ void wide_trace_purchase_started(const std::string& why)
         char line[420];
         int len = std::snprintf(line, sizeof line, "  box -%llu ms %s(", static_cast<unsigned long long>(now - e.ms),
                                 slot_name(e.slot));
-        for (int i = 0; i < e.n && i < 4 && len > 0 && len < static_cast<int>(sizeof line); ++i)
-            len += std::snprintf(line + len, sizeof line - len, "%s%llX", i ? ", " : "",
-                                 static_cast<unsigned long long>(e.a[i]));
+        for (int arg = 0; arg < e.n && arg < 4 && len > 0 && len < static_cast<int>(sizeof line); ++arg)
+            len += std::snprintf(line + len, sizeof line - len, "%s%llX", arg ? ", " : "",
+                                 static_cast<unsigned long long>(e.a[arg]));
         if (len > 0 && len < static_cast<int>(sizeof line))
             std::snprintf(line + len, sizeof line - len, e.have_result ? ") -> %llX" : ")",
                           static_cast<unsigned long long>(e.result));

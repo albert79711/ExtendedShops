@@ -1,4 +1,5 @@
 #include "config.hpp"
+#include "text.hpp"
 
 #include <windows.h>
 
@@ -177,14 +178,6 @@ std::wstring group_list(uint32_t mask)
         if (mask & (1u << i))
             out += (out.empty() ? L"" : L",") + std::wstring(kGroupNames[i]);
     return out;
-}
-
-std::string narrow(const std::wstring& w)
-{
-    std::string s;
-    for (wchar_t c : w)
-        s += c < 128 ? static_cast<char>(c) : '?';
-    return s;
 }
 
 // Writes a complete, commented ini with the given values.

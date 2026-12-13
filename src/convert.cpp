@@ -1,4 +1,6 @@
 #include "convert.hpp"
+#include "text.hpp"
+#include "dev_triggers.hpp"
 
 #include "body_fit.hpp"
 #include "kept_styles.hpp"
@@ -40,12 +42,6 @@ void log(const std::string& s)
 {
     if (g_log)
         g_log("convert: " + s);
-}
-std::string narrow(const std::wstring& w)
-{
-    char b[1024] = {};
-    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, sizeof b, nullptr, nullptr);
-    return b;
 }
 int ini_int(const wchar_t* key, int def) { return GetPrivateProfileIntW(L"Convert", key, def, g_ini.c_str()); }
 void ini_set(const wchar_t* key, const std::wstring& v) { WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str()); }
@@ -115,7 +111,7 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     PROCESS_INFORMATION pi{};
     std::wstring line = cmd;
     const BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
-                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, nullptr, g_dir.c_str(), &si, &pi);
+                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED, nullptr, g_dir.c_str(), &si, &pi);
     if (err != INVALID_HANDLE_VALUE)
         CloseHandle(err);
     if (!ok) {
@@ -135,9 +131,14 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     }();
     if (job && !AssignProcessToJobObject(job, pi.hProcess))
         log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) + "): it may outlive the game");
+    ResumeThread(pi.hThread); // started suspended: it is in the job before its first instruction runs
     CloseHandle(pi.hThread);
     if (wait) {
-        WaitForSingleObject(pi.hProcess, 120000);
+        if (WaitForSingleObject(pi.hProcess, 120000) != WAIT_OBJECT_0) {
+            log("esconvert did not end within 2 minutes: ended");
+            TerminateProcess(pi.hProcess, 1);
+            WaitForSingleObject(pi.hProcess, 5000);
+        }
         DWORD code = 1;
         GetExitCodeProcess(pi.hProcess, &code);
         if (exit_code)
@@ -549,8 +550,8 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
-    // developer / test triggers
-    if (exists(g_dir + L"convert.request")) {
+    // test triggers (developer=1 only, dev_triggers.hpp)
+    if (dev_triggers() && exists(g_dir + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
         char kinds[128] = {};
         if (FILE* f = _wfopen((g_dir + L"convert.request").c_str(), L"r")) {
@@ -571,7 +572,7 @@ void convert_tick(double dt)
                 g_want[k] = saved[k];
     }
     // developer (0.32.199): esconvert.request holds extra arguments for a research run (e.g. --findkits findkits.txt)
-    if (exists(g_dir + L"esconvert.request")) {
+    if (dev_triggers() && exists(g_dir + L"esconvert.request")) {
         wchar_t extra[512] = {};
         if (FILE* f = _wfopen((g_dir + L"esconvert.request").c_str(), L"r")) {
             fgetws(extra, 511, f);
@@ -588,7 +589,7 @@ void convert_tick(double dt)
             log("research run of esconvert started: " + narrow(e));
         }
     }
-    if (exists(g_dir + L"convert_measure.request")) {
+    if (dev_triggers() && exists(g_dir + L"convert_measure.request")) {
         DeleteFileW((g_dir + L"convert_measure.request").c_str());
         g_game = find_game(g_base);
         log("game folder " + narrow(g_game));

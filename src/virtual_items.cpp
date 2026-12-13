@@ -63,7 +63,6 @@ std::atomic<bool> g_pose_override{true};
 std::atomic<uint32_t> g_sticky_pose{0};
 void set_pose_override(bool on) { g_pose_override.store(on, std::memory_order_relaxed); }
 bool pose_override() { return g_pose_override.load(std::memory_order_relaxed); }
-void set_sticky_pose(uint32_t pose_item) { g_sticky_pose.store(pose_item, std::memory_order_relaxed); }
 
 uint32_t pose_stand_in(uint32_t item)
 {

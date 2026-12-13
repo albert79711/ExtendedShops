@@ -145,7 +145,6 @@ void hair_variants_configure(bool on, bool native, void (*log)(const std::string
     }
 }
 
-bool hair_variants_on() { return g_on; }
 bool hair_variants_native() { return g_on && g_native; }
 
 size_t hair_variant_group_count() { return g_on ? g_groups.size() : 0; }
@@ -165,12 +164,6 @@ uint32_t hair_variant_count(uint32_t kit)
 {
     const Group* g = group_of(kit);
     return g ? static_cast<uint32_t>(g->kits.size()) : 1;
-}
-
-uint32_t hair_variant_index(uint32_t tile)
-{
-    const Group* g = group_of(tile);
-    return g ? g->index.load(std::memory_order_relaxed) : 0;
 }
 
 uint32_t hair_variant_at(uint32_t tile, uint32_t k)

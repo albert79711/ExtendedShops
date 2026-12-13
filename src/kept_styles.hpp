@@ -149,9 +149,6 @@ void kept_styles_set_options(const KeptStylesOptions& o);
 void on_preview_kit(uint32_t kit); // a shop put a kit into a preview collection
 uint32_t last_previewed_kit(uint64_t* at_ms); // the kit a shop put into a preview last, and when
 void on_preview_collection(uint32_t collection, uint32_t kit); // after the game put the previewed kit in
-// 0.32.215: the style kit of the tile the player is on in a style shop; group = StyleGroup value, -1 unknown,
-// -2 a remove tile.
-uint32_t shop_focus_kit(int* group);
 void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_add_record(uint32_t item); // 0.32.221: the item a purchase puts in (the game's own record)
 void on_purchase_out_record(uint32_t item); // 0.32.226: the item a purchase takes out (research)
@@ -187,7 +184,6 @@ std::vector<uint32_t> kept_style_kits();
 bool makeup_bought_just_now();
 // The game used an item of an inventory up (the barber's remove for a make-up): an NPC style is taken off the kept list.
 void on_item_used_up(uint32_t inventory, uint32_t item);
-void kept_styles_forget();
 // The shops' tile that takes the mod's styles off (mod_actions.hpp): its preview shows the look without the kept
 // styles, buying it empties the character's list and dresses the player without them (done by the next tick).
 void on_preview_without_kept(uint32_t collection, uint32_t tile);
@@ -213,7 +209,6 @@ bool take_report_style(); // 0.32.210: R3 + down / Ctrl+Shift+C in a shop (once 
 bool tie_hair_on();
 void set_tie_hair(bool on);
 bool tie_hair_possible(); // the player's model has a tied hairstyle set
-bool take_hair_refresh_request(); // 0.32.189: the studio menu should move off the tile and back (hair switched)
 void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).

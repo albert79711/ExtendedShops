@@ -280,9 +280,9 @@ bool category_kind(uint32_t category, PriceKind& kind)
             // The Z-ROX appearance table knows how the shops file an item (shop_items.csv calls the beard and
             // moustache colours of 435C1AA9 / 9B1A6338 "creative hair": 0.29.12's guard kept 906 good styles out).
             const AppearanceItem* filed = appearance_item(i.item);
-            const PriceKind kind = filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
-            const auto [it, fresh] = g_category_kind.emplace(cat, kind);
-            if (!fresh && it->second != kind)
+            const PriceKind filed_kind = filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
+            const auto [it, fresh] = g_category_kind.emplace(cat, filed_kind);
+            if (!fresh && it->second != filed_kind)
                 it->second = PriceKind::Count;
         }
     }
@@ -1271,10 +1271,10 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                 std::vector<uint32_t> shave_nodes;
                 // 0.32.256 (log 09:54:32: "Shaves" 6683B22B are 27 shaved HAIR designs, no beard item): the game's
                 // beard lists are looked through instead - Standard 9D468CD0, Signature 67EC88AD, Magazine 84CD3221.
-                for (uint32_t node : {0x9D468CD0u, 0x67EC88ADu, 0x84CD3221u}) {
+                for (uint32_t list : {0x9D468CD0u, 0x67EC88ADu, 0x84CD3221u}) {
                     std::vector<TabItem> part;
                     std::vector<uint32_t> part_nodes;
-                    if (items_below(g_game_base, kBarberJason, node, part, part_nodes))
+                    if (items_below(g_game_base, kBarberJason, list, part, part_nodes))
                         for (const TabItem& it : part)
                             if (!is_virtual_item(it.item))
                                 shaves.push_back(it);
@@ -1632,7 +1632,7 @@ void answer_set_entries(NativeCallContext* c)
                     if (have.insert(other->entries[i].item).second) {
                         merged.push_back(other->entries[i]);
                         {
-                            std::lock_guard<SafeMutex> g(g_partner_mutex);
+                            std::lock_guard<SafeMutex> gp(g_partner_mutex);
                             g_partner_items[type].insert(other->entries[i].item);
                         }
                         if (tattoo_studio && span->entries && span->count > 0) {
@@ -1871,17 +1871,6 @@ bool studio_head_neck_open()
 }
 
 uint32_t last_studio_node() { return g_last_studio_node.load(); }
-
-bool studio_npc_tattoo_tab_open()
-{
-    if (!current_studio())
-        return false;
-    const uint32_t node = g_last_studio_node.load();
-    for (const NpcKindTab& k : kNpcKindTabs)
-        if (k.studio && k.node == node && k.row != 0x9AB9D8BEu)
-            return true;
-    return false;
-}
 
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
 {

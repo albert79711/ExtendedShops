@@ -1,4 +1,5 @@
 #include "tattoo_camera.hpp"
+#include "dev_triggers.hpp"
 
 #include "input_device.hpp"
 #include "kept_styles.hpp"
@@ -537,7 +538,7 @@ void tattoo_camera_tick(const vise::Host& host)
     // Test hook: a file camera_refresh.request beside the ini refreshes the focused NPC tattoo's camera once
     // through the blackboard (live test without a key press).
     static uint64_t checked = 0;
-    if (!g_file.empty() && GetTickCount64() - checked > 1000) {
+    if (dev_triggers() && !g_file.empty() && GetTickCount64() - checked > 1000) {
         checked = GetTickCount64();
         const std::wstring req = g_file.substr(0, g_file.find_last_of(L'\\') + 1) + L"camera_refresh.request";
         if (GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES) {

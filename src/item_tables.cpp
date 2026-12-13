@@ -1,4 +1,5 @@
 #include "safe_lock.hpp"
+#include "game_image.hpp"
 #include <algorithm>
 #include <map>
 #include "item_tables.hpp"
@@ -61,22 +62,6 @@ struct TableState {
     bool failed = false;
 };
 TableState g_tables[std::size(kDbTables)];
-
-bool readable(const void* p, size_t n)
-{
-    auto at = reinterpret_cast<uintptr_t>(p);
-    const uintptr_t end = at + n;
-    if (!p || end < at)
-        return false;
-    while (at < end) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
-            (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) || !mbi.Protect)
-            return false;
-        at = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    }
-    return true;
-}
 
 const uint8_t* find_entry(const uint8_t* arr, size_t n, size_t stride, uint32_t key)
 {
@@ -827,46 +812,6 @@ void developer_dump_ui_entry(uintptr_t image_base, uint32_t key)
         return;
     }
     std::snprintf(line, sizeof line, "dev: UI data %08X: no entry (%zu entries in the table)", key, n);
-    g_log(line);
-}
-
-// Developer: which item's UI data holds `key` among its pictures (three 64-bit values each), and in which place.
-void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t texture)
-{
-    auto* db = *reinterpret_cast<const uint8_t**>(image_base + 0x0ABB75A0u);
-    if (!g_log || !db || !readable(db, 0x120))
-        return;
-    const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + 0x110);
-    const size_t n = *reinterpret_cast<const uint16_t*>(db + 0x118);
-    if (!arr || !n || !readable(arr, n * 0x30))
-        return;
-    char line[300];
-    size_t with_pictures = 0;
-    for (size_t i = 0; i < n; ++i) {
-        const uint8_t* e = arr + i * 0x30;
-        const auto* images = *reinterpret_cast<const uint64_t* const*>(e + 0x20);
-        const uint16_t count = *reinterpret_cast<const uint16_t*>(e + 0x28);
-        if (!images || !count || count > 16 || !readable(images, count * 24u))
-            continue;
-        ++with_pictures;
-        for (size_t q = 0; q < count * 3u; ++q)
-            if (images[q] == key && (!texture || static_cast<uint32_t>(images[q / 3 * 3]) == texture ||
-                                     static_cast<uint32_t>(images[q / 3 * 3 + 1]) == texture ||
-                                     static_cast<uint32_t>(images[q / 3 * 3 + 2]) == texture ||
-                                     static_cast<uint32_t>(images[q / 3 * 3] >> 32) == texture ||
-                                     static_cast<uint32_t>(images[q / 3 * 3 + 2] >> 32) == texture)) {
-                const uint64_t* im = images + q / 3 * 3;
-                std::snprintf(line, sizeof line,
-                              "dev: picture key %016llX is value %zu of picture %zu (of %u) of item %08X: %016llX %016llX %016llX",
-                              static_cast<unsigned long long>(key), q % 3, q / 3, count,
-                              *reinterpret_cast<const uint32_t*>(e), static_cast<unsigned long long>(im[0]),
-                              static_cast<unsigned long long>(im[1]), static_cast<unsigned long long>(im[2]));
-                g_log(line);
-                return;
-            }
-    }
-    std::snprintf(line, sizeof line, "dev: picture key %016llX is in no item's UI data (%zu of %zu items have pictures)",
-                  static_cast<unsigned long long>(key), with_pictures, n);
     g_log(line);
 }
 
