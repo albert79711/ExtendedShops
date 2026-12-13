@@ -289,6 +289,26 @@ bool replaced_now(uint64_t model, int rig)
             return r.ours;
     return false;
 }
+// 0.32.288: a model converted.txt lists for this body (a converted file exists for it), whether or not its slot
+// streams that file yet; set rebuilt when the list changes
+std::unordered_set<uint64_t> g_listed;
+size_t g_listed_n = size_t(-1);
+bool listed_for(uint64_t model, int rig)
+{
+    if (g_listed_n != g_repl.size()) {
+        g_listed_n = g_repl.size();
+        g_listed.clear();
+        for (const Repl& r : g_repl)
+            if (!r.never)
+                g_listed.insert((r.hash << 2) ^ r.rig);
+    }
+    if (!g_listed.count((model << 2) ^ uint64_t(rig)))
+        return false;
+    for (const Repl& r : g_repl)
+        if (r.hash == model && r.rig == rig && !r.never && !r.failed) // a file that failed to open does not count
+            return true;
+    return false;
+}
 bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str) != 0; }
 bool slot_handle(uint32_t str, uint32_t& h)
 {
@@ -492,12 +512,16 @@ int fit_kit(uint32_t kit, int rig)
         // kits, converted hair). Male NPC beards carry scextrahiddenpoly_fr1_001 themselves and look right with it
         // on Jason; swapped to the male one nearly all of them showed faults (Nico 07:37)
         auto hidden_poly = [](uint64_t m) { return m == 0x1A49A1C5BB7DA0A2ull || m == 0xF1F972A2338A2A96ull; };
+        // 0.32.288: decided by what converted.txt LISTS for this body, not by what streams right now: at a game
+        // start or hot reload the kits are fitted before the slots are switched (or while a slot is still loaded
+        // with the game's file), the hidden poly stayed female and Jason showed a second set of brows and lashes
+        // 9 cm low across nose and cheeks (Nico 2026-12-13 18:06, afro hair AA693AD6 after loading a save)
         bool other_body = false;
         for (uint32_t i = 0; i < cnt && i < 16 && parts && !other_body; ++i) {
             uint64_t m0 = 0;
             if (!rd(parts + size_t(i) * 184 + 8, m0) || !m0 || hidden_poly(m0))
                 continue;
-            if (replaced_now(m0, rig) || pair_for(m0, rig))
+            if (listed_for(m0, rig) || replaced_now(m0, rig) || pair_for(m0, rig))
                 other_body = true;
         }
         for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
@@ -714,6 +738,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
                 set_handle(str, r.own);
         }
     g_repl.clear();
+    g_listed_n = size_t(-1);
     {
         const size_t slash = file.find_last_of(L"\\/");
         const std::wstring dir = slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1);
@@ -1165,6 +1190,50 @@ void body_fit_on_preview(uint32_t kit)
         g_preview_queue.push_back(kit);
 }
 
+namespace {
+int& last_body_rig()
+{
+    static int last_rig = -1;
+    if (last_rig < 0) {
+        last_rig = 0;
+        if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "r")) {
+            if (fscanf(f, "%d", &last_rig) != 1 || last_rig < 0 || last_rig > 2)
+                last_rig = 0;
+            fclose(f);
+        }
+    }
+    return last_rig;
+}
+} // namespace
+
+// 0.32.288: body_fit_tick runs only once the player stands in the world (kept_styles returns early during loading
+// screens), so the "converted files on before the models stream in" step of 0.32.128 never ran at a game start:
+// the player's styles loaded the game's own files in the loading screen and kept them (slot loaded, never swapped;
+// three parking tries, "some slots still busy"). This runs every tick from the plugin start, also in loading
+// screens, until a body is known: the slots of the body played last point at the converted files before the
+// first look is streamed. Called only while a loading screen shows (the streaming system is up then, and a longer
+// time budget per tick freezes nothing the player sees).
+void body_fit_early_tick(double dt)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (g_rig || !g_on || !g_base || g_repl.empty() || g_list_skipped)
+        return;
+    const int last_rig = last_body_rig();
+    if (!last_rig)
+        return;
+    static double since = 2.0;
+    static bool told = false;
+    if ((since += dt) < 1.0 && !g_repl_cursor)
+        return;
+    since = 0.0;
+    const bool on = repl_tick(last_rig, 250.0);
+    if (!told && g_log && !g_repl_cursor) {
+        told = true;
+        g_log(std::string("body fit: converted files of the ") + (last_rig == 1 ? "female" : "male") +
+              " body (played last) switched on before the first look loads" + (on ? "" : " (nothing to switch)"));
+    }
+}
+
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 {
     std::vector<uint32_t> reload;
@@ -1200,15 +1269,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     }
     // Converted files go on as early as possible (before the models stream in): until the played body is known,
     // the body of the last session is assumed (last_body.txt beside converted.txt).
-    static int last_rig = -1;
-    if (last_rig < 0) {
-        last_rig = 0;
-        if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "r")) {
-            if (fscanf(f, "%d", &last_rig) != 1 || last_rig < 0 || last_rig > 2)
-                last_rig = 0;
-            fclose(f);
-        }
-    }
+    int& last_rig = last_body_rig();
     if (rig && rig != last_rig) {
         last_rig = rig;
         if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "w")) {
@@ -1228,11 +1289,16 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         since_clear = 0.0;
         g_done.clear();
     }
+    // 0.32.288: a kit the shop previews is often one the player wears (the preview look holds the worn kits too):
+    // fitted here, the player kept the look dressed with the old parts (no re-dress was asked) - remembered and
+    // dressed again below once it is seen on the player
+    static std::vector<uint32_t> preview_changed;
     if (!g_preview_queue.empty()) {
         build_index();
         for (uint32_t kit : g_preview_queue)
-            if (g_done.insert(kit).second)
-                fit_kit(kit, rig);
+            if (g_done.insert(kit).second && fit_kit(kit, rig) > 0 &&
+                std::find(preview_changed.begin(), preview_changed.end(), kit) == preview_changed.end() && preview_changed.size() < 256)
+                preview_changed.push_back(kit);
         g_preview_queue.clear();
     }
     if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
@@ -1263,6 +1329,19 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     for (uint32_t kit : kits)
         if (g_done.insert(kit).second && ((indexed || (build_index(), indexed = true)), fit_kit(kit, rig) > 0))
             reload.push_back(kit);
+    for (uint32_t kit : preview_changed)
+        if (std::find(kits.begin(), kits.end(), kit) != kits.end() && std::find(reload.begin(), reload.end(), kit) == reload.end())
+            reload.push_back(kit);
+    preview_changed.clear();
+    if (!reload.empty() && g_log) {
+        std::string line = "body fit: worn kits with changed parts, dressed again:";
+        char b[12];
+        for (uint32_t k : reload) {
+            snprintf(b, sizeof b, " %08X", k);
+            line += b;
+        }
+        g_log(line);
+    }
     return reload;
 }
 
