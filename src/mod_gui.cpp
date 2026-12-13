@@ -1394,4 +1394,6 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     return out;
 }
 
+void gui_block_game_controls(const vise::Host& host) { block_controls(host); }
+
 } // namespace extshops
