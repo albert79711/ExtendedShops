@@ -596,8 +596,20 @@ void pause_icon_before_parse(void* element)
                 for (const Leaf& d : dict)
                     if (d.text == "pausemenu_textures")
                         (rewrite_leaf(d.element, kIconName) ? changed : failed)++;
+                // 0.32.275 (Nico 13:15: the logo turned black on the highlighted row): the row's styled states tint
+                // both icon pictures with the label's text colour (white, dark when highlighted), made for white
+                // symbols. Their target paths are pointed at nothing in the copy, so the logo keeps its colours.
+                std::vector<Leaf> paths;
+                int b3 = 1500;
+                find_leaves(copy, "Path", paths, 0, b3);
+                int untinted = 0;
+                for (const Leaf& p : paths)
+                    if (p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon" ||
+                        p.text == "GRD_List_Item_Content.PAN_Icon.IMG_Icon_Focused")
+                        (rewrite_leaf(p.element, "GRD_List_Item_Content.PAN_Icon.NO_TINT") ? untinted : failed)++;
+                changed += untinted;
                 if (g_icon_log && g_icon_lines++ < 20)
-                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " picture names changed" +
+                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " names changed, " + std::to_string(untinted) + " of them icon tints" +
                                (failed ? ", " + std::to_string(failed) + " could not be changed" : std::string()) + ")");
                 return;
             }
