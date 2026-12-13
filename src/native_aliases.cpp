@@ -308,6 +308,17 @@ void call_with_alias(size_t site, NativeCallContext* c)
         }
         // A tile that takes the mod's styles off has no kit: the properties of the item it stands on (the nail
         // salon builds a highlighted style's nail textures from them, and none at all crashed the game).
+        // 0.32.303: the remove-tattoo tiles take a body tattoo's properties without its position: no grill
+        // (mouth camera, open mouth), the studio's whole-body view
+        if (key == 0xE57D5A32u || key == 0xE57D5A3Cu) {
+            if (const uint32_t body = body_tattoo_template()) {
+                call_as(site, c, body);
+                if (low(c->args[1]) == 0x002F77D9u && c->result)
+                    c->result[0] = 0;
+                log_kit_property(c, key, body);
+                return;
+            }
+        }
         const uint32_t tmpl = is_virtual_tattoo(key) || is_reset_item(key) ? virtual_template(key) : 0;
         if (tmpl)
             call_as(site, c, tmpl);
