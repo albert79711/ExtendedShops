@@ -2643,12 +2643,20 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
     if (!in || !ped.valid() || !bought_kind(in, groups, sub) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> on, parts, off;
+    const EntityHandle other = shop_ped();
     if (ped_worn_kits(ped, on, parts))
         for (uint32_t kit : on)
             if (kit != in && style_of_kind(kit, groups, sub))
                 off.push_back(kit);
+    // 0.32.236 (log 08:36:29: the shop's own ped still wore 09423A3B, the player did not, and the next dressing
+    // brought it back): the shop's ped is looked at as well.
+    on.clear();
+    parts.clear();
+    if (other.valid() && !(other == ped) && ped_worn_kits(other, on, parts))
+        for (uint32_t kit : on)
+            if (kit != in && style_of_kind(kit, groups, sub) && std::find(off.begin(), off.end(), kit) == off.end())
+                off.push_back(kit);
     const bool was = g_dressing.exchange(true);
-    const EntityHandle other = shop_ped();
     for (uint32_t kit : off) {
         take_style_off_ped(ped, kit);
         if (other.valid() && !(other == ped))
@@ -2679,7 +2687,7 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         if (words.size() < 90)
             words += w;
     }
-    log("purchase of %08X: %zu other NPC styles of its kind were still on the player:%s; taken off, %zu left the kept "
+    log("purchase of %08X: %zu other NPC styles of its kind were still on the player or the shop's ped:%s; taken off, %zu left the kept "
         "list, stored outfit %08X cleared of the kind", in, off.size(), words.empty() ? " none" : words.c_str(), kept_out,
         stored);
 }
@@ -2689,31 +2697,56 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
 // NPC style's kit is its item, so the engine put that item into the single make-up slot again and the bought one
 // was no longer worn = no tick). A game item's look never holds a second item of the bought kind: for five seconds
 // after a purchase the look the game puts on the player holds no other NPC style of the kind just bought.
-void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
+// 0.32.236 (log 08:36:21-08:36:30, script func at shared.cs 1367474): the shop script first reads the look's kits
+// into a list (_FETCH_OUTFIT_COLLECTION_KITS_ASYNC) and hands THAT list to _ADD_INVENTORY_ITEM_TO_PED, so taking
+// the other NPC styles out of the look right before the dressing (0.32.232) came too late: the list still named
+// them, the engine put their items back and one took the slot's "worn" until the mod's passes 2 s later (Nico
+// 08:36: the tick jumps, lag). Now the look loses them before its kits are read.
+static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t& age)
 {
-    if (g_dressing.load(std::memory_order_relaxed) || !coll || !outfit_calls_ready() ||
-        ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
-        return;
-    const uint32_t in = g_record_booked.load(std::memory_order_relaxed);
-    if (!in || GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) > 5000)
-        return;
+    in = g_record_booked.load(std::memory_order_relaxed);
+    age = GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed);
+    if (g_dressing.load(std::memory_order_relaxed) || !coll || !in || age > 5000 || !outfit_calls_ready())
+        return 0;
     uint32_t groups = 0;
     int sub = -1;
     bought_kind(in, groups, sub);
     if (!groups)
-        return;
+        return 0;
     g_dressing = true;
     size_t n = 0;
     for (const AppearanceItem& k : kVirtualStyleKits)
-        if (k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
+        if (k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
     g_dressing = false;
+    return n;
+}
+
+void before_look_kits_fetched(uint32_t coll)
+{
+    uint32_t in = 0;
+    uint64_t age = 0;
+    const size_t n = strip_others_of_bought_kind(coll, in, age);
     static std::atomic<int> lines{0};
-    if (lines.fetch_add(1) < 40)
-        log("look %08X the game puts on the player after the purchase of %08X: no other NPC style of its kind in it "
-            "(%zu looked for)", coll, in, n);
+    if (in && age < 15000 && lines.fetch_add(1) < 60)
+        log("look %08X: its kits are read %llu ms after the purchase of %08X: %s (%zu looked for)", coll,
+            static_cast<unsigned long long>(age), in,
+            n ? "no other NPC style of its kind in it" : "left as it is", n);
+}
+
+void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
+{
+    if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
+        return;
+    uint32_t in = 0;
+    uint64_t age = 0;
+    const size_t n = strip_others_of_bought_kind(coll, in, age);
+    static std::atomic<int> lines{0};
+    if (n && lines.fetch_add(1) < 40)
+        log("look %08X the game puts on the player %llu ms after the purchase of %08X: no other NPC style of its kind "
+            "in it (%zu looked for)", coll, static_cast<unsigned long long>(age), in, n);
 }
 
 // 0.32.226 research: right after a purchase (first tick, before the mod's own make-up passes), whether the game

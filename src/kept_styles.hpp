@@ -153,6 +153,7 @@ void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NP
 // nor this mod, else null.
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
+void before_look_kits_fetched(uint32_t collection); // 0.32.236
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
