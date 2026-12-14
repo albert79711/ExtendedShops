@@ -2443,6 +2443,42 @@ bool never_leave_head_bare(EntityHandle ped, uint32_t model)
     return true;
 }
 
+// The save keeps one hairstyle per character: with a hairstyle of the game still marked worn in the inventory beside
+// the kept NPC hairstyle, the game's came back after loading (CNF log 2026-12-14 13:13:28: Jason's 1DB87671, put on
+// as own hair earlier, back instead of the kept 119F64E5; Lucia, with no game hairstyle item, kept hers). Like the
+// barber's purchase ("out <old> not worn"), the game's hairstyle is taken off in the inventory.
+bool unmark_game_hair_beside_kept_hair(uint32_t model)
+{
+    static uint64_t looked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - looked < 3000 || shop_menu_open() || g_in_loading || g_random_on.load())
+        return false;
+    looked = now;
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || !inventory_calls_ready())
+        return false;
+    bool kept_hair_worn = false;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (is_virtual_hair(k) && inventory_item_count(inventory, k) && inventory_item_worn(inventory, k))
+                    kept_hair_worn = true;
+    }
+    if (!kept_hair_worn)
+        return false;
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (a.group == StyleGroup::Hair && a.sub_page == 0 && inventory_item_worn(inventory, a.hash)) {
+            int64_t answer = -1;
+            const TakeOff step = take_off_inventory_item(inventory, a.hash, &answer);
+            log("game hairstyle %08X was still marked worn beside the kept NPC hairstyle in inventory %08X: %s "
+                "(answer %llX)",
+                a.hash, inventory, step == TakeOff::Asked ? "taken off there" : "could not be taken off",
+                static_cast<unsigned long long>(answer));
+        }
+    return false;
+}
+
 // 0.32.360 (Nico 23:39 "also Jason in the wheel"): the same for the other character's ped standing by. Their
 // kept styles stream the files fitted for them (body_fit g_comp), but a slot the game loaded first, or a
 // file fitted anew in this session, kept the old shape for good: nothing ever took the style off that ped.
@@ -3298,6 +3334,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (never_leave_head_bare(ped, model))
         return;
+    unmark_game_hair_beside_kept_hair(model);
     if (park_companions_styles_with_old_shape(host, model))
         return;
     tell_body_fit_both_characters_styles(model);
