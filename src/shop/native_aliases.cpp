@@ -383,7 +383,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // its costs is asked as itself; the cells that named the template before still do.
     // 0.32.266 (Nico 10:41: Clean Shaven read "Sold Out" once its costs were its own, 0.32.265): the beard tile too.
     if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result &&
-        (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key) && npc_style_has_own_costs(key)) {
+        (!is_reset_item(key) || is_booked_reset_tile(key)) && is_virtual_item(key) && npc_style_has_own_costs(key)) {
         g_orig[site](c);
         if (c->result[0]) {
             const uint32_t stands_on = virtual_template(key);
@@ -400,12 +400,13 @@ void call_with_alias(size_t site, NativeCallContext* c)
     uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
     // Prices do not need a style to stand on a game item: brows, make-up and grillz of NPCs have none.
     // A style whose own item entry holds its costs (item_tables sync_npc_style_costs) is asked as itself.
-    if (g_cost_site[site] && g_alias[site] && (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key))
+    if (g_cost_site[site] && g_alias[site] && (!is_reset_item(key) || is_booked_reset_tile(key)) &&
+        is_virtual_item(key))
         tmpl = npc_style_has_own_costs(key) ? 0 : price_item(key, tmpl);
     // Price modifiers come from a table of their own (object A +0x90, 32-byte entries) in which only items with
     // a price have an entry. Without one the menu calls a priced style "Sold Out": the template of an NPC
     // hairstyle is free and has none, so the item the price comes from answers.
-    if (g_modifier_site[site] && (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key))
+    if (g_modifier_site[site] && (!is_reset_item(key) || is_booked_reset_tile(key)) && is_virtual_item(key))
         tmpl = price_item(key, tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {

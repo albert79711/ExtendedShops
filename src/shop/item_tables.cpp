@@ -395,7 +395,8 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
         // nothing): the tile sits on page 4, the beard COLOURS, so its item entries were copies of a colour's
         // (0DD7D3D0: no beard slot in its definition). It is a beard: the entries of the beards' page 3, like every
         // NPC beard.
-        const int page = v.hash == kBeardOffTile ? 3 : v.sub_page;
+        // The barber's Remove Mod Styles tile is booked like a hairstyle (page 0); its own entry sits on page 1.
+        const int page = v.hash == kBeardOffTile ? 3 : v.hash == kBarberOffTile ? 0 : v.sub_page;
         const auto sp = by_shop_page.find((g << 8) | page);
         uint32_t tmpl = sp != by_shop_page.end() ? sp->second : 0;
         if (const uint32_t cat = !tmpl && categories ? kit_category(v.hash) : 0) {
@@ -477,7 +478,7 @@ size_t sync_npc_style_costs(bool enabled)
         // 0.32.263 (log 10:18:07: the beard tile's "put in" record carries the template's cash cost C96FEC6B, an
         // NPC beard's carries 3B79583B, and only the NPC beard is booked): the beard tile gets its costs like any
         // NPC beard.
-        if (is_reset_item(p.key) && p.key != kBeardOffTile)
+        if (is_reset_item(p.key) && !is_booked_reset_tile(p.key))
             continue;
         auto* e = const_cast<uint8_t*>(extras_entry(db, p.key));
         if (!e)
