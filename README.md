@@ -23,7 +23,7 @@
   <a href="#features">Features</a> ·
   <a href="#known-issues">Known issues</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
-  <a href="docs/guide.md">Full guide</a> ·
+  <a href="https://github.com/iMex6K/ExtendedShops/wiki/Guide">Full guide (wiki)</a> ·
   <a href="README.de.md">Deutsch</a>
 </b></p>
 
@@ -52,16 +52,16 @@ or newer. On other game builds the mod does nothing.
 > **Virus scanner warning?** A few scanners flag the setup with heuristic hits (no known malware), because it carries
 > programs inside, writes into your runner folder and is not code-signed. The source and the build are public, every
 > release has `.sha256` files, and the zip installs the same files by hand.
-> [Details](docs/guide.md#install).
+> [Details](https://github.com/iMex6K/ExtendedShops/wiki/Guide#install).
 
 <details>
 <summary><b>Install by hand, update, uninstall</b></summary>
 
 - **By hand:** copy the release's `bin` folder into your runner's `bin` folder (the one with `vise.ini`; on Vodka the
-  folder with `vodka.exe`). [File list](docs/guide.md#install)
+  folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Guide#install)
 - **Update:** run the new setup. It keeps your settings. New styles need a game restart.
 - **Uninstall:** first, in the mod's menu, **Help → Remove all styles of the mod** for Jason and Lucia and save. Then
-  run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](docs/guide.md#uninstalling)
+  run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Guide#uninstalling)
 
 </details>
 
@@ -77,7 +77,7 @@ On the first start you pick how you want to play. Change it any time in the paus
 | **Lite** | Like Complete, but no conversion: no extra disk space, more styles sit wrong |
 | **Custom** | Walks you through every setting |
 
-Every setting and ini switch: [Settings in the full guide](docs/guide.md#settings).
+Every setting and ini switch: [Settings in the full guide](https://github.com/iMex6K/ExtendedShops/wiki/Guide#settings).
 
 <a name="known-issues"></a>
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
@@ -94,13 +94,13 @@ Every setting and ini switch: [Settings in the full guide](docs/guide.md#setting
 
 In the mod's menu, **About → Report a problem** writes `ExtendedShops_report.txt` (nothing is sent).
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and attach it, with a screenshot if it is about
-something you see. [What else helps](docs/guide.md#found-a-bug)
+something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Guide#found-a-bug)
 
 ---
 
 <p align="center">
   <b>Want all the details?</b><br>
-  <a href="docs/guide.md">Full guide</a>: every feature, the random look panel, all settings, other mods, how it works ·
+  <a href="https://github.com/iMex6K/ExtendedShops/wiki/Guide">Full guide (wiki)</a>: every feature, the random look panel, all settings, other mods, how it works ·
   <a href="docs/modding-notes.md">Notes for modders</a> ·
   <a href="docs/styles">All styles</a>
 </p>
