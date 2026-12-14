@@ -3528,6 +3528,41 @@ void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_stat
 
 // Keep the look on now. Random mode ends without putting the old look back: the backup goes, the rolled NPC
 // styles become normal kept styles of this character (they were kept + "free" while random was on).
+namespace {
+
+// The rolled hairstyle can still be on its way when the look is kept: its outfit is loaded first, and until then the
+// hairstyle of the roll before stays on (CNF log 2026-12-14 13:05:07, Jason kept 2 s after the roll: 80FC55B0 worn,
+// rolled 007641F6 never on). The player keeps what they see, so a worn NPC hairstyle takes the place of a kept one
+// that is not on.
+void keep_the_hairstyle_that_is_worn(uint32_t model)
+{
+    std::vector<uint32_t> on, parts;
+    if (!g_dress_ped.valid() || !ped_worn_kits(g_dress_ped, on, parts))
+        return;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    if (it == g_kept.end())
+        return;
+    std::vector<uint32_t>& kept = it->second;
+    uint32_t worn = 0;
+    for (uint32_t k : on)
+        if (is_virtual_hair(k) && std::find(kept.begin(), kept.end(), k) == kept.end())
+            worn = k;
+    if (!worn)
+        return;
+    for (uint32_t& k : kept)
+        if (is_virtual_hair(k) && !wears(on, parts, k)) {
+            log("random look: kept hairstyle %08X was not on yet: the worn %08X is kept instead", k, worn);
+            if (const auto f = g_free.find(model); f != g_free.end())
+                std::replace(f->second.begin(), f->second.end(), k, worn);
+            k = worn;
+            g_dirty = true;
+            return;
+        }
+}
+
+} // namespace
+
 void kept_styles_keep_random_look()
 {
     if (!g_random_on.load())
@@ -3542,6 +3577,7 @@ void kept_styles_keep_random_look()
         g_backup_from_file = false;
     }
     DeleteFileW(backup_file().c_str());
+    keep_the_hairstyle_that_is_worn(model);
     size_t n = 0;
     uint32_t keep_makeup = 0, keep_nails = 0;
     {
