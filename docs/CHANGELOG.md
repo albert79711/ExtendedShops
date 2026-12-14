@@ -13,6 +13,7 @@ Every released version gets a section here and a matching entry under
 - NPC hairstyles know their place in the inventory from the first start, not only after a barber visit.
 - A character is never left bald: when no hairstyle is worn outside shops and the random look, the own hairstyle
   goes on.
+- A random look kept right after a roll keeps the rolled hairstyle and beard, also when they were not on yet.
 
 ## 1.0.13 - 2026-12-14
 
