@@ -532,7 +532,7 @@ bool repl_one(size_t idx, int rig)
             snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened",
                      r.path.c_str(), (unsigned long long)r.hash);
         } else if (!body_fit_guard_game_opens(g_dir_utf8 + r.path)) {
-            // 1.0.24: the game ends in its own int3 when a slot points at a file it cannot open (Vodka 0.7.2 report)
+            // 1.0.25: the game ends in its own int3 when a slot points at a file it cannot open (Vodka 0.7.2 report)
             r.failed = true;
             snprintf(line, sizeof line, "body fit: the game cannot open the converted file %s for model %016llX",
                      r.path.c_str(), (unsigned long long)r.hash);

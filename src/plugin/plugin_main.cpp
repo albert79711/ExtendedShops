@@ -11,7 +11,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.24";
+constexpr const char* kVersion = "1.0.25";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -879,7 +879,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
 // game has one (grills, some piercings and hairstyles)
-// 1.0.24: a session that ended while converted slots were on (a crash, outside report 2026-12-14) leaves body fit
+// 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) leaves body fit
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
 void pause_body_fit_after_a_crash()
 {

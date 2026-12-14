@@ -1,4 +1,4 @@
-// ExtendedShops - keeps a converted file the game cannot open from crashing it (1.0.24, outside report 2026-12-14:
+// ExtendedShops - keeps a converted file the game cannot open from crashing it (1.0.25, outside report 2026-12-14:
 // Vodka 0.7.2 ended in the game's own int3 with OBJECT_PATH_NOT_FOUND as soon as a converted slot was read).
 // Two guards: every converted file is opened once through the game's own CreateFileW (the runner's path handling)
 // before a slot points at it; and a marker file says a session with switched slots did not end cleanly, so the next
