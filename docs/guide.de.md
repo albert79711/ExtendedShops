@@ -118,14 +118,14 @@ Mit `enable_plugin_watch = true` in der `vise.ini` geht das auch bei laufendem S
 <img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Beim ersten Start fragt der Mod, wie du spielen willst, und bietet vier Voreinstellungen an. Bei einer neuen
-Installation ist **Immersive** vorgewählt:
+Installation ist **Complete** vorgewählt:
 
-| | Immersive (empfohlen) | Complete | Lite |
+| | Immersive | Complete (empfohlen) | Lite |
 |---|---|---|---|
 | **Gesperrte Styles** (Magazine, Kapitel, Editionen, Packs) | freigeschaltet | freigeschaltet | freigeschaltet |
 | **NPC-Styles** | in den Shops | in den Shops | in den Shops |
 | **Styles der anderen Figur** | nicht in deinen Shops | in deinen Shops, in einem eigenen Tab | in deinen Shops, in einem eigenen Tab |
-| **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt | NPC-Styles sind kostenlos | NPC-Styles sind kostenlos |
+| **Preise** | ein NPC-Style kostet so viel wie der spieleigene Style, auf dem er aufsetzt | wie Immersive | NPC-Styles sind kostenlos |
 | **Verteilung auf die Shops** | wie im Originalspiel verkauft jeder Shop seinen eigenen, festen Teil; es lohnt sich also, andere Shops zu besuchen | jeder Shop verkauft alles | jeder Shop verkauft alles |
 | **Passend für deinen Körper** | einmalig im Hintergrund aus deinen Spieldateien umgewandelt | umgewandelt | nicht umgewandelt: kein zusätzlicher Speicherplatz, dafür schweben mehr Frisuren, Piercings und Grillz oder sitzen falsch |
 
@@ -360,7 +360,8 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 
 > [!NOTE]
 > "Standard" ist, was der Mod in eine neue ini schreibt. Bei einer neuen Installation wendet die Einrichtung danach
-> die Voreinstellung **Immersive** an, die `cross_character=0` und `all_styles_everywhere=0` setzt.
+> die Voreinstellung **Complete** an: die Styles der anderen Figur in den Shops, jeder Shop verkauft alles, NPC-Styles
+> haben Preise.
 
 <details>
 <summary><b>Alle Schalter</b></summary>

@@ -77,9 +77,9 @@ Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im P
 
 | Voreinstellung | Kurz gesagt |
 |---|---|
-| **Immersive** (empfohlen) | Wie im Originalspiel: jeder Shop hat sein eigenes Sortiment, Styles kosten Geld, nur die Styles deiner Figur |
-| **Complete** | Alles in jedem Shop, kostenlos, die Styles beider Figuren |
-| **Lite** | Wie Complete, aber ohne Umwandlung: kein zusätzlicher Speicherplatz, mehr Styles sitzen falsch |
+| **Immersive** | Wie im Originalspiel: jeder Shop hat sein eigenes Sortiment, Styles kosten Geld, nur die Styles deiner Figur |
+| **Complete** (empfohlen) | Alles in jedem Shop, die Styles beider Figuren, Styles kosten Geld |
+| **Lite** | Alles in jedem Shop, kostenlos, ohne Umwandlung: kein zusätzlicher Speicherplatz, mehr Styles sitzen falsch |
 | **Custom** | Führt dich durch jede Einstellung |
 
 Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).

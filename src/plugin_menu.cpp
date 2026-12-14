@@ -137,7 +137,7 @@ const GuiSwitch kGuiSwitches[] = {
      "(see NPC style conversion).", true},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
-     "keep their prices.", false},
+     "keep their prices.", true},
     {"every", &extshops::RuleSettings::all_styles_everywhere, "Every shop has every style",
      "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.", true},
 };
@@ -165,9 +165,9 @@ const GuiPreset kPresets[] = {
      "and every shop sells its own part of them, like in the game. No styles of the other character.",
      true, true, false, true, false, true},
     {"Complete",
-     "Like Immersive, but every style is free, every shop sells everything, and the other character's styles are in "
-     "the shops too.",
-     true, true, true, false, true, true},
+     "Everything on, NPC styles fitted to your body. Every shop sells everything and the other character's styles are "
+     "in the shops too. NPC styles cost money, as much as the game's own style they are based on.",
+     true, true, true, true, true, true},
     {"Lite",
      "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, free, "
      "the other character's styles included.",
@@ -370,9 +370,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         static const std::vector<std::string> bullets[4] = {
             {"All NPC styles in the shops", "Fitted to your body (converted once)", "Styles cost money",
              "Each shop sells its own part", "Only your character's styles"},
-            {"All NPC styles in the shops", "Fitted to your body (converted once)", "Everything is free",
+            {"All NPC styles in the shops", "Fitted to your body (converted once)", "Styles cost money",
              "Every shop sells everything", "Jason's and Lucia's styles"},
-            {"No conversion, no extra disk space", "Everything is free",
+            {"No conversion, no extra disk space", "NPC styles are free",
              "Every shop sells everything", "Jason's and Lucia's styles"},
             {"Every setting your way", "The next pages explain each one", "Change it any time later"},
         };
