@@ -12,6 +12,8 @@ Every released version gets a section here and a matching entry under
   closing the setup, no hint about the style conversion 90 seconds after the start, no "fitting started" message (the
   progress window says it), no message for each style that got fitted and none when a style goes back on after
   fitting. The setup's last page names the pause menu row instead of the VISE menu.
+- Random look: the style is **Random** by default (every new look takes another preset).
+- Random look: no bald head and no wrong hairstyle after a rolled hairstyle had to wait for its fitted files.
 
 ## 1.0.0 - 2026-12-14
 
