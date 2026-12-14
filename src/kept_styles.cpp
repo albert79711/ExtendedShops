@@ -8985,7 +8985,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
                             std::snprintf(w, sizeof w, ":%016llX", (unsigned long long)m);
                             line += w;
                         }
-                        if (line.size() > 1500) {
+                        if (line.size() > 150) {
                             log("the other character's ped wears (kit:models):%s", line.c_str());
                             line.clear();
                         }
