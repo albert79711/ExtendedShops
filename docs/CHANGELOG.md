@@ -6,7 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Lucia's (and Jason's) own eyebrows come back after a random look or make-up with brows of its own, also while
+  an NPC brow colour is worn. Before, many make-ups showed her without eyebrows.
 
 ## 1.0.7 - 2026-12-14
 

@@ -1226,6 +1226,40 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     }
     return out;
 }
+// How many part models a kit draws (variants through their base kit), -1 while it is not in the kit store. Kit
+// records do not change: one answer per kit, cached. Quiet: asked by ticks.
+int body_fit_kit_model_count(uint32_t kit)
+{
+    static std::mutex mx;
+    static std::unordered_map<uint32_t, int> cache;
+    if (!g_base)
+        return -1;
+    std::lock_guard<std::mutex> l(mx);
+    if (const auto c = cache.find(kit); c != cache.end())
+        return c->second;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    auto kit_rec = [&](uint32_t k) -> uintptr_t {
+        const auto it = index.find(k);
+        return it == index.end() ? 0 : it->second;
+    };
+    const uintptr_t rec = kit_rec(kit);
+    if (!rec)
+        return -1;
+    uint32_t cnt = 0;
+    uintptr_t pp = 0;
+    parts_of_kit_record(rec, kit_rec, cnt, pp);
+    int models = 0;
+    if (pp && cnt && cnt <= 32)
+        for (uint32_t i = 0; i < cnt; ++i) {
+            uint64_t m = 0;
+            if (rd(pp + size_t(i) * 184 + 8, m) && m)
+                ++models;
+        }
+    if (cache.size() < 20000)
+        cache[kit] = models;
+    return models;
+}
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
 {
     if (!g_base)

@@ -472,9 +472,13 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         const uint32_t brows_a = jason ? 0xF63C8256u : 0x2E50B2E8u, brows_b = jason ? 0x025F155Au : 0xAACA11B0u;
         const uint32_t lash_a = jason ? 0x1C25D5E8u : 0x5305781Bu, lash_b = jason ? 0x5D08BCE5u : 0xD76E68C3u;
         bool brows_on = has(brows_a) || has(brows_b) || (face & 2);
+        // A brows style counts only when it draws brows of its own. Some NPC brows styles have no part models (a
+        // colour or texture on the face, 776B20B8 / 72C83830): with them on, the base brows kit stayed off for good
+        // after a random roll's brow make-up had taken it out, and make-ups that cover the face texture showed
+        // Lucia without any brows (Nico 2026-12-14 10:47, NPC Makeup 14-45). Not in the kit store = counts.
         for (uint32_t k : on) {
             AppearanceItem a{};
-            if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows)
+            if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows && body_fit_kit_model_count(k) != 0)
                 brows_on = true;
         }
         // Lashes too (a lash make-up taken off left the character without lashes)
