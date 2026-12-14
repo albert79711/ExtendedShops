@@ -6,24 +6,16 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.20 - 2026-12-14
+
 ### Fixed
 
 - A bought NPC beard (or other style) no longer goes off and on again every few seconds while NPCs are around or a
   conversion runs.
 - Tattoo studio, Head & Neck: the hair switch (T / L3) acts at once, also when the visit began with the own
   hairstyle; before, it only showed after moving to another tile.
-
-### Changed
-
-- Tattoo studio, Head & Neck: tying the hair back also takes the beard off for the previews; it comes back with the
-  own hairstyle.
-- Tattoo studio: no message any more when the camera of an NPC tattoo is changed, and the panel no longer names the
-  camera.
-
-## 1.0.19 - 2026-12-14
-
-### Fixed
-
 - A kept random look keeps its hairstyle after saving and loading, also when no barber was visited yet (both
   characters were bald after a fresh install).
 - NPC hairstyles know their place in the inventory from the first start, not only after a barber visit.
@@ -43,6 +35,10 @@ Every released version gets a section here and a matching entry under
 
 ### Changed
 
+- Tattoo studio, Head & Neck: tying the hair back also takes the beard off for the previews; it comes back with the
+  own hairstyle.
+- Tattoo studio: no message any more when the camera of an NPC tattoo is changed, and the panel no longer names the
+  camera.
 - **Fewer messages:** no "Version loaded" message on the first start (the setup window opens then), no message after
   closing the setup, no hint about the style conversion 90 seconds after the start, no "fitting started" message (the
   progress window says it), no message for each style that got fitted and none when a style goes back on after
