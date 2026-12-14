@@ -8,8 +8,6 @@
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
-  <br>
-  <sub>Das Setup-Programm kommt mit dem nächsten Release. Bis dahin liegen die Downloads auf der <a href="https://github.com/iMex6K/ExtendedShops/releases">Releases-Seite</a>.</sub>
 </p>
 
 <p align="center">
