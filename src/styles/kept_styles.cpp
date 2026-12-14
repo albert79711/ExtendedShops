@@ -439,6 +439,36 @@ void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* remo
                 take(h);
 }
 
+namespace {
+
+// A kept NPC tattoo that shares its kit category with a kit of the character's base look (a kit with no shop item,
+// like Lucia's E610A955 of category CDD20C03) does not show while that kit is in the look. The random look strips
+// those kits when it rolls; after a start or a load the game puts the base look back, and the same kept tattoos of
+// these categories stayed off however often the look was loaded (Nico's logs 2026-12-14 08:32-09:17). Those base
+// kits leave the look like they did in the roll.
+size_t remove_base_kits_of_category(uint32_t coll, uint32_t kit, const std::vector<uint32_t>& on_ped)
+{
+    AppearanceItem a{};
+    if (!describe(kit, a) || a.group != StyleGroup::Tattoos)
+        return 0;
+    const uint32_t category = kit_category(kit);
+    if (!category)
+        return 0;
+    size_t removed = 0;
+    for (uint32_t other : on_ped) {
+        AppearanceItem b{};
+        if (other == kit || describe(other, b) || kit_category(other) != category)
+            continue;
+        if (remove_collection_item(coll, other)) {
+            ++removed;
+            log("dressing: base-look kit %08X (category %08X) left out for kept tattoo %08X", other, category, kit);
+        }
+    }
+    return removed;
+}
+
+} // namespace
+
 Dress g_state = Dress::Idle;
 
 double g_waited = 0.0;
@@ -889,8 +919,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
-            if (!was_on)
+            if (!was_on) {
                 remove_slot_rivals(coll, kit);
+                remove_base_kits_of_category(coll, kit, on_ped);
+            }
             if (!insert_kit(coll, kit))
                 g_not_streamed.push_back(kit);
             else if (was_on)
