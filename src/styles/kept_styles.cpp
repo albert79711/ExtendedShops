@@ -2236,7 +2236,9 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
         stand_in.clear();
     };
     if (!parked.empty() && (parked_model != model || g_in_loading || shop_menu_open())) {
-        take_stand_in_off();
+        // The stand-in stays: a kept hairstyle the look check puts back takes its place, and without one the
+        // character keeps her own hair instead of going bald
+        stand_in.clear();
         // a switch, a load or a shop meanwhile: the look check puts the style back like any missing kept style
         log("body fit: parking of %zu styles ended early (%s)", parked.size(),
             parked_model != model ? "character switch"
@@ -2286,10 +2288,32 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
             }
         } else if (!parked.empty() && now - parked_at > 2500 && (!body_fit_any_stuck() || now - parked_at > 15000)) {
             const bool stuck = body_fit_any_stuck();
-            take_stand_in_off();
-            g_put_on_extra.insert(g_put_on_extra.end(), parked.begin(), parked.end());
-            log("body fit: %zu styles put on again after %.1f s (%s)", parked.size(), double(now - parked_at) / 1000.0,
-                stuck ? ("some slots still busy: " + body_fit_stuck_text()).c_str() : "fitted files in");
+            // Nico 2026-12-14 10:09 (after the reinstall): a new roll or Random off meanwhile made the parked
+            // hairstyle unwanted, yet it went back on and replaced the own hair, and the next backup kept it. And a
+            // parked style whose outfit the let-go above gave back was no longer in the kit store: it did not go
+            // in, the stand-in came off, bald. Only styles still kept go back, and only once they are loaded.
+            std::vector<uint32_t> wanted, waiting;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                const auto it = g_kept.find(parked_model);
+                for (uint32_t kit : parked)
+                    if (it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end())
+                        (kit_in_store_now(kit) ? wanted : waiting).push_back(kit);
+            }
+            if (!waiting.empty() && now - parked_at < 30000) {
+                for (uint32_t kit : waiting)
+                    npc_outfit_wanted(kit);
+                return false; // the stand-in stays on until they are in
+            }
+            if (std::any_of(wanted.begin(), wanted.end(), [](uint32_t k) { return is_hair_kit(k); }))
+                take_stand_in_off();
+            else
+                stand_in.clear(); // no hairstyle goes back: the own hair stays on
+            g_put_on_extra.insert(g_put_on_extra.end(), wanted.begin(), wanted.end());
+            log("body fit: %zu of %zu parked styles put on again after %.1f s (%s)%s", wanted.size(), parked.size(),
+                double(now - parked_at) / 1000.0,
+                stuck ? ("some slots still busy: " + body_fit_stuck_text()).c_str() : "fitted files in",
+                waiting.empty() ? "" : "; some never came back into the kit store");
             if (!stuck)
                 for (uint32_t kit : parked)
                     park_tries.erase(kit); // it worked: a later conversion of the style may park it again
