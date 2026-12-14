@@ -196,21 +196,12 @@ bool g_hot_reloaded = false; // Loaded again into a running game (Nico: say when
 // [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
 bool g_skeleton_probe = true;
 
-void VISE_CALL on_tick(void*, double dt)
+namespace {
+
+// The steps of on_tick, in the order it runs them.
+
+void show_random_state_in_vise_menu()
 {
-    const extshops::RuleSettings& s = g_rules.settings();
-    extshops::hook_times_tick(dt, &log_line); // before the timer below: this tick is in the next second's line
-    const extshops::HookTimer timer(extshops::Timed::Tick);
-    extshops::tick_began();
-    struct TickEnd {
-        ~TickEnd() { extshops::tick_ended(); }
-    } tick_end;
-    extshops::input_device_game_tick(g_host); // The game's own accept controls, before anything acts on them
-    if (!g_menu_done)
-        try_register_menu(dt);
-    extshops::tick_step("menu window");
-    gui_main_tick(dt);
-    extshops::tick_step("menu state");
     if (const int st = g_random_menu_state.exchange(-1); st >= 0 && g_menu_ext && g_menu_ext->set_toggle_state) {
         ++g_menu_echo; // a callback the menu may call for this is no use of the menu
         if (g_random_mode_item < g_menu_items.size() && g_menu_items[g_random_mode_item])
@@ -219,6 +210,10 @@ void VISE_CALL on_tick(void*, double dt)
             g_menu_ext->set_toggle_state(g_menu_items[g_random_loop_item], (st >> 1) & 1);
         --g_menu_echo;
     }
+}
+
+void write_panel_changes_to_ini()
+{
     if (const int sec = extshops::kept_styles_take_loop_change(); sec > 0)
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
@@ -263,18 +258,20 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
-    save_catalog_if_changed(dt);
-    const bool npc_styles = s.enabled && s.npc_styles;
-    extshops::tick_step("NPC outfits");
-    extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
-    {
-        extshops::NpcOutfitWishes wishes{npc_styles && s.npc_outfits, npc_styles && s.face_tattoos,
-                                         npc_styles && s.preload_npc_outfits};
-        wishes.keep_seconds = g_outfit_keep_seconds;
-        wishes.max_models = g_outfits_max;
-        extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_line);
-    }
-    // NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
+}
+
+void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt)
+{
+    extshops::NpcOutfitWishes wishes{npc_styles && s.npc_outfits, npc_styles && s.face_tattoos,
+                                     npc_styles && s.preload_npc_outfits};
+    wishes.keep_seconds = g_outfit_keep_seconds;
+    wishes.max_models = g_outfits_max;
+    extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_line);
+}
+
+// NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
+void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_styles, double dt)
+{
     if (npc_styles && s.piercing_metal) {
         static double since = 0.0;
         since += dt;
@@ -288,47 +285,33 @@ void VISE_CALL on_tick(void*, double dt)
                          std::to_string(in_store) + " NPC piercings in the kit store)");
         }
     }
-    extshops::tick_step("kept styles");
-    extshops::kept_styles_tick(vise::Host(g_host), dt);
-    extshops::tick_step("shop hint");
-    extshops::shop_hint_tick(vise::Host(g_host));
-    {
-        static bool said = false;
-        static double waited = 0.0;
-        waited += dt;
-        if (!said && (extshops::overlay_ready() || waited > 30.0)) {
-            said = true;
-            log_line(extshops::overlay_ready() ? "shop notices: the mod's own window is ready"
-                                               : "shop notices: no own window (off in the ini or not made), the hint box is used");
-        }
+}
+
+void log_whether_own_window_is_up(double dt)
+{
+    static bool said = false;
+    static double waited = 0.0;
+    waited += dt;
+    if (!said && (extshops::overlay_ready() || waited > 30.0)) {
+        said = true;
+        log_line(extshops::overlay_ready() ? "shop notices: the mod's own window is ready"
+                                           : "shop notices: no own window (off in the ini or not made), the hint box is used");
     }
-    extshops::tick_step("notices");
-    extshops::worn_styles_tick(vise::Host(g_host), dt);
-    extshops::wheel_probe_tick(vise::Host(g_host), dt);
-    extshops::wide_trace_tick(dt);
-    extshops::tick_step("wheel portrait");
-    extshops::portrait_refresh_tick(vise::Host(g_host), dt);
-    extshops::game_dump_tick(dt);
-    extshops::tick_step("converter");
-    extshops::convert_tick(dt);
-    {
-        uint64_t sum = 0;
-        for (int k = 0; k < extshops::kConvKinds; ++k)
-            sum += extshops::convert_bytes(k);
-        if (g_menu_convert_page && sum != g_convert_items_bytes)
-            register_convert_items(); // the measured sizes arrived
-    }
-    extshops::tick_step("messages");
-    extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
-    extshops::tick_step("tattoo camera");
-    if (npc_styles)
-        extshops::tattoo_camera_tick(vise::Host(g_host));
-    extshops::tick_step("hair variants");
-    if (npc_styles)
-        extshops::hair_variants_tick(vise::Host(g_host));
-    extshops::tick_step("store checks, logo");
-    // Hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
-    // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
+}
+
+void refresh_convert_page_sizes()
+{
+    uint64_t sum = 0;
+    for (int k = 0; k < extshops::kConvKinds; ++k)
+        sum += extshops::convert_bytes(k);
+    if (g_menu_convert_page && sum != g_convert_items_bytes)
+        register_convert_items(); // the measured sizes arrived
+}
+
+// Hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
+// the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
+void note_unlisted_hair_nearby(bool npc_styles, double dt)
+{
     if (npc_styles) {
         static double since = 0.0;
         static std::unordered_set<uint32_t> seen;
@@ -359,9 +342,13 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
-    // 0.32.206 (Nico 21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
-    // self-check. A style no model file of the mod brings that is missing from the kit store has no load path:
-    // listed in no_load_path.txt (one line per style, rewritten when the list grows) and counted in the log.
+}
+
+// 0.32.206 (Nico 21:49: every style the mod offers must be loadable by the mod, never only with NPCs nearby):
+// self-check. A style no model file of the mod brings that is missing from the kit store has no load path:
+// listed in no_load_path.txt (one line per style, rewritten when the list grows) and counted in the log.
+void check_load_paths(bool npc_styles, double dt)
+{
     if (npc_styles) {
         static double since = 0.0;
         static std::set<uint32_t> no_path;
@@ -393,12 +380,12 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
-    if (s.developer && g_skeleton_probe) {
-        extshops::tick_step("skeleton probe");
-        extshops::skeleton_probe_tick(g_image_base, dt, &log_line);
-    }
-    // The logo is in the game's picture store two seconds after the player is in the game: the start message's
-    // card shows it, and the first shop menu need not wait for it.
+}
+
+// The logo is in the game's picture store two seconds after the player is in the game: the start message's
+// card shows it, and the first shop menu need not wait for it.
+void load_logo_once_in_game(const extshops::RuleSettings& s, double dt)
+{
     if (s.enabled && s.logo) {
         static double since = 0.0, in_game = 0.0;
         static bool loaded = false;
@@ -412,6 +399,10 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
+}
+
+void watch_logo(const extshops::RuleSettings& s, double dt)
+{
     if (s.enabled && s.logo) {
         static double since = 0.0;
         static int last = INT32_MIN;
@@ -442,6 +433,10 @@ void VISE_CALL on_tick(void*, double dt)
             last_there = there;
         }
     }
+}
+
+void self_test_own_window(double dt)
+{
     if (g_self_test == 15) {
         // The mod's own small window and a message card, once, 10 s after the player is in the game.
         static double in_game = 0.0;
@@ -454,6 +449,10 @@ void VISE_CALL on_tick(void*, double dt)
             extshops::notify(extshops::Notice::Problem, "self-test", "Self-test: a problem message");
         }
     }
+}
+
+void self_test_message_cards(const extshops::RuleSettings& s, double dt)
+{
     if (g_self_test == 7 && s.developer) {
         // A message card with the logo every 12 s, three times: the holders line above shows what a card does.
         static double since = 8.0;
@@ -466,6 +465,10 @@ void VISE_CALL on_tick(void*, double dt)
             extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f, &log_line);
         }
     }
+}
+
+void say_reload_is_done(double dt)
+{
     if (g_hot_reloaded) {
         // Once the mod's window is up and the player is in the game: a short word that the reload is done.
         static double waited = 0.0;
@@ -477,11 +480,11 @@ void VISE_CALL on_tick(void*, double dt)
                          ? "hot reload: message shown" : "hot reload: message not shown");
         }
     }
-    if (!(s.enabled && s.start_message))
-        extshops::overlay_hold(false); // no start message: nothing waits for it
-    if (s.enabled && s.start_message)
-        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
-    // Once per game session: every NPC style is loaded. Not before the start message has had its time.
+}
+
+// Once per game session: every NPC style is loaded. Not before the start message has had its time.
+void say_all_npc_styles_loaded(const extshops::RuleSettings& s, bool npc_styles, double dt)
+{
     if (s.enabled && s.ready_message && npc_styles && s.npc_outfits && s.preload_npc_outfits) {
         static bool done = GetEnvironmentVariableW(L"EXTENDEDSHOPS_READY_SHOWN", nullptr, 0) != 0;
         static double since = 0.0, in_game = 0.0;
@@ -501,6 +504,10 @@ void VISE_CALL on_tick(void*, double dt)
             }
         }
     }
+}
+
+void dev_research_ui_colors(const extshops::RuleSettings& s, double dt)
+{
     if (s.developer) {
         static double since_colors = 0.0;
         static bool colors = false;
@@ -510,6 +517,10 @@ void VISE_CALL on_tick(void*, double dt)
             colors = extshops::ui_research_colors(g_image_base);
         }
     }
+}
+
+void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
+{
     if (s.developer) {
         static double since_core = 0.0;
         static bool dumped = false;
@@ -522,6 +533,75 @@ void VISE_CALL on_tick(void*, double dt)
                 extshops::developer_dump_ui_entry(g_image_base, key);
         }
     }
+}
+
+} // namespace
+
+void VISE_CALL on_tick(void*, double dt)
+{
+    const extshops::RuleSettings& s = g_rules.settings();
+    extshops::hook_times_tick(dt, &log_line); // before the timer below: this tick is in the next second's line
+    const extshops::HookTimer timer(extshops::Timed::Tick);
+    extshops::tick_began();
+    struct TickEnd {
+        ~TickEnd() { extshops::tick_ended(); }
+    } tick_end;
+    extshops::input_device_game_tick(g_host); // The game's own accept controls, before anything acts on them
+    if (!g_menu_done)
+        try_register_menu(dt);
+    extshops::tick_step("menu window");
+    gui_main_tick(dt);
+    extshops::tick_step("menu state");
+    show_random_state_in_vise_menu();
+    write_panel_changes_to_ini();
+    save_catalog_if_changed(dt);
+    const bool npc_styles = s.enabled && s.npc_styles;
+    extshops::tick_step("NPC outfits");
+    extshops::set_npc_tiles_always(npc_styles && s.npc_outfits && s.npc_tiles_always && !s.preload_npc_outfits);
+    run_npc_outfits(s, npc_styles, dt);
+    give_npc_piercings_their_metal(s, npc_styles, dt);
+    extshops::tick_step("kept styles");
+    extshops::kept_styles_tick(vise::Host(g_host), dt);
+    extshops::tick_step("shop hint");
+    extshops::shop_hint_tick(vise::Host(g_host));
+    log_whether_own_window_is_up(dt);
+    extshops::tick_step("notices");
+    extshops::worn_styles_tick(vise::Host(g_host), dt);
+    extshops::wheel_probe_tick(vise::Host(g_host), dt);
+    extshops::wide_trace_tick(dt);
+    extshops::tick_step("wheel portrait");
+    extshops::portrait_refresh_tick(vise::Host(g_host), dt);
+    extshops::game_dump_tick(dt);
+    extshops::tick_step("converter");
+    extshops::convert_tick(dt);
+    refresh_convert_page_sizes();
+    extshops::tick_step("messages");
+    extshops::notify_tick(vise::Host(g_host), dt, extshops::shop_menu_open() || extshops::ms_since_last_preview() < 8000);
+    extshops::tick_step("tattoo camera");
+    if (npc_styles)
+        extshops::tattoo_camera_tick(vise::Host(g_host));
+    extshops::tick_step("hair variants");
+    if (npc_styles)
+        extshops::hair_variants_tick(vise::Host(g_host));
+    extshops::tick_step("store checks, logo");
+    note_unlisted_hair_nearby(npc_styles, dt);
+    check_load_paths(npc_styles, dt);
+    if (s.developer && g_skeleton_probe) {
+        extshops::tick_step("skeleton probe");
+        extshops::skeleton_probe_tick(g_image_base, dt, &log_line);
+    }
+    load_logo_once_in_game(s, dt);
+    watch_logo(s, dt);
+    self_test_own_window(dt);
+    self_test_message_cards(s, dt);
+    say_reload_is_done(dt);
+    if (!(s.enabled && s.start_message))
+        extshops::overlay_hold(false); // no start message: nothing waits for it
+    if (s.enabled && s.start_message)
+        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
+    say_all_npc_styles_loaded(s, npc_styles, dt);
+    dev_research_ui_colors(s, dt);
+    dev_dump_ui_entries(s, dt);
 
     const uint32_t hair = extshops::virtual_template(extshops::kVirtualHairKits[0]);
     if (hair && hair != g_saved_hair_template) {
