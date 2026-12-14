@@ -6,7 +6,12 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- **Fewer messages:** no "Version loaded" message on the first start (the setup window opens then), no message after
+  closing the setup, no hint about the style conversion 90 seconds after the start, no "fitting started" message (the
+  progress window says it), no message for each style that got fitted and none when a style goes back on after
+  fitting. The setup's last page names the pause menu row instead of the VISE menu.
 
 ## 1.0.0 - 2026-12-14
 

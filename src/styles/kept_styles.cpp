@@ -2293,8 +2293,6 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
             if (!stuck)
                 for (uint32_t kit : parked)
                     park_tries.erase(kit); // it worked: a later conversion of the style may park it again
-            notify(Notice::Action, "park-fit",
-                   stuck ? "Style back on (it may still look a little off)" : "Style fitted: back on");
             set_parked(parked_model, {});
             parked.clear();
             looked = now;
