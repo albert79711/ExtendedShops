@@ -1,0 +1,43 @@
+# Copies the guide from docs/ into the GitHub wiki (pages Guide, Handbuch, Home, _Sidebar).
+# Needs the repository secret WIKI_TOKEN: a fine-grained token for this repository with Contents: Read and write.
+# The wiki itself is never edited by hand: change docs/guide.md / docs/guide.de.md instead.
+name: wiki
+
+on:
+  push:
+    branches: [main]
+    paths: [docs/guide.md, docs/guide.de.md, tools/sync_wiki.py, .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the wiki pages
+        env:
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+        run: |
+          if [ -z "$WIKI_TOKEN" ]; then
+            echo "::warning::No WIKI_TOKEN secret, the wiki is not updated."
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:${WIKI_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
+          python3 tools/sync_wiki.py wiki
+          cd wiki
+          git config user.name "github-actions[bot]"
+          git config user.email "41898288+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Wiki already up to date."
+            exit 0
+          fi
+          git commit -m "Update from ${GITHUB_SHA::7} (docs/guide)"
+          git push
