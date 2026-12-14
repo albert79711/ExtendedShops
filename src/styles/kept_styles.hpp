@@ -33,7 +33,6 @@ struct KeptStylesOptions {
     bool menu_look_fix = true;              // [Developer] menu_look_fix: a removed style reads as not equipped at once
     bool outfit_repair =
         false; // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
-    bool per_save = false;      // [Developer] per_save: a kept style this save's inventory lacks is not put on
     bool applied_fix = true;    // [Developer] applied_fix: NPC styles not worn do not read "Applied"
     bool companion_look = true; // [Developer] companion_look: the other character's ped gets its own kept styles
     bool wheel_look = true;     // [Developer] wheel_look: kept styles go into the character's stored outfit
@@ -51,10 +50,6 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
-    // [Developer] book_kept_random: a kept random look books its styles into the inventory like a purchase, so the
-    // save holds them (the game books hair, colour and make-up on its own when they are dressed; tattoos, piercings
-    // and grillz it does not)
-    bool book_kept_random = false;
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and

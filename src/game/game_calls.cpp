@@ -333,6 +333,11 @@ bool booking_ready()
     return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_add_record_type.load() != 0;
 }
 
+bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4])
+{
+    return call_booking(kItemPathset, {item, 0xE4DF46D5u, 0}, answer);
+}
+
 // The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt from the game's own
 // check of one, native_aliases learn_add_record_type; other records have other types),
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
@@ -347,15 +352,18 @@ BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_l
         return BookItem::CallsMissing;
     uint64_t res[4];
     // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
-    int32_t pathset = -1;
+    // A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
+    // signed test took for "none" in 0.32.377).
+    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
+    uint32_t pathset = 0;
     for (const uint32_t asked : {item, place_like}) {
-        if (!asked || pathset > 0)
+        if (!asked || is_pathset(pathset))
             continue;
         if (!call_booking(kItemPathset, {asked, kReason, 0}, res))
             return BookItem::CallsMissing;
-        pathset = static_cast<int32_t>(res[0]);
+        pathset = static_cast<uint32_t>(res[0]);
     }
-    if (pathset <= 0)
+    if (!is_pathset(pathset))
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
     const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);

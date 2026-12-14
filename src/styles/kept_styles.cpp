@@ -594,7 +594,7 @@ std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept st
 } // namespace
 
 // The list of kept styles is one per model, not per save: a style this save's inventory does not hold is another
-// save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
+// save's and is left out (always: each save has its own styles, Nico 2026-12-14). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
 // A grill of the studio's list was shown in this shop visit (set by the previews), and the first dressing of the
@@ -659,7 +659,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-            inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
+            inv, line.c_str(), " -- styles with count 0 are not put on");
     }
     {
         std::lock_guard<SafeMutex> g(g_not_held_mutex);
@@ -686,8 +686,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
             "kept list, not put on again",
             kit);
     }
-    if (g_options.per_save)
-        kits = held;
+    kits = held;
 }
 
 } // namespace
@@ -696,8 +695,6 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 // calls (a collection being filled), where another call into the game can wait for ever (freeze of 21:02, 0.27.48).
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
 {
-    if (!g_options.per_save)
-        return;
     std::lock_guard<SafeMutex> g(g_not_held_mutex);
     const auto it = g_not_held.find(model);
     if (it == g_not_held.end())
@@ -1328,6 +1325,7 @@ struct BookJob {
     std::vector<uint32_t> asked;
     uint64_t next_at = 0;
     uint64_t check_at = 0;
+    bool waiting = false;
 };
 
 SafeMutex g_book_mutex;
@@ -1370,6 +1368,17 @@ void book_next_style()
     }
     if (job.items.empty() || now < job.next_at)
         return;
+    // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
+    // then the styles wait in the queue, they are not dropped.
+    if (!booking_ready()) {
+        if (!job.waiting)
+            log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
+                job.items.size());
+        job.waiting = true;
+        job.next_at = now + 2000;
+        return;
+    }
+    job.waiting = false;
     const uint32_t item = job.items.front();
     job.items.erase(job.items.begin());
     job.next_at = now + 500;
@@ -1414,6 +1423,19 @@ void book_probe_tick()
     const uint32_t inventory = inventory_of_model(g_player_model.load());
     log("booking probe: %zu items for inventory %08X (record type %s)", items.size(), inventory,
         booking_ready() ? "known" : "NOT known yet: no add record of the game seen");
+    for (uint32_t k : items) {
+        const uint32_t like = virtual_template(k);
+        for (const uint32_t asked : {k, like}) {
+            uint64_t a[4];
+            if (!asked || (asked == like && asked == k))
+                continue;
+            if (item_pathset_answer(asked, a))
+                log("booking probe: pathset of %08X%s: %llX %llX", asked, asked == k ? "" : " (its template)",
+                    static_cast<unsigned long long>(a[0]), static_cast<unsigned long long>(a[1]));
+            else
+                log("booking probe: the pathset call is missing");
+        }
+    }
     queue_booking(inventory, items);
 }
 
@@ -3066,7 +3088,7 @@ void put_clothes_back_on_leaving_random()
 void book_kept_styles_not_held(uint32_t model)
 {
     const uint32_t inventory = inventory_of_model(model);
-    if (!g_options.book_kept_random || !inventory)
+    if (!inventory)
         return;
     std::vector<uint32_t> items;
     {
