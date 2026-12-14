@@ -277,7 +277,7 @@ public:
         for (auto& f : fonts_)
             if (f.first == key)
                 return f.second;
-        HFONT f = ui_font(u_ * tenths / 10, weight);
+        HFONT f = ui_font(ui_text_px(u_, tenths), weight);
         fonts_.push_back({key, f});
         return f;
     }
@@ -420,13 +420,13 @@ void render(const State& s)
     const int top = std::max(u * 2, sh * 5 / 100);
     const int banner_w = col_w;
     const int banner_h = banner_w * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
-    const int head_h = u * 7; // title + intro under the banner
+    const int head_h = u * 8; // title + intro under the banner
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int tabs_h = u * 4;
     const int foot_h = u * 5;
     const int list_top = top + banner_h + u * 2 + head_h + u + tabs_h + u * 2;
     const int foot_y = H - top - foot_h;
-    const int help_h = u * 13;
+    const int help_h = u * 15;
     const int kVisible = std::clamp((foot_y - u * 2 - help_h - u * 2 - list_top) / (row_h + row_gap), 4, 30);
     g_visible = kVisible;
     const int list_h = kVisible * (row_h + row_gap);
