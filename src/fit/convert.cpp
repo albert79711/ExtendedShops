@@ -39,7 +39,6 @@ bool g_only = false;         // g_proc is a short run for reported styles (--onl
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 std::atomic<bool> g_measuring{false};
-bool g_asked = false;
 // 0.32.356 (Nico 23:59 "do these numbers even match?"): the page showed the model count of convert_models.txt and
 // an old --measure estimate (only the listed models' own files for one body). After a run the real numbers come
 // from convert_done.txt: models fitted (per body), bytes of every written file incl. hair strands, unnamed strand
@@ -286,7 +285,6 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
                                  g_ini.c_str());
         g_bytes[k] = _wcstoui64(b, nullptr, 10);
     }
-    g_asked = ini_int(L"asked", 0) != 0;
     if (FILE* f = _wfopen((g_dir + L"convert_models.txt").c_str(), L"r")) {
         char line[400];
         while (fgets(line, sizeof line, f)) {
@@ -349,8 +347,6 @@ void convert_start(bool fresh)
         notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz, make-up)");
         return;
     }
-    g_asked = true;
-    ini_set(L"asked", L"1");
     if (!has_packs(g_game))
         g_game = find_game(g_base);
     if (g_game.empty()) {
@@ -367,11 +363,8 @@ void convert_start(bool fresh)
                     false);
     g_since_start = 0.0;
     log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
-    if (g_proc)
-        notify(
-            Notice::Action, "convert",
-            "Fitting styles to the body started in the background: until it is finished, more styles can look broken");
-    else
+    // No word when it starts (1.0.2, Nico): the progress window comes up at once and says the same
+    if (!g_proc)
         notify(Notice::Problem, "convert", "Fitting styles could not start (see the log)");
 }
 
@@ -437,61 +430,6 @@ void convert_shutdown()
         g_proc = nullptr;
     }
 }
-
-namespace {
-// After a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
-bool g_restart_note = false, g_note_shown = false;
-struct PadRaw {
-    DWORD packet;
-    uint16_t buttons;
-    uint8_t lt, rt;
-    int16_t lx, ly, rx, ry;
-};
-bool confirm_pressed()
-{
-    using Fn = DWORD(WINAPI*)(DWORD, PadRaw*);
-    static Fn get = nullptr;
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
-        if (HMODULE m = GetModuleHandleW(L"xinput1_4.dll")) {
-            get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "vise_xinput_get_raw_state")));
-            if (!get)
-                get = reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(m, "XInputGetState")));
-        }
-    }
-    DWORD pid = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-    if (pid != GetCurrentProcessId())
-        return false;
-    bool down = (GetAsyncKeyState(VK_RETURN) & 0x8000) != 0;
-    PadRaw st{};
-    if (get && get(0, &st) == 0 && (st.buttons & 0x1000))
-        down = true;
-    static bool was = true; // a press that is held when the note comes up does not count
-    const bool press = down && !was;
-    was = down;
-    return press;
-}
-void restart_note_tick()
-{
-    if (!g_restart_note)
-        return;
-    if (!g_note_shown) {
-        g_note_shown = overlay_center("Restart the game now",
-                                      "The fitted styles are ready. Parts the game has loaded right now keep their old "
-                                      "shape until the next start, so restart the game before you use them."
-                                      "\x01Press Enter or A to close this note");
-        confirm_pressed(); // arms the edge
-        return;
-    }
-    if (confirm_pressed()) {
-        overlay_center_hide();
-        g_restart_note = false;
-        log("restart note confirmed");
-    }
-}
-} // namespace
 
 bool esconvert_running_elsewhere()
 {
@@ -704,23 +642,16 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
-    // 0.32.338 (Nico: how do I know a style is done or still coming?): a notice as soon as a worn style or the one
-    // looked at in the shop got its fitted files during a run
+    // 0.32.338 wrote a notice for each worn or looked-at style that got its fitted files; 1.0.2 (Nico): too many
+    // messages, the log keeps it
     static double fresh = 0.0;
     if ((fresh += 1.0) >= 4.0) {
         fresh = 0.0;
-        bool worn = false, shop = false;
         for (const auto& [kit, w] : body_fit_take_fresh_styles()) {
-            (w ? worn : shop) = true;
             char line[96];
             snprintf(line, sizeof line, "style %08X is fitted now (%s)", kit, w ? "worn" : "looked at in the shop");
             log(line);
         }
-        if (shop)
-            notify(Notice::Action, "convert_fresh", "The style you are looking at is fitted now");
-        else if (worn)
-            notify(Notice::Action, "convert_fresh",
-                   "A style you wear is fitted now: it takes the fitted shape in a moment");
     }
     // test triggers (developer=1 only, dev_triggers.hpp)
     if (dev_triggers() && exists(g_dir + L"convert.request")) {
@@ -769,18 +700,6 @@ void convert_tick(double dt)
             g_bytes[k] = 0;
         measure_all();
     }
-    // first start: say once that this exists and where to switch it on
-    static double played = 0.0;
-    if (!g_asked && (played += 1.0) >= 90.0) {
-        g_asked = true;
-        ini_set(L"asked", L"1");
-        notify(Notice::Action, "convert_offer",
-               "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from "
-               "your own "
-               "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then "
-               "Start");
-    }
-    restart_note_tick();
     if (!g_proc)
         return;
     unsigned done = 0, total = 0;

@@ -507,6 +507,22 @@ void say_reload_is_done(double dt)
     }
 }
 
+// "Version X loaded" once per game start. Not on the first start with the mod (1.0.2, Nico): the setup window
+// opens at the same moment and says it all.
+void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
+{
+    static const bool first_start = !g_setup_done;
+    if (first_start) {
+        static const bool marked = SetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", L"1") != 0; // a hot reload knows
+        (void)marked;
+    }
+    const bool wanted = s.enabled && s.start_message && !first_start;
+    if (!wanted)
+        extshops::overlay_hold(false); // no start message: nothing waits for it
+    else
+        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
+}
+
 // Once per game session: every NPC style is loaded. Not before the start message has had its time.
 void say_all_npc_styles_loaded(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
@@ -621,10 +637,7 @@ void VISE_CALL on_tick(void*, double dt)
     self_test_own_window(dt);
     self_test_message_cards(s, dt);
     say_reload_is_done(dt);
-    if (!(s.enabled && s.start_message))
-        extshops::overlay_hold(false); // no start message: nothing waits for it
-    if (s.enabled && s.start_message)
-        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
+    say_mod_is_loaded(s, dt);
     say_all_npc_styles_loaded(s, npc_styles, dt);
     dev_research_ui_colors(s, dt);
     dev_dump_ui_entries(s, dt);
