@@ -91,9 +91,21 @@ void notify_alert(const char* key, const std::string& text)
 
 namespace {
 
-// Returns true while an alert was shown this tick (the small messages wait for the next).
+// Returns true while a notice to confirm is up or came up this tick (the small messages wait).
+// 1.0.29 (Nico: the game's alert had a white background with grey text and went away on any key): the mod's own
+// centered window, which only Enter / Space / pad A closes (mod_gui holds the input meanwhile). The game's alert
+// only when the own window is switched off (shop_notices=0).
 bool alert_tick(const vise::Host& host, double dt, bool in_shop)
 {
+    static bool up = false;
+    if (up) {
+        if (gui_notice_waiting())
+            return true;
+        up = false;
+        overlay_center_hide();
+        log("the notice in the middle of the screen was closed by the player");
+        return true;
+    }
     static double in_world = 0.0;
     in_world = player_in_game(host) && !in_shop && !gui_is_open() ? in_world + dt : 0.0;
     Pending p;
@@ -105,7 +117,13 @@ bool alert_tick(const vise::Host& host, double dt, bool in_shop)
         g_alerts.pop_front();
         g_alerted[p.key] = true;
     }
-    in_world = 0.0; // a second alert only a while after this one
+    in_world = 0.0; // a second notice only a while after this one
+    if (overlay_ready() && overlay_center(g_title, p.text + "\n\nPress Enter or A to close")) {
+        gui_notice_hold();
+        up = true;
+        log("notice shown in the middle of the screen (closes with Enter / A): " + p.text);
+        return true;
+    }
     if (show_alert(find_game_image(), p.text, g_log)) {
         log("alert shown in the middle of the screen: " + p.text);
         return true;

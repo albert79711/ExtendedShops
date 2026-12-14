@@ -79,6 +79,10 @@ void gui_set_page(int page);
 // A window over the menu with text only ("name: value" lines in two columns, other lines as headings);
 // it scrolls and can only be closed (back / select), the menu stays open under it
 void gui_show_info(const std::string& title, const std::string& text);
+// A notice in the middle of the screen (notify_alert): from gui_notice_hold until the player presses Enter / Space /
+// pad A, the game gets no key, button or control (gui_tick holds them). Any thread.
+void gui_notice_hold();
+bool gui_notice_waiting();
 // The combos that open the random look, shown on the card left of the menu ("" = off)
 void gui_set_random_hint(const std::string& keys, const std::string& pad);
 
