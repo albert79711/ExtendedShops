@@ -49,6 +49,17 @@ jobs:
         shell: bash
         run: CXX=g++ tests/run.sh
 
+  format:
+    # The hand-written sources are formatted as .clang-format says (tools/format.sh rewrites them).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Check the formatting
+        run: |
+          sudo apt-get update && sudo apt-get install -y clang-format-18
+          sudo ln -sf "$(command -v clang-format-18)" /usr/local/bin/clang-format
+          tools/format.sh --check
+
   reports:
     # Findings of the static checkers, as a report in the run's summary. They do not fail the build yet.
     runs-on: ubuntu-latest
@@ -58,7 +69,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y cppcheck
           cppcheck --std=c++20 --platform=win64 --enable=warning,performance,portability --inline-suppr -q \
-            --suppress=missingIncludeSystem -Isrc src/*.cpp 2> cppcheck.txt || true
+            --suppress=missingIncludeSystem -Isrc src/*/*.cpp 2> cppcheck.txt || true
           { echo '## cppcheck'; echo '```'; head -c 60000 cppcheck.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: clippy (Rust converter)
         run: |

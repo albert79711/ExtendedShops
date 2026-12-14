@@ -21,11 +21,15 @@ say in the pull request what you tried there.
 
 ## Style
 
-- `.clang-format` and `.editorconfig` describe the formatting (4 spaces, 120 columns). Format the lines you change.
-- One unit per job; every header starts with a comment that says what its unit is for.
-- A function or variable only one file needs lives in that file's unnamed namespace.
-- Comments say why, in plain words.
-- Generated tables (named in `docs/guide.md`) come from the scripts in `tools/`: change the script, not the table.
+- `tools/format.sh` formats the C++ with clang-format 18 (`.clang-format`); the CI checks it.
+- Sources live in `src/<module>/` (`plugin`, `shop`, `styles`, `fit`, `ui`, `game`, `dev`, `generated`); includes name
+  the module: `#include "game/game_calls.hpp"`.
+- Names: files, functions and variables `snake_case`, types `PascalCase`, constants `kPascalCase`, globals
+  `g_snake_case`. A function is named for what it does.
+- One unit per job; every header starts with a comment that says what its unit is for. A function or variable only
+  one file needs lives in that file's unnamed namespace.
+- Short functions; a long job is a list of named steps. Comments say why, in plain words.
+- Tables in `src/generated/` come from the scripts in `tools/`: change the script, not the table.
 
 ## Rules of the code
 
@@ -40,4 +44,4 @@ say in the pull request what you tried there.
 - One topic per pull request, with what changed and how it was checked.
 - Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and add
   a line to `CHANGELOG.md` for anything a player notices.
-- The version is `kVersion` in `src/plugin_main.cpp`. Releases are made by the maintainer only.
+- The version is `kVersion` in `src/plugin/plugin_main.cpp`. Releases are made by the maintainer only.
