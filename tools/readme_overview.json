@@ -33,9 +33,9 @@
     },
     {
       "shot": [
-        "grillz",
-        0.6,
-        0.42,
+        "npc-look",
+        0.5,
+        0.4,
         0.62
       ],
       "title_en": "5,000+ NPC styles",
@@ -78,6 +78,30 @@
       "text_en": "Four presets, prices on or off, every setting in the pause menu.",
       "title_de": "Deine Regeln",
       "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Pause-Menü einstellbar."
+    },
+    {
+      "shot": [
+        "barber-npc-tab",
+        0.55,
+        0.5,
+        0.9
+      ],
+      "title_en": "Feels like the original",
+      "text_en": "Bought, ticked and saved like the game's own styles. No trainer menu.",
+      "title_de": "Wie im Original",
+      "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels. Kein Trainer-Menü."
+    },
+    {
+      "shot": [
+        "remove-tiles",
+        0.45,
+        0.5,
+        0.9
+      ],
+      "title_en": "Off again any time",
+      "text_en": "One tile in the shop or the Help page takes the mod's styles off.",
+      "title_de": "Jederzeit wieder weg",
+      "text_de": "Eine Kachel im Shop oder die Help-Seite nimmt die Styles des Mods wieder ab."
     }
   ]
 }

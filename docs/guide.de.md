@@ -23,6 +23,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](../REA
 </details>
 
 <a name="installation"></a>
+
 <img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 ### Voraussetzungen
@@ -113,6 +114,7 @@ Mit `enable_plugin_watch = true` in der `vise.ini` geht das auch bei laufendem S
    `bin\scripts\ExtendedShops_pause_icon.luau` und den Ordner `bin\scripts\ExtendedShops\` löschen.
 
 <a name="deine-wahl"></a>
+
 <img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Beim ersten Start fragt der Mod, wie du spielen willst, und bietet vier Voreinstellungen an. Bei einer neuen
@@ -137,6 +139,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 </p>
 
 <a name="screenshots"></a>
+
 <img src="images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
 
 <table>
@@ -159,6 +162,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 </table>
 
 <a name="funktionen"></a>
+
 <img src="images/readme/section-features.de.jpg" alt="Funktionen" width="100%">
 
 ### In den Shops
@@ -314,6 +318,7 @@ Piercings**); sie bleiben dein Besitz.
 </details>
 
 <a name="einstellungen"></a>
+
 <img src="images/readme/section-settings.de.jpg" alt="Einstellungen" width="100%">
 
 ### Das Menü des Mods
@@ -490,6 +495,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 </details>
 
 <a name="andere-mods"></a>
+
 <img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
 
 - **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. Sobald ein
@@ -504,6 +510,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 - **vise-menu** ist optional: mit VISE 0.5.0 öffnet sich das Menü des Mods aus dem Pause-Menü.
 
 <a name="bekannte-probleme"></a>
+
 <img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
@@ -517,6 +524,7 @@ Alle in `bin\plugins\ExtendedShops\`:
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
 
 <a name="fehler-gefunden"></a>
+
 <img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 > [!TIP]
@@ -533,6 +541,7 @@ des Logs; es wird nichts gesendet). Häng sie an, oder leg von Hand dazu:
 3. Was du gemacht hast, was du erwartet hast, und einen Screenshot, wenn es um etwas Sichtbares geht.
 
 <a name="für-modder"></a>
+
 <img src="images/readme/section-modders.de.jpg" alt="Für Modder" width="100%">
 
 Wie der Mod innen funktioniert und wie man ihn baut.
@@ -589,6 +598,7 @@ Artefakt hoch.
 ---
 
 <a name="credits-und-lizenz"></a>
+
 <img src="images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
 
 Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und

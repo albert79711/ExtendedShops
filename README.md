@@ -1,4 +1,5 @@
 <a name="top"></a>
+
 <p align="center">
   <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
@@ -21,6 +22,7 @@
 <p align="center"><b>
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
+  <a href="#screenshots">Screenshots</a> ·
   <a href="#known-issues">Known issues</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
@@ -28,8 +30,9 @@
 </b></p>
 
 <a name="features"></a>
+
 <p align="center">
-  <img src="docs/images/readme/features.jpg" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules" width="100%">
+  <img src="docs/images/readme/features.jpg?v=4" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
@@ -38,6 +41,7 @@
 </p>
 
 <a name="install"></a>
+
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
@@ -66,6 +70,7 @@ or newer. On other game builds the mod does nothing.
 </details>
 
 <a name="your-choice"></a>
+
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
 On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**.
@@ -79,7 +84,31 @@ On the first start you pick how you want to play. Change it any time in the paus
 
 Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Settings).
 
+<a name="screenshots"></a>
+
+<img src="docs/images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC nails in the nail salon"><br><sub>NPC nails in the nail salon</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
+  </tr>
+</table>
+
 <a name="known-issues"></a>
+
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
@@ -90,6 +119,7 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
 
 <a name="found-a-bug"></a>
+
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 In the mod's menu, **About → Report a problem** writes `ExtendedShops_report.txt` (nothing is sent).
