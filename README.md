@@ -23,7 +23,7 @@
   <a href="#features">Features</a> ·
   <a href="#known-issues">Known issues</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
-  <a href="https://github.com/iMex6K/ExtendedShops/wiki/Guide">Full guide (wiki)</a> ·
+  <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
   <a href="README.de.md">Deutsch</a>
 </b></p>
 
@@ -52,16 +52,16 @@ or newer. On other game builds the mod does nothing.
 > **Virus scanner warning?** A few scanners flag the setup with heuristic hits (no known malware), because it carries
 > programs inside, writes into your runner folder and is not code-signed. The source and the build are public, every
 > release has `.sha256` files, and the zip installs the same files by hand.
-> [Details](https://github.com/iMex6K/ExtendedShops/wiki/Guide#install).
+> [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install).
 
 <details>
 <summary><b>Install by hand, update, uninstall</b></summary>
 
 - **By hand:** copy the release's `bin` folder into your runner's `bin` folder (the one with `vise.ini`; on Vodka the
-  folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Guide#install)
+  folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
 - **Update:** run the new setup. It keeps your settings. New styles need a game restart.
 - **Uninstall:** first, in the mod's menu, **Help → Remove all styles of the mod** for Jason and Lucia and save. Then
-  run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Guide#uninstalling)
+  run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
 </details>
 
@@ -77,7 +77,7 @@ On the first start you pick how you want to play. Change it any time in the paus
 | **Lite** | Like Complete, but no conversion: no extra disk space, more styles sit wrong |
 | **Custom** | Walks you through every setting |
 
-Every setting and ini switch: [Settings in the full guide](https://github.com/iMex6K/ExtendedShops/wiki/Guide#settings).
+Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Settings).
 
 <a name="known-issues"></a>
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
@@ -94,16 +94,22 @@ Every setting and ini switch: [Settings in the full guide](https://github.com/iM
 
 In the mod's menu, **About → Report a problem** writes `ExtendedShops_report.txt` (nothing is sent).
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and attach it, with a screenshot if it is about
-something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Guide#found-a-bug)
+something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 
 ---
 
-<p align="center">
-  <b>Want all the details?</b><br>
-  <a href="https://github.com/iMex6K/ExtendedShops/wiki/Guide">Full guide (wiki)</a>: every feature, the random look panel, all settings, other mods, how it works ·
-  <a href="docs/modding-notes.md">Notes for modders</a> ·
-  <a href="docs/styles">All styles</a>
-</p>
+<a name="wiki"></a>
+### More in the wiki
+
+| | |
+|---|---|
+| **[Installation](https://github.com/iMex6K/ExtendedShops/wiki/Installation)** | Requirements, install by hand, update, uninstall |
+| **[Presets](https://github.com/iMex6K/ExtendedShops/wiki/Presets)** | The four presets compared |
+| **[Features](https://github.com/iMex6K/ExtendedShops/wiki/Features)** | Shops, NPC styles, conversion, random look, removing styles |
+| **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
+| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu, every ini switch, texts, files |
+| **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
+| **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
 <sub>Made by iMex6K, built with the help of Claude. [GPL-3.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not

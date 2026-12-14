@@ -4,7 +4,7 @@
 <p><a href="../README.de.md">← Zurück zur kurzen README</a> · <a href="guide.md">English</a> · <b>Deutsch</b></p>
 
 Alles über ExtendedShops an einem Ort: Installieren, jede Funktion, jede Einstellung, andere Mods, bekannte Probleme
-und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](../README.de.md).
+und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](../README.de.md). Im [Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Startseite) steht derselbe Text, eine Seite pro Kapitel.
 
 <details open>
 <summary><b>Inhalt</b></summary>
