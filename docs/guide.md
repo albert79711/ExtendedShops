@@ -26,6 +26,10 @@ how it works inside. For the short version, see the [README](../README.md).
 
 <img src="images/readme/section-installation.jpg" alt="Installation" width="100%">
 
+> [!IMPORTANT]
+> **Download:** [**latest release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Take `ExtendedShops-Setup-<version>.exe` (recommended, installs
+> everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
+
 ### Requirements
 
 | | |
@@ -39,7 +43,7 @@ how it works inside. For the short version, see the [README](../README.md).
 ### Install
 
 > [!TIP]
-> **Easiest way:** run `ExtendedShops-Setup-<version>.exe` from the release. It finds your runner folders by
+> **Easiest way:** run `ExtendedShops-Setup-<version>.exe` from the [latest release](https://github.com/iMex6K/ExtendedShops/releases/latest). It finds your runner folders by
 > itself (or lets you pick one), installs VISE if you want, copies the files and adds an uninstaller. See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
 
