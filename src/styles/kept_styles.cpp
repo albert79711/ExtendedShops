@@ -621,6 +621,21 @@ SafeMutex g_not_held_mutex;
 
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: kept styles this save does not hold
 
+// Bought styles a stand-in took out of the inventory while they were parked (the game books a hairstyle that is put
+// on into the hair slot, and the bought one drops to count 0): they are booked back, and until the inventory holds
+// them again they count as held, so the dressing that puts them back does not leave them out.
+SafeMutex g_booked_back_mutex;
+
+std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back; // per model: kits, until
+
+bool is_being_booked_back(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+    const auto it = g_booked_back.find(model);
+    return it != g_booked_back.end() && GetTickCount64() < it->second.second &&
+           std::find(it->second.first.begin(), it->second.first.end(), kit) != it->second.first.end();
+}
+
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
     {
@@ -659,19 +674,20 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
             continue;
         }
         const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
+        const bool booked_back = !n && is_being_booked_back(model, kit);
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
-                          is_free ? "f" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
+                          is_free ? "f" : "", booked_back ? "b" : "");
             line += part;
         }
-        if (n || is_free)
+        if (n || is_free || booked_back)
             held.push_back(kit);
     }
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-            inv, line.c_str(), " -- styles with count 0 are not put on");
+            inv, line.c_str(), " -- styles with count 0 are not put on (b = being booked back)");
     }
     {
         std::lock_guard<SafeMutex> g(g_not_held_mutex);
@@ -1716,6 +1732,26 @@ void guard_report()
     g_guard_job.reset();
 }
 
+} // namespace
+
+uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
+{
+    const EntityHandle player = player_ped(host);
+    std::vector<EntityHandle> peds;
+    if (!player.valid() || !nearby_peds(player, peds))
+        return 0;
+    for (const EntityHandle& ped : peds) {
+        std::vector<uint32_t> kits, parts;
+        if (ped == player || !ped_worn_kits(ped, kits, parts))
+            continue;
+        if (std::find(kits.begin(), kits.end(), kit) != kits.end())
+            return entity_model(host, ped);
+    }
+    return 0;
+}
+
+namespace {
+
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 {
     if (!g_npc_guard.load(std::memory_order_relaxed) || !player.valid() || !outfit_calls_ready())
@@ -2223,10 +2259,40 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 // style back into the same look ("dressing step: style AC80C910" in the same second, "wears: ... AC80C910"
 // 5 s later), so it never left the ped and the game never let go of its 21 slots. Parked styles are now
 // left out of the kept list until the slots are free (set_parked / filter_by_save).
+// The stand-in hairstyle went through the game's own bookkeeping: put on, it was booked into the hair slot and the
+// parked hairstyle the player had bought dropped to count 0 (CNF log 2026-12-14 10:31:23, NPC hairstyle 091B60A3
+// bought at 10:31:16), so it was left out when it should go back and the own hair stayed. Styles the inventory held
+// when they were parked and that are still kept are booked back the way a kept random look is.
+void book_parked_styles_back(uint32_t model, const std::vector<uint32_t>& held_when_parked)
+{
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || held_when_parked.empty())
+        return;
+    std::vector<uint32_t> back;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        for (uint32_t kit : held_when_parked)
+            if (it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end() &&
+                !inventory_item_count(inventory, kit))
+                back.push_back(kit);
+    }
+    if (back.empty())
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+        g_booked_back[model] = {back, GetTickCount64() + 60000};
+    }
+    log("body fit: %zu parked styles (first %08X) left the inventory while the stand-in was on: booked back",
+        back.size(), back[0]);
+    queue_booking(inventory, back);
+}
+
 bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
 {
     static std::vector<uint32_t> parked;
     static std::vector<uint32_t> stand_in; // the own hairstyle worn while a parked hairstyle is off
+    static std::vector<uint32_t> held;     // the parked styles the inventory held when they went off
     static uint64_t parked_at = 0, looked = 0;
     static uint32_t parked_model = 0;
     static std::unordered_map<uint32_t, int> park_tries;
@@ -2245,6 +2311,7 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
             : g_in_loading        ? "loading"
                                   : "shop");
         set_parked(parked_model, {});
+        book_parked_styles_back(parked_model, held);
         parked.clear();
     }
     if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
@@ -2263,6 +2330,11 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
             if (!parked.empty()) {
                 parked_at = now;
                 parked_model = model;
+                held.clear();
+                if (const uint32_t inventory = inventory_of_model(model))
+                    for (uint32_t kit : parked)
+                        if (inventory_item_count(inventory, kit))
+                            held.push_back(kit);
                 set_parked(model, parked);
                 for (uint32_t kit : parked) {
                     take_style_off_ped(ped, kit);
@@ -2309,6 +2381,8 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 take_stand_in_off();
             else
                 stand_in.clear(); // no hairstyle goes back: the own hair stays on
+            std::erase_if(held, [&](uint32_t k) { return std::find(wanted.begin(), wanted.end(), k) == wanted.end(); });
+            book_parked_styles_back(parked_model, held);
             g_put_on_extra.insert(g_put_on_extra.end(), wanted.begin(), wanted.end());
             log("body fit: %zu of %zu parked styles put on again after %.1f s (%s)%s", wanted.size(), parked.size(),
                 double(now - parked_at) / 1000.0,

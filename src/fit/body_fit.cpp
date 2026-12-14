@@ -670,7 +670,7 @@ int fit_kit(uint32_t kit, int rig)
                 // All four words of every part, once per kit and part (Lucia's black beard shadow: the
                 // beard's _full model is only a 2 KB stub, so the shadow must come from its material words)
                 static std::unordered_set<uint64_t> told;
-                if (g_log && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
+                if (g_log && dev_triggers() && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
                     char line[220];
                     std::snprintf(line, sizeof line,
                                   "body fit: kit %08X (record of %08X) part %u words %016llX %016llX %016llX %016llX",
@@ -686,7 +686,7 @@ int fit_kit(uint32_t kit, int rig)
             if (!p && !recolour) {
                 // What the previewed/worn kits carry (to find the parts that still float), once per model
                 static std::unordered_set<uint64_t> seen;
-                if (g_log && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
+                if (g_log && dev_triggers() && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
                     char line[160];
                     std::snprintf(line, sizeof line, "body fit: kit %08X part %u model %016llX left as it is%s", kit, i,
                                   static_cast<unsigned long long>(v[0]),
@@ -1199,7 +1199,8 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     };
     uintptr_t rec = kit_rec(kit);
     if (!rec) {
-        if (g_log) {
+        // asked for every style of a roll or a list, most of them unloaded on purpose: research only
+        if (g_log && dev_triggers()) {
             char line[120];
             snprintf(line, sizeof line, "body fit: kit %08X is not in the kit store (%zu kits there)", kit,
                      index.size());
@@ -1827,13 +1828,15 @@ void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
     if (g_rig && g_need_ready) {
-        // Wanted before the swap (repl_one only swaps wanted slots)
-        const bool fresh = g_need_prev.find(kit) == g_need_prev.end();
+        // Wanted before the swap (repl_one only swaps wanted slots). Asked at every preview, not only the first:
+        // a shop often shows a style before its NPC outfit brought the kit, and then its record (so its models) is
+        // not there yet; the kit was marked as previewed and stayed unwanted, the bought style got the old shape
+        // and was parked (log 10:31:02 looked at, 10:31:04 came, 10:31:21 "13 are in use by the game").
         g_need_prev[kit] = GetTickCount64();
-        if (fresh) {
-            need_add_kit(g_need, kit, g_rig);
+        const size_t before = g_need.size();
+        need_add_kit(g_need, kit, g_rig);
+        if (g_need.size() != before)
             g_need_dirty = true;
-        }
     }
     swap_kit_now(kit);
     if (g_preview_queue.size() < 64)

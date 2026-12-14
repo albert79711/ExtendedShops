@@ -14,6 +14,8 @@ Every released version gets a section here and a matching entry under
   fitting. The setup's last page names the pause menu row instead of the VISE menu.
 - Random look: the style is **Random** by default (every new look takes another preset).
 - Random look: no bald head and no wrong hairstyle after a rolled hairstyle had to wait for its fitted files.
+- A hairstyle bought at the barber that first had to be fitted to the body no longer turns back into the own
+  hairstyle once the fitted files are in.
 
 ## 1.0.0 - 2026-12-14
 
