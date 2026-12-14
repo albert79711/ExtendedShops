@@ -24,11 +24,50 @@ for src in third_party/minhook/src/hook.c third_party/minhook/src/buffer.c \
     MH_OBJ+=("$obj")
 done
 
-"$CXX" -O2 -std=c++20 -Wall -Wextra -Wno-unused-parameter \
+# Every src/*.cpp becomes its own object file; only what changed (the file itself or a header it includes) is
+# compiled again, several files at a time. "./build.sh clean" starts from nothing.
+[[ "${1:-}" == clean ]] && rm -f build/obj/es_*.o build/obj/es_*.d build/obj/flags.txt
+
+CXXFLAGS="-O2 -std=c++20 -Wall -Wextra -Wno-unused-parameter \
     -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
-    -Isrc -Ithird_party/vise -Ithird_party/minhook/include \
-    -shared -static -static-libgcc -static-libstdc++ \
-    src/*.cpp "${MH_OBJ[@]}" \
+    -Isrc -Ithird_party/vise -Ithird_party/minhook/include"
+if [[ "$(cat build/obj/flags.txt 2>/dev/null)" != "$CXX $CXXFLAGS" ]]; then
+    rm -f build/obj/es_*.o build/obj/es_*.d
+    echo "$CXX $CXXFLAGS" > build/obj/flags.txt
+fi
+
+TODO=()
+OBJ=()
+for src in src/*.cpp; do
+    obj="build/obj/es_$(basename "${src%.cpp}").o"
+    OBJ+=("$obj")
+    dep="${obj%.o}.d"
+    stale=0
+    if [[ ! -f "$obj" || ! -f "$dep" ]]; then
+        stale=1
+    else
+        # the .d file lists the source and every header it pulled in
+        for f in $(sed -e 's/^[^:]*://' -e 's/\\$//' "$dep"); do
+            if [[ ! -e "$f" || "$f" -nt "$obj" ]]; then stale=1; break; fi
+        done
+    fi
+    [[ $stale == 1 ]] && TODO+=("$src")
+done
+# objects of sources that no longer exist
+for obj in build/obj/es_*.o; do
+    [[ -e "$obj" ]] || continue
+    name="$(basename "${obj%.o}")"
+    [[ -f "src/${name#es_}.cpp" ]] || rm -f "$obj" "${obj%.o}.d"
+done
+
+if (( ${#TODO[@]} )); then
+    echo "compiling ${#TODO[@]} of ${#OBJ[@]} files"
+    printf '%s\n' "${TODO[@]}" | xargs -P "$(nproc 2>/dev/null || echo 4)" -I{} sh -c \
+        'o="build/obj/es_$(basename "{}" .cpp).o"; '"$CXX $CXXFLAGS"' -MMD -MP -c "{}" -o "$o" || { rm -f "$o"; exit 255; }'
+fi
+
+"$CXX" -shared -static -static-libgcc -static-libstdc++ \
+    "${OBJ[@]}" "${MH_OBJ[@]}" \
     -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid -lgdi32 -lwinhttp -lwinmm \
     -Wl,--kill-at
 "$STRIP" build/ExtendedShops.asi

@@ -7,6 +7,7 @@
 #include "hook_times.hpp"
 #include "item_marks.hpp"
 #include "item_tables.hpp"
+#include "body_fit.hpp"
 #include "item_texts.hpp"
 #include "shop_tabs.hpp"
 #include "tattoo_poses.hpp"
@@ -2134,6 +2135,7 @@ ItemLookupFn g_orig_item_def_lookup = nullptr;
 const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
+    body_fit_early_hook(); // 0.32.360: converted files on while the save is read, before its look streams
     const void* entry = g_orig_item_def_lookup(db, key);
     if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
         entry = g_orig_item_def_lookup(db, key);

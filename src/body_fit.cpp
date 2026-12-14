@@ -331,10 +331,9 @@ bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(
 // itself refuses (returns false) while anything holds the object (refs / dependents / pending request), so only
 // unused leftovers go; the next load reads the file for the played body.
 uint32_t g_evicted = 0;
-// 0.32.352: true while the start thread (not the game thread) runs a pass: no RemoveObject, no "failed" marks
+// 0.32.352: true while the pass of the save-read hook runs (before the mod's tick): no RemoveObject, no "failed" marks
 bool g_early_thread = false;
-std::atomic<bool> g_tick_running{false}; // the mod's tick runs (or the plugin leaves): the start thread stops
-std::thread g_early_thr;
+std::atomic<bool> g_tick_running{false}; // the mod's tick runs (or the plugin leaves): the save-read hook stops
 bool slot_evict(uint32_t str)
 {
     if (g_early_thread)
@@ -448,7 +447,7 @@ uint64_t g_need_saved_at = 0;
 bool g_need_dirty = false;
 bool needed(size_t idx) { return !g_need_ready || g_need.count(idx) != 0; }
 void need_rebuild();
-void need_load_saved();
+void need_load_saved(int played_rig);
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -1257,8 +1256,6 @@ void body_fit_material_test(bool on)
 void body_fit_shutdown()
 {
     g_tick_running.store(true, std::memory_order_relaxed);
-    if (g_early_thr.joinable())
-        g_early_thr.join(); // before the lock: the thread takes it
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
     g_repl_cursor = 0;
@@ -1316,13 +1313,23 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
     }
     return out;
 }
+namespace { bool g_comp_refit = false; }
+bool body_fit_companion_refit()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    const bool r = g_comp_refit;
+    g_comp_refit = false;
+    return r;
+}
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own)
 {
     std::lock_guard<std::mutex> l(g_mx);
-    if (!g_base || g_repl.empty() || !g_rig) {
+    if (!g_base || g_repl.empty()) {
         g_comp.clear();
         return;
     }
+    if (!g_rig)
+        return; // 0.32.360: the set read from needed_models.txt at the start stays until the body is known
     if (g_need_kept_own != own || g_need_kept_other != other) {
         g_need_kept_own = own;
         g_need_kept_other = other;
@@ -1337,6 +1344,32 @@ void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::
             mine.insert(g_repl[q].hash);
         for (auto it = comp.begin(); it != comp.end();)
             it = mine.count(g_repl[*it].hash) ? comp.erase(it) : std::next(it);
+    }
+    // 0.32.368: the other character's kits made for the played body (Jason's female box braids 8722E103 while
+    // Lucia is played): their parts follow their own body too (hidden head poly of the other body), once their
+    // slots stream that character's files
+    g_comp_refit = false;
+    if (!comp.empty()) {
+        bool indexed = false;
+        for (uint32_t kit : other) {
+            bool has = false;
+            for (size_t q : repl_of_kits({kit}, other_rig))
+                if (comp.count(q) && g_repl[q].ours) {
+                    has = true;
+                    break;
+                }
+            if (!has)
+                continue;
+            if (!indexed) {
+                build_index();
+                indexed = true;
+            }
+            const std::unordered_set<size_t> keep = g_comp;
+            g_comp = comp; // replaced_now() of the other body reads it
+            if (fit_kit(kit, other_rig) > 0)
+                g_comp_refit = true;
+            g_comp = keep;
+        }
     }
     if (comp.size() != g_comp.size() && g_log) {
         char line[160];
@@ -1429,6 +1462,77 @@ bool body_fit_any_stuck()
             return true;
     for (size_t q : g_stuck_idx)
         if (q < g_repl.size() && repl_holds(g_repl[q]))
+            return true;
+    return false;
+}
+
+// 0.32.360: the stuck slots as text for the log (first few model hashes), so a parking that still fails names them
+std::string body_fit_stuck_text()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    std::string out;
+    int n = 0, shown = 0;
+    for (size_t q : g_stuck_idx) {
+        if (q >= g_repl.size() || !repl_holds(g_repl[q]))
+            continue;
+        ++n;
+        if (shown < 4) {
+            char w[40];
+            snprintf(w, sizeof w, "%s%016llX/%u", shown ? " " : "", (unsigned long long)g_repl[q].hash, g_repl[q].type);
+            out += w;
+            ++shown;
+        }
+    }
+    return std::to_string(n) + " slots" + (n ? ": " + out : std::string());
+}
+// 0.32.360: the other character's ped standing by: kept styles whose slots should stream the file fitted for that
+// character (g_comp) but are loaded with another shape (loaded before the swap, or the file was fitted anew)
+namespace {
+std::vector<size_t> g_cstuck_idx;
+bool comp_holds(size_t q)
+{
+    if (q >= g_repl.size() || !g_comp.count(q))
+        return false;
+    const Repl& r = g_repl[q];
+    if (r.failed || r.never || (r.ours && !r.fresh))
+        return false;
+    const uint32_t str = str_of(r.hash, r.type);
+    return str != 0xFFFFFFFF && slot_loaded(str);
+}
+} // namespace
+std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> out;
+    std::lock_guard<std::mutex> l(g_mx);
+    g_cstuck_idx.clear();
+    if (!g_base || g_repl.empty() || !g_rig || g_comp.empty())
+        return out;
+    bool any = false;
+    for (size_t q : g_comp)
+        if (comp_holds(q)) {
+            any = true;
+            break;
+        }
+    if (!any)
+        return out; // the usual case, cheap
+    const int other_rig = g_rig == 1 ? 2 : 1;
+    for (uint32_t kit : kits) {
+        bool hit = false;
+        for (size_t q : repl_of_kits({kit}, other_rig))
+            if (comp_holds(q)) {
+                hit = true;
+                g_cstuck_idx.push_back(q);
+            }
+        if (hit)
+            out.push_back(kit);
+    }
+    return out;
+}
+bool body_fit_companion_any_stuck()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    for (size_t q : g_cstuck_idx)
+        if (comp_holds(q))
             return true;
     return false;
 }
@@ -1607,7 +1711,7 @@ void need_rebuild()
     g_pass_redo = true; // a pass now: newly wanted slots on, the rest back
 }
 // g_mx held, game start: the list saved last session (before the player's kits can be read)
-void need_load_saved()
+void need_load_saved(int played_rig)
 {
     if (g_need_ready || g_repl.empty())
         return;
@@ -1630,6 +1734,18 @@ void need_load_saved()
             out.insert(it->second);
     }
     fclose(f);
+    // 0.32.360: the other character's kept styles (lines of the other body) stream their own converted files for
+    // the ped standing by, from the start too (g_comp was only known 5 s into the game: their look was loaded by
+    // then). Not a model the played character needs as well.
+    if (played_rig && g_comp.empty()) {
+        std::unordered_set<uint64_t> mine;
+        for (size_t q : out)
+            if (g_repl[q].rig == played_rig)
+                mine.insert(g_repl[q].hash * 131 + g_repl[q].type);
+        for (size_t q : out)
+            if (g_repl[q].rig != played_rig && !mine.count(g_repl[q].hash * 131 + g_repl[q].type))
+                g_comp.insert(q);
+    }
     g_need = std::move(out);
     g_need_ready = true;
     if (g_log) {
@@ -1688,7 +1804,7 @@ void body_fit_early_tick(double dt)
     const int last_rig = last_body_rig();
     if (!last_rig)
         return;
-    need_load_saved();
+    need_load_saved(last_rig);
     static uint64_t last_ms = 0; // real time (dt is one frame's time, this runs about twice a second)
     static bool told = false;
     const uint64_t now = GetTickCount64();
@@ -1703,18 +1819,19 @@ void body_fit_early_tick(double dt)
     }
 }
 
-// 0.32.352 (Nico 23:38: NPC Hairstyle 559 stayed the original male shape on Lucia even after a restart): the
-// mod's tick only starts once the saved game is read and the player's look is ALREADY streamed (log: first tick
-// 23:39:01, save read 23:38:48, "21 still in use by the game" in the very first pass), so body_fit_early_tick
-// came too late and the worn hair kept the game's own files for the whole session. A thread started with the
-// plugin now points the slots of the styles worn last session (needed_models.txt, body from last_body.txt) at
-// the converted files while the game sits in its start screens, until the mod's own tick runs. It only sets file
-// handles of slots that are not loaded (no RemoveObject, nothing marked failed off the game thread).
+// 0.32.352 / 0.32.360 (Nico 23:38: NPC Hairstyle 559 stayed the original male shape on Lucia even after a restart):
+// the mod's tick only starts once the saved game is read and the player's look is ALREADY streamed (log: save read
+// 23:38:48, first tick 23:39:01, "21 still in use by the game" in the very first pass), so body_fit_early_tick came
+// too late. The game reads the save's inventory through the item definition lookup the mod hooks (native_hooks,
+// on the game's own thread, before the look is streamed): from there the slots of the styles worn and kept last
+// session (needed_models.txt, body from last_body.txt, the other character's too) are pointed at the converted
+// files. Only until the mod's tick runs; only slots that are not loaded (no RemoveObject, nothing marked failed).
 namespace {
-void early_thread_pass(int& logged)
+std::atomic<bool> g_early_open{false};
+void early_hook_pass()
 {
-    std::lock_guard<std::mutex> l(g_mx);
-    if (g_rig || !g_on || !g_base || g_repl.empty() || g_list_skipped)
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || g_rig || !g_on || !g_base || g_repl.empty() || g_list_skipped)
         return;
     const int last_rig = last_body_rig();
     if (!last_rig)
@@ -1724,43 +1841,45 @@ void early_thread_pass(int& logged)
         return; // streamer not up yet
     if (!reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(4) || !reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88))
         return;
-    need_load_saved();
+    need_load_saved(last_rig);
     if (!g_need_ready)
         return; // no saved list: the whole body's list is too much for this
     g_early_thread = true;
     const bool quiet = g_pass_quiet;
     g_pass_quiet = true; // one summary line, not one per slot
-    bool done = false;
-    for (int i = 0; i < 64 && !done; ++i) {
-        repl_tick(last_rig, 40.0);
-        done = g_repl_cursor == 0;
-    }
+    g_repl_cursor = 0;
+    repl_tick(last_rig, 0); // the wanted set is small: one pass, a few ms
     g_pass_quiet = quiet;
     g_early_thread = false;
-    if (g_log && logged < 3 && (g_pass.on || logged == 0)) {
+    static int logged = 0;
+    static int last_on = -1;
+    if (g_log && logged < 4 && g_pass.on != last_on && (g_pass.on || !logged)) {
         ++logged;
+        last_on = g_pass.on;
         char line[240];
-        snprintf(line, sizeof line, "body fit: start screens: %d slots of the styles worn last session point at the converted files now, %d already loaded", g_pass.on, g_pass.busy);
+        snprintf(line, sizeof line, "body fit: save being read: %d slots of the styles worn last session point at the converted files now, %d already loaded (they follow in game)", g_pass.on, g_pass.busy);
         g_log(line);
     }
 }
 } // namespace
 
-void body_fit_start_early_thread()
+void body_fit_open_early() { g_early_open.store(true, std::memory_order_relaxed); }
+void body_fit_early_hook()
 {
-    static bool started = false;
-    if (started)
+    if (!g_early_open.load(std::memory_order_relaxed))
         return;
-    started = true;
-    g_early_thr = std::thread([] {
-        int logged = 0;
-        for (int i = 0; i < 1500 && !g_tick_running.load(std::memory_order_relaxed); ++i) { // up to 5 minutes
-            Sleep(200);
-            if (g_tick_running.load(std::memory_order_relaxed))
-                break;
-            early_thread_pass(logged);
-        }
-    });
+    if (g_tick_running.load(std::memory_order_relaxed)) {
+        g_early_open.store(false, std::memory_order_relaxed);
+        return;
+    }
+    static std::atomic<uint64_t> last{0};
+    static std::atomic_flag busy = ATOMIC_FLAG_INIT;
+    const uint64_t now = GetTickCount64();
+    if (now - last.load(std::memory_order_relaxed) < 250 || busy.test_and_set())
+        return;
+    last.store(now, std::memory_order_relaxed);
+    early_hook_pass();
+    busy.clear();
 }
 
 // 0.32.292, every frame (game thread): a pass over the list that is under way goes on with a few ms per frame. It
@@ -1800,7 +1919,7 @@ namespace {
 // g_mx held: the played body changed
 void rig_changed(int rig)
 {
-    need_load_saved(); // 0.32.297: a game start / hot reload: the saved wanted list before the first pass
+    need_load_saved(rig); // 0.32.297: a game start / hot reload: the saved wanted list before the first pass
     undo_all();
     g_rig = rig;
     g_repl_cursor = 0;

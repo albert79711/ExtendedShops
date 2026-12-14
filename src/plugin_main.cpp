@@ -90,7 +90,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
 }
 
 constexpr const char* kName = "ExtendedShops";
-constexpr const char* kVersion = "0.32.360";
+constexpr const char* kVersion = "0.32.370";
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
 
@@ -240,7 +240,15 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_report = buttons(L"pad_report", L"down");
     g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
     // 0.32.360 (Nico): the random look's keyboard combo is a setting (Controls tab)
-    g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str())), 0, 5);
+    // 0.32.362 (Nico): the default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
+    // or not) is moved over once; a combo set by hand afterwards stays.
+    if (GetPrivateProfileIntW(L"Random", L"key_default_ctrl_r", 0, g_ini.c_str()) == 0) {
+        if (GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str()) == 0 &&
+            GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()) == 'R')
+            WritePrivateProfileStringW(L"Random", L"key_mod", L"3", g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"key_default_ctrl_r", L"1", g_ini.c_str());
+    }
+    g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
     if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') || (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
         g_random.key_vk = 'R';
@@ -523,7 +531,6 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
 
 // 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
-bool g_gui_info_open = false; // the About page lists the mod info
 std::string g_gui_note;       // what the last menu action answered, shown on the About page for a while
 ULONGLONG g_gui_note_at = 0;
 std::string mod_info_lines()
@@ -1232,7 +1239,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         ctl.rows.push_back(choice_row("key_mod", "Keyboard: hold",
                                       "The keys to hold for the Random look combo. Now: " + random_key_text() + ". Off: no "
                                       "keyboard combo.",
-                                      kKeyModNames[g_random.key_mod], "Ctrl + Shift"));
+                                      kKeyModNames[g_random.key_mod], "Ctrl"));
         ctl.rows.push_back(choice_row("key_vk", "Keyboard: press",
                                       "The key to press while the keys above are held (A to Z, F1 to F12). Now: " +
                                       random_key_text() + ".",
@@ -1373,9 +1380,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                         "stay) and opens that folder: version, game and runner, settings, worn styles and the "
                                         "end of the log. Nothing is sent: write what happened at the top and attach the file to "
                                         "your report (GitHub issue, Discord ...)."));
-        about.rows.push_back(action_row("mod_info", g_gui_info_open ? "Hide mod info and settings" : "Show mod info and settings",
-                                        "Version, game, folder, loaded NPC styles and every ini switch, listed at the end of "
-                                        "this page (and written to ExtendedShops.log for bug reports)."));
+        about.rows.push_back(action_row("mod_info", "Show mod info and settings",
+                                        "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
+                                        "(also written to ExtendedShops.log for bug reports)."));
         about.rows.push_back(toggle_row("worn", "Worn styles panel",
                                         "A panel at the right edge lists every style you wear (name, number, kind). Also "
                                         "written to ExtendedShops_worn_styles.txt for bug reports.",
@@ -1392,23 +1399,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         about.rows.push_back(action_row("update_now", "Check for updates now",
                                         "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
                                         "the small window. Nothing is downloaded."));
-        if (g_gui_info_open) {
-            // 0.32.356 (Nico): the mod info inside the menu, not in the small window behind it
-            about.rows.push_back(section_row("Mod info and settings"));
-            std::istringstream in(mod_info_lines());
-            for (std::string line; std::getline(in, line);) {
-                if (line.empty())
-                    continue;
-                const size_t c = line.find(": ");
-                const size_t e = line.find(" = ");
-                if (c != std::string::npos)
-                    about.rows.push_back(info_row(line.substr(0, c), line.substr(c + 2)));
-                else if (e != std::string::npos)
-                    about.rows.push_back(info_row(line.substr(0, e), line.substr(e + 3)));
-                else
-                    about.rows.push_back(section_row(line));
-            }
-        }
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data", "Writes ExtendedShops_dump.txt for the generators in tools/."));
@@ -1734,9 +1724,9 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "report") {
         write_problem_report();
     } else if (id == "mod_info") {
-        g_gui_info_open = !g_gui_info_open;
-        if (g_gui_info_open)
-            log_line("mod info:\n" + mod_info_lines());
+        const std::string lines = mod_info_lines();
+        log_line("mod info:\n" + lines);
+        extshops::gui_show_info("Mod info and settings", lines);
     } else if (id == "worn") {
         on_worn_styles(nullptr, flip(g_info_worn_on.load()) ? 1 : 0);
     } else if (id == "dev_dump") {
@@ -2432,7 +2422,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
         if (!g_hot_reloaded) // 0.32.352: converted files on in the start screens (the tick starts after the save's look streamed)
-            extshops::body_fit_start_early_thread();
+            extshops::body_fit_open_early();
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
     }
