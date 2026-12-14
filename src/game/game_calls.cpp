@@ -328,6 +328,8 @@ std::atomic<uint64_t> g_add_record_type{0};
 
 void note_add_record_type(uint64_t type) { g_add_record_type.store(type, std::memory_order_relaxed); }
 
+uint64_t add_record_type() { return g_add_record_type.load(std::memory_order_relaxed); }
+
 bool booking_ready()
 {
     return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_add_record_type.load() != 0;

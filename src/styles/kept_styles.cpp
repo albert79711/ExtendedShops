@@ -1356,6 +1356,64 @@ void log_booked_counts(const BookJob& job)
     log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
 }
 
+// The add record's type is the scripts' own type object: learnt in a shop, and at the same address in the next
+// session of the same game (2026-12-14: 1D12A08228 in two sessions). It is kept in AddRecordType.txt with the
+// object's first bytes; a later session takes it only where the same bytes are found at that address again.
+constexpr size_t kTypeSnapshotBytes = 0x40;
+
+std::wstring add_record_type_path()
+{
+    const size_t slash = g_file.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"AddRecordType.txt";
+}
+
+void remember_add_record_type()
+{
+    static uint64_t written = 0;
+    const uint64_t type = add_record_type();
+    const auto* bytes = reinterpret_cast<const uint8_t*>(type);
+    if (!type || type == written || !readable(bytes, kTypeSnapshotBytes))
+        return;
+    const std::wstring path = add_record_type_path();
+    std::FILE* f = open_new_version(path);
+    if (!f)
+        return;
+    std::fprintf(f, "%llX", static_cast<unsigned long long>(type));
+    for (size_t i = 0; i < kTypeSnapshotBytes; ++i)
+        std::fprintf(f, " %02X", bytes[i]);
+    std::fprintf(f, "\n");
+    put_new_version(f, path);
+    written = type;
+}
+
+void take_add_record_type_from_last_session()
+{
+    if (add_record_type())
+        return;
+    std::FILE* f = _wfopen(add_record_type_path().c_str(), L"r");
+    if (!f)
+        return;
+    unsigned long long type = 0;
+    uint8_t saved[kTypeSnapshotBytes] = {};
+    bool complete = std::fscanf(f, "%llx", &type) == 1;
+    for (size_t i = 0; complete && i < kTypeSnapshotBytes; ++i) {
+        unsigned v = 0;
+        complete = std::fscanf(f, "%x", &v) == 1;
+        saved[i] = static_cast<uint8_t>(v);
+    }
+    std::fclose(f);
+    const auto* now = reinterpret_cast<const uint8_t*>(type);
+    const bool same = complete && type > 0x10000 && readable(now, kTypeSnapshotBytes) &&
+                      std::memcmp(now, saved, kTypeSnapshotBytes) == 0;
+    static bool told = false;
+    if (same || !told)
+        log("booking: add record type %llX of an earlier session %s", type,
+            same ? "found again, taken" : "not found again (waiting for a shop to show it)");
+    told = true;
+    if (same)
+        note_add_record_type(type);
+}
+
 void book_one_style(BookJob& job, uint32_t item)
 {
     const uint32_t before = inventory_item_count(job.inventory, item);
@@ -1384,8 +1442,10 @@ void book_next_style()
         log_booked_counts(job);
         job.asked.clear();
     }
+    remember_add_record_type();
     if (job.items.empty() || now < job.next_at)
         return;
+    take_add_record_type_from_last_session();
     // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
     // then the styles wait in the queue, they are not dropped.
     if (!booking_ready()) {
