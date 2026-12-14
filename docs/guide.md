@@ -53,9 +53,9 @@ how it works inside. For the short version, see the [README](../README.md).
 >
 > You don't have to take our word for it. The source is in this repository
 > ([tools/installer](../tools/installer)), the release files are built from it by
-> [GitHub Actions](../.github/workflows/release.yml), and every release comes with `.sha256` files to compare your
-> download against, plus its VirusTotal results with links in the release notes. If you would rather not run the setup, take the zip and install by hand with the steps below:
-> you get the same files.
+> [GitHub Actions](../.github/workflows/release.yml), the release page shows each file's SHA-256 to compare your
+> download against, and the release notes link the VirusTotal results. If you would rather not run the setup, take the
+> zip and install by hand with the steps below: you get the same files.
 
 <details>
 <summary><b>Install by hand</b></summary>

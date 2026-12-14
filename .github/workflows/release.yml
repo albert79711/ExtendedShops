@@ -99,10 +99,8 @@ jobs:
           # No ExtendedShops.ini on purpose: unzipping over an install would wipe the user's settings.
           # The mod writes a new ini with the defaults (developer = 0) on its first start.
           (cd dist && zip -r9 "ExtendedShops-$VERSION.zip" "ExtendedShops-$VERSION")
-          (cd dist && sha256sum "ExtendedShops-$VERSION.zip" > "ExtendedShops-$VERSION.zip.sha256")
-          if [[ -f "dist/ExtendedShops-Setup-$VERSION.exe" ]]; then
-            (cd dist && sha256sum "ExtendedShops-Setup-$VERSION.exe" > "ExtendedShops-Setup-$VERSION.exe.sha256")
-          fi
+          # No .sha256 files: GitHub shows every asset's SHA-256 on the release page itself.
+          (cd dist && sha256sum ExtendedShops-*.zip ExtendedShops-Setup-*.exe 2> /dev/null || true)
           unzip -l "dist/ExtendedShops-$VERSION.zip"
 
       - name: Publish release
@@ -124,7 +122,7 @@ jobs:
           else
             args+=(--latest)
           fi
-          files=("dist/ExtendedShops-$VERSION.zip" "dist/ExtendedShops-$VERSION.zip.sha256")
+          files=("dist/ExtendedShops-$VERSION.zip")
           setup="dist/ExtendedShops-Setup-$VERSION.exe"
-          [[ -f "$setup" ]] && files+=("$setup" "$setup.sha256")
+          [[ -f "$setup" ]] && files+=("$setup")
           gh release create "$TAG" "${args[@]}" "${files[@]}"
