@@ -2945,6 +2945,22 @@ void set_refused_styles_aside(EntityHandle ped, uint32_t model)
         kLookCheckStrikes);
     for (size_t at = 0; at < line.size(); at += 250)
         log("  refused:%s", line.substr(at, 250).c_str());
+    // What the player wears, with each kit's category: a worn kit of a refused style's category shows what holds
+    // that place on the body.
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::string worn;
+    for (uint32_t kit : on) {
+        char word[40];
+        const uint32_t category = kit_category(kit);
+        const bool shares = std::any_of(g_refused_kits.begin(), g_refused_kits.end(),
+                                        [&](uint32_t r) { return r != kit && kit_category(r) == category; });
+        std::snprintf(word, sizeof word, " %08X:%08X%s", kit, category, shares ? "!" : "");
+        worn += word;
+    }
+    for (size_t at = 0; at < worn.size(); at += 250)
+        log("  worn (kit:category, ! = category of a refused style):%s", worn.substr(at, 250).c_str());
 }
 
 void put_back_missing_kept_style(EntityHandle ped, uint32_t model)
