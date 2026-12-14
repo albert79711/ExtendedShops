@@ -9,7 +9,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.3";
+constexpr const char* kVersion = "1.0.5";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -341,18 +341,22 @@ void note_unlisted_hair_nearby(bool npc_styles, double dt)
             if (!fresh.empty()) {
                 SYSTEMTIME t;
                 GetLocalTime(&t);
+                // the NPC model that wears it: its outfit is what the mod would load to sell the hairstyle
+                std::vector<uint32_t> wearer(fresh.size());
                 std::string list;
-                for (uint32_t kit : fresh) {
-                    char w[12];
-                    std::snprintf(w, sizeof w, " %08X", kit);
+                for (size_t i = 0; i < fresh.size(); ++i) {
+                    wearer[i] = extshops::model_of_npc_wearing(vise::Host(g_host), fresh[i]);
+                    char w[24];
+                    std::snprintf(w, sizeof w, " %08X(%08X)", fresh[i], wearer[i]);
                     list += w;
                 }
                 log_line("hairstyles of NPCs nearby that the mod does not list: " + std::to_string(fresh.size()) +
-                         " new (" + std::to_string(seen.size()) + " this session):" + list.substr(0, 400));
+                         " new (" + std::to_string(seen.size()) +
+                         " this session), kit(model of the NPC wearing it):" + list.substr(0, 600));
                 if (FILE* f = _wfopen((g_dir + L"unlisted_hair.txt").c_str(), L"a")) {
-                    for (uint32_t kit : fresh)
-                        std::fprintf(f, "%08X %04d-%02d-%02d %02d:%02d:%02d\n", kit, t.wYear, t.wMonth, t.wDay, t.wHour,
-                                     t.wMinute, t.wSecond);
+                    for (size_t i = 0; i < fresh.size(); ++i)
+                        std::fprintf(f, "%08X %04d-%02d-%02d %02d:%02d:%02d model %08X\n", fresh[i], t.wYear, t.wMonth,
+                                     t.wDay, t.wHour, t.wMinute, t.wSecond, wearer[i]);
                     std::fclose(f);
                 }
             }
@@ -670,7 +674,32 @@ void VISE_CALL on_tick(void*, double dt)
 
 using namespace es_plugin;
 
-BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
+namespace {
+
+// The last line of a session whose game was closed normally: a log that ends without it (or without the
+// shutdown line of a hot reload) ended in a crash or a killed process. Runs in DllMain while the process ends:
+// the other threads are already gone, one of them may have died holding the log's lock, so it is only tried.
+void log_that_the_game_ends()
+{
+    const bool locked = TryEnterCriticalSection(&g_log_lock) != 0;
+    if (g_log != INVALID_HANDLE_VALUE) {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        char line[96];
+        const int n = std::snprintf(line, sizeof line, "%02u:%02u:%02u the game is closing: ExtendedShops ends\r\n",
+                                    t.wHour, t.wMinute, t.wSecond);
+        DWORD written = 0;
+        if (n > 0)
+            WriteFile(g_log, line, static_cast<DWORD>(n), &written, nullptr);
+        FlushFileBuffers(g_log);
+    }
+    if (locked)
+        LeaveCriticalSection(&g_log_lock);
+}
+
+} // namespace
+
+BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID process_ends)
 {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = instance;
@@ -682,6 +711,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
                            reinterpret_cast<LPCWSTR>(&DllMain), &pinned);
         InitializeCriticalSection(&g_log_lock);
     }
+    if (reason == DLL_PROCESS_DETACH && process_ends)
+        log_that_the_game_ends();
     return TRUE;
 }
 
@@ -1032,6 +1063,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
+    log_line("shutting down (hot reload or the game is closing)");
     // The tick goes first: nothing below may be torn down while a tick could still run on it.
     if (vise_handle_valid(g_tick)) {
         h.unregister_tick(g_tick);

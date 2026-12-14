@@ -12,6 +12,7 @@
 #include "generated/shop_item_kinds.hpp"
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
+#include "dev/dev_triggers.hpp"
 
 #include <windows.h>
 
@@ -906,7 +907,8 @@ void item_tables_tick(uintptr_t image_base)
     }
     extend_tables(image_base);
     static bool dumped = false;
-    if (!dumped && g_log && g_tables[2].array) {
+    // research dump of the item tables (how NPC entries copy their templates): developer only
+    if (!dumped && g_log && dev_triggers() && g_tables[2].array) {
         dumped = true;
         dump_makeup_entries();
     }

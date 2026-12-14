@@ -16,6 +16,7 @@ SKIP = {  # hooked on their own in native_hooks.cpp
     "ITEMDATABASE::_ITEMDATABASE_IS_SOURCE_LIST_ITEM", "ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SOURCE_LIST",
     "UNLOCK::UNLOCK_IS_UNLOCKED", "UNLOCK::UNLOCK_IS_VISIBLE", "UNLOCK::UNLOCK_IS_UNLOCK_FLAG_SET",
     "UNLOCK::_UNLOCK_IS_LOOTABLE", "ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SET_ENTRIES",
+    "ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS",
 }
 # _GET_INCLUDED_KITS_FOR_MODEL: the shops call a style "Applied" when this fails for the item's outfit (see
 # native_aliases.cpp), which it does for every NPC style.

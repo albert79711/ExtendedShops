@@ -200,6 +200,9 @@ bool shop_closed_since_preview(); // The shop's ped left after the last preview
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
 
+// The ped model of an NPC near the player who wears this kit (0: none of them): the outfit to load for a hairstyle
+// the mod does not list yet. Game script thread.
+uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit);
 // VISE tick (game script thread): watches for a loaded save and dresses the player again.
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.

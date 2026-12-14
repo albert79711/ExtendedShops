@@ -1716,6 +1716,26 @@ void guard_report()
     g_guard_job.reset();
 }
 
+} // namespace
+
+uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
+{
+    const EntityHandle player = player_ped(host);
+    std::vector<EntityHandle> peds;
+    if (!player.valid() || !nearby_peds(player, peds))
+        return 0;
+    for (const EntityHandle& ped : peds) {
+        std::vector<uint32_t> kits, parts;
+        if (ped == player || !ped_worn_kits(ped, kits, parts))
+            continue;
+        if (std::find(kits.begin(), kits.end(), kit) != kits.end())
+            return entity_model(host, ped);
+    }
+    return 0;
+}
+
+namespace {
+
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 {
     if (!g_npc_guard.load(std::memory_order_relaxed) || !player.valid() || !outfit_calls_ready())
