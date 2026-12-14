@@ -670,7 +670,7 @@ int fit_kit(uint32_t kit, int rig)
                 // All four words of every part, once per kit and part (Lucia's black beard shadow: the
                 // beard's _full model is only a 2 KB stub, so the shadow must come from its material words)
                 static std::unordered_set<uint64_t> told;
-                if (g_log && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
+                if (g_log && dev_triggers() && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
                     char line[220];
                     std::snprintf(line, sizeof line,
                                   "body fit: kit %08X (record of %08X) part %u words %016llX %016llX %016llX %016llX",
@@ -686,7 +686,7 @@ int fit_kit(uint32_t kit, int rig)
             if (!p && !recolour) {
                 // What the previewed/worn kits carry (to find the parts that still float), once per model
                 static std::unordered_set<uint64_t> seen;
-                if (g_log && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
+                if (g_log && dev_triggers() && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
                     char line[160];
                     std::snprintf(line, sizeof line, "body fit: kit %08X part %u model %016llX left as it is%s", kit, i,
                                   static_cast<unsigned long long>(v[0]),
@@ -1199,7 +1199,8 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     };
     uintptr_t rec = kit_rec(kit);
     if (!rec) {
-        if (g_log) {
+        // asked for every style of a roll or a list, most of them unloaded on purpose: research only
+        if (g_log && dev_triggers()) {
             char line[120];
             snprintf(line, sizeof line, "body fit: kit %08X is not in the kit store (%zu kits there)", kit,
                      index.size());

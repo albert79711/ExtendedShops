@@ -1165,14 +1165,22 @@ int install_alias_hooks(uintptr_t base, std::string& details)
         else if (std::strcmp(name, "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC") == 0)
             g_fetch_kits = i;
         const uintptr_t target = base + kAliasSites[i].rva;
-        if (!is_native_handler(target, kAliasSites[i].hash))
+        // every native left out is named, so a short count in the log says which one
+        if (!is_native_handler(target, kAliasSites[i].hash)) {
+            details += std::string(name) + ": handler does not match this game build, left alone\n";
             continue;
+        }
         void* trampoline = nullptr;
-        if (MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline) != MH_OK)
+        MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline);
+        if (st == MH_OK) {
+            g_orig[i] = reinterpret_cast<Handler>(trampoline);
+            st = MH_QueueEnableHook(reinterpret_cast<void*>(target));
+        }
+        if (st != MH_OK) {
+            details += std::string(name) + ": hook failed (" + MH_StatusToString(st) + ")\n";
             continue;
-        g_orig[i] = reinterpret_cast<Handler>(trampoline);
-        if (MH_QueueEnableHook(reinterpret_cast<void*>(target)) == MH_OK)
-            ++hooked;
+        }
+        ++hooked;
     }
     details += "item natives: " + std::to_string(hooked) + " of " + std::to_string(kSites) + " hooked\n";
     return hooked;
