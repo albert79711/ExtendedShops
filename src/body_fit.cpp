@@ -1313,6 +1313,14 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
     }
     return out;
 }
+namespace { bool g_comp_refit = false; }
+bool body_fit_companion_refit()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    const bool r = g_comp_refit;
+    g_comp_refit = false;
+    return r;
+}
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own)
 {
     std::lock_guard<std::mutex> l(g_mx);
@@ -1336,6 +1344,32 @@ void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::
             mine.insert(g_repl[q].hash);
         for (auto it = comp.begin(); it != comp.end();)
             it = mine.count(g_repl[*it].hash) ? comp.erase(it) : std::next(it);
+    }
+    // 0.32.368: the other character's kits made for the played body (Jason's female box braids 8722E103 while
+    // Lucia is played): their parts follow their own body too (hidden head poly of the other body), once their
+    // slots stream that character's files
+    g_comp_refit = false;
+    if (!comp.empty()) {
+        bool indexed = false;
+        for (uint32_t kit : other) {
+            bool has = false;
+            for (size_t q : repl_of_kits({kit}, other_rig))
+                if (comp.count(q) && g_repl[q].ours) {
+                    has = true;
+                    break;
+                }
+            if (!has)
+                continue;
+            if (!indexed) {
+                build_index();
+                indexed = true;
+            }
+            const std::unordered_set<size_t> keep = g_comp;
+            g_comp = comp; // replaced_now() of the other body reads it
+            if (fit_kit(kit, other_rig) > 0)
+                g_comp_refit = true;
+            g_comp = keep;
+        }
     }
     if (comp.size() != g_comp.size() && g_log) {
         char line[160];
