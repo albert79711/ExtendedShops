@@ -8,7 +8,7 @@ Every released version gets a section here and a matching entry under
 
 Nothing yet.
 
-## 1.0.30 - 2026-12-14
+## 1.0.31 - 2026-12-14
 
 ### Changed
 
