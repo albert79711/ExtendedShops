@@ -8744,6 +8744,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 g_companion_model = theirs;
                 g_companion_due = GetTickCount64() + 3000;
                 g_companion_tries = 2;
+                char v[64];
+                std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi, theirs);
+                SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // 0.32.362: known again after a hot reload
             }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
@@ -8885,6 +8888,36 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;
         store_players_look(ped, model);
+    }
+    if (g_in_loading) {
+        SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", nullptr); // a load: that ped is gone
+    } else if (static bool tried = false; !tried && g_hot_reload && model && !g_companion.valid()) {
+        // 0.32.362 (Nico 01:21: Jason still wrong in the wheel after Lucia was fixed): after a hot reload the other
+        // character's ped was unknown (it is learned when the scripts dress it), so neither their kept styles nor
+        // their wheel portrait were looked after for the rest of the session
+        tried = true;
+        char v[64] = {};
+        unsigned long long lo = 0, hi = 0;
+        unsigned m = 0;
+        EntityHandle h{};
+        if (GetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v, sizeof v) && std::sscanf(v, "%llX %llX %X", &lo, &hi, &m) == 3)
+            h = EntityHandle{lo, hi};
+        if (!h.valid() || !m || entity_model(host, h) != m) {
+            // nothing remembered (the build before did not): the game's partner ped, if it is the other character
+            h = portrait_partner_ped(host);
+            m = h.valid() ? entity_model(host, h) : 0;
+            if (m != 0x1545B75Du && m != 0x3F959856u)
+                m = 0;
+        }
+        {
+            if (h.valid() && m && m != model && entity_model(host, h) == m) {
+                g_companion = h;
+                g_companion_model = m;
+                g_companion_due = GetTickCount64() + 3000;
+                g_companion_tries = 1;
+                log("hot reload: the other character's ped (model %08X) is known again: their kept styles and wheel portrait are looked after", m);
+            }
+        }
     }
     {
         // 0.32.290: a kept style of the other character came back into the kit store after it had left (the body
