@@ -67,6 +67,7 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
 bool body_fit_companion_any_stuck();
 // 0.32.235: kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
+bool body_fit_companion_refit(); // 0.32.368: parts of a kit the other character wears changed: dress that ped again
 // 0.32.324 NPC guard: a part model of the kit (or its base kits) whose slot streams a file converted for another body
 // than `body` (1 female, 2 male) right now, 0 when none (or the list is busy)
 uint64_t body_fit_kit_clash(uint32_t kit, int body);

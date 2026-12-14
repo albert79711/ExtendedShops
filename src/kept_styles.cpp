@@ -5682,6 +5682,7 @@ void repair_other_characters_outfit(uint32_t model)
 EntityHandle g_companion{};
 uint32_t g_companion_model = 0;
 uint64_t g_companion_due = 0;
+std::vector<uint32_t> g_companion_worn; // 0.32.368: kits the other character's ped was last seen wearing
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
 // 0.32.290: kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
 SafeMutex g_kit_back_mutex;
@@ -8643,6 +8644,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
                         theirs = it->second;
                 }
+                {
+                    std::vector<uint32_t> on, parts;
+                    if (ped_worn_kits(g_companion, on, parts))
+                        for (uint32_t k : on)
+                            if (std::find(theirs.begin(), theirs.end(), k) == theirs.end())
+                                theirs.push_back(k);
+                }
                 for (uint32_t kit : body_fit_companion_stuck_kits(theirs))
                     if (ctries[kit]++ < 3)
                         cparked.push_back(kit);
@@ -8668,10 +8676,13 @@ void kept_styles_tick(const vise::Host& host, double dt)
                     for (uint32_t kit : cparked)
                         ctries.erase(kit);
                 set_parked(cmodel, {});
+                // back on in this dressing (a style that is not on the kept list would stay off otherwise)
+                g_put_on_extra.insert(g_put_on_extra.end(), cparked.begin(), cparked.end());
                 cparked.clear();
                 clooked = now;
-                g_companion_due = now; // the companion dressing puts their kept styles on and draws the wheel portrait
-                g_companion_tries = std::max(g_companion_tries, 1);
+                start_dressing(g_companion, g_companion_model, true);
+                portrait_refresh_redraw(1);
+                return;
             }
         }
     }
@@ -8691,7 +8702,25 @@ void kept_styles_tick(const vise::Host& host, double dt)
                 if (auto it = g_kept.find(other); other && it != g_kept.end())
                     theirs = it->second;
             }
+            // 0.32.368 (Nico 01:43, wheel picture: Jason with long braids sitting wrong): the other character
+            // wore a style that is not on the kept list (female box braids 8722E103 from their inventory, booked
+            // by a saved random look), so nothing asked for the files fitted for them. What their ped really
+            // wears counts as well.
+            if (g_companion.valid() && g_companion_model == other) {
+                std::vector<uint32_t> on, parts;
+                if (ped_worn_kits(g_companion, on, parts))
+                    g_companion_worn = std::move(on);
+            } else if (g_companion_model != other) {
+                g_companion_worn.clear();
+            }
+            for (uint32_t k : g_companion_worn)
+                if (std::find(theirs.begin(), theirs.end(), k) == theirs.end())
+                    theirs.push_back(k);
             body_fit_set_companion_kits(theirs, mine);
+            if (body_fit_companion_refit() && g_companion.valid() && !g_companion_due) {
+                g_companion_due = now + 500;
+                g_companion_tries = std::max(g_companion_tries, 1);
+            }
         }
     }
     {
