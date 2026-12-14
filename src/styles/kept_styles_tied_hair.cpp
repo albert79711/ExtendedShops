@@ -15,7 +15,8 @@ std::vector<uint32_t> g_real_hair; // the hair kits the player wore when the vis
 
 uint32_t g_real_hair_model = 0;
 
-std::atomic<uint64_t> g_tied_ms{0}; // when the tied hair last went into a preview
+std::atomic<uint64_t> g_tied_ms{0};    // when the tied hair last went into a preview
+std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
 
 } // namespace
 
@@ -352,7 +353,11 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         start_dressing(ped, model, true);
         return;
     }
-    if (studio_head_neck_open() && shop_menu_open()) {
+    // Only for the character whose Head & Neck previews got the tied-back hair. "Studio open" outlives the visit
+    // for some seconds (any look the game builds counts as a preview): after a switch right behind a visit the
+    // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
+    // buzzcut, log 12:19:18).
+    if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
         hair_ensure(ped, model);
         return;
     }
@@ -725,6 +730,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
             insert_kit(coll, k);
     }
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_dressing = was;
 }
 
