@@ -850,7 +850,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                  model != g_player_model.load(std::memory_order_relaxed));
     const uint32_t coll = request_outfit_collection();
     step("collection %08X", coll);
-    size_t put_on = 0; // kept styles the player did not wear
+    size_t put_on = 0;       // kept styles the player did not wear
+    std::string put_on_list; // their keys, for the log
     size_t worn = 0;
     bool copied = false;
     g_not_streamed.clear();
@@ -882,8 +883,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 g_not_streamed.push_back(kit);
             else if (was_on)
                 ++worn;
-            else
+            else {
                 ++put_on;
+                char k[12];
+                std::snprintf(k, sizeof k, " %08X", kit);
+                put_on_list += k;
+            }
         }
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
@@ -933,6 +938,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_state = Dress::Loading;
     log("%s: %zu kept NPC styles put on for model %08X (%zu already on)",
         refresh ? "look loaded again" : "dressing again", put_on, model, worn);
+    // Which ones, in a line of their own (the log cuts long lines): a style put on again and again shows here.
+    if (put_on && g_options.developer)
+        log("dressing: put on:%s", put_on_list.substr(0, 280).c_str());
     g_dress_put_on = put_on;
     g_dress_why = why;
 }
