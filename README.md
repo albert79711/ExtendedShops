@@ -77,9 +77,9 @@ On the first start you pick how you want to play. Change it any time in the paus
 
 | Preset | In short |
 |---|---|
-| **Immersive** (recommended) | Like the original game: each shop has its own range, styles cost money, only your character's styles |
-| **Complete** | Everything in every shop, free, both characters' styles |
-| **Lite** | Like Complete, but no conversion: no extra disk space, more styles sit wrong |
+| **Immersive** | Like the original game: each shop has its own range, styles cost money, only your character's styles |
+| **Complete** (recommended) | Everything in every shop, both characters' styles, styles cost money |
+| **Lite** | Everything in every shop, free, no conversion: no extra disk space, more styles sit wrong |
 | **Custom** | Walks you through every setting |
 
 Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Settings).

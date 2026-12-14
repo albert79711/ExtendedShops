@@ -114,15 +114,15 @@ in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE
 
 <img src="images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
-On the first start the mod asks how you want to play and offers four presets. **Immersive** is preselected on a new
+On the first start the mod asks how you want to play and offers four presets. **Complete** is preselected on a new
 install:
 
-| | Immersive (recommended) | Complete | Lite |
+| | Immersive | Complete (recommended) | Lite |
 |---|---|---|---|
 | **Locked styles** (magazines, chapters, editions, packs) | unlocked | unlocked | unlocked |
 | **NPC styles** | in the shops | in the shops | in the shops |
 | **The other character's styles** | not in your shops | in your shops, in a tab of their own | in your shops, in a tab of their own |
-| **Prices** | an NPC style costs what the game's own style it is based on costs | NPC styles are free | NPC styles are free |
+| **Prices** | an NPC style costs what the game's own style it is based on costs | like Immersive | NPC styles are free |
 | **Shop spread** | like in the original game, each shop sells its own fixed part, so it pays to visit other shops | every shop sells everything | every shop sells everything |
 | **Fitted to your body** | converted from your game files, once, in the background | converted | not converted: no extra disk space, but more hairstyles, piercings and grillz float or sit in the wrong place |
 
@@ -351,8 +351,8 @@ Everything else is in `bin\plugins\ExtendedShops\ExtendedShops.ini`, section `[E
 Changes in the ini are read at the next game start.
 
 > [!NOTE]
-> "Default" is what the mod writes into a new ini. On a new install the setup then applies the **Immersive** preset,
-> which sets `cross_character=0` and `all_styles_everywhere=0`.
+> "Default" is what the mod writes into a new ini. On a new install the setup then applies the **Complete** preset:
+> the other character's styles in the shops, every shop sells everything, NPC styles have prices.
 
 <details>
 <summary><b>All switches</b></summary>
