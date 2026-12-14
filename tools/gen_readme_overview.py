@@ -14,7 +14,8 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "images", "readme")
 SHOTS = os.path.join(ROOT, "docs", "screenshots")
-GROUND, CARD, TEXT, TEXT2, ACCENT = (15, 15, 16), (27, 27, 31), (237, 237, 237), (171, 171, 176), (219, 39, 119)
+# The look of the installer and the in-game menu: zinc surfaces, hairlines, one pink accent, no glow.
+GROUND, CARD, LINE, TEXT, TEXT2, ACCENT = (20, 20, 21), (25, 25, 27), (48, 48, 51), (237, 237, 237), (161, 161, 166), (219, 39, 119)
 SS = 2  # drawn at twice the size, scaled down at the end
 
 
@@ -62,7 +63,7 @@ def download_button(cfg, lang, path):
     w, h = int(tw + 210 * SS), 150 * SS
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    d.rounded_rectangle([0, 0, w - 1, h - 1], 26 * SS, fill=ACCENT)
+    d.rounded_rectangle([0, 0, w - 1, h - 1], 16 * SS, fill=ACCENT)
     # arrow icon
     cx, cy = 92 * SS, h // 2
     d.rectangle([cx - 7 * SS, cy - 38 * SS, cx + 7 * SS, cy + 4 * SS], fill="white")
@@ -74,29 +75,31 @@ def download_button(cfg, lang, path):
 
 
 def features(cfg, lang, path):
-    cols, pad, gap = 2, 40, 28
+    cols, pad, gap, inset = 2, 32, 24, 14
     w = 1600
     cw = (w - 2 * pad - (cols - 1) * gap) // cols
-    ph = cw // 2
-    th = 190
+    pw = cw - 2 * inset
+    ph = pw // 2
+    th = 176
+    ch = inset + ph + th
     rows = (len(cfg["cards"]) + cols - 1) // cols
-    h = 2 * pad + rows * (ph + th) + (rows - 1) * gap
+    h = 2 * pad + rows * ch + (rows - 1) * gap
     im = Image.new("RGB", (w * SS, h * SS), GROUND)
     d = ImageDraw.Draw(im)
-    ft, fl = font("SemiBold", 46), font("Regular", 32)
+    ft, fl = font("SemiBold", 40), font("Regular", 29)
     for i, c in enumerate(cfg["cards"]):
         x = (pad + (i % cols) * (cw + gap)) * SS
-        y = (pad + (i // cols) * (ph + th + gap)) * SS
-        card = Image.new("RGB", (cw * SS, (ph + th) * SS), CARD)
-        card.paste(crop(*c["shot"], cw * SS, ph * SS), (0, 0))
-        im.paste(card, (x, y), rounded_mask(cw * SS, (ph + th) * SS, 22 * SS))
-        ty = y + (ph + 28) * SS
-        d.rectangle([x + 34 * SS, ty, x + 34 * SS + 6 * SS, ty + 50 * SS], fill=ACCENT)
-        d.text((x + 56 * SS, ty - 2 * SS), c["title_" + lang], font=ft, fill=TEXT)
-        ly = ty + 70 * SS
-        for line in wrap(d, c["text_" + lang], fl, (cw - 90) * SS)[:2]:
-            d.text((x + 56 * SS, ly), line, font=fl, fill=TEXT2)
-            ly += 42 * SS
+        y = (pad + (i // cols) * (ch + gap)) * SS
+        d.rounded_rectangle([x, y, x + cw * SS - 1, y + ch * SS - 1], 12 * SS, fill=CARD, outline=LINE, width=SS)
+        shot = crop(*c["shot"], pw * SS, ph * SS)
+        im.paste(shot, (x + inset * SS, y + inset * SS), rounded_mask(pw * SS, ph * SS, 8 * SS))
+        tx, ty = x + (inset + 10) * SS, y + (inset + ph + 22) * SS
+        d.text((tx, ty), c["title_" + lang], font=ft, fill=TEXT)
+        d.rectangle([tx, ty + 58 * SS, tx + 44 * SS, ty + 61 * SS - 1], fill=ACCENT)
+        ly = ty + 76 * SS
+        for line in wrap(d, c["text_" + lang], fl, (pw - 20) * SS)[:2]:
+            d.text((tx, ly), line, font=fl, fill=TEXT2)
+            ly += 38 * SS
     im.resize((w, h), Image.LANCZOS).save(path, quality=88, optimize=True)
 
 

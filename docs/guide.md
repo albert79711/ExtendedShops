@@ -23,6 +23,7 @@ how it works inside. For the short version, see the [README](../README.md).
 </details>
 
 <a name="installation"></a>
+
 <img src="images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 ### Requirements
@@ -110,6 +111,7 @@ in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE
    `bin\scripts\ExtendedShops_pause_icon.luau` and the folder `bin\scripts\ExtendedShops\`.
 
 <a name="your-choice"></a>
+
 <img src="images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
 On the first start the mod asks how you want to play and offers four presets. **Immersive** is preselected on a new
@@ -134,6 +136,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 </p>
 
 <a name="screenshots"></a>
+
 <img src="images/readme/section-screenshots.jpg" alt="Screenshots" width="100%">
 
 <table>
@@ -156,6 +159,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 </table>
 
 <a name="features"></a>
+
 <img src="images/readme/section-features.jpg" alt="Features" width="100%">
 
 ### In the shops
@@ -306,6 +310,7 @@ in the tattoo studio (**Remove All Tattoos**, **Remove All Piercings**); they st
 </details>
 
 <a name="settings"></a>
+
 <img src="images/readme/section-settings.jpg" alt="Settings" width="100%">
 
 ### The mod's menu
@@ -480,6 +485,7 @@ All in `bin\plugins\ExtendedShops\`:
 </details>
 
 <a name="other-mods"></a>
+
 <img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
 
 - **Character editors and trainers** (for example the Modmee Character Editor): work side by side. As soon as another
@@ -493,6 +499,7 @@ All in `bin\plugins\ExtendedShops\`:
 - **vise-menu** is optional: with VISE 0.5.0 the mod's menu opens from the pause menu.
 
 <a name="known-issues"></a>
+
 <img src="images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
@@ -503,6 +510,7 @@ All in `bin\plugins\ExtendedShops\`:
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
 
 <a name="found-a-bug"></a>
+
 <img src="images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 > [!TIP]
@@ -518,6 +526,7 @@ nothing is sent). Attach it, or add by hand:
 3. What you did, what you expected, and a screenshot if it is about something you see.
 
 <a name="for-modders"></a>
+
 <img src="images/readme/section-modders.jpg" alt="For modders" width="100%">
 
 How the mod works inside, what we found out about the game and how to build it.
@@ -650,6 +659,7 @@ with `developer=1`. Neither is part of this repository; a normal build doesn't n
 ---
 
 <a name="credits-and-license"></a>
+
 <img src="images/readme/section-credits.jpg" alt="Credits and license" width="100%">
 
 Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook, the Z-ROX trainer data and

@@ -1,4 +1,5 @@
 <a name="top"></a>
+
 <p align="center">
   <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
@@ -21,6 +22,7 @@
 <p align="center"><b>
   <a href="#installieren">Installieren</a> ·
   <a href="#funktionen">Funktionen</a> ·
+  <a href="#screenshots">Bilder</a> ·
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki/Startseite">Wiki</a> ·
@@ -28,8 +30,9 @@
 </b></p>
 
 <a name="funktionen"></a>
+
 <p align="center">
-  <img src="docs/images/readme/features.de.jpg" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln" width="100%">
+  <img src="docs/images/readme/features.de.jpg?v=4" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">
@@ -38,6 +41,7 @@
 </p>
 
 <a name="installieren"></a>
+
 <img src="docs/images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
@@ -66,6 +70,7 @@
 </details>
 
 <a name="deine-wahl"></a>
+
 <img src="docs/images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**.
@@ -79,7 +84,31 @@ Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im P
 
 Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen).
 
+<a name="screenshots"></a>
+
+<img src="docs/images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+  </tr>
+</table>
+
 <a name="bekannte-probleme"></a>
+
 <img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
@@ -93,6 +122,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
 
 <a name="fehler-gefunden"></a>
+
 <img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 Im Menü des Mods schreibt **About → Report a problem** die Datei `ExtendedShops_report.txt` (es wird nichts gesendet).
