@@ -352,15 +352,18 @@ BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_l
         return BookItem::CallsMissing;
     uint64_t res[4];
     // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
-    int32_t pathset = -1;
+    // A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
+    // signed test took for "none" in 0.32.377).
+    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
+    uint32_t pathset = 0;
     for (const uint32_t asked : {item, place_like}) {
-        if (!asked || pathset > 0)
+        if (!asked || is_pathset(pathset))
             continue;
         if (!call_booking(kItemPathset, {asked, kReason, 0}, res))
             return BookItem::CallsMissing;
-        pathset = static_cast<int32_t>(res[0]);
+        pathset = static_cast<uint32_t>(res[0]);
     }
-    if (pathset <= 0)
+    if (!is_pathset(pathset))
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
     const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);
