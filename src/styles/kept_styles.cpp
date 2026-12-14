@@ -1341,7 +1341,7 @@ void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
     for (uint32_t k : items)
         if (std::find(g_book_job.items.begin(), g_book_job.items.end(), k) == g_book_job.items.end())
             g_book_job.items.push_back(k);
-    g_book_job.next_at = GetTickCount64() + 500;
+    g_book_job.next_at = 0;
 }
 
 void log_booked_counts(const BookJob& job)
@@ -1354,6 +1354,24 @@ void log_booked_counts(const BookJob& job)
         line += w;
     }
     log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
+}
+
+void book_one_style(BookJob& job, uint32_t item)
+{
+    const uint32_t before = inventory_item_count(job.inventory, item);
+    if (before) {
+        log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
+        return;
+    }
+    int64_t answer = -1;
+    const uint32_t place_like = virtual_template(item);
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
+    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
+        step == BookItem::Asked       ? "the game was asked to add it"
+        : step == BookItem::NoPathset ? "the item database names no place for it"
+                                      : "calls or record type missing",
+        static_cast<unsigned long long>(answer));
+    job.asked.push_back(item);
 }
 
 void book_next_style()
@@ -1379,23 +1397,11 @@ void book_next_style()
         return;
     }
     job.waiting = false;
-    const uint32_t item = job.items.front();
-    job.items.erase(job.items.begin());
-    job.next_at = now + 500;
-    const uint32_t before = inventory_item_count(job.inventory, item);
-    if (before) {
-        log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
-        return;
-    }
-    int64_t answer = -1;
-    const uint32_t place_like = virtual_template(item);
-    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
-    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
-        step == BookItem::Asked       ? "the game was asked to add it"
-        : step == BookItem::NoPathset ? "the item database names no place for it"
-                                      : "calls or record type missing",
-        static_cast<unsigned long long>(answer));
-    job.asked.push_back(item);
+    // All at once: the save holds what the inventory holds when it is written, and a player saves right after
+    // keeping a look (2026-12-14 08:20: one style per half second, the save 6 s later kept the first 11 of 41).
+    for (const uint32_t item : job.items)
+        book_one_style(job, item);
+    job.items.clear();
     job.check_at = now + 1500;
 }
 
