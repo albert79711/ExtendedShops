@@ -20,6 +20,11 @@ on:
         required: false
         default: false
         type: boolean
+      draft:
+        description: "Create as draft: only repository members see it, nothing is public until it is published by hand"
+        required: false
+        default: true
+        type: boolean
       notes:
         description: "Release notes (optional; empty = GitHub writes them from the merged PRs)"
         required: false
@@ -104,11 +109,21 @@ jobs:
         env:
           NOTES: ${{ inputs.notes }}
           PRERELEASE: ${{ inputs.prerelease }}
+          DRAFT: ${{ inputs.draft }}
         run: |
           set -euo pipefail
           args=(--target "$(git rev-parse HEAD)" --title "ExtendedShops $VERSION")
           if [[ -n "$NOTES" ]]; then args+=(--notes "$NOTES"); else args+=(--generate-notes); fi
-          [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease) || args+=(--latest)
+          # A draft stays private and is not "latest", so the in-game update check does not see it.
+          # Publishing it later (Releases page, or PATCH releases/<id> draft=false make_latest=true) makes it public.
+          if [[ "$DRAFT" == "true" ]]; then
+            args+=(--draft)
+            [[ "$PRERELEASE" == "true" ]] && args+=(--prerelease)
+          elif [[ "$PRERELEASE" == "true" ]]; then
+            args+=(--prerelease)
+          else
+            args+=(--latest)
+          fi
           files=("dist/ExtendedShops-$VERSION.zip" "dist/ExtendedShops-$VERSION.zip.sha256")
           setup="dist/ExtendedShops-Setup-$VERSION.exe"
           [[ -f "$setup" ]] && files+=("$setup" "$setup.sha256")
