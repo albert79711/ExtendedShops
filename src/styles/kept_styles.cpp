@@ -1431,7 +1431,8 @@ void search_add_record_type_step()
     TypeSearch& search = g_type_search;
     // The scripts' types exist once the game runs a save: before the player is there a walk may miss it, so a walk
     // that found nothing starts again a minute later (three walks).
-    if (add_record_type() || !g_player_model.load(std::memory_order_relaxed))
+    if (add_record_type() || !g_player_model.load(std::memory_order_relaxed) ||
+        g_loading_now.load(std::memory_order_relaxed))
         return;
     if (search.done) {
         if (search.rounds >= 3 || GetTickCount64() - search.done_ms < 60000)
@@ -1528,6 +1529,14 @@ void book_next_style()
         mark_booked_styles_worn(job);
         log_booked_counts(job);
         job.asked.clear();
+    }
+    // The scripts' types move whenever a save is loaded (1D0E608228 learnt at 08:41, gone by 08:57, 1D13208228 at
+    // 09:01 in the same game session): a type no longer found at its address is dropped and searched for again.
+    if (const uint64_t type = add_record_type(); type && !is_add_record_type(type)) {
+        log("booking: add record type %llX is no longer there (a save was loaded): searching again",
+            static_cast<unsigned long long>(type));
+        note_add_record_type(0);
+        g_type_search = TypeSearch{};
     }
     remember_add_record_type();
     search_add_record_type_step();
@@ -1879,8 +1888,12 @@ void save_kept_list_if_changed()
 void note_loading_change(bool loading)
 {
     static bool was_loading = false;
-    if (loading && !was_loading)
+    if (loading && !was_loading) {
         random_look_end_at_loading();
+        // A loaded save brings the scripts' types anew: the add record type is searched for again afterwards.
+        note_add_record_type(0);
+        g_type_search = TypeSearch{};
+    }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
     was_loading = loading;
