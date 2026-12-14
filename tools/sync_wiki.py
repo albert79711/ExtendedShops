@@ -1,0 +1,157 @@
+#!/usr/bin/env python3
+"""Writes the guide from docs/ into a checkout of the GitHub wiki, one wiki page per chapter.
+
+    python3 tools/sync_wiki.py <wiki checkout>
+
+docs/guide.md (English) and docs/guide.de.md (German) are cut at their chapter anchors (<a name="...">) into the
+pages listed in PAGES. Links between chapters become links between wiki pages, links to other files of the
+repository become links to github.com, pictures load from raw.githubusercontent.com (the wiki can't see repo files).
+Home.md and _Sidebar.md are written too; every other page in the wiki is removed, so the wiki always mirrors docs/.
+Run by .github/workflows/wiki.yml on every push to main. Never edit the wiki by hand.
+"""
+import glob
+import os
+import posixpath
+import re
+import sys
+
+REPO = os.environ.get("GITHUB_REPOSITORY", "iMex6K/ExtendedShops")
+BRANCH = os.environ.get("WIKI_SOURCE_BRANCH", "main")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PICTURE = (".jpg", ".jpeg", ".png", ".gif", ".svg", ".webp")
+RAW = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}"
+WEB = f"https://github.com/{REPO}"
+
+# chapter anchor in the guide -> (wiki page, line in the sidebar and on the home page)
+PAGES = {
+    "docs/guide.md": [
+        ("installation", "Installation", "Requirements, install, update, uninstall"),
+        ("your-choice", "Presets", "Immersive, Complete, Lite, Custom"),
+        ("screenshots", "Screenshots", "What it looks like in the shops"),
+        ("features", "Features", "Shops, NPC styles, conversion, random look, removing styles"),
+        ("settings", "Settings", "The mod's menu, every ini switch, texts, files"),
+        ("other-mods", "Other-mods", "Character editors, trainers, vise-menu"),
+        ("known-issues", "Known-issues", "What does not work yet"),
+        ("found-a-bug", "Report-a-bug", "What to send"),
+        ("for-modders", "For-modders", "How it works, notes, style lists, building"),
+        ("credits-and-license", "Credits", "Credits, license, copyright"),
+    ],
+    "docs/guide.de.md": [
+        ("installation", "Installieren", "Voraussetzungen, installieren, aktualisieren, deinstallieren"),
+        ("deine-wahl", "Voreinstellungen", "Immersive, Complete, Lite, Custom"),
+        ("screenshots", "Bilder", "So sieht es in den Shops aus"),
+        ("funktionen", "Funktionen", "Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen"),
+        ("einstellungen", "Einstellungen", "Das Menü des Mods, jeder ini-Schalter, Texte, Dateien"),
+        ("andere-mods", "Andere-Mods", "Charakter-Editoren, Trainer, vise-menu"),
+        ("bekannte-probleme", "Bekannte-Probleme", "Was noch nicht klappt"),
+        ("fehler-gefunden", "Fehler-melden", "Was du schicken kannst"),
+        ("für-modder", "Für-Modder", "Wie es funktioniert, Style-Listen, selbst bauen"),
+        ("credits-und-lizenz", "Credits-und-Lizenz", "Credits, Lizenz, Urheberrecht"),
+    ],
+}
+HOME = {"docs/guide.md": "Home", "docs/guide.de.md": "Startseite"}
+NOTE = "<!-- Written by tools/sync_wiki.py from {src}. Edit that file in the repository, not this page. -->\n"
+
+
+def slug(heading):
+    return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
+
+
+def split(src):
+    """The guide's chapters: [(page, text)], and {anchor: page} for every anchor and heading in them."""
+    text = open(os.path.join(ROOT, src), encoding="utf-8").read()
+    marks = [(text.index(f'<a name="{anchor}"></a>'), anchor, page) for anchor, page, _ in PAGES[src]]
+    chapters, anchors = [], {}
+    for i, (pos, anchor, page) in enumerate(marks):
+        end = marks[i + 1][0] if i + 1 < len(marks) else len(text)
+        body = text[pos:end]
+        body = re.sub(r"\n---\s*$", "\n", body.rstrip() + "\n")                      # rule before the next chapter
+        body = re.sub(r'\n<p align="right"><a href="#top">.*?</a></p>\s*$', "\n", body)  # "back to top" of the guide
+        chapters.append((page, body))
+        for name in re.findall(r'<a name="([^"]+)"', body):
+            anchors[name] = page
+        for heading in re.findall(r"^#{1,6} (.+)$", re.sub(r"```.*?```", "", body, flags=re.S), flags=re.M):
+            anchors.setdefault(slug(heading), page)
+        anchors[anchor] = page
+    return chapters, anchors
+
+
+def target(path, src, page, anchors):
+    """Where a link or picture of the guide points to from the wiki page `page`."""
+    if path.startswith(("http://", "https://", "mailto:")):
+        return path
+    raw, _, anchor = path.partition("#")
+    raw, _, query = raw.partition("?")
+    full = posixpath.normpath(posixpath.join(posixpath.dirname(src), raw)) if raw else src
+    if full in PAGES:                                    # a link into this guide or the other language's
+        if not anchor or anchor == "top":
+            return HOME[full] if raw else "#"
+        to = anchors[full].get(anchor)
+        if to is None:
+            raise SystemExit(f"{src}: link to #{anchor}, which no chapter of {full} has")
+        first = next(a for a, p, _ in PAGES[full] if p == to)
+        if anchor == first:
+            return to if to != page or raw else "#"
+        return f"#{anchor}" if to == page and not raw else f"{to}#{anchor}"
+    if full.lower().endswith(PICTURE):
+        return f"{RAW}/{full}" + (f"?{query}" if query else "")
+    if full in ("README.md", "."):
+        url = WEB
+    else:
+        url = f"{WEB}/blob/{BRANCH}/{full}"
+    return url + (f"#{anchor}" if anchor else "")
+
+
+def convert(body, src, page, anchors):
+    body = re.sub(r'((?:src|href)=")([^"]+)', lambda m: m.group(1) + target(m.group(2), src, page, anchors), body)
+    return re.sub(r"(\]\()([^)\s]+)", lambda m: m.group(1) + target(m.group(2), src, page, anchors), body)
+
+
+def home(src, other):
+    german = src.endswith(".de.md")
+    rows = "\n".join(f"| **[{page.replace('-', ' ')}]({page})** | {line} |" for _, page, line in PAGES[src])
+    if german:
+        return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=1" alt="ExtendedShops" width="100%"></p>\n\n'
+                f"**Deutsch** · [English]({HOME[other]})\n\n"
+                "Hier steht alles, was nicht ins kurze README passt. Such dir aus, was du brauchst:\n\n"
+                f"| Seite | Was dort steht |\n|---|---|\n{rows}\n\n"
+                f"[Herunterladen]({WEB}/releases) · [Kurzes README]({WEB}/blob/{BRANCH}/README.de.md) · "
+                f"[Fehler melden]({WEB}/issues/new)\n")
+    return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=1" alt="ExtendedShops" width="100%"></p>\n\n'
+            f"**English** · [Deutsch]({HOME[other]})\n\n"
+            "Everything that does not fit into the short README. Pick what you need:\n\n"
+            f"| Page | What it holds |\n|---|---|\n{rows}\n\n"
+            f"[Download]({WEB}/releases) · [Short README]({WEB}) · [Report a bug]({WEB}/issues/new)\n")
+
+
+def sidebar():
+    out = [f"**[ExtendedShops]({WEB})**", "", f"[Download]({WEB}/releases)", ""]
+    for src, title in (("docs/guide.md", "English"), ("docs/guide.de.md", "Deutsch")):
+        out += [f"**[{title}]({HOME[src]})**", ""]
+        out += [f"- [{page.replace('-', ' ')}]({page})" for _, page, _ in PAGES[src]]
+        out.append("")
+    return "\n".join(out)
+
+
+def main():
+    wiki = sys.argv[1]
+    parts = {src: split(src) for src in PAGES}
+    anchors = {src: parts[src][1] for src in PAGES}
+    pages = {"_Sidebar": sidebar()}
+    for src in PAGES:
+        other = next(s for s in PAGES if s != src)
+        pages[HOME[src]] = home(src, other)
+        for i, (page, body) in enumerate(parts[src][0]):
+            twin = PAGES[other][i][1]
+            switch = (f"[English]({twin}) · **Deutsch** · [Übersicht]({HOME[src]})" if src.endswith(".de.md")
+                      else f"**English** · [Deutsch]({twin}) · [Overview]({HOME[src]})")
+            pages[page] = NOTE.format(src=src) + switch + "\n\n" + convert(body, src, page, anchors)
+    for old in glob.glob(os.path.join(wiki, "*.md")):
+        os.remove(old)
+    for page, text in pages.items():
+        open(os.path.join(wiki, page + ".md"), "w", encoding="utf-8").write(text)
+    print(len(pages), "wiki pages written:", ", ".join(sorted(pages)))
+
+
+if __name__ == "__main__":
+    main()
