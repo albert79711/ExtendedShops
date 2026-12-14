@@ -6,6 +6,9 @@ on:
     tags: ["v*"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,3 +39,28 @@ jobs:
         with:
           name: ExtendedShops
           path: dist/
+
+  tests:
+    # The units that need no game (text, state files, the ini), built with MinGW and run on Windows itself.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build and run the tests
+        shell: bash
+        run: CXX=g++ tests/run.sh
+
+  reports:
+    # Findings of the static checkers, as a report in the run's summary. They do not fail the build yet.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: cppcheck (C++)
+        run: |
+          sudo apt-get update && sudo apt-get install -y cppcheck
+          cppcheck --std=c++20 --platform=win64 --enable=warning,performance,portability --inline-suppr -q \
+            --suppress=missingIncludeSystem -Isrc src/*.cpp 2> cppcheck.txt || true
+          { echo '## cppcheck'; echo '```'; head -c 60000 cppcheck.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: clippy (Rust converter)
+        run: |
+          cargo clippy --locked --manifest-path tools/esconvert/Cargo.toml 2> clippy.txt || true
+          { echo '## clippy'; echo '```'; head -c 60000 clippy.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

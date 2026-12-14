@@ -5,6 +5,9 @@
   files at a time: a few seconds after a small change, about two minutes from nothing. `./build.sh clean` starts over.
 - The build must stay free of warnings. The version is `kVersion` in `src/plugin_main.cpp`.
 - `tools/esconvert` (Rust): `cargo build --release`.
+- `tests/run.sh` builds and runs the tests of the units that need no game (needs Wine on Linux; the CI runs them on
+  Windows). A unit that can be tested without the game gets its test there.
+- `CMakeLists.txt` builds the same thing for editors (`compile_commands.json`); `build.sh` is the build that counts.
 
 ## Finding your way
 - One unit per job. Every `src/*.hpp` starts with a comment that says what its unit is for:

@@ -1,0 +1,40 @@
+# ExtendedShops with CMake: the same sources, flags and libraries as ./build.sh (which stays the build the CI and the
+# release use). CMake is here for editors and tools: it writes build/cmake/compile_commands.json.
+#   cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release
+#   cmake --build build/cmake -j            -> build/cmake/ExtendedShops.asi
+#   ctest --test-dir build/cmake            -> the tests (Windows, or Linux with Wine)
+cmake_minimum_required(VERSION 3.20)
+project(ExtendedShops LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS ON) # build.sh compiles with -std=c++20 on MinGW, which keeps the GNU extensions on
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(CMAKE_CXX_FLAGS_RELEASE "-O2") # as build.sh
+set(CMAKE_C_FLAGS_RELEASE "-O2")
+
+add_library(minhook STATIC
+    third_party/minhook/src/hook.c
+    third_party/minhook/src/buffer.c
+    third_party/minhook/src/trampoline.c
+    third_party/minhook/src/hde/hde64.c)
+target_include_directories(minhook PUBLIC third_party/minhook/include)
+target_compile_options(minhook PRIVATE -w)
+
+# Every src/*.cpp is part of the mod, as in build.sh.
+file(GLOB ES_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+add_library(ExtendedShops SHARED ${ES_SOURCES})
+set_target_properties(ExtendedShops PROPERTIES PREFIX "" SUFFIX ".asi")
+target_include_directories(ExtendedShops PRIVATE src third_party/vise)
+target_compile_definitions(ExtendedShops PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+target_compile_options(ExtendedShops PRIVATE -Wall -Wextra -Wno-unused-parameter)
+target_link_libraries(ExtendedShops PRIVATE minhook windowscodecs ole32 uuid gdi32 winhttp winmm)
+target_link_options(ExtendedShops PRIVATE -static -static-libgcc -static-libstdc++ -Wl,--kill-at)
+
+enable_testing()
+add_executable(es_tests tests/tests.cpp src/text.cpp src/state_file.cpp src/config.cpp)
+target_include_directories(es_tests PRIVATE src)
+target_compile_definitions(es_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
+target_compile_options(es_tests PRIVATE -Wall -Wextra)
+target_link_options(es_tests PRIVATE -static)
+add_test(NAME es_tests COMMAND es_tests)

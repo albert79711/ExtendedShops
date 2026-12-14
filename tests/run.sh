@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds and runs the tests of the units that need no game (tests/tests.cpp).
+#   Linux: needs MinGW-w64 as for ./build.sh, and Wine to run the result (sudo apt install wine64).
+#   Windows (MSYS2): runs the program directly.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
+command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
+mkdir -p build
+"$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc \
+    tests/tests.cpp src/text.cpp src/state_file.cpp src/config.cpp \
+    -static -o build/tests.exe
+
+if [[ "$(uname -s)" == Linux ]]; then
+    WINE="$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)"
+    WINEDEBUG=-all "$WINE" build/tests.exe
+else
+    build/tests.exe
+fi
