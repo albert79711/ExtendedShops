@@ -223,6 +223,45 @@ constexpr uintptr_t kKitStoresRva = 0xAB566C0;
 constexpr uint8_t kKitLookupCheck[] = {0x0F, 0xB6, 0xC1, 0x48, 0x8D, 0x0C, 0x40, 0xC1, 0xE1, 0x04, 0x48, 0x03, 0x0D};
 constexpr uintptr_t kKitLookupRva = 0x65FB0;
 
+// Calls fn(kit hash, record) for every kit in one of the game's kit stores (0x30 bytes: +0x10 records of 0x58
+// bytes, +0x18 group count, +0x20 groups of 0xD0 bytes with 16 slots each). False: the store cannot be read.
+// One memory query per region, not per record: tens of thousands of queries held the game's thread for many
+// seconds.
+template <typename Fn>
+bool walk_kit_store(const uint8_t* store, Fn&& fn)
+{
+    const uint8_t* records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
+    const uint32_t groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
+    const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
+    if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
+        return false;
+    const uint8_t* region_from = nullptr;
+    const uint8_t* region_to = nullptr;
+    for (uint32_t g = 0; g < groups; ++g) {
+        const uint8_t* grp = ctrl + size_t(g) * 0xD0;
+        for (int i = 0; i < 16; ++i) {
+            if (grp[i] & 0x80)
+                continue;
+            const uint8_t* slot = grp + 0x10 + i * 12;
+            const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
+            const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
+            const uint8_t* rec = records + size_t(idx) * 0x58;
+            if (rec < region_from || rec + 0x58 > region_to) {
+                MEMORY_BASIC_INFORMATION mbi{};
+                region_from = region_to = nullptr;
+                if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
+                    region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
+                    region_to = region_from + mbi.RegionSize;
+                }
+                if (!region_from)
+                    continue;
+            }
+            fn(hash, rec);
+        }
+    }
+    return true;
+}
+
 void dump_kit_store(uintptr_t image_base, const wchar_t* path)
 {
     if (std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
@@ -252,51 +291,25 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
     std::fprintf(f, "# store kit category item known group (group = style group of the category, -1 none)\n");
     size_t kits = 0, unknown_style = 0;
     std::string per_store;
-    const uint8_t* region_from = nullptr;
-    const uint8_t* region_to = nullptr;
     for (int st = 0; st < 32; ++st) {
         const uint8_t* store = stores + st * 0x30;
         if (!readable(store, 0x30) || store[0x28] != 1)
             break;
-        const uint8_t* records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
-        const uint32_t groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
-        const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
-        if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
-            break;
         size_t in_store = 0;
-        for (uint32_t g = 0; g < groups; ++g) {
-            const uint8_t* grp = ctrl + size_t(g) * 0xD0;
-            for (int i = 0; i < 16; ++i) {
-                if (grp[i] & 0x80)
-                    continue;
-                const uint8_t* slot = grp + 0x10 + i * 12;
-                const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
-                const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
-                const uint8_t* rec = records + size_t(idx) * 0x58;
-                // One query per memory region, not per record: tens of thousands of queries held the game's
-                // thread for many seconds.
-                if (rec < region_from || rec + 0x58 > region_to) {
-                    MEMORY_BASIC_INFORMATION mbi{};
-                    region_from = region_to = nullptr;
-                    if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
-                        region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
-                        region_to = region_from + mbi.RegionSize;
-                    }
-                    if (!region_from)
-                        continue;
-                }
-                const uint32_t cat = *reinterpret_cast<const uint32_t*>(rec + 0x18);
-                const bool item = arr && find_entry(arr, n, t.stride, hash);
-                const bool known = item || is_virtual_item(hash);
-                const auto sc = style_cat.find(cat);
-                const int grp_of = sc == style_cat.end() ? -1 : sc->second;
-                std::fprintf(f, "%d %08X %08X %d %d %d\n", st, hash, cat, item ? 1 : 0, known ? 1 : 0, grp_of);
-                ++kits;
-                ++in_store;
-                if (!known && grp_of >= 0)
-                    ++unknown_style;
-            }
-        }
+        const bool walked = walk_kit_store(store, [&](uint32_t hash, const uint8_t* rec) {
+            const uint32_t cat = *reinterpret_cast<const uint32_t*>(rec + 0x18);
+            const bool item = arr && find_entry(arr, n, t.stride, hash);
+            const bool known = item || is_virtual_item(hash);
+            const auto sc = style_cat.find(cat);
+            const int grp_of = sc == style_cat.end() ? -1 : sc->second;
+            std::fprintf(f, "%d %08X %08X %d %d %d\n", st, hash, cat, item ? 1 : 0, known ? 1 : 0, grp_of);
+            ++kits;
+            ++in_store;
+            if (!known && grp_of >= 0)
+                ++unknown_style;
+        });
+        if (!walked)
+            break;
         per_store += " " + std::to_string(in_store);
     }
     std::fclose(f);
@@ -325,39 +338,13 @@ std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base)
     auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
     const uint8_t* arr = db ? *reinterpret_cast<uint8_t* const*>(db + t.ptr_off) : nullptr;
     const size_t n = db ? *reinterpret_cast<const uint16_t*>(db + t.count_off) : 0;
-    const uint8_t* records = *reinterpret_cast<uint8_t* const*>(stores + 0x10);
-    const uint32_t groups = *reinterpret_cast<const uint32_t*>(stores + 0x18);
-    const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(stores + 0x20);
-    if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
-        return out;
-    const uint8_t* region_from = nullptr;
-    const uint8_t* region_to = nullptr;
-    for (uint32_t g = 0; g < groups; ++g) {
-        const uint8_t* grp = ctrl + size_t(g) * 0xD0;
-        for (int i = 0; i < 16; ++i) {
-            if (grp[i] & 0x80)
-                continue;
-            const uint8_t* slot = grp + 0x10 + i * 12;
-            const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
-            const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
-            const uint8_t* rec = records + size_t(idx) * 0x58;
-            if (rec < region_from || rec + 0x58 > region_to) {
-                MEMORY_BASIC_INFORMATION mbi{};
-                region_from = region_to = nullptr;
-                if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
-                    region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
-                    region_to = region_from + mbi.RegionSize;
-                }
-                if (!region_from)
-                    continue;
-            }
-            if (*reinterpret_cast<const uint32_t*>(rec + 0x18) != kHairCategory || is_virtual_item(hash))
-                continue;
-            if (arr && find_entry(arr, n, t.stride, hash))
-                continue;
-            out.push_back(hash);
-        }
-    }
+    walk_kit_store(stores, [&](uint32_t hash, const uint8_t* rec) {
+        if (*reinterpret_cast<const uint32_t*>(rec + 0x18) != kHairCategory || is_virtual_item(hash))
+            return;
+        if (arr && find_entry(arr, n, t.stride, hash))
+            return;
+        out.push_back(hash);
+    });
     return out;
 }
 

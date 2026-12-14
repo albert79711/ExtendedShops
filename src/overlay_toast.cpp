@@ -1,4 +1,6 @@
 #include "overlay_toast.hpp"
+#include "game_window.hpp"
+#include "input_device.hpp"
 #include "text.hpp"
 
 #include "mod_picture.hpp"
@@ -45,13 +47,6 @@ std::deque<Text*> g_waiting;            // UI thread only
 constexpr ULONGLONG kCooldownMs = 10000;   // 0.32.43: the same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-bool game_in_front()
-{
-    DWORD front = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &front);
-    return front == GetCurrentProcessId();
-}
-
 // 0.32.351 (Nico): while the mod's own menu or the random look panel is up, no messages (conversion progress
 // and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
 std::atomic<bool> g_side_up{false};
@@ -85,34 +80,11 @@ struct Slot {
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
 
-// The largest visible window of this process is the game's.
-BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
-{
-    DWORD pid = 0;
-    GetWindowThreadProcessId(h, &pid);
-    if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_LAYERED)
-        return TRUE;
-    RECT r;
-    GetWindowRect(h, &r);
-    auto* best = reinterpret_cast<std::pair<HWND, long>*>(lp);
-    const long area = (r.right - r.left) * (r.bottom - r.top);
-    if (area > best->second)
-        *best = {h, area};
-    return TRUE;
-}
-
-
 // Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
 // mod's name and the line.
 void build(const Text& t)
 {
-    std::pair<HWND, long> game{nullptr, 0};
-    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
-    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
-    if (game.first) {
-        GetClientRect(game.first, &area);
-        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
-    }
+    const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top);
     const int screen_w = std::max(640L, area.right - area.left);
     const int unit = screen_h / 108; // 10 at 1080p
@@ -333,7 +305,7 @@ Slot* slot_of(HWND h)
 void wait_tick()
 {
     // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
-    const bool front = game_in_front() && !messages_quiet();
+    const bool front = game_is_foreground() && !messages_quiet();
     if (!front)
         for (Slot& sl : g_slots)
             if (sl.visible)
@@ -472,13 +444,13 @@ void build_center(const Text& t)
 void panel_tick()
 {
     if (g_center_window) {
-        const bool want_c = g_center_on && game_in_front() && !messages_quiet();
+        const bool want_c = g_center_on && game_is_foreground() && !messages_quiet();
         if ((IsWindowVisible(g_center_window) != FALSE) != want_c)
             push_center(want_c);
     }
     if (!g_panel_window)
         return;
-    const bool want = g_panel_on && game_in_front();
+    const bool want = g_panel_on && game_is_foreground();
     if ((IsWindowVisible(g_panel_window) != FALSE) != want)
         push_panel(want);
 }
@@ -533,13 +505,7 @@ void side_build()
 {
     if (g_side_title.empty())
         return;
-    std::pair<HWND, long> game{nullptr, 0};
-    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
-    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
-    if (game.first) {
-        GetClientRect(game.first, &area);
-        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
-    }
+    const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
     // 0.32.238 (Nico: look like the installer): no pink side bar any more; graphite surfaces, one pink accent
@@ -975,13 +941,7 @@ void mark_push(bool show)
         ShowWindow(g_mark_window, SW_HIDE);
         return;
     }
-    std::pair<HWND, long> game{nullptr, 0};
-    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
-    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
-    if (game.first) {
-        GetClientRect(game.first, &area);
-        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
-    }
+    const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top);
     const int n = std::max(48, screen_h / 9), margin = screen_h / 40;
     BITMAPINFO bi{};
@@ -1025,7 +985,7 @@ void mark_tick()
 {
     if (!g_mark_window)
         return;
-    const bool want = g_mark_on && game_in_front();
+    const bool want = g_mark_on && game_is_foreground();
     if ((IsWindowVisible(g_mark_window) != FALSE) != want)
         mark_push(want);
 }
@@ -1034,7 +994,7 @@ void side_tick()
 {
     if (!g_side_window)
         return;
-    const bool want = !g_side_title.empty() && game_in_front();
+    const bool want = !g_side_title.empty() && game_is_foreground();
     if ((IsWindowVisible(g_side_window) != FALSE) != want)
         side_push(want);
 }
@@ -1130,12 +1090,12 @@ DWORD WINAPI ui_thread(void*)
             delete p;
             g_side_up = !g_side_title.empty();
             side_build();
-            side_push(!g_side_title.empty() && game_in_front());
+            side_push(!g_side_title.empty() && game_is_foreground());
             continue;
         }
         if (msg.message == kMarkMsg) {
             g_mark_on = msg.wParam != 0;
-            mark_push(g_mark_on && game_in_front());
+            mark_push(g_mark_on && game_is_foreground());
             continue;
         }
         if (msg.message == kCenterMsg) {
@@ -1145,7 +1105,7 @@ DWORD WINAPI ui_thread(void*)
                 build_center(*t);
                 delete t;
             }
-            push_center(g_center_on && game_in_front() && !messages_quiet());
+            push_center(g_center_on && game_is_foreground() && !messages_quiet());
             continue;
         }
         if (msg.message == kPanelMsg) {
@@ -1155,7 +1115,7 @@ DWORD WINAPI ui_thread(void*)
                 build_panel(*t);
                 delete t;
             }
-            push_panel(g_panel_on && game_in_front());
+            push_panel(g_panel_on && game_is_foreground());
             continue;
         }
         if (msg.message == kShow) {

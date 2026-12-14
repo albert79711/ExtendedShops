@@ -2,6 +2,7 @@
 #include "dev_triggers.hpp"
 
 #include "input_device.hpp"
+#include "game_window.hpp"
 #include "kept_styles.hpp"
 #include "native_aliases.hpp"
 #include "native_hooks.hpp"
@@ -50,38 +51,7 @@ const WORD kDirs[4] = {VK_RIGHT, VK_LEFT, VK_DOWN, VK_UP};
 const WORD kBack[4] = {VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN};
 constexpr uint64_t kWaitMs = 350;
 
-WORD g_key_down = 0; // synthetic key held, released 40 ms later (the game samples keys per frame)
-uint64_t g_key_down_at = 0;
-
-void key_event(WORD vk, bool up)
-{
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
-    if (!up && !game_is_foreground())
-        return; // 0.32.177: never type into another program
-    SendInput(1, &in, sizeof(INPUT));
-}
-
-void send_key(WORD vk)
-{
-    if (g_key_down)
-        key_event(g_key_down, true);
-    key_event(vk, false);
-    input_device_ignore_keys(400); // 0.32.138 (Nico 16:07: panel always showed the keyboard keys)
-    g_key_down = vk;
-    g_key_down_at = GetTickCount64();
-}
-
-void key_release_tick()
-{
-    if (g_key_down && GetTickCount64() - g_key_down_at >= 40) {
-        key_event(g_key_down, true);
-        g_key_down = 0;
-    }
-}
+SentKey g_sent_key; // the arrow keys of the tile hops
 
 const char* dir_name(int d)
 {
@@ -95,12 +65,12 @@ void refresh_start(uint32_t kit)
     g_r.kit = kit;
     g_r.stage = 1;
     g_r.sent_at = GetTickCount64();
-    send_key(kDirs[0]);
+    g_sent_key.send(kDirs[0]);
 }
 
 void refresh_tick()
 {
-    key_release_tick();
+    g_sent_key.release_tick();
     if (!g_r.stage)
         return;
     uint64_t read_at = 0;
@@ -113,7 +83,7 @@ void refresh_tick()
         if (other_tile) {
             g_r.stage = 2;
             g_r.sent_at = GetTickCount64();
-            send_key(kBack[g_r.dir]);
+            g_sent_key.send(kBack[g_r.dir]);
             return;
         }
         if (waited < kWaitMs)
@@ -125,7 +95,7 @@ void refresh_tick()
             return;
         }
         g_r.sent_at = GetTickCount64();
-        send_key(kDirs[g_r.dir]);
+        g_sent_key.send(kDirs[g_r.dir]);
         return;
     }
     if (back_on_tile || waited >= kWaitMs) {

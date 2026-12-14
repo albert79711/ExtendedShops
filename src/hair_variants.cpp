@@ -2,6 +2,7 @@
 
 #include "hair_duplicates.hpp"
 #include "input_device.hpp"
+#include "game_window.hpp"
 #include "game_calls.hpp"
 #include "kept_styles.hpp"
 #include "npc_outfits.hpp"
@@ -61,30 +62,7 @@ Hop g_hop;
 const WORD kDirs[2] = {VK_RIGHT, VK_LEFT};
 const WORD kBack[2] = {VK_LEFT, VK_RIGHT};
 constexpr uint64_t kWaitMs = 350;
-WORD g_key_down = 0;
-uint64_t g_key_down_at = 0;
-
-void key_event(WORD vk, bool up)
-{
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = vk;
-    in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-    in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
-    if (!up && !game_is_foreground())
-        return; // 0.32.177: never type into another program
-    SendInput(1, &in, sizeof(INPUT));
-}
-
-void send_key(WORD vk)
-{
-    if (g_key_down)
-        key_event(g_key_down, true);
-    key_event(vk, false);
-    input_device_ignore_keys(400);
-    g_key_down = vk;
-    g_key_down_at = GetTickCount64();
-}
+SentKey g_sent_key; // the arrow keys of the tile hops
 
 void write_name(Group& g)
 {
@@ -238,19 +216,16 @@ void menu_rehop()
         return;
     g_rehop = 1;
     g_rehop_at = GetTickCount64();
-    send_key(VK_RIGHT);
+    g_sent_key.send(VK_RIGHT);
 }
 
 void hair_variants_tick(const vise::Host&)
 {
-    if (g_key_down && GetTickCount64() - g_key_down_at >= 40) {
-        key_event(g_key_down, true);
-        g_key_down = 0;
-    }
+    g_sent_key.release_tick();
     if (g_rehop == 1 && GetTickCount64() - g_rehop_at >= 400) {
         g_rehop = 2;
         g_rehop_at = GetTickCount64();
-        send_key(VK_LEFT);
+        g_sent_key.send(VK_LEFT);
     } else if (g_rehop == 2 && GetTickCount64() - g_rehop_at >= 400) {
         g_rehop = 0;
     }
@@ -299,7 +274,7 @@ void hair_variants_tick(const vise::Host&)
         g_hop.tile = g->kits[0];
         g_hop.stage = 1;
         g_hop.sent_at = GetTickCount64();
-        send_key(kDirs[0]);
+        g_sent_key.send(kDirs[0]);
         return;
     }
     if (!g_hop.stage)
@@ -315,7 +290,7 @@ void hair_variants_tick(const vise::Host&)
         if (moved) {
             g_hop.stage = 2;
             g_hop.sent_at = GetTickCount64();
-            send_key(kBack[g_hop.dir]);
+            g_sent_key.send(kBack[g_hop.dir]);
         } else if (waited >= kWaitMs) {
             if (++g_hop.dir >= 2) {
                 if (g_log)
@@ -324,7 +299,7 @@ void hair_variants_tick(const vise::Host&)
                 return;
             }
             g_hop.sent_at = GetTickCount64();
-            send_key(kDirs[g_hop.dir]);
+            g_sent_key.send(kDirs[g_hop.dir]);
         }
         return;
     }

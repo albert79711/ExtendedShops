@@ -5,6 +5,7 @@
 #include "gui_presets.hpp"
 #include "gui_tips.hpp"
 #include "input_device.hpp"
+#include "game_window.hpp"
 
 #include <windows.h>
 #include <objidl.h>
@@ -230,21 +231,6 @@ bool game_in_front()
     return w && GetWindowThreadProcessId(w, &pid) && pid == GetCurrentProcessId();
 }
 
-BOOL CALLBACK find_game_window(HWND h, LPARAM lp)
-{
-    DWORD pid = 0;
-    GetWindowThreadProcessId(h, &pid);
-    if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || GetWindowLongPtrW(h, GWL_EXSTYLE) & WS_EX_LAYERED)
-        return TRUE;
-    RECT r;
-    GetWindowRect(h, &r);
-    auto* best = reinterpret_cast<std::pair<HWND, long>*>(lp);
-    const long area = (r.right - r.left) * (r.bottom - r.top);
-    if (area > best->second)
-        *best = {h, area};
-    return TRUE;
-}
-
 struct Keys {
     std::wstring move, change, select, page_l, page_r, close;
 };
@@ -411,13 +397,7 @@ int g_drawn_tip = -1;
 
 void render(const State& s)
 {
-    std::pair<HWND, long> game{nullptr, 0};
-    EnumWindows(find_game_window, reinterpret_cast<LPARAM>(&game));
-    RECT area{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
-    if (game.first) {
-        GetClientRect(game.first, &area);
-        MapWindowPoints(game.first, nullptr, reinterpret_cast<POINT*>(&area), 2);
-    }
+    const RECT area = game_client_area();
     const int sw = std::max(640L, area.right - area.left), sh = std::max(360L, area.bottom - area.top);
     const int u = std::max(5, std::min(sh / 108, sw / 160)); // 10 at 1080p
     // 0.32.280 (Nico: full screen, like the game's own menus): the window covers the whole game picture. Banner and
