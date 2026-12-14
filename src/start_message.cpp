@@ -68,7 +68,7 @@ std::atomic<uint64_t> g_hint_closed_at{0};
 
 bool show_shop_hint(const vise::Host& host, const std::string& title, const std::string& body, float seconds)
 {
-    // 0.32.18: the mod's own small window over the game when it is there (takes no input, covers nothing).
+    // The mod's own small window over the game when it is there (takes no input, covers nothing).
     if (overlay_show(title, body, seconds))
         return true;
     uint64_t show = 0;
@@ -125,7 +125,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&))
 {
     static const uintptr_t image_base = find_game_image();
-    // 0.32.28: the mod's own small window first (Nico: every message in that style), the logo card only without it.
+    // The mod's own small window first (Nico: every message in that style), the logo card only without it.
     if (overlay_show(title, body, seconds))
         return true;
     if (mod_picture_held() && image_base) {
@@ -147,7 +147,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
         if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0)
             return true;
     }
-    // 0.32.28: never the hint box here (Nico: no big messages); the mod's own small window instead.
+    // Never the hint box here (Nico: no big messages); the mod's own small window instead.
     return overlay_show(title, body, seconds);
 }
 
@@ -218,7 +218,7 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
             return;
         }
     }
-    // 0.32.28: without the logo card the mod's own small window (never the hint box: Nico wants small messages).
+    // Without the logo card the mod's own small window (never the hint box: Nico wants small messages).
     const bool shown = overlay_show_first(title, body, kShownSeconds);
     if (!shown && ++tries < kMostTries) {
         quiet = kQuietSeconds - 3.0; // once more in three seconds

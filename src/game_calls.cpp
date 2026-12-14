@@ -202,7 +202,7 @@ int inventory_item_equipped(uint32_t inventory, uint32_t item)
     return found ? found[0x44] & 1 : -1;
 }
 
-// 0.32.298: research - the inventory item object's first 0x60 bytes (same lookup as inventory_item_equipped).
+// Research - the inventory item object's first 0x60 bytes (same lookup as inventory_item_equipped).
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60])
 {
     const uint8_t* found = inventory_item_object(inventory, item);
@@ -212,7 +212,7 @@ bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60
     return true;
 }
 
-// 0.32.298: research - the parent instance INVENTORY_GET_GUID_FROM_ITEMID answers with the item's guid.
+// Research - the parent instance INVENTORY_GET_GUID_FROM_ITEMID answers with the item's guid.
 bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2], uint64_t (&parent)[2])
 {
     uint64_t res[4];
@@ -356,7 +356,7 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
     return true;
 }
 
-// 0.32.324: the peds near a ped, read the way PED::GET_PED_NEARBY_PEDS (handler 0x4BCB640, inner 0x4BEAD50) does,
+// The peds near a ped, read the way PED::GET_PED_NEARBY_PEDS (handler 0x4BCB640, inner 0x4BEAD50) does,
 // without its script array: ped -> +0x9C id -> 0x4F20050 (the ped's scanner object) -> 0x5454950 fills {0, begin,
 // end} with up to 24 entity ids; an id names pool (id >> 17) & 0x1F of the table 0xABBE7C0 (pool +0 base, +8 stride,
 // +0x28 per-index words whose bits 17..26 are the generation = id >> 22, +0x30 the "in use" mask), index id & 0x1FFFF.

@@ -565,7 +565,8 @@ collection, put the kept styles into it, let the game load it and apply it to th
 
 | File | Purpose |
 |---|---|
-| `plugin_main.cpp` | Plugin entry, log, the pages of the mod's menu, pause menu row, tick |
+| `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
+| `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
 | `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp` | The mod's own menu window, the small message window and side panels, input |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
@@ -574,7 +575,10 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
-| `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; the random look |
+| `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
+| `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
+| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera |
+| `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
@@ -582,7 +586,7 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
-| `game_calls.cpp`, `game_image.cpp` | Finding the game image, calling native handlers directly |
+| `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp` | Finding the game image, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |

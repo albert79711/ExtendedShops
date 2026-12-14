@@ -71,7 +71,7 @@ template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
-// 0.30.1: with the logo's own entry (0.30.0) the menus draw red and blue swapped (Nico's screenshot on 2026-12-12
+// With the logo's own entry (0.30.0) the menus draw red and blue swapped (Nico's screenshot on 2026-12-12
 // 03:05: orange sun blue, cyan waves yellow), so the pixels go to the game as blue, green, red, alpha.
 // [Developer] logo_swap_red_blue=0 hands them over unchanged. Takes effect at a game start (the texture stays).
 std::atomic<bool> g_swap_red_blue{true};

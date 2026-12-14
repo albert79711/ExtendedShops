@@ -250,7 +250,7 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
 
 std::atomic<uint32_t> g_camera_kit{0};
 std::atomic<uint64_t> g_camera_kit_ms{0};
-std::atomic<uint32_t> g_any_props_kit{0}; // 0.32.76: any kit whose properties were read last (tile focus check)
+std::atomic<uint32_t> g_any_props_kit{0}; // Any kit whose properties were read last (tile focus check)
 std::atomic<uint64_t> g_any_props_ms{0};
 
 } // namespace
@@ -308,7 +308,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
         }
         // A tile that takes the mod's styles off has no kit: the properties of the item it stands on (the nail
         // salon builds a highlighted style's nail textures from them, and none at all crashed the game).
-        // 0.32.303: the remove-tattoo tiles take a body tattoo's properties without its position: no grill
+        // The remove-tattoo tiles take a body tattoo's properties without its position: no grill
         // (mouth camera, open mouth), the studio's whole-body view
         if (key == 0xE57D5A32u || key == 0xE57D5A3Cu) {
             if (const uint32_t body = body_tattoo_template()) {
@@ -650,9 +650,9 @@ void detour(NativeCallContext* c)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
-        // 0.32.149: an NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
+        // An NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
         // game's own calls only; the mod's own dressing puts in exactly what it names).
-        // 0.32.167: LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
+        // LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
         // are left out (the 0.32.159 test "caller in the game's image" never matched: no variant ever showed).
         static HMODULE self = [] {
             HMODULE m = nullptr;
@@ -682,7 +682,7 @@ void detour(NativeCallContext* c)
     // exists (shop script, item part of the menu's tree walk). The tile that takes the mod's styles off has none.
     if (I == g_kit_exists) {
         if (c->arg_count >= 2 && c->args && c->result && is_reset_item(low(c->args[1]))) {
-            // 0.32.245: the tile is the kit asked for last, so the included-kits question that follows (outfit 0)
+            // The tile is the kit asked for last, so the included-kits question that follows (outfit 0)
             // is answered for the tile and not for the style asked about before it (log 09:13: no line for the
             // Clean Shaven tile, it never read "Applied").
             t_kit_asked = low(c->args[1]);
@@ -761,13 +761,13 @@ void detour(NativeCallContext* c)
     // does not wear is answered with the kits of a beard colour of the game's that look does not wear either; a
     // worn one is left as the game answers (applied).
     //
-    // 0.27.45: the script first asks whether the item's name is a kit (shared.cs func_378981: _DOES_KIT_EXIST, then
+    // The script first asks whether the item's name is a kit (shared.cs func_378981: _DOES_KIT_EXIST, then
     // _DOES_OUTFIT_EXIST). An NPC style IS a kit, so the outfit it then asks the kits of is 0, which fails: applied.
     // Outfit 0 is therefore taken as the style whose kit was asked for last on this thread, and answered as found
     // when the shop's look does not wear it (the script then checks outfit 0 itself: nothing worn, not applied).
     if (I == g_included_kits) {
         g_orig[I](c);
-        // 0.32.240: the beard tab's Clean Shaven tile reads "Applied" while no beard is worn. Whatever the game
+        // The beard tab's Clean Shaven tile reads "Applied" while no beard is worn. Whatever the game
         // answers for it, the answer is logged; a "found" is turned into the failure that means applied.
         if (c->arg_count >= 1 && c->args && c->result) {
             const uint32_t tile = low(c->args[0]) ? low(c->args[0]) : t_kit_asked;
@@ -862,13 +862,13 @@ void detour(NativeCallContext* c)
         const auto* record = reinterpret_cast<const uint64_t*>(c->args[1]);
         if (record[1] == 0x05A6C39Dull && record[0] > 0x10000)
             note_item_record_type(record[0]);
-        // 0.32.221: the "put in" record of a purchase (second cell = slot 05A6C39D with a high half, third cell =
+        // The "put in" record of a purchase (second cell = slot 05A6C39D with a high half, third cell =
         // item << 32 | reason) names exactly what is bought; the mod books that item, not its own guess.
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && (record[1] >> 32) != 0)
             on_purchase_add_record(static_cast<uint32_t>(record[2] >> 32));
         else if (record[1] == 0x05A6C39Dull)
             on_purchase_out_record(static_cast<uint32_t>(record[2] >> 32));
-        // 0.32.195: which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
+        // Which press made the game run this purchase (Nico: previewed make-up / beard kept unbought).
         if (static_cast<uint32_t>(record[1]) == 0x05A6C39Du && g_dev_log) {
             static std::atomic<uint64_t> last{0};
             const uint64_t now = GetTickCount64();
@@ -923,7 +923,7 @@ void detour(NativeCallContext* c)
             !(g_purchase_guard && shop_menu_open_for_guard()))
             wide_trace_purchase_started("purchase started outside the guard (presses: " + input_device_recent(5000) + ")");
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) && g_dev_log) {
-            // 0.32.220: every purchase the guard let through, with why (the 23:30:29 one left no line at all)
+            // Every purchase the guard let through, with why (the 23:30:29 one left no line at all)
             static std::atomic<int> lines{0};
             if (lines.fetch_add(1) < 200)
                 g_dev_log("purchase guard: purchase let through (guard " + std::string(g_purchase_guard ? "on" : "off") +

@@ -327,7 +327,7 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
 void want_list_outfit(const AppearanceItem& style)
 {
     if (npc_tiles_always())
-        return; // 0.32.15: the tiles are there without their kits; a tile asks for its outfit when it is bound
+        return; // The tiles are there without their kits; a tile asks for its outfit when it is bound
     if (style.group == StyleGroup::Tattoos && style.sub_page == kBodyTattooPage &&
         !g_rules->settings().list_outfits_body_tattoos)
         return;
@@ -518,7 +518,7 @@ void note_studio_node(uint32_t studio, uint32_t node)
     g_head_neck_open.store(is_head_neck_node(studio, node), std::memory_order_relaxed);
 }
 
-// 0.32.202: the random look's zone tags name studio rows; tattoos carry kit categories. The row's game items give the
+// The random look's zone tags name studio rows; tattoos carry kit categories. The row's game items give the
 // categories (the NPC tattoos were put into the rows by the same categories).
 } // namespace
 std::vector<uint32_t> studio_row_categories(uint32_t row)
@@ -1240,14 +1240,14 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                                                       t->pages, other_models.empty() ? nullptr : &other_models) : 0;
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
-        // 0.32.196: the beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
+        // The beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
         // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
         if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) && (t->pages & (1ull << 3)) &&
             g_rules->settings().remove_entry) {
             static bool templated = false;
             if (!templated) {
                 templated = true;
-                // 0.32.269: the template its item entries were made of stays (the beards' own, item_tables.cpp); the
+                // The template its item entries were made of stays (the beards' own, item_tables.cpp); the
                 // tab's first beard only when it has none yet.
                 if (const size_t index = virtual_style_index(kBeardOffTile); index != SIZE_MAX)
                     set_style_template(index, merged[0].item);
@@ -1656,10 +1656,10 @@ void answer_set_entries(NativeCallContext* c)
             // With the Variants tab, it takes the NPC hairstyles that share a game hairstyle's model and the NPC tab
             // the others; the game's own hairstyles are in neither.
             const bool split = g_variant_tab.load() && node != kHairstyleSpecialNode;
-            // 0.32.149: hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
+            // Hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
             // them (hair_variants.cpp).
             auto wanted = [&](uint32_t kit) {
-                // 0.32.180: with the game's own variant groups the grouped hairstyles are in the group nodes only.
+                // With the game's own variant groups the grouped hairstyles are in the group nodes only.
                 if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
                     return false;
                 return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
@@ -1884,7 +1884,7 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
     if (!g_game_base || (studio != kTattooJason && studio != kTattooLucia))
         return out;
     if (!row) {
-        // 0.32.79: the game's own tabs of a zone (face tattoos also sit in Head & Neck's Signature list, Nico
+        // The game's own tabs of a zone (face tattoos also sit in Head & Neck's Signature list, Nico
         // 2026-12-12 13:15: nothing happened there): the row whose tree holds the list.
         std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
         for (const NpcKindTab& k : kNpcKindTabs) {
@@ -1988,7 +1988,7 @@ void developer_log_again()
 namespace {
 
 // Installs a MinHook detour on game code after checking its first bytes.
-// 0.32.240: for one hook, also chain onto a relative jump (E9) another mod put there (MinHook moves it)
+// For one hook, also chain onto a relative jump (E9) another mod put there (MinHook moves it)
 bool g_allow_rel_jump = false;
 template <typename Fn>
 bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
@@ -2135,7 +2135,7 @@ ItemLookupFn g_orig_item_def_lookup = nullptr;
 const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
     const HookTimer timer(Timed::ItemLookup);
-    body_fit_early_hook(); // 0.32.360: converted files on while the save is read, before its look streams
+    body_fit_early_hook(); // Converted files on while the save is read, before its look streams
     const void* entry = g_orig_item_def_lookup(db, key);
     if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
         entry = g_orig_item_def_lookup(db, key);
@@ -2190,7 +2190,7 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
 {
     const HookTimer timer(Timed::TextLookup);
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
-    // 0.32.220: 0.32.218 showed "Remove Makeup" empty on tiles of another kind. The label is looked up only once,
+    // 0.32.218 showed "Remove Makeup" empty on tiles of another kind. The label is looked up only once,
     // when the script makes the prompt (right after a purchase, 23:36:25), not when the tile changes: it hid the
     // real prompt after a make-up purchase and never reached the leftover one on beards. Taken out again.
     const bool own = !e && is_own_text_label(label);
@@ -2508,7 +2508,7 @@ void pin_lent_slot(const void* entry)
     g_log(text);
 }
 
-// 0.30.0: the logo no longer borrows an entry of the game's asset list. Every crash with the logo on (2026-12-11
+// The logo no longer borrows an entry of the game's asset list. Every crash with the logo on (2026-12-11
 // 15:19 and 18:12, 2026-12-12 00:02 and 02:42, logo=0 never) stopped in the same place: the game's per-frame texture
 // residency update (0x1B2B30) counts the entries of one of its lists (0x4F9A3D0) and then takes that many off the
 // list's head (0x3E43980), and the list was empty (play.log: mov eax,[rcx+4] with rcx 0 at 0x3E439B4). The entries
@@ -2647,7 +2647,7 @@ void* detour_asset_entry(uint64_t key)
     }
     g_logo_asset_asks.fetch_add(1, std::memory_order_relaxed);
     if (g_logo_own_entry)
-        return nullptr; // 0.30.0: the logo has no entry in the game's asset list, see logo_own_answers below
+        return nullptr; // The logo has no entry in the game's asset list, see logo_own_answers below
     void* entry = g_orig_asset_entry(kStandInPictureKey);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
@@ -2708,7 +2708,7 @@ void detour_layout_parse(void* parser, void* element, void* destination)
     g_orig_layout_parse(parser, element, destination);
 }
 
-// 0.32.240: the pause menu research (ui_research.cpp pause_research): before and after the call, so a row VISE puts
+// The pause menu research (ui_research.cpp pause_research): before and after the call, so a row VISE puts
 // into the list inside its own detour of this function shows on one side.
 bool g_pause_research = false;
 void detour_layout_parse_pause(void* parser, void* element, void* destination)
@@ -2785,7 +2785,7 @@ std::vector<uint32_t> other_characters_styles_of_this_character(ResetShop shop, 
         return {}; // one salon for both characters
     const bool barber = shop == ResetShop::Barber;
     const uint32_t here = g_list_type.load(std::memory_order_relaxed);
-    // 0.32.241: who 1 Jason / 2 Lucia names the character outside a shop (the mod window's Help page)
+    // Who 1 Jason / 2 Lucia names the character outside a shop (the mod window's Help page)
     const bool lucia = who ? who == 2 : here == kBarberLucia || here == kTattooLucia;
     const bool jason = who ? who == 1 : here == kBarberJason || here == kTattooJason;
     if (!lucia && !jason)
@@ -2926,7 +2926,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                       &g_orig_asset_entry, "picture asset list", r.details) &&
             hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
                       &g_orig_asset_lookup, "picture lookup", r.details);
-        // 0.30.0: the logo's own answers; without all three the logo falls back to the lent entry.
+        // The logo's own answers; without all three the logo falls back to the lent entry.
         if (logo && g_logo_own_entry) {
             g_logo_own_entry =
                 hook_code(image_base, kPictureRefRva, kPictureRefCode, sizeof kPictureRefCode, &detour_picture_ref,

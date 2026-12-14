@@ -255,7 +255,7 @@ SafeMutex g_pause_mutex;
 std::wstring g_pause_folder;
 void (*g_pause_log)(const std::string&) = nullptr;
 int g_pause_lists = 0;
-std::atomic<uint64_t> g_pause_list_ms{0}; // 0.32.252: when the pause list was last parsed
+std::atomic<uint64_t> g_pause_list_ms{0}; // When the pause list was last parsed
 constexpr uint32_t kViseRowLabel = 0x4C415251u; // VISE's text key of plugin pause rows (vise.log "label=")
 
 bool rd(const void* p, void* out, size_t n)
@@ -324,7 +324,7 @@ std::vector<const void*> children_of(const uint8_t (&e)[kElementBytes])
     return out;
 }
 
-// 0.32.246: element kinds seen in the first file: flags dword at +0x18; bit 0x200000 = a text value (text at +0x50,
+// Element kinds seen in the first file: flags dword at +0x18; bit 0x200000 = a text value (text at +0x50,
 // length at +0x58), bit 0x10000 = attributes at +0x08 (count +0x10); otherwise children (+0x48 first, +0x30 next).
 constexpr uint32_t kTextNode = 0x200000u;
 void write_pause_element(std::string& f, const void* element, int depth, bool& row_seen, int& budget)
@@ -587,7 +587,7 @@ void pause_icon_before_parse(void* element)
                 }
                 if (settings_rows.size() < 2)
                     return; // not the pause list, or VISE's copy is not in yet
-                g_pause_list_ms = GetTickCount64(); // 0.32.295: the pause menu was just built (also without research)
+                g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
                 const void* copy = settings_rows.back();
                 std::vector<Leaf> tex, dict;

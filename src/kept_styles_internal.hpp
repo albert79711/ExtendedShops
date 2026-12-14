@@ -3,6 +3,7 @@
 #pragma once
 
 #include "safe_lock.hpp"
+#include "state_file.hpp"
 #include "kept_styles.hpp"
 #include "wide_trace.hpp"
 #include "hair_variants.hpp"
@@ -212,12 +213,12 @@ struct FilledCollection {
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
     bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
     std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
-    uint32_t kind_tile = 0;                  // 0.32.230: a game item / remove tile put in, and its kind
+    uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
-    int inserts = 0;                         // 0.32.232: style kits put in so far (the first is the one looked at)
-    std::vector<uint32_t> worn_out;          // 0.32.232: kits of the worn game item an NPC style looked at replaces
-    bool beard_off = false;                  // 0.32.269: the look of the Clean Shaven tile: no beard goes in
+    int inserts = 0;                         // Style kits put in so far (the first is the one looked at)
+    std::vector<uint32_t> worn_out;          // Kits of the worn game item an NPC style looked at replaces
+    bool beard_off = false;                  // The look of the Clean Shaven tile: no beard goes in
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -276,7 +277,7 @@ bool style_is_of(uint32_t key, uint32_t groups);
 extern uint64_t g_compare_removal_at , g_watch_removed_until ;
 void watch_removal(EntityHandle ped);
 
-// 0.32.241: which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
+// Which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
 struct RemoveFilter {
     uint32_t groups = 0;
     int hair_sub = -1;   // -1 every hair item, 0 hairstyles only, 1 hair colours only
@@ -309,7 +310,7 @@ struct RandomPools {
     std::vector<uint32_t> npc, game;
 };
 
-// 0.32.15: NPC styles whose outfit is not loaded can be rolled too (their model is asked for as for any kept style);
+// NPC styles whose outfit is not loaded can be rolled too (their model is asked for as for any kept style);
 // the ped is dressed again once all of them are in the kit store, at most kRandomWaitMs after the roll.
 constexpr uint64_t kRandomWaitMs = 10000;
 extern SafeMutex g_random_wait_mutex;
@@ -338,7 +339,7 @@ struct LookBackup {
     std::vector<uint32_t> kept, free, off; // the mod's lists of that character
     std::vector<uint32_t> own_worn;        // the game's own styles of kRandomGroups the inventory wore
     bool own_known = true;                 // a file without an "own" line leaves the game's own styles alone
-    // 0.32.30: NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
+    // NPC styles the ped wore (also those the inventory wore but no kept list holds) and NPC styles the
     // inventory marked worn: the random look's reset takes the latter off through the inventory.
     std::vector<uint32_t> ped_npc, inv_npc;
 };
@@ -348,8 +349,6 @@ extern bool g_backup_from_file ;
 extern const bool g_hot_reload ;
 std::wstring backup_file();
 void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list);
-std::FILE* open_new_version(const std::wstring& path);
-void put_new_version(std::FILE* f, const std::wstring& path);
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
 
 // Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through
@@ -363,7 +362,7 @@ void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups);
 bool restore_look(EntityHandle ped, uint32_t model);
 void random_look_end_at_loading();
 
-// 0.32.63: the looks of this random session, to go back (R3 + left); a forced entry is put on again as it was.
+// The looks of this random session, to go back (R3 + left); a forced entry is put on again as it was.
 struct RolledLook {
     RandomWhat what;
     bool beard;
@@ -420,7 +419,7 @@ constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
 extern std::atomic<int> g_lucia_beard_change;
 extern std::unordered_map<uint32_t, int> g_sit_out;
 
-// 0.32.65: the styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
+// The styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).
 // 0.32.205 (Nico: more styles, e.g. Gang fully tattooed with the whole face, 80s ...): a theme (bits of
 // kStyleThemes, tools/gen_style_themes.py: hair type from the model name, the NPCs wearing a style, piercing type)
 // makes its styles come first (theme_share percent of the picks while the pool has any), head = tattoos of the Head &
@@ -453,11 +452,11 @@ constexpr StyleRecipe kStyleRecipes[] = {
     {"Rockabilly", 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
     {"Raver", 0, 3, true, 2, 5, false, 100, 10, kThRaver},
     {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
-    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20},    // 0.32.237 (Nico): tattoos on every place there is
+    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20},    // Tattoos on every place there is
 };
 const char* random_style_title(int s);
 
-// 0.32.259 (Nico): "Style" is only a preset; its settings are rows of their own below it (tattoo density, face
+// "Style" is only a preset; its settings are rows of their own below it (tattoo density, face
 // tattoos, piercings, make-up, grillz, theme). Changing one of them makes the style "Custom".
 struct LevelRange {
     const char* name;
@@ -536,14 +535,14 @@ extern std::atomic<int> g_include_change;
 std::string underwear_set_name(); // 0.32.113, below
 int underwear_set_count();
 
-// 0.32.102 (Nico): an own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
+// An own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads,
                               TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section, HairColour }; // 0.32.259, 266
 
-// 0.32.141 (Nico): camera positions for screenshots; Free (the game's own camera) is the default.
+// Camera positions for screenshots; Free (the game's own camera) is the default.
 constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 
-// 0.32.134 (Nico): groups of tags as one row (all on / off with A), opened with right, closed with left.
+// Groups of tags as one row (all on / off with A), opened with right, closed with left.
 struct TagGroup {
     const char* title;
     int first, last;
@@ -564,16 +563,16 @@ uint64_t native_of(const vise::Host& host, const char* name);
 void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 bool underwear_busy();
 
-// 0.32.82: the underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
+// The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
 // dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
 // which clothing categories come off and which kits (the underwear) go on. Kept in UnderwearLook.txt.
 struct UnderwearLook {
     std::vector<uint32_t> add;  // kits put on (underwear)
     std::vector<uint32_t> cats; // clothing categories taken off
-    std::vector<std::vector<uint32_t>> sets; // 0.32.113: own sets (bikinis ...) the player wore and remembered
-    std::vector<std::vector<uint32_t>> studio; // 0.32.131: every underwear a studio showed (other bikinis per studio)
+    std::vector<std::vector<uint32_t>> sets; // Own sets (bikinis ...) the player wore and remembered
+    std::vector<std::vector<uint32_t>> studio; // Every underwear a studio showed (other bikinis per studio)
 };
-constexpr size_t kUnderwearMaxCats = 8; // 0.32.131: a studio diff takes off ~4 categories; more = the copy was another body
+constexpr size_t kUnderwearMaxCats = 8; // A studio diff takes off ~4 categories; more = the copy was another body
 extern std::atomic<int> g_uw_set;
 extern std::atomic<int> g_uw_choice;
 extern std::atomic<uint64_t> g_uw_apply_at;

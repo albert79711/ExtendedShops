@@ -25,7 +25,7 @@ std::string g_version;
 void (*g_log)(const std::string&) = nullptr;
 HANDLE g_thread = nullptr;
 std::atomic<bool> g_stop{false};
-std::atomic<bool> g_manual{false}; // 0.32.158: "Check for updates now" in the menu: every outcome gets a message
+std::atomic<bool> g_manual{false}; // "Check for updates now" in the menu: every outcome gets a message
 
 void tell(const std::string& line)
 {

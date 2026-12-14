@@ -20,22 +20,22 @@ void body_fit_load_converted(const std::wstring& file, bool fresh);
 // true when converted.txt was not used at the start (a conversion was cut off, convert_running.txt)
 bool body_fit_list_skipped();
 // writes every part model hash of the kits in store 0 (one hex per line) for esconvert --kitmodels
-std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles(); // 0.32.338: (kit, worn) fitted just now
-size_t body_fit_kit_store_size(); // 0.32.337: kits in store 0 (the converter waits until it is filled)
+std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles(); // (kit, worn) fitted just now
+size_t body_fit_kit_store_size(); // Kits in store 0 (the converter waits until it is filled)
 size_t body_fit_dump_kit_models(const std::wstring& path);
 // Any thread: the game thread reads converted.txt again at its next tick (after a conversion).
 void body_fit_reload_converted_later(const std::wstring& file);
-// 0.32.210: converted.txt lines (any thread). renew: a listed part is marked fresh (its file was just swapped);
+// converted.txt lines (any thread). renew: a listed part is marked fresh (its file was just swapped);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
-// 0.32.340: first value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
+// First value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
 // entry 24 B = key, count at +8, value array at +16). false while the kit is not in the store or has no such key.
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value);
-// 0.32.317: per kit: 1 = brings its own lashes, 2 = its own brows (NPC make-ups do); cached, no lock
-std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits);      // 0.32.210: part models of a kit (no lock)
-void body_fit_note_shop_preview(uint32_t kit);              // 0.32.214: a preview by the shop (not the mod)
-std::vector<uint32_t> body_fit_last_previewed();              // 0.32.210: kits of the last shop preview
+// Per kit: 1 = brings its own lashes, 2 = its own brows (NPC make-ups do); cached, no lock
+std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits);      // Part models of a kit (no lock)
+void body_fit_note_shop_preview(uint32_t kit);              // A preview by the shop (not the mod)
+std::vector<uint32_t> body_fit_last_previewed();              // Kits of the last shop preview
 // A kept kit reads as missing from the player: when its parts point at a converted model, that model is dropped for
 // this session (it did not load) and the kit is fitted the normal way again. True when that happened.
 bool body_fit_style_missing(uint32_t kit);
@@ -51,27 +51,27 @@ void body_fit_material_test(bool on);
 // Game thread, from kept_styles_tick: the player's ped and model. Returns kits the player wears whose model was
 // changed just now (they must be taken off and put on again to show it).
 std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt);
-// 0.32.288: in loading screens before a body is known: the last played body's converted files on before the look loads
+// In loading screens before a body is known: the last played body's converted files on before the look loads
 void body_fit_early_tick(double dt);
 void body_fit_on_preview(uint32_t kit);
-// 0.32.292: every frame (game thread): goes on with a pass over the converted files that is under way
+// Every frame (game thread): goes on with a pass over the converted files that is under way
 void body_fit_swap_tick();
-void body_fit_open_early(); // 0.32.360: game start (not a hot reload): the save-read hook may switch files
+void body_fit_open_early(); // Game start (not a hot reload): the save-read hook may switch files
 void body_fit_early_hook(); // called from the item definition lookup hook (the game's thread reading the save)
-// 0.32.292: the played model, as soon as it is known. True when the played character changed (a switch)
+// The played model, as soon as it is known. True when the played character changed (a switch)
 bool body_fit_model_seen(uint32_t model);
-std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // 0.32.184: worn kits holding slots converted for the other body
+std::vector<uint32_t> body_fit_stuck_kits(EntityHandle ped); // Worn kits holding slots converted for the other body
 bool body_fit_any_stuck();
-std::string body_fit_stuck_text(); // 0.32.360: "N slots: <hash/type> ..." for the log
-std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits); // 0.32.360: the other character's ped
+std::string body_fit_stuck_text(); // "N slots: <hash/type> ..." for the log
+std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits); // The other character's ped
 bool body_fit_companion_any_stuck();
-// 0.32.235: kept styles of the other character (companion) and of the played one, every few seconds
+// Kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
-bool body_fit_companion_refit(); // 0.32.368: parts of a kit the other character wears changed: dress that ped again
+bool body_fit_companion_refit(); // Parts of a kit the other character wears changed: dress that ped again
 // 0.32.324 NPC guard: a part model of the kit (or its base kits) whose slot streams a file converted for another body
 // than `body` (1 female, 2 male) right now, 0 when none (or the list is busy)
 uint64_t body_fit_kit_clash(uint32_t kit, int body);
-// 0.32.324: no model of the kit streams a converted file now and none is wanted by a character's style (a safe stand-in)
+// No model of the kit streams a converted file now and none is wanted by a character's style (a safe stand-in)
 bool body_fit_kit_free(uint32_t kit);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 

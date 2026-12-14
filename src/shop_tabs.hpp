@@ -19,7 +19,7 @@ constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 // The tab behind it for NPC hairstyles that use the 3D model of a hairstyle the game sells (variants; ini
 // hair_variants_tab). The NPC tab then keeps the hairstyles only the mod brings.
 constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
-// 0.32.180: the variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
+// The variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
 constexpr uint32_t kHairGroupNodeBase = 0xE57E0000u;
 constexpr uint32_t kHairGroupNodeKind = 0x2587FED1u;
 // The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).

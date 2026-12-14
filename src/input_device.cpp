@@ -14,7 +14,7 @@ namespace extshops {
 namespace {
 
 std::atomic<int> g_device{0};
-std::atomic<unsigned long long> g_ignore_keys_until{0}; // 0.32.138: the mod's own synthetic keys
+std::atomic<unsigned long long> g_ignore_keys_until{0}; // The mod's own synthetic keys
 
 struct PadState {
     DWORD packet;
@@ -74,7 +74,7 @@ bool keyboard_or_mouse_active()
     return false;
 }
 
-// 0.32.126: a Sony pad (vendor 054C: DualShock 4, DualSense, Edge) among the HID devices. The game reads it through
+// A Sony pad (vendor 054C: DualShock 4, DualSense, Edge) among the HID devices. The game reads it through
 // XInput (Steam / DS4Windows), so XInput cannot tell; the raw device list can. Checked every 3 s.
 std::atomic<bool> g_playstation{false};
 
@@ -107,7 +107,7 @@ void check_pad_kind()
 }
 
 
-// 0.32.195: the last presses (pad buttons and keys), to tell which press made the game run a purchase.
+// The last presses (pad buttons and keys), to tell which press made the game run a purchase.
 void (*g_focus_log)(const std::string&) = nullptr; // set by input_device_set_log
 struct Press {
     unsigned long long at;
@@ -129,8 +129,8 @@ void note_press(const char* name)
 
 std::atomic<unsigned long long> g_confirm_at{0};
 std::atomic<unsigned long long> g_trail_alive{0};
-std::atomic<unsigned long long> g_focus_back_at{0}; // 0.32.223: the click that brings the window back is no confirm
-std::atomic<unsigned long long> g_vise_key_at{0};   // 0.32.223: last key VISE's window callback delivered
+std::atomic<unsigned long long> g_focus_back_at{0}; // The click that brings the window back is no confirm
+std::atomic<unsigned long long> g_vise_key_at{0};   // Last key VISE's window callback delivered
 std::atomic<bool> g_vise_keys{false};               // the callback is registered
 
 // VISE's callback has delivered a key at some point = it works (the overlay's window hook is in).
@@ -214,7 +214,7 @@ bool game_is_foreground()
 void input_device_press_tick() { trail_tick(); }
 void input_device_set_log(void (*log)(const std::string&)) { g_focus_log = log; }
 
-// 0.32.222: low-level keyboard and mouse hooks on a thread of their own. They see every press Windows hands out,
+// low-level keyboard and mouse hooks on a thread of their own. They see every press Windows hands out,
 // also short clicks between two frames and the click that brings the window back (polling with GetAsyncKeyState
 // missed presses: 2026-12-13 06:29:55 a purchase whose press the mod did not see, so the guard refused it).
 namespace {
@@ -288,7 +288,7 @@ void input_device_stop_hooks()
     g_hook_thread = nullptr;
 }
 
-// 0.32.223: VISE 0.5.0's game-window key callback. Runs on the window thread: no natives, only the trail.
+// VISE 0.5.0's game-window key callback. Runs on the window thread: no natives, only the trail.
 namespace {
 vise_handle_t g_key_handle{};
 
@@ -336,7 +336,7 @@ void input_device_detach_vise(const vise_host_api_v1* host)
     g_key_handle = {};
 }
 
-// 0.32.223: the game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
+// The game's own view of a confirm press. Group 0 (player) and 2 (frontend), the accept controls; joaat of
 // the control names (VISE's vise-menu uses the same: joaat("INPUT_GAME_MENU_UP") = 911CB09E is what the game's
 // scripts ask for). A press within 600 ms after the focus came back is logged but not counted.
 void input_device_game_tick(const vise_host_api_v1* host)

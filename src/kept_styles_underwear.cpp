@@ -29,7 +29,7 @@ uint32_t g_underwear_release = 0; // a collection to let go together with the re
 
 std::atomic<int> g_uw_set{0}; // 0.. studio sets, then own sets
 
-std::atomic<int> g_uw_choice{-1}; // 0.32.131: the panel's underwear value, -1 = off
+std::atomic<int> g_uw_choice{-1}; // The panel's underwear value, -1 = off
 
 std::atomic<uint64_t> g_uw_apply_at{0}; // when the panel's value is applied
 
@@ -83,7 +83,7 @@ void underwear_looks_load()
 {
     // Lucia, from the studio of 2026-12-12 13:21:24 (Vodka): until a studio visit teaches it again.
     static const std::vector<uint32_t> kLuciaCats{0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au};
-    // 0.32.151: pieces the shops' previews of Lucia showed in the bikini top / bottom categories (log of 2026-12-12)
+    // Pieces the shops' previews of Lucia showed in the bikini top / bottom categories (log of 2026-12-12)
     g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u}, kLuciaCats, {},
                                {{0xB86D267Cu, 0xB2613700u}, {0x5DDA37FCu, 0xB2613700u}, {0xE7097C92u, 0xB2613700u},
                                 {0x41102F7Bu, 0xB2613700u}, {0xB86D267Cu, 0x85C10CD2u}, {0xB86D267Cu, 0x36F8C249u},
@@ -129,8 +129,8 @@ void underwear_looks_load()
         underwear_looks_save();
 }
 
-// 0.32.113: the kits of the chosen underwear set (0 = the studio's).
-// 0.32.131: sets = the studios' underwear first, then own remembered ones.
+// The kits of the chosen underwear set (0 = the studio's).
+// Sets = the studios' underwear first, then own remembered ones.
 std::vector<uint32_t> underwear_set_kits(const UnderwearLook& l, int set)
 {
     const int s = static_cast<int>(l.studio.size());
@@ -176,7 +176,7 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
 {
     const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
     std::vector<uint32_t> add, cats, style_cats;
-    // 0.32.140: categories holding a style of the player (hair ...) are never underwear or clothes: the studio's
+    // Categories holding a style of the player (hair ...) are never underwear or clothes: the studio's
     // tied-back hair sits in the hair category (it was learned as underwear and the hair category as clothes)
     for (uint32_t k : player)
         if (is_style_kit(k))
@@ -290,7 +290,7 @@ std::wstring underwear_file()
 
 void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, const char* why)
 {
-    // 0.32.69: the kits taken off go back on by the mod's dressing (as styles do); the saved collection is only for a
+    // The kits taken off go back on by the mod's dressing (as styles do); the saved collection is only for a
     // reload, where the list is gone.
     if (!g_underwear_removed.empty() || !g_underwear_added.empty()) {
         g_put_on_extra.insert(g_put_on_extra.end(), g_underwear_removed.begin(), g_underwear_removed.end());
@@ -311,7 +311,7 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
     SetEnvironmentVariableW(kUnderwearMark, nullptr);
 }
 
-// 0.32.134: the studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
+// The studio also puts its tied-back hair on its copy (Head & Neck); such a kit sits in the category of the
 // player's hairstyle and is no underwear ("Studio set 2" was that hair, Nico 15:50). Sets holding one are dropped.
 void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
 {
@@ -332,9 +332,9 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
     static const uint64_t kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
     const auto bad = [&](uint32_t k) {
         if (npc_kit_has_model(k))
-            return true; // 0.32.141: a previewed NPC style (grill ...), no underwear
+            return true; // A previewed NPC style (grill ...), no underwear
         if (kit_type) {
-            // 0.32.144: underwear is clothing (kit type > 0); the studio's previewed tattoos are type 0
+            // Underwear is clothing (kit type > 0); the studio's previewed tattoos are type 0
             vise::NativeCall c;
             c.push_u32(k);
             if (host.invoke_native(kit_type, c) == VISE_OK && c.return_i32() == 0)
@@ -471,7 +471,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                     log("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
             }
             if (!seen[0].empty() && !seen[1].empty()) {
-                // 0.32.141: only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
+                // Only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
                 // (grillz, tattoos: type 0) were learned as bikini sets
                 std::vector<uint32_t> shop_clothes;
                 for (uint32_t k : seen[0]) {
@@ -566,7 +566,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             log("underwear: a backup of the clothes was found, missing pieces are put back in 15 s");
         }
     }
-    // 0.32.75: a wish waits while the put-back is still being checked (0.32.69 dropped it: presses seemed lost).
+    // A wish waits while the put-back is still being checked (0.32.69 dropped it: presses seemed lost).
     if (const uint64_t at = g_uw_apply_at.load(); at && GetTickCount64() >= at && !g_underwear_redress_at && g_underwear_want.load() < 0) {
         g_uw_apply_at = 0;
         const int c = g_uw_choice.load();
@@ -594,7 +594,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     if (want < 0 || !in_game || !ped.valid())
         return;
     if (want == 3) {
-        // 0.32.113: remember what the player wears in the underwear's categories (a bikini from the wardrobe ...)
+        // Remember what the player wears in the underwear's categories (a bikini from the wardrobe ...)
         const uint32_t model = g_player_model.load();
         const auto it = g_uw_looks.find(model);
         std::vector<uint32_t> cats;
@@ -631,7 +631,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         return;
     }
     if (want == 2) {
-        // 0.32.113: another set while underwear only is on: the old set off, the new one on, in one load
+        // Another set while underwear only is on: the old set off, the new one on, in one load
         if (!g_underwear_on)
             return;
         const auto it = g_uw_looks.find(g_player_model.load());
@@ -691,7 +691,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
     UnderwearLook look = uw->second;
     {
-        // 0.32.113: the chosen set; clothes in its kits' categories come off too
+        // The chosen set; clothes in its kits' categories come off too
         const int set = std::clamp(g_uw_set.load(), 0, underwear_set_count() - 1);
         look.add = underwear_set_kits(look, set);
         for (uint32_t k : look.add)
@@ -700,7 +700,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         for (uint32_t k : uw->second.add)
             if (const uint32_t c = kit_category(k); c && std::find(look.cats.begin(), look.cats.end(), c) == look.cats.end())
                 look.cats.push_back(c);
-        // 0.32.253: clothing categories learned for the other character count too (both share most clothing
+        // Clothing categories learned for the other character count too (both share most clothing
         // categories, e.g. 7B420F92); the other character's underwear categories stay out.
         std::vector<uint32_t> other_uw;
         for (const auto& [m, l] : g_uw_looks)
@@ -739,7 +739,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             std::fprintf(f, "-%08X\n", k);
         put_new_version(f, underwear_file());
     }
-    // 0.32.69: the clothes come off the ped by kit type (0.32.67's base outfit load changed nothing). Types from the
+    // The clothes come off the ped by kit type (0.32.67's base outfit load changed nothing). Types from the
     // ini ([Random] underwear_types, default the scripts' strip list 1,3,5-9 and 11); the log names every kit's type.
     std::string line_off, line_all;
     size_t off = 0;
@@ -759,7 +759,7 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         AppearanceItem d{};
         uint32_t item = 0;
         StyleGroup grp{};
-        // 0.32.82: the clothing categories the studio takes off; all of it goes in one outfit load with the underwear.
+        // The clothing categories the studio takes off; all of it goes in one outfit load with the underwear.
         if (std::find(look.cats.begin(), look.cats.end(), kit_category(k)) != look.cats.end() &&
             std::find(look.add.begin(), look.add.end(), k) == look.add.end() && !describe_style(k, d) &&
             !style_of_kit(k, item, grp)) {

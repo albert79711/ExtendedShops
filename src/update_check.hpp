@@ -13,7 +13,7 @@ namespace extshops {
 
 void update_check_start(const std::string& version, void (*log)(const std::string&));
 // Plugin shutdown: aborts a running request and waits for the thread (the DLL may be unloaded right after).
-// 0.32.158: from the menu, now (also after a check this session); every outcome in the small window.
+// From the menu, now (also after a check this session); every outcome in the small window.
 void update_check_now(const std::string& version, void (*log)(const std::string&));
 void update_check_stop();
 

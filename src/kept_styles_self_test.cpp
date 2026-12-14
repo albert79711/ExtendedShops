@@ -5,6 +5,25 @@ namespace extshops {
 
 namespace {
 
+// A test is over: asks the game to load the look it saved before (the dressing poll puts it on). False: the game
+// did not take it, and the copy is let go.
+bool load_look_again(uint32_t& saved, EntityHandle ped)
+{
+    g_dressing = true;
+    const bool taken = load_outfit_collection(saved);
+    g_dressing = false;
+    if (taken) {
+        g_coll = saved;
+        g_dress_ped = ped;
+        g_waited = 0.0;
+        g_state = Dress::Loading;
+    } else {
+        release_outfit_collection(saved);
+    }
+    saved = 0;
+    return taken;
+}
+
 void run_kit_probe(const vise::Host& host, EntityHandle ped)
 {
     constexpr double kKitProbeHold = 6.0, kReadAfter = 3.0;
@@ -53,18 +72,7 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         return;
     wait = 0.0;
     if (next >= kCount) {
-        g_dressing = true;
-        const bool taken = load_outfit_collection(saved);
-        g_dressing = false;
-        if (taken) {
-            g_coll = saved;
-            g_dress_ped = ped;
-            g_waited = 0.0;
-            g_state = Dress::Loading;
-        } else {
-            release_outfit_collection(saved);
-        }
-        saved = 0;
+        const bool taken = load_look_again(saved, ped);
         log("kit probe: all samples shown, the look from before %s", taken ? "is loaded again" : "could NOT be loaded");
         show_message(host, "ExtendedShops", "Kit test finished", 5.0f);
         phase = 2;
@@ -534,18 +542,7 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         }
         log("self-test: %d styles went on, %d of them came off again; loading the look from before", on, off);
         log("self-test: hint box %s", show_shop_hint(host, g_options.mod_name, "Self-test finished", 5.0f) ? "shown" : "NOT shown");
-        g_dressing = true;
-        const bool taken = load_outfit_collection(saved);
-        g_dressing = false;
-        if (taken) {
-            g_coll = saved;
-            g_dress_ped = ped;
-            g_waited = 0.0;
-            g_state = Dress::Loading;
-        } else {
-            release_outfit_collection(saved);
-        }
-        saved = 0;
+        load_look_again(saved, ped);
         phase = 4;
     }
 }
