@@ -10,8 +10,11 @@
 - One unit per job. Every `src/*.hpp` starts with a comment that says what its unit is for:
   `grep -m1 '^//' src/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
-- `kept_styles*.cpp` is one module in ten units; `kept_styles_internal.hpp` declares what they share. A function or
-  variable only one unit needs lives in that unit's unnamed namespace and is not declared in the header.
+- `kept_styles*.cpp` is one module in ten units; `kept_styles_internal.hpp` declares what they share. The same for
+  `plugin_*.cpp` (entry point, settings, menu pages) with `plugin_internal.hpp`. A function or variable only one
+  unit needs lives in that unit's unnamed namespace and is not declared in the header.
+- `kept_styles_tick` (kept_styles.cpp) is a list of named steps; a new job there becomes a new step, not more
+  lines in the tick.
 - Headers named in `docs/guide.md` as generated tables come from the scripts in `tools/`: change the script, not the
   table.
 - What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
@@ -24,4 +27,5 @@
 - Game memory is only read after `readable()` (`game_image.hpp`); text goes through `narrow()` / `wide()`
   (`text.hpp`); shared state is guarded by `SafeMutex` (`safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
-- Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does.
+- Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and the
+  module table in `docs/guide.md` in step with the files.
