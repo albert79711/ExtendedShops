@@ -1013,8 +1013,10 @@ void detour(NativeCallContext* c)
         // the focus, no button pressed): the check inside a purchase's transaction names the bare inventory
         // (C0000002 / C0000003, the menu's own checks at highlighting carry 1 or 2 in the high half). In a style
         // shop such a purchase without a confirm press (pad A, Enter, Space, left click) in the last 2.5 s is refused.
+        // Only while the shop's menu is open (a preview in the last seconds): picked-up cash and loot go through the
+        // same check without a press and were refused for 15 minutes after a shop visit (issue 150).
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
-            g_purchase_guard && shop_menu_open_for_guard()) {
+            g_purchase_guard && shop_menu_open()) {
             const long long since = input_device_ms_since_confirm();
             wide_trace_purchase_started(std::string("purchase started (confirm press ") +
                                         (since > 2500 ? "NONE" : std::to_string(since) + " ms ago") +
@@ -1030,7 +1032,7 @@ void detour(NativeCallContext* c)
             }
         }
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
-            !(g_purchase_guard && shop_menu_open_for_guard()))
+            !(g_purchase_guard && shop_menu_open()))
             wide_trace_purchase_started("purchase started outside the guard (presses: " + input_device_recent(5000) +
                                         ")");
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
@@ -1040,7 +1042,7 @@ void detour(NativeCallContext* c)
             if (lines.fetch_add(1) < 200)
                 g_dev_log("purchase guard: purchase let through (guard " +
                           std::string(g_purchase_guard ? "on" : "off") + ", shop ped there " +
-                          (shop_menu_open_for_guard() ? "yes" : "no") + ", confirm press " +
+                          (shop_menu_open() ? "yes" : "no") + ", confirm press " +
                           std::to_string(input_device_ms_since_confirm()) + " ms ago)");
         }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
