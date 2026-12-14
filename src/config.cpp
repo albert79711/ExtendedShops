@@ -16,8 +16,8 @@ constexpr const wchar_t* kSection = L"ExtendedShops";
 constexpr const wchar_t* kOldSection = L"AllStyles";
 
 // Group names as the ini spells them, in StyleGroup order.
-constexpr const wchar_t* kGroupNames[] = {L"Hair", L"FacialHair", L"Brows", L"Makeup",
-                                          L"Nails", L"Tattoos", L"Grills", L"Piercings"};
+constexpr const wchar_t* kGroupNames[] = {L"Hair",  L"FacialHair", L"Brows",  L"Makeup",
+                                          L"Nails", L"Tattoos",    L"Grills", L"Piercings"};
 constexpr const wchar_t* kAllGroups = L"Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings";
 
 struct Switch {

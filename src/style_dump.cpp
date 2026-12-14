@@ -11,7 +11,7 @@
 namespace extshops {
 namespace {
 
-constexpr uint64_t kIsKeyValid = 0x77CCC02E92A2AE4Eull;     // (u32 key, i32) -> bool
+constexpr uint64_t kIsKeyValid = 0x77CCC02E92A2AE4Eull;      // (u32 key, i32) -> bool
 constexpr uint64_t kFilloutItemInfo = 0x4023EC4D016F5443ull; // (u32 key, out*, i32) -> bool
 constexpr uint64_t kDoesKitExist = 0xE1E167B6AC1CD34Eull;    // (i32, u32 kit) -> bool
 
@@ -71,8 +71,8 @@ void dump_style_data(const vise::Host& host, const std::wstring& path)
         text += line;
     }
 
-    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
-                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
     if (f == INVALID_HANDLE_VALUE)
         return;
     DWORD written = 0;

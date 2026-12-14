@@ -63,10 +63,7 @@ std::vector<uint8_t> make_wav(const std::vector<Tone>& tones, float volume)
 
 } // namespace
 
-void sound_cue_volume(int percent)
-{
-    g_volume = percent < 0 ? 0 : (percent > 100 ? 100 : percent);
-}
+void sound_cue_volume(int percent) { g_volume = percent < 0 ? 0 : (percent > 100 ? 100 : percent); }
 
 void play_sound_cue(SoundCue cue)
 {
@@ -75,11 +72,21 @@ void play_sound_cue(SoundCue cue)
         return;
     std::vector<Tone> tones;
     switch (cue) {
-    case SoundCue::Tick: tones = {{1320, 1320, 70}}; break;
-    case SoundCue::Up: tones = {{1100, 1480, 90}}; break;
-    case SoundCue::Down: tones = {{1480, 1100, 90}}; break;
-    case SoundCue::On: tones = {{880, 880, 80}, {1320, 1320, 140}}; break;
-    case SoundCue::Off: tones = {{1320, 1320, 80}, {880, 880, 140}}; break;
+    case SoundCue::Tick:
+        tones = {{1320, 1320, 70}};
+        break;
+    case SoundCue::Up:
+        tones = {{1100, 1480, 90}};
+        break;
+    case SoundCue::Down:
+        tones = {{1480, 1100, 90}};
+        break;
+    case SoundCue::On:
+        tones = {{880, 880, 80}, {1320, 1320, 140}};
+        break;
+    case SoundCue::Off:
+        tones = {{1320, 1320, 80}, {880, 880, 140}};
+        break;
     }
     std::vector<uint8_t> wav = make_wav(tones, 0.45f * vol / 100.0f);
     std::lock_guard<std::mutex> g(g_mutex);

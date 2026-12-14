@@ -17,7 +17,8 @@ void apply_settings(const extshops::RuleSettings& s)
 
 void VISE_CALL on_version(void*)
 {
-    menu_message(std::string("Version ") + kVersion + " loaded" + (g_info_hot_loaded ? " (hot reload)" : ""), "version");
+    menu_message(std::string("Version ") + kVersion + " loaded" + (g_info_hot_loaded ? " (hot reload)" : ""),
+                 "version");
 }
 
 bool g_dump_requested = false;
@@ -50,7 +51,7 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
 
 // Version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
-std::string g_gui_note;       // what the last menu action answered, shown on the About page for a while
+std::string g_gui_note; // what the last menu action answered, shown on the About page for a while
 
 ULONGLONG g_gui_note_at = 0;
 
@@ -105,41 +106,46 @@ void VISE_CALL on_open_gui(void*) { extshops::gui_open(false); }
 // preselected, every setting explained), later it opens from the one VISE menu entry. This part builds its pages from
 // the live settings and carries out what is chosen; mod_gui.cpp draws and reads the keys.
 
-bool g_setup_done = true;     // [ExtendedShops] setup_done: the first-start setup was finished
+bool g_setup_done = true; // [ExtendedShops] setup_done: the first-start setup was finished
 
-int g_notify_level = 2;       // [ExtendedShops] notifications
+int g_notify_level = 2; // [ExtendedShops] notifications
 
-int g_notice_corner = 0;      // [ExtendedShops] notice_corner
+int g_notice_corner = 0; // [ExtendedShops] notice_corner
 
-bool g_check_updates = true;  // [ExtendedShops] check_updates
+bool g_check_updates = true; // [ExtendedShops] check_updates
 
-int g_pad_symbols = 0;        // [Random] pad_symbols: 0 auto, 1 xbox, 2 playstation
+int g_pad_symbols = 0; // [Random] pad_symbols: 0 auto, 1 xbox, 2 playstation
 
 double g_gui_build_wait = 0.0;
 
 namespace {
 
-std::string g_convert_line;   // a running conversion's progress, read from convert_progress.txt
+std::string g_convert_line; // a running conversion's progress, read from convert_progress.txt
 
 int g_convert_frac = -1;
 
 const GuiSwitch kGuiSwitches[] = {
     {"enabled", &extshops::RuleSettings::enabled, "ExtendedShops is on",
      "The main switch. Off: the shops sell only what the game sells, and bought NPC styles are not put back on after "
-     "loading a save.", true},
+     "loading a save.",
+     true},
     {"locked", &extshops::RuleSettings::unlock_locked_styles, "Shops sell locked styles",
      "Styles that normally need a magazine, a story chapter, an edition or a pack can be bought right away.", true},
     {"npc", &extshops::RuleSettings::npc_styles, "Shops sell NPC styles",
      "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors that only NPCs wear in the game show up "
-     "as extra items in the shops.", true},
+     "as extra items in the shops.",
+     true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see NPC style conversion).", true},
+     "(see NPC style conversion).",
+     true},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
-     "keep their prices.", true},
+     "keep their prices.",
+     true},
     {"every", &extshops::RuleSettings::all_styles_everywhere, "Every shop has every style",
-     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.", true},
+     "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.",
+     true},
 };
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
@@ -153,7 +159,8 @@ const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom l
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
 
 // "report a wrong style" buttons (with R3 held) and keys
-const std::pair<const char*, uint16_t> kReportPads[] = {{"R3 + D-pad down", 0x0002}, {"R3 + Y / triangle", 0x8000}, {"R3 + X / square", 0x4000}, {"Off", 0}};
+const std::pair<const char*, uint16_t> kReportPads[] = {
+    {"R3 + D-pad down", 0x0002}, {"R3 + Y / triangle", 0x8000}, {"R3 + X / square", 0x4000}, {"Off", 0}};
 
 const wchar_t* kReportPadIni[] = {L"down", L"y", L"x", L"none"};
 
@@ -161,7 +168,8 @@ const char* kReportKeys[] = {"Ctrl + Shift + C", "Ctrl + Shift + X", "Ctrl + Shi
 
 const GuiPreset kPresets[] = {
     {"Immersive",
-     "Everything on, NPC styles fitted to your body (converted from your game files in the background). Styles cost money "
+     "Everything on, NPC styles fitted to your body (converted from your game files in the background). Styles cost "
+     "money "
      "and every shop sells its own part of them, like in the game. No styles of the other character.",
      true, true, false, true, false, true},
     {"Complete",
@@ -169,18 +177,19 @@ const GuiPreset kPresets[] = {
      "in the shops too. NPC styles cost money, as much as the game's own style they are based on.",
      true, true, true, true, true, true},
     {"Lite",
-     "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, free, "
+     "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, "
+     "free, "
      "the other character's styles included.",
      true, true, true, false, true, false},
 };
 
 } // namespace
 
-bool g_fresh_ini = false;          // the ini did not exist before this start: a new install
+bool g_fresh_ini = false; // the ini did not exist before this start: a new install
 
 namespace {
 
-bool g_convert_on_finish = false;  // the setup's preset wants the styles fitted: started when the setup is done
+bool g_convert_on_finish = false; // the setup's preset wants the styles fitted: started when the setup is done
 
 bool converted_files_present()
 {
@@ -205,7 +214,8 @@ int matching_preset()
     for (int i = 0; i < kPresetCount; ++i) {
         const GuiPreset& p = kPresets[i];
         if (s.enabled && s.unlock_locked_styles == p.locked && s.npc_styles == p.npc && s.cross_character == p.cross &&
-            s.prices == p.prices && s.all_styles_everywhere == p.every && g_body_fit != 0 && (p.convert ? all_conv : no_conv))
+            s.prices == p.prices && s.all_styles_everywhere == p.every && g_body_fit != 0 &&
+            (p.convert ? all_conv : no_conv))
             return i;
     }
     return -1;
@@ -296,7 +306,8 @@ extshops::GuiRow info_row(const std::string& label, const std::string& value)
 constexpr uint32_t help_bit(extshops::StyleGroup g) { return 1u << static_cast<unsigned>(g); }
 
 const GuiHelpKind kGuiHelpKinds[] = {
-    {"help_hair", "Remove the mod's hairstyle", "The NPC hairstyle (or the other character's) comes off; your own hair comes back.",
+    {"help_hair", "Remove the mod's hairstyle",
+     "The NPC hairstyle (or the other character's) comes off; your own hair comes back.",
      help_bit(extshops::StyleGroup::Hair) | 0x100u},
     {"help_hair_colour", "Remove the mod's hair colour", "The NPC hair colour comes off.",
      help_bit(extshops::StyleGroup::Hair) | 0x200u},
@@ -304,7 +315,8 @@ const GuiHelpKind kGuiHelpKinds[] = {
      help_bit(extshops::StyleGroup::FacialHair)},
     {"help_brows", "Remove the mod's eyebrows", "NPC eyebrows come off.", help_bit(extshops::StyleGroup::Brows)},
     {"help_makeup", "Remove the mod's make-up", "NPC make-up comes off.", help_bit(extshops::StyleGroup::Makeup)},
-    {"help_tattoos", "Remove the mod's tattoos", "NPC tattoos (face tattoos too) and the other character's tattoos come off.",
+    {"help_tattoos", "Remove the mod's tattoos",
+     "NPC tattoos (face tattoos too) and the other character's tattoos come off.",
      help_bit(extshops::StyleGroup::Tattoos)},
     {"help_piercings", "Remove the mod's piercings", "NPC piercings and the other character's piercings come off.",
      help_bit(extshops::StyleGroup::Piercings)},
@@ -321,8 +333,11 @@ const std::pair<const char*, uint16_t> kHoldPads[] = {{"R3", 0x0080}, {"L3", 0x0
 
 const wchar_t* kHoldPadIni[] = {L"r3", L"l3", L"view"};
 
-const std::pair<const char*, uint16_t> kTogglePads[] = {{"D-pad up", 0x0001}, {"D-pad left", 0x0004}, {"D-pad right", 0x0008},
-                                                        {"Y / triangle", 0x8000}, {"X / square", 0x4000}};
+const std::pair<const char*, uint16_t> kTogglePads[] = {{"D-pad up", 0x0001},
+                                                        {"D-pad left", 0x0004},
+                                                        {"D-pad right", 0x0008},
+                                                        {"Y / triangle", 0x8000},
+                                                        {"X / square", 0x4000}};
 
 const wchar_t* kTogglePadIni[] = {L"up", L"left", L"right", L"y", L"x"};
 
@@ -351,10 +366,14 @@ int toggle_pad_index()
 
 std::string random_key_text()
 {
-    return g_random.key_mod == 5 ? "Off" : std::string(kKeyModNames[g_random.key_mod]) + " + " + key_name(g_random.key_vk);
+    return g_random.key_mod == 5 ? "Off"
+                                 : std::string(kKeyModNames[g_random.key_mod]) + " + " + key_name(g_random.key_vk);
 }
 
-std::string random_pad_text() { return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first; }
+std::string random_pad_text()
+{
+    return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first;
+}
 
 std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 {
@@ -372,8 +391,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
              "Each shop sells its own part", "Only your character's styles"},
             {"All NPC styles in the shops", "Fitted to your body (converted once)", "Styles cost money",
              "Every shop sells everything", "Jason's and Lucia's styles"},
-            {"No conversion, no extra disk space", "NPC styles are free",
-             "Every shop sells everything", "Jason's and Lucia's styles"},
+            {"No conversion, no extra disk space", "NPC styles are free", "Every shop sells everything",
+             "Jason's and Lucia's styles"},
             {"Every setting your way", "The next pages explain each one", "Change it any time later"},
         };
         extshops::GuiRow cards;
@@ -388,9 +407,12 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
             if (i == 2)
                 c.warning = "Many more hairstyles, piercings and grillz look broken (floating or in the wrong place)";
             c.active = i < kPresetCount ? i == active : active < 0;
-            c.help = i < kPresetCount ? kPresets[i].help : "Set every option yourself: the next pages show each setting with an explanation.";
+            c.help = i < kPresetCount
+                         ? kPresets[i].help
+                         : "Set every option yourself: the next pages show each setting with an explanation.";
             if (i < kPresetCount && kPresets[i].convert)
-                c.help += setup ? " The conversion starts when the setup is done." : " The conversion starts at once if it has not run yet.";
+                c.help += setup ? " The conversion starts when the setup is done."
+                                : " The conversion starts at once if it has not run yet.";
             cards.cards.push_back(std::move(c));
         }
         cards.card = setup && active < 0 ? kRecommendedPreset : (active < 0 ? 3 : active);
@@ -408,19 +430,22 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         GuiPage ctl{"Controls", "Keys and controller buttons of the mod. Left / right changes a combo.", {}};
         ctl.rows.push_back(section_row("Open / close Random look (anywhere in the game)"));
         ctl.rows.push_back(choice_row("key_mod", "Keyboard: hold",
-                                      "The keys to hold for the Random look combo. Now: " + random_key_text() + ". Off: no "
-                                      "keyboard combo.",
+                                      "The keys to hold for the Random look combo. Now: " + random_key_text() +
+                                          ". Off: no "
+                                          "keyboard combo.",
                                       kKeyModNames[g_random.key_mod], "Ctrl"));
-        ctl.rows.push_back(choice_row("key_vk", "Keyboard: press",
-                                      "The key to press while the keys above are held (A to Z, F1 to F12). Now: " +
-                                      random_key_text() + ".",
-                                      key_name(g_random.key_vk), "R"));
-        ctl.rows.push_back(choice_row("pad_hold", "Controller: hold",
-                                      "The button to hold for all controller combos of the mod. Now: " + random_pad_text() + ".",
-                                      kHoldPads[hold_pad_index()].first, "R3"));
-        ctl.rows.push_back(choice_row("pad_toggle", "Controller: press",
-                                      "The button to press while the hold button is held. Now: " + random_pad_text() + ".",
-                                      kTogglePads[toggle_pad_index()].first, "D-pad up"));
+        ctl.rows.push_back(choice_row(
+            "key_vk", "Keyboard: press",
+            "The key to press while the keys above are held (A to Z, F1 to F12). Now: " + random_key_text() + ".",
+            key_name(g_random.key_vk), "R"));
+        ctl.rows.push_back(
+            choice_row("pad_hold", "Controller: hold",
+                       "The button to hold for all controller combos of the mod. Now: " + random_pad_text() + ".",
+                       kHoldPads[hold_pad_index()].first, "R3"));
+        ctl.rows.push_back(
+            choice_row("pad_toggle", "Controller: press",
+                       "The button to press while the hold button is held. Now: " + random_pad_text() + ".",
+                       kTogglePads[toggle_pad_index()].first, "D-pad up"));
         const std::string hold = kHoldPads[hold_pad_index()].first;
         ctl.rows.push_back(section_row("In the Random look panel"));
         ctl.rows.push_back(info_row("Move / change", "Arrow keys or D-pad"));
@@ -433,11 +458,12 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                 rp = i;
         static const char* parts[] = {"D-pad down", "Y / triangle", "X / square"};
         ctl.rows.push_back(section_row("Report a wrong style (in a shop)"));
-        ctl.rows.push_back(choice_row("report_pad", "Controller",
-                                      "A style that still looks wrong (floating earring, hair in the face): look at it in the "
-                                      "shop and press this. It is fitted first, the converter tries several ways and keeps "
-                                      "the one that sits best; listed in plugins\\ExtendedShops\\reported_styles.txt.",
-                                      rp < 3 ? hold + " + " + parts[rp] : "Off", hold + " + D-pad down"));
+        ctl.rows.push_back(
+            choice_row("report_pad", "Controller",
+                       "A style that still looks wrong (floating earring, hair in the face): look at it in the "
+                       "shop and press this. It is fitted first, the converter tries several ways and keeps "
+                       "the one that sits best; listed in plugins\\ExtendedShops\\reported_styles.txt.",
+                       rp < 3 ? hold + " + " + parts[rp] : "Off", hold + " + D-pad down"));
         ctl.rows.push_back(choice_row("report_key", "Keyboard", "The same on the keyboard.",
                                       kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
         pages.push_back(std::move(ctl));
@@ -448,31 +474,37 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     {
         extshops::GuiRow t;
         t.kind = extshops::GuiKind::Text;
-        t.label = "Why: many NPC hairstyles, piercings and grillz exist only for a man's or a woman's body. On the other "
-                  "character they float, clip or sit in the wrong place.";
+        t.label =
+            "Why: many NPC hairstyles, piercings and grillz exist only for a man's or a woman's body. On the other "
+            "character they float, clip or sit in the wrong place.";
         fit.rows.push_back(t);
         t.label = "What: the mod converts these models to your character's body from your own game files, once, in the "
                   "background. Nothing is downloaded or shared.";
         fit.rows.push_back(t);
     }
-    fit.rows.push_back(toggle_row("body_fit", "Use the game's own model for this body first",
-                                  "Where the game already has the same style for your body (every grill, some piercings and "
-                                  "hairstyles), that one is used at once, no conversion needed.",
-                                  g_body_fit != 0, true));
+    fit.rows.push_back(
+        toggle_row("body_fit", "Use the game's own model for this body first",
+                   "Where the game already has the same style for your body (every grill, some piercings and "
+                   "hairstyles), that one is used at once, no conversion needed.",
+                   g_body_fit != 0, true));
     fit.rows.push_back(section_row("Convert from your game files"));
     {
-        const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz", "Make-up, brows, nails & beards"};
+        const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz",
+                                                   "Make-up, brows, nails & beards"};
         static const char* ids[extshops::kConvKinds] = {"conv0", "conv1", "conv2", "conv3"};
         for (int k = 0; k < extshops::kConvKinds; ++k)
-            fit.rows.push_back(toggle_row(ids[k], names[k],
-                                          std::string("On: \"Start fitting\" converts the ") + names[k] +
-                                              " made for the other body too. The size is the disk space the fitted copies "
-                                              "need (plugins\\ExtendedShops\\converted).",
-                                          extshops::convert_kind_wanted(k), true,
-                                          extshops::convert_sizes_real()
-                                              ? std::to_string(extshops::convert_count(k)) + " fitted, " +
-                                                    (extshops::convert_bytes(k) ? size_text(extshops::convert_bytes(k)).substr(6) + " on disk" : std::string("nothing on disk"))
-                                              : std::to_string(extshops::convert_count(k)) + " models, " + size_text(extshops::convert_bytes(k))));
+            fit.rows.push_back(toggle_row(
+                ids[k], names[k],
+                std::string("On: \"Start fitting\" converts the ") + names[k] +
+                    " made for the other body too. The size is the disk space the fitted copies "
+                    "need (plugins\\ExtendedShops\\converted).",
+                extshops::convert_kind_wanted(k), true,
+                extshops::convert_sizes_real()
+                    ? std::to_string(extshops::convert_count(k)) + " fitted, " +
+                          (extshops::convert_bytes(k) ? size_text(extshops::convert_bytes(k)).substr(6) + " on disk"
+                                                      : std::string("nothing on disk"))
+                    : std::to_string(extshops::convert_count(k)) + " models, " +
+                          size_text(extshops::convert_bytes(k))));
     }
     if (extshops::convert_running()) {
         extshops::GuiRow r;
@@ -482,10 +514,11 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         r.progress = g_convert_frac;
         fit.rows.push_back(r);
     } else {
-        fit.rows.push_back(action_row("conv_start", "Start fitting the chosen styles",
-                                      "Converts the chosen styles from your own game files in the background at low "
-                                      "priority; you can keep playing. Progress shows here and in the small window. Run it "
-                                      "again after a game update."));
+        fit.rows.push_back(
+            action_row("conv_start", "Start fitting the chosen styles",
+                       "Converts the chosen styles from your own game files in the background at low "
+                       "priority; you can keep playing. Progress shows here and in the small window. Run it "
+                       "again after a game update."));
     }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
                                   "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
@@ -493,9 +526,10 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     fit.rows.push_back(action_row("conv_redo", "Delete fitted styles and convert again",
                                   "Deletes every fitted style and converts all chosen styles anew from your game files "
                                   "(e.g. after a game or mod update). Runs in the background."));
-    fit.rows.push_back(action_row("conv_wipe", "Delete fitted styles",
-                                  "Deletes every fitted style; the game's own models are used. The files on disk go at the "
-                                  "next game start."));
+    fit.rows.push_back(
+        action_row("conv_wipe", "Delete fitted styles",
+                   "Deletes every fitted style; the game's own models are used. The files on disk go at the "
+                   "next game start."));
     pages.push_back(std::move(fit));
 
     GuiPage msg{"Messages", "The mod's small message window and the buttons it shows.", {}};
@@ -505,25 +539,28 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   kNotifyNames[std::clamp(g_notify_level, 0, 2)], "Problems and actions"));
     msg.rows.push_back(choice_row("corner", "Message corner", "Where the small messages show up on the screen.",
                                   kCornerNames[std::clamp(g_notice_corner, 0, 3)], "Top right"));
-    msg.rows.push_back(choice_row("pad_symbols", "Button symbols",
-                                  "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
-                                  "symbols when a PlayStation controller is plugged in.",
-                                  kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
+    msg.rows.push_back(
+        choice_row("pad_symbols", "Button symbols",
+                   "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
+                   "symbols when a PlayStation controller is plugged in.",
+                   kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
     pages.push_back(std::move(msg));
 
     // A Help page that takes the mod's styles off the current character at once, should something
     // not work. Same steps as the shops' remove tiles (kept list, inventory unequip, ped, stored outfit).
     if (!setup) {
-        GuiPage help{"Help", "If a style of the mod sticks or looks wrong: take it off here, right now, no shop needed.", {}};
+        GuiPage help{
+            "Help", "If a style of the mod sticks or looks wrong: take it off here, right now, no shop needed.", {}};
         extshops::GuiRow t;
         t.kind = extshops::GuiKind::Text;
         t.label = "Takes off the current character's NPC styles and the other character's styles that ExtendedShops "
                   "added. The game's own styles you own are kept. Buy a style in a shop to wear it again.";
         help.rows.push_back(t);
         help.rows.push_back(section_row("Everything"));
-        help.rows.push_back(action_row("help_all", "Remove all styles of the mod",
-                                       "Hair, hair colour, beard, brows, make-up, tattoos, piercings, grillz and nails of "
-                                       "the mod come off the current character at once and stay off."));
+        help.rows.push_back(
+            action_row("help_all", "Remove all styles of the mod",
+                       "Hair, hair colour, beard, brows, make-up, tattoos, piercings, grillz and nails of "
+                       "the mod come off the current character at once and stay off."));
         help.rows.push_back(section_row("One kind"));
         for (const GuiHelpKind& k : kGuiHelpKinds)
             help.rows.push_back(action_row(k.id, k.label, k.help));
@@ -532,47 +569,55 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 
     if (setup) {
         GuiPage fin{"Done", "You can change all of this later: VISE menu > ExtendedShops.", {}};
-        fin.rows.push_back(action_row("finish", "Save and start playing",
-                                      "Keeps the settings as they are now and closes this window. It opens again any time "
-                                      "from the VISE menu (F4) > ExtendedShops."));
+        fin.rows.push_back(
+            action_row("finish", "Save and start playing",
+                       "Keeps the settings as they are now and closes this window. It opens again any time "
+                       "from the VISE menu (F4) > ExtendedShops."));
         fin.rows.push_back(action_row("reset_all", "Reset everything to the recommended settings",
                                       "Every setting on every page goes back to its recommended value."));
         pages.push_back(std::move(fin));
     } else {
         GuiPage about{"About", "Version and tools for bug reports.", {}};
-        about.rows.push_back(info_row("Loaded version", std::string(kVersion) + (g_info_hot_loaded ? " (hot reload)" : "")));
+        about.rows.push_back(
+            info_row("Loaded version", std::string(kVersion) + (g_info_hot_loaded ? " (hot reload)" : "")));
         size_t styles = 0;
         const bool all = extshops::npc_outfits_loaded(&styles);
         about.rows.push_back(info_row("NPC styles loaded", std::to_string(styles) + (all ? " (all)" : "")));
         if (!g_gui_note.empty() && GetTickCount64() - g_gui_note_at < 20000)
             about.rows.push_back(info_row("Last action", g_gui_note));
-        about.rows.push_back(action_row("report", "Report a problem: write a report file",
-                                        "Writes a report into plugins\\ExtendedShops\\reports (one file per report, older ones "
-                                        "stay) and opens that folder: version, game and runner, settings, worn styles and the "
-                                        "end of the log. Nothing is sent: write what happened at the top and attach the file to "
-                                        "your report (GitHub issue, Discord ...)."));
-        about.rows.push_back(action_row("mod_info", "Show mod info and settings",
-                                        "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
-                                        "(also written to ExtendedShops.log for bug reports)."));
-        about.rows.push_back(toggle_row("worn", "Worn styles panel",
-                                        "A panel at the right edge lists every style you wear (name, number, kind). Also "
-                                        "written to ExtendedShops_worn_styles.txt for bug reports.",
-                                        g_info_worn_on.load(), false));
+        about.rows.push_back(
+            action_row("report", "Report a problem: write a report file",
+                       "Writes a report into plugins\\ExtendedShops\\reports (one file per report, older ones "
+                       "stay) and opens that folder: version, game and runner, settings, worn styles and the "
+                       "end of the log. Nothing is sent: write what happened at the top and attach the file to "
+                       "your report (GitHub issue, Discord ...)."));
+        about.rows.push_back(
+            action_row("mod_info", "Show mod info and settings",
+                       "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
+                       "(also written to ExtendedShops.log for bug reports)."));
+        about.rows.push_back(
+            toggle_row("worn", "Worn styles panel",
+                       "A panel at the right edge lists every style you wear (name, number, kind). Also "
+                       "written to ExtendedShops_worn_styles.txt for bug reports.",
+                       g_info_worn_on.load(), false));
         about.rows.back().recommended.clear();
         about.rows.back().changed = false;
         about.rows.push_back(action_row("reset_all", "Reset everything to the recommended settings",
                                         "Every setting on every page goes back to its recommended value."));
         about.rows.push_back(section_row("Updates"));
-        about.rows.push_back(toggle_row("updates", "Look for updates at game start",
-                                        "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
-                                        "so in a message. Nothing is downloaded.",
-                                        g_check_updates, true));
-        about.rows.push_back(action_row("update_now", "Check for updates now",
-                                        "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
-                                        "the small window. Nothing is downloaded."));
+        about.rows.push_back(
+            toggle_row("updates", "Look for updates at game start",
+                       "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
+                       "so in a message. Nothing is downloaded.",
+                       g_check_updates, true));
+        about.rows.push_back(
+            action_row("update_now", "Check for updates now",
+                       "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
+                       "the small window. Nothing is downloaded."));
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
-            about.rows.push_back(action_row("dev_dump", "Write style data", "Writes ExtendedShops_dump.txt for the generators in tools/."));
+            about.rows.push_back(action_row("dev_dump", "Write style data",
+                                            "Writes ExtendedShops_dump.txt for the generators in tools/."));
         }
         pages.push_back(std::move(about));
     }
@@ -657,7 +702,8 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
         return "(not found: " + extshops::narrow(path) + ")\n";
     LARGE_INTEGER size{};
     GetFileSizeEx(f, &size);
-    const long long from = size.QuadPart > static_cast<long long>(max_bytes) ? size.QuadPart - static_cast<long long>(max_bytes) : 0;
+    const long long from =
+        size.QuadPart > static_cast<long long>(max_bytes) ? size.QuadPart - static_cast<long long>(max_bytes) : 0;
     LARGE_INTEGER at{};
     at.QuadPart = from;
     SetFilePointerEx(f, at, nullptr, FILE_BEGIN);
@@ -685,8 +731,8 @@ void write_problem_report()
     SYSTEMTIME now{};
     GetLocalTime(&now);
     char when[64];
-    snprintf(when, sizeof when, "%04u-%02u-%02u %02u:%02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
-             now.wSecond);
+    snprintf(when, sizeof when, "%04u-%02u-%02u %02u:%02u:%02u", now.wYear, now.wMonth, now.wDay, now.wHour,
+             now.wMinute, now.wSecond);
     size_t styles = 0;
     const bool all = extshops::npc_outfits_loaded(&styles);
     const int preset = matching_preset();
@@ -706,14 +752,16 @@ void write_problem_report()
     r += std::string("Conversion running: ") + (extshops::convert_running() ? "yes" : "no") + "\n\n";
     r += "== Switches ==\n" + extshops::describe_switches(s) + "\n";
     r += "== ExtendedShops.ini ==\n" + file_tail(g_ini, 64 * 1024) + "\n";
-    r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) + "\n";
+    r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) +
+         "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 400 * 1024) + "\n";
     // A folder of its own, one file per report, and the folder opens with the new file marked
     const std::wstring folder = g_dir + L"reports\\";
     CreateDirectoryW(folder.c_str(), nullptr);
     wchar_t stamp[64];
-    swprintf(stamp, 64, L"%04u-%02u-%02u_%02u%02u%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute, now.wSecond);
+    swprintf(stamp, 64, L"%04u-%02u-%02u_%02u%02u%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
+             now.wSecond);
     const std::wstring path = folder + L"ExtendedShops_report_" + stamp + L".txt";
     FILE* f = _wfopen(path.c_str(), L"wb");
     if (!f) {
@@ -723,7 +771,8 @@ void write_problem_report()
     fwrite(r.data(), 1, r.size(), f);
     fclose(f);
     log_line("menu window: problem report written (" + std::to_string(r.size() / 1024) + " KB)");
-    menu_message("Report saved in plugins\\ExtendedShops\\reports. Nothing was sent: attach it to your report", "report");
+    menu_message("Report saved in plugins\\ExtendedShops\\reports. Nothing was sent: attach it to your report",
+                 "report");
     ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
 
@@ -960,7 +1009,8 @@ void gui_main_tick(double dt)
                 if (fscanf(f, "%u %u %llu %63s", &done, &total, &bytes, st) >= 4) {
                     g_convert_frac = total ? static_cast<int>(1000ull * done / total) : -1;
                     g_convert_line = std::string(st) == "converting"
-                                         ? std::to_string(done) + " of " + std::to_string(total) + " models, " + size_text(bytes).substr(6)
+                                         ? std::to_string(done) + " of " + std::to_string(total) + " models, " +
+                                               size_text(bytes).substr(6)
                                          : std::string("reading the game files");
                 }
                 fclose(f);

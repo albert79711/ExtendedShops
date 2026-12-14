@@ -31,7 +31,7 @@ struct RuleSettings {
     bool unlock_locked_styles = true;  // magazine, chapter, edition and pack styles
     bool whole_shop_lists = true;      // items of every shop of the same kind, not only known ones
     bool cross_character = true;       // Jason's styles in Lucia's shops and the other way round
-    bool all_styles_everywhere = true;  // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
+    bool all_styles_everywhere = true; // 1: every shop offers all of the mod's styles; 0: each shop a fixed part
     bool prices = true;                // NPC styles cost money like the game's own styles; 0: they are free
     bool price_range = false;          // experimental: NPC style prices spread over the game's price range
     bool npc_styles = true;            // NPC styles (kits without a shop item) as extra shop items
@@ -52,16 +52,17 @@ struct RuleSettings {
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool npc_body_tattoos = true;      // NPC tattoos below the head
     bool list_outfits_body_tattoos = false; // NPC body tattoos in a list load their NPC outfits too (~400 models)
-    bool npc_brows = false;            // NPC brows in the barbers' lists (the game lets no one choose brows)
-    bool other_studio_zones = true;    // zone tabs also take the kinds of the other studio's tattoos of that zone
-    bool preload_npc_outfits = false;  // load every NPC outfit ahead (about 500) instead of when a style is needed
-    bool npc_tiles_always = true;      // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
-    bool start_message = true;         // hint box after the game has loaded: the mod is loaded
-    bool ready_message = true;         // a second message once every NPC style is loaded
-    bool missing_tabs = true;          // tabs only the other character's shop has (needs cross_character)
-    bool partner_tab = true;           // the other character's styles in a tab of their own ("Jason", "Lucia")
-    bool remove_entry = true;          // the shops' menu entries that take the mod's styles off again
-    bool remove_nails_entry = true;    // the same in the nail salon (confirmed by Nico 2026-12-13 10:20; on by default since 0.32.263)
+    bool npc_brows = false;                 // NPC brows in the barbers' lists (the game lets no one choose brows)
+    bool other_studio_zones = true;         // zone tabs also take the kinds of the other studio's tattoos of that zone
+    bool preload_npc_outfits = false;       // load every NPC outfit ahead (about 500) instead of when a style is needed
+    bool npc_tiles_always = true;           // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
+    bool start_message = true;              // hint box after the game has loaded: the mod is loaded
+    bool ready_message = true;              // a second message once every NPC style is loaded
+    bool missing_tabs = true;               // tabs only the other character's shop has (needs cross_character)
+    bool partner_tab = true;                // the other character's styles in a tab of their own ("Jason", "Lucia")
+    bool remove_entry = true;               // the shops' menu entries that take the mod's styles off again
+    bool remove_nails_entry =
+        true; // the same in the nail salon (confirmed by Nico 2026-12-13 10:20; on by default since 0.32.263)
     bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
     bool other_look_mods = true;       // yield to another mod that dresses the player (kept_styles.cpp)
     bool random_beard = false;         // the menu's random look also gives a beard with a random colour
@@ -108,8 +109,8 @@ private:
     const std::vector<uint32_t>* seed_items_for(uint32_t list) const;
 
     struct ListInfo {
-        int kind = kNoKind;           // Z-ROX sub-page of most known items in it
-        size_t pool_size_used = 0;    // size of the kind's pool when `extended` was built
+        int kind = kNoKind;        // Z-ROX sub-page of most known items in it
+        size_t pool_size_used = 0; // size of the kind's pool when `extended` was built
         std::unique_ptr<std::vector<ListEntry>> extended;
     };
 
@@ -127,12 +128,12 @@ private:
     std::function<void(const std::string&)> logger_;
 
     mutable SRWLOCK lock_ = SRWLOCK_INIT;
-    std::unordered_map<uint32_t, ListInfo> lists_;                // style lists by key (from GET_ITEM_SOURCE_LIST)
-    std::unordered_set<uint32_t> query_lists_;                    // lists the game says hold a style item
-    std::unordered_map<int, std::vector<uint32_t>> pools_;        // kind -> every item of it seen or known
+    std::unordered_map<uint32_t, ListInfo> lists_;         // style lists by key (from GET_ITEM_SOURCE_LIST)
+    std::unordered_set<uint32_t> query_lists_;             // lists the game says hold a style item
+    std::unordered_map<int, std::vector<uint32_t>> pools_; // kind -> every item of it seen or known
     std::unordered_map<int, std::unordered_set<uint32_t>> pool_sets_;
-    std::unordered_set<uint32_t> opened_;                         // items we let into a shop
-    std::unordered_set<uint32_t> catalog_items_;                  // learned style items (any shop kind)
+    std::unordered_set<uint32_t> opened_;        // items we let into a shop
+    std::unordered_set<uint32_t> catalog_items_; // learned style items (any shop kind)
     bool catalog_changed_ = false;
     std::vector<std::unique_ptr<std::vector<ListEntry>>> retired_; // old lists the game may still read
 };

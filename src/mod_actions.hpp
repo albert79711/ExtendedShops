@@ -24,9 +24,9 @@ namespace extshops {
 enum class ResetShop : uint8_t { Barber, Studio, NailSalon };
 
 struct ResetAction {
-    uint32_t node;    // the menu entry; its key is the label of its title
-    uint32_t item;    // its tile
-    uint32_t groups;  // bit per StyleGroup: the kinds of styles it takes off
+    uint32_t node;   // the menu entry; its key is the label of its title
+    uint32_t item;   // its tile
+    uint32_t groups; // bit per StyleGroup: the kinds of styles it takes off
     ResetShop shop;
     uint32_t all_item = 0; // a second tile that takes every style of those kinds off, the game's own included
 };

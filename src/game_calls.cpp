@@ -53,8 +53,8 @@ constexpr char kViseCollectionLoad[] = "VISE::_LOAD_OUTFIT_COLLECTION";
 const vise_host_api_v1* g_host = nullptr;
 uint64_t g_vise_collection_load = 0;
 constexpr uint32_t kCollectionLoadRva = 0x027993D0u;
-constexpr uint8_t kCollectionLoadCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC,
-                                           0x98, 0x00, 0x00, 0x00, 0x89, 0xCE, 0x48, 0x8D, 0x0D};
+constexpr uint8_t kCollectionLoadCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0x98,
+                                           0x00, 0x00, 0x00, 0x89, 0xCE, 0x48, 0x8D, 0x0D};
 constexpr uint8_t kCollectionLoadOwner = 6;
 using CollectionLoadFn = bool (*)(uint32_t collection, uint8_t owner, const void* on_loaded, const void* on_failed);
 CollectionLoadFn g_collection_load = nullptr;
@@ -84,7 +84,22 @@ bool call_bool(Call which, std::initializer_list<uint64_t> args)
 
 // The inventory natives the shops' "remove the mod's styles" tile uses. Not needed for anything else, so a build
 // they do not match only loses that part.
-enum InventoryCall : size_t { kItemQuantity, kGuidOfItem, kIsEquipped, kEquipByGuid, kIsMirroring, kRemoveKitFromPed, kItemInfo, kCostCount, kShopCost, kBuyAwardCosts, kBuyableAward, kAwardValid, kUseStackable, kInventoryCallCount };
+enum InventoryCall : size_t {
+    kItemQuantity,
+    kGuidOfItem,
+    kIsEquipped,
+    kEquipByGuid,
+    kIsMirroring,
+    kRemoveKitFromPed,
+    kItemInfo,
+    kCostCount,
+    kShopCost,
+    kBuyAwardCosts,
+    kBuyableAward,
+    kAwardValid,
+    kUseStackable,
+    kInventoryCallCount
+};
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID", 0x0368842118780FA2ull, 0x03E8A820u},
     {"INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID", 0xE7A37576779202C1ull, 0x03E8A200u},
@@ -103,7 +118,15 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 // The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
 // it, so a style taken off the ped must leave it as well. Where they do not match only that part is lost.
-enum CharacterCall : size_t { kPlayerIndex, kPlayerCharacter, kActiveOutfit, kOutfitHandle, kCopyToStored, kCopyAppearance, kCharacterCallCount };
+enum CharacterCall : size_t {
+    kPlayerIndex,
+    kPlayerCharacter,
+    kActiveOutfit,
+    kOutfitHandle,
+    kCopyToStored,
+    kCopyAppearance,
+    kCharacterCallCount
+};
 constexpr NativeSite kCharacterSites[kCharacterCallCount] = {
     {"PLAYER::GET_PLAYER_INDEX", 0x26A8372BB81C7A4Full, 0x04501320u},
     {"PLAYER::_GET_PLAYER_CHARACTER_HASH", 0x6BB683FC651CCE47ull, 0x04500A90u},
@@ -182,7 +205,8 @@ static const uint8_t* inventory_item_object(uint32_t inventory, uint32_t item)
     if (!base || !guid_of_item(inventory, item, guid))
         return nullptr;
     void* manager = *reinterpret_cast<void**>(base + kManagerPtr);
-    auto* inv = manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
+    auto* inv =
+        manager ? reinterpret_cast<uint8_t* (*)(void*, uint32_t)>(base + kInventoryOf)(manager, inventory) : nullptr;
     if (!inv)
         return nullptr;
     uint64_t id[2] = {0, 0};
@@ -190,8 +214,8 @@ static const uint8_t* inventory_item_object(uint32_t inventory, uint32_t item)
     reinterpret_cast<void (*)(const uint64_t*, uint64_t*)>(base + kIdOfGuid)(guid, id);
     uint8_t* list = *reinterpret_cast<uint8_t**>(inv + 0x10);
     return list ? reinterpret_cast<const uint8_t* (*)(uint32_t, void*, const uint64_t*)>(base + kItemOfId)(
-                      *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id) :
-                  nullptr;
+                      *reinterpret_cast<uint32_t*>(list + 0x60), *reinterpret_cast<void**>(list + 0x68), id)
+                : nullptr;
 }
 
 // The item object's "equipped" bit (byte +0x44, bit 0: what the game's own equip function 0x3EABAB0 compares).
@@ -213,7 +237,8 @@ bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60
 }
 
 // Research - the parent instance INVENTORY_GET_GUID_FROM_ITEMID answers with the item's guid.
-bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2], uint64_t (&parent)[2])
+bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2],
+                               uint64_t (&parent)[2])
 {
     uint64_t res[4];
     guid[0] = guid[1] = parent[0] = parent[1] = 0;
@@ -236,10 +261,10 @@ bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, ui
     uint64_t parent[2] = {0, 0};
     uint64_t res[4];
     guid[0] = guid[1] = 0;
-    return call_inventory(kGuidOfItem,
-                          {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, slot,
-                           reinterpret_cast<uint64_t>(&guid[0])},
-                          res) &&
+    return call_inventory(
+               kGuidOfItem,
+               {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, slot, reinterpret_cast<uint64_t>(&guid[0])},
+               res) &&
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
@@ -372,7 +397,11 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
     void* scanner = reinterpret_cast<void* (*)(uint32_t)>(w.base + kScannerOfId)(w.id);
     if (!scanner)
         return false;
-    struct Span { uint64_t zero; const uint32_t* begin; const uint32_t* end; } span{};
+    struct Span {
+        uint64_t zero;
+        const uint32_t* begin;
+        const uint32_t* end;
+    } span{};
     reinterpret_cast<void (*)(void*, Span*)>(w.base + kNearbyList)(scanner, &span);
     if (!span.begin || span.end < span.begin || span.end - span.begin > 64)
         return false;
@@ -450,7 +479,8 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
         return kits;
     uint8_t* tables = *reinterpret_cast<uint8_t**>(base + kOutfitTables);
     const uint8_t* rec =
-        tables ? reinterpret_cast<const uint8_t* (*)(uint8_t*, uint32_t)>(base + kOutfitOfTable)(tables, named) : nullptr;
+        tables ? reinterpret_cast<const uint8_t* (*)(uint8_t*, uint32_t)>(base + kOutfitOfTable)(tables, named)
+               : nullptr;
     if (rec && *reinterpret_cast<const uint32_t*>(rec) == named) {
         const uint32_t count = *reinterpret_cast<const uint32_t*>(rec + 0x38);
         const auto* element = *reinterpret_cast<const uint32_t* const*>(rec + 0x40);
@@ -479,7 +509,8 @@ bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4])
 {
     uint64_t res[4];
     std::memset(cells, 0, sizeof cells);
-    return call_inventory(kShopCost, {item, static_cast<uint64_t>(index), reinterpret_cast<uint64_t>(&cells[0]), 0, 1, 0}, res) &&
+    return call_inventory(kShopCost,
+                          {item, static_cast<uint64_t>(index), reinterpret_cast<uint64_t>(&cells[0]), 0, 1, 0}, res) &&
            (res[0] & 0xFF) != 0;
 }
 
@@ -567,8 +598,8 @@ uint32_t kit_category(uint32_t kit)
     // An NPC style's category is in the mod's own table (from the game's kit files): its kit need not be loaded.
     {
         const NpcKitCategory* const end = std::end(kNpcKitCategories);
-        const NpcKitCategory* const it = std::lower_bound(std::begin(kNpcKitCategories), end, kit,
-                                          [](const NpcKitCategory& c, uint32_t k) { return c.kit < k; });
+        const NpcKitCategory* const it = std::lower_bound(
+            std::begin(kNpcKitCategories), end, kit, [](const NpcKitCategory& c, uint32_t k) { return c.kit < k; });
         if (it != end && it->kit == kit)
             return it->category;
     }
@@ -589,10 +620,7 @@ uint32_t request_outfit_collection()
     return call(kRequestCollection, {}, res) ? static_cast<uint32_t>(res[0]) : 0;
 }
 
-bool copy_ped_to_collection(EntityHandle ped, uint32_t coll)
-{
-    return call_bool(kCopyOutfit, {ped.lo, ped.hi, coll});
-}
+bool copy_ped_to_collection(EntityHandle ped, uint32_t coll) { return call_bool(kCopyOutfit, {ped.lo, ped.hi, coll}); }
 
 bool insert_kit(uint32_t coll, uint32_t kit)
 {

@@ -19,8 +19,6 @@
 #include <unordered_map>
 #include <vector>
 
-
-
 namespace extshops {
 namespace {
 
@@ -32,7 +30,7 @@ std::map<uint64_t, uint32_t> g_picks; // studio << 32 | NPC tattoo -> game item 
 std::map<uint64_t, uint32_t> g_zone_pick;
 bool g_was_down[2] = {};
 std::string g_title = "ExtendedShops"; // [Texts] mod_name
-bool g_refresh = true; // [ExtendedShops] tattoo_camera_refresh
+bool g_refresh = true;                 // [ExtendedShops] tattoo_camera_refresh
 int g_mode = 1; // [ExtendedShops] tattoo_camera_mode: 1 blackboard (no tile change), 2 menu off the tile and back
 bool g_panel_shown = false; // The camera panel is up
 std::string g_panel_text;
@@ -42,9 +40,9 @@ std::string g_panel_text;
 // move counts when the studio reads the kit properties of another tile; a direction that reads nothing (edge of
 // the list) is not undone. Net movement is always zero.
 struct Refresh {
-    int stage = 0;          // 0 idle, 1 waiting after a move away, 2 waiting after the move back
-    int dir = 0;            // index into kDirs
-    uint32_t kit = 0;       // the NPC tattoo whose tile is focused
+    int stage = 0;    // 0 idle, 1 waiting after a move away, 2 waiting after the move back
+    int dir = 0;      // index into kDirs
+    uint32_t kit = 0; // the NPC tattoo whose tile is focused
     uint64_t sent_at = 0;
 };
 Refresh g_r;
@@ -123,13 +121,12 @@ void save()
     put_new_version(f, g_file);
 }
 
-
 // The studio does not pick the camera itself. It writes the focused tile's item into the ped's
 // blackboard (PED::_SET_PED_BLACKBOARD_HASH(ped, CC31EF4A, item, -1)); the ped's anim script listens to that key,
 // reads the item's kit property 002F77D9 and moves pose and camera (focus trace 2026-12-12 14:35). So the mod writes
 // the key itself: first the picked game tattoo (its camera), then the NPC tattoo again, which the anim script reads
 // with the mod's pick. No tile change. If the tile is not read again within 0.6 s, the arrow-key way runs instead.
-constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;      // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;       // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kSetBlackboardHash = 0x30E9A1F2589D3629ull; // PED::_SET_PED_BLACKBOARD_HASH(ped, key, value, -1)
 constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
 constexpr uint32_t kTileKey = 0xCC31EF4Au;
@@ -183,8 +180,10 @@ bool bb_refresh_start(const vise::Host& host, uint32_t kit, uint32_t stand_in)
         return false;
     const uint32_t now = get_tile_key(host, ped);
     char line[200];
-    std::snprintf(line, sizeof line, "tattoo camera: blackboard key %08X of the player holds %08X (NPC tattoo %08X), "
-                  "writing %08X then the tattoo again", kTileKey, now, kit, stand_in);
+    std::snprintf(line, sizeof line,
+                  "tattoo camera: blackboard key %08X of the player holds %08X (NPC tattoo %08X), "
+                  "writing %08X then the tattoo again",
+                  kTileKey, now, kit, stand_in);
     if (g_log)
         g_log(line);
     if (now != kit && now != g_bb_written)
@@ -225,8 +224,10 @@ void bb_refresh_tick(const vise::Host& host)
     if (now - g_bb.at < 600)
         return;
     char line[160];
-    std::snprintf(line, sizeof line, "tattoo camera: blackboard refresh got no new read of %08X (key now %08X), "
-                  "arrow keys from now on", g_bb.kit, get_tile_key(host, g_bb.ped));
+    std::snprintf(line, sizeof line,
+                  "tattoo camera: blackboard refresh got no new read of %08X (key now %08X), "
+                  "arrow keys from now on",
+                  g_bb.kit, get_tile_key(host, g_bb.ped));
     if (g_log)
         g_log(line);
     g_bb_works = false;
@@ -286,18 +287,31 @@ void step(const vise::Host& host, int direction)
     g_picks[(uint64_t(studio) << 32) | kit] = pick;
     save();
     char line[160];
-    std::snprintf(line, sizeof line, "tattoo camera: NPC tattoo %08X in studio %08X borrows the camera of %08X (%d of %d)",
-                  kit, studio, pick, index + 1, n);
+    std::snprintf(line, sizeof line,
+                  "tattoo camera: NPC tattoo %08X in studio %08X borrows the camera of %08X (%d of %d)", kit, studio,
+                  pick, index + 1, n);
     if (g_log)
         g_log(line);
     const char* name = "";
     switch (pick) {
-    case 0x1CFB2342u: name = "face, front right"; break;
-    case 0xC92FF404u: name = "face, left cheek"; break;
-    case 0x1A6C4856u: name = "face, right cheek"; break;
-    case 0x81A63180u: name = "face, mouth"; break;
-    case 0x2BED3F5Au: name = "face, nose"; break;
-    default: name = "zone view"; break;
+    case 0x1CFB2342u:
+        name = "face, front right";
+        break;
+    case 0xC92FF404u:
+        name = "face, left cheek";
+        break;
+    case 0x1A6C4856u:
+        name = "face, right cheek";
+        break;
+    case 0x81A63180u:
+        name = "face, mouth";
+        break;
+    case 0x2BED3F5Au:
+        name = "face, nose";
+        break;
+    default:
+        name = "zone view";
+        break;
     }
     char body[160];
     if (g_refresh)
@@ -326,15 +340,9 @@ void tattoo_camera_set_title(const std::string& title)
         g_title = title;
 }
 
-void tattoo_camera_set_refresh(bool on)
-{
-    g_refresh = on;
-}
+void tattoo_camera_set_refresh(bool on) { g_refresh = on; }
 
-void tattoo_camera_set_mode(int mode)
-{
-    g_mode = mode == 2 ? 2 : 1;
-}
+void tattoo_camera_set_mode(int mode) { g_mode = mode == 2 ? 2 : 1; }
 
 void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&))
 {
@@ -367,7 +375,9 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
     }
     std::fclose(f);
     if (log)
-        log("tattoo camera: " + std::to_string(n) + " picked cameras of NPC tattoos and " + std::to_string(g_zone_pick.size()) + " zone cameras read from TattooCameras.txt (own cameras " + (pose_override() ? "on" : "off") + ")");
+        log("tattoo camera: " + std::to_string(n) + " picked cameras of NPC tattoos and " +
+            std::to_string(g_zone_pick.size()) + " zone cameras read from TattooCameras.txt (own cameras " +
+            (pose_override() ? "on" : "off") + ")");
 }
 
 // 0.32.97 (Nico 2026-12-12 13:45): a panel that stays while an NPC tattoo tile of a studio zone has the focus (the
@@ -377,15 +387,20 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
 const char* camera_name(uint32_t pick)
 {
     switch (pick) {
-    case 0x1CFB2342u: return "face, front right";
-    case 0xC92FF404u: return "face, left cheek";
-    case 0x1A6C4856u: return "face, right cheek";
-    case 0x81A63180u: return "face, mouth";
-    case 0x2BED3F5Au: return "face, nose";
-    default: return "";
+    case 0x1CFB2342u:
+        return "face, front right";
+    case 0xC92FF404u:
+        return "face, left cheek";
+    case 0x1A6C4856u:
+        return "face, right cheek";
+    case 0x81A63180u:
+        return "face, mouth";
+    case 0x2BED3F5Au:
+        return "face, nose";
+    default:
+        return "";
     }
 }
-
 
 void panel_tick()
 {
@@ -399,24 +414,26 @@ void panel_tick()
     const bool pad = last_input_device() == InputDevice::Controller;
     // 0.32.177 (Nico 18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
     // blackboard key names the focused zone row, inside a tab it names the focused tile's item.
-    static const uint32_t kMenuNodes[] = {0x619B75BFu, 0x0A88CBC6u, 0x3F83FAF0u, 0x70A61001u, 0x12D4399Au, 0x0B11EA18u,
-                                          0xD3205979u, 0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu,
-                                          0x04E63643u, 0x9AB9D8BEu, 0x7F75D3F1u, 0x9CA4DAC5u, 0x69913662u, 0x527E858Au,
-                                          0xB647D44Bu, 0x0AC93C74u};
-    const bool on_tile = g_focus_key != 0 && std::find(std::begin(kMenuNodes), std::end(kMenuNodes), g_focus_key) ==
-                                                 std::end(kMenuNodes);
+    static const uint32_t kMenuNodes[] = {0x619B75BFu, 0x0A88CBC6u, 0x3F83FAF0u, 0x70A61001u, 0x12D4399Au,
+                                          0x0B11EA18u, 0xD3205979u, 0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u,
+                                          0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u, 0x9AB9D8BEu, 0x7F75D3F1u,
+                                          0x9CA4DAC5u, 0x69913662u, 0x527E858Au, 0xB647D44Bu, 0x0AC93C74u};
+    const bool on_tile = g_focus_key != 0 &&
+                         std::find(std::begin(kMenuNodes), std::end(kMenuNodes), g_focus_key) == std::end(kMenuNodes);
     {
         static int logged = -1;
         if (studio && g_log && logged != (on_tile ? 1 : 0)) {
             logged = on_tile ? 1 : 0;
             char line[120];
-            std::snprintf(line, sizeof line, "tattoo studio: focus key %08X = %s", g_focus_key, on_tile ? "a tile" : "a menu row (no panel)");
+            std::snprintf(line, sizeof line, "tattoo studio: focus key %08X = %s", g_focus_key,
+                          on_tile ? "a tile" : "a menu row (no panel)");
             g_log(line);
         }
     }
     // 0.32.186 (Nico 18:21): the hair switch only on the mod's own tattoos and piercings, not on the game's items
     g_focus_own = kit != 0 || virtual_style_index(g_focus_key) != SIZE_MAX;
-    const bool hair = studio && on_tile && g_focus_own && !shop_closed_since_preview() && !random_look_on() && studio_head_neck_open() && tie_hair_possible();
+    const bool hair = studio && on_tile && g_focus_own && !shop_closed_since_preview() && !random_look_on() &&
+                      studio_head_neck_open() && tie_hair_possible();
     bool cam = studio && kit && !random_look_on() && !shop_closed_since_preview(); // Gone once the studio closes
     std::string head, body, keys;
     if (cam) {
@@ -426,13 +443,12 @@ void panel_tick()
         } else {
             const uint32_t cur = pose_stand_in(kit);
             const auto it = std::find(candidates.begin(), candidates.end(), cur);
-            const std::string count = it == candidates.end()
-                                          ? std::to_string(candidates.size()) + " cameras"
-                                          : "Camera " + std::to_string(it - candidates.begin() + 1) + " of " +
-                                                std::to_string(candidates.size());
+            const std::string count = it == candidates.end() ? std::to_string(candidates.size()) + " cameras"
+                                                             : "Camera " + std::to_string(it - candidates.begin() + 1) +
+                                                                   " of " + std::to_string(candidates.size());
             // A thin bar under the count shows where the camera sits in the zone's list
-            const int frac = it == candidates.end() ? 0
-                                                    : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
+            const int frac =
+                it == candidates.end() ? 0 : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
             head += "~+" + count + "\n%" + std::to_string(frac) + "\n";
             // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
             const std::string name = it == candidates.end() ? std::string() : camera_name(cur);

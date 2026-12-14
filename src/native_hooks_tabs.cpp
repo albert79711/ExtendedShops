@@ -50,8 +50,13 @@ void add_hair_group_nodes()
             any = any || n >= 0;
             if (g_log) {
                 char line[160];
-                std::snprintf(line, sizeof line, "hair variants: tab %08X of barber %08X: %s %zu variant groups of the "
-                              "game's kind", tab, type, n > 0 ? "gave it" : n == 0 ? "already has its" : "could not give it",
+                std::snprintf(line, sizeof line,
+                              "hair variants: tab %08X of barber %08X: %s %zu variant groups of the "
+                              "game's kind",
+                              tab, type,
+                              n > 0    ? "gave it"
+                              : n == 0 ? "already has its"
+                                       : "could not give it",
                               keys[t].size());
                 g_log(line);
             }
@@ -75,9 +80,10 @@ void add_npc_tab()
         if (g_log && r != TabResult::NotReady) {
             char line[120];
             std::snprintf(line, sizeof line, "NPC tab of barber %08X: %s", type,
-                          r == TabResult::Added ? "added" : r == TabResult::AlreadyThere ? "there already" :
-                          r == TabResult::Moved ? "moved behind Signature" :
-                                                                                         "no place found");
+                          r == TabResult::Added          ? "added"
+                          : r == TabResult::AlreadyThere ? "there already"
+                          : r == TabResult::Moved        ? "moved behind Signature"
+                                                         : "no place found");
             g_log(line);
         }
     }
@@ -98,7 +104,9 @@ void add_npc_tab()
         if (g_log) {
             char line[120];
             std::snprintf(line, sizeof line, "NPC hair variants tab of barber %08X: %s", type,
-                          r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+                          r == TabResult::Added      ? "added"
+                          : r == TabResult::NotFound ? "no place found"
+                                                     : "there already");
             g_log(line);
         }
     }
@@ -125,14 +133,16 @@ void add_npc_nails_tab()
         tried = true;
         return;
     }
-    const TabResult r = add_tab_after(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // second, behind Short Nails
+    const TabResult r =
+        add_tab_after(g_game_base, kNailSalon, 0x1A00A9D5u, kNpcNailsTabNode); // second, behind Short Nails
     if (r == TabResult::NotReady)
         return; // the shop catalog is not loaded yet
     tried = true;
     g_npc_nails_tab.store(r != TabResult::NotFound);
     if (g_log)
-        g_log(std::string("NPC tab of the nail salon: ") +
-              (r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already"));
+        g_log(std::string("NPC tab of the nail salon: ") + (r == TabResult::Added      ? "added"
+                                                            : r == TabResult::NotFound ? "no place found"
+                                                                                       : "there already"));
 }
 
 // shop type << 32 | node: the nodes of the game's whose NPC styles are in a tab of the mod's instead.
@@ -174,8 +184,9 @@ void add_npc_kind_tabs()
             if (g_log) {
                 char line[140];
                 std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %s", t.name, type,
-                              r == TabResult::Added ? "added" : r == TabResult::NotFound ? "the shop has no such row" :
-                              "there already");
+                              r == TabResult::Added      ? "added"
+                              : r == TabResult::NotFound ? "the shop has no such row"
+                                                         : "there already");
                 g_log(line);
             }
         }
@@ -211,8 +222,9 @@ constexpr uint32_t kResetShopTypes[] = {kBarberJason, kBarberLucia, kTattooJason
 
 constexpr ResetShop reset_shop_of(uint32_t type)
 {
-    return type == kBarberJason || type == kBarberLucia ? ResetShop::Barber :
-           type == kNailSalon ? ResetShop::NailSalon : ResetShop::Studio;
+    return type == kBarberJason || type == kBarberLucia ? ResetShop::Barber
+           : type == kNailSalon                         ? ResetShop::NailSalon
+                                                        : ResetShop::Studio;
 }
 
 // The nail salon's tile crashed the game when it was highlighted (2026-12-11, 0.26.2), so its entry has a switch
@@ -250,8 +262,9 @@ void add_reset_entry()
         const ResetShop shop = reset_shop_of(type);
         // Entries that hold their tile themselves, like the one they stand behind: Facial Hair Color in the
         // barbers' main list, Grillz in the studios', the last tab in the nail salon (or the mod's NPC tab there).
-        uint32_t behind = shop == ResetShop::Barber ? kBeardColorNode : shop == ResetShop::Studio ? kGrillzNode :
-                          kNailsLastTab;
+        uint32_t behind = shop == ResetShop::Barber   ? kBeardColorNode
+                          : shop == ResetShop::Studio ? kGrillzNode
+                                                      : kNailsLastTab;
         for (const ResetAction& a : kResetActions) {
             if (!a.node || a.shop != shop || !reset_entry_ready(a))
                 continue;
@@ -262,7 +275,9 @@ void add_reset_entry()
                 char line[140];
                 std::snprintf(line, sizeof line, "menu entry %08X to take the mod's styles off, shop %08X: %s", a.node,
                               type,
-                              r == TabResult::Added ? "added" : r == TabResult::NotFound ? "no place found" : "there already");
+                              r == TabResult::Added      ? "added"
+                              : r == TabResult::NotFound ? "no place found"
+                                                         : "there already");
                 g_log(line);
             }
         }
@@ -293,7 +308,9 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     auto it = tiles.find(slot);
     if (it == tiles.end()) {
         const uint64_t asked = c->args[1];
-        c->args[1] = shop == ResetShop::Barber ? kCreativeTabNode : shop == ResetShop::Studio ? kGrillzNode : kNailsFirstTab;
+        c->args[1] = shop == ResetShop::Barber   ? kCreativeTabNode
+                     : shop == ResetShop::Studio ? kGrillzNode
+                                                 : kNailsFirstTab;
         g_orig_set_entries(c);
         c->args[1] = asked;
         const auto* span = reinterpret_cast<const SetEntrySpan*>(c->result);
@@ -325,7 +342,8 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
     span->entries = it->second.data();
     // The second tile only in a game session whose item tables hold it (they are extended at the game's start).
-    span->count = action->all_item && g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action->all_item) ? 2 : 1;
+    span->count =
+        action->all_item && g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action->all_item) ? 2 : 1;
     span->stride = sizeof(SetEntry);
     return true;
 }
@@ -374,8 +392,9 @@ void add_missing_tabs()
                 item_texts_add(t.key, lucias ? g_jason_tab : g_lucia_tab);
                 if (g_log && s.developer) {
                     char text[120];
-                    std::snprintf(text, sizeof text, "dev: tab %08X in row %08X of %08X: %zu styles of the other character",
-                                  t.key, t.row, type, t.items.size());
+                    std::snprintf(text, sizeof text,
+                                  "dev: tab %08X in row %08X of %08X: %zu styles of the other character", t.key, t.row,
+                                  type, t.items.size());
                     g_log(text);
                 }
                 g_partner_tabs.tabs.push_back(std::move(t));
@@ -504,7 +523,8 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     // character does not wear: the list is made again when it has been put on.
     const uint32_t inventory = known_inventory();
     const bool can_ask_worn = inventory && inventory_calls_ready();
-    const bool model_put_on = made.model && !made.model_worn && can_ask_worn && inventory_item_worn(inventory, made.model);
+    const bool model_put_on =
+        made.model && !made.model_worn && can_ask_worn && inventory_item_worn(inventory, made.model);
     if ((!made.complete && made.builds < 20) || made.faces != faces.size() || model_put_on) {
         ++made.builds;
         made.faces = faces.size();
@@ -514,8 +534,10 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         std::vector<uint32_t> nodes;
         items_below(g_game_base, type, t->row, items, nodes);
         if (items.empty()) {
-            const uint32_t other = type == kBarberJason ? kBarberLucia : type == kBarberLucia ? kBarberJason :
-                                   type == kTattooJason ? kTattooLucia : kTattooJason;
+            const uint32_t other = type == kBarberJason   ? kBarberLucia
+                                   : type == kBarberLucia ? kBarberJason
+                                   : type == kTattooJason ? kTattooLucia
+                                                          : kTattooJason;
             nodes.clear();
             items_below(g_game_base, other, t->row, items, nodes);
         }
@@ -554,14 +576,16 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         }
         bool incomplete = false;
         const bool wanted = g_rules->settings().enabled && g_rules->settings().npc_styles;
-        size_t added = wanted && own ? add_npc_styles(merged, have, own, t->row, studio ? type : 0, incomplete, t->group,
-                                                      t->pages, other_models.empty() ? nullptr : &other_models) : 0;
+        size_t added = wanted && own
+                           ? add_npc_styles(merged, have, own, t->row, studio ? type : 0, incomplete, t->group,
+                                            t->pages, other_models.empty() ? nullptr : &other_models)
+                           : 0;
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // The beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
         // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
-        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) && (t->pages & (1ull << 3)) &&
-            g_rules->settings().remove_entry) {
+        if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
+            (t->pages & (1ull << 3)) && g_rules->settings().remove_entry) {
             static bool templated = false;
             if (!templated) {
                 templated = true;
@@ -571,7 +595,8 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     set_style_template(index, merged[0].item);
                 if (g_log) {
                     char line[120];
-                    std::snprintf(line, sizeof line, "tile %08X to take beards off in the NPC beard tab: stands on item %08X",
+                    std::snprintf(line, sizeof line,
+                                  "tile %08X to take beards off in the NPC beard tab: stands on item %08X",
                                   kBeardOffTile, virtual_template(kBeardOffTile));
                     g_log(line);
                 }
@@ -635,9 +660,12 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                     set_beard_off_item(shave_item);
                     if (g_log) {
                         char line[160];
-                        std::snprintf(line, sizeof line, "barber beards: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
-                                      shaves.size(), shave_item ? (by_name ? "the game's item (by name)" : "the game's item (no kits)")
-                                                                : "the mod's own tile, no shave item found:", shave_item ? shave_item : kBeardOffTile);
+                        std::snprintf(line, sizeof line,
+                                      "barber beards: %zu items, the NPC beard tab's Clean Shaven tile is %s %08X",
+                                      shaves.size(),
+                                      shave_item ? (by_name ? "the game's item (by name)" : "the game's item (no kits)")
+                                                 : "the mod's own tile, no shave item found:",
+                                      shave_item ? shave_item : kBeardOffTile);
                         g_log(line);
                     }
                 }
@@ -663,8 +691,9 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                 npc_outfit_wanted(e.item);
         if (g_log) {
             char line[180];
-            std::snprintf(line, sizeof line, "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s",
-                          t->name, type, added, own, made.complete ? "" : ", kit data still missing");
+            std::snprintf(line, sizeof line,
+                          "NPC tab for %s of shop %08X: %zu NPC styles (the row's own tabs: %zu items)%s", t->name,
+                          type, added, own, made.complete ? "" : ", kit data still missing");
             g_log(line);
             for (size_t at = 0; at < made.list.size(); at += 40) {
                 std::string kits = std::string("NPC tab list (") + t->name + "):";
@@ -707,7 +736,12 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                             ++by_category[kit_category(v.hash)];
                         }
                     }
-                std::string text = "NPC tattoos of studio " + [&] { char b[12]; std::snprintf(b, sizeof b, "%08X", type); return std::string(b); }() +
+                std::string text = "NPC tattoos of studio " +
+                                   [&] {
+                                       char b[12];
+                                       std::snprintf(b, sizeof b, "%08X", type);
+                                       return std::string(b);
+                                   }() +
                                    ": " + std::to_string(tattoos - missing) + " of " + std::to_string(tattoos) +
                                    " are in a zone's tab; not in any, by kit category:";
                 for (const auto& [cat, n] : by_category) {
@@ -723,13 +757,14 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
     set_current_studio(studio ? type : 0);
     // Research (Nico 2026-12-11: every NPC beard colour reads "Applied" at Jason's): the calls and texts about the
     // tab's first style are written down, anew every 30 s the tab is asked.
-    if (static uint64_t last = 0; g_log && g_rules->settings().developer && node == kNpcBeardColorTabNode && !made.list.empty() &&
-                                  GetTickCount64() - last > 30000) {
+    if (static uint64_t last = 0; g_log && g_rules->settings().developer && node == kNpcBeardColorTabNode &&
+                                  !made.list.empty() && GetTickCount64() - last > 30000) {
         last = GetTickCount64();
         watch_item_calls(made.list[0].item);
         if (g_log) {
             char line[120];
-            std::snprintf(line, sizeof line, "watch %08X: first NPC beard colour of shop %08X, its calls are written down",
+            std::snprintf(line, sizeof line,
+                          "watch %08X: first NPC beard colour of shop %08X, its calls are written down",
                           made.list[0].item, type);
             g_log(line);
         }
@@ -776,8 +811,9 @@ void answer_hair_group(NativeCallContext* c, uint32_t type, uint32_t node)
         static int lines = 0;
         if (g_log && lines++ < 12) {
             char line[140];
-            std::snprintf(line, sizeof line, "hair variants: group node %08X of %08X asked: %zu hairstyles (first %08X)",
-                          node, type, it->second.size(), it->second.empty() ? 0u : it->second[0].item);
+            std::snprintf(line, sizeof line,
+                          "hair variants: group node %08X of %08X asked: %zu hairstyles (first %08X)", node, type,
+                          it->second.size(), it->second.empty() ? 0u : it->second[0].item);
             g_log(line);
         }
     }

@@ -30,7 +30,7 @@ void item_texts_set_vtable(const void* plain_text_vtable); // from the hook inst
 
 uint32_t name_label_of(uint32_t npc_style); // the label that holds an NPC style's name
 uint32_t mod_name_label();
-uint32_t badge_label(); // the badge of an NPC style
+uint32_t badge_label();     // the badge of an NPC style
 uint32_t part_of_label();   // "Part of <mod name>"
 uint32_t free_with_label(); // "Free with <mod name>"
 

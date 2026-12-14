@@ -33,15 +33,15 @@ void log(const std::string& s)
 // ---- shared state (mutex) -----------------------------------------------------------------------------------------
 
 std::atomic<int> g_info_visible{20}; // lines the info window shows at once
-std::atomic<int> g_visible{9}; // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
+std::atomic<int> g_visible{9};       // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 
 struct State {
     bool open = false, setup = false;
     bool waiting_vise = false; // opened from the VISE menu, which is still open
     int page = 0;
-    std::vector<int> cursor;   // per page: the selected row
-    std::vector<int> scroll;   // per page: the first row shown
-    std::vector<int> card;     // per page: the picked card of a Cards row (-1 = the row's own pick)
+    std::vector<int> cursor; // per page: the selected row
+    std::vector<int> scroll; // per page: the first row shown
+    std::vector<int> card;   // per page: the picked card of a Cards row (-1 = the row's own pick)
     std::string title, version;
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
@@ -52,7 +52,7 @@ struct State {
     std::vector<std::string> info_lines;
     int info_scroll = 0;
     std::string hint_key, hint_pad; // The random look's combos, shown on the card left of the menu
-    uint64_t serial = 0; // + 1 on every change the window must draw
+    uint64_t serial = 0;            // + 1 on every change the window must draw
 };
 std::mutex g_mutex;
 State g_state;
@@ -62,7 +62,8 @@ std::atomic<int> g_open_request{0}; // 1 open, 2 open as setup, 3 close
 
 bool selectable(const GuiRow& r)
 {
-    return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action || r.kind == GuiKind::Cards;
+    return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action ||
+           r.kind == GuiKind::Cards;
 }
 
 int picked_card(const State& s, int page, const GuiRow& r)
@@ -134,11 +135,11 @@ void move_cursor(State& s, int dir)
 
 // 0.32.238 (Nico: look like the installer): the installer's graphite ramp (Tailwind zinc steps) with one accent, the
 // pink of the game's shop menus (pink-600). No gradients, no glow, no pill badges, no capitals; 4 px grid (u = 10 px).
-constexpr COLORREF kPanel = RGB(20, 20, 21);    // #141415 page
-constexpr COLORREF kPanel2 = RGB(25, 25, 27);   // #19191b cards, help box
-constexpr COLORREF kRaised = RGB(35, 35, 37);   // #232325 selected row, key caps
-constexpr COLORREF kBorder = RGB(38, 38, 40);   // hairline
-constexpr COLORREF kControl = RGB(63, 63, 70);  // zinc-700: outlines of buttons and key caps, track off
+constexpr COLORREF kPanel = RGB(20, 20, 21);   // #141415 page
+constexpr COLORREF kPanel2 = RGB(25, 25, 27);  // #19191b cards, help box
+constexpr COLORREF kRaised = RGB(35, 35, 37);  // #232325 selected row, key caps
+constexpr COLORREF kBorder = RGB(38, 38, 40);  // hairline
+constexpr COLORREF kControl = RGB(63, 63, 70); // zinc-700: outlines of buttons and key caps, track off
 constexpr COLORREF kWhite = RGB(255, 255, 255);
 constexpr COLORREF kText = RGB(237, 237, 237);  // #ededed
 constexpr COLORREF kText2 = RGB(161, 161, 166); // #a1a1a6
@@ -179,10 +180,12 @@ bool decode_image(const uint8_t* data, size_t size, int w, int h, std::vector<ui
         SUCCEEDED(conv->Initialize(frame, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                    WICBitmapPaletteTypeCustom)) &&
         SUCCEEDED(factory->CreateBitmapScaler(&scaler)) &&
-        SUCCEEDED(scaler->Initialize(conv, static_cast<UINT>(w), static_cast<UINT>(h), WICBitmapInterpolationModeFant)) &&
+        SUCCEEDED(
+            scaler->Initialize(conv, static_cast<UINT>(w), static_cast<UINT>(h), WICBitmapInterpolationModeFant)) &&
         SUCCEEDED(scaler->CopyPixels(nullptr, static_cast<UINT>(w) * 4, static_cast<UINT>(px.size()), px.data()));
-    for (IUnknown* p : {static_cast<IUnknown*>(scaler), static_cast<IUnknown*>(conv), static_cast<IUnknown*>(frame),
-                        static_cast<IUnknown*>(decoder), static_cast<IUnknown*>(stream), static_cast<IUnknown*>(factory)})
+    for (IUnknown* p :
+         {static_cast<IUnknown*>(scaler), static_cast<IUnknown*>(conv), static_cast<IUnknown*>(frame),
+          static_cast<IUnknown*>(decoder), static_cast<IUnknown*>(stream), static_cast<IUnknown*>(factory)})
         if (p)
             p->Release();
     if (SUCCEEDED(com))
@@ -305,7 +308,8 @@ public:
     void box(int x, int y, int w, int h, int radius, COLORREF fill, COLORREF line)
     {
         HBRUSH b = CreateSolidBrush(fill);
-        HPEN p = line == CLR_INVALID ? static_cast<HPEN>(GetStockObject(NULL_PEN)) : CreatePen(PS_SOLID, std::max(1, u_ / 8), line);
+        HPEN p = line == CLR_INVALID ? static_cast<HPEN>(GetStockObject(NULL_PEN))
+                                     : CreatePen(PS_SOLID, std::max(1, u_ / 8), line);
         HGDIOBJ ob = SelectObject(dc_, b), op = SelectObject(dc_, p);
         RoundRect(dc_, x, y, x + w, y + h, radius * 2, radius * 2);
         SelectObject(dc_, ob);
@@ -355,15 +359,18 @@ POINT g_place{};
 
 // Short tips beside the menu, each stays a few seconds, then the next one
 const wchar_t* const kTips[] = {
-    L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back when you close the panel.",
-    L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. Nothing is bought.",
+    L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back "
+    L"when you close the panel.",
+    L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. "
+    L"Nothing is bought.",
     L"Like a random look? \"Save this look\" in the panel keeps it as your own.",
     L"Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls tab.",
     L"In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them.",
     L"In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad.",
     L"A style looks wrong or will not go away? The Help tab takes the mod's styles off at once, no shop needed.",
     L"Every shop has tiles to remove the mod's styles of that kind again.",
-    L"Something broken? About > \"Report a problem\" writes a file with everything needed for a bug report. Nothing is sent.",
+    L"Something broken? About > \"Report a problem\" writes a file with everything needed for a bug report. Nothing is "
+    L"sent.",
     L"Presets are only a start: every switch on the Settings tab can be changed at any time.",
     L"The conversion fits NPC styles to Jason's and Lucia's bodies. It runs once in the background while you play.",
 };
@@ -471,8 +478,9 @@ void render(const State& s)
             {
                 // beside the title in quiet text: the setup step, else the version
                 HFONT cf = p.font(13, FW_NORMAL);
-                const std::wstring side = s.setup ? L"Step " + std::to_wstring(s.page + 1) + L" of " + std::to_wstring(s.pages.size())
-                                                  : (s.version.empty() ? std::wstring() : wide(s.version));
+                const std::wstring side =
+                    s.setup ? L"Step " + std::to_wstring(s.page + 1) + L" of " + std::to_wstring(s.pages.size())
+                            : (s.version.empty() ? std::wstring() : wide(s.version));
                 const SIZE cs = p.measure(cf, side);
                 p.text(cf, kDim, hx + ts.cx + u * 3 / 2, y + ts.cy - cs.cy - u * 3 / 10, side);
             }
@@ -544,7 +552,8 @@ void render(const State& s)
                     const int pic_h = ch * 42 / 100;
                     // the border left of card k at row yy (the strip's own two ends stay upright)
                     auto border = [&](int k, int yy) {
-                        return sx0 + k * cw + (k == 0 || k == card_count ? 0 : slant / 2 - slant * yy / std::max(1, ch));
+                        return sx0 + k * cw +
+                               (k == 0 || k == card_count ? 0 : slant / 2 - slant * yy / std::max(1, ch));
                     };
                     GdiFlush();
                     {
@@ -567,7 +576,8 @@ void render(const State& s)
                                     d[2] = GetRValue(kPanel2);
                                     continue;
                                 }
-                                const int sx = std::clamp(static_cast<int>(ox + (X - (sx0 + c * cw - slant / 2)) / scale), 0, pw - 1);
+                                const int sx = std::clamp(
+                                    static_cast<int>(ox + (X - (sx0 + c * cw - slant / 2)) / scale), 0, pw - 1);
                                 const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
                                 if (c == pick) {
                                     d[0] = q[0];
@@ -593,8 +603,10 @@ void render(const State& s)
                         if (pick >= 0 && pick < card_count) {
                             HPEN pink = CreatePen(PS_SOLID | PS_JOIN_MITER, std::max(2, u / 5), kAccent);
                             SelectObject(mem, pink);
-                            const POINT pts[4] = {{border(pick, 0), y0}, {border(pick + 1, 0), y0},
-                                                  {border(pick + 1, ch), y0 + ch}, {border(pick, ch), y0 + ch}};
+                            const POINT pts[4] = {{border(pick, 0), y0},
+                                                  {border(pick + 1, 0), y0},
+                                                  {border(pick + 1, ch), y0 + ch},
+                                                  {border(pick, ch), y0 + ch}};
                             Polygon(mem, pts, 4);
                             SelectObject(mem, thin);
                             DeleteObject(pink);
@@ -626,13 +638,15 @@ void render(const State& s)
                                 RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
                                 total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
                             }
-                            int ty = std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
+                            int ty =
+                                std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
                             p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
                             if (card.active) {
                                 // the preset in use: quiet green text beside the name, no chip
                                 HFONT af = p.font(13, FW_NORMAL);
                                 const SIZE ns2 = p.measure(nf2, name), as = p.measure(af, L"\x2713 Active");
-                                p.text(af, kGood, x0 + u * 3 / 2 + ns2.cx + u, ty + ns2.cy - as.cy - u * 2 / 10, L"\x2713 Active");
+                                p.text(af, kGood, x0 + u * 3 / 2 + ns2.cx + u, ty + ns2.cy - as.cy - u * 2 / 10,
+                                       L"\x2713 Active");
                             }
                             ty += p.measure(nf2, name).cy;
                             if (!card.badge.empty()) {
@@ -689,10 +703,12 @@ void render(const State& s)
                 }
                 const SIZE ls = p.measure(lf, label);
                 const int lx = rx + u * 2;
-                p.text(sel ? lfb : lf, r.kind == GuiKind::Info || r.kind == GuiKind::Progress ? kDim : (sel ? kWhite : kText),
-                       lx, cy - ls.cy / 2, label);
+                p.text(sel ? lfb : lf,
+                       r.kind == GuiKind::Info || r.kind == GuiKind::Progress ? kDim : (sel ? kWhite : kText), lx,
+                       cy - ls.cy / 2, label);
                 if (r.changed) // a small dot: not the recommended value
-                    p.ellipse(lx + p.measure(sel ? lfb : lf, label).cx + u * 2 / 3, cy - u * 3 / 10, u * 6 / 10, kAccent);
+                    p.ellipse(lx + p.measure(sel ? lfb : lf, label).cx + u * 2 / 3, cy - u * 3 / 10, u * 6 / 10,
+                              kAccent);
                 const int right = rx + rw - u * 2;
                 if (r.kind == GuiKind::Toggle) {
                     const int th = u * 24 / 10, tw = u * 44 / 10;
@@ -727,8 +743,8 @@ void render(const State& s)
                     if (r.kind == GuiKind::Progress && r.progress >= 0) {
                         const int bw = rw - u * 4, bh = std::max(3, u * 4 / 10);
                         p.box(lx, y + row_h - bh - u / 3, bw, bh, bh / 2, kTrackOff, CLR_INVALID);
-                        p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000), bh, bh / 2, kAccent,
-                              CLR_INVALID);
+                        p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000), bh,
+                              bh / 2, kAccent, CLR_INVALID);
                     }
                 }
                 y += row_h + row_gap;
@@ -785,7 +801,8 @@ void render(const State& s)
                     p.text(rf, kDim, bx + u * 2, y + help_h - u * 3, rec);
                     if (selected->changed) {
                         const SIZE rs = p.measure(rf, rec);
-                        p.ellipse(bx + u * 2 + rs.cx + u * 3 / 2, y + help_h - u * 3 + rs.cy / 2 - u * 3 / 10, u * 6 / 10, kAccent);
+                        p.ellipse(bx + u * 2 + rs.cx + u * 3 / 2, y + help_h - u * 3 + rs.cy / 2 - u * 3 / 10,
+                                  u * 6 / 10, kAccent);
                         p.text(rf, kText2, bx + u * 2 + rs.cx + u * 3 / 2 + u, y + help_h - u * 3, L"You changed this");
                     }
                 }
@@ -816,10 +833,11 @@ void render(const State& s)
                 // left: the Random look
                 {
                     const int x0 = edge, ph = side_w * kGuiTipPicH[0] / kGuiTipPicW[0];
-                    HFONT gf = CreateFontW(-(u * 34 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
-                                           L"Bahnschrift Condensed");
+                    HFONT gf = CreateFontW(-(u * 34 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
+                                           ANTIALIASED_QUALITY, 0, L"Bahnschrift Condensed");
                     HFONT tf = p.font(14, FW_NORMAL), lf2 = p.font(12, FW_NORMAL), vf2 = p.font(15, FW_SEMIBOLD);
-                    const std::wstring note = L"A random look from every style in the game, free. Your own look comes back when you close it.";
+                    const std::wstring note = L"A random look from every style in the game, free. Your own look comes "
+                                              L"back when you close it.";
                     RECT mr{x0 + u * 2, 0, x0 + side_w - u * 2, 10000};
                     const int note_h = p.wrapped(tf, kText2, mr, note, false);
                     const int head_h3 = p.measure(gf, L"RANDOM LOOK").cy;
@@ -833,8 +851,8 @@ void render(const State& s)
                     RECT tr{x0 + u * 2, ty, x0 + side_w - u * 2, ty + note_h + u};
                     p.wrapped(tf, kText2, tr, note);
                     ty += note_h + u * 3 / 2;
-                    const std::pair<const wchar_t*, std::wstring> combos[] = {{L"Open with the keyboard", wide(s.hint_key)},
-                                                                               {L"Open with the controller", wide(s.hint_pad)}};
+                    const std::pair<const wchar_t*, std::wstring> combos[] = {
+                        {L"Open with the keyboard", wide(s.hint_key)}, {L"Open with the controller", wide(s.hint_pad)}};
                     for (const auto& [what, combo] : combos) {
                         p.text(lf2, kDim, x0 + u * 2, ty, what);
                         ty += p.measure(lf2, what).cy;
@@ -860,12 +878,15 @@ void render(const State& s)
                     p.box(tx, list_top, tw, th, 0, kPanel2, kBorder);
                     picture(pic, tx, list_top, tw, ph);
                     p.text(hf, kAccent, tx + u * 2, list_top + ph + u * 3 / 2, L"Tip");
-                    RECT tr{tx + u * 2, list_top + ph + u * 3 / 2 + head_h3 + u, tx + tw - u * 2, list_top + th - bar_h};
+                    RECT tr{tx + u * 2, list_top + ph + u * 3 / 2 + head_h3 + u, tx + tw - u * 2,
+                            list_top + th - bar_h};
                     p.wrapped(tf, kText2, tr, kTips[tip]);
                     // how long this tip stays: a bar along the box's lower edge
                     const int run = static_cast<int>(GetTickCount64() % kTipMs);
                     p.fill(tx, list_top + th - bar_h, tw, bar_h, kTrackOff);
-                    p.fill(tx, list_top + th - bar_h, std::min(tw, static_cast<int>(static_cast<int64_t>(tw) * (run + 500) / kTipMs)), bar_h, kAccent);
+                    p.fill(tx, list_top + th - bar_h,
+                           std::min(tw, static_cast<int>(static_cast<int64_t>(tw) * (run + 500) / kTipMs)), bar_h,
+                           kAccent);
                 }
             }
         }
@@ -875,8 +896,8 @@ void render(const State& s)
             // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
             // white bold condensed capitals with a black outline, each followed by a white rounded key with dark text
             const Keys k = keys_for(s.device, s.pad, s.setup);
-            HFONT f = CreateFontW(-(u * 30 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
-                                  L"Bahnschrift Condensed");
+            HFONT f = CreateFontW(-(u * 30 / 10), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY,
+                                  0, L"Bahnschrift Condensed");
             HFONT kf = p.font(13, FW_BOLD);
             const int cap_h = u * 34 / 10, o = std::max(2, u / 4);
             const int fy = y + (foot_h - cap_h) / 2;
@@ -918,7 +939,8 @@ void render(const State& s)
             const int bx = (W - bw) / 2, by = top + u * 4;
             p.fill(bx - u * 2, by - u * 2, bw + u * 4, bh + u * 4, kPanel);
             p.box(bx, by, bw, bh, u * 8 / 10, kPanel2, kBorder);
-            HFONT hf = p.font(22, FW_SEMIBOLD), lf = p.font(14, FW_NORMAL), vf = p.font(14, FW_SEMIBOLD), sf = p.font(13, FW_SEMIBOLD);
+            HFONT hf = p.font(22, FW_SEMIBOLD), lf = p.font(14, FW_NORMAL), vf = p.font(14, FW_SEMIBOLD),
+                  sf = p.font(13, FW_SEMIBOLD);
             p.text(hf, kText, bx + u * 3, by + u * 2, wide(s.info_title));
             const int head = u * 2 + p.measure(hf, L"X").cy + u * 3 / 2;
             p.fill(bx + u * 3, by + head, bw - u * 6, std::max(1, u / 10), kBorder);
@@ -946,7 +968,8 @@ void render(const State& s)
                 SelectObject(mem, vf);
                 SetTextColor(mem, kText);
                 const std::wstring v = wide(line.substr(c + skip));
-                DrawTextW(mem, v.c_str(), static_cast<int>(v.size()), &vr, DT_SINGLELINE | DT_NOPREFIX | DT_PATH_ELLIPSIS);
+                DrawTextW(mem, v.c_str(), static_cast<int>(v.size()), &vr,
+                          DT_SINGLELINE | DT_NOPREFIX | DT_PATH_ELLIPSIS);
             }
             if (n > vis) {
                 const int sw2 = std::max(3, u * 4 / 10), sx = bx + bw - u * 2 - sw2;
@@ -969,7 +992,8 @@ void render(const State& s)
             p.text(cf, kText, x + kw + u, fy + (cap_h - cs.cy) / 2, L"Close");
             if (n > vis)
                 p.text(lf, kDim, bx + u * 3, fy + (cap_h - p.measure(lf, L"X").cy) / 2,
-                       std::to_wstring(first + 1) + L" - " + std::to_wstring(std::min(n, first + vis)) + L" of " + std::to_wstring(n));
+                       std::to_wstring(first + 1) + L" - " + std::to_wstring(std::min(n, first + vis)) + L" of " +
+                           std::to_wstring(n));
         }
         GdiFlush();
     }
@@ -1074,8 +1098,8 @@ DWORD WINAPI ui_thread(void*)
     wc.lpszClassName = L"ExtendedShopsMenu";
     RegisterClassW(&wc);
     g_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                               wc.lpszClassName, L"ExtendedShops menu", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance,
-                               nullptr);
+                               wc.lpszClassName, L"ExtendedShops menu", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
+                               instance, nullptr);
     MSG msg;
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);
     if (g_window)
@@ -1130,9 +1154,12 @@ void find_pad()
         return;
     tried = true;
     if (HMODULE proxy = GetModuleHandleW(L"xinput1_4.dll")) {
-        g_raw = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
-        g_set_mask = reinterpret_cast<SetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
-        g_get_mask = reinterpret_cast<GetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
+        g_raw =
+            reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
+        g_set_mask = reinterpret_cast<SetMaskFn>(
+            reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
+        g_get_mask = reinterpret_cast<GetMaskFn>(
+            reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
         if (!g_raw)
             g_raw = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
     }
@@ -1156,33 +1183,54 @@ unsigned read_buttons(bool* any_pad)
     PadState st{};
     if (g_raw && g_raw(0, &st) == 0) {
         const WORD w = st.buttons;
-        if (w & 0x0001) b |= kUp;
-        if (w & 0x0002) b |= kDown;
-        if (w & 0x0004) b |= kLeft;
-        if (w & 0x0008) b |= kRight;
-        if (w & 0x1000) b |= kA;
-        if (w & 0x2000) b |= kB;
-        if (w & 0x0100) b |= kLB;
-        if (w & 0x0200) b |= kRB;
+        if (w & 0x0001)
+            b |= kUp;
+        if (w & 0x0002)
+            b |= kDown;
+        if (w & 0x0004)
+            b |= kLeft;
+        if (w & 0x0008)
+            b |= kRight;
+        if (w & 0x1000)
+            b |= kA;
+        if (w & 0x2000)
+            b |= kB;
+        if (w & 0x0100)
+            b |= kLB;
+        if (w & 0x0200)
+            b |= kRB;
         constexpr int kStick = 20000;
-        if (st.ly > kStick) b |= kUp;
-        if (st.ly < -kStick) b |= kDown;
-        if (st.lx < -kStick) b |= kLeft;
-        if (st.lx > kStick) b |= kRight;
+        if (st.ly > kStick)
+            b |= kUp;
+        if (st.ly < -kStick)
+            b |= kDown;
+        if (st.lx < -kStick)
+            b |= kLeft;
+        if (st.lx > kStick)
+            b |= kRight;
         if (any_pad)
             *any_pad = b != 0;
     }
     if (game_in_front()) {
         const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
-        if (down(VK_UP)) b |= kUp;
-        if (down(VK_DOWN)) b |= kDown;
-        if (down(VK_LEFT)) b |= kLeft;
-        if (down(VK_RIGHT)) b |= kRight;
-        if (down(VK_RETURN) || down(VK_SPACE)) b |= kA;
-        if (down(VK_ESCAPE) || down(VK_BACK)) b |= kB;
-        if (down('Q')) b |= kLB;
-        if (down('E')) b |= kRB;
-        if (down(VK_TAB)) b |= down(VK_SHIFT) ? kLB : kRB;
+        if (down(VK_UP))
+            b |= kUp;
+        if (down(VK_DOWN))
+            b |= kDown;
+        if (down(VK_LEFT))
+            b |= kLeft;
+        if (down(VK_RIGHT))
+            b |= kRight;
+        if (down(VK_RETURN) || down(VK_SPACE))
+            b |= kA;
+        if (down(VK_ESCAPE) || down(VK_BACK))
+            b |= kB;
+        if (down('Q'))
+            b |= kLB;
+        if (down('E'))
+            b |= kRB;
+        if (down(VK_TAB))
+            b |= down(VK_SHIFT) ? kLB : kRB;
     }
     return b;
 }
@@ -1190,11 +1238,11 @@ unsigned read_buttons(bool* any_pad)
 // Gameplay actions switched off on pad 0 each frame while the window is open (VISE 0.4.0 scripts/lib/ui_kit_game.luau,
 // traced there for 1.0.2.1); the pad buttons are hidden by the mask anyway, this covers the sticks and the keyboard.
 constexpr uint32_t kBlock[] = {
-    0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0, 0x8FFC75D6,
-    0xCEFD9220, 0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85, 0x06052D11, 0x7DCA9C75,
-    0xB73BCA77, 0xF19BE385, 0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337, 0x7F8D09B8, 0x9959A6F0, 0xF8982F00,
-    0xF63A17F9, 0x26A18F47, 0x09A92B8B, 0xF6BB7378, 0x424BD2D2, 0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7,
-    0x9785CE13, 0x889A626F, 0x4D8FB4C1, 0xFDA83190,
+    0x4CF871D0, 0x0F39B3D4, 0x972F8D1E, 0xE8342FF2, 0x580C4473, 0xF1301666, 0xAC4BD4F1, 0xD9D0E1C0,
+    0x8FFC75D6, 0xCEFD9220, 0x07CE1E61, 0xF84FA74F, 0xB2F377E8, 0xE30CD707, 0xDE794E3E, 0xDB096B85,
+    0x06052D11, 0x7DCA9C75, 0xB73BCA77, 0xF19BE385, 0x9469BE68, 0xCEE12B50, 0xD0842EDF, 0xF78D7337,
+    0x7F8D09B8, 0x9959A6F0, 0xF8982F00, 0xF63A17F9, 0x26A18F47, 0x09A92B8B, 0xF6BB7378, 0x424BD2D2,
+    0xFEFAB9B4, 0x63A0D258, 0x65D24C98, 0x22E0F7E7, 0x9785CE13, 0x889A626F, 0x4D8FB4C1, 0xFDA83190,
 };
 constexpr uint32_t kPauseLook = 0xF4089660; // joaat("HUD_PauseMenu"), the game's pause look over the world
 
@@ -1439,8 +1487,8 @@ void gui_set_content(const std::string& title, const std::string& version, std::
             const GuiRow& x = a.rows[j];
             const GuiRow& y = b.rows[j];
             same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
-                   x.on == y.on && x.progress == y.progress && x.recommended == y.recommended && x.changed == y.changed &&
-                   x.cards == y.cards && x.card == y.card;
+                   x.on == y.on && x.progress == y.progress && x.recommended == y.recommended &&
+                   x.changed == y.changed && x.cards == y.cards && x.card == y.card;
         }
     }
     if (same)
@@ -1495,7 +1543,8 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             g_look_played = !g_open_without_look.exchange(false);
             if (g_look_played)
                 pause_look(host, true);
-            log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") + (vise_menu_open ? ", VISE menu open" : ""));
+            log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
+                (vise_menu_open ? ", VISE menu open" : ""));
         }
         g_open_flag = true;
         poke();

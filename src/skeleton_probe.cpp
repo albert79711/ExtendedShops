@@ -20,10 +20,7 @@ namespace {
 
 constexpr uint32_t kPlayerPedRva = 0x0AB56E38; // CPed* of the played character (Modmee plugin.cpp RVA_PLAYER_PED)
 
-bool readable(uintptr_t p, size_t n)
-{
-    return p >= 0x10000 && extshops::readable(reinterpret_cast<const void*>(p), n);
-}
+bool readable(uintptr_t p, size_t n) { return p >= 0x10000 && extshops::readable(reinterpret_cast<const void*>(p), n); }
 // Copies through ReadProcessMemory: a page the game frees between a check and the copy fails the call, it does not
 // fault the game.
 bool copy(void* dst, uintptr_t src, size_t n)
@@ -55,15 +52,75 @@ uint32_t joaat(const char* s)
 
 // Bones worth naming in the log (body, head, face, teeth). Unknown ids are logged as numbers.
 const char* const kNames[] = {
-    "skel_root", "skel_pelvis", "skel_spine0", "skel_spine1", "skel_spine2", "skel_spine3", "skel_spine4", "skel_spine5",
-    "skel_neck0", "skel_neck1", "skel_neck2", "skel_head", "bm_head", "bm_occipitalis", "bm_throat2", "bm_l_mastoid2",
-    "bm_r_mastoid2", "fb_teeth_root_top", "fb_teeth_root_bot", "fb_teeth_top", "fb_teeth_bot", "fb_jaw", "fb_jaw_root",
-    "fb_tongue", "fb_tongue_root", "fb_l_eyeball", "fb_r_eyeball", "fb_l_iris", "fb_r_iris", "fb_l_pupil", "fb_r_pupil",
-    "fb_upperlip", "fb_lowerlip", "fb_brow", "fb_nose", "fb_head", "fb_root", "fb_face_root", "fb_facial_root",
-    "facial_root", "facial_jaw", "facial_upperteeth", "facial_lowerteeth", "facial_teeth", "facial_tongue",
-    "fa_jaw", "fa_teeth_top", "fa_teeth_bot", "earrig_l_canal", "earrig_r_canal", "earrig_l_lobe", "earrig_r_lobe",
-    "earrig_l_top", "earrig_r_top", "ph_head", "ik_head", "mh_head", "hair_root", "hair_hit", "skel_hair",
-    "teeth_root", "teeth_top", "teeth_bot", "grill", "grill_root", "grillz", "jaw", "head", "root",
+    "skel_root",
+    "skel_pelvis",
+    "skel_spine0",
+    "skel_spine1",
+    "skel_spine2",
+    "skel_spine3",
+    "skel_spine4",
+    "skel_spine5",
+    "skel_neck0",
+    "skel_neck1",
+    "skel_neck2",
+    "skel_head",
+    "bm_head",
+    "bm_occipitalis",
+    "bm_throat2",
+    "bm_l_mastoid2",
+    "bm_r_mastoid2",
+    "fb_teeth_root_top",
+    "fb_teeth_root_bot",
+    "fb_teeth_top",
+    "fb_teeth_bot",
+    "fb_jaw",
+    "fb_jaw_root",
+    "fb_tongue",
+    "fb_tongue_root",
+    "fb_l_eyeball",
+    "fb_r_eyeball",
+    "fb_l_iris",
+    "fb_r_iris",
+    "fb_l_pupil",
+    "fb_r_pupil",
+    "fb_upperlip",
+    "fb_lowerlip",
+    "fb_brow",
+    "fb_nose",
+    "fb_head",
+    "fb_root",
+    "fb_face_root",
+    "fb_facial_root",
+    "facial_root",
+    "facial_jaw",
+    "facial_upperteeth",
+    "facial_lowerteeth",
+    "facial_teeth",
+    "facial_tongue",
+    "fa_jaw",
+    "fa_teeth_top",
+    "fa_teeth_bot",
+    "earrig_l_canal",
+    "earrig_r_canal",
+    "earrig_l_lobe",
+    "earrig_r_lobe",
+    "earrig_l_top",
+    "earrig_r_top",
+    "ph_head",
+    "ik_head",
+    "mh_head",
+    "hair_root",
+    "hair_hit",
+    "skel_hair",
+    "teeth_root",
+    "teeth_top",
+    "teeth_bot",
+    "grill",
+    "grill_root",
+    "grillz",
+    "jaw",
+    "head",
+    "root",
 };
 
 const std::unordered_map<uint32_t, const char*>& names()
@@ -83,7 +140,8 @@ struct Pose {
 
 void qrot(const float* q, const float* v, float* o) // rotates v by unit quaternion q (x, y, z, w)
 {
-    const float tx = 2 * (q[1] * v[2] - q[2] * v[1]), ty = 2 * (q[2] * v[0] - q[0] * v[2]), tz = 2 * (q[0] * v[1] - q[1] * v[0]);
+    const float tx = 2 * (q[1] * v[2] - q[2] * v[1]), ty = 2 * (q[2] * v[0] - q[0] * v[2]),
+                tz = 2 * (q[0] * v[1] - q[1] * v[0]);
     o[0] = v[0] + q[3] * tx + (q[1] * tz - q[2] * ty);
     o[1] = v[1] + q[3] * ty + (q[2] * tx - q[0] * tz);
     o[2] = v[2] + q[3] * tz + (q[0] * ty - q[1] * tx);
@@ -136,11 +194,12 @@ struct Skel {
 bool open_skel(uintptr_t base, Skel& s)
 {
     uintptr_t ped = 0, vt = 0, fn = 0;
-    if (!rd(base + kPlayerPedRva, ped) || !rd(ped, vt) || vt < base || vt >= base + kImageSize1021 || !rd(vt + 0xA8, fn) ||
-        fn < base || fn >= base + kImageSize1021)
+    if (!rd(base + kPlayerPedRva, ped) || !rd(ped, vt) || vt < base || vt >= base + kImageSize1021 ||
+        !rd(vt + 0xA8, fn) || fn < base || fn >= base + kImageSize1021)
         return false;
     const uintptr_t obj = reinterpret_cast<uintptr_t (*)(uintptr_t)>(fn)(ped);
-    if (!rd(obj, s.buf) || !rd(obj + 0x14, s.parts) || !rd(obj + 0x1D0, s.n0) || !rd(obj + 0x1D4, s.count) || !rd(obj + 0x1D8, s.n))
+    if (!rd(obj, s.buf) || !rd(obj + 0x14, s.parts) || !rd(obj + 0x1D0, s.n0) || !rd(obj + 0x1D4, s.count) ||
+        !rd(obj + 0x1D8, s.n))
         return false;
     if (s.n <= 0 || s.n > 4096 || s.count == 0 || s.count > 8192 || s.parts == 0 || s.parts > 64 || s.n0 > s.count)
         return false;
@@ -201,7 +260,8 @@ bool pose_at(const Skel& s, uint32_t bone, bool global, Pose& out)
 void dump(const Skel& s, bool whole_body, void (*log)(const std::string&))
 {
     char line[512];
-    std::snprintf(line, sizeof line, "skeleton probe: player skeleton %p: %u parts, %u body bones, %u bones, %d posed slots",
+    std::snprintf(line, sizeof line,
+                  "skeleton probe: player skeleton %p: %u parts, %u body bones, %u bones, %d posed slots",
                   reinterpret_cast<void*>(s.obj), s.parts, s.n0, s.count, s.n);
     log(line);
     // the head's model-space pose: every bone is also given in the head's own frame (H), to compare heads
@@ -226,7 +286,8 @@ void dump(const Skel& s, bool whole_body, void (*log)(const std::string&))
                 log("skeleton probe:   bone records from " + hex_bytes(bones, 0xC0));
                 for (int off = 0; off < 0x80; off += 8)
                     if (const std::string t = text_at(bones + off); !t.empty()) {
-                        std::snprintf(line, sizeof line, "skeleton probe:   text at bone record +0x%X: %s", off, t.c_str());
+                        std::snprintf(line, sizeof line, "skeleton probe:   text at bone record +0x%X: %s", off,
+                                      t.c_str());
                         log(line);
                     }
             }
@@ -250,17 +311,18 @@ void dump(const Skel& s, bool whole_body, void (*log)(const std::string&))
                 qrot(qc, d, h);
             }
             std::snprintf(line, sizeof line,
-                          "skeleton probe:   b%u id %08X%s%s%s%s parent %d L %s(%.4f %.4f %.4f) q(%.3f %.3f %.3f %.3f) s(%.3f %.3f %.3f) "
+                          "skeleton probe:   b%u id %08X%s%s%s%s parent %d L %s(%.4f %.4f %.4f) q(%.3f %.3f %.3f %.3f) "
+                          "s(%.3f %.3f %.3f) "
                           "M %s(%.4f %.4f %.4f) H(%.4f %.4f %.4f)",
-                          i, id, nm != names().end() ? " " : "", nm != names().end() ? nm->second : "", own.empty() ? "" : " ", own.c_str(), parent_of(s, i),
-                          hl ? "" : "? ", l.t[0], l.t[1], l.t[2], l.q[0], l.q[1], l.q[2], l.q[3], l.s[0], l.s[1], l.s[2],
-                          hg ? "" : "? ", g.t[0], g.t[1], g.t[2], h[0], h[1], h[2]);
+                          i, id, nm != names().end() ? " " : "", nm != names().end() ? nm->second : "",
+                          own.empty() ? "" : " ", own.c_str(), parent_of(s, i), hl ? "" : "? ", l.t[0], l.t[1], l.t[2],
+                          l.q[0], l.q[1], l.q[2], l.q[3], l.s[0], l.s[1], l.s[2], hg ? "" : "? ", g.t[0], g.t[1],
+                          g.t[2], h[0], h[1], h[2]);
             log(line);
         }
         first += s.bones[k];
     }
 }
-
 
 // ---- the meshes the player wears (route as Modmee's facemesh.inc fm_ped_head, GPL-3.0) --------------------------
 // ped +0x28 draw handler, handler +0x150 appearance, appearance +0x28 count / +0x30 list of pieces (0x50 bytes,
@@ -408,8 +470,8 @@ bool pieces_of(uintptr_t base, std::vector<Piece>& out)
 {
     uintptr_t ped = 0, handler = 0, app = 0, arr = 0;
     uint32_t cnt = 0;
-    if (!rd(base + kPlayerPedRva, ped) || !rd(ped + 0x28, handler) || !rd(handler + 0x150, app) || !rd(app + 0x28, cnt) ||
-        !rd(app + 0x30, arr) || cnt == 0 || cnt > 64 || !readable(arr, size_t(cnt) * 0x50))
+    if (!rd(base + kPlayerPedRva, ped) || !rd(ped + 0x28, handler) || !rd(handler + 0x150, app) ||
+        !rd(app + 0x28, cnt) || !rd(app + 0x30, arr) || cnt == 0 || cnt > 64 || !readable(arr, size_t(cnt) * 0x50))
         return false;
     for (uint32_t e = 0; e < cnt; ++e) {
         Piece p;
@@ -420,7 +482,6 @@ bool pieces_of(uintptr_t base, std::vector<Piece>& out)
     return true;
 }
 
-
 // ---- Modmee-style walk (facemesh.inc fm_walk_thread, GPL-3.0): from the player's draw handler and appearance a few
 // steps through ordinary memory, then pointers inside the resource memory only, deep; vertex blobs lie at 64 KiB
 // boundaries. Runs on its own thread (reads only, through ReadProcessMemory).
@@ -430,8 +491,8 @@ struct WalkState {
     size_t nodes = 0;
     double secs = 0;
     struct Copy {
-        uintptr_t at;    // where the bytes were found
-        uintptr_t blob;  // the blob whose base (kind 0) or step (kind 1) they repeat
+        uintptr_t at;   // where the bytes were found
+        uintptr_t blob; // the blob whose base (kind 0) or step (kind 1) they repeat
         int kind;
         uint8_t around[48];
     };
@@ -546,7 +607,8 @@ void walk_thread(uintptr_t handler, uintptr_t app)
     for (const Blob& b : hits) {
         bool same = std::fabs((b.hi[2] - b.lo[2]) - g_walk_box.h()) < 0.006f;
         for (int a = 0; a < 2; ++a)
-            same = same && std::fabs(b.lo[a] - g_walk_box.lo[a]) < 0.006f && std::fabs(b.hi[a] - g_walk_box.hi[a]) < 0.006f;
+            same = same && std::fabs(b.lo[a] - g_walk_box.lo[a]) < 0.006f &&
+                   std::fabs(b.hi[a] - g_walk_box.hi[a]) < 0.006f;
         if (!same)
             continue;
         uint8_t pat[2][12];
@@ -564,7 +626,8 @@ void walk_thread(uintptr_t handler, uintptr_t app)
                         continue;
                     WalkState::Copy c{at, b.at, k, {}};
                     copy(c.around, at - 16, sizeof c.around);
-                    if (std::none_of(copies.begin(), copies.end(), [&](const WalkState::Copy& x) { return x.at == at; }))
+                    if (std::none_of(copies.begin(), copies.end(),
+                                     [&](const WalkState::Copy& x) { return x.at == at; }))
                         copies.push_back(c);
                 }
         }
@@ -596,10 +659,11 @@ void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string
             continue; // only the head's pieces are searched for their vertices
         for (const Blob& b : blobs_of(p.model)) {
             std::snprintf(line, sizeof line,
-                          "mesh probe:   blob %p: %u vertices, base %.5f %.5f %.5f step %.6g %.6g %.6g; x %.4f..%.4f y %.4f..%.4f "
+                          "mesh probe:   blob %p: %u vertices, base %.5f %.5f %.5f step %.6g %.6g %.6g; x %.4f..%.4f y "
+                          "%.4f..%.4f "
                           "z %.4f..%.4f",
-                          reinterpret_cast<void*>(b.at), b.n, b.base[0], b.base[1], b.base[2], b.step[0], b.step[1], b.step[2],
-                          b.lo[0], b.hi[0], b.lo[1], b.hi[1], b.lo[2], b.hi[2]);
+                          reinterpret_cast<void*>(b.at), b.n, b.base[0], b.base[1], b.base[2], b.step[0], b.step[1],
+                          b.step[2], b.lo[0], b.hi[0], b.lo[1], b.hi[1], b.lo[2], b.hi[2]);
             log(line);
         }
     }
@@ -631,7 +695,8 @@ void fit_undo(void (*log)(const std::string&))
     int back = 0;
     for (auto it = g_moved.rbegin(); it != g_moved.rend(); ++it) {
         std::vector<uint8_t> now(it->mine.size());
-        if (copy(now.data(), it->at, now.size()) && now == it->mine && write_mem(it->at, it->old.data(), it->old.size()))
+        if (copy(now.data(), it->at, now.size()) && now == it->mine &&
+            write_mem(it->at, it->old.data(), it->old.size()))
             ++back;
     }
     log("fit test: " + std::to_string(back) + " of " + std::to_string(g_moved.size()) + " changes put back");
@@ -659,7 +724,6 @@ bool blob_matches(const Blob& bl, const Box& mb)
     return same;
 }
 
-
 // Words for positions in a box: the decode of parse_blob turned round (x, y 24-bit, z 16-bit).
 uint64_t encode_word(const float* base, const float* step, const double* p)
 {
@@ -669,8 +733,8 @@ uint64_t encode_word(const float* base, const float* step, const double* p)
         double t = step[k] > 0 ? std::round((p[k] - base[k]) / step[k]) : 0;
         q[k] = static_cast<uint32_t>(std::min(std::max(t, 0.0), top[k]));
     }
-    return uint64_t(q[0] & 0xFF) | (uint64_t(q[1] & 0xFF) << 8) | (uint64_t(q[0] >> 8) << 16) | (uint64_t(q[1] >> 8) << 32) |
-           (uint64_t(q[2]) << 48);
+    return uint64_t(q[0] & 0xFF) | (uint64_t(q[1] & 0xFF) << 8) | (uint64_t(q[0] >> 8) << 16) |
+           (uint64_t(q[1] >> 8) << 32) | (uint64_t(q[2]) << 48);
 }
 
 // Moves a blob's points by dy/dz the way Modmee's clothing shapes write (clothmesh.inc cm_words/cm_put, GPL-3.0): a box
@@ -709,7 +773,8 @@ bool move_blob(const Blob& bl, float dy, float dz, void (*log)(const std::string
     float nb[3], ns[3];
     for (int k = 0; k < 3; ++k) {
         // the old box and the new points together
-        const double l = std::min<double>(lo[k], base[k]), h = std::max<double>(hi[k], base[k] + double(step[k]) * top[k]);
+        const double l = std::min<double>(lo[k], base[k]),
+                     h = std::max<double>(hi[k], base[k] + double(step[k]) * top[k]);
         nb[k] = static_cast<float>(l);
         ns[k] = static_cast<float>((h - l) / top[k]);
     }
@@ -723,7 +788,8 @@ bool move_blob(const Blob& bl, float dy, float dz, void (*log)(const std::string
     if (!patch(bl.at + 0x80, nw.data(), nw.size() * 8) || !patch(bl.at + 0x60, box, sizeof box))
         return false;
     char line[300];
-    std::snprintf(line, sizeof line, "fit test: blob %p (%u vertices) points moved y %.4f z %.4f; box z %.4f step %.3g -> %.4f step %.3g",
+    std::snprintf(line, sizeof line,
+                  "fit test: blob %p (%u vertices) points moved y %.4f z %.4f; box z %.4f step %.3g -> %.4f step %.3g",
                   reinterpret_cast<void*>(bl.at), bl.n, dy, dz, base[2], step[2], nb[2], ns[2]);
     log(line);
     return true;
@@ -773,13 +839,13 @@ std::vector<Blob> blobs_near(uintptr_t entry, const Box& box)
     return out;
 }
 
-
 // ---- model swap test: kits whose part names a male-body grill model get the female grill model (Lucia) ----------
 // Kit store (item_tables.cpp): stores at RVA 0xAB566C0, 0x30 bytes each: +0x10 records (0x58 bytes: +0 kit, +4 base
 // kit, +8 part count, +0x10 parts), +0x18 group count, +0x20 groups (0xD0: 16 control bytes, 16 slots {hash, index, u32}).
 // Parts 184 bytes: +0 slot, +8 model, material, two more (as in character_kits_streamed.zmt).
-constexpr uint64_t kMaleGrills[] = {0x2767914AD41EAA07ull, 0x530EEF16B829CEFFull, 0xA7303526CB270B70ull}; // teethaccsgrills_mr1_001/002/004
-constexpr uint64_t kFemaleGrill = 0x9B29D574E588E437ull;                                                  // teethaccsgrills_fr1_001
+constexpr uint64_t kMaleGrills[] = {0x2767914AD41EAA07ull, 0x530EEF16B829CEFFull,
+                                    0xA7303526CB270B70ull}; // teethaccsgrills_mr1_001/002/004
+constexpr uint64_t kFemaleGrill = 0x9B29D574E588E437ull;    // teethaccsgrills_fr1_001
 
 void fit_swap(void (*log)(const std::string&))
 {
@@ -795,8 +861,8 @@ void fit_swap(void (*log)(const std::string&))
         uintptr_t records = 0, ctrl = 0;
         uint32_t groups = 0;
         uint8_t ready = 0;
-        if (!rd(store + 0x28, ready) || ready != 1 || !rd(store + 0x10, records) || !rd(store + 0x18, groups) || !rd(store + 0x20, ctrl) ||
-            !groups || groups > (1u << 20))
+        if (!rd(store + 0x28, ready) || ready != 1 || !rd(store + 0x10, records) || !rd(store + 0x18, groups) ||
+            !rd(store + 0x20, ctrl) || !groups || groups > (1u << 20))
             break;
         std::vector<uint8_t> g(size_t(groups) * 0xD0);
         if (!copy(g.data(), ctrl, g.size()))
@@ -824,8 +890,9 @@ void fit_swap(void (*log)(const std::string&))
                     if (patch(parts + size_t(k) * 184 + 8, &kFemaleGrill, 8)) {
                         ++swapped;
                         if (swapped <= 40) {
-                            std::snprintf(line, sizeof line, "swap test: store %d kit %08X part %u model %016llX -> female grill", st, hash, k,
-                                          static_cast<unsigned long long>(model));
+                            std::snprintf(line, sizeof line,
+                                          "swap test: store %d kit %08X part %u model %016llX -> female grill", st,
+                                          hash, k, static_cast<unsigned long long>(model));
                             log(line);
                         }
                     }
@@ -833,7 +900,8 @@ void fit_swap(void (*log)(const std::string&))
             }
         }
     }
-    log("swap test: " + std::to_string(swapped) + " of " + std::to_string(seen) + " male grill parts got the female grill model; "
+    log("swap test: " + std::to_string(swapped) + " of " + std::to_string(seen) +
+        " male grill parts got the female grill model; "
         "take the grill off and put it on again");
 }
 
@@ -872,14 +940,15 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
     std::vector<Cand> c;
     for (const Piece& p : pieces) {
         Box b;
-        if (p.model && model_box(p.model, b) && b.w() > 0.045f && b.w() < 0.09f && b.d() > 0.02f && b.d() < 0.09f && b.h() > 0.012f &&
-            b.h() < 0.06f && std::fabs(b.cx()) < 0.01f && b.lo[2] > 1.2f)
+        if (p.model && model_box(p.model, b) && b.w() > 0.045f && b.w() < 0.09f && b.d() > 0.02f && b.d() < 0.09f &&
+            b.h() > 0.012f && b.h() < 0.06f && std::fabs(b.cx()) < 0.01f && b.lo[2] > 1.2f)
             c.push_back({p.model, b});
     }
     char line[400];
     for (const Cand& k : c) {
         std::snprintf(line, sizeof line, "fit test: mouth-sized piece %p x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f",
-                      reinterpret_cast<void*>(k.model), k.b.lo[0], k.b.hi[0], k.b.lo[1], k.b.hi[1], k.b.lo[2], k.b.hi[2]);
+                      reinterpret_cast<void*>(k.model), k.b.lo[0], k.b.hi[0], k.b.lo[1], k.b.hi[1], k.b.lo[2],
+                      k.b.hi[2]);
         log(line);
     }
     if (c.size() < 2) {
@@ -895,8 +964,8 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
             grill = &k;
     }
     const float dz = mouth->b.cz() - grill->b.cz(), dy = mouth->b.lo[1] - grill->b.lo[1];
-    std::snprintf(line, sizeof line, "fit test: grill %p moves by y %.4f z %.4f onto the mouth piece %p", reinterpret_cast<void*>(grill->model),
-                  dy, dz, reinterpret_cast<void*>(mouth->model));
+    std::snprintf(line, sizeof line, "fit test: grill %p moves by y %.4f z %.4f onto the mouth piece %p",
+                  reinterpret_cast<void*>(grill->model), dy, dz, reinterpret_cast<void*>(mouth->model));
     log(line);
     if (dz > -0.01f) {
         log("fit test: the grill is not above the mouth - nothing moved");
@@ -937,8 +1006,8 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
 void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&))
 {
     char line[400];
-    std::snprintf(line, sizeof line, "fit test: vertex search done in %.1f s, %zu nodes, %zu vertex blobs", g_walk.secs, g_walk.nodes,
-                  g_walk.hits.size());
+    std::snprintf(line, sizeof line, "fit test: vertex search done in %.1f s, %zu nodes, %zu vertex blobs", g_walk.secs,
+                  g_walk.nodes, g_walk.hits.size());
     log(line);
     for (const Blob& bl : g_walk.hits) {
         int piece = -1;
@@ -949,9 +1018,11 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         }
         if (piece < 0)
             continue;
-        std::snprintf(line, sizeof line, "fit test:   blob %p %u vertices piece %d base %.5f %.5f %.5f x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f",
-                      reinterpret_cast<void*>(bl.at), bl.n, piece, bl.base[0], bl.base[1], bl.base[2], bl.lo[0], bl.hi[0], bl.lo[1],
-                      bl.hi[1], bl.lo[2], bl.hi[2]);
+        std::snprintf(
+            line, sizeof line,
+            "fit test:   blob %p %u vertices piece %d base %.5f %.5f %.5f x %.4f..%.4f y %.4f..%.4f z %.4f..%.4f",
+            reinterpret_cast<void*>(bl.at), bl.n, piece, bl.base[0], bl.base[1], bl.base[2], bl.lo[0], bl.hi[0],
+            bl.lo[1], bl.hi[1], bl.lo[2], bl.hi[2]);
         log(line);
     }
     g_grill_blobs.clear();
@@ -961,7 +1032,8 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
         g_grill_blobs.push_back(bl);
         move_blob(bl, g_pending_dy, g_pending_dz, log);
     }
-    std::snprintf(line, sizeof line, "fit test: %zu copies of a grill blob's base/step elsewhere", g_walk.copies.size());
+    std::snprintf(line, sizeof line, "fit test: %zu copies of a grill blob's base/step elsewhere",
+                  g_walk.copies.size());
     log(line);
     for (const WalkState::Copy& c : g_walk.copies) {
         std::string hx;
@@ -972,8 +1044,8 @@ void walk_done(const std::vector<Piece>& pieces, void (*log)(const std::string&)
             if (i % 4 == 3)
                 hx += ' ';
         }
-        std::snprintf(line, sizeof line, "fit test:   %s copy at %p (blob %p): %s", c.kind ? "step" : "base", reinterpret_cast<void*>(c.at),
-                      reinterpret_cast<void*>(c.blob), hx.c_str());
+        std::snprintf(line, sizeof line, "fit test:   %s copy at %p (blob %p): %s", c.kind ? "step" : "base",
+                      reinterpret_cast<void*>(c.at), reinterpret_cast<void*>(c.blob), hx.c_str());
         log(line);
         if (c.kind == 0) {
             float f[3];

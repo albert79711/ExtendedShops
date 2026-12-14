@@ -36,14 +36,14 @@ struct GuiCard {
 
 struct GuiRow {
     GuiKind kind = GuiKind::Info;
-    std::string id;          // what gui_tick reports
+    std::string id; // what gui_tick reports
     std::string label;
-    std::string help;        // explanation under the list while the row is selected
-    std::string value;       // Choice: the value; Toggle: a note beside the switch; Info / Progress: the text right
-    bool on = false;         // Toggle
-    int progress = -1;       // Progress: 0..1000
-    std::string recommended; // "On", "Off", a value; empty = none
-    bool changed = false;    // differs from the recommended value (a small mark)
+    std::string help;           // explanation under the list while the row is selected
+    std::string value;          // Choice: the value; Toggle: a note beside the switch; Info / Progress: the text right
+    bool on = false;            // Toggle
+    int progress = -1;          // Progress: 0..1000
+    std::string recommended;    // "On", "Off", a value; empty = none
+    bool changed = false;       // differs from the recommended value (a small mark)
     std::vector<GuiCard> cards; // Cards
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
 };
@@ -65,7 +65,7 @@ void gui_stop();
 void gui_open(bool setup);
 void gui_open_over_pause_menu(); // From the game's pause menu entry (no own pause look)
 void gui_close();
-bool gui_is_open();    // any thread; other input users (random look panel) stay quiet while true
+bool gui_is_open(); // any thread; other input users (random look panel) stay quiet while true
 bool gui_in_setup();
 // Plugin thread, every frame: reads the keys, hides them from the game, returns what was chosen. A closed window
 // returns {"__closed", setup ? 1 : 0} once. `vise_menu_open`: the VISE menu is still open (opened from there): the

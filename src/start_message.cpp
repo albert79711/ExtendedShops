@@ -19,9 +19,9 @@ constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED
 constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull; // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
 constexpr char kShowHint[] = "VISE::_SHOW_HINT";           // (title, body, seconds, 0, 0, 0, 0) -> message id
 constexpr char kShowObjective[] = "VISE::_SHOW_OBJECTIVE"; // (words, ms) -> id, 0 = the line is taken
-constexpr double kQuietSeconds = 6.0;   // the player has been in the game this long without a loading screen
+constexpr double kQuietSeconds = 6.0; // the player has been in the game this long without a loading screen
 constexpr float kShownSeconds = 7.0f;
-constexpr int kMostTries = 5;           // the game turns a hint down while another message is up
+constexpr int kMostTries = 5;                              // the game turns a hint down while another message is up
 constexpr wchar_t kShownMark[] = L"EXTENDEDSHOPS_GREETED"; // outlives a hot reload of the mod, not the game
 
 } // namespace
@@ -57,7 +57,8 @@ bool accept_down()
     using GetState = DWORD(WINAPI*)(DWORD, PadState*);
     static const GetState get = [] {
         const HMODULE pad = GetModuleHandleW(L"xinput1_4.dll");
-        return pad ? reinterpret_cast<GetState>(reinterpret_cast<void*>(GetProcAddress(pad, "XInputGetState"))) : nullptr;
+        return pad ? reinterpret_cast<GetState>(reinterpret_cast<void*>(GetProcAddress(pad, "XInputGetState")))
+                   : nullptr;
     }();
     PadState state{};
     return get && get(0, &state) == 0 && (state.buttons & 0x1000) != 0; // XINPUT_GAMEPAD_A
@@ -183,8 +184,8 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
     return false;
 }
 
-void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
-                        void (*log)(const std::string&))
+void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title,
+                        const std::string& body, void (*log)(const std::string&))
 {
     static bool done = GetEnvironmentVariableW(kShownMark, nullptr, 0) != 0;
     static double quiet = 0.0, since_check = 0.0;
@@ -206,7 +207,8 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
         return;
     }
     if (mod_picture_held() && image_base) {
-        const uint32_t id = show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
+        const uint32_t id =
+            show_card(image_base, title, body, mod_picture_key(), mod_picture_texture(), kShownSeconds, log);
         if (id) {
             done = true;
             overlay_hold(false);
@@ -229,7 +231,8 @@ void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt,
     if (shown)
         SetEnvironmentVariableW(kShownMark, L"1");
     if (log)
-        log(shown ? "start message shown in the mod's own window" : "start message: not shown (no card, no own window)");
+        log(shown ? "start message shown in the mod's own window"
+                  : "start message: not shown (no card, no own window)");
 }
 
 } // namespace extshops

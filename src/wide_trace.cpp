@@ -225,10 +225,7 @@ int install_wide_trace(uintptr_t base, void (*log)(const std::string&), std::str
     return hooked;
 }
 
-void wide_trace_configure(const std::wstring& dir)
-{
-    g_dir = dir;
-}
+void wide_trace_configure(const std::wstring& dir) { g_dir = dir; }
 
 bool wide_trace_focus_requested(const std::wstring& dir)
 {
@@ -291,7 +288,8 @@ void wide_trace_focus(uint32_t key, bool npc_tattoo)
     if (g_log && g_focus_lines.fetch_add(1) < kFocusMostLines) {
         char line[120];
         std::snprintf(line, sizeof line, "focus trace: +%llu ms kit property 002F77D9 read of %08X%s",
-                      static_cast<unsigned long long>(now - g_focus_start.load()), key, npc_tattoo ? " (NPC tattoo)" : "");
+                      static_cast<unsigned long long>(now - g_focus_start.load()), key,
+                      npc_tattoo ? " (NPC tattoo)" : "");
         g_log(line);
     }
 }
@@ -383,8 +381,8 @@ void wide_trace_purchase_started(const std::string& why)
                 got.push_back(e);
         }
     }
-    g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" +
-          std::to_string(got.size()) + "):");
+    g_log("purchase black box: " + why + " -- the game's native events of the last 5 s (" + std::to_string(got.size()) +
+          "):");
     const size_t skip = got.size() > 800 ? got.size() - 800 : 0; // the newest 800 when there are more
     if (skip)
         g_log("purchase black box: the oldest " + std::to_string(skip) + " events left out");

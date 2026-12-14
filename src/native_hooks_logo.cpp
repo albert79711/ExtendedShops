@@ -76,7 +76,8 @@ namespace {
 // (Hooked at the inner function: the outer one, 0x4F66960, starts with a thread-local read that LarpCity rewrites.)
 constexpr uint32_t kAssetEntryRva = 0x04F66AC0u;
 
-constexpr uint8_t kAssetEntryCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x80, 0x3D};
+constexpr uint8_t kAssetEntryCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41,
+                                       0x54, 0x56, 0x57, 0x55, 0x53, 0x80, 0x3D};
 
 constexpr uint64_t kStandInPictureKey = 0x0A8BC6139C4FB713ull;
 
@@ -104,8 +105,9 @@ void log_stand_in_entry()
     if (entry)
         ReadProcessMemory(GetCurrentProcess(), entry, cells, sizeof cells, &got);
     char text[420];
-    int at = std::snprintf(text, sizeof text, "logo: stand-in picture's asset entry %p (the logo was asked for %u times):",
-                           entry, g_logo_asset_asks.load());
+    int at = std::snprintf(text, sizeof text,
+                           "logo: stand-in picture's asset entry %p (the logo was asked for %u times):", entry,
+                           g_logo_asset_asks.load());
     for (const uint64_t c : cells)
         if (at > 0 && at < static_cast<int>(sizeof text) - 20)
             at += std::snprintf(text + at, sizeof text - at, " %llX", static_cast<unsigned long long>(c));
@@ -181,7 +183,8 @@ void pin_lent_slot(const void* entry)
         return;
     uint64_t table = 0;
     if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(g_game_base + kSlotTableRva), &table,
-                           sizeof table, &got) || !table)
+                           sizeof table, &got) ||
+        !table)
         return;
     auto* const record = reinterpret_cast<uint8_t*>(table + uint64_t(slot) * 16);
     uint64_t resource = 0;
@@ -198,8 +201,9 @@ void pin_lent_slot(const void* entry)
     pinned.insert(slot);
     const uint16_t before = __atomic_fetch_add(reinterpret_cast<uint16_t*>(record + 8), kSlotHolds, __ATOMIC_SEQ_CST);
     char text[180];
-    std::snprintf(text, sizeof text, "logo: picture slot %04X lent to the logo is now held by the mod too (holders %u -> %u)",
-                  slot, before, static_cast<unsigned>(static_cast<uint16_t>(before + kSlotHolds)));
+    std::snprintf(text, sizeof text,
+                  "logo: picture slot %04X lent to the logo is now held by the mod too (holders %u -> %u)", slot,
+                  before, static_cast<unsigned>(static_cast<uint16_t>(before + kSlotHolds)));
     g_log(text);
 }
 
@@ -356,8 +360,8 @@ void* detour_asset_entry(uint64_t key)
     void* entry = g_orig_asset_entry(kStandInPictureKey);
     static std::atomic<int> lines{0};
     if (developer() && lines.fetch_add(1) < 3)
-        g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given" :
-                      "dev: logo asked for in the asset list, the stand-in picture is NOT there");
+        g_log(entry ? "dev: logo asked for in the asset list, stand-in entry given"
+                    : "dev: logo asked for in the asset list, the stand-in picture is NOT there");
     static std::atomic<int> state{-1}; // 0 stand-in loaded, 1 another picture given, 2 nothing loaded found
     int now_state = 0;
     uint64_t other = 0;
@@ -387,11 +391,13 @@ void* detour_asset_entry(uint64_t key)
         pin_lent_slot(entry);
     if (state.exchange(now_state) != now_state && g_log) {
         char text[200];
-        std::snprintf(text, sizeof text,
-                      now_state == 0 ? "logo: the stand-in picture is loaded, its entry is given" :
-                      now_state == 1 ? "logo: the stand-in picture is not loaded, the entry of loaded picture %016llX is given instead" :
-                                       "logo: the stand-in picture is not loaded and no other loaded picture is known: the logo cannot show",
-                      static_cast<unsigned long long>(other));
+        std::snprintf(
+            text, sizeof text,
+            now_state == 0 ? "logo: the stand-in picture is loaded, its entry is given"
+            : now_state == 1
+                ? "logo: the stand-in picture is not loaded, the entry of loaded picture %016llX is given instead"
+                : "logo: the stand-in picture is not loaded and no other loaded picture is known: the logo cannot show",
+            static_cast<unsigned long long>(other));
         g_log(text);
     }
     return entry;
@@ -415,8 +421,8 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
         void* const answer = mod_picture_asset(context, data, place);
         static std::atomic<int> lines{0};
         if (developer() && lines.fetch_add(1) < 5)
-            g_log(answer ? "dev: logo asked for at the picture lookup, answered" :
-                           "dev: logo asked for at the picture lookup, NO answer (store lookup or wrap failed)");
+            g_log(answer ? "dev: logo asked for at the picture lookup, answered"
+                         : "dev: logo asked for at the picture lookup, NO answer (store lookup or wrap failed)");
         return answer;
     }
     void* result = g_orig_asset_lookup(context, data, key, place);
@@ -432,8 +438,8 @@ void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
     if (!known && count < std::size(seen)) {
         seen[count++] = key;
         char line[120];
-        std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s", static_cast<unsigned long long>(key),
-                      result ? "found" : "not found");
+        std::snprintf(line, sizeof line, "dev: picture asked for, key %016llX, %s",
+                      static_cast<unsigned long long>(key), result ? "found" : "not found");
         g_log(line);
     }
     return result;
@@ -446,18 +452,18 @@ void hook_logo_pictures(uintptr_t image_base, StyleRules& rules, HookReport& r)
 {
     // The logo: both or none (a tile must not be promised a picture that cannot be answered).
     if (rules.settings().logo || developer()) {
-        const bool logo =
-            hook_code(image_base, kAssetEntryRva, kAssetEntryCode, sizeof kAssetEntryCode, &detour_asset_entry,
-                      &g_orig_asset_entry, "picture asset list", r.details) &&
-            hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
-                      &g_orig_asset_lookup, "picture lookup", r.details);
+        const bool logo = hook_code(image_base, kAssetEntryRva, kAssetEntryCode, sizeof kAssetEntryCode,
+                                    &detour_asset_entry, &g_orig_asset_entry, "picture asset list", r.details) &&
+                          hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
+                                    &detour_asset_lookup, &g_orig_asset_lookup, "picture lookup", r.details);
         // The logo's own answers; without all three the logo falls back to the lent entry.
         if (logo && g_logo_own_entry) {
             g_logo_own_entry =
                 hook_code(image_base, kPictureRefRva, kPictureRefCode, sizeof kPictureRefCode, &detour_picture_ref,
                           &g_orig_picture_ref, "picture reference (logo)", r.details) &&
                 hook_code(image_base, kHolderLoadedRva, kHolderLoadedCode, sizeof kHolderLoadedCode,
-                          &detour_holder_loaded, &g_orig_holder_loaded, "picture holder loaded test (logo)", r.details) &&
+                          &detour_holder_loaded, &g_orig_holder_loaded, "picture holder loaded test (logo)",
+                          r.details) &&
                 hook_code(image_base, kPictureSizeRva, kPictureSizeCode, sizeof kPictureSizeCode, &detour_picture_size,
                           &g_orig_picture_size, "picture size (logo)", r.details);
             r.details += g_logo_own_entry ? "logo: own answers, no entry of the game's asset list is lent to it\n"

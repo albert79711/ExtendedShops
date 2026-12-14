@@ -72,8 +72,8 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
 {
     if (g_dressing.load(std::memory_order_relaxed))
         return;
-    const bool player = ped_lo == g_player_lo.load(std::memory_order_relaxed) &&
-                        ped_hi == g_player_hi.load(std::memory_order_relaxed);
+    const bool player =
+        ped_lo == g_player_lo.load(std::memory_order_relaxed) && ped_hi == g_player_hi.load(std::memory_order_relaxed);
     {
         static std::atomic<int> lines{0};
         if (!player && (ped_lo || ped_hi)) {
@@ -81,7 +81,8 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
             g_other_ped_hi.store(ped_hi, std::memory_order_relaxed);
             g_other_ped_ms.store(GetTickCount64(), std::memory_order_relaxed);
             if (fresh && lines.fetch_add(1) < 20)
-                log("the game's scripts dress a ped that is not the player (%016llX %016llX; the player is %016llX %016llX)",
+                log("the game's scripts dress a ped that is not the player (%016llX %016llX; the player is %016llX "
+                    "%016llX)",
                     static_cast<unsigned long long>(ped_lo), static_cast<unsigned long long>(ped_hi),
                     static_cast<unsigned long long>(g_player_lo.load(std::memory_order_relaxed)),
                     static_cast<unsigned long long>(g_player_hi.load(std::memory_order_relaxed)));
@@ -418,10 +419,15 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             const TakeOff step = take_off_inventory_item(inventory, item, &answer);
             // The game unequips an item by a request it works off later (its answer is the request's number).
             log("the mod's styles removed in a shop: %s %08X: %s (request %lld)",
-                own_styles.count(item) ? "the game's own style" : i < others ? "the other character's style" : item == tile ? "the tile" : "booked NPC style", item,
-                step == TakeOff::Asked ? "worn, the game was asked to take it off" :
-                step == TakeOff::NotWorn ? "in the inventory, not worn" :
-                step == TakeOff::NotFound ? "not found in the inventory" : "inventory calls missing",
+                own_styles.count(item) ? "the game's own style"
+                : i < others           ? "the other character's style"
+                : item == tile         ? "the tile"
+                                       : "booked NPC style",
+                item,
+                step == TakeOff::Asked      ? "worn, the game was asked to take it off"
+                : step == TakeOff::NotWorn  ? "in the inventory, not worn"
+                : step == TakeOff::NotFound ? "not found in the inventory"
+                                            : "inventory calls missing",
                 static_cast<long long>(answer));
             if (step == TakeOff::Asked) {
                 ++removed;
@@ -459,7 +465,10 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 const bool worn = n && inventory_item_worn(inventory, item);
                 if (n && g_options.developer)
                     log("dev: remove tile: own style %08X (%s): held, %s", item,
-                        hairstyle ? "hairstyle" : a ? "other kind" : "kind unknown", worn ? "WORN" : "not worn");
+                        hairstyle ? "hairstyle"
+                        : a       ? "other kind"
+                                  : "kind unknown",
+                        worn ? "WORN" : "not worn");
                 if (!n || !hairstyle)
                     continue;
                 if (worn)
@@ -482,11 +491,14 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (!g_removal_check.empty() && !g_removal_check_at)
         g_removal_check_at = GetTickCount64() + 2000;
     if (g_options.developer)
-        log("dev: remove tile: the inventory mirrors transactions: %s", inventory_mirrors_transactions() ? "yes" : "no");
+        log("dev: remove tile: the inventory mirrors transactions: %s",
+            inventory_mirrors_transactions() ? "yes" : "no");
     log("the mod's styles removed in a shop (tile %08X): %zu kept NPC styles of model %08X taken off; items of the "
         "mod: taking off asked for %zu of %zu held in inventory %08X%s",
         tile, kept.size(), model, removed, owned, inventory,
-        !inventory ? " (no purchase seen yet, inventory not known)" : inventory_calls_ready() ? "" : " (inventory calls missing)");
+        !inventory                ? " (no purchase seen yet, inventory not known)"
+        : inventory_calls_ready() ? ""
+                                  : " (inventory calls missing)");
     // An NPC style of the tile's kinds the ped wears without the list or the inventory knowing it (put on by an
     // older version of the mod, or bought while the inventory did not book it) comes off as well.
     {
@@ -499,7 +511,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                     return;
                 g_take_off.push_back(kit);
                 log("the mod's styles removed in a shop: NPC style %08X is on the player without being on the mod's "
-                    "list or worn in the inventory: taken off as well", kit);
+                    "list or worn in the inventory: taken off as well",
+                    kit);
                 std::lock_guard<SafeMutex> g(g_mutex);
                 auto& off = g_off[model];
                 if (std::find(off.begin(), off.end(), kit) == off.end()) {
@@ -544,10 +557,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                         remove_collection_item(stored, real);
             }
             log("the mod's styles removed in a shop: %zu styles taken out of the character's stored outfit (character "
-                "%08X, outfit %08X, collection %08X)", asked, who, outfit, stored);
+                "%08X, outfit %08X, collection %08X)",
+                asked, who, outfit, stored);
         } else {
             log("the mod's styles removed in a shop: the character's stored outfit is not known (character %08X, "
-                "outfit %08X): the shop may put the styles back on", who, outfit);
+                "outfit %08X): the shop may put the styles back on",
+                who, outfit);
         }
     }
     g_dressing = false;
@@ -568,7 +583,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (quiet)
         return;
     if (!g_options.removed_text.empty() &&
-        !(g_options.removed_alert && !overlay_ready() && show_alert(find_game_image(), g_options.removed_text, g_log)) &&
+        !(g_options.removed_alert && !overlay_ready() &&
+          show_alert(find_game_image(), g_options.removed_text, g_log)) &&
         !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
@@ -604,12 +620,13 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
         inventory = g_inventory.load(std::memory_order_relaxed);
     constexpr uint32_t kBarber = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
                                  group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup);
-    constexpr uint32_t kStudio = group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) |
-                                 group_bit(StyleGroup::Grills);
+    constexpr uint32_t kStudio =
+        group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Grills);
     const struct {
         uint32_t mask;
         const ResetAction* action;
-    } passes[] = {{kBarber, &kResetActions[0]}, {kStudio, &kResetActions[1]}, {group_bit(StyleGroup::Nails), &kResetActions[4]}};
+    } passes[] = {
+        {kBarber, &kResetActions[0]}, {kStudio, &kResetActions[1]}, {group_bit(StyleGroup::Nails), &kResetActions[4]}};
     size_t done = 0;
     for (const auto& p : passes) {
         if (!(groups & p.mask))

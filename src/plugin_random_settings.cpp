@@ -25,9 +25,9 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.makeup_chance = num(L"makeup_chance", 80, 0, 100);
     g_random.better_random = num(L"better_random", 1, 0, 1) != 0; // 0.32.202
     g_random.only_es = num(L"only_es_styles", 0, 0, 1) != 0;      // 0.32.237
-    g_random.hair_length = num(L"hair_length", 0, 0, 3);              // 0.32.253
+    g_random.hair_length = num(L"hair_length", 0, 0, 3);          // 0.32.253
     g_random.dreads = num(L"dreads", 0, 0, 2);
-    g_random.hair_colour = num(L"hair_colour", 0, 0, 7);          // 0.32.340
+    g_random.hair_colour = num(L"hair_colour", 0, 0, 7); // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
     // 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
@@ -47,9 +47,10 @@ void load_random_options(const extshops::RuleSettings& s)
             wcscpy_s(text, def);
         }
         static const std::pair<const wchar_t*, uint16_t> names[] = {
-            {L"up", 0x0001}, {L"down", 0x0002}, {L"left", 0x0004}, {L"right", 0x0008}, {L"start", 0x0010},
-            {L"menu", 0x0010}, {L"back", 0x0020}, {L"view", 0x0020}, {L"l3", 0x0040}, {L"r3", 0x0080},
-            {L"lb", 0x0100}, {L"rb", 0x0200}, {L"a", 0x1000}, {L"b", 0x2000}, {L"x", 0x4000}, {L"y", 0x8000}};
+            {L"up", 0x0001},    {L"down", 0x0002}, {L"left", 0x0004}, {L"right", 0x0008},
+            {L"start", 0x0010}, {L"menu", 0x0010}, {L"back", 0x0020}, {L"view", 0x0020},
+            {L"l3", 0x0040},    {L"r3", 0x0080},   {L"lb", 0x0100},   {L"rb", 0x0200},
+            {L"a", 0x1000},     {L"b", 0x2000},    {L"x", 0x4000},    {L"y", 0x8000}};
         uint16_t bits = 0;
         wchar_t* ctx = nullptr;
         for (wchar_t* t = wcstok_s(text, L"+ ", &ctx); t; t = wcstok_s(nullptr, L"+ ", &ctx))
@@ -91,7 +92,8 @@ void load_random_options(const extshops::RuleSettings& s)
     }
     g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
-    if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') || (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
+    if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') ||
+          (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
         g_random.key_vk = 'R';
     // 0.32.110 (Nico: he meant the PS5 cross = Xbox A): the 0.32.106 default x becomes a once.
     if (GetPrivateProfileIntW(L"Random", L"pad_switch_a_done", 0, g_ini.c_str()) == 0) {
@@ -107,7 +109,9 @@ void load_random_options(const extshops::RuleSettings& s)
             WritePrivateProfileStringW(L"Random", L"pad_symbols", L"auto", g_ini.c_str());
             wcscpy_s(text, L"auto");
         }
-        extshops::set_pad_symbols(_wcsicmp(text, L"xbox") == 0 ? 1 : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2 : 0);
+        extshops::set_pad_symbols(_wcsicmp(text, L"xbox") == 0                                          ? 1
+                                  : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2
+                                                                                                        : 0);
     } // A (cross on a PS5 pad) switches the panel menu's row
     {
         // clean | natural | balanced | glam | bold | inked | punk | wild
@@ -117,7 +121,8 @@ void load_random_options(const extshops::RuleSettings& s)
             WritePrivateProfileStringW(L"Random", L"style", L"balanced", g_ini.c_str());
             wcscpy_s(text, L"balanced");
         }
-        static const wchar_t* names[] = {L"clean", L"natural", L"balanced", L"glam", L"bold", L"inked", L"punk", L"wild"};
+        static const wchar_t* names[] = {L"clean", L"natural", L"balanced", L"glam",
+                                         L"bold",  L"inked",   L"punk",     L"wild"};
         g_random.style = 2;
         for (int i = 0; i < 8; ++i)
             if (_wcsicmp(text, names[i]) == 0)
@@ -182,7 +187,8 @@ void load_random_options(const extshops::RuleSettings& s)
         uint32_t bits = 0x3FFFF;
         if (text[0] == 1) {
             const bool zones = g_random.inc_tattoos;
-            const bool old[] = {g_random.inc_hair, g_random.inc_hair_colour, s.random_beard, s.random_beard, g_random.inc_makeup};
+            const bool old[] = {g_random.inc_hair, g_random.inc_hair_colour, s.random_beard, s.random_beard,
+                                g_random.inc_makeup};
             for (int i = 0; i < 5; ++i)
                 if (!old[i])
                     bits &= ~(1u << i);
@@ -217,21 +223,28 @@ void load_random_options(const extshops::RuleSettings& s)
     if (GetPrivateProfileIntW(L"Random", L"panel", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"panel", L"1", g_ini.c_str());
     g_random.pad_messages = num(L"pad_messages", 1, 0, 1) != 0;
-    if (GetPrivateProfileIntW(L"Random", L"pad_messages", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
+    if (GetPrivateProfileIntW(L"Random", L"pad_messages", static_cast<UINT>(-1), g_ini.c_str()) ==
+        static_cast<UINT>(-1))
         WritePrivateProfileStringW(L"Random", L"pad_messages", L"1", g_ini.c_str());
     // Written once with comments, so the keys can be found.
     if (GetPrivateProfileIntW(L"Random", L"tattoos_max", -1, g_ini.c_str()) == static_cast<UINT>(-1)) {
-        WritePrivateProfileStringW(L"Random", L"tattoos_max", std::to_wstring(g_random.tattoos_max).c_str(), g_ini.c_str());
-        WritePrivateProfileStringW(L"Random", L"piercings_max", std::to_wstring(g_random.piercings_max).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"tattoos_max", std::to_wstring(g_random.tattoos_max).c_str(),
+                                   g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"piercings_max", std::to_wstring(g_random.piercings_max).c_str(),
+                                   g_ini.c_str());
         WritePrivateProfileStringW(L"Random", L"replace_all", g_random.replace_all ? L"1" : L"0", g_ini.c_str());
     }
     if (GetPrivateProfileIntW(L"Random", L"loop_seconds", 0, g_ini.c_str()) == 0)
-        WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(g_random.loop_seconds).c_str(), g_ini.c_str());
-    if (GetPrivateProfileIntW(L"Random", L"makeup_chance", static_cast<UINT>(-1), g_ini.c_str()) == static_cast<UINT>(-1))
-        WritePrivateProfileStringW(L"Random", L"makeup_chance", std::to_wstring(g_random.makeup_chance).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(g_random.loop_seconds).c_str(),
+                                   g_ini.c_str());
+    if (GetPrivateProfileIntW(L"Random", L"makeup_chance", static_cast<UINT>(-1), g_ini.c_str()) ==
+        static_cast<UINT>(-1))
+        WritePrivateProfileStringW(L"Random", L"makeup_chance", std::to_wstring(g_random.makeup_chance).c_str(),
+                                   g_ini.c_str());
     if (GetPrivateProfileIntW(L"Random", L"npc_weight", 0, g_ini.c_str()) == 0) {
         WritePrivateProfileStringW(L"Random", L"npc_chance", nullptr, g_ini.c_str()); // 0.32.11's key
-        WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(), g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"npc_weight", std::to_wstring(g_random.npc_weight).c_str(),
+                                   g_ini.c_str());
     }
     apply_random_options(s);
 }
@@ -310,7 +323,8 @@ void VISE_CALL on_random_mode(void*, int32_t on)
     g_info_random_on = on != 0;
     extshops::kept_styles_random_mode(on != 0);
     if (g_menu_echo.load() == 0)
-        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)", "random-mode");
+        menu_message(on ? "Random look: on (your look is saved)" : "Random look: off (your look comes back)",
+                     "random-mode");
 }
 
 // The controller (or the loop toggle) changed the random mode: the menu's toggles are set on the next tick, outside

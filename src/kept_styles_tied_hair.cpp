@@ -11,11 +11,11 @@ std::unordered_set<uint32_t> g_hair_kit_set; // every kit of a hairstyle (the ga
 
 bool g_hair_kit_set_made = false;
 
-std::vector<uint32_t> g_real_hair;           // the hair kits the player wore when the visit began
+std::vector<uint32_t> g_real_hair; // the hair kits the player wore when the visit began
 
 uint32_t g_real_hair_model = 0;
 
-std::atomic<uint64_t> g_tied_ms{0};          // when the tied hair last went into a preview
+std::atomic<uint64_t> g_tied_ms{0}; // when the tied hair last went into a preview
 
 // Script thread: kits_of_item reads the game's outfit records (cached there).
 bool is_hair_kit(uint32_t kit)
@@ -105,8 +105,9 @@ std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
 std::vector<uint32_t> tied_hair_worn_any(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> out, on, parts;
-    const uint32_t item = model == 0x3F959856u ? g_options.tattoo_hair_lucia
-                        : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+    const uint32_t item = model == 0x3F959856u   ? g_options.tattoo_hair_lucia
+                          : model == 0x1545B75Du ? g_options.tattoo_hair_jason
+                                                 : 0;
     if (!item || !ped.valid() || !ped_worn_kits(ped, on, parts))
         return out;
     std::vector<uint32_t> kits = kits_of_item(item);
@@ -150,8 +151,9 @@ namespace {
 
 std::vector<uint32_t> tied_kits_configured(uint32_t model)
 {
-    const uint32_t item = model == 0x3F959856u ? g_options.tattoo_hair_lucia
-                        : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+    const uint32_t item = model == 0x3F959856u   ? g_options.tattoo_hair_lucia
+                          : model == 0x1545B75Du ? g_options.tattoo_hair_jason
+                                                 : 0;
     if (!item)
         return {};
     std::vector<uint32_t> kits = kits_of_item(item);
@@ -302,7 +304,8 @@ void hair_ensure(EntityHandle ped, uint32_t model)
 void tied_hair_tick(EntityHandle ped, uint32_t model)
 {
     // Once per model and session: whether the short hairstyle can go on at all (its kits loaded), and the hair worn.
-    if (static std::unordered_set<uint32_t> told; tied_hair_item(model) && outfit_calls_ready() && told.insert(model).second) {
+    if (static std::unordered_set<uint32_t> told;
+        tied_hair_item(model) && outfit_calls_ready() && told.insert(model).second) {
         std::string kits, hair;
         for (uint32_t k : tied_hair_kits(model)) {
             char w[24];
@@ -412,7 +415,8 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         return;
     const auto has = [&](uint32_t k) { return std::find(on.begin(), on.end(), k) != on.end(); };
     std::vector<uint32_t> foreign, own_all;
-    const std::vector<uint32_t> lucia_kits(std::begin(kLucia), std::end(kLucia)), jason_kits(std::begin(kJason), std::end(kJason));
+    const std::vector<uint32_t> lucia_kits(std::begin(kLucia), std::end(kLucia)),
+        jason_kits(std::begin(kJason), std::end(kJason));
     for (uint32_t k : jason ? lucia_kits : jason_kits)
         if (has(k))
             foreign.push_back(k);
@@ -448,7 +452,8 @@ void base_face_tick(EntityHandle ped, uint32_t model)
                     take_style_off_ped(ped, k);
                 g_take_off.insert(g_take_off.end(), out.begin(), out.end());
                 log("base face: a worn style brings its own %s%s%s: %zu base kits of %s taken off (no double rows)",
-                    face & 1 ? "lashes" : "", face == 3 ? " and " : "", face & 2 ? "brows" : "", out.size(), jason ? "Jason" : "Lucia");
+                    face & 1 ? "lashes" : "", face == 3 ? " and " : "", face & 2 ? "brows" : "", out.size(),
+                    jason ? "Jason" : "Lucia");
                 start_dressing(ped, model, true);
                 return;
             }
@@ -486,13 +491,20 @@ void base_face_tick(EntityHandle ped, uint32_t model)
             std::lock_guard<SafeMutex> g(g_mutex);
             auto& off = g_off[model];
             const size_t before = off.size();
-            off.erase(std::remove_if(off.begin(), off.end(), [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }), off.end());
+            off.erase(std::remove_if(
+                          off.begin(), off.end(),
+                          [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }),
+                      off.end());
             if (off.size() != before)
                 g_dirty = true;
         }
         g_put_on_extra.insert(g_put_on_extra.end(), put.begin(), put.end());
         log("base face: %s wore no %s (own base kit gone, no style brings them): %zu own base kits put back on",
-            jason ? "Jason" : "Lucia", !brows_on && !lashes_on ? "eyebrows and lashes" : !brows_on ? "eyebrows" : "lashes", put.size());
+            jason ? "Jason" : "Lucia",
+            !brows_on && !lashes_on ? "eyebrows and lashes"
+            : !brows_on             ? "eyebrows"
+                                    : "lashes",
+            put.size());
         start_dressing(ped, model, true);
         return;
     }
@@ -501,16 +513,19 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         std::lock_guard<SafeMutex> g(g_mutex);
         auto& off = g_off[model];
         const size_t before = off.size();
-        off.erase(std::remove_if(off.begin(), off.end(), [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }), off.end());
+        off.erase(
+            std::remove_if(off.begin(), off.end(),
+                           [&](uint32_t k) { return std::find(own_all.begin(), own_all.end(), k) != own_all.end(); }),
+            off.end());
         if (off.size() != before)
             g_dirty = true;
     }
     bool own_on = false;
     for (uint32_t k : own_all)
         own_on = own_on || has(k);
-    const std::vector<uint32_t> put = own_on ? std::vector<uint32_t>{}
-                                             : jason ? std::vector<uint32_t>{0x025F155A, 0x5D08BCE5}
-                                                     : std::vector<uint32_t>{0x2E50B2E8, 0x5305781B};
+    const std::vector<uint32_t> put = own_on  ? std::vector<uint32_t>{}
+                                      : jason ? std::vector<uint32_t>{0x025F155A, 0x5D08BCE5}
+                                              : std::vector<uint32_t>{0x2E50B2E8, 0x5305781B};
     for (uint32_t k : foreign)
         take_style_off_ped(ped, k);
     g_take_off.insert(g_take_off.end(), foreign.begin(), foreign.end());
@@ -554,7 +569,8 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
         if (!last || now - last >= kTiedVisitMs) {
             // A new visit: the player's own hair, to tell it from the tied hair later.
             std::vector<uint32_t> on, parts, real;
-            const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+            const EntityHandle player{g_player_lo.load(std::memory_order_relaxed),
+                                      g_player_hi.load(std::memory_order_relaxed)};
             if (ped_worn_kits(player, on, parts)) {
                 for (uint32_t k : on)
                     if (is_hair_kit(k))
@@ -638,7 +654,8 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                 kept = it->second;
         }
         for (uint32_t k : kept)
-            if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() && remove_collection_item(coll, k) &&
+            if (is_hair_kit(k) && std::find(tied.begin(), tied.end(), k) == tied.end() &&
+                remove_collection_item(coll, k) &&
                 std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
                 filled.hair_taken.push_back(k);
         for (uint32_t k : tied)

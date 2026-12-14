@@ -61,7 +61,8 @@ private:
 // false at once instead of waiting forever; the caller then goes on without the result.
 class SafeOnce {
 public:
-    template <class F> bool run(F&& work)
+    template <class F>
+    bool run(F&& work)
     {
         if (done_.load(std::memory_order_acquire))
             return true;

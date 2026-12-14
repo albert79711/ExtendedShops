@@ -50,15 +50,16 @@ struct OutfitRequest {
 
 constexpr uint32_t kKitRefTag = 0x44E21C90u; // high half of an outfit collection item that names a kit
 
-uint32_t kit_category(uint32_t kit); // the mod's table for NPC styles, else MISC::_GET_KIT_CATEGORY (0 while not loaded)
+uint32_t
+kit_category(uint32_t kit); // the mod's table for NPC styles, else MISC::_GET_KIT_CATEGORY (0 while not loaded)
 
 // Outfit collections (see kept_styles.cpp for the order they are used in).
-uint32_t request_outfit_collection();                                     // MISC::_REQUEST_OUTFIT_COLLECTION
+uint32_t request_outfit_collection(); // MISC::_REQUEST_OUTFIT_COLLECTION
 // MISC::_COPY_PED_OUTFIT_TO_COLLECTION: clothes and appearance (hair, tattoos ...). _COPY_APPEARANCE_OF_PED_...
 // copies the appearance only, and a look made from that leaves the ped naked.
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll);
-bool insert_kit(uint32_t coll, uint32_t kit);                             // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
-bool remove_collection_item(uint32_t coll, uint32_t item);                // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
+bool insert_kit(uint32_t coll, uint32_t kit);              // MISC::_INSERT_OUTFIT_COLLECTION_ITEM
+bool remove_collection_item(uint32_t coll, uint32_t item); // MISC::_REMOVE_OUTFIT_COLLECTION_ITEM
 // The outfit collection the game stores the player character's look in (PERSCHAR), 0 when it cannot be told.
 // `character` and `outfit` get the character's and the active outfit's hash.
 uint32_t stored_outfit_of_player(uint32_t* character = nullptr, uint32_t* outfit = nullptr);
@@ -70,12 +71,12 @@ bool copy_collection_to_stored_outfit(uint32_t character, uint32_t coll, uint32_
 // per character in the stored outfit kAppearanceOutfit.
 bool copy_appearance_to_collection(EntityHandle ped, uint32_t coll);
 constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
-bool load_outfit_collection(uint32_t coll);                               // the game's own collection load
-OutfitRequest outfit_request(uint32_t coll);                              // MISC::_GET_APPEARANCE_OF_OUTFIT_...
-bool outfit_request_loaded(const OutfitRequest& r);                       // MISC::_HAS_OUTFIT_REQUEST_LOADED
-bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r);      // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED
-bool kit_in_store_now(uint32_t kit);        // like kit_category() != 0, but asked afresh every time
-void release_outfit_collection(uint32_t coll);                            // MISC::_RELEASE_OUTFIT_COLLECTION
+bool load_outfit_collection(uint32_t coll);                          // the game's own collection load
+OutfitRequest outfit_request(uint32_t coll);                         // MISC::_GET_APPEARANCE_OF_OUTFIT_...
+bool outfit_request_loaded(const OutfitRequest& r);                  // MISC::_HAS_OUTFIT_REQUEST_LOADED
+bool apply_outfit_request(EntityHandle ped, const OutfitRequest& r); // INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED
+bool kit_in_store_now(uint32_t kit);           // like kit_category() != 0, but asked afresh every time
+void release_outfit_collection(uint32_t coll); // MISC::_RELEASE_OUTFIT_COLLECTION
 
 // The inventory (for the shops' tile that takes the mod's styles off): how many of an item an inventory holds, and
 // taking one out for good. `inventory` is the id the game's scripts pass to the INVENTORY natives.
@@ -96,7 +97,8 @@ bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2]);
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60]); // research
-bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2], uint64_t (&parent)[2]);
+bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2],
+                               uint64_t (&parent)[2]);
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
 // (apply_outfit_request) only puts kits on; a kit the look lacks stays on the ped.
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
@@ -108,9 +110,10 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);
 uint32_t kit_of_item(uint32_t item); // the kit a style item puts on the ped (0: no such item, or no kit)
-std::vector<uint32_t> kits_of_item(uint32_t item); // every kit a style item puts on the ped (an item can name an outfit)
-int item_cost_count(uint32_t item);                                  // -1: calls missing
-bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4]);  // one price of an item
+std::vector<uint32_t>
+kits_of_item(uint32_t item);        // every kit a style item puts on the ped (an item can name an outfit)
+int item_cost_count(uint32_t item); // -1: calls missing
+bool item_shop_cost(uint32_t item, int index, uint64_t (&cells)[4]);                        // one price of an item
 bool buy_award_costs(uint32_t item, uint64_t* array, bool* award_valid, uint64_t* buyable); // research
 bool inventory_mirrors_transactions(); // INVENTORY_IS_PLAYER_INVENTORY_MIRRORING_TRANSACTIONS
 // Asks the game to equip an item the inventory holds and the player does not wear; false: not held, or calls missing.

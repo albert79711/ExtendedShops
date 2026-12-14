@@ -101,11 +101,11 @@ void check_pad_kind()
         if (GetRawInputDeviceInfoW(list[i].hDevice, RIDI_DEVICEINFO, &info, &size) == static_cast<UINT>(-1))
             continue;
         // usage page 1, usage 4 joystick / 5 gamepad
-        sony = info.hid.dwVendorId == 0x054C && info.hid.usUsagePage == 1 && (info.hid.usUsage == 4 || info.hid.usUsage == 5);
+        sony = info.hid.dwVendorId == 0x054C && info.hid.usUsagePage == 1 &&
+               (info.hid.usUsage == 4 || info.hid.usUsage == 5);
     }
     g_playstation = sony;
 }
-
 
 // The last presses (pad buttons and keys), to tell which press made the game run a purchase.
 void (*g_focus_log)(const std::string&) = nullptr; // set by input_device_set_log
@@ -146,10 +146,13 @@ void trail_tick()
     WORD now = 0;
     if (get && get(0, &st) == 0)
         now = st.buttons;
-    static const struct { WORD bit; const char* name; } kPad[] = {
-        {0x0001, "pad up"}, {0x0002, "pad down"}, {0x0004, "pad left"}, {0x0008, "pad right"}, {0x0010, "pad start"},
-        {0x0020, "pad view"}, {0x0040, "pad LS"}, {0x0080, "pad RS"}, {0x0100, "pad LB"}, {0x0200, "pad RB"},
-        {0x1000, "pad A"}, {0x2000, "pad B"}, {0x4000, "pad X"}, {0x8000, "pad Y"}};
+    static const struct {
+        WORD bit;
+        const char* name;
+    } kPad[] = {{0x0001, "pad up"},    {0x0002, "pad down"}, {0x0004, "pad left"}, {0x0008, "pad right"},
+                {0x0010, "pad start"}, {0x0020, "pad view"}, {0x0040, "pad LS"},   {0x0080, "pad RS"},
+                {0x0100, "pad LB"},    {0x0200, "pad RB"},   {0x1000, "pad A"},    {0x2000, "pad B"},
+                {0x4000, "pad X"},     {0x8000, "pad Y"}};
     for (const auto& b : kPad)
         if ((now & b.bit) && !(pad_was & b.bit)) {
             note_press(b.name);
@@ -187,16 +190,33 @@ void trail_tick()
     }
     if (!fg)
         return;
-    static const struct { int vk; const char* name; } kKeys[] = {
-        {VK_RETURN, "Enter"}, {VK_SPACE, "Space"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"}, {VK_LEFT, "Left"},
-        {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"}, {'R', "R"},
-        {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}, {VK_LBUTTON, "mouse L"}, {VK_RBUTTON, "mouse R"}};
+    static const struct {
+        int vk;
+        const char* name;
+    } kKeys[] = {{VK_RETURN, "Enter"},
+                 {VK_SPACE, "Space"},
+                 {VK_BACK, "Backspace"},
+                 {VK_ESCAPE, "Esc"},
+                 {VK_LEFT, "Left"},
+                 {VK_RIGHT, "Right"},
+                 {VK_UP, "Up"},
+                 {VK_DOWN, "Down"},
+                 {'F', "F"},
+                 {'E', "E"},
+                 {'Q', "Q"},
+                 {'R', "R"},
+                 {'C', "C"},
+                 {'X', "X"},
+                 {VK_TAB, "Tab"},
+                 {VK_LBUTTON, "mouse L"},
+                 {VK_RBUTTON, "mouse R"}};
     for (const auto& k : kKeys) {
         const SHORT state = GetAsyncKeyState(k.vk);
         const bool down = (state & 0x8000) != 0;
         if ((down && !key_was[k.vk]) || (!down && (state & 1)))
             note_press(k.name);
-        if ((down || (state & 1)) && (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
+        if ((down || (state & 1)) &&
+            (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
             g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
@@ -299,10 +319,24 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
     const bool first = g_vise_key_at.exchange(GetTickCount64()) == 0;
     if (first && g_focus_log)
         g_focus_log("input: VISE delivers the game window's keys (register_key); keyboard presses come from there now");
-    static const struct { uint32_t vk; const char* name; } kNames[] = {
-        {VK_RETURN, "Enter (game window)"}, {VK_SPACE, "Space (game window)"}, {VK_BACK, "Backspace"}, {VK_ESCAPE, "Esc"},
-        {VK_LEFT, "Left"}, {VK_RIGHT, "Right"}, {VK_UP, "Up"}, {VK_DOWN, "Down"}, {'F', "F"}, {'E', "E"}, {'Q', "Q"},
-        {'R', "R"}, {'C', "C"}, {'X', "X"}, {VK_TAB, "Tab"}};
+    static const struct {
+        uint32_t vk;
+        const char* name;
+    } kNames[] = {{VK_RETURN, "Enter (game window)"},
+                  {VK_SPACE, "Space (game window)"},
+                  {VK_BACK, "Backspace"},
+                  {VK_ESCAPE, "Esc"},
+                  {VK_LEFT, "Left"},
+                  {VK_RIGHT, "Right"},
+                  {VK_UP, "Up"},
+                  {VK_DOWN, "Down"},
+                  {'F', "F"},
+                  {'E', "E"},
+                  {'Q', "Q"},
+                  {'R', "R"},
+                  {'C', "C"},
+                  {'X', "X"},
+                  {VK_TAB, "Tab"}};
     for (const auto& k : kNames)
         if (k.vk == vk) {
             // the mod's own synthetic keys (arrows, Insert) arrive here too: note_press marks them "mod key time"
@@ -323,9 +357,10 @@ void input_device_attach_vise(const vise_host_api_v1* host)
     const vise_status_t st = h.register_key(&on_vise_key, nullptr, &g_key_handle);
     g_vise_keys = st == VISE_OK;
     if (g_focus_log)
-        g_focus_log(st == VISE_OK ? "input: VISE key callback registered (keys arrive once VISE's overlay hooks the window)"
-                                  : std::string("input: VISE key callback not available (") + vise_status_name(st) +
-                                        "), low-level keyboard hook stays");
+        g_focus_log(st == VISE_OK
+                        ? "input: VISE key callback registered (keys arrive once VISE's overlay hooks the window)"
+                        : std::string("input: VISE key callback not available (") + vise_status_name(st) +
+                              "), low-level keyboard hook stays");
 }
 
 void input_device_detach_vise(const vise_host_api_v1* host)
@@ -351,12 +386,16 @@ void input_device_game_tick(const vise_host_api_v1* host)
         if (h.resolve_native_name("PAD::IS_CONTROL_PRESSED", &pressed_fn) != VISE_OK)
             pressed_fn = 0;
         if (g_focus_log)
-            g_focus_log(pressed_fn ? "input: the game's own accept controls are read each tick (any device)"
-                                   : "input: PAD::IS_CONTROL_PRESSED not found, the game's accept controls are not read");
+            g_focus_log(pressed_fn
+                            ? "input: the game's own accept controls are read each tick (any device)"
+                            : "input: PAD::IS_CONTROL_PRESSED not found, the game's accept controls are not read");
     }
     if (!pressed_fn)
         return;
-    static const struct { uint32_t hash; const char* name; } kAccept[] = {
+    static const struct {
+        uint32_t hash;
+        const char* name;
+    } kAccept[] = {
         {0x43DBF61Fu, "game: menu accept"},     // INPUT_GAME_MENU_ACCEPT
         {0xC7B5340Au, "game: frontend accept"}, // INPUT_FRONTEND_ACCEPT
         {0x9D2AEA88u, "game: cursor accept"},   // INPUT_CURSOR_ACCEPT
@@ -401,9 +440,8 @@ void input_device_tick()
     if (pad_active()) {
         g_device = 1;
         check_pad_kind();
-    }
-    else if ((++n & 1) == 0 && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
-             keyboard_or_mouse_active())
+    } else if ((++n & 1) == 0 && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
+               keyboard_or_mouse_active())
         g_device = 0;
 }
 
@@ -412,10 +450,7 @@ InputDevice last_input_device()
     return g_device.load(std::memory_order_relaxed) ? InputDevice::Controller : InputDevice::Keyboard;
 }
 
-void input_device_ignore_keys(unsigned ms)
-{
-    g_ignore_keys_until = GetTickCount64() + ms;
-}
+void input_device_ignore_keys(unsigned ms) { g_ignore_keys_until = GetTickCount64() + ms; }
 
 std::string input_device_recent(unsigned ms)
 {
@@ -435,9 +470,6 @@ std::string input_device_recent(unsigned ms)
     return out.empty() ? std::string("none") : out;
 }
 
-PadKind last_pad_kind()
-{
-    return g_playstation.load(std::memory_order_relaxed) ? PadKind::PlayStation : PadKind::Xbox;
-}
+PadKind last_pad_kind() { return g_playstation.load(std::memory_order_relaxed) ? PadKind::PlayStation : PadKind::Xbox; }
 
 } // namespace extshops

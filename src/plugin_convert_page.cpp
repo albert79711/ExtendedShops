@@ -6,7 +6,10 @@ namespace es_plugin {
 namespace {
 
 // ---- Fit styles to the body: converter page (0.32.13x, Nico: choose kinds with count and size, background, progress)
-void VISE_CALL on_convert_kind(void* user, int32_t on) { extshops::convert_set_kind(static_cast<int>(reinterpret_cast<intptr_t>(user)), on != 0); }
+void VISE_CALL on_convert_kind(void* user, int32_t on)
+{
+    extshops::convert_set_kind(static_cast<int>(reinterpret_cast<intptr_t>(user)), on != 0);
+}
 
 void VISE_CALL on_convert_start(void*) { extshops::convert_start(); }
 
@@ -44,20 +47,23 @@ void register_convert_items()
                     convert_size_text(extshops::convert_bytes(k));
         g_convert_items.push_back(0);
         g_menu_ext->register_toggle(cp, labels[k].c_str(),
-                                    "On: Start converts these too. The disk size is what the converted copies need in plugins\\ExtendedShops\\converted",
+                                    "On: Start converts these too. The disk size is what the converted copies need in "
+                                    "plugins\\ExtendedShops\\converted",
                                     extshops::convert_kind_wanted(k) ? 1 : 0, &on_convert_kind,
                                     reinterpret_cast<void*>(static_cast<intptr_t>(k)), &g_convert_items.back());
     }
     g_convert_items_bytes = sum;
     g_convert_items.push_back(0);
-    g_menu_ext->register_action(cp, "Start fitting the chosen styles",
-                                "Converts the chosen NPC styles made for the other body from your own game files, in the "
-                                "background at low priority (progress in the small window). Run it again after a game update",
-                                &on_convert_start, nullptr, &g_convert_items.back());
+    g_menu_ext->register_action(
+        cp, "Start fitting the chosen styles",
+        "Converts the chosen NPC styles made for the other body from your own game files, in the "
+        "background at low priority (progress in the small window). Run it again after a game update",
+        &on_convert_start, nullptr, &g_convert_items.back());
     g_convert_items.push_back(0);
-    g_menu_ext->register_action(cp, "Switch the fitted styles off",
-                                "The game's own models are used again (the converted files are replaced by the next Start)",
-                                &on_convert_delete, nullptr, &g_convert_items.back());
+    g_menu_ext->register_action(
+        cp, "Switch the fitted styles off",
+        "The game's own models are used again (the converted files are replaced by the next Start)", &on_convert_delete,
+        nullptr, &g_convert_items.back());
 }
 
 // The loader can unload this copy while the game runs: vise-menu must not keep callbacks into it.
@@ -122,14 +128,16 @@ void try_register_menu(double dt)
         // The mod has its own menu window; the VISE menu only opens it (one entry on its
         // Extensions page). [Developer] vise_menu_pages=1 brings the old pages back.
         const std::string label = std::string("ExtendedShops ") + kVersion;
-        if (ext->register_action("", label.c_str(),
-                                 "Opens the ExtendedShops menu: shop options, random look, body fit, messages and tools",
-                                 &on_open_gui, nullptr, next_handle()) != VISE_OK) {
+        if (ext->register_action(
+                "", label.c_str(),
+                "Opens the ExtendedShops menu: shop options, random look, body fit, messages and tools", &on_open_gui,
+                nullptr, next_handle()) != VISE_OK) {
             // an older vise-menu without entries on its own page: a page with the one entry
             g_menu_items.pop_back();
             if (ext->register_submenu(page, label.c_str(), "Opens the ExtendedShops menu", &g_menu_page) == VISE_OK)
-                ext->register_action(page, "Open the ExtendedShops menu", "Shop options, random look, body fit, messages and tools",
-                                     &on_open_gui, nullptr, next_handle());
+                ext->register_action(page, "Open the ExtendedShops menu",
+                                     "Shop options, random look, body fit, messages and tools", &on_open_gui, nullptr,
+                                     next_handle());
         }
         g_menu_done = true;
         log_line("added the menu entry to vise-menu (opens the mod's own menu window)");
@@ -143,13 +151,15 @@ void try_register_menu(double dt)
         return;
     const char* tags = "extendedshops_tags";
     const std::string tags_title = std::string("ExtendedShops ") + kVersion + " - Random look tags";
-    if (ext->register_submenu(tags, tags_title.c_str(), "What \"Everything\" of the random look rolls: the shops' categories",
+    if (ext->register_submenu(tags, tags_title.c_str(),
+                              "What \"Everything\" of the random look rolls: the shops' categories",
                               &g_menu_tags_page) != VISE_OK)
         g_menu_tags_page = 0;
     {
         const std::string convert_title = std::string("ExtendedShops ") + kVersion + " - Fit styles to the body";
         if (ext->register_submenu("extendedshops_convert", convert_title.c_str(),
-                                  "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia from your own game files",
+                                  "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia "
+                                  "from your own game files",
                                   &g_menu_convert_page) != VISE_OK)
             g_menu_convert_page = 0;
     }
@@ -159,8 +169,8 @@ void try_register_menu(double dt)
         g_menu_debug_page = 0;
 
     ext->register_action(page, version_row.c_str(),
-                         "The ExtendedShops version that is loaded now. Select it to see it in a message",
-                         &on_version, nullptr, next_handle());
+                         "The ExtendedShops version that is loaded now. Select it to see it in a message", &on_version,
+                         nullptr, next_handle());
     // -- shops (0.32.57: names and descriptions checked against what each switch really does)
     ext->register_toggle(page, "ExtendedShops is on",
                          "Main switch. Off: the shops sell only what the game sells and bought NPC styles are not put "
@@ -168,63 +178,75 @@ void try_register_menu(double dt)
                          s.enabled, &on_toggle<&S::enabled>, const_cast<char*>("ExtendedShops is on"), next_handle());
     ext->register_toggle(page, "Shops sell locked styles",
                          "Styles that need a magazine, a story chapter, an edition or a pack can be bought without it",
-                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>, const_cast<char*>("Shops sell locked styles"), next_handle());
+                         s.unlock_locked_styles, &on_toggle<&S::unlock_locked_styles>,
+                         const_cast<char*>("Shops sell locked styles"), next_handle());
     ext->register_toggle(page, "Shops sell NPC styles",
                          "Hair, beards, tattoos, piercings, makeup, nails, grillz and hair colors only NPCs wear, as "
                          "extra shop items",
-                         s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Shops sell NPC styles"), next_handle());
+                         s.npc_styles, &on_toggle<&S::npc_styles>, const_cast<char*>("Shops sell NPC styles"),
+                         next_handle());
     ext->register_toggle(page, "Shops sell the other character's styles",
                          "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can "
                          "look wrong",
-                         s.cross_character, &on_toggle<&S::cross_character>, const_cast<char*>("Shops sell the other character's styles"), next_handle());
-    ext->register_toggle(page, "NPC styles have prices",
-                         "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own "
-                         "styles keep their prices",
-                         s.prices, &on_toggle<&S::prices>, const_cast<char*>("NPC styles have prices"), next_handle());
+                         s.cross_character, &on_toggle<&S::cross_character>,
+                         const_cast<char*>("Shops sell the other character's styles"), next_handle());
+    ext->register_toggle(
+        page, "NPC styles have prices",
+        "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own "
+        "styles keep their prices",
+        s.prices, &on_toggle<&S::prices>, const_cast<char*>("NPC styles have prices"), next_handle());
     ext->register_toggle(page, "Every shop has every style",
                          "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own "
                          "fixed part of them",
-                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>, const_cast<char*>("Every shop has every style"), next_handle());
+                         s.all_styles_everywhere, &on_toggle<&S::all_styles_everywhere>,
+                         const_cast<char*>("Every shop has every style"), next_handle());
 
     // -- random look
     ext->register_toggle(page, "Random look",
                          "On: your look is saved and a random look put on (free). Off: your look comes back. "
-                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = what is randomized, R3 + down = hide the panel",
+                         "Controller: hold R3 + D-pad up = on/off; while on: right = new look, left = loop, up/down = "
+                         "what is randomized, R3 + down = hide the panel",
                          0, &on_random_mode, nullptr, next_handle());
     g_random_mode_item = g_menu_items.size() - 1;
     ext->register_action(page, "Random look: new look now",
-                         "Puts on another random look now (switches Random look on if it is off)",
-                         &on_random_look, nullptr, next_handle());
+                         "Puts on another random look now (switches Random look on if it is off)", &on_random_look,
+                         nullptr, next_handle());
     ext->register_action(page, "Random look: next style",
-                         "Clean, Natural, Balanced, Glam (make-up), Bold, Inked (tattoos), Punk (piercings), Wild. Start value: [Random] style in the ini",
+                         "Clean, Natural, Balanced, Glam (make-up), Bold, Inked (tattoos), Punk (piercings), Wild. "
+                         "Start value: [Random] style in the ini",
                          &on_random_style, nullptr, next_handle());
     ext->register_toggle(page, "Underwear only",
-                         "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller while random look is on: R3 + RB",
+                         "Takes the clothes off so tattoos can be seen (saved first); off puts them back. Controller "
+                         "while random look is on: R3 + RB",
                          0, &on_underwear, nullptr, next_handle());
-    ext->register_action(page, "Random look: loop speed",
-                         "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
-                         &on_loop_speed, nullptr, next_handle());
+    ext->register_action(
+        page, "Random look: loop speed",
+        "How often the loop puts on a new look: 3, 5, 10, 20 or 30 s, one step each press (saved in the ini)",
+        &on_loop_speed, nullptr, next_handle());
     if (g_menu_tags_page) {
         // 0.32.102 (Nico: the shops' categories): one switch per tag of "Everything", the same as the panel's menu
         static std::string labels[extshops::kRandomTagCount];
         for (int i = 0; i < extshops::kRandomTagCount; ++i) {
             labels[i] = extshops::random_tag_title(i);
-            ext->register_toggle(tags, labels[i].c_str(),
-                                 "On: \"Everything\" rolls this too. Saved in the ini. In game: the random look panel's menu "
-                                 "(D-pad up / down, X)",
-                                 extshops::kept_styles_random_tag(i) ? 1 : 0, &on_random_tag,
-                                 reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
+            ext->register_toggle(
+                tags, labels[i].c_str(),
+                "On: \"Everything\" rolls this too. Saved in the ini. In game: the random look panel's menu "
+                "(D-pad up / down, X)",
+                extshops::kept_styles_random_tag(i) ? 1 : 0, &on_random_tag,
+                reinterpret_cast<void*>(static_cast<intptr_t>(i)), next_handle());
             g_tag_items[i] = g_menu_items.size() - 1;
         }
     }
-    ext->register_toggle(page, "Random look changes on its own", "A new random look again and again until switched off. How often: Random look: loop speed",
-                         0, &on_random_loop, nullptr, next_handle());
+    ext->register_toggle(page, "Random look changes on its own",
+                         "A new random look again and again until switched off. How often: Random look: loop speed", 0,
+                         &on_random_loop, nullptr, next_handle());
     g_random_loop_item = g_menu_items.size() - 1;
 
-    ext->register_toggle(page, "Fit styles to the body",
-                         "NPC styles made for the other body (a man's grill on Lucia ...) use the model for this body where "
-                         "the game has one: every grill, some piercings and hairstyles",
-                         g_body_fit != 0, &on_body_fit, nullptr, next_handle());
+    ext->register_toggle(
+        page, "Fit styles to the body",
+        "NPC styles made for the other body (a man's grill on Lucia ...) use the model for this body where "
+        "the game has one: every grill, some piercings and hairstyles",
+        g_body_fit != 0, &on_body_fit, nullptr, next_handle());
 
     register_convert_items();
     // -- debug & developer (own page; falls back to the main page if vise-menu refused the second page)
@@ -240,8 +262,10 @@ void try_register_menu(double dt)
     if (s.developer) {
         ext->register_action(dbg, "Dev: write style data", "Writes ExtendedShops_dump.txt for the generators in tools/",
                              &on_dump, nullptr, next_handle());
-        ext->register_action(dbg, "Dev: body fit - grill material on/off", "Default on: swapped grills whose color would be black get a material set the new model draws",
-                             &on_body_fit_material, nullptr, next_handle());
+        ext->register_action(
+            dbg, "Dev: body fit - grill material on/off",
+            "Default on: swapped grills whose color would be black get a material set the new model draws",
+            &on_body_fit_material, nullptr, next_handle());
     }
     g_menu_done = true;
     log_line("added a page to vise-menu");

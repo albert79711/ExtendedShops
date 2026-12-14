@@ -32,7 +32,8 @@ std::atomic<bool> g_dressing{false}; // our own collection calls are running (th
 
 namespace {
 
-std::atomic<bool> g_other_char_dressing{false}; // The mod dresses the other character's ped (no body fit for the played body)
+std::atomic<bool> g_other_char_dressing{
+    false}; // The mod dresses the other character's ped (no body fit for the played body)
 
 std::atomic<bool> g_npc_guard_dressing{false}; // The NPC guard's own collection calls (no body fit, no preview)
 
@@ -50,11 +51,11 @@ std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_k
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_off;
 
-uint32_t g_pending_kit = 0;                       // passed the purchase check, waiting for the apply
+uint32_t g_pending_kit = 0; // passed the purchase check, waiting for the apply
 
 uint64_t g_pending_ms = 0;
 
-std::atomic<uint32_t> g_booked_kit{0};   // NPC style the transaction code looked up last (the item being bought)
+std::atomic<uint32_t> g_booked_kit{0}; // NPC style the transaction code looked up last (the item being bought)
 
 std::atomic<uint64_t> g_booked_ms{0};
 
@@ -62,7 +63,7 @@ std::atomic<uint32_t> g_player_model{0};
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 
-std::atomic<bool> g_player_dressed{false};            // the game put a look on the player since the last check
+std::atomic<bool> g_player_dressed{false}; // the game put a look on the player since the last check
 
 bool g_dirty = false;
 
@@ -114,8 +115,9 @@ namespace {
 
 void save_locked()
 {
-    std::string text = "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
-                       "; Delete the file to start over.\n";
+    std::string text =
+        "; ExtendedShops: NPC styles bought per character (ped model, then style kit). Written by the mod.\n"
+        "; Delete the file to start over.\n";
     char line[40];
     std::map<uint32_t, std::vector<uint32_t>> kept_out = g_kept, off_out = g_off;
     for (const auto* m : {&g_kept, &g_off})
@@ -238,7 +240,8 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     const size_t before = kits.size();
     // The game does not take an NPC make-up out of the inventory when another is bought (trace of 2026-12-11
     // 21:36: two held at once, the barber's "remove" then used up the older one): the tick does that.
-    if (AppearanceItem a{}; slot && g_options.makeup_replace && describe(kit, a) &&
+    if (AppearanceItem a{};
+        slot && g_options.makeup_replace && describe(kit, a) &&
         (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.
@@ -260,7 +263,8 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
         // (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
         const StyleGroup kind = a.group;
         for (uint32_t k : kits)
-            if (AppearanceItem o{}; !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
+            if (AppearanceItem o{};
+                !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
@@ -273,8 +277,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
                    kits.end());
     }
     if (slot)
-        kits.erase(std::remove_if(kits.begin(), kits.end(),
-                                  [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
+        kits.erase(std::remove_if(kits.begin(), kits.end(), [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
                    kits.end());
     if (npc && std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter)
         kits.push_back(kit);
@@ -447,13 +450,13 @@ std::atomic<bool> g_random_asked{false}; // the menu's random look
 
 std::atomic<uint32_t> g_clear_asked{0}; // Style groups to take off (panel, X on a category)
 
-std::atomic<uint32_t> g_clear_zone{0};   // ... only this tattoo zone (0 = all)
+std::atomic<uint32_t> g_clear_zone{0}; // ... only this tattoo zone (0 = all)
 
 std::atomic<int> g_cam_preset{0}; // Index into kCamPresets
 
 std::atomic<bool> g_loop_armed{false}; // The Loop row only sets the time, Randomize starts / stops
 
-std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
+std::atomic<bool> g_random_loop{false}; // ... again every loop_seconds until switched off
 
 RandomLookOptions g_random;
 
@@ -469,7 +472,7 @@ void (*g_random_state_changed)(bool on, bool loop) = nullptr; // the menu's togg
 
 namespace {
 
-int g_retries_left = 0;  // more tries after a dressing that could not take every kept style
+int g_retries_left = 0; // more tries after a dressing that could not take every kept style
 
 double g_retry_at = 0.0; // seconds until that try, 0 = none
 
@@ -546,7 +549,7 @@ std::atomic<int> g_random_include_gen{0}; // bumps when a kind is switched in or
 
 std::atomic<int> g_underwear_want{-1}; // -1 nothing asked, 0 off, 1 on
 
-bool g_underwear_on = false;            // script thread
+bool g_underwear_on = false; // script thread
 
 uint32_t g_underwear_coll = 0;
 
@@ -590,7 +593,9 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     {
         std::lock_guard<SafeMutex> g(g_parked_mutex);
         if (const auto it = g_parked_now.find(model); it != g_parked_now.end())
-            std::erase_if(kits, [&](uint32_t k) { return std::find(it->second.begin(), it->second.end(), k) != it->second.end(); });
+            std::erase_if(kits, [&](uint32_t k) {
+                return std::find(it->second.begin(), it->second.end(), k) != it->second.end();
+            });
     }
     const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
     if (!inv || kits.empty())
@@ -609,20 +614,22 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     // reads "worn" again as soon as the mod puts the grill back on: this is the only moment it can be read (log of
     // 2026-12-12 10:32:08: grill F7B9C418 "1" after the studio, "1w" after the dressing; the 20 s rule of 0.32.9
     // never fired). [Developer] unworn_grillz=0 off.
-    const bool grill_check = tell && g_options.unworn_grillz && model == g_player_model.load(std::memory_order_relaxed) &&
+    const bool grill_check = tell && g_options.unworn_grillz &&
+                             model == g_player_model.load(std::memory_order_relaxed) &&
                              g_grill_check_due.exchange(false);
     std::vector<uint32_t> grill_off;
     for (uint32_t kit : kits) {
         const uint32_t n = inventory_item_count(inv, kit);
-        if (AppearanceItem a{}; grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills &&
-                                !inventory_item_worn(inv, kit)) {
+        if (AppearanceItem a{};
+            grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills && !inventory_item_worn(inv, kit)) {
             grill_off.push_back(kit);
             continue;
         }
         const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "", is_free ? "f" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
+                          is_free ? "f" : "");
             line += part;
         }
         if (n || is_free)
@@ -644,7 +651,9 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     if (!grill_off.empty()) {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end()) {
-            std::erase_if(it->second, [&](uint32_t k) { return std::find(grill_off.begin(), grill_off.end(), k) != grill_off.end(); });
+            std::erase_if(it->second, [&](uint32_t k) {
+                return std::find(grill_off.begin(), grill_off.end(), k) != grill_off.end();
+            });
             if (it->second.empty())
                 g_kept.erase(it);
         }
@@ -653,7 +662,8 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     for (uint32_t kit : grill_off) {
         std::erase(kits, kit);
         log("kept NPC grill %08X: not worn in the inventory after the studio (the player took it off): taken off the "
-            "kept list, not put on again", kit);
+            "kept list, not put on again",
+            kit);
     }
     if (g_options.per_save)
         kits = held;
@@ -671,7 +681,8 @@ void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
     const auto it = g_not_held.find(model);
     if (it == g_not_held.end())
         return;
-    std::erase_if(kits, [&](uint32_t kit) { return std::find(it->second.begin(), it->second.end(), kit) != it->second.end(); });
+    std::erase_if(
+        kits, [&](uint32_t kit) { return std::find(it->second.begin(), it->second.end(), kit) != it->second.end(); });
 }
 
 // The character wheel draws its portraits from the outfit the game stores per character (PERSCHAR). The game's
@@ -736,8 +747,13 @@ void store_players_look(EntityHandle ped, uint32_t model)
         release_outfit_collection(looks);
     g_dressing = was_dressing;
     log("stored outfit of character %08X (model %08X, outfit %08X): the player's look as worn now %s; appearance %s",
-        who, model, outfit, written ? "written into it, for the wheel's portrait" : copied ? "could not be written" : "could not be copied",
-        looks_written ? "written" : looks_copied ? "could not be written" : "could not be copied");
+        who, model, outfit,
+        written  ? "written into it, for the wheel's portrait"
+        : copied ? "could not be written"
+                 : "could not be copied",
+        looks_written  ? "written"
+        : looks_copied ? "could not be written"
+                       : "could not be copied");
 }
 
 // Why the dressing that is running was started, for the player's message when it is done (nullptr: no
@@ -798,9 +814,18 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_dressing = true;
     struct OtherChar {
         bool on;
-        explicit OtherChar(bool o) : on(o) { if (on) g_other_char_dressing = true; }
-        ~OtherChar() { if (on) g_other_char_dressing = false; }
-    } other_char(model && g_player_model.load(std::memory_order_relaxed) && model != g_player_model.load(std::memory_order_relaxed));
+        explicit OtherChar(bool o) : on(o)
+        {
+            if (on)
+                g_other_char_dressing = true;
+        }
+        ~OtherChar()
+        {
+            if (on)
+                g_other_char_dressing = false;
+        }
+    } other_char(model && g_player_model.load(std::memory_order_relaxed) &&
+                 model != g_player_model.load(std::memory_order_relaxed));
     const uint32_t coll = request_outfit_collection();
     step("collection %08X", coll);
     size_t put_on = 0; // kept styles the player did not wear
@@ -822,7 +847,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 // The studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
                 remove_slot_rivals(coll, kit);
                 const bool in2 = insert_kit(coll, kit);
-                log("dressing: kit %08X did not go into the look, %s", kit, in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
+                log("dressing: kit %08X did not go into the look, %s", kit,
+                    in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
             }
         for (uint32_t kit : kits) {
             step("style %08X", kit);
@@ -846,13 +872,20 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         std::vector<uint32_t> look = on_ped;
         look.insert(look.end(), kits.begin(), kits.end());
         look.insert(look.end(), put_extra.begin(), put_extra.end());
-        std::erase_if(look, [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
+        std::erase_if(look,
+                      [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
         if (const uint8_t face = style_face_parts(look)) {
-            for (uint32_t b : {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
-                if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) && remove_collection_item(coll, b))
+            for (uint32_t b : {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au,
+                               0x2E50B2E8u, 0xAACA11B0u})
+                if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
+                    remove_collection_item(coll, b))
                     ++face_out;
             if (face_out)
-                log("dressing: the look has a style with its own %s: %zu base kits left out", face == 3 ? "lashes and brows" : face & 1 ? "lashes" : "brows", face_out);
+                log("dressing: the look has a style with its own %s: %zu base kits left out",
+                    face == 3  ? "lashes and brows"
+                    : face & 1 ? "lashes"
+                               : "brows",
+                    face_out);
         }
     }
     step("styles in, load asked");
@@ -876,8 +909,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_dress_ped = ped;
     g_waited = 0.0;
     g_state = Dress::Loading;
-    log("%s: %zu kept NPC styles put on for model %08X (%zu already on)", refresh ? "look loaded again" : "dressing again",
-        put_on, model, worn);
+    log("%s: %zu kept NPC styles put on for model %08X (%zu already on)",
+        refresh ? "look loaded again" : "dressing again", put_on, model, worn);
     g_dress_put_on = put_on;
     g_dress_why = why;
 }
@@ -906,7 +939,8 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
     for (uint32_t kit : kits) {
         if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
             continue;
-        if (std::find(on.begin(), on.end(), kit) == on.end() && std::find(parts.begin(), parts.end(), kit) == parts.end()) {
+        if (std::find(on.begin(), on.end(), kit) == on.end() &&
+            std::find(parts.begin(), parts.end(), kit) == parts.end()) {
             if (!missing)
                 missing = kit;
         } else if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end()) {
@@ -946,8 +980,7 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> on, parts;
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return worn;
-    for (uint32_t kit : kits)
-    {
+    for (uint32_t kit : kits) {
         bool is_on = wears(on, parts, kit);
         for (uint32_t real : kits_of_item(kit))
             is_on = is_on || wears(on, parts, real);
@@ -1210,7 +1243,8 @@ void inv_probe_tick()
         return;
     last = now;
     const size_t slash = g_file.find_last_of(L"\\/");
-    const std::wstring path = (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"inv_probe.request";
+    const std::wstring path =
+        (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"inv_probe.request";
     std::FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)
         return;
@@ -1232,13 +1266,15 @@ void inv_probe_tick()
     for (uint32_t item : items) {
         std::string line;
         char b[160];
-        std::snprintf(b, sizeof b, "%08X count %u equipped %d", item, inventory_item_count(inv, item), inventory_item_equipped(inv, item));
+        std::snprintf(b, sizeof b, "%08X count %u equipped %d", item, inventory_item_count(inv, item),
+                      inventory_item_equipped(inv, item));
         line += b;
         for (uint32_t slot : kSlots) {
             uint64_t guid[2], parent[2];
             if (inventory_guid_and_parent(inv, item, slot, guid, parent)) {
-                std::snprintf(b, sizeof b, " | slot %08X: guid %llX:%llX parent %llX:%llX", slot, (unsigned long long)guid[0],
-                              (unsigned long long)guid[1], (unsigned long long)parent[0], (unsigned long long)parent[1]);
+                std::snprintf(b, sizeof b, " | slot %08X: guid %llX:%llX parent %llX:%llX", slot,
+                              (unsigned long long)guid[0], (unsigned long long)guid[1], (unsigned long long)parent[0],
+                              (unsigned long long)parent[1]);
                 line += b;
             }
         }
@@ -1343,8 +1379,15 @@ void guard_report()
     const bool on = read && j.stand_in && std::find(kits.begin(), kits.end(), j.stand_in) != kits.end();
     g_guard_fixed += off ? 1 : 0;
     log("NPC guard: kit %08X %s the NPC, stand-in %08X %s (%zu NPCs fixed this session)", j.bad,
-        !read ? "- NPC gone -" : off ? "is off" : "is STILL ON", j.stand_in,
-        !j.stand_in ? "none found" : on ? "is on" : j.applied ? "did not go on" : "not loaded in time", g_guard_fixed);
+        !read ? "- NPC gone -"
+        : off ? "is off"
+              : "is STILL ON",
+        j.stand_in,
+        !j.stand_in ? "none found"
+        : on        ? "is on"
+        : j.applied ? "did not go on"
+                    : "not loaded in time",
+        g_guard_fixed);
     g_guard_job.reset();
 }
 
@@ -1385,7 +1428,8 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
     seen_peds += peds.size();
     if (now - said_at > 60000) {
         if (said_at)
-            log("NPC guard: last minute %zu scans, %.1f peds near on average, %zu NPC looks of the other body read, %zu clashes",
+            log("NPC guard: last minute %zu scans, %.1f peds near on average, %zu NPC looks of the other body read, "
+                "%zu clashes",
                 scans, scans ? double(seen_peds) / double(scans) : 0.0, seen_other, seen_clash);
         said_at = now;
         scans = seen_peds = seen_other = seen_clash = 0;
@@ -1431,8 +1475,8 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             j.since = now;
             j.stand_in = guard_stand_in(kit, body, ped);
             log("NPC guard: an NPC (model %08X, %s body) wears kit %08X whose model %016llX streams the file fitted "
-                "for the other body; stand-in %08X (try %d)", m, body == 2 ? "male" : "female", kit,
-                static_cast<unsigned long long>(clash), j.stand_in, tries);
+                "for the other body; stand-in %08X (try %d)",
+                m, body == 2 ? "male" : "female", kit, static_cast<unsigned long long>(clash), j.stand_in, tries);
             if (j.stand_in) {
                 const bool was = g_dressing.exchange(true);
                 g_npc_guard_dressing = true;
@@ -1507,7 +1551,8 @@ void count_down_random_loop(double dt)
 void watch_price_range_research()
 {
     static bool watching = false;
-    if (const bool want = g_options.developer && g_options.self_test == 12 && npc_style_price_range_on(); want != watching) {
+    if (const bool want = g_options.developer && g_options.self_test == 12 && npc_style_price_range_on();
+        want != watching) {
         watching = want;
         watch_item_calls(want ? kWatchedStyle : 0);
         if (want)
@@ -1551,8 +1596,10 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
         SlowPart t("position");
         if (host.invoke_native(kEntityCoords, where) == VISE_OK) {
             const vise::Vec3 at = where.return_vec3();
-            const auto cx = static_cast<int32_t>(std::floor(at.x / 150.0f)), cy = static_cast<int32_t>(std::floor(at.y / 150.0f));
-            const uint32_t cell = (static_cast<uint32_t>(cx) * 73856093u) ^ (static_cast<uint32_t>(cy) * 19349663u) ^ 0x5F3759DFu;
+            const auto cx = static_cast<int32_t>(std::floor(at.x / 150.0f)),
+                       cy = static_cast<int32_t>(std::floor(at.y / 150.0f));
+            const uint32_t cell =
+                (static_cast<uint32_t>(cx) * 73856093u) ^ (static_cast<uint32_t>(cy) * 19349663u) ^ 0x5F3759DFu;
             static uint32_t last = 0;
             if (cell != last && g_options.developer)
                 log("dev: player at %.0f %.0f %.0f, map cell %08X", at.x, at.y, at.z, cell);
@@ -1666,7 +1713,8 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                     const bool in_old = inventory_guid_in_slot(inv, v.hash, 0x6D815602u, g_old);
                     const bool in_new = inventory_guid_in_slot(inv, v.hash, 0x908CE235u, g_new);
                     log("tidy: NPC nails %08X: in the old slot 6D815602 %s, in the salon's slot 908CE235 %s, worn %s",
-                        v.hash, in_old ? "yes" : "no", in_new ? "yes" : "no", inventory_item_worn(inv, v.hash) ? "yes" : "no");
+                        v.hash, in_old ? "yes" : "no", in_new ? "yes" : "no",
+                        inventory_item_worn(inv, v.hash) ? "yes" : "no");
                     if (in_old && !in_new) {
                         const bool asked = use_up_inventory_item(inv, v.hash);
                         asked ? ++used : ++failed;
@@ -1682,11 +1730,12 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                 }
                 const bool asked = use_up_inventory_item(inv, v.hash);
                 asked ? ++used : ++failed;
-                log("tidy: NPC %s %08X is owned but not worn (count %u, guid %s): %s", v.group == StyleGroup::Nails ? "nails" : "make-up",
-                    v.hash, count, has_guid ? "yes" : "no", asked ? "the game is asked to use it up" : "could not be asked");
+                log("tidy: NPC %s %08X is owned but not worn (count %u, guid %s): %s",
+                    v.group == StyleGroup::Nails ? "nails" : "make-up", v.hash, count, has_guid ? "yes" : "no",
+                    asked ? "the game is asked to use it up" : "could not be asked");
             }
-            log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be", inv,
-                worn, used, failed);
+            log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be",
+                inv, worn, used, failed);
             if (failed)
                 notify(Notice::Problem, "tidy-failed",
                        std::to_string(failed) + " old NPC make-ups/nails could not be cleared from the inventory");
@@ -1717,7 +1766,8 @@ bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uin
             for (uint32_t kit : kits)
                 take_style_off_ped(ped, kit);
             log("game start: %zu kept NPC styles of model %08X taken off to be put on again with their models loaded "
-                "(%.0f s after the load, %zu NPC styles in the kit store)", kits.size(), model, g_start_wait, there);
+                "(%.0f s after the load, %zu NPC styles in the kit store)",
+                kits.size(), model, g_start_wait, there);
             if (g_companion.valid() && entity_model(host, g_companion) == g_companion_model) {
                 std::vector<uint32_t> theirs;
                 {
@@ -1782,7 +1832,8 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
         probe_check = 0.0;
         const size_t slash = g_file.find_last_of(L"\\/");
         body_fit_stream_test(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1));
-        if (const uint32_t kit = body_fit_probe_begin(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1))) {
+        if (const uint32_t kit =
+                body_fit_probe_begin(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1))) {
             std::vector<uint32_t> worn, parts;
             probe_was_worn = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), kit) != worn.end();
             if (probe_was_worn)
@@ -1799,8 +1850,10 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
         {
             body_fit_probe_log("after the look load");
             std::vector<uint32_t> worn, parts;
-            const bool on = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), probe_kit) != worn.end();
-            log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit, on ? "IS" : "is NOT", worn.size());
+            const bool on =
+                ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), probe_kit) != worn.end();
+            log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit,
+                on ? "IS" : "is NOT", worn.size());
             body_fit_probe_end(probe_kit);
             take_style_off_ped(ped, probe_kit);
             if (probe_was_worn)
@@ -1849,7 +1902,10 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
     const uint64_t now = GetTickCount64();
     if (!parked.empty() && (parked_model != model || g_in_loading || shop_menu_open())) {
         // a switch, a load or a shop meanwhile: the look check puts the style back like any missing kept style
-        log("body fit: parking of %zu styles ended early (%s)", parked.size(), parked_model != model ? "character switch" : g_in_loading ? "loading" : "shop");
+        log("body fit: parking of %zu styles ended early (%s)", parked.size(),
+            parked_model != model ? "character switch"
+            : g_in_loading        ? "loading"
+                                  : "shop");
         set_parked(parked_model, {});
         parked.clear();
     }
@@ -1875,7 +1931,8 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                     npc_outfit_let_go(kit, 12000); // The mod's own outfit request held the slot loaded
                 }
                 g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
-                log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of their models (%s)",
+                log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of "
+                    "their models (%s)",
                     parked.size(), parked[0], body_fit_stuck_text().c_str());
                 start_dressing(ped, model, true);
                 return true;
@@ -1947,12 +2004,14 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
                     npc_outfit_let_go(kit, 12000);
                 }
                 g_take_off.insert(g_take_off.end(), cparked.begin(), cparked.end());
-                log("body fit: %zu styles of the other character's ped (first %08X) still show the old shape: off until the game let go of their models",
+                log("body fit: %zu styles of the other character's ped (first %08X) still show the old shape: off "
+                    "until the game let go of their models",
                     cparked.size(), cparked[0]);
                 start_dressing(g_companion, g_companion_model, true);
                 return true;
             }
-        } else if (!cparked.empty() && now - cparked_at > 2500 && (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
+        } else if (!cparked.empty() && now - cparked_at > 2500 &&
+                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
             const bool stuck = body_fit_companion_any_stuck();
             log("body fit: the other character's %zu styles are put on again after %.1f s (%s)", cparked.size(),
                 double(now - cparked_at) / 1000.0, stuck ? "some slots still busy" : "fitted files in");
@@ -2043,7 +2102,8 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
                     npc_outfit_let_go(kit, 6000);
                 }
                 log("body fit: the shop preview holds %zu styles whose file was fitted anew (first %08X): taken off "
-                    "the preview, shown again once the new file is in", held.size(), held[0]);
+                    "the preview, shown again once the new file is in",
+                    held.size(), held[0]);
             }
         }
     } else if (now - held_at > 1200 && (!body_fit_any_stuck() || now - held_at > 8000)) {
@@ -2072,11 +2132,13 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
                 g_companion_due = GetTickCount64() + 3000;
                 g_companion_tries = 2;
                 char v[64];
-                std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi, theirs);
+                std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi,
+                              theirs);
                 SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // Known again after a hot reload
             }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
-                "copy of the player, left alone", theirs, model);
+                "copy of the player, left alone",
+                theirs, model);
         }
     }
 }
@@ -2100,8 +2162,12 @@ void take_off_replaced_makeup_and_nails(EntityHandle ped, uint32_t model)
         g_dressing = true;
         take_style_off_ped(ped, kit);
         g_dressing = false;
-        log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the player", kit,
-            had, used ? "used up like the barber's remove does" : had ? "left in the inventory" : "nothing to use up",
+        log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the "
+            "player",
+            kit, had,
+            used  ? "used up like the barber's remove does"
+            : had ? "left in the inventory"
+                  : "nothing to use up",
             inv ? inventory_item_count(inv, kit) : 0);
     }
 }
@@ -2172,7 +2238,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                 // Count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
                 // the game to use up all of them again (151 calls at 23:12:24, the tile's tick did not follow)
                 if (other.group == a.group && other.hash != mark && inventory_item_count(inv, other.hash) > 0) {
-                    log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was bought after it)",
+                    log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was "
+                        "bought after it)",
                         other.hash, mark);
                     const bool asked = use_up_inventory_item(inv, other.hash);
                     asked ? ++gone : ++kept_owned;
@@ -2185,8 +2252,10 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
             if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
                 int64_t answer = 0;
                 const TakeOff t = take_off_inventory_item(inv, other.hash, &answer);
-                log("NPC make-up or nails, pass %d: %08X is marked worn in the inventory, asked to be not worn (%s, the game answered %lld); %08X was bought after it",
-                    pass, other.hash, t == TakeOff::Asked ? "asked" : "not asked", static_cast<long long>(answer), mark);
+                log("NPC make-up or nails, pass %d: %08X is marked worn in the inventory, asked to be not worn (%s, "
+                    "the game answered %lld); %08X was bought after it",
+                    pass, other.hash, t == TakeOff::Asked ? "asked" : "not asked", static_cast<long long>(answer),
+                    mark);
                 ++others;
             }
         // Off the player too: every other NPC style of the kind the ped itself wears (several were seen at once,
@@ -2201,7 +2270,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                     g_dressing = false;
                     ++taken;
                 }
-            log("NPC make-up or nails, pass 1: %d older ones of the kind taken off the player (%08X stays, the player %s it)",
+            log("NPC make-up or nails, pass 1: %d older ones of the kind taken off the player (%08X stays, the player "
+                "%s it)",
                 taken, mark, std::find(on.begin(), on.end(), mark) != on.end() ? "wears" : "does not wear");
         }
         const bool worn = inventory_item_worn(inv, mark);
@@ -2209,7 +2279,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         bool asked = false;
         if (!others && !worn && inventory_item_count(inv, mark))
             asked = put_on_inventory_item(inv, mark, &answer);
-        log("NPC make-up or nails, pass %d: %08X bought last is %s in the inventory, %d older ones still worn%s (the game answered %lld)",
+        log("NPC make-up or nails, pass %d: %08X bought last is %s in the inventory, %d older ones still worn%s (the "
+            "game answered %lld)",
             pass, mark, worn ? "marked worn" : "not marked worn", others, asked ? ", asked to be worn" : "",
             static_cast<long long>(answer));
         if ((worn && !others) || pass >= 8) {
@@ -2233,7 +2304,8 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
         unsigned long long lo = 0, hi = 0;
         unsigned m = 0;
         EntityHandle h{};
-        if (GetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v, sizeof v) && std::sscanf(v, "%llX %llX %X", &lo, &hi, &m) == 3)
+        if (GetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v, sizeof v) &&
+            std::sscanf(v, "%llX %llX %X", &lo, &hi, &m) == 3)
             h = EntityHandle{lo, hi};
         if (!h.valid() || !m || entity_model(host, h) != m) {
             // nothing remembered (the build before did not): the game's partner ped, if it is the other character
@@ -2248,7 +2320,9 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
                 g_companion_model = m;
                 g_companion_due = GetTickCount64() + 3000;
                 g_companion_tries = 1;
-                log("hot reload: the other character's ped (model %08X) is known again: their kept styles and wheel portrait are looked after", m);
+                log("hot reload: the other character's ped (model %08X) is known again: their kept styles and wheel "
+                    "portrait are looked after",
+                    m);
             }
         }
     }
@@ -2285,7 +2359,8 @@ void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model
                 g_companion_due = due;
             g_companion_tries = std::max(g_companion_tries, 1);
             log("kept NPC style %08X of the other character (model %08X) is back in the kit store: their look is "
-                "loaded again in a moment", hit, g_companion_model);
+                "loaded again in a moment",
+                hit, g_companion_model);
         }
     }
 }
@@ -2355,7 +2430,8 @@ bool put_back_what_the_shop_left_out(EntityHandle ped, uint32_t model)
         g_chair_check_at = 0;
         if (const uint32_t missing = missing_kept_style(ped, model)) {
             log("the shop dressed the player again without kept NPC style %08X (after its remove or a purchase): "
-                "put back at once", missing);
+                "put back at once",
+                missing);
             g_dress_why = "taken-off";
             start_dressing(ped, model);
             return true;
@@ -2437,8 +2513,9 @@ void take_off_removed_styles_again(EntityHandle ped, uint32_t model)
 
 void put_back_missing_kept_style(EntityHandle ped, uint32_t model)
 {
-    if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running || !g_options.redress_after_load ||
-        g_since_look_check < kLookCheckSeconds || shop_menu_open() || remove_tile_shown())
+    if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running ||
+        !g_options.redress_after_load || g_since_look_check < kLookCheckSeconds || shop_menu_open() ||
+        remove_tile_shown())
         return;
     // Right after a shop menu closes the ped still wears the last preview until the game dresses it back;
     // a re-dress then copied the preview make-up for good (Nico 2026-12-12 19:41)
@@ -2484,16 +2561,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");
-    face_cam_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-                  !g_in_loading);
-    mouth_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+    face_cam_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        !g_in_loading);
+    mouth_tick(host,
+               EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                !g_in_loading);
     warm_hair_types_after_start();
-    roll_enforce_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-                      !g_in_loading);
-    underwear_tick(host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
-                   !g_in_loading);
-    restore_verify_tick(EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    roll_enforce_tick(
+        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        !g_in_loading);
+    underwear_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        !g_in_loading);
+    restore_verify_tick(
+        EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     count_down_random_loop(dt);
     watch_price_range_research();
     tick_step("kept styles");
@@ -2511,9 +2593,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_state == Dress::Settling)
         g_waited += dt;
     if (g_clean_in.load(std::memory_order_relaxed))
-        clean_kind_leftovers(EntityHandle{g_player_lo.load(std::memory_order_relaxed),
-                                          g_player_hi.load(std::memory_order_relaxed)},
-                             purchase_model());
+        clean_kind_leftovers(
+            EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+            purchase_model());
     watch_out_item_tick();
     body_fit_swap_tick();
     if (g_since_watch < 0.5)
@@ -2526,12 +2608,21 @@ void kept_styles_tick(const vise::Host& host, double dt)
 
     // A loading screen or a new player ped means a save was loaded (or the game started): dress again once the
     // game has dressed the player from the inventory and things have been quiet for a few seconds.
-    const EntityHandle ped = [&] { SlowPart t("player ped"); return player_ped(host); }();
-    const bool loading = [&] { SlowPart t("loading screen"); return loading_screen_active(host); }();
+    const EntityHandle ped = [&] {
+        SlowPart t("player ped");
+        return player_ped(host);
+    }();
+    const bool loading = [&] {
+        SlowPart t("loading screen");
+        return loading_screen_active(host);
+    }();
     note_loading_change(loading);
     if (loading)
         body_fit_early_tick(dt);
-    const uint32_t model = [&] { SlowPart t("model"); return ped.valid() ? entity_model(host, ped) : 0; }();
+    const uint32_t model = [&] {
+        SlowPart t("model");
+        return ped.valid() ? entity_model(host, ped) : 0;
+    }();
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
     if (model && body_fit_model_seen(model)) {
@@ -2545,7 +2636,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed)) {
         g_bought_makeup = 0;
         g_bought_nails = 0;
-        log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as they are");
+        log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as "
+            "they are");
     }
     if (static int turn = 0; ped.valid() && !loading && ++turn % 4 == 0) {
         // In game only: the price lists are read from the game's items on first use.
@@ -2671,7 +2763,8 @@ void kept_styles_set_style_settings(int style, const std::string& text)
 {
     int c = 0, rnd = 0;
     StyleSettings v;
-    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme, &rnd) < 7)
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill,
+                    &v.theme, &rnd) < 7)
         return;
     g_style_random = rnd != 0;
     g_style_set = v;
@@ -2689,16 +2782,26 @@ std::string kept_styles_take_style_settings_change()
 const char* random_what_name(RandomWhat w)
 {
     switch (w) {
-    case RandomWhat::All: return "everything";
-    case RandomWhat::Hair: return "hair";
-    case RandomWhat::HairColour: return "hair color";
-    case RandomWhat::BeardColour: return "beard color";
-    case RandomWhat::Tattoos: return "tattoos";
-    case RandomWhat::Piercings: return "piercings";
-    case RandomWhat::Makeup: return "makeup";
-    case RandomWhat::Beard: return "beard";
-    case RandomWhat::Grillz: return "grillz";
-    default: return "?";
+    case RandomWhat::All:
+        return "everything";
+    case RandomWhat::Hair:
+        return "hair";
+    case RandomWhat::HairColour:
+        return "hair color";
+    case RandomWhat::BeardColour:
+        return "beard color";
+    case RandomWhat::Tattoos:
+        return "tattoos";
+    case RandomWhat::Piercings:
+        return "piercings";
+    case RandomWhat::Makeup:
+        return "makeup";
+    case RandomWhat::Beard:
+        return "beard";
+    case RandomWhat::Grillz:
+        return "grillz";
+    default:
+        return "?";
     }
 }
 
@@ -2743,7 +2846,7 @@ void kept_styles_random_mode(bool on)
     g_random_on = on;
     if (on) {
         g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
-        g_menu_cursor = 0; // Opening always starts on the first button
+        g_menu_cursor = 0;      // Opening always starts on the first button
         g_no_store = true;
         g_history.clear();
         g_history_pos = 0;
@@ -2915,27 +3018,20 @@ void set_tie_hair(bool on) { g_tie_hair_switch.store(on ? 1 : 0, std::memory_ord
 bool tie_hair_possible()
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    return model == 0x3F959856u ? g_options.tattoo_hair_lucia != 0 : model == 0x1545B75Du ? g_options.tattoo_hair_jason != 0 : false;
+    return model == 0x3F959856u   ? g_options.tattoo_hair_lucia != 0
+           : model == 0x1545B75Du ? g_options.tattoo_hair_jason != 0
+                                  : false;
 }
 
 void set_tie_hair_keys(bool on) { g_tie_hair_keys.store(on, std::memory_order_relaxed); }
 
 bool take_report_style() { return g_report_style.exchange(false); }
 
-uint32_t take_tattoo_camera_pad()
-{
-    return g_camera_pad.exchange(0);
-}
+uint32_t take_tattoo_camera_pad() { return g_camera_pad.exchange(0); }
 
-bool random_look_on()
-{
-    return g_random_on.load(std::memory_order_relaxed);
-}
+bool random_look_on() { return g_random_on.load(std::memory_order_relaxed); }
 
-void set_tattoo_camera_keys(bool on)
-{
-    g_camera_keys.store(on, std::memory_order_relaxed);
-}
+void set_tattoo_camera_keys(bool on) { g_camera_keys.store(on, std::memory_order_relaxed); }
 
 // The other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
 void kept_style_kit_back(uint32_t kit)

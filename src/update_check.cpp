@@ -103,8 +103,9 @@ bool fetch(std::string& body, DWORD& status)
     HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", kPath, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
                                          WINHTTP_FLAG_SECURE)
                     : nullptr;
-    if (r && WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", static_cast<DWORD>(-1L),
-                                WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+    if (r &&
+        WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", static_cast<DWORD>(-1L),
+                           WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
         WinHttpReceiveResponse(r, nullptr)) {
         DWORD size = sizeof(status);
         WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
@@ -171,8 +172,7 @@ DWORD WINAPI worker(void*)
         std::string shown = tag;
         if (!shown.empty() && (shown[0] == 'v' || shown[0] == 'V'))
             shown.erase(0, 1);
-        notify(Notice::Problem, "update",
-               "Version " + shown + " is available on GitHub (you have " + g_version + ")");
+        notify(Notice::Problem, "update", "Version " + shown + " is available on GitHub (you have " + g_version + ")");
         tell("Version " + shown + " is available on GitHub (you have " + g_version + ")");
     } else {
         tell("ExtendedShops is up to date (" + g_version + ", latest release " + tag + ")");

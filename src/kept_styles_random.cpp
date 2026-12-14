@@ -90,8 +90,8 @@ uint8_t hair_colour_family(uint32_t key)
 {
     {
         const HairColourFamily* const end = std::end(kHairColourFamilies);
-        const HairColourFamily* const it = std::lower_bound(std::begin(kHairColourFamilies), end, key,
-                                            [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
+        const HairColourFamily* const it = std::lower_bound(
+            std::begin(kHairColourFamilies), end, key, [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
         if (it != end && it->kit == key)
             return it->family;
     }
@@ -110,7 +110,8 @@ uint8_t hair_colour_family(uint32_t key)
         if (body_fit_kit_property(k, 0x7B0E292Du, v)) {
             const uint8_t f = hair_colour_family_of_value(v);
             cache[key] = f;
-            log("random look: hair color %08X: family %08X read from the kit store (%s)", key, v, f ? kHairColourNames[f] : "unknown");
+            log("random look: hair color %08X: family %08X read from the kit store (%s)", key, v,
+                f ? kHairColourNames[f] : "unknown");
             return f;
         }
     }
@@ -239,7 +240,8 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
             ++asked;
             g_hair_asked = true;
             npc_outfit_wanted(key);
-            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model", key);
+            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model",
+                key);
         }
     }
     return 0;
@@ -297,8 +299,12 @@ StyleRecipe current_recipe()
     const LevelRange& t = kTattooLevels[std::clamp(v.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)];
     const LevelRange& f = kFaceLevels[std::clamp(v.face, 0, static_cast<int>(std::size(kFaceLevels)) - 1)];
     const LevelRange& p = kPiercingLevels[std::clamp(v.piercings, 0, static_cast<int>(std::size(kPiercingLevels)) - 1)];
-    StyleRecipe r{"Custom", t.lo, t.hi, t.low, p.lo, p.hi, p.low, v.makeup, v.grill,
-                  kThemeChoices[std::clamp(v.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].bits, f.lo, f.hi};
+    StyleRecipe r{"Custom", t.lo,
+                  t.hi,     t.low,
+                  p.lo,     p.hi,
+                  p.low,    v.makeup,
+                  v.grill,  kThemeChoices[std::clamp(v.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].bits,
+                  f.lo,     f.hi};
     return r;
 }
 
@@ -378,7 +384,8 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         return;
     if (!g_random_on.load()) {
         if (g_enforce_removed)
-            log("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)", g_enforce_removed);
+            log("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)",
+                g_enforce_removed);
         g_enforce_until = 0;
         return;
     }
@@ -392,7 +399,8 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         uint32_t item = 0;
         StyleGroup grp{};
         if (std::find(g_enforce_keep.begin(), g_enforce_keep.end(), kit) != g_enforce_keep.end() ||
-            (style_of_kit_cached(kit, item, grp) && std::find(g_enforce_keep.begin(), g_enforce_keep.end(), item) != g_enforce_keep.end()))
+            (style_of_kit_cached(kit, item, grp) &&
+             std::find(g_enforce_keep.begin(), g_enforce_keep.end(), item) != g_enforce_keep.end()))
             continue;
         g_dressing = true;
         remove_kit_from_ped(ped, kit);
@@ -420,7 +428,7 @@ struct LookPools {
     // (`own_hair`) go to the hair pool here.
     RandomPools* of(const AppearanceItem& a, bool own_hair)
     {
-        return a.group == StyleGroup::Hair && a.sub_page == 0 ? (own_hair ? &hair : nullptr)
+        return a.group == StyleGroup::Hair && a.sub_page == 0         ? (own_hair ? &hair : nullptr)
                : a.group == StyleGroup::Hair && a.sub_page == 1       ? &hair_colour
                : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
                : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
@@ -513,8 +521,8 @@ void keep_hair_colours_of_preferred_family(RandomPools& hair_colour)
     for (uint32_t k : hair_colour.game)
         if (hair_colour_family(k) == g_random.hair_colour)
             q.game.push_back(k);
-    log("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour], q.npc.size() + q.game.size(),
-        hair_colour.npc.size() + hair_colour.game.size());
+    log("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour],
+        q.npc.size() + q.game.size(), hair_colour.npc.size() + hair_colour.game.size());
     if (!q.npc.empty() || !q.game.empty())
         hair_colour = std::move(q);
 }
@@ -555,7 +563,8 @@ void set_makeup_fading_back(const vise::Host& host, uint32_t model)
         static bool logged = false;
         if (!logged || rc != VISE_OK) {
             logged = true;
-            log("random look: make-up fading of character %08X set back (like the barber's purchase), answer %d", character, rc);
+            log("random look: make-up fading of character %08X set back (like the barber's purchase), answer %d",
+                character, rc);
         }
     }
 }
@@ -623,7 +632,8 @@ void ask_for_outfits_not_loaded(const std::vector<uint32_t>& picks)
         }
     g_random_wait_since = GetTickCount64();
     if (!g_random_wait_kits.empty())
-        log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for", g_random_wait_kits.size());
+        log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for",
+            g_random_wait_kits.size());
 }
 
 } // namespace
@@ -645,8 +655,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (RandomPools* p : pools.all())
             p->game.clear();
     const size_t sat_out = let_last_rolls_sit_out(pools);
-    RandomPools &hair = pools.hair, &hair_colour = pools.hair_colour, &beard = pools.beard, &beard_colour = pools.beard_colour,
-                &tattoos = pools.tattoos, &piercings = pools.piercings, &makeup = pools.makeup, &grillz = pools.grillz;
+    RandomPools &hair = pools.hair, &hair_colour = pools.hair_colour, &beard = pools.beard,
+                &beard_colour = pools.beard_colour, &tattoos = pools.tattoos, &piercings = pools.piercings,
+                &makeup = pools.makeup, &grillz = pools.grillz;
     std::mt19937 rng(static_cast<uint32_t>(__rdtsc() ^ (started * 2654435761ull)));
     const auto roll = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     // Every style has a weight: a game style 100, an NPC style npc_weight (150 = one and a half times as likely).
@@ -689,7 +700,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // What this roll changes (controller D-pad up/down while random mode is on).
     std::optional<RolledLook> forced;
     forced.swap(g_forced);
-    const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
+    const RandomWhat what =
+        forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
     const bool all = what == RandomWhat::All;
     // 0.32.63, style (Nico: good looks): how many tattoos and piercings, how likely make-up.
     // 0.32.336 (Nico: in the loop always other styles): Style "Random" picks another style for every new look
@@ -713,8 +725,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // Hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
     const RandomLookOptions& ro = g_random;
     const bool do_hair_style = (all && ro.inc_hair) || what == RandomWhat::Hair;
-    const bool do_hair_colour = (all && ro.inc_hair_colour) || what == RandomWhat::Hair || what == RandomWhat::HairColour;
-    const bool do_hair = do_hair_style || do_hair_colour, do_makeup = (all && ro.inc_makeup) || what == RandomWhat::Makeup;
+    const bool do_hair_colour =
+        (all && ro.inc_hair_colour) || what == RandomWhat::Hair || what == RandomWhat::HairColour;
+    const bool do_hair = do_hair_style || do_hair_colour,
+               do_makeup = (all && ro.inc_makeup) || what == RandomWhat::Makeup;
     const bool do_tattoos = (all && ro.inc_tattoos) || what == RandomWhat::Tattoos;
     const bool do_piercings = (all && ro.inc_piercings) || what == RandomWhat::Piercings;
     // Grillz as a kind of their own; in "Everything" now and then (more often in the louder styles).
@@ -772,8 +786,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         add(chosen ? chosen : pick_themed(makeup));
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
-    const bool beard_wanted = (model != kLuciaModel || g_options.lucia_beards) &&
-                              (forced ? forced->beard : all ? (tag_on(kTagBeard) || tag_on(kTagBeardColour)) : what == RandomWhat::Beard || beard_colour_only);
+    const bool beard_wanted =
+        (model != kLuciaModel || g_options.lucia_beards) && (forced ? forced->beard
+                                                             : all  ? (tag_on(kTagBeard) || tag_on(kTagBeardColour))
+                                                                    : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
             add(pick_themed(beard));
@@ -820,7 +836,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                 std::vector<uint32_t> stay;
                 for (uint32_t kit : it->second)
                     (style_is_of(kit, (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
-                                          (do_piercings ? group_bit(StyleGroup::Piercings) : 0u)) ? old : stay).push_back(kit);
+                                          (do_piercings ? group_bit(StyleGroup::Piercings) : 0u))
+                         ? old
+                         : stay)
+                        .push_back(kit);
                 it->second = std::move(stay);
                 g_dirty = true;
             }
@@ -835,7 +854,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     int head_got = 0;
     if (do_tattoos && rec.head_hi > 0) {
         RandomPools head;
-        for (const auto& [from, to] : {std::make_pair(&tattoos.npc, &head.npc), std::make_pair(&tattoos.game, &head.game)})
+        for (const auto& [from, to] :
+             {std::make_pair(&tattoos.npc, &head.npc), std::make_pair(&tattoos.game, &head.game)})
             for (uint32_t k : *from)
                 if (category_in_zone(kit_category(k), kRandomTags[kTagZoneFirst].zone))
                     to->push_back(k);
@@ -853,7 +873,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         std::shuffle(zones.begin(), zones.end(), rng);
         zones.resize(std::min<size_t>(zones.size(), rec.tat_hi <= 4 ? 1 : rec.tat_hi <= 8 ? 2 : 3));
         RandomPools focus;
-        for (const auto& [from, to] : {std::make_pair(&tattoos.npc, &focus.npc), std::make_pair(&tattoos.game, &focus.game)})
+        for (const auto& [from, to] :
+             {std::make_pair(&tattoos.npc, &focus.npc), std::make_pair(&tattoos.game, &focus.game)})
             for (uint32_t k : *from)
                 for (int z : zones)
                     if (category_in_zone(kit_category(k), kRandomTags[z].zone)) {
@@ -893,11 +914,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             g_history.erase(g_history.begin());
         g_history_pos = g_history.size() - 1;
     }
-    uint32_t rolled_groups = (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
-                             (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) |
-                             (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
-                             (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u) |
-                             (do_grillz ? group_bit(StyleGroup::Grills) : 0u);
+    uint32_t rolled_groups =
+        (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
+        (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) | (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
+        (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u) | (do_grillz ? group_bit(StyleGroup::Grills) : 0u);
     if (all)
         rolled_groups |= kStripGroups & ~((ro.inc_makeup ? 0u : group_bit(StyleGroup::Makeup)) |
                                           (ro.inc_grillz ? 0u : group_bit(StyleGroup::Grills)) |
@@ -978,16 +998,19 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     if (do_grillz)
         log("random look: grillz pool NPC/own %zu/%zu, %s", grillz.npc.size(), grillz.game.size(),
             grill_rolled ? "one rolled" : "none this time");
-    log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, beards %zu/%zu "
-        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d wanted, piercings %d of %d; "
-        "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; %llu ms",
-        random_what_name(what), g_style_custom.load() ? "Custom" : random_style_title(g_random_style.load()), forced ? ", put on again from the history" : "",
-        model, line.c_str(), hair.npc.size(), hair.game.size(), hair_colour.npc.size(), hair_colour.game.size(),
-        beard.npc.size(), beard.game.size(), beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(),
-        tattoos.npc.size(), tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(),
-        makeup.game.size(), makeup_rolled ? "rolled" : "not rolled", tattoos_got, tattoos_wanted,
-        piercings_got, piercings_wanted, npc, own, own_asked, inventory, dropped.size(),
-        static_cast<unsigned long long>(GetTickCount64() - started));
+    log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, "
+        "beards %zu/%zu "
+        "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d "
+        "wanted, piercings %d of %d; "
+        "%zu NPC styles kept, %zu own styles (%zu put on through inventory %08X), %zu older kept styles taken off; "
+        "%llu ms",
+        random_what_name(what), g_style_custom.load() ? "Custom" : random_style_title(g_random_style.load()),
+        forced ? ", put on again from the history" : "", model, line.c_str(), hair.npc.size(), hair.game.size(),
+        hair_colour.npc.size(), hair_colour.game.size(), beard.npc.size(), beard.game.size(),
+        beard_wanted ? "on" : "off", beard_colour.npc.size(), beard_colour.game.size(), tattoos.npc.size(),
+        tattoos.game.size(), piercings.npc.size(), piercings.game.size(), makeup.npc.size(), makeup.game.size(),
+        makeup_rolled ? "rolled" : "not rolled", tattoos_got, tattoos_wanted, piercings_got, piercings_wanted, npc, own,
+        own_asked, inventory, dropped.size(), static_cast<unsigned long long>(GetTickCount64() - started));
 }
 
 } // namespace extshops

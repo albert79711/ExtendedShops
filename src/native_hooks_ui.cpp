@@ -44,8 +44,8 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
         if (own && shown.load() < 6) {
             shown.fetch_add(1);
             char line[160];
-            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X, before it: %08X %08X %08X %08X", label,
-                          before[(at + 0) % 4].load(), before[(at + 1) % 4].load(), before[(at + 2) % 4].load(),
+            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X, before it: %08X %08X %08X %08X",
+                          label, before[(at + 0) % 4].load(), before[(at + 1) % 4].load(), before[(at + 2) % 4].load(),
                           before[(at + 3) % 4].load());
             g_log(line);
             after = 8;
@@ -70,7 +70,10 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
                     ch = '?';
             char line[160];
             std::snprintf(line, sizeof line, "watch %08X: text %08X (%s) \"%s\"", watched, label,
-                          e ? "game" : own ? "own" : "unknown", words);
+                          e     ? "game"
+                          : own ? "own"
+                                : "unknown",
+                          words);
             g_log(line);
         }
     }
@@ -146,7 +149,8 @@ namespace {
 // ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA: (out, block, list type, list type).
 constexpr uint32_t kUiDataCopyRva = 0x01A87D70u;
 
-constexpr uint8_t kUiDataCopyCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x02, 0x48, 0x89, 0xCE};
+constexpr uint8_t kUiDataCopyCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83,
+                                       0xEC, 0x28, 0x8B, 0x02, 0x48, 0x89, 0xCE};
 
 using UiDataCopyFn = void* (*)(void* out, const void* block, void* a3, void* a4);
 
@@ -199,13 +203,14 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
             if (size == 8 || size == 1) { // also with the logo off: the tile's style is asked for (kit loading)
-                const int tile = mark_tile_picture(
-                    reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size, mod_picture_key());
+                const int tile =
+                    mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
+                                      size, mod_picture_key());
                 static std::atomic<int> lines{0};
                 if (tile && lines.fetch_add(1) < 12)
-                    g_log(tile == 1 ? "remove tile: logo set as its picture" :
-                          tile == 2 ? "remove tile: logo set in place of the picture it came with" :
-                                      "remove tile: logo NOT set (its model looks different)");
+                    g_log(tile == 1   ? "remove tile: logo set as its picture"
+                          : tile == 2 ? "remove tile: logo set in place of the picture it came with"
+                                      : "remove tile: logo NOT set (its model looks different)");
             }
             if (size == sizeof(uint32_t)) { // a label is 4 bytes
                 auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
@@ -252,11 +257,10 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
 // install_hooks: the mark on the mod's items needs both hooks.
 void hook_item_marks(uintptr_t image_base, HookReport& r)
 {
-    const bool marks =
-        hook_code(image_base, kUiDataCopyRva, kUiDataCopyCode, sizeof kUiDataCopyCode, &detour_ui_data_copy,
-                  &g_orig_ui_data_copy, "item UI data copy", r.details) &&
-        hook_code(image_base, kBindValueRva, kBindValueCode, sizeof kBindValueCode, &detour_bind_value,
-                  &g_orig_bind_value, "menu data binding", r.details);
+    const bool marks = hook_code(image_base, kUiDataCopyRva, kUiDataCopyCode, sizeof kUiDataCopyCode,
+                                 &detour_ui_data_copy, &g_orig_ui_data_copy, "item UI data copy", r.details) &&
+                       hook_code(image_base, kBindValueRva, kBindValueCode, sizeof kBindValueCode, &detour_bind_value,
+                                 &g_orig_bind_value, "menu data binding", r.details);
     r.installed += marks ? 2 : 0;
 }
 
@@ -300,15 +304,15 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
 void hook_layout_research(uintptr_t image_base, HookReport& r)
 {
     if (g_layout_research) {
-        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
-                                 &detour_layout_parse, &g_orig_layout_parse, "menu layout parser (developer)",
-                                 r.details);
+        r.installed +=
+            hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode, &detour_layout_parse,
+                      &g_orig_layout_parse, "menu layout parser (developer)", r.details);
         ++r.wanted;
     } else if (g_pause_research) {
         g_allow_rel_jump = true;
         r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
-                                 &detour_layout_parse_pause, &g_orig_layout_parse, "menu layout parser (pause research)",
-                                 r.details);
+                                 &detour_layout_parse_pause, &g_orig_layout_parse,
+                                 "menu layout parser (pause research)", r.details);
         g_allow_rel_jump = false;
         ++r.wanted;
     }
@@ -338,10 +342,7 @@ bool game_text(uint32_t label, std::string& out)
     return !out.empty();
 }
 
-void set_layout_research(bool on)
-{
-    g_layout_research = on;
-}
+void set_layout_research(bool on) { g_layout_research = on; }
 
 void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
 

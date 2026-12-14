@@ -31,29 +31,26 @@ constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
 struct Text {
     std::wstring title, line, key;
     UINT ms;
-    ULONGLONG at = 0; // when it was asked for
-    bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
-    bool big = false;  // The centered window (bigger text, wider)
+    ULONGLONG at = 0;   // when it was asked for
+    bool list = false;  // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+    bool big = false;   // The centered window (bigger text, wider)
     bool first = false; // the start message: goes up before everything that waits (0.32.356)
 };
 // At game start the "loaded" message comes first. While this is set, messages only wait; the start
 // message (first) opens it.
 std::atomic<bool> g_hold{false};
 bool g_first_came = false; // UI thread: the start message arrived (it may have been dropped as a repeat)
-constexpr COLORREF kWarn = RGB(255, 92, 92); // The part of a line after '\x01', on its own line
-constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
-constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
-std::deque<Text*> g_waiting;            // UI thread only
-constexpr ULONGLONG kCooldownMs = 10000;   // The same message at most every 10 s (Nico: a small cooldown)
+constexpr COLORREF kWarn = RGB(255, 92, 92);    // The part of a line after '\x01', on its own line
+constexpr UINT_PTR kWaitTimer = 3;              // looks every 200 ms whether the next waiting message can be shown
+constexpr ULONGLONG kMostWaitMs = 60000;        // a message that could not be shown for this long is dropped
+std::deque<Text*> g_waiting;                    // UI thread only
+constexpr ULONGLONG kCooldownMs = 10000;        // The same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
 // While the mod's own menu or the random look panel is up, no messages (conversion progress
 // and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
 std::atomic<bool> g_side_up{false};
-bool messages_quiet()
-{
-    return gui_is_open() || g_side_up.load();
-}
+bool messages_quiet() { return gui_is_open() || g_side_up.load(); }
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
@@ -74,7 +71,7 @@ struct Slot {
     POINT place{};
     int fade = 0, step = 0; // constant alpha 0..255; + fading in, - fading out
     bool visible = false;
-    ULONGLONG since = 0;    // when it went up (stack order)
+    ULONGLONG since = 0; // when it went up (stack order)
     std::wstring title, line, key;
 };
 constexpr int kSlots = 4;
@@ -93,8 +90,8 @@ void build(const Text& t)
     const int fs = t.big ? 14 : 10; // font scale in tenths
     HFONT title_font = CreateFontW(-(unit * 21 * fs / 100), 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                    ANTIALIASED_QUALITY, 0, L"Segoe UI");
-    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 * fs / 100), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
-                                  ANTIALIASED_QUALITY, 0, L"Segoe UI");
+    HFONT line_font = CreateFontW(-(t.list ? unit * 15 / 10 : unit * 19 * fs / 100), 0, 0, 0, FW_NORMAL, 0, 0, 0,
+                                  DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
 
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
@@ -179,7 +176,8 @@ void build(const Text& t)
         for (int y = 0; y < logo; ++y)
             for (int x = 0; x < logo; ++x) {
                 const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
-                                            static_cast<size_t>(x * g_logo_size / logo)) * 4];
+                                            static_cast<size_t>(x * g_logo_size / logo)) *
+                                           4];
                 uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
                 const int a = s[3];
                 d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
@@ -287,7 +285,8 @@ void show_in(Slot& sl, const Text& t, bool replace)
         SetTimer(sl.window, kFadeTimer, 16, nullptr);
     }
     layout();
-    SetWindowPos(sl.window, HWND_TOPMOST, sl.place.x, sl.place.y, sl.size.cx, sl.size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(sl.window, HWND_TOPMOST, sl.place.x, sl.place.y, sl.size.cx, sl.size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
     SetTimer(sl.window, kHideTimer, t.ms, nullptr);
     g_last_shown[t.title + L"\n" + t.line] = GetTickCount64();
     if (g_last_shown.size() > 200)
@@ -438,7 +437,8 @@ void build_center(const Text& t)
     g_bitmap = nullptr;
     g_center_size = g_size;
     const RECT area = g_area;
-    g_center_place = {area.left + (area.right - area.left - g_size.cx) / 2, area.top + (area.bottom - area.top - g_size.cy) / 2};
+    g_center_place = {area.left + (area.right - area.left - g_size.cx) / 2,
+                      area.top + (area.bottom - area.top - g_size.cy) / 2};
 }
 
 void panel_tick()
@@ -511,11 +511,12 @@ void side_build()
     // 0.32.238 (Nico: look like the installer): no pink side bar any more; graphite surfaces, one pink accent
     const int pad = u * 2, bar_w = 0, logo = u * 5;
     auto font = [&](int tenths, int weight) {
-        return CreateFontW(-(u * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+        return CreateFontW(-(u * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0,
+                           L"Segoe UI");
     };
     HFONT f_title = font(20, FW_SEMIBOLD), f_status = font(13, FW_NORMAL), f_label = font(12, FW_NORMAL),
-          f_big = font(22, FW_SEMIBOLD), f_chip = font(13, FW_NORMAL), f_key = font(13, FW_SEMIBOLD), f_line = font(14, FW_NORMAL),
-          f_group = font(14, FW_SEMIBOLD), f_arrow = font(19, FW_SEMIBOLD);
+          f_big = font(22, FW_SEMIBOLD), f_chip = font(13, FW_NORMAL), f_key = font(13, FW_SEMIBOLD),
+          f_line = font(14, FW_NORMAL), f_group = font(14, FW_SEMIBOLD), f_arrow = font(19, FW_SEMIBOLD);
     // the installer's palette (Tailwind zinc steps + pink-600)
     constexpr COLORREF kDim = RGB(133, 133, 139), kText2 = RGB(161, 161, 166), kChipLine = RGB(63, 63, 70),
                        kKeyBg = RGB(35, 35, 37), kRaised = RGB(35, 35, 37), kCard = RGB(25, 25, 27),
@@ -685,7 +686,8 @@ void side_build()
                 // 0.32.291 (Nico: "More" showed left / right arrows with nothing to choose): a value that starts with
                 // \x03 belongs to a row that only opens; it is shown plain at the right, without arrows
                 const bool plain = type == L'v' && parts.size() > 2 && !parts[2].empty() && parts[2][0] == L'\x03';
-                const std::wstring value = parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
+                const std::wstring value =
+                    parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
                 // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
                 // draws <key> as a small key cap inside the row (same row height)
                 std::wstring cap_pre, cap_key;
@@ -716,7 +718,8 @@ void side_build()
                 const int ab = row - u / 3; // The arrow buttons, big enough for the mouse
                 if (!draw && type == L'v' && !plain)
                     val_col = std::max<int>(val_col, vs.cx + u * 2);
-                const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
+                const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 +
+                                                            (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
                 const int full = std::max(row_w, w - pad - u / 2 - rx);
                 if (draw) {
                     // like the installer: buttons = card with a zinc-700 outline, pink fill when selected; the other
@@ -788,10 +791,11 @@ void side_build()
                         for (int side = 0; side < 2 && !plain; ++side) {
                             const std::wstring g = side ? L"\x203A" : L"\x2039";
                             const SIZE gs = measure(f_arrow, g);
-                            text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
+                            text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10,
+                                    g);
                         }
-                        text_at(f_chip, sel ? kText : kText2, plain ? rb - u / 2 - vs.cx : lb + ab + (val_col - vs.cx) / 2,
-                                cy - vs.cy / 2, value);
+                        text_at(f_chip, sel ? kText : kText2,
+                                plain ? rb - u / 2 - vs.cx : lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
                     }
                 }
                 right = std::max<int>(right, rx + row_w);
@@ -832,7 +836,8 @@ void side_build()
     if (!bubble_text.empty()) {
         SelectObject(mem, f_bubble);
         RECT m{0, 0, u * 26, 10000};
-        DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &m, DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
+        DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &m,
+                  DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
         bub_w = (m.right - m.left) + bub_pad * 2;
         bub_h = (m.bottom - m.top) + bub_pad * 2;
         bub_x = w + bub_gap;
@@ -882,7 +887,8 @@ void side_build()
             for (int y = 0; y < logo; ++y)
                 for (int x = 0; x < logo; ++x) {
                     const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
-                                                static_cast<size_t>(x * g_logo_size / logo)) * 4];
+                                                static_cast<size_t>(x * g_logo_size / logo)) *
+                                               4];
                     uint8_t* d = &px[(static_cast<size_t>(ly + y) * tw + lx + x) * 4];
                     const int a = s[3];
                     d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
@@ -960,7 +966,9 @@ void mark_push(bool show)
     auto* px = static_cast<uint8_t*>(bits);
     for (int y = 0; y < n; ++y)
         for (int x = 0; x < n; ++x) {
-            const uint8_t* src = &g_logo[(static_cast<size_t>(y * g_logo_size / n) * g_logo_size + static_cast<size_t>(x * g_logo_size / n)) * 4];
+            const uint8_t* src = &g_logo[(static_cast<size_t>(y * g_logo_size / n) * g_logo_size +
+                                          static_cast<size_t>(x * g_logo_size / n)) *
+                                         4];
             uint8_t* d = &px[(static_cast<size_t>(y) * n + x) * 4];
             const int a = src[3] * 230 / 255;
             d[0] = static_cast<uint8_t>(src[2] * a / 255);
@@ -1060,21 +1068,21 @@ DWORD WINAPI ui_thread(void*)
     wc.lpszClassName = L"ExtendedShopsNotice";
     RegisterClassW(&wc);
     for (Slot& sl : g_slots)
-        sl.window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                    wc.lpszClassName, L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
-                                    instance, nullptr);
-    g_panel_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                     wc.lpszClassName, L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
-                                     instance, nullptr);
-    g_center_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                      wc.lpszClassName, L"ExtendedShops note", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
-                                      instance, nullptr);
-    g_side_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                    wc.lpszClassName, L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr,
-                                    nullptr, instance, nullptr);
-    g_mark_window = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                                    wc.lpszClassName, L"ExtendedShops logo", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr,
-                                    instance, nullptr);
+        sl.window = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+            L"ExtendedShops", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    g_panel_window = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+        L"ExtendedShops debug", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    g_center_window = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+        L"ExtendedShops note", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    g_side_window = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+        L"ExtendedShops random look", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
+    g_mark_window = CreateWindowExW(
+        WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName,
+        L"ExtendedShops logo", WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, instance, nullptr);
     MSG msg;
     // The message queue exists now: overlay_show may post.
     PeekMessageW(&msg, nullptr, 0, 0, PM_NOREMOVE);

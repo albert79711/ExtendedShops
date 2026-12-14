@@ -60,19 +60,21 @@ constexpr double kSettleSeconds = 4.0;         // after a load, the game dresses
 constexpr double kLoadGiveUpSeconds = 5.0;
 constexpr double kRetrySeconds = 15.0; // a kit that was not streamed in yet (face tattoos come with their NPCs)
 constexpr int kMaxRetries = 3;
-constexpr double kAfterDressSeconds = 2.0;   // the game dressed the player: wait this long, then put kept styles on
-constexpr uint64_t kShopQuietMs = 8000;      // ... and only once no shop has previewed anything for this long
+constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
+constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
-constexpr double kLookCheckSeconds = 2.0;    // how often the player's look is checked for the kept styles
-constexpr int kLookCheckStrikes = 4;         // a check that still misses a style right after dressing is not trusted
+constexpr double kLookCheckSeconds = 2.0;      // how often the player's look is checked for the kept styles
+constexpr int kLookCheckStrikes = 4;           // a check that still misses a style right after dressing is not trusted
 constexpr size_t kMaxKeptPerCharacter = 64;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
-constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
 constexpr uint64_t kLoadingScreen = 0x6F9A64F38E2B40A7ull;  // DLC::GET_IS_LOADING_SCREEN_ACTIVE() -> bool
-constexpr uint64_t kInventoryOfPed = 0x5C09919CEC2DCB5Dull; // INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(Ped) -> i32
-constexpr uint64_t kItemQuantity = 0x0368842118780FA2ull;   // INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID(inv, item, bool) -> i32
+constexpr uint64_t kInventoryOfPed =
+    0x5C09919CEC2DCB5Dull; // INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(Ped) -> i32
+constexpr uint64_t kItemQuantity =
+    0x0368842118780FA2ull; // INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID(inv, item, bool) -> i32
 extern KeptStylesOptions g_options;
 extern std::wstring g_file;
 extern void (*g_log)(const std::string&);
@@ -118,7 +120,11 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled = false);
 struct SlowPart {
     const char* name;
     LARGE_INTEGER from;
-    explicit SlowPart(const char* n) : name(n) { QueryPerformanceCounter(&from); tick_step(n); }
+    explicit SlowPart(const char* n) : name(n)
+    {
+        QueryPerformanceCounter(&from);
+        tick_step(n);
+    }
     ~SlowPart()
     {
         if (!g_options.developer)
@@ -206,19 +212,19 @@ bool in_style_shop();
 // styles only, a whole look (the other character standing by, a portrait, a cutscene) holds clothes too and is
 // not the mod's to change.
 struct FilledCollection {
-    int others = 0;                // kits put in that are no styles
+    int others = 0; // kits put in that are no styles
     bool whole_look = false;
-    std::vector<uint32_t> put_in;  // kept styles the mod put in that were not there
-    std::vector<uint32_t> taken;   // kits of the game's the mod took out for them
+    std::vector<uint32_t> put_in;            // kept styles the mod put in that were not there
+    std::vector<uint32_t> taken;             // kits of the game's the mod took out for them
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
     bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
     std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
     uint32_t kind_tile = 0;                  // A game item / remove tile put in, and its kind
     uint32_t kind_groups = 0;
     int kind_sub = -1;
-    int inserts = 0;                         // Style kits put in so far (the first is the one looked at)
-    std::vector<uint32_t> worn_out;          // Kits of the worn game item an NPC style looked at replaces
-    bool beard_off = false;                  // The look of the Clean Shaven tile: no beard goes in
+    int inserts = 0;                // Style kits put in so far (the first is the one looked at)
+    std::vector<uint32_t> worn_out; // Kits of the worn game item an NPC style looked at replaces
+    bool beard_off = false;         // The look of the Clean Shaven tile: no beard goes in
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -280,10 +286,10 @@ void watch_removal(EntityHandle ped);
 // Which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
 struct RemoveFilter {
     uint32_t groups = 0;
-    int hair_sub = -1;   // -1 every hair item, 0 hairstyles only, 1 hair colours only
-    bool all = false;    // the game's own styles of those kinds too
+    int hair_sub = -1;      // -1 every hair item, 0 hairstyles only, 1 hair colours only
+    bool all = false;       // the game's own styles of those kinds too
     bool barber_all = true; // every style the other character's barber sells (a tile for all barber kinds)
-    int who = 0;         // 0 by the shop the player is in, 1 Jason, 2 Lucia
+    int who = 0;            // 0 by the shop the player is in, 1 Jason, 2 Lucia
     bool match(uint32_t key) const
     {
         AppearanceItem a{};
@@ -354,7 +360,8 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
 // Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through
 // the inventory. `keep`: styles that stay (the new roll).
 bool category_in_zone(uint32_t category, uint32_t zone);
-void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups, const std::vector<uint32_t>& keep, uint32_t zone = 0);
+void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups,
+                        const std::vector<uint32_t>& keep, uint32_t zone = 0);
 
 // Random mode off: the look of the backup again.
 std::vector<uint32_t> worn_style_kits_of(const std::vector<uint32_t>& kits, uint32_t groups);
@@ -414,7 +421,8 @@ extern std::atomic<int> g_better_change;
 extern std::atomic<int> g_only_es_change;
 extern std::atomic<int> g_hair_pref_change;
 extern std::atomic<int> g_hair_colour_change;
-constexpr const char* kHairColourNames[] = {"Any", "Blonde", "Brown", "Black", "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
+constexpr const char* kHairColourNames[] = {"Any",      "Blonde",        "Brown",         "Black",
+                                            "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
 constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
 extern std::atomic<int> g_lucia_beard_change;
 extern std::unordered_map<uint32_t, int> g_sit_out;
@@ -424,8 +432,16 @@ extern std::unordered_map<uint32_t, int> g_sit_out;
 // kStyleThemes, tools/gen_style_themes.py: hair type from the model name, the NPCs wearing a style, piercing type)
 // makes its styles come first (theme_share percent of the picks while the pool has any), head = tattoos of the Head &
 // neck zone before the others, grill = chance of grillz in "Everything".
-enum : uint8_t { kThGang = 1, kTh80s = 2, kThPunk = 4, kThHipHop = 8, kThRockabilly = 16, kThRaver = 32, kThBiker = 64,
-                 kThGlam = 128 };
+enum : uint8_t {
+    kThGang = 1,
+    kTh80s = 2,
+    kThPunk = 4,
+    kThHipHop = 8,
+    kThRockabilly = 16,
+    kThRaver = 32,
+    kThBiker = 64,
+    kThGlam = 128
+};
 struct StyleRecipe {
     const char* title;
     int tat_lo, tat_hi;
@@ -438,21 +454,21 @@ struct StyleRecipe {
     int head_lo = 0, head_hi = 0;
 };
 constexpr StyleRecipe kStyleRecipes[] = {
-    {"Clean", 0, 0, false, 0, 0, false, 30, 0},     // hair (and colour) only, now and then light make-up
+    {"Clean", 0, 0, false, 0, 0, false, 30, 0}, // hair (and colour) only, now and then light make-up
     {"Natural", 0, 2, true, 0, 1, true, 50, 10},
     {"Balanced", 0, 4, true, 0, 2, true, -1, 20},
-    {"Glam", 0, 1, true, 1, 3, false, 100, 25, kThGlam},      // always make-up, a little jewellery
+    {"Glam", 0, 1, true, 1, 3, false, 100, 25, kThGlam}, // always make-up, a little jewellery
     {"Bold", 2, 7, false, 1, 3, false, 90, 40},
-    {"Inked", 6, 12, false, 0, 1, true, 60, 25},     // tattoos above all
-    {"Punk", 1, 5, false, 3, 6, false, 100, 50, kThPunk},     // many piercings
+    {"Inked", 6, 12, false, 0, 1, true, 60, 25},          // tattoos above all
+    {"Punk", 1, 5, false, 3, 6, false, 100, 50, kThPunk}, // many piercings
     {"Wild", 5, 12, false, 2, 6, false, 100, 60},
-    {"Gang", 14, 26, false, 0, 2, true, 40, 90, kThGang, 4, 9},       // over the top: inked all over, face included
+    {"Gang", 14, 26, false, 0, 2, true, 40, 90, kThGang, 4, 9}, // over the top: inked all over, face included
     {"80s", 0, 2, true, 1, 3, false, 100, 0, kTh80s},
     {"Hip-hop", 2, 6, false, 0, 2, true, 50, 70, kThHipHop, 0, 1},
     {"Rockabilly", 2, 5, false, 0, 1, true, 100, 0, kThRockabilly},
     {"Raver", 0, 3, true, 2, 5, false, 100, 10, kThRaver},
     {"Biker", 4, 10, false, 0, 2, true, 30, 10, kThBiker},
-    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20},    // Tattoos on every place there is
+    {"Max ink", 60, 200, false, 0, 1, true, 30, 20, 0, 11, 20}, // Tattoos on every place there is
 };
 const char* random_style_title(int s);
 
@@ -463,28 +479,35 @@ struct LevelRange {
     int lo, hi;
     bool low;
 };
-constexpr LevelRange kTattooLevels[] = {{"None", 0, 0, false},  {"Very few", 0, 2, true}, {"Few", 0, 4, true},
-                                        {"Some", 2, 6, false},  {"Many", 5, 12, false},   {"Lots", 14, 26, false},
+constexpr LevelRange kTattooLevels[] = {{"None", 0, 0, false},      {"Very few", 0, 2, true}, {"Few", 0, 4, true},
+                                        {"Some", 2, 6, false},      {"Many", 5, 12, false},   {"Lots", 14, 26, false},
                                         {"Max ink", 60, 200, false}};
-constexpr LevelRange kFaceLevels[] = {{"None", 0, 0, false}, {"Rare", 0, 1, false}, {"Many", 4, 9, false}, {"Full face", 11, 20, false}};
-constexpr LevelRange kPiercingLevels[] = {{"None", 0, 0, false},    {"Few", 0, 1, true},  {"Some", 0, 2, true},
+constexpr LevelRange kFaceLevels[] = {
+    {"None", 0, 0, false}, {"Rare", 0, 1, false}, {"Many", 4, 9, false}, {"Full face", 11, 20, false}};
+constexpr LevelRange kPiercingLevels[] = {{"None", 0, 0, false},    {"Few", 0, 1, true},   {"Some", 0, 2, true},
                                           {"Several", 1, 3, false}, {"Many", 2, 6, false}, {"Lots", 3, 6, false}};
 struct ThemeChoice {
     const char* name;
     uint8_t bits;
 };
-constexpr ThemeChoice kThemeChoices[] = {{"None", 0},      {"Glam", kThGlam},  {"Punk", kThPunk},
-                                         {"Gang", kThGang}, {"80s", kTh80s},   {"Hip-hop", kThHipHop},
-                                         {"Rockabilly", kThRockabilly}, {"Raver", kThRaver}, {"Biker", kThBiker}};
+constexpr ThemeChoice kThemeChoices[] = {{"None", 0},
+                                         {"Glam", kThGlam},
+                                         {"Punk", kThPunk},
+                                         {"Gang", kThGang},
+                                         {"80s", kTh80s},
+                                         {"Hip-hop", kThHipHop},
+                                         {"Rockabilly", kThRockabilly},
+                                         {"Raver", kThRaver},
+                                         {"Biker", kThBiker}};
 struct StyleSettings {
     int tattoos = 2, face = 0, piercings = 2, makeup = -1, grill = 20, theme = 0; // makeup / grill percent, -1 = ini
 };
 
 // The presets (same order as kStyleRecipes).
 constexpr StyleSettings kStylePresets[] = {
-    {0, 0, 0, 30, 0, 0},  {1, 0, 1, 50, 10, 0}, {2, 0, 2, -1, 20, 0}, {1, 0, 3, 100, 30, 1}, {3, 0, 3, 90, 40, 0},
-    {4, 0, 1, 60, 30, 0}, {3, 0, 5, 100, 50, 2}, {4, 0, 4, 100, 60, 0}, {5, 2, 2, 40, 90, 3}, {1, 0, 3, 100, 0, 4},
-    {3, 1, 2, 50, 70, 5}, {3, 0, 1, 100, 0, 6}, {1, 0, 4, 100, 10, 7}, {4, 0, 2, 30, 10, 8}, {6, 3, 1, 30, 20, 0},
+    {0, 0, 0, 30, 0, 0},  {1, 0, 1, 50, 10, 0},  {2, 0, 2, -1, 20, 0},  {1, 0, 3, 100, 30, 1}, {3, 0, 3, 90, 40, 0},
+    {4, 0, 1, 60, 30, 0}, {3, 0, 5, 100, 50, 2}, {4, 0, 4, 100, 60, 0}, {5, 2, 2, 40, 90, 3},  {1, 0, 3, 100, 0, 4},
+    {3, 1, 2, 50, 70, 5}, {3, 0, 1, 100, 0, 6},  {1, 0, 4, 100, 10, 7}, {4, 0, 2, 30, 10, 8},  {6, 3, 1, 30, 20, 0},
 };
 extern StyleSettings g_style_set;
 extern std::atomic<bool> g_style_custom;
@@ -536,11 +559,36 @@ std::string underwear_set_name(); // 0.32.113, below
 int underwear_set_count();
 
 // An own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
-enum class MenuRow : uint8_t { Randomize, Save, Previous, Kind, Style, Loop, Underwear, UnderwearSave, Label, Tag, Group, Camera, Better, OnlyEs, HairLength, Dreads,
-                              TattooDensity, FaceTattoos, PiercingAmount, MakeupChance, GrillChance, Theme, Section, HairColour }; // 0.32.259, 266
+enum class MenuRow : uint8_t {
+    Randomize,
+    Save,
+    Previous,
+    Kind,
+    Style,
+    Loop,
+    Underwear,
+    UnderwearSave,
+    Label,
+    Tag,
+    Group,
+    Camera,
+    Better,
+    OnlyEs,
+    HairLength,
+    Dreads,
+    TattooDensity,
+    FaceTattoos,
+    PiercingAmount,
+    MakeupChance,
+    GrillChance,
+    Theme,
+    Section,
+    HairColour
+}; // 0.32.259, 266
 
 // Camera positions for screenshots; Free (the game's own camera) is the default.
-constexpr const char* kCamPresets[] = {"Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
+constexpr const char* kCamPresets[] = {
+    "Free", "Auto (face for face styles)", "Face", "Upper body", "Full body", "Back", "Left side", "Right side"};
 
 // Groups of tags as one row (all on / off with A), opened with right, closed with left.
 struct TagGroup {
@@ -567,9 +615,9 @@ bool underwear_busy();
 // dresses its copy of the player in underwear: the probe compares that copy with the player and learns, per model,
 // which clothing categories come off and which kits (the underwear) go on. Kept in UnderwearLook.txt.
 struct UnderwearLook {
-    std::vector<uint32_t> add;  // kits put on (underwear)
-    std::vector<uint32_t> cats; // clothing categories taken off
-    std::vector<std::vector<uint32_t>> sets; // Own sets (bikinis ...) the player wore and remembered
+    std::vector<uint32_t> add;                 // kits put on (underwear)
+    std::vector<uint32_t> cats;                // clothing categories taken off
+    std::vector<std::vector<uint32_t>> sets;   // Own sets (bikinis ...) the player wore and remembered
     std::vector<std::vector<uint32_t>> studio; // Every underwear a studio showed (other bikinis per studio)
 };
 constexpr size_t kUnderwearMaxCats = 8; // A studio diff takes off ~4 categories; more = the copy was another body
@@ -587,7 +635,10 @@ struct GuardJob {
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
 };
-struct RigKit { uint32_t kit, cat; uint8_t rig; };
+struct RigKit {
+    uint32_t kit, cat;
+    uint8_t rig;
+};
 bool describe_style(uint32_t key, AppearanceItem& out);
 const char* random_what_name(RandomWhat w);
 void kept_styles_random_mode(bool on);

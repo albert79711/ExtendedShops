@@ -63,7 +63,7 @@ void keyboard_keys(WORD pad_now)
 {
     static bool was[10] = {};
     static uint64_t held_since = 0, last_repeat = 0;
-    if (!game_has_focus() || gui_is_open()) { // The mod's own menu window has the keys
+    if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
         return;
     }
@@ -74,14 +74,25 @@ void keyboard_keys(WORD pad_now)
     {
         const int m = g_random.key_mod;
         const bool c = down(VK_CONTROL), sh = down(VK_SHIFT), al = down(VK_MENU);
-        const bool mods = m == 0 ? c && sh && !al : m == 1 ? c && al && !sh : m == 2 ? sh && al && !c : m == 3 ? c && !sh && !al
-                        : m == 4 ? al && !c && !sh : false;
+        const bool mods = m == 0   ? c && sh && !al
+                          : m == 1 ? c && al && !sh
+                          : m == 2 ? sh && al && !c
+                          : m == 3 ? c && !sh && !al
+                          : m == 4 ? al && !c && !sh
+                                   : false;
         toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
     }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
-    const bool now[10] = {down(VK_UP) && !(pad_now & 0x0001), down(VK_DOWN) && !(pad_now & 0x0002),
-                         down(VK_LEFT) && !(pad_now & 0x0004), down(VK_RIGHT) && !(pad_now & 0x0008), down(VK_RETURN), down(VK_BACK),
-                         toggle_combo, down(VK_ESCAPE), down('H') && !down(VK_CONTROL), down(VK_DELETE)};
+    const bool now[10] = {down(VK_UP) && !(pad_now & 0x0001),
+                          down(VK_DOWN) && !(pad_now & 0x0002),
+                          down(VK_LEFT) && !(pad_now & 0x0004),
+                          down(VK_RIGHT) && !(pad_now & 0x0008),
+                          down(VK_RETURN),
+                          down(VK_BACK),
+                          toggle_combo,
+                          down(VK_ESCAPE),
+                          down('H') && !down(VK_CONTROL),
+                          down(VK_DELETE)};
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -143,10 +154,13 @@ void pad_thread_main()
         }
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
-            want = static_cast<uint16_t>(o.pad_hold | 0x000F | o.pad_toggle | (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
+            want = static_cast<uint16_t>(
+                o.pad_hold | 0x000F | o.pad_toggle |
+                (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
-            else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) && shop_menu_open())
+            else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) &&
+                     shop_menu_open())
                 g_report_style = true;
             else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(32);
@@ -184,7 +198,8 @@ void pad_thread_main()
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
-            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev | (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
+            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev |
+                                         (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
             // 0.32.259 (Nico: closing the panel with circle next to a barber chair sat down too): while the panel
             // shows, the game gets no pad button at all
             // NOT 0xFFFF - VISE's xinput proxy zeroes the whole pad (sticks too) for exactly 0xFFFF,
@@ -230,13 +245,18 @@ void pad_thread_start()
     if (g_pad_thread.joinable())
         return;
     if (HMODULE proxy = GetModuleHandleW(L"xinput1_4.dll")) {
-        g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
-        g_set_mask = reinterpret_cast<SetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
-        g_get_mask = reinterpret_cast<GetMaskFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
+        g_raw_state =
+            reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_raw_state")));
+        g_set_mask = reinterpret_cast<SetMaskFn>(
+            reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_set_suppress_mask")));
+        g_get_mask = reinterpret_cast<GetMaskFn>(
+            reinterpret_cast<void*>(GetProcAddress(proxy, "vise_xinput_get_suppress_mask")));
         if (!g_raw_state)
-            g_raw_state = reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
+            g_raw_state =
+                reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
     }
-    log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO", g_set_mask ? "yes" : "no (the game sees the buttons)");
+    log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO",
+        g_set_mask ? "yes" : "no (the game sees the buttons)");
     g_pad_stop = false; // Runs without a pad too (it reads the keys for the purchase guard)
     g_pad_thread = std::thread(pad_thread_main);
 }
@@ -257,14 +277,25 @@ std::string pad_name(uint16_t b)
 {
     // Arrows for the D-pad (Segoe UI has them), names for the rest.
     // PlayStation names on a PlayStation pad, Xbox names otherwise.
-    static const std::pair<uint16_t, const char*> xbox[] = {
-        {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
-        {0x0010, "Menu"}, {0x0020, "View"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "LB"}, {0x0200, "RB"},
-        {0x1000, "A"}, {0x2000, "B"}, {0x4000, "X"}, {0x8000, "Y"}};
+    static const std::pair<uint16_t, const char*> xbox[] = {{0x0001, "\xE2\x86\x91"},
+                                                            {0x0002, "\xE2\x86\x93"},
+                                                            {0x0004, "\xE2\x86\x90"},
+                                                            {0x0008, "\xE2\x86\x92"},
+                                                            {0x0010, "Menu"},
+                                                            {0x0020, "View"},
+                                                            {0x0040, "L3"},
+                                                            {0x0080, "R3"},
+                                                            {0x0100, "LB"},
+                                                            {0x0200, "RB"},
+                                                            {0x1000, "A"},
+                                                            {0x2000, "B"},
+                                                            {0x4000, "X"},
+                                                            {0x8000, "Y"}};
     static const std::pair<uint16_t, const char*> ps[] = {
         {0x0001, "\xE2\x86\x91"}, {0x0002, "\xE2\x86\x93"}, {0x0004, "\xE2\x86\x90"}, {0x0008, "\xE2\x86\x92"},
-        {0x0010, "Options"}, {0x0020, "Share"}, {0x0040, "L3"}, {0x0080, "R3"}, {0x0100, "L1"}, {0x0200, "R1"},
-        {0x1000, "\xE2\x9C\x95"}, {0x2000, "\xE2\x97\x8B"}, {0x4000, "\xE2\x96\xA1"}, {0x8000, "\xE2\x96\xB3"}};
+        {0x0010, "Options"},      {0x0020, "Share"},        {0x0040, "L3"},           {0x0080, "R3"},
+        {0x0100, "L1"},           {0x0200, "R1"},           {0x1000, "\xE2\x9C\x95"}, {0x2000, "\xE2\x97\x8B"},
+        {0x4000, "\xE2\x96\xA1"}, {0x8000, "\xE2\x96\xB3"}};
     std::string out;
     for (const auto& [bit, n] : (playstation_pad() ? ps : xbox))
         if (b & bit)
@@ -281,16 +312,26 @@ namespace {
 const char* random_what_title(RandomWhat w)
 {
     switch (w) {
-    case RandomWhat::All: return "Everything";
-    case RandomWhat::Hair: return "Hair";
-    case RandomWhat::HairColour: return "Hair color";
-    case RandomWhat::BeardColour: return "Beard color";
-    case RandomWhat::Tattoos: return "Tattoos";
-    case RandomWhat::Piercings: return "Piercings";
-    case RandomWhat::Makeup: return "Makeup";
-    case RandomWhat::Beard: return "Beard";
-    case RandomWhat::Grillz: return "Grillz";
-    default: return "?";
+    case RandomWhat::All:
+        return "Everything";
+    case RandomWhat::Hair:
+        return "Hair";
+    case RandomWhat::HairColour:
+        return "Hair color";
+    case RandomWhat::BeardColour:
+        return "Beard color";
+    case RandomWhat::Tattoos:
+        return "Tattoos";
+    case RandomWhat::Piercings:
+        return "Piercings";
+    case RandomWhat::Makeup:
+        return "Makeup";
+    case RandomWhat::Beard:
+        return "Beard";
+    case RandomWhat::Grillz:
+        return "Grillz";
+    default:
+        return "?";
     }
 }
 
@@ -298,7 +339,8 @@ std::atomic<unsigned> g_group_open{0};
 
 std::atomic<bool> g_style_open{false};
 
-std::atomic<unsigned> g_section_open{0}; // Bit 0 Categories, bit 1 More // 0.32.266: the style's settings shown under it
+std::atomic<unsigned> g_section_open{
+    0}; // Bit 0 Categories, bit 1 More // 0.32.266: the style's settings shown under it
 
 int tag_group_of(int tag)
 {
@@ -355,16 +397,26 @@ bool category_clear_of(const MenuItem& it, uint32_t& groups, uint32_t& zone)
 bool tag_effective(int t)
 {
     switch (static_cast<RandomWhat>(g_random_what.load())) {
-    case RandomWhat::All: return true;
-    case RandomWhat::Hair: return t == 0;
-    case RandomWhat::HairColour: return t == 1;
-    case RandomWhat::Beard: return t == kTagBeard || t == kTagBeardColour;
-    case RandomWhat::BeardColour: return t == kTagBeardColour;
-    case RandomWhat::Makeup: return t == 4;
-    case RandomWhat::Tattoos: return t >= kTagZoneFirst && t <= kTagZoneLast;
-    case RandomWhat::Piercings: return t == 16;
-    case RandomWhat::Grillz: return t == 17;
-    default: return true;
+    case RandomWhat::All:
+        return true;
+    case RandomWhat::Hair:
+        return t == 0;
+    case RandomWhat::HairColour:
+        return t == 1;
+    case RandomWhat::Beard:
+        return t == kTagBeard || t == kTagBeardColour;
+    case RandomWhat::BeardColour:
+        return t == kTagBeardColour;
+    case RandomWhat::Makeup:
+        return t == 4;
+    case RandomWhat::Tattoos:
+        return t >= kTagZoneFirst && t <= kTagZoneLast;
+    case RandomWhat::Piercings:
+        return t == 16;
+    case RandomWhat::Grillz:
+        return t == 17;
+    default:
+        return true;
     }
 }
 
@@ -388,9 +440,10 @@ std::vector<MenuItem> menu_rows(bool lucia)
     // small heading that open / close (A, right / left): Style (the style row is its head), Categories, More.
     // 0.32.267 (Nico picked version 1): Only ES on top, no Theme row (the style carries its theme), one section open
     // at a time, categories follow "Randomizes".
-    std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Loop, -1},      {MenuRow::Previous, -1}, {MenuRow::Save, -1},
-                                  {MenuRow::Kind, -1},      {MenuRow::Underwear, -1}, {MenuRow::Camera, -1}, {MenuRow::OnlyEs, -1},
-                                  {MenuRow::Label, 1},      {MenuRow::Style, -1}};
+    std::vector<MenuItem> rows = {{MenuRow::Randomize, -1}, {MenuRow::Loop, -1},   {MenuRow::Previous, -1},
+                                  {MenuRow::Save, -1},      {MenuRow::Kind, -1},   {MenuRow::Underwear, -1},
+                                  {MenuRow::Camera, -1},    {MenuRow::OnlyEs, -1}, {MenuRow::Label, 1},
+                                  {MenuRow::Style, -1}};
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
                           MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
@@ -435,7 +488,8 @@ std::string open_key_cap(bool focused)
 {
     if (!focused)
         return "";
-    return std::string("\x01") + (last_input_device() == InputDevice::Keyboard ? std::string("Enter") : pad_name(0x1000)) + "\x02";
+    return std::string("\x01") +
+           (last_input_device() == InputDevice::Keyboard ? std::string("Enter") : pad_name(0x1000)) + "\x02";
 }
 
 std::string menu_caption(const MenuItem& it)
@@ -460,33 +514,51 @@ std::string menu_caption(const MenuItem& it)
     static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
     switch (it.type) {
     // Buttons and categories need no caption, only the option rows
-    case MenuRow::Kind: return "What a new look changes";
+    case MenuRow::Kind:
+        return "What a new look changes";
     case MenuRow::Style: // The open key is a small cap in the row now, the caption only describes
         if (g_style_random.load())
-            return "Every new look takes another style (now: " + std::string(random_style_title(g_random_style.load())) + ")";
+            return "Every new look takes another style (now: " +
+                   std::string(random_style_title(g_random_style.load())) + ")";
         return kStyleText[std::clamp(g_random_style.load(), 0, static_cast<int>(std::size(kStyleText)) - 1)];
-    case MenuRow::Loop: return "Set the time between looks, then start it with Randomize";
+    case MenuRow::Loop:
+        return "Set the time between looks, then start it with Randomize";
     case MenuRow::Tag:
     case MenuRow::Group: {
         uint32_t gr = 0, zn = 0;
         if (!category_clear_of(it, gr, zn))
             return "";
-        return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) + ": take these off now";
+        return std::string(last_input_device() == InputDevice::Keyboard ? "Delete" : pad_name(0x4000)) +
+               ": take these off now";
     }
-    case MenuRow::TattooDensity: return "How many tattoos a new look gets";
-    case MenuRow::FaceTattoos: return "Tattoos on head and face, put on before the others";
-    case MenuRow::PiercingAmount: return "How many piercings a new look gets";
-    case MenuRow::MakeupChance: return "How often a new look gets makeup";
-    case MenuRow::GrillChance: return "How often grillz come with Everything";
-    case MenuRow::Theme: return "Styles of this theme are picked first (hair, makeup, tattoos ...)";
-    case MenuRow::HairLength: return "Which hair lengths new looks pick";
-    case MenuRow::Dreads: return "Dreadlocks allowed, left out, or only them";
-    case MenuRow::HairColour: return "Which hair colors new looks pick (the game's own color groups)";
-    case MenuRow::OnlyEs: return "On: only the new styles ExtendedShops brings, none of the game's own";
-    case MenuRow::Better: return "On: a style that was just worn sits out the next 10 to 20 looks";
-    case MenuRow::Camera: return "Free is the game's camera; the others hold a fixed view for screenshots";
-    case MenuRow::Underwear: return "Off, a studio set or one of your own sets";
-    default: return "";
+    case MenuRow::TattooDensity:
+        return "How many tattoos a new look gets";
+    case MenuRow::FaceTattoos:
+        return "Tattoos on head and face, put on before the others";
+    case MenuRow::PiercingAmount:
+        return "How many piercings a new look gets";
+    case MenuRow::MakeupChance:
+        return "How often a new look gets makeup";
+    case MenuRow::GrillChance:
+        return "How often grillz come with Everything";
+    case MenuRow::Theme:
+        return "Styles of this theme are picked first (hair, makeup, tattoos ...)";
+    case MenuRow::HairLength:
+        return "Which hair lengths new looks pick";
+    case MenuRow::Dreads:
+        return "Dreadlocks allowed, left out, or only them";
+    case MenuRow::HairColour:
+        return "Which hair colors new looks pick (the game's own color groups)";
+    case MenuRow::OnlyEs:
+        return "On: only the new styles ExtendedShops brings, none of the game's own";
+    case MenuRow::Better:
+        return "On: a style that was just worn sits out the next 10 to 20 looks";
+    case MenuRow::Camera:
+        return "Free is the game's camera; the others hold a fixed view for screenshots";
+    case MenuRow::Underwear:
+        return "Off, a studio set or one of your own sets";
+    default:
+        return "";
     }
 }
 
@@ -507,7 +579,10 @@ void random_panel_tick()
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
-                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) | ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) | (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0)) : 0;
+                            (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) |
+                            ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) |
+                            (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0))
+                         : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
     const int every_ms = std::max(1, g_random.loop_seconds) * 1000;
     const int left_q = on && g_random_loop.load() ? (g_loop_left_ms.load() + 249) / 250 : -1;
@@ -548,36 +623,65 @@ void random_panel_tick()
             else if (g_random_loop.load())
                 menu += "[" + sel + "c|\xE2\x96\xA0 Stop loop|running\n";
             else
-                menu += "[" + sel + "o|\xE2\x96\xB6 Start loop|every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s\n";
+                menu += "[" + sel + "o|\xE2\x96\xB6 Start loop|every " +
+                        std::to_string(std::max(1, g_random.loop_seconds)) + " s\n";
             break;
-        case MenuRow::Save: menu += "[" + sel + "b|Save this look|\n"; break;
-        case MenuRow::Previous: menu += "[" + sel + "b|Previous look|\n"; break;
-        case MenuRow::Kind: menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n"; break;
+        case MenuRow::Save:
+            menu += "[" + sel + "b|Save this look|\n";
+            break;
+        case MenuRow::Previous:
+            menu += "[" + sel + "b|Previous look|\n";
+            break;
+        case MenuRow::Kind:
+            menu += "[" + sel + "v|Randomizes|" + random_what_title(what) + "\n";
+            break;
         case MenuRow::Style:
             // The open / close arrow in front of the title
-            menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + "Style|" +
+            menu += "[" + sel + "v|" + (g_style_open.load() ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") +
+                    open_key_cap(r == cur) + "Style|" +
                     (g_style_random.load() ? std::string("Random \xC2\xB7 ") + random_style_title(g_random_style.load())
-                     : g_style_custom.load() ? std::string("Custom") : random_style_title(g_random_style.load())) + "\n";
+                     : g_style_custom.load() ? std::string("Custom")
+                                             : random_style_title(g_random_style.load())) +
+                    "\n";
             break;
         case MenuRow::TattooDensity:
-            menu += "[" + sel + "v|   Tattoos|" + kTattooLevels[std::clamp(g_style_set.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)].name + "\n";
+            menu +=
+                "[" + sel + "v|   Tattoos|" +
+                kTattooLevels[std::clamp(g_style_set.tattoos, 0, static_cast<int>(std::size(kTattooLevels)) - 1)].name +
+                "\n";
             break;
         case MenuRow::FaceTattoos:
-            menu += "[" + sel + "v|   Face tattoos|" + kFaceLevels[std::clamp(g_style_set.face, 0, static_cast<int>(std::size(kFaceLevels)) - 1)].name + "\n";
+            menu += "[" + sel + "v|   Face tattoos|" +
+                    kFaceLevels[std::clamp(g_style_set.face, 0, static_cast<int>(std::size(kFaceLevels)) - 1)].name +
+                    "\n";
             break;
         case MenuRow::PiercingAmount:
-            menu += "[" + sel + "v|   Piercings|" + kPiercingLevels[std::clamp(g_style_set.piercings, 0, static_cast<int>(std::size(kPiercingLevels)) - 1)].name + "\n";
+            menu +=
+                "[" + sel + "v|   Piercings|" +
+                kPiercingLevels[std::clamp(g_style_set.piercings, 0, static_cast<int>(std::size(kPiercingLevels)) - 1)]
+                    .name +
+                "\n";
             break;
         case MenuRow::MakeupChance:
-            menu += "[" + sel + "v|   Makeup|" + (g_style_set.makeup < 0 ? std::to_string(g_random.makeup_chance) : std::to_string(g_style_set.makeup)) + " %\n";
+            menu +=
+                "[" + sel + "v|   Makeup|" +
+                (g_style_set.makeup < 0 ? std::to_string(g_random.makeup_chance) : std::to_string(g_style_set.makeup)) +
+                " %\n";
             break;
-        case MenuRow::GrillChance: menu += "[" + sel + "v|   Grillz|" + std::to_string(g_style_set.grill) + " %\n"; break;
+        case MenuRow::GrillChance:
+            menu += "[" + sel + "v|   Grillz|" + std::to_string(g_style_set.grill) + " %\n";
+            break;
         case MenuRow::Theme:
-            menu += "[" + sel + "v|   Theme|" + kThemeChoices[std::clamp(g_style_set.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].name + "\n";
+            menu +=
+                "[" + sel + "v|   Theme|" +
+                kThemeChoices[std::clamp(g_style_set.theme, 0, static_cast<int>(std::size(kThemeChoices)) - 1)].name +
+                "\n";
             break;
         case MenuRow::Loop:
-            menu += "[" + sel + "v|Loop|" + (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
-                                                                  : std::string("Off")) + "\n";
+            menu += "[" + sel + "v|Loop|" +
+                    (g_loop_armed.load() ? "every " + std::to_string(std::max(1, g_random.loop_seconds)) + " s"
+                                         : std::string("Off")) +
+                    "\n";
             break;
         case MenuRow::HairLength: {
             static const char* const kLen[] = {"Any", "Short", "Medium", "Long"};
@@ -585,21 +689,33 @@ void random_panel_tick()
             break;
         }
         case MenuRow::HairColour:
-            menu += "[" + sel + "v|Hair color|" + kHairColourNames[std::clamp(g_random.hair_colour, 0, kHairColourCount - 1)] + "\n";
+            menu += "[" + sel + "v|Hair color|" +
+                    kHairColourNames[std::clamp(g_random.hair_colour, 0, kHairColourCount - 1)] + "\n";
             break;
         case MenuRow::Dreads: {
             static const char* const kDr[] = {"Allowed", "None", "Only dreads"};
             menu += "[" + sel + "v|Dreads|" + kDr[std::clamp(g_random.dreads, 0, 2)] + "\n";
             break;
         }
-        case MenuRow::OnlyEs: menu += "[" + sel + "v|Only ES styles|" + (g_random.only_es ? "On" : "Off") + "\n"; break;
-        case MenuRow::Better: menu += "[" + sel + "v|Better randomness|" + (g_random.better_random ? "On" : "Off") + "\n"; break;
-        case MenuRow::Camera: menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n"; break;
-        case MenuRow::Underwear:
-            menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) + "\n";
+        case MenuRow::OnlyEs:
+            menu += "[" + sel + "v|Only ES styles|" + (g_random.only_es ? "On" : "Off") + "\n";
             break;
-        case MenuRow::UnderwearSave: menu += "[" + sel + "b|Save worn bikini as my set|\n"; break;
-        case MenuRow::Label: menu += "-\n"; break; // A line before each section
+        case MenuRow::Better:
+            menu += "[" + sel + "v|Better randomness|" + (g_random.better_random ? "On" : "Off") + "\n";
+            break;
+        case MenuRow::Camera:
+            menu += "[" + sel + "v|Camera|" + kCamPresets[std::clamp(g_cam_preset.load(), 0, 7)] + "\n";
+            break;
+        case MenuRow::Underwear:
+            menu += "[" + sel + "v|Underwear|" + (g_uw_choice.load() < 0 ? std::string("Off") : underwear_set_name()) +
+                    "\n";
+            break;
+        case MenuRow::UnderwearSave:
+            menu += "[" + sel + "b|Save worn bikini as my set|\n";
+            break;
+        case MenuRow::Label:
+            menu += "-\n";
+            break; // A line before each section
         case MenuRow::Section: {
             const bool open = (g_section_open.load() >> it.tag) & 1u;
             std::string count;
@@ -613,12 +729,14 @@ void random_panel_tick()
                 }
                 count = std::to_string(on_n) + " of " + std::to_string(all_n) + "  ";
             }
-            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + (it.tag == 0 ? "Categories" : "More") + "|\x03" + count + "\n"; // \x03 = no left / right arrows
+            menu += "[" + sel + "v|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) +
+                    (it.tag == 0 ? "Categories" : "More") + "|\x03" + count + "\n"; // \x03 = no left / right arrows
             break;
         }
         case MenuRow::Tag:
             if (row_disabled(it)) { // Greyed out, no effect with this "Randomizes"
-                menu += std::string("=") + (tag_group_of(it.tag) >= 0 ? "      " : "") + random_tag_title(it.tag) + " \xC2\xB7 no effect\n";
+                menu += std::string("=") + (tag_group_of(it.tag) >= 0 ? "      " : "") + random_tag_title(it.tag) +
+                        " \xC2\xB7 no effect\n";
                 break;
             }
             menu += "[" + sel + (tag_on(it.tag) ? "c" : "o") + "|" + (tag_group_of(it.tag) >= 0 ? "      " : "") +
@@ -636,8 +754,8 @@ void random_panel_tick()
             // group row (right mark, no indent) semibold instead
             const std::string title = g.title;
             // The key that opens / closes the group, like on Style and the sections
-            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + title + "|" +
-                    std::to_string(on_n) + "/" + std::to_string(n) + "\n";
+            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") +
+                    open_key_cap(r == cur) + title + "|" + std::to_string(on_n) + "/" + std::to_string(n) + "\n";
             break;
         }
         }
@@ -653,9 +771,10 @@ void random_panel_tick()
         menu += "=\xE2\x96\xBC more\n";
 
     const std::string text =
-        (g_random_loop.load() ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
-                                    std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
-                              : std::string("~-Loop off")) +
+        (g_random_loop.load()
+             ? "~+Loop on \xC2\xB7 next look in " + std::to_string((g_loop_left_ms.load() + 999) / 1000) + " s\n%" +
+                   std::to_string(1000 - std::min(1000, g_loop_left_ms.load() * 1000 / every_ms))
+             : std::string("~-Loop off")) +
         "\n~+Randomizes: " + random_what_title(what) +
         (g_underwear_on ? std::string("\n~+Underwear only") : std::string()) + "\n" + menu + "-\n" +
         // Only the key that hides the panel, the rest explains itself
@@ -731,7 +850,9 @@ bool menu_value_change(int dir)
             return true;
         }
         return false;
-    case MenuRow::Kind: ev_next_kind(dir); return true;
+    case MenuRow::Kind:
+        ev_next_kind(dir);
+        return true;
     case MenuRow::HairLength:
         g_random.hair_length = (g_random.hair_length + (dir > 0 ? 1 : 3)) % 4;
         g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
@@ -778,10 +899,12 @@ bool menu_value_change(int dir)
         if (g_style_random.load()) {
             g_style_random = false;
             g_random_style = dir > 0 ? 0 : n - 1;
-        } else if (!g_style_custom.load() && ((dir > 0 && g_random_style.load() == n - 1) || (dir < 0 && g_random_style.load() == 0))) {
+        } else if (!g_style_custom.load() &&
+                   ((dir > 0 && g_random_style.load() == n - 1) || (dir < 0 && g_random_style.load() == 0))) {
             g_style_random = true;
         } else {
-            g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load() : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
+            g_random_style = g_style_custom.load() && dir < 0 ? g_random_style.load()
+                                                              : (g_random_style.load() + (dir > 0 ? 1 : n - 1)) % n;
         }
         apply_style_preset(g_random_style.load()); // The style sets the rows below it
         g_style_set_change = 1;
@@ -800,16 +923,26 @@ bool menu_value_change(int dir)
         const auto step = [dir](int& v, int n) { v = (std::clamp(v, 0, n - 1) + (dir > 0 ? 1 : n - 1)) % n; };
         StyleSettings& v = g_style_set;
         switch (cur_item.type) {
-        case MenuRow::TattooDensity: step(v.tattoos, static_cast<int>(std::size(kTattooLevels))); break;
-        case MenuRow::FaceTattoos: step(v.face, static_cast<int>(std::size(kFaceLevels))); break;
-        case MenuRow::PiercingAmount: step(v.piercings, static_cast<int>(std::size(kPiercingLevels))); break;
+        case MenuRow::TattooDensity:
+            step(v.tattoos, static_cast<int>(std::size(kTattooLevels)));
+            break;
+        case MenuRow::FaceTattoos:
+            step(v.face, static_cast<int>(std::size(kFaceLevels)));
+            break;
+        case MenuRow::PiercingAmount:
+            step(v.piercings, static_cast<int>(std::size(kPiercingLevels)));
+            break;
         case MenuRow::MakeupChance: {
             int pct = v.makeup < 0 ? (g_random.makeup_chance + 5) / 10 * 10 : v.makeup;
             v.makeup = std::clamp(pct + (dir > 0 ? 10 : -10), 0, 100);
             break;
         }
-        case MenuRow::GrillChance: v.grill = std::clamp((v.grill + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100); break;
-        default: step(v.theme, static_cast<int>(std::size(kThemeChoices))); break;
+        case MenuRow::GrillChance:
+            v.grill = std::clamp((v.grill + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100);
+            break;
+        default:
+            step(v.theme, static_cast<int>(std::size(kThemeChoices)));
+            break;
         }
         g_style_custom = true;
         g_style_random = false; // A changed setting ends "Random"
@@ -852,7 +985,8 @@ bool menu_value_change(int dir)
         log("random look: underwear %s", at < 0 ? "off" : underwear_set_name().c_str());
         return true;
     }
-    default: return false;
+    default:
+        return false;
     }
 }
 
@@ -897,7 +1031,8 @@ void random_pad_tick(const vise::Host& host)
             g_random_asked = true;
             play_sound_cue(SoundCue::Down);
             log("random look: back to look %zu of %zu", g_history_pos + 1, g_history.size());
-            random_message(host, "Look before (" + std::to_string(g_history_pos + 1) + " of " + std::to_string(g_history.size()) + ")");
+            random_message(host, "Look before (" + std::to_string(g_history_pos + 1) + " of " +
+                                     std::to_string(g_history.size()) + ")");
         } else {
             play_sound_cue(SoundCue::Tick);
             random_message(host, "No look before this one");
@@ -942,15 +1077,21 @@ void random_pad_tick(const vise::Host& host)
             }
             g_random_include_gen.fetch_add(1);
             break;
-        case MenuRow::Save: g_pad_events.fetch_or(128); break;
-        case MenuRow::Previous: g_pad_events.fetch_or(64); break;
+        case MenuRow::Save:
+            g_pad_events.fetch_or(128);
+            break;
+        case MenuRow::Previous:
+            g_pad_events.fetch_or(64);
+            break;
         // accept on these rows is the same as one step to the right
         case MenuRow::Kind:
         case MenuRow::HairLength:
         case MenuRow::HairColour:
         case MenuRow::Dreads:
         case MenuRow::OnlyEs:
-        case MenuRow::Better: menu_value_change(1); break;
+        case MenuRow::Better:
+            menu_value_change(1);
+            break;
         case MenuRow::Camera:
             g_cam_preset = g_cam_preset.load() == 0 ? 4 : 0;
             g_random_include_gen.fetch_add(1);
@@ -1011,7 +1152,8 @@ void random_pad_tick(const vise::Host& host)
             log("random look: tag %s %s (panel menu)", random_tag_title(it.tag), on ? "on" : "off");
             break;
         }
-        default: break;
+        default:
+            break;
         }
         return;
     }

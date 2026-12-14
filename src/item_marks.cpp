@@ -52,7 +52,7 @@ struct Shadow {
 
 std::shared_mutex g_mutex;
 std::atomic<uint32_t> g_shadow_count{0};
-std::unordered_map<uint32_t, uint32_t> g_game_labels;         // the mod's label -> the game's
+std::unordered_map<uint32_t, uint32_t> g_game_labels;            // the mod's label -> the game's
 std::unordered_map<uint32_t, std::unique_ptr<Shadow>> g_shadows; // item -> its UI data with the mod's labels
 
 // A label for one text of one item: mixed from both, and never one the mod's fixed texts use.
@@ -120,11 +120,11 @@ uint32_t game_label_of(uint32_t label)
 namespace {
 
 // The labels the shop script picks for the badge and for the line below the name.
-constexpr uint32_t kBadges[] = {0x5E8EF73Cu,  // "EXCLUSIVE"
-                                0xAF7F9342u,  // "ULTIMATE EDITION"
-                                0x93FBBC42u}; // "VINTAGE VICE CITY PACK"
-constexpr uint32_t kPartOf[] = {0xC73C7691u,  // "Part of the Ultimate Edition"
-                                0x3FEFAEDEu}; // "Part of the Vintage Vice City Pack"
+constexpr uint32_t kBadges[] = {0x5E8EF73Cu,    // "EXCLUSIVE"
+                                0xAF7F9342u,    // "ULTIMATE EDITION"
+                                0x93FBBC42u};   // "VINTAGE VICE CITY PACK"
+constexpr uint32_t kPartOf[] = {0xC73C7691u,    // "Part of the Ultimate Edition"
+                                0x3FEFAEDEu};   // "Part of the Vintage Vice City Pack"
 constexpr uint32_t kFreeWith[] = {0xA2E1C211u,  // "Free with the Ultimate Edition"
                                   0xE1CDF8DDu}; // "Free with the Vintage Vice City Pack"
 
@@ -139,8 +139,8 @@ bool one_of(const uint32_t (&list)[N], uint32_t v)
 
 uint32_t replacement_for(uint32_t label)
 {
-    return one_of(kBadges, label) ? badge_label()
-           : one_of(kPartOf, label) ? part_of_label()
+    return one_of(kBadges, label)     ? badge_label()
+           : one_of(kPartOf, label)   ? part_of_label()
            : one_of(kFreeWith, label) ? free_with_label()
                                       : 0;
 }
@@ -276,8 +276,8 @@ void* mark_bound_value(void* value, const void* source, bool developer, void (*l
         static std::atomic<int> shown{0};
         if (shown.fetch_add(1) < 200) {
             char text[200];
-            std::snprintf(text, sizeof text, "dev: badge %08X (script's %08X) bound for the item named %08X (%s)", v, raw,
-                          name, mod_item ? "mod item" : "game item");
+            std::snprintf(text, sizeof text, "dev: badge %08X (script's %08X) bound for the item named %08X (%s)", v,
+                          raw, name, mod_item ? "mod item" : "game item");
             log(text);
         }
     }
@@ -321,8 +321,9 @@ std::string tile_picture_counts()
     char line[200];
     std::snprintf(line, sizeof line,
                   "logo: tile values of the mod's styles bound so far: %u (logo set %u, had it %u, came with another "
-                  "picture %u, other shape %u, switch byte %u)", g_tiles_seen.load(), g_tiles_logo_set.load(),
-                  g_tiles_had_logo.load(), g_tiles_with_picture.load(), g_tiles_other_shape.load(), g_tiles_switch.load());
+                  "picture %u, other shape %u, switch byte %u)",
+                  g_tiles_seen.load(), g_tiles_logo_set.load(), g_tiles_had_logo.load(), g_tiles_with_picture.load(),
+                  g_tiles_other_shape.load(), g_tiles_switch.load());
     return line;
 }
 

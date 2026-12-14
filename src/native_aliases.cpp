@@ -38,9 +38,9 @@ namespace {
 
 constexpr size_t kSites = std::size(kAliasSites);
 Handler g_orig[kSites] = {};
-bool g_alias[kSites] = {}; // the first argument may be an item key
+bool g_alias[kSites] = {};         // the first argument may be an item key
 bool g_modifier_site[kSites] = {}; // ..._GET_ITEM_PRICE_MODIFIERS
-bool g_cost_site[kSites] = {}; // answers what an item costs
+bool g_cost_site[kSites] = {};     // answers what an item costs
 std::atomic<bool> g_npc_prices{true};
 std::atomic<bool> g_price_range{false};
 // A shop item with nothing but one cash price (a beard), and one that costs nothing (salon nails): what an NPC
@@ -64,14 +64,30 @@ bool price_kind_of(uint32_t key, PriceKind& kind)
     if (!describe_style(key, a))
         return false;
     switch (a.group) {
-    case StyleGroup::Hair: kind = a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles; return true;
-    case StyleGroup::FacialHair: kind = a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair; return true;
-    case StyleGroup::Brows: kind = PriceKind::FacialHair; return true; // the game sells no brows: priced like beards
-    case StyleGroup::Makeup: kind = PriceKind::MakeUp; return true;
-    case StyleGroup::Nails: kind = PriceKind::Nails; return true;
-    case StyleGroup::Tattoos: kind = PriceKind::Tattoos; return true;
-    case StyleGroup::Piercings: kind = PriceKind::Piercings; return true;
-    case StyleGroup::Grills: kind = PriceKind::Grillz; return true;
+    case StyleGroup::Hair:
+        kind = a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles;
+        return true;
+    case StyleGroup::FacialHair:
+        kind = a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair;
+        return true;
+    case StyleGroup::Brows:
+        kind = PriceKind::FacialHair;
+        return true; // the game sells no brows: priced like beards
+    case StyleGroup::Makeup:
+        kind = PriceKind::MakeUp;
+        return true;
+    case StyleGroup::Nails:
+        kind = PriceKind::Nails;
+        return true;
+    case StyleGroup::Tattoos:
+        kind = PriceKind::Tattoos;
+        return true;
+    case StyleGroup::Piercings:
+        kind = PriceKind::Piercings;
+        return true;
+    case StyleGroup::Grills:
+        kind = PriceKind::Grillz;
+        return true;
     }
     return false;
 }
@@ -79,7 +95,8 @@ bool price_kind_of(uint32_t key, PriceKind& kind)
 uint32_t cash_price_of(uint32_t item)
 {
     uint64_t cells[4];
-    if (item_cost_count(item) != 1 || !item_shop_cost(item, 0, cells) || static_cast<uint32_t>(cells[0]) != kCashPriceKind)
+    if (item_cost_count(item) != 1 || !item_shop_cost(item, 0, cells) ||
+        static_cast<uint32_t>(cells[0]) != kCashPriceKind)
         return 0;
     uint64_t q[6] = {};
     SIZE_T got = 0;
@@ -121,8 +138,9 @@ const PriceLists& price_lists()
         if (g_dev_log)
             for (size_t k = 0; k < std::size(kNames); ++k) {
                 char line[140];
-                std::snprintf(line, sizeof line, "dev: prices of the game's %s: %zu items with one cash price, $%u to $%u",
-                              kNames[k], lists.of[k].size(), lists.of[k].empty() ? 0 : low[k], high[k]);
+                std::snprintf(line, sizeof line,
+                              "dev: prices of the game's %s: %zu items with one cash price, $%u to $%u", kNames[k],
+                              lists.of[k].size(), lists.of[k].empty() ? 0 : low[k], high[k]);
                 g_dev_log(line);
             }
         t_building_price_lists = false;
@@ -199,7 +217,7 @@ constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
-bool g_purchase_guard = true; // 0.32.209, ini [ExtendedShops] purchase_guard
+bool g_purchase_guard = true;                   // 0.32.209, ini [ExtendedShops] purchase_guard
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
@@ -222,14 +240,15 @@ void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
         return;
     const auto readable = [](const void* p, size_t n) {
         MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
+        if (!VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+            (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
             return false;
         return reinterpret_cast<uintptr_t>(p) + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
     };
     char line[400];
-    int n = std::snprintf(line, sizeof line, "dev: kit property %08X of %08X%s (asked as %08X) -> %llX:", low(c->args[1]),
-                          key, is_virtual_item(key) ? " (NPC style)" : "", asked_as,
-                          static_cast<unsigned long long>(*c->result));
+    int n = std::snprintf(
+        line, sizeof line, "dev: kit property %08X of %08X%s (asked as %08X) -> %llX:", low(c->args[1]), key,
+        is_virtual_item(key) ? " (NPC style)" : "", asked_as, static_cast<unsigned long long>(*c->result));
     uint64_t sum = (uint64_t(key) << 32) ^ low(c->args[1]) ^ (uint64_t(asked_as) << 13);
     const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
     if (out && readable(out, 8)) {
@@ -336,7 +355,10 @@ void call_with_alias(size_t site, NativeCallContext* c)
             char line[160];
             std::snprintf(line, sizeof line, "dev: %s asked of %08X (%s), %d arguments, argument 1 = %016llX",
                           site == g_has_tag ? "exclusive tag" : "any tag", key,
-                          is_virtual_item(key) ? "NPC style" : is_other_characters_style_here(key) ? "other character's" : "game item", static_cast<int>(c->arg_count),
+                          is_virtual_item(key)                  ? "NPC style"
+                          : is_other_characters_style_here(key) ? "other character's"
+                                                                : "game item",
+                          static_cast<int>(c->arg_count),
                           c->arg_count >= 2 ? static_cast<unsigned long long>(c->args[1]) : 0ull);
             g_dev_log(line);
         }
@@ -474,13 +496,15 @@ bool removed_style_put_back(const NativeCallContext* c)
     static std::atomic<int> lines{0};
     if (g_dev_log && lines.fetch_add(1) < 30) {
         char line[220];
-        std::snprintf(line, sizeof line,
-                      "dev: after a removal the game puts an item on a ped (%016llX %016llX, %llX, item %016llX %016llX): %s",
-                      static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
-                      static_cast<unsigned long long>(c->args[2]), static_cast<unsigned long long>(guid[0]),
-                      static_cast<unsigned long long>(guid[1]),
-                      match ? (which == 3 ? "a style just removed, the call is left out" : "a style just removed (argument 3), left out")
-                            : "not one of the removed styles");
+        std::snprintf(
+            line, sizeof line,
+            "dev: after a removal the game puts an item on a ped (%016llX %016llX, %llX, item %016llX %016llX): %s",
+            static_cast<unsigned long long>(c->args[0]), static_cast<unsigned long long>(c->args[1]),
+            static_cast<unsigned long long>(c->args[2]), static_cast<unsigned long long>(guid[0]),
+            static_cast<unsigned long long>(guid[1]),
+            match ? (which == 3 ? "a style just removed, the call is left out"
+                                : "a style just removed (argument 3), left out")
+                  : "not one of the removed styles");
         g_dev_log(line);
     }
     if (match && c->result)
@@ -580,13 +604,13 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
     char line[360];
     const int n = static_cast<int>(c->arg_count);
     std::snprintf(line, sizeof line, "watch %08X%s: %s(%llX, %llX, %llX, %llX, %llX) -> %llX", key,
-                           key == g_watch_key.load() ? "" : " (game item)", kAliasSites[site].name,
-                           n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
-                           n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
-                           n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
-                           n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull,
-                           n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull,
-                           c->result ? static_cast<unsigned long long>(c->result[0]) : 0ull);
+                  key == g_watch_key.load() ? "" : " (game item)", kAliasSites[site].name,
+                  n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
+                  n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
+                  n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
+                  n > 3 ? static_cast<unsigned long long>(c->args[3]) : 0ull,
+                  n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull,
+                  c->result ? static_cast<unsigned long long>(c->result[0]) : 0ull);
     g_dev_log(line);
     // What the game wrote for the caller (twice per style and native): the cells and what they point to.
     const char* name = kAliasSites[site].name;
@@ -601,12 +625,12 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
         if (times[(static_cast<uint64_t>(key) << 16) ^ site]++ >= 2)
             return;
     }
-    const auto heap = [](uint64_t q) { return q > 0x100000 && !(q >> 40) ; };
+    const auto heap = [](uint64_t q) { return q > 0x100000 && !(q >> 40); };
     for (int i = 1; i < n && i < 6; ++i) {
         uint64_t cells[10] = {};
         SIZE_T got = 0;
-        if (!heap(c->args[i]) ||
-            !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[i]), cells, sizeof cells, &got))
+        if (!heap(c->args[i]) || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c->args[i]),
+                                                    cells, sizeof cells, &got))
             continue;
         std::string text = "watch " + std::string(line + 6, 8) + " wrote (" + (std::strrchr(name, ':') + 1) + "):";
         char part[40];
@@ -616,7 +640,8 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
         }
         for (const uint64_t q : cells) {
             uint64_t deep[8] = {};
-            if (!heap(q) || !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), deep, sizeof deep, &got))
+            if (!heap(q) ||
+                !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), deep, sizeof deep, &got))
                 continue;
             std::snprintf(part, sizeof part, " | at %llX:", static_cast<unsigned long long>(q));
             text += part;
@@ -638,7 +663,8 @@ void detour(NativeCallContext* c)
     if (wide_trace_running() || wide_trace_purchase_box())
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     const HookTimer timer(Timed::ItemNatives);
-    if (g_trace_until.load(std::memory_order_relaxed) && GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
+    if (g_trace_until.load(std::memory_order_relaxed) &&
+        GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
     if (I == g_is_equipped && answered_as_unworn(c))
         return;
@@ -731,8 +757,10 @@ void detour(NativeCallContext* c)
                 const int n = answered.fetch_add(1);
                 if (g_dev_log && (n < 5 || n == 100 || n == 1000)) {
                     char line[180];
-                    std::snprintf(line, sizeof line, "dev: NPC style %08X is not in the kit store (no model file brings it), "
-                                  "still answered as there so it does not read Sold Out (%d so far)", kit, n + 1);
+                    std::snprintf(line, sizeof line,
+                                  "dev: NPC style %08X is not in the kit store (no model file brings it), "
+                                  "still answered as there so it does not read Sold Out (%d so far)",
+                                  kit, n + 1);
                     g_dev_log(line);
                 }
                 return;
@@ -746,7 +774,9 @@ void detour(NativeCallContext* c)
                 const int n = answered.fetch_add(1);
                 if (g_dev_log && (n < 5 || n == 100 || n == 1000 || n == 3000)) {
                     char line[160];
-                    std::snprintf(line, sizeof line, "dev: NPC style %08X is not loaded, answered as there for the shop lists (%d so far)", kit, n + 1);
+                    std::snprintf(line, sizeof line,
+                                  "dev: NPC style %08X is not loaded, answered as there for the shop lists (%d so far)",
+                                  kit, n + 1);
                     g_dev_log(line);
                 }
             }
@@ -779,9 +809,13 @@ void detour(NativeCallContext* c)
                 static std::atomic<int> lines{0};
                 if (g_dev_log && lines.fetch_add(1) < 40) {
                     char line[200];
-                    std::snprintf(line, sizeof line, "dev: the kits of the Clean Shaven tile were asked for a model (%s): "
-                                  "the game answered %lld, no beard worn: %s -> %lld", low(c->args[0]) ? "by its key" : "outfit 0",
-                                  game, applied == 1 ? "yes (applied)" : applied == 0 ? "no" : "unknown",
+                    std::snprintf(line, sizeof line,
+                                  "dev: the kits of the Clean Shaven tile were asked for a model (%s): "
+                                  "the game answered %lld, no beard worn: %s -> %lld",
+                                  low(c->args[0]) ? "by its key" : "outfit 0", game,
+                                  applied == 1   ? "yes (applied)"
+                                  : applied == 0 ? "no"
+                                                 : "unknown",
                                   static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }
@@ -815,10 +849,11 @@ void detour(NativeCallContext* c)
                     std::lock_guard<SafeMutex> g(told_mutex);
                     if (told.insert(key).second) {
                         char line[220];
-                        std::snprintf(line, sizeof line,
-                                      "PROBLEM STYLE %08X: a shop asks for its kits in a loop (it is part of the kits it "
-                                      "is answered with); left as the game answers, please check how it is sorted",
-                                      key);
+                        std::snprintf(
+                            line, sizeof line,
+                            "PROBLEM STYLE %08X: a shop asks for its kits in a loop (it is part of the kits it "
+                            "is answered with); left as the game answers, please check how it is sorted",
+                            key);
                         g_problem_log(line);
                     }
                 }
@@ -837,9 +872,14 @@ void detour(NativeCallContext* c)
                 if (g_dev_log && (makeup_bought_just_now() ? after_purchase.fetch_add(1) < 400
                                                            : worn >= 0 && lines.fetch_add(1) < 12)) {
                     char line[200];
-                    std::snprintf(line, sizeof line, "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
+                    std::snprintf(line, sizeof line,
+                                  "dev: the kits of %s %08X were asked for a model: none; %s -> %lld",
                                   asked ? "NPC style" : "outfit 0, last kit asked for", key,
-                                  worn < 0 ? "look not readable, left as it is" : worn ? "worn, left as it is (applied)" : stand_in ? "answered with a beard colour of the game (not applied)" : asked ? "no beard colour to stand in, left as not found" : "answered as found (not applied)",
+                                  worn < 0   ? "look not readable, left as it is"
+                                  : worn     ? "worn, left as it is (applied)"
+                                  : stand_in ? "answered with a beard colour of the game (not applied)"
+                                  : asked    ? "no beard colour to stand in, left as not found"
+                                             : "answered as found (not applied)",
                                   static_cast<long long>(c->result[0]));
                     g_dev_log(line);
                 }
@@ -875,7 +915,8 @@ void detour(NativeCallContext* c)
             if (now - last.exchange(now) > 3000) {
                 kept_styles_shop_changed_look();
                 char line[120];
-                std::snprintf(line, sizeof line, "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
+                std::snprintf(line, sizeof line,
+                              "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
                               static_cast<uint32_t>(record[2] >> 32), record[1] == 0x05A6C39Dull ? "out" : "in");
                 g_dev_log(line + input_device_recent(3000));
             }
@@ -921,13 +962,16 @@ void detour(NativeCallContext* c)
         }
         if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
             !(g_purchase_guard && shop_menu_open_for_guard()))
-            wide_trace_purchase_started("purchase started outside the guard (presses: " + input_device_recent(5000) + ")");
-        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) && g_dev_log) {
+            wide_trace_purchase_started("purchase started outside the guard (presses: " + input_device_recent(5000) +
+                                        ")");
+        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u) &&
+            g_dev_log) {
             // Every purchase the guard let through, with why (the 23:30:29 one left no line at all)
             static std::atomic<int> lines{0};
             if (lines.fetch_add(1) < 200)
-                g_dev_log("purchase guard: purchase let through (guard " + std::string(g_purchase_guard ? "on" : "off") +
-                          ", shop ped there " + (shop_menu_open_for_guard() ? "yes" : "no") + ", confirm press " +
+                g_dev_log("purchase guard: purchase let through (guard " +
+                          std::string(g_purchase_guard ? "on" : "off") + ", shop ped there " +
+                          (shop_menu_open_for_guard() ? "yes" : "no") + ", confirm press " +
                           std::to_string(input_device_ms_since_confirm()) + " ms ago)");
         }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
@@ -953,7 +997,8 @@ void detour(NativeCallContext* c)
             for (const uint64_t q : head) {
                 uint32_t entry[20] = {};
                 if (q < 0x10000 || (q >> 40) == 0x7F || (q >> 47) ||
-                    !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), entry, sizeof entry, &got))
+                    !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q), entry, sizeof entry,
+                                       &got))
                     continue;
                 text += " | entry:";
                 for (size_t i = 0; i < std::size(entry); ++i) {
@@ -970,8 +1015,9 @@ void detour(NativeCallContext* c)
             }
             if (fresh && lines.fetch_add(1) < 120) {
                 char line[80];
-                std::snprintf(line, sizeof line, "watch: item list checked, the game said %08X, the menu is told %08X:",
-                              error, low(c->result[0]));
+                std::snprintf(line, sizeof line,
+                              "watch: item list checked, the game said %08X, the menu is told %08X:", error,
+                              low(c->result[0]));
                 g_dev_log(line + text);
             }
         }
@@ -1017,8 +1063,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
     int hooked = 0;
     for (size_t i = 0; i < kSites; ++i) {
         const char* name = kAliasSites[i].name;
-        g_alias[i] = starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") ||
-                     starts_with(name, "UNLOCK::");
+        g_alias[i] =
+            starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") || starts_with(name, "UNLOCK::");
         g_cost_site[i] = std::strstr(name, "ACQUIRE_COST") != nullptr || std::strstr(name, "SHOP_COST") != nullptr;
         g_modifier_site[i] = std::strstr(name, "_GET_ITEM_PRICE_MODIFIERS") != nullptr;
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)

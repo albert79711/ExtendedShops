@@ -20,27 +20,31 @@
 namespace extshops {
 
 struct KeptStylesOptions {
-    bool remember = true;      // note bought NPC styles
+    bool remember = true; // note bought NPC styles
     bool redress_after_load = true;
-    bool developer = false;    // log what the inventory holds of the kept styles
-    bool yield_to_other_mods = true; // stop putting styles back on once another mod dresses the player
+    bool developer = false;                 // log what the inventory holds of the kept styles
+    bool yield_to_other_mods = true;        // stop putting styles back on once another mod dresses the player
     std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
-    std::string other_mod_text;              // its text
-    std::string removed_text;                // message after a shop's tile took the mod's styles off
-    bool removed_alert = false;              // ... as the game's alert screen with a button, else a message card
-    int self_test = 0;                       // developer: 1 styles on and off again, 2 play a mod that fights the look
-    bool price_rows = true;                  // [Developer] price_rows: costs written into the NPC styles' own entries
-    bool menu_look_fix = true;               // [Developer] menu_look_fix: a removed style reads as not equipped at once
-    bool outfit_repair = false;              // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
-    bool per_save = false;                   // [Developer] per_save: a kept style this save's inventory lacks is not put on
-    bool applied_fix = true;                 // [Developer] applied_fix: NPC styles not worn do not read "Applied"
-    bool companion_look = true;              // [Developer] companion_look: the other character's ped gets its own kept styles
-    bool wheel_look = true;                  // [Developer] wheel_look: kept styles go into the character's stored outfit
+    std::string other_mod_text;             // its text
+    std::string removed_text;               // message after a shop's tile took the mod's styles off
+    bool removed_alert = false;             // ... as the game's alert screen with a button, else a message card
+    int self_test = 0;                      // developer: 1 styles on and off again, 2 play a mod that fights the look
+    bool price_rows = true;                 // [Developer] price_rows: costs written into the NPC styles' own entries
+    bool menu_look_fix = true;              // [Developer] menu_look_fix: a removed style reads as not equipped at once
+    bool outfit_repair =
+        false; // [Developer] outfit_repair: take the player's styles out of the other character's stored outfit
+    bool per_save = false;      // [Developer] per_save: a kept style this save's inventory lacks is not put on
+    bool applied_fix = true;    // [Developer] applied_fix: NPC styles not worn do not read "Applied"
+    bool companion_look = true; // [Developer] companion_look: the other character's ped gets its own kept styles
+    bool wheel_look = true;     // [Developer] wheel_look: kept styles go into the character's stored outfit
     // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
     bool makeup_replace = true;
-    bool start_refresh = true;               // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
-    bool tidy_old_styles = true;             // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
-    bool unworn_grillz = true;               // [Developer] unworn_grillz: a kept NPC grill not worn right after the studio leaves the list
+    bool start_refresh =
+        true; // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
+    bool tidy_old_styles =
+        true; // [Developer] tidy_old_styles: once per session, owned but unworn NPC make-ups and nails are used up
+    bool unworn_grillz =
+        true; // [Developer] unworn_grillz: a kept NPC grill not worn right after the studio leaves the list
     // ini tattoo_hair: in a tattoo studio's Head & Neck the previews show a short hairstyle (tattoo_hair_lucia,
     // tattoo_hair_jason: the game's hairstyle item), so that face and neck can be seen. Never on the player's look.
     bool tattoo_hair = true;
@@ -55,63 +59,82 @@ struct KeptStylesOptions {
 // weighs `npc_weight` against a game style's 100. Free; NPC styles go onto the kept list like bought ones.
 // What a roll changes (0.32.45): everything, or one kind only.
 // How much the random look puts on (tattoo / piercing counts, make-up chance).
-enum class RandomStyle { Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, Eighties, HipHop, Rockabilly, Raver, Biker, MaxInk, Count };
+enum class RandomStyle {
+    Clean,
+    Natural,
+    Balanced,
+    Glam,
+    Bold,
+    Inked,
+    Punk,
+    Wild,
+    Gang,
+    Eighties,
+    HipHop,
+    Rockabilly,
+    Raver,
+    Biker,
+    MaxInk,
+    Count
+};
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
 const char* random_what_name(RandomWhat w);
 
 struct RandomLookOptions {
-    bool beard = false;         // also a beard and a beard colour (Jason only)
-    int tattoos_max = 8;        // 0..tattoos_max tattoos
-    int piercings_max = 4;      // 0..piercings_max piercings
-    int loop_seconds = 3;       // the loop's interval (0.32.65: 3 s, Nico)
-    int makeup_chance = 80;     // percent: one make-up
-    int npc_weight = 150;       // an NPC style's weight against a game style's 100
-    uint32_t lucia_beard = 0;   // Lucia's own beard / beard colour tags (bits 0, 1), default off
-    int hair_length = 0;        // 0 any, 1 short, 2 medium, 3 long
-    int dreads = 0;             // 0 any, 1 no dreads, 2 only dreads
-    int hair_colour = 0;        // 0 any, else colour family (hair_colour_families.hpp)
-    bool only_es = false;       // Only NPC styles the mod brings, no game styles
-    bool better_random = true;  // A rolled style sits out the next 10 to 20 rolls
-    bool replace_all = true;    // every tattoo and piercing worn before comes off first (the game's own too)
+    bool beard = false;        // also a beard and a beard colour (Jason only)
+    int tattoos_max = 8;       // 0..tattoos_max tattoos
+    int piercings_max = 4;     // 0..piercings_max piercings
+    int loop_seconds = 3;      // the loop's interval (0.32.65: 3 s, Nico)
+    int makeup_chance = 80;    // percent: one make-up
+    int npc_weight = 150;      // an NPC style's weight against a game style's 100
+    uint32_t lucia_beard = 0;  // Lucia's own beard / beard colour tags (bits 0, 1), default off
+    int hair_length = 0;       // 0 any, 1 short, 2 medium, 3 long
+    int dreads = 0;            // 0 any, 1 no dreads, 2 only dreads
+    int hair_colour = 0;       // 0 any, else colour family (hair_colour_families.hpp)
+    bool only_es = false;      // Only NPC styles the mod brings, no game styles
+    bool better_random = true; // A rolled style sits out the next 10 to 20 rolls
+    bool replace_all = true;   // every tattoo and piercing worn before comes off first (the game's own too)
     // 0.32.30, controller: hold pad_hold + press pad_toggle = random mode on/off; while on, plain pad_new = a new
     // look, pad_loop = loop on/off. The mod hides these buttons from the game (VISE proxy suppress mask).
-    uint16_t pad_hold = 0x0080;   // R3 (right stick click)
-    uint16_t pad_toggle = 0x0001; // D-pad up
-    uint16_t pad_new = 0x0008;    // D-pad right
-    uint16_t pad_loop = 0x0004;   // D-pad left
-    uint16_t pad_next = 0x0001;   // D-pad up: next kind to randomize (while on)
-    uint16_t pad_prev = 0x0002;   // D-pad down: previous kind
-    uint16_t pad_back = 0x0004;   // with pad_hold (R3 + left): the look before (0.32.63)
-    uint16_t pad_keep = 0x0008;   // with pad_hold (R3 + right): keep this look, random mode off without restoring
-    int style = 2;                // RandomStyle at start (Balanced)
-    uint16_t pad_style = 0x0100;  // with pad_hold (R3 + LB): next style (0.32.65)
+    uint16_t pad_hold = 0x0080;      // R3 (right stick click)
+    uint16_t pad_toggle = 0x0001;    // D-pad up
+    uint16_t pad_new = 0x0008;       // D-pad right
+    uint16_t pad_loop = 0x0004;      // D-pad left
+    uint16_t pad_next = 0x0001;      // D-pad up: next kind to randomize (while on)
+    uint16_t pad_prev = 0x0002;      // D-pad down: previous kind
+    uint16_t pad_back = 0x0004;      // with pad_hold (R3 + left): the look before (0.32.63)
+    uint16_t pad_keep = 0x0008;      // with pad_hold (R3 + right): keep this look, random mode off without restoring
+    int style = 2;                   // RandomStyle at start (Balanced)
+    uint16_t pad_style = 0x0100;     // with pad_hold (R3 + LB): next style (0.32.65)
     uint16_t pad_underwear = 0x0200; // with pad_hold (R3 + RB): underwear only on/off
     uint16_t pad_include = 0x1000;   // A (PS5 cross) switches the panel menu's row (while the panel is shown)
     uint32_t tags = 0x3FFFF;         // The tags of "Everything" (kRandomTags order)
-    uint16_t pad_hide = 0x0002;   // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
-    uint16_t pad_report = 0x0002; // With pad_hold (R3 + D-pad down) in a shop, random look off: report a wrong style
+    uint16_t pad_hide = 0x0002;      // with pad_hold (R3 + D-pad down): hide / show the panel (0.32.58)
+    uint16_t pad_report = 0x0002;    // With pad_hold (R3 + D-pad down) in a shop, random look off: report a wrong style
     // The keyboard combo that switches the random look on / off: key_mod 0 Ctrl+Shift, 1 Ctrl+Alt,
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
     int key_mod = 3; // Ctrl + R
     int key_vk = 'R';
-    int report_key = 0;           // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    int report_key = 0; // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
     bool pad_messages = true;
-    bool panel = true;          // a panel with the settings and buttons while random mode is on
-    int sound = 50;             // Volume (percent) of the mod's sound on each change; 0 = none
-    bool face_camera = true;    // A camera on the face while only make-up or piercings are randomized
+    bool panel = true;           // a panel with the settings and buttons while random mode is on
+    int sound = 50;              // Volume (percent) of the mod's sound on each change; 0 = none
+    bool face_camera = true;     // A camera on the face while only make-up or piercings are randomized
     float face_distance = 0.75f; // metres in front of the face
     float face_height = 0.62f;   // head height above the ped's origin
     int face_fov = 40;
     // 0.32.67 (Nico: tags): what "Everything" rolls; a kind switched off stays as it is
-    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true, inc_grillz = true;
-    bool grill_mouth = true; // Mouth open while grillz are rolled (ini [Random] grill_mouth)
+    bool inc_hair = true, inc_hair_colour = true, inc_makeup = true, inc_tattoos = true, inc_piercings = true,
+         inc_grillz = true;
+    bool grill_mouth = true;      // Mouth open while grillz are rolled (ini [Random] grill_mouth)
     uint32_t underwear_types = 0; // Off until the studio's underwear is known
-    bool underwear_auto = false; // Underwear only while random mode is on
+    bool underwear_auto = false;  // Underwear only while random mode is on
 };
 void kept_styles_set_random(const RandomLookOptions& o);
 void kept_styles_set_report_keys(uint16_t pad, int key); // 0.32.210
-void kept_styles_random_look(); // asks for one; done on the next tick outside a loading screen
-void kept_styles_random_loop(bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
+void kept_styles_random_look();                          // asks for one; done on the next tick outside a loading screen
+void kept_styles_random_loop(
+    bool on); // a new random look every loop_seconds while on (not kept over a game start; turns random mode on)
 // Random mode (0.32.17): on = the look is backed up (also to RandomLookBackup.txt), everything reset, a random look
 // put on; off = the backed-up look again. A backup left from an earlier session is put back once in game.
 void kept_styles_random_mode(bool on);
@@ -133,11 +156,12 @@ void kept_styles_set_random_tag(int i, bool on);
 int kept_styles_take_hair_pref_change();
 int kept_styles_take_hair_colour_change(); // -1, or the Hair colour row's family after a change
 void kept_styles_set_style_settings(int style, const std::string& text); // [Random] style_settings
-std::string kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme" or empty
+std::string
+kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme" or empty
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change // -1, or hair_length | dreads << 4 after a change in the panel
 int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
-int kept_styles_take_better_change(); // -1, or 0/1 after "Better randomness" was switched in the panel
-int kept_styles_take_tag_change(); // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
+int kept_styles_take_better_change();  // -1, or 0/1 after "Better randomness" was switched in the panel
+int kept_styles_take_tag_change();     // -1, or tag | on << 8 after a switch in the panel menu (menu and ini follow)
 void kept_styles_tags_loaded();
 int kept_styles_take_loop_change(); // Loop seconds set in the panel menu (0 = none), for the ini    // after g_random.tags was set from the ini // 0 hair 1 hair colour 2 make-up 3 tattoos 4 piercings
 void kept_styles_random_style_next(); // Natural -> Balanced -> Bold -> Wild -> Natural
@@ -151,26 +175,26 @@ void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file,
 void kept_styles_set_options(const KeptStylesOptions& o);
 
 // Observers on the game's natives (native_aliases.cpp).
-void on_preview_kit(uint32_t kit); // a shop put a kit into a preview collection
-uint32_t last_previewed_kit(uint64_t* at_ms); // the kit a shop put into a preview last, and when
+void on_preview_kit(uint32_t kit);                             // a shop put a kit into a preview collection
+uint32_t last_previewed_kit(uint64_t* at_ms);                  // the kit a shop put into a preview last, and when
 void on_preview_collection(uint32_t collection, uint32_t kit); // after the game put the previewed kit in
-void on_purchase_checked(uint32_t error); // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
+void on_purchase_checked(uint32_t error);   // _INVENTORY_VALIDATE_ITEM_LIST answered (0 = the purchase goes ahead)
 void on_purchase_add_record(uint32_t item); // The item a purchase puts in (the game's own record)
 void on_purchase_out_record(uint32_t item); // The item a purchase takes out (research)
-void on_purchase_applied(bool ok);        // _INVENTORY_APPLY_ITEM_COLLECTION ran
+void on_purchase_applied(bool ok);          // _INVENTORY_APPLY_ITEM_COLLECTION ran
 void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NPC style up
 // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game
 // nor this mod, else null.
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
-void before_look_kits_fetched(uint32_t collection); // 0.32.236
+void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
-void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
+void on_style_shop_visit();             // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
-bool shop_menu_open_for_guard(); // Shop ped still there since the last preview (15 min)
-bool shop_menu_open(); // a style shop's menu is open (its own ped is there)
+bool shop_menu_open_for_guard();  // Shop ped still there since the last preview (15 min)
+bool shop_menu_open();            // a style shop's menu is open (its own ped is there)
 bool shop_closed_since_preview(); // The shop's ped left after the last preview
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
@@ -202,9 +226,9 @@ void kept_styles_remove_all(uint32_t tile);
 void kept_styles_help_remove(uint32_t ask);
 void on_inventory_seen(uint32_t inventory);
 // The player's inventory as the game last named it, 0 before that.
-uint32_t known_inventory(); // the inventory a shop's purchase goes to
+uint32_t known_inventory();          // the inventory a shop's purchase goes to
 int npc_style_applied(uint32_t kit); // 1 the shop's look wears it, 0 not, -1 unknown or switched off
-uint32_t unworn_game_beard_colour();  // a game beard colour the shop's look does not wear, 0 when none
+uint32_t unworn_game_beard_colour(); // a game beard colour the shop's look does not wear, 0 when none
 
 // Group and page of a style (the game's own and the mod's), false when unknown.
 struct AppearanceItem;
@@ -217,7 +241,7 @@ bool take_report_style(); // R3 + down / Ctrl+Shift+C in a shop (once per press)
 // The studio's tied-back hair, switched from the studio panel (T / L3).
 bool tie_hair_on();
 void set_tie_hair(bool on);
-bool tie_hair_possible(); // the player's model has a tied hairstyle set
+bool tie_hair_possible();        // the player's model has a tied hairstyle set
 void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).

@@ -38,8 +38,8 @@ void (*g_log)(const std::string&) = nullptr;
 //    0xB1ED80 with 130 callers: the ITEMDATABASE natives, inventory and dressing code), +0x110 item UI data
 //    (48-byte entries: name, description and image, read by _ITEMDATABASE_FILLOUT_UI_DATA)
 struct DbTable {
-    uint32_t global_rva;  // where the pointer to the object is
-    uint32_t check_rva;   // an instruction that reads that pointer (checks the game build)
+    uint32_t global_rva; // where the pointer to the object is
+    uint32_t check_rva;  // an instruction that reads that pointer (checks the game build)
     uint8_t check[7];
     size_t ptr_off;
     size_t count_off;
@@ -118,8 +118,8 @@ size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& p
             has_title = has_title || own[i].type == kUiTitle;
         for (uint16_t i = 0; i < count; ++i) {
             // With a title (piercings: "Nose Ring"), the name label holds the material ("Silver") and stays.
-            const bool named = own[i].type == kUiTitle || own[i].type == kUiLine ||
-                               (own[i].type == kUiName && !has_title);
+            const bool named =
+                own[i].type == kUiTitle || own[i].type == kUiLine || (own[i].type == kUiName && !has_title);
             if (!named)
                 continue;
             values[i] = name_label_of(p.key);
@@ -357,10 +357,10 @@ size_t work_out_style_templates(uintptr_t image_base, size_t& total, bool catego
     if (!arr || !n || !readable(arr, n * t.stride))
         return 0;
     std::unordered_map<uint32_t, uint32_t> by_category;
-    std::unordered_map<uint32_t, uint32_t> by_page;  // group << 8 | sub_page
+    std::unordered_map<uint32_t, uint32_t> by_page; // group << 8 | sub_page
     std::unordered_map<uint32_t, uint32_t> by_group;
     std::unordered_map<uint32_t, uint32_t> by_shop_page; // group << 8 | sub_page -> shop item named for that page
-    for (const AppearanceItem& a : kExtraTemplateItems) // piercings' extras are one per kit category instead
+    for (const AppearanceItem& a : kExtraTemplateItems)  // piercings' extras are one per kit category instead
         if (a.group != StyleGroup::Piercings && find_entry(arr, n, t.stride, a.hash))
             by_shop_page.emplace((static_cast<uint32_t>(a.group) << 8) | a.sub_page, a.hash);
     auto candidates = [](auto&& fn) {
@@ -538,8 +538,9 @@ bool extend_tables(uintptr_t image_base)
         const DbTable& t = kDbTables[k];
         TableState& st = g_tables[k];
         if (st.verified == 0)
-            st.verified = std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check,
-                                      sizeof t.check) == 0 ? 1 : -1;
+            st.verified =
+                std::memcmp(reinterpret_cast<const void*>(image_base + t.check_rva), t.check, sizeof t.check) == 0 ? 1
+                                                                                                                   : -1;
         if (st.verified < 0)
             continue;
         auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
@@ -581,8 +582,8 @@ bool extend_tables(uintptr_t image_base)
         if (k == 0 && a)
             g_fresh_session = true;
         if (k == kUiTable && a && a != now) {
-            const size_t named = give_own_labels(const_cast<uint8_t*>(a),
-                                                 *reinterpret_cast<const uint16_t*>(db + t.count_off), pairs);
+            const size_t named =
+                give_own_labels(const_cast<uint8_t*>(a), *reinterpret_cast<const uint16_t*>(db + t.count_off), pairs);
             g_ui_data_own = named > 0;
             why += (why.empty() ? "" : ", ") + std::to_string(named) + " NPC styles named";
         }
@@ -892,8 +893,7 @@ void item_tables_tick(uintptr_t image_base)
         g_templates_worked_out = true;
         if (g_log)
             g_log("NPC style templates worked out from the game data: " + std::to_string(total) + " of " +
-                  std::to_string(std::size(kVirtualStyleKits)) + " (" + std::to_string(by_cat) +
-                  " by kit category)");
+                  std::to_string(std::size(kVirtualStyleKits)) + " (" + std::to_string(by_cat) + " by kit category)");
         if (!g_kit_dump_path.empty())
             dump_kit_store(image_base, g_kit_dump_path.c_str());
     }

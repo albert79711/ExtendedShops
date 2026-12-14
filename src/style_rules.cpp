@@ -15,8 +15,7 @@ const AppearanceItem* find_item(uint32_t hash)
 {
     const auto* begin = std::begin(kAppearanceItems);
     const auto* end = std::end(kAppearanceItems);
-    const auto* it = std::lower_bound(begin, end, hash,
-                                      [](const AppearanceItem& a, uint32_t h) { return a.hash < h; });
+    const auto* it = std::lower_bound(begin, end, hash, [](const AppearanceItem& a, uint32_t h) { return a.hash < h; });
     return (it != end && it->hash == hash) ? it : nullptr;
 }
 
@@ -24,6 +23,7 @@ class SharedGuard {
 public:
     explicit SharedGuard(SRWLOCK& l) : l_(l) { AcquireSRWLockShared(&l_); }
     ~SharedGuard() { ReleaseSRWLockShared(&l_); }
+
 private:
     SRWLOCK& l_;
 };
@@ -32,6 +32,7 @@ class ExclusiveGuard {
 public:
     explicit ExclusiveGuard(SRWLOCK& l) : l_(l) { AcquireSRWLockExclusive(&l_); }
     ~ExclusiveGuard() { ReleaseSRWLockExclusive(&l_); }
+
 private:
     SRWLOCK& l_;
 };
@@ -161,9 +162,9 @@ const std::vector<ListEntry>* StyleRules::on_source_list(uint32_t list, const Li
     }
     if (votes.empty())
         return nullptr; // not a style list: clothes, weapons, food ... stay as they are
-    const int kind = std::max_element(votes.begin(), votes.end(),
-                                      [](const auto& a, const auto& b) { return a.second < b.second; })
-                         ->first;
+    const int kind = std::max_element(votes.begin(), votes.end(), [](const auto& a, const auto& b) {
+                         return a.second < b.second;
+                     })->first;
 
     ExclusiveGuard g(lock_);
     auto& pool = pools_[kind];
@@ -205,8 +206,8 @@ const std::vector<ListEntry>* StyleRules::on_source_list(uint32_t list, const Li
     info.pool_size_used = pool.size();
 
     if (new_list)
-        log("style list " + hex(list) + ": kind " + std::to_string(kind) + ", " + std::to_string(count) +
-            " items, +" + std::to_string(added));
+        log("style list " + hex(list) + ": kind " + std::to_string(kind) + ", " + std::to_string(count) + " items, +" +
+            std::to_string(added));
     return info.extended.get();
 }
 

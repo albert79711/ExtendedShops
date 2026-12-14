@@ -16,8 +16,8 @@
 
 namespace extshops {
 
-bool is_virtual_hair(uint32_t key);  // NPC hairstyle (virtual_hair.hpp)
-bool is_virtual_item(uint32_t key);  // any NPC style
+bool is_virtual_hair(uint32_t key); // NPC hairstyle (virtual_hair.hpp)
+bool is_virtual_item(uint32_t key); // any NPC style
 bool is_virtual_tattoo(uint32_t key);
 // The kind of a style: an NPC style's or a shop item's. False when the key is neither.
 bool style_group_of(uint32_t key, StyleGroup& group);

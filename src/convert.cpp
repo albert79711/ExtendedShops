@@ -58,7 +58,8 @@ int kind_of_name(const std::string& name)
         return 0;
     if (name.rfind("teeth", 0) == 0)
         return 2;
-    if (name.rfind("beard", 0) == 0 || name.rfind("brows", 0) == 0 || name.rfind("lashes", 0) == 0 || name.rfind("nails", 0) == 0 || name.rfind("makeup", 0) == 0)
+    if (name.rfind("beard", 0) == 0 || name.rfind("brows", 0) == 0 || name.rfind("lashes", 0) == 0 ||
+        name.rfind("nails", 0) == 0 || name.rfind("makeup", 0) == 0)
         return 3;
     return 1;
 }
@@ -105,7 +106,10 @@ void log(const std::string& s)
         g_log("convert: " + s);
 }
 int ini_int(const wchar_t* key, int def) { return GetPrivateProfileIntW(L"Convert", key, def, g_ini.c_str()); }
-void ini_set(const wchar_t* key, const std::wstring& v) { WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str()); }
+void ini_set(const wchar_t* key, const std::wstring& v)
+{
+    WritePrivateProfileStringW(L"Convert", key, v.c_str(), g_ini.c_str());
+}
 bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 // The game folder (holds packs.rpf): [Convert] game_folder, else the folder of the module the game image came
@@ -132,8 +136,10 @@ std::wstring find_game(uintptr_t base)
                 return g;
         }
     }
-    const wchar_t* places[] = {L"Games\\Grand Theft Auto VI\\game\\", L"Games\\Grand Theft Auto VI\\",
-                               L"XboxGames\\Grand Theft Auto VI\\Content\\", L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",
+    const wchar_t* places[] = {L"Games\\Grand Theft Auto VI\\game\\",
+                               L"Games\\Grand Theft Auto VI\\",
+                               L"XboxGames\\Grand Theft Auto VI\\Content\\",
+                               L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",
                                L"Program Files\\Rockstar Games\\Grand Theft Auto VI\\",
                                L"Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto VI\\",
                                L"SteamLibrary\\steamapps\\common\\Grand Theft Auto VI\\"};
@@ -162,8 +168,8 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     std::wstring cmd = L"\"" + exe + L"\" --game \"" + g_game.substr(0, g_game.size() - 1) + L"\" --out \"" +
                        g_dir.substr(0, g_dir.size() - 1) + L"\" --list \"" + g_dir + L"convert_models.txt\" " + extra;
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-    HANDLE err = CreateFileW((g_dir + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(), GENERIC_WRITE,
-                             FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE err = CreateFileW((g_dir + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(),
+                             GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     STARTUPINFOW si{};
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
@@ -172,7 +178,8 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     PROCESS_INFORMATION pi{};
     std::wstring line = cmd;
     const BOOL ok = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
-                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED, nullptr, g_dir.c_str(), &si, &pi);
+                                   CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED, nullptr,
+                                   g_dir.c_str(), &si, &pi);
     if (err != INVALID_HANDLE_VALUE)
         CloseHandle(err);
     if (!ok) {
@@ -191,7 +198,8 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
         return j;
     }();
     if (job && !AssignProcessToJobObject(job, pi.hProcess))
-        log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) + "): it may outlive the game");
+        log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) +
+            "): it may outlive the game");
     ResumeThread(pi.hThread); // started suspended: it is in the job before its first instruction runs
     CloseHandle(pi.hThread);
     if (wait) {
@@ -274,7 +282,8 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     for (int k = 0; k < kConvKinds; ++k) {
         g_want[k] = ini_int((std::wstring(L"convert_") + kKindKey[k]).c_str(), 1) != 0;
         wchar_t b[32] = {};
-        GetPrivateProfileStringW(L"Convert", (std::wstring(L"bytes_") + kKindKey[k]).c_str(), L"0", b, 32, g_ini.c_str());
+        GetPrivateProfileStringW(L"Convert", (std::wstring(L"bytes_") + kKindKey[k]).c_str(), L"0", b, 32,
+                                 g_ini.c_str());
         g_bytes[k] = _wcstoui64(b, nullptr, 10);
     }
     g_asked = ini_int(L"asked", 0) != 0;
@@ -294,7 +303,8 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     }
     load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
-        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " + std::to_string(g_count[3]));
+        std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " +
+        std::to_string(g_count[3]));
     if (g_game.empty())
         log("game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
     else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2] || !g_bytes[3])
@@ -344,18 +354,22 @@ void convert_start(bool fresh)
     if (!has_packs(g_game))
         g_game = find_game(g_base);
     if (g_game.empty()) {
-        notify(Notice::Problem, "convert", "Fitting styles: the game folder was not found. Set [Convert] game_folder= in ExtendedShops.ini");
+        notify(Notice::Problem, "convert",
+               "Fitting styles: the game folder was not found. Set [Convert] game_folder= in ExtendedShops.ini");
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     // Models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
-    g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
+    g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
+                        (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
+                    false);
     g_since_start = 0.0;
     log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     if (g_proc)
-        notify(Notice::Action, "convert", "Fitting styles to the body started: it runs in the background, you can keep playing");
+        notify(Notice::Action, "convert",
+               "Fitting styles to the body started: it runs in the background, you can keep playing");
     else
         notify(Notice::Problem, "convert", "Fitting styles could not start (see the log)");
 }
@@ -385,8 +399,8 @@ void convert_wipe(bool redo)
     convert_shutdown();
     g_have_real = false; // the page shows the list and the estimate again
     empty_converted_list();
-    for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt", L"convert_live.txt",
-                             L"convert_running.txt", L"convert_progress.txt"})
+    for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt",
+                             L"convert_live.txt", L"convert_running.txt", L"convert_progress.txt"})
         DeleteFileW((g_dir + n).c_str());
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     if (redo) {
@@ -397,7 +411,8 @@ void convert_wipe(bool redo)
         if (FILE* f = _wfopen((g_dir + L"converted_delete.request").c_str(), L"w"))
             fclose(f);
         log("fitted styles deleted (files are removed at the next game start)");
-        notify(Notice::Action, "convert", "Fitted styles deleted: the game's own models are used; the files go at the next game start");
+        notify(Notice::Action, "convert",
+               "Fitted styles deleted: the game's own models are used; the files go at the next game start");
     }
 }
 
@@ -409,7 +424,8 @@ void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::stri
     const auto n = std::filesystem::remove_all(std::filesystem::path(dir + L"converted"), ec);
     DeleteFileW((dir + L"converted_delete.request").c_str());
     if (logf)
-        logf("convert: deleted the fitted styles' files (" + std::to_string(n) + ")" + (ec ? " - some could not be deleted" : ""));
+        logf("convert: deleted the fitted styles' files (" + std::to_string(n) + ")" +
+             (ec ? " - some could not be deleted" : ""));
 }
 
 void convert_shutdown()
@@ -424,7 +440,12 @@ void convert_shutdown()
 namespace {
 // After a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
 bool g_restart_note = false, g_note_shown = false;
-struct PadRaw { DWORD packet; uint16_t buttons; uint8_t lt, rt; int16_t lx, ly, rx, ry; };
+struct PadRaw {
+    DWORD packet;
+    uint16_t buttons;
+    uint8_t lt, rt;
+    int16_t lx, ly, rx, ry;
+};
 bool confirm_pressed()
 {
     using Fn = DWORD(WINAPI*)(DWORD, PadRaw*);
@@ -544,7 +565,9 @@ static void start_priority_run()
         return;
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
-    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
+    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" +
+                        (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
+                    false);
     g_only = g_proc != nullptr;
     log(g_proc ? "short run for reported styles started" : "short run for reported styles could not start");
 }
@@ -573,10 +596,12 @@ static void report_style()
             snprintf(w, sizeof w, " %08X", burst[i]);
             b += w;
         }
-        log("report: last preview" + b + " -> " + std::to_string(kits.size()) + " kits with models, " + std::to_string(models.size()) + " models");
+        log("report: last preview" + b + " -> " + std::to_string(kits.size()) + " kits with models, " +
+            std::to_string(models.size()) + " models");
     }
     if (kits.empty() || models.empty()) {
-        notify(Notice::Problem, "convert_report", "Report a style: look at the style in the shop first (no style found)");
+        notify(Notice::Problem, "convert_report",
+               "Report a style: look at the style in the shop first (no style found)");
         return;
     }
     if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
@@ -587,8 +612,8 @@ static void report_style()
     if (FILE* f = _wfopen((g_dir + L"reported_styles.txt").c_str(), L"a")) {
         SYSTEMTIME t;
         GetLocalTime(&t);
-        fprintf(f, "# %04u-%02u-%02u %02u:%02u:%02u reported: kit %08X, %zu models\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
-                t.wSecond, kits[0], models.size());
+        fprintf(f, "# %04u-%02u-%02u %02u:%02u:%02u reported: kit %08X, %zu models\n", t.wYear, t.wMonth, t.wDay,
+                t.wHour, t.wMinute, t.wSecond, kits[0], models.size());
         fclose(f);
     }
     char kit[16];
@@ -603,7 +628,8 @@ static void report_style()
             start_priority_run();
     }
     notify(Notice::Action, "convert_report",
-           std::string("Style ") + kit + " reported: it is fitted again now (several ways, the best one is kept). It changes in a moment");
+           std::string("Style ") + kit +
+               " reported: it is fitted again now (several ways, the best one is kept). It changes in a moment");
 }
 
 // Files converted by an older esconvert (head move only, before the face-surface fit) are converted
@@ -657,7 +683,8 @@ static void refresh_old_conversion()
     fclose(f);
     if (fit2 || !any || esconvert_running_elsewhere())
         return;
-    log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit models)");
+    log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "
+        "models)");
     notify(Notice::Action, "convert", "Fitting styles again: improved fit, more parts (one time, in the background)");
     convert_start();
 }
@@ -691,7 +718,8 @@ void convert_tick(double dt)
         if (shop)
             notify(Notice::Action, "convert_fresh", "The style you are looking at is fitted now");
         else if (worn)
-            notify(Notice::Action, "convert_fresh", "A style you wear is fitted now: it takes the fitted shape in a moment");
+            notify(Notice::Action, "convert_fresh",
+                   "A style you wear is fitted now: it takes the fitted shape in a moment");
     }
     // test triggers (developer=1 only, dev_triggers.hpp)
     if (dev_triggers() && exists(g_dir + L"convert.request")) {
@@ -746,8 +774,10 @@ void convert_tick(double dt)
         g_asked = true;
         ini_set(L"asked", L"1");
         notify(Notice::Action, "convert_offer",
-               "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from your own "
-               "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then Start");
+               "NPC hair, piercings, grillz and make-up made for the other body can be fitted to your character from "
+               "your own "
+               "game files. ExtendedShops menu (VISE menu > ExtendedShops) > NPC style conversion: choose what, then "
+               "Start");
     }
     restart_note_tick();
     if (!g_proc)
@@ -761,10 +791,12 @@ void convert_tick(double dt)
     // The progress stays up the whole time, with the warning to stay out of shops
     if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
-        const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing") : (have && state == "converting"
-                                      ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
-                                      : std::string("reading the game files")) +
-                                 "\x01You can keep playing and use shops meanwhile";
+        const std::string line =
+            g_only ? std::string("Fitting the reported style\x01You can keep playing")
+                   : (have && state == "converting"
+                          ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
+                          : std::string("reading the game files")) +
+                         "\x01You can keep playing and use shops meanwhile";
         overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)

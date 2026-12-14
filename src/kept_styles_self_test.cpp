@@ -110,7 +110,8 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
         release_outfit_collection(coll);
     }
     last_kit = s.kit;
-    log("kit probe %zu/%zu: %08X (%s): in the kit store %s, category %08X, %d worn kits of that category (%d taken out), "
+    log("kit probe %zu/%zu: %08X (%s): in the kit store %s, category %08X, %d worn kits of that category (%d taken "
+        "out), "
         "put into the look %s, look %s",
         next, kCount, s.kit, s.group, in_store ? "yes" : "NO", category, rivals, removed, inserted ? "yes" : "NO",
         taken ? "handed to the game" : "NOT taken");
@@ -128,7 +129,7 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         const char* what;
     };
     static const TestStyle kStyles[] = {
-        {0x00F9E728u, "NPC nails"},        {0x5A5DFD5Bu, "NPC hairstyle"}, {0x01D2E4C8u, "NPC tattoo"},
+        {0x00F9E728u, "NPC nails"},          {0x5A5DFD5Bu, "NPC hairstyle"},    {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
     if (g_options.self_test == 13) {
@@ -180,8 +181,10 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             for (uint32_t kit : before)
                 if (std::find(kept.begin(), kept.end(), kit) == kept.end() && style_on_ped(ped, kit))
                     ++old_on;
-            log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles still "
-                "on; the ped wears %zu kits", static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
+            log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles "
+                "still "
+                "on; the ped wears %zu kits",
+                static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
             if (phase == 4)
                 log("self-test 14: done");
         }
@@ -193,13 +196,15 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (done)
             return;
         done = true;
-        const uint32_t lists[][2] = {{0x1546FB62u, 0xE57D5A20u}, {0x1546FB62u, 0x7A9FF002u}, {0x50D3744Eu, 0xE57D5A20u}};
+        const uint32_t lists[][2] = {
+            {0x1546FB62u, 0xE57D5A20u}, {0x1546FB62u, 0x7A9FF002u}, {0x50D3744Eu, 0xE57D5A20u}};
         const uint32_t places[] = {0x11111111u, 0x22222222u, 0x11111111u, 0u};
         for (const auto& l : lists)
             for (uint32_t place : places) {
                 uint32_t sum = 0;
                 const size_t n = styles_listed_at(l[0], l[1], place, &sum);
-                log("self-test: list %08X of shop kind %08X at place %08X: %zu items, sum %08X", l[1], l[0], place, n, sum);
+                log("self-test: list %08X of shop kind %08X at place %08X: %zu items, sum %08X", l[1], l[0], place, n,
+                    sum);
             }
         return;
     }
@@ -221,7 +226,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             note(a.hash, (static_cast<uint32_t>(a.group) << 8) | a.sub_page);
         uint32_t there = 0, all = 0;
         for (const auto& [group, g] : groups) {
-            log("self-test 6: NPC styles of group %u page %u: %u of %u in the kit store", group >> 8, group & 0xFF, g.first, g.second);
+            log("self-test 6: NPC styles of group %u page %u: %u of %u in the kit store", group >> 8, group & 0xFF,
+                g.first, g.second);
             there += g.first;
             all += g.second;
         }
@@ -300,7 +306,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             const bool asked = put_on_inventory_item(inventory, style, &answer);
             note_bought(model, style);
             g_redress_asked = true;
-            log("self-test 9: t=%llu s: NPC hairstyle %08X put on like a purchase (inventory %08X, equip %s, request %lld)",
+            log("self-test 9: t=%llu s: NPC hairstyle %08X put on like a purchase (inventory %08X, equip %s, request "
+                "%lld)",
                 static_cast<unsigned long long>(t), style, inventory, asked ? "asked" : "not asked",
                 static_cast<long long>(answer));
         }
@@ -314,7 +321,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (phase >= 1 && phase < 3 && style && now - last_line >= 3000) {
             last_line = now;
             constexpr uint32_t kBuzzCut = 0x1D013211u;
-            log("self-test 9: t=%llu s: %08X on the player %s, inventory holds %u, worn %s | buzz cut: on the player %s, inventory holds %u, worn %s",
+            log("self-test 9: t=%llu s: %08X on the player %s, inventory holds %u, worn %s | buzz cut: on the player "
+                "%s, inventory holds %u, worn %s",
                 static_cast<unsigned long long>(t), style, style_on_ped(ped, style) ? "YES" : "no",
                 inventory_item_count(inventory, style), inventory_item_worn(inventory, style) ? "YES" : "no",
                 style_on_ped(ped, kBuzzCut) ? "YES" : "no", inventory_item_count(inventory, kBuzzCut),
@@ -358,7 +366,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
                     if ((has && shown < 12) || styles <= 3) {
                         if (has)
                             ++shown;
-                        log("self-test 8:   style %08X price %d of %d: %llX %llX %llX %llX | cell 3 -> %llX %llX %llX %llX %llX %llX",
+                        log("self-test 8:   style %08X price %d of %d: %llX %llX %llX %llX | cell 3 -> %llX %llX %llX "
+                            "%llX %llX %llX",
                             key, i, n, static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
                             static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]),
                             static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
@@ -410,7 +419,8 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         for (const AppearanceItem& a : kVirtualStyleKits)
             note(a.hash, static_cast<uint32_t>(a.group));
         for (const auto& [group, g] : groups)
-            log("self-test 5: NPC styles of group %u: %u styles, %u without a price, $%u to $%u, %zu different prices, e.g.%s",
+            log("self-test 5: NPC styles of group %u: %u styles, %u without a price, $%u to $%u, %zu different prices, "
+                "e.g.%s",
                 group, g.n, g.none, g.low, g.high, g.prices.size(), g.first.c_str());
         return;
     }
@@ -421,31 +431,31 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             return;
         done = true;
         for (int pass = 0; pass < 2; ++pass) {
-        if (pass == 1) {
-            set_npc_style_prices(false);
-            log("self-test 3: the same with NPC style prices switched off");
-        }
-        for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u}) {
-            const int n = item_cost_count(item);
-            log("self-test 3: item %08X has %d prices", item, n);
-            for (int i = 0; i < n && i < 3; ++i) {
-                uint64_t c[4];
-                const bool ok = item_shop_cost(item, i, c);
-                log("self-test 3:   price %d %s: %llX %llX %llX %llX", i, ok ? "read" : "not read",
-                    static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
-                    static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]));
-                for (int k = 2; k < 4; ++k) {
-                    uint64_t q[6] = {};
-                    SIZE_T got = 0;
-                    if (c[k] > 0x10000 &&
-                        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[k]), q, sizeof q, &got))
-                        log("self-test 3:     cell %d -> %llX %llX %llX %llX %llX %llX", k,
-                            static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
-                            static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
-                            static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+            if (pass == 1) {
+                set_npc_style_prices(false);
+                log("self-test 3: the same with NPC style prices switched off");
+            }
+            for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u}) {
+                const int n = item_cost_count(item);
+                log("self-test 3: item %08X has %d prices", item, n);
+                for (int i = 0; i < n && i < 3; ++i) {
+                    uint64_t c[4];
+                    const bool ok = item_shop_cost(item, i, c);
+                    log("self-test 3:   price %d %s: %llX %llX %llX %llX", i, ok ? "read" : "not read",
+                        static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
+                        static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]));
+                    for (int k = 2; k < 4; ++k) {
+                        uint64_t q[6] = {};
+                        SIZE_T got = 0;
+                        if (c[k] > 0x10000 && ReadProcessMemory(GetCurrentProcess(),
+                                                                reinterpret_cast<const void*>(c[k]), q, sizeof q, &got))
+                            log("self-test 3:     cell %d -> %llX %llX %llX %llX %llX %llX", k,
+                                static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
+                                static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
+                                static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+                    }
                 }
             }
-        }
         }
         set_npc_style_prices(true);
         return;
@@ -523,7 +533,10 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             put_on[i] = !before[i] && style_on_ped(ped, kStyles[i].style);
             const std::vector<uint32_t> kits = kits_of_item(kStyles[i].style);
             log("self-test: %s %08X (%zu kits, first %08X): %s", kStyles[i].what, kStyles[i].style, kits.size(),
-                kits.empty() ? 0 : kits[0], before[i] ? "worn before the test, left alone" : put_on[i] ? "is on" : "did NOT go on");
+                kits.empty() ? 0 : kits[0],
+                before[i]   ? "worn before the test, left alone"
+                : put_on[i] ? "is on"
+                            : "did NOT go on");
             if (put_on[i])
                 take_style_off_ped(ped, kStyles[i].style);
         }
@@ -538,10 +551,12 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
             ++on;
             const bool still = style_on_ped(ped, kStyles[i].style);
             off += still ? 0 : 1;
-            log("self-test: %s %08X after the removal: %s", kStyles[i].what, kStyles[i].style, still ? "STILL ON" : "off");
+            log("self-test: %s %08X after the removal: %s", kStyles[i].what, kStyles[i].style,
+                still ? "STILL ON" : "off");
         }
         log("self-test: %d styles went on, %d of them came off again; loading the look from before", on, off);
-        log("self-test: hint box %s", show_shop_hint(host, g_options.mod_name, "Self-test finished", 5.0f) ? "shown" : "NOT shown");
+        log("self-test: hint box %s",
+            show_shop_hint(host, g_options.mod_name, "Self-test finished", 5.0f) ? "shown" : "NOT shown");
         load_look_again(saved, ped);
         phase = 4;
     }

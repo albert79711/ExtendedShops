@@ -14,7 +14,7 @@
 namespace extshops {
 
 void worn_styles_configure(const std::wstring& file, void (*log)(const std::string&));
-void worn_styles_set(bool on);                      // the menu's toggle (any thread): the panel on/off
+void worn_styles_set(bool on);                            // the menu's toggle (any thread): the panel on/off
 void worn_styles_tick(const vise::Host& host, double dt); // VISE tick (script thread)
 
 } // namespace extshops

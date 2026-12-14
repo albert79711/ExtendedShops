@@ -379,10 +379,7 @@ void set_wide_trace(bool on) { g_wide_trace = on; }
 
 // Cameras the player can pick from for an NPC tattoo of the studio's row asked for last (tattoo_camera.cpp): one
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
-bool studio_head_neck_open()
-{
-    return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed);
-}
+bool studio_head_neck_open() { return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed); }
 
 void developer_log_again()
 {
@@ -433,8 +430,8 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
                              &detour_unlock_flag_test, &g_orig_unlock_flag_test, "unlock flag test", r.details);
     hook_text_lookup(image_base, r);
     hook_item_marks(image_base, r);
-    r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode,
-                             &detour_item_lookup, &g_orig_item_lookup, "item database lookup", r.details);
+    r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode, &detour_item_lookup,
+                             &g_orig_item_lookup, "item database lookup", r.details);
     hook_logo_pictures(image_base, rules, r);
     r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;

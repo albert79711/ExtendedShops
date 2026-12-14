@@ -26,18 +26,18 @@
 namespace extshops {
 namespace {
 
-constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;   // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;    // PLAYER::PLAYER_PED_ID() -> Ped
 constexpr uint64_t kGetEntityModel = 0x6DEF2C9A2589560Cull; // ENTITY::GET_ENTITY_MODEL(Entity) -> u32
-constexpr size_t kMostPanelLines = 22;   // more: "+N more" (the file has them all)
-constexpr double kRefreshSeconds = 2.0;  // while the panel is on: how often the look is read again
+constexpr size_t kMostPanelLines = 22;                      // more: "+N more" (the file has them all)
+constexpr double kRefreshSeconds = 2.0;                     // while the panel is on: how often the look is read again
 
 std::wstring g_file;
 void (*g_log)(const std::string&) = nullptr;
-std::atomic<bool> g_asked{false};     // one list to the file and the log (request file)
-std::atomic<int> g_switch{-1};        // the menu's toggle: 1 on, 0 off, -1 nothing new
+std::atomic<bool> g_asked{false}; // one list to the file and the log (request file)
+std::atomic<int> g_switch{-1};    // the menu's toggle: 1 on, 0 off, -1 nothing new
 bool g_on = false;
 double g_since_refresh = 0.0;
-std::string g_panel_text;             // what the panel shows now (refreshed only when it changes)
+std::string g_panel_text; // what the panel shows now (refreshed only when it changes)
 double g_since_file_check = 0.0;
 
 std::string g_title;
@@ -50,11 +50,11 @@ bool g_item_map_built = false;
 std::unordered_map<uint32_t, AppearanceItem> g_group_of_category;
 
 struct Row {
-    int order;           // sort: kind first
+    int order; // sort: kind first
     std::string kind;
     std::string name;
     uint32_t kit;
-    uint32_t item;       // the shop item (== kit for most), 0 unknown
+    uint32_t item; // the shop item (== kit for most), 0 unknown
     std::string source;
     bool kept;
 };
@@ -195,7 +195,10 @@ bool collect(const vise::Host& host, bool write)
     std::vector<std::string> shown;
     char line[320];
     for (const Row& r : rows) {
-        const char* tag = r.source == "NPC style (mod)" ? "NPC" : r.source == "other character's item" ? "other" : r.source == "game kit" ? "kit" : "game";
+        const char* tag = r.source == "NPC style (mod)"          ? "NPC"
+                          : r.source == "other character's item" ? "other"
+                          : r.source == "game kit"               ? "kit"
+                                                                 : "game";
         std::snprintf(line, sizeof line, "%s: %s  %08X  [%s%s]", r.kind.c_str(), r.name.c_str(), r.kit, tag,
                       r.kept ? ", kept" : "");
         shown.push_back(line);
@@ -220,7 +223,9 @@ bool collect(const vise::Host& host, bool write)
     SYSTEMTIME t;
     GetLocalTime(&t);
     char head[200];
-    std::snprintf(head, sizeof head, "ExtendedShops worn styles, %04u-%02u-%02u %02u:%02u:%02u, character model %08X, %zu styles, %zu other kits, %zu parts",
+    std::snprintf(head, sizeof head,
+                  "ExtendedShops worn styles, %04u-%02u-%02u %02u:%02u:%02u, character model %08X, %zu styles, %zu "
+                  "other kits, %zu parts",
                   t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, model, rows.size(), others.size(),
                   parts.size());
     write_line(f, head);

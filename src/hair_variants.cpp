@@ -33,8 +33,8 @@ struct Group {
     size_t name_size = 0;
     std::string base, word;
 };
-std::vector<Group*> g_groups;                       // built once, never freed (read from hooks)
-std::unordered_map<uint32_t, Group*> g_group_of;    // any NPC hairstyle of a group of 2+ -> its group
+std::vector<Group*> g_groups;                    // built once, never freed (read from hooks)
+std::unordered_map<uint32_t, Group*> g_group_of; // any NPC hairstyle of a group of 2+ -> its group
 
 Group* group_of(uint32_t kit)
 {
@@ -117,8 +117,13 @@ void hair_variants_configure(bool on, bool native, void (*log)(const std::string
     g_on = on;
     if (g_log) {
         char line[200];
-        std::snprintf(line, sizeof line, "hair variants: %zu NPC hairstyles in %zu groups of the same 3D model, one tile "
-                      "each (%s)", grouped, tiles, !on ? "off, ini hair_variant_tiles=0" : native ? "on, the game's own variant groups" : "on, own keys");
+        std::snprintf(line, sizeof line,
+                      "hair variants: %zu NPC hairstyles in %zu groups of the same 3D model, one tile "
+                      "each (%s)",
+                      grouped, tiles,
+                      !on      ? "off, ini hair_variant_tiles=0"
+                      : native ? "on, the game's own variant groups"
+                               : "on, own keys");
         g_log(line);
     }
 }
@@ -175,8 +180,10 @@ uint32_t hair_variant_on_insert(uint32_t kit)
         static int lines = 0;
         if (lines++ < 40) {
             char line[160];
-            std::snprintf(line, sizeof line, "hair variants: preview of tile %08X gets variant %08X (kit in the game's "
-                          "kit store: %s)", kit, put, kit_in_store_now(put) ? "yes" : "NO, its outfit is asked for");
+            std::snprintf(line, sizeof line,
+                          "hair variants: preview of tile %08X gets variant %08X (kit in the game's "
+                          "kit store: %s)",
+                          kit, put, kit_in_store_now(put) ? "yes" : "NO, its outfit is asked for");
             g_log(line);
         }
         if (!kit_in_store_now(put))
@@ -209,7 +216,10 @@ void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 
 // A plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
 // converter's new file for a previewed style only loads when the shop puts the style on anew (Nico 23:27)
-namespace { int g_rehop = 0; uint64_t g_rehop_at = 0; }
+namespace {
+int g_rehop = 0;
+uint64_t g_rehop_at = 0;
+} // namespace
 void menu_rehop()
 {
     if (g_rehop || g_hop.stage || !shop_menu_open())
@@ -250,8 +260,10 @@ void hair_variants_tick(const vise::Host&)
                 static int lines = 0;
                 if (g_log && lines++ < 30) {
                     char line[140];
-                    std::snprintf(line, sizeof line, "hair variants: tile %08X looked at (%zu variants, showing %u): "
-                                  "up / down step through them", looked, f->kits.size(), f->index.load() + 1);
+                    std::snprintf(line, sizeof line,
+                                  "hair variants: tile %08X looked at (%zu variants, showing %u): "
+                                  "up / down step through them",
+                                  looked, f->kits.size(), f->index.load() + 1);
                     g_log(line);
                 }
             }

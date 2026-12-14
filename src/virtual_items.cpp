@@ -16,7 +16,7 @@ namespace extshops {
 namespace {
 std::atomic<uint32_t> g_hair_template{0};
 std::atomic<uint32_t> g_style_templates[std::size(kVirtualStyleKits)];
-}
+} // namespace
 
 bool is_virtual_hair(uint32_t key)
 {
@@ -27,15 +27,16 @@ size_t virtual_style_index(uint32_t key)
 {
     const auto it = std::lower_bound(std::begin(kVirtualStyleKits), std::end(kVirtualStyleKits), key,
                                      [](const AppearanceItem& a, uint32_t k) { return a.hash < k; });
-    return it != std::end(kVirtualStyleKits) && it->hash == key ? static_cast<size_t>(it - std::begin(kVirtualStyleKits))
-                                                                 : SIZE_MAX;
+    return it != std::end(kVirtualStyleKits) && it->hash == key
+               ? static_cast<size_t>(it - std::begin(kVirtualStyleKits))
+               : SIZE_MAX;
 }
 
 namespace {
 SafeMutex g_pose_mutex;
 std::unordered_map<uint64_t, uint32_t> g_pose_stand_ins; // studio << 32 | item -> own item
-std::atomic<uint32_t> g_current_studio{0};                // read on every kit property call: no lock when 0
-}
+std::atomic<uint32_t> g_current_studio{0};               // read on every kit property call: no lock when 0
+} // namespace
 
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item)
 {
@@ -158,11 +159,11 @@ std::vector<VirtualPair> known_virtual_pairs()
     for (const VirtualPair& p : known_style_templates())
         out.push_back(p);
     std::sort(out.begin(), out.end(), [](const VirtualPair& a, const VirtualPair& b) { return a.key < b.key; });
-    out.erase(std::unique(out.begin(), out.end(), [](const VirtualPair& a, const VirtualPair& b) { return a.key == b.key; }),
-              out.end());
+    out.erase(
+        std::unique(out.begin(), out.end(), [](const VirtualPair& a, const VirtualPair& b) { return a.key == b.key; }),
+        out.end());
     return out;
 }
-
 
 void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
 {

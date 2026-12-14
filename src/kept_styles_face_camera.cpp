@@ -82,7 +82,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     last_preset = preset;
     const bool base = g_random_on.load() && in_game && ped.valid() && !shop_menu_open();
     const bool want = base && (preset >= 2 || (preset == 1 && g_random.face_camera && what != RandomWhat::All &&
-                                                                 what != RandomWhat::Tattoos));
+                                               what != RandomWhat::Tattoos));
     if (!want) {
         if (g_face_cam) {
             face_cam_off(host, true);
@@ -127,21 +127,25 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     float cam_fov = static_cast<float>(std::clamp(g_random.face_fov, 15, 90));
     if (preset >= 3) {
         // Fixed views around the player (x side, y front, z up from the ped's middle)
-        struct View { float ex, ey, ez, tz, fov; };
-        static const View kViews[] = {{0.0f, 1.45f, 0.45f, 0.35f, 45.0f}, {0.0f, 3.1f, 0.2f, -0.05f, 50.0f},
-                                      {0.0f, -1.9f, 0.45f, 0.3f, 50.0f},  {-1.9f, 0.25f, 0.45f, 0.3f, 50.0f},
+        struct View {
+            float ex, ey, ez, tz, fov;
+        };
+        static const View kViews[] = {{0.0f, 1.45f, 0.45f, 0.35f, 45.0f},
+                                      {0.0f, 3.1f, 0.2f, -0.05f, 50.0f},
+                                      {0.0f, -1.9f, 0.45f, 0.3f, 50.0f},
+                                      {-1.9f, 0.25f, 0.45f, 0.3f, 50.0f},
                                       {1.9f, 0.25f, 0.45f, 0.3f, 50.0f}};
         const View& v = kViews[preset - 3];
         if (!at(v.ex, v.ey, v.ez, eye) || !at(0.0f, 0.0f, v.tz, face))
             return;
         cam_fov = v.fov;
     } else {
-    // Hair (0.32.63, Nico): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
-    const bool hair = preset == 1 && (what == RandomWhat::Hair || what == RandomWhat::HairColour);
-    const float dist = g_random.face_distance * (hair ? 1.35f : 1.0f), lift = hair ? 0.06f : 0.0f;
-    if (!at(hair ? dist * 0.35f : 0.0f, dist, g_random.face_height + 0.03f + lift, eye) ||
-        !at(0.0f, 0.0f, g_random.face_height + lift, face))
-        return;
+        // Hair (0.32.63, Nico): a little further and higher, so the whole hairdo is in the picture; a bit from the side.
+        const bool hair = preset == 1 && (what == RandomWhat::Hair || what == RandomWhat::HairColour);
+        const float dist = g_random.face_distance * (hair ? 1.35f : 1.0f), lift = hair ? 0.06f : 0.0f;
+        if (!at(hair ? dist * 0.35f : 0.0f, dist, g_random.face_height + 0.03f + lift, eye) ||
+            !at(0.0f, 0.0f, g_random.face_height + lift, face))
+            return;
     }
     const bool fresh = !g_face_cam;
     if (fresh) {

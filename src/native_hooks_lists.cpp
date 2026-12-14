@@ -30,11 +30,11 @@ std::unordered_map<uint64_t, std::vector<SetEntry>> g_merged;
 
 namespace {
 
-std::unordered_set<uint64_t> g_incomplete_lists;          // built while kit categories were missing
+std::unordered_set<uint64_t> g_incomplete_lists; // built while kit categories were missing
 
 } // namespace
 
-std::vector<std::vector<SetEntry>> g_retired_lists;        // replaced lists, kept alive for the game's spans
+std::vector<std::vector<SetEntry>> g_retired_lists; // replaced lists, kept alive for the game's spans
 
 namespace {
 
@@ -81,7 +81,7 @@ constexpr NodeKind kNodeKinds[] = {
 
 uint32_t face_pose_item(uint32_t studio); // below
 
-constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u;  // the tattoo studios' Head & Neck row
+constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u; // the tattoo studios' Head & Neck row
 
 // GUARD against styles filed under the wrong kind (0.29.7: a creative hairstyle filed as a beard colour reached the
 // barber's beard colour row by its page, and the script there broke on it: crashes 01:43 and 01:49). A style that
@@ -90,14 +90,22 @@ constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u;  // the tattoo studios' Head & Ne
 PriceKind expected_kind(const AppearanceItem& a)
 {
     switch (a.group) {
-    case StyleGroup::Hair: return a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles;
-    case StyleGroup::FacialHair: return a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair;
-    case StyleGroup::Brows: return PriceKind::FacialHair;
-    case StyleGroup::Makeup: return PriceKind::MakeUp;
-    case StyleGroup::Nails: return PriceKind::Nails;
-    case StyleGroup::Tattoos: return PriceKind::Tattoos;
-    case StyleGroup::Piercings: return PriceKind::Piercings;
-    case StyleGroup::Grills: return PriceKind::Grillz;
+    case StyleGroup::Hair:
+        return a.sub_page == 1 ? PriceKind::HairColours : PriceKind::Hairstyles;
+    case StyleGroup::FacialHair:
+        return a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair;
+    case StyleGroup::Brows:
+        return PriceKind::FacialHair;
+    case StyleGroup::Makeup:
+        return PriceKind::MakeUp;
+    case StyleGroup::Nails:
+        return PriceKind::Nails;
+    case StyleGroup::Tattoos:
+        return PriceKind::Tattoos;
+    case StyleGroup::Piercings:
+        return PriceKind::Piercings;
+    case StyleGroup::Grills:
+        return PriceKind::Grillz;
     }
     return PriceKind::Count;
 }
@@ -130,7 +138,8 @@ bool category_kind(uint32_t category, PriceKind& kind)
             // The Z-ROX appearance table knows how the shops file an item (shop_items.csv calls the beard and
             // moustache colours of 435C1AA9 / 9B1A6338 "creative hair": 0.29.12's guard kept 906 good styles out).
             const AppearanceItem* filed = appearance_item(i.item);
-            const PriceKind filed_kind = filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
+            const PriceKind filed_kind =
+                filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
             const auto [it, fresh] = g_category_kind.emplace(cat, filed_kind);
             if (!fresh && it->second != filed_kind)
                 it->second = PriceKind::Count;
@@ -159,11 +168,12 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
         static const char* const kNames[] = {"hairstyle", "hair colour", "facial hair", "make-up",
                                              "nails",     "tattoo",      "piercing",    "grillz"};
         char line[260];
-        std::snprintf(line, sizeof line,
-                      "GUARD: NPC style %08X is filed as group %d page %d (%s), but the game's items of its kit category "
-                      "%08X are %s: left out of row %08X; its group needs fixing",
-                      style.hash, static_cast<int>(style.group), static_cast<int>(style.sub_page),
-                      kNames[static_cast<size_t>(ours)], category, kNames[static_cast<size_t>(theirs)], node);
+        std::snprintf(
+            line, sizeof line,
+            "GUARD: NPC style %08X is filed as group %d page %d (%s), but the game's items of its kit category "
+            "%08X are %s: left out of row %08X; its group needs fixing",
+            style.hash, static_cast<int>(style.group), static_cast<int>(style.sub_page),
+            kNames[static_cast<size_t>(ours)], category, kNames[static_cast<size_t>(theirs)], node);
         g_log(line);
     }
     return false;
@@ -519,8 +529,8 @@ void answer_set_entries(NativeCallContext* c)
             return;
         }
     }
-    const bool style_shop = std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) !=
-                            std::end(kStyleShopTypes);
+    const bool style_shop =
+        std::find(std::begin(kStyleShopTypes), std::end(kStyleShopTypes), type) != std::end(kStyleShopTypes);
     bool face_list = false;
     if (tattoo_studio) {
         set_current_studio(type);
@@ -647,7 +657,9 @@ void answer_set_entries(NativeCallContext* c)
         }
         bool incomplete = false;
         // The NPC styles of a row with an NPC tab of its own are in that tab only.
-        size_t style_count = npc && !npc_tab && !node_has_npc_kind_tab(type, node) ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete) : 0;
+        size_t style_count = npc && !npc_tab && !node_has_npc_kind_tab(type, node)
+                                 ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete)
+                                 : 0;
         if (incomplete)
             g_incomplete_lists.insert(key);
         else
@@ -757,8 +769,9 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
             list.push_back(*first_added); // a tab of the mod's own is never left empty
         if (g_log && added) {
             char line[180];
-            std::snprintf(line, sizeof line, "node %08X of %08X at place %08X: %zu of the mod's %zu styles are sold here",
-                          node, type, location, kept ? kept : size_t{1}, added);
+            std::snprintf(line, sizeof line,
+                          "node %08X of %08X at place %08X: %zu of the mod's %zu styles are sold here", node, type,
+                          location, kept ? kept : size_t{1}, added);
             g_log(line);
         }
         g_retired_lists.push_back(std::move(m.list)); // the game may still read the span it was given
@@ -917,9 +930,9 @@ std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio)
     // The rows whose cameras (and poses: lying on the back or the belly) fit: the row itself first, then its
     // neighbours (Nico 2026-12-12: NPC tattoos of "legs front" that sit on the back of the leg).
     static const std::vector<std::vector<uint32_t>> kRowGroups = {
-        {0x3F83FAF0u, 0x70A61001u, 0x12D4399Au},                                         // head & neck, torso, back
-        {0x70A61001u, 0x12D4399Au, 0x3F83FAF0u, 0x0B11EA18u, 0xD3205979u},               // torso / back
-        {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                             // arms
+        {0x3F83FAF0u, 0x70A61001u, 0x12D4399Au},                                        // head & neck, torso, back
+        {0x70A61001u, 0x12D4399Au, 0x3F83FAF0u, 0x0B11EA18u, 0xD3205979u},              // torso / back
+        {0x0B11EA18u, 0xD3205979u, 0x70A61001u, 0x12D4399Au},                           // arms
         {0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u, 0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u}, // legs
     };
     // 0.32.93 (Nico 2026-12-12 13:40): only the cameras of the tile's own zone, no neighbour zones.
@@ -1008,7 +1021,8 @@ std::vector<uint32_t> own_styles_of_this_character(ResetShop shop, int who)
     if (shop != ResetShop::NailSalon) {
         if (!lucia && !jason)
             return {};
-        type = shop == ResetShop::Barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
+        type =
+            shop == ResetShop::Barber ? (lucia ? kBarberLucia : kBarberJason) : (lucia ? kTattooLucia : kTattooJason);
     }
     for (const SeedShopType& own : kSeedShopTypes)
         if (own.key == type)

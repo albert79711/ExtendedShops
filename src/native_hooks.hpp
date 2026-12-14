@@ -21,7 +21,7 @@ namespace extshops {
 struct HookReport {
     int installed = 0; // shop and engine hooks
     int wanted = 0;
-    int aliases = 0;   // item natives (native_aliases.cpp)
+    int aliases = 0; // item natives (native_aliases.cpp)
     std::string details;
 };
 

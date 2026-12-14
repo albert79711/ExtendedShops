@@ -87,8 +87,8 @@ struct TabItem { // an item entry as the tree holds it and GET_ITEM_SET_ENTRIES 
 };
 struct PartnerTab {
     uint32_t shop_type;
-    uint32_t row; // the node whose tabs it joins
-    uint32_t key; // the tab's node key
+    uint32_t row;                    // the node whose tabs it joins
+    uint32_t key;                    // the tab's node key
     std::vector<TabItem> items;      // the other character's items of that row which this shop's row lacks
     std::vector<uint32_t> own_items; // this shop's items of the row
 };

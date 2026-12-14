@@ -31,7 +31,7 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
                 const char** how);
 
 // Call every tick. `log` gets one line when the message was shown or could not be.
-void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title, const std::string& body,
-                        void (*log)(const std::string&));
+void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title,
+                        const std::string& body, void (*log)(const std::string&));
 
 } // namespace extshops

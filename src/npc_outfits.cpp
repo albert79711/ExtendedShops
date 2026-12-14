@@ -61,9 +61,10 @@ using RequestLoadFn = Request* (*)(Request* out, const Request* request, uint8_t
                                    const void* on_loaded, const void* on_failed);
 
 constexpr double kCheckSeconds = 2.0;
-constexpr double kAskAgainSeconds = 30.0; // the store lost a model's kits (or never got them): ask again, this far apart
-constexpr int kMostAsksPerModel = 5;      // then its kits are taken as not loadable this session
-constexpr size_t kMostAsksPerCheck = 64;  // spreads the loading over a few seconds
+constexpr double kAskAgainSeconds =
+    30.0;                                // the store lost a model's kits (or never got them): ask again, this far apart
+constexpr int kMostAsksPerModel = 5;     // then its kits are taken as not loadable this session
+constexpr size_t kMostAsksPerCheck = 64; // spreads the loading over a few seconds
 // Loading all ahead (preload_npc_outfits): 200 asks a second, so all ~517 models are asked for within ~3 s (Nico
 // Everything loaded in about 5 s; the menu keeps a tab's list as it was when first opened in a session).
 constexpr size_t kMostAsksPerPreloadCheck = 200;
@@ -240,7 +241,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
             g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
         else if (log)
-            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the session");
+            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
+                "session");
     }
     const uint64_t now_ms = GetTickCount64();
     clock += dt;
@@ -269,7 +271,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                 npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
                 const size_t mi = model_of_kit(kit);
                 const bool in_store = kit_in_store_now(kit);
-                if (const auto w = std::find(was_missing.begin(), was_missing.end(), kit); in_store && w != was_missing.end()) {
+                if (const auto w = std::find(was_missing.begin(), was_missing.end(), kit);
+                    in_store && w != was_missing.end()) {
                     was_missing.erase(w);
                     kept_style_kit_back(kit);
                 } else if (!in_store && w == was_missing.end()) {
@@ -292,9 +295,10 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                             if (log && !told_held[mi]) {
                                 told_held[mi] = true;
                                 char text[200];
-                                std::snprintf(text, sizeof text, "NPC outfits: kept style %08X was in the kit store through another "
-                                              "outfit, its model %s is now held by the mod as well", kit,
-                                              kNpcKitModels[mi].name ? kNpcKitModels[mi].name : "?");
+                                std::snprintf(text, sizeof text,
+                                              "NPC outfits: kept style %08X was in the kit store through another "
+                                              "outfit, its model %s is now held by the mod as well",
+                                              kit, kNpcKitModels[mi].name ? kNpcKitModels[mi].name : "?");
                                 log(text);
                             }
                         }
@@ -317,8 +321,10 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
                         if (log && !fast_told[i]) {
                             fast_told[i] = true;
                             char text[160];
-                            std::snprintf(text, sizeof text, "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
-                                          kit, m.name ? m.name : "?");
+                            std::snprintf(
+                                text, sizeof text,
+                                "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
+                                kit, m.name ? m.name : "?");
                             log(text);
                         }
                     }
@@ -327,8 +333,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             }
             if (log && (missing == 0) != all_there) {
                 all_there = missing == 0;
-                log(all_there ? "NPC outfits: every kept style is in the kit store" :
-                                "NPC outfits: kept styles are missing in the kit store (a load?), asked for first");
+                log(all_there ? "NPC outfits: every kept style is in the kit store"
+                              : "NPC outfits: kept styles are missing in the kit store (a load?), asked for first");
             }
         }
     }
@@ -381,7 +387,8 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         if (models_given && log) {
             char line[200];
             std::snprintf(line, sizeof line,
-                          "NPC outfits: %zu outfits given back to the game (%zu requests; not wanted for %d s or over %d), %zu held now",
+                          "NPC outfits: %zu outfits given back to the game (%zu requests; not wanted for %d s or over "
+                          "%d), %zu held now",
                           models_given, requests_given, wishes.keep_seconds, wishes.max_models, held);
             log(line);
         }
@@ -488,7 +495,10 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     char line[200];
     std::snprintf(line, sizeof line,
                   "NPC outfits: %zu of %zu NPC styles in the game's kit store (face tattoos %zu of %zu)%s", count, all,
-                  face, face_all, asked ? "" : given_up ? ", some models did not load" : "");
+                  face, face_all,
+                  asked      ? ""
+                  : given_up ? ", some models did not load"
+                             : "");
     std::string text = line;
     if (asked)
         text += ", asked the game for " + std::to_string(asked) + " more NPC outfits";

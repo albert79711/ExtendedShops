@@ -26,8 +26,8 @@ constexpr uint16_t kMostChildren = 64;
 constexpr int kDeepest = 8;
 
 struct NodeList {
-    uint8_t** nodes;  // where the array pointer lies
-    uint16_t* count;  // where the count lies (the capacity follows it)
+    uint8_t** nodes; // where the array pointer lies
+    uint16_t* count; // where the count lies (the capacity follows it)
 };
 
 bool list_ok(const NodeList& l)
@@ -127,7 +127,7 @@ uint8_t* empty_copy(uint8_t* model, int depth)
 
 // Appends empty copies of the nodes `from` has and `to` lacks; goes down into the nodes both have.
 std::vector<uint32_t>* g_added_keys = nullptr; // filled while share_missing_tabs runs
-PartnerTabs* g_partner_tabs = nullptr;     // filled while share_missing_tabs runs; null: no tabs of that kind
+PartnerTabs* g_partner_tabs = nullptr;         // filled while share_missing_tabs runs; null: no tabs of that kind
 uint32_t g_shop_type = 0;
 
 uint16_t item_count(const uint8_t* node) { return *reinterpret_cast<const uint16_t*>(node + 0x30); }
@@ -226,7 +226,8 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
             order.push_back(old[i]);
     size_t behind = 0;
     for (size_t i = 0; i < order.size(); ++i)
-        if (readable(order[i], kNodeBytes) && (key_of(order[i]) == kNpcTabNode || key_of(order[i]) == kNpcHairVariantTabNode))
+        if (readable(order[i], kNodeBytes) &&
+            (key_of(order[i]) == kNpcTabNode || key_of(order[i]) == kNpcHairVariantTabNode))
             behind = i;
     order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {
@@ -488,7 +489,8 @@ TabResult split_list(uintptr_t image_base, uint32_t shop_type, uint32_t list, ui
     const NodeList tabs = children_of(node);
     const uint16_t have = *tabs.count;
     if (have != 0)
-        return list_ok(tabs) && find_in(tabs, own_tab) && find_in(tabs, npc_tab) ? TabResult::AlreadyThere : TabResult::NotFound;
+        return list_ok(tabs) && find_in(tabs, own_tab) && find_in(tabs, npc_tab) ? TabResult::AlreadyThere
+                                                                                 : TabResult::NotFound;
     const uint8_t* const model = first_of_kind(roots, kTabKind, 0);
     if (!model)
         return TabResult::NotFound;

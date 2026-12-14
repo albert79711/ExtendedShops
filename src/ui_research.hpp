@@ -33,6 +33,7 @@ uint64_t pause_list_parsed_ms(); // GetTickCount64 when the list VISE puts its r
 
 namespace extshops {
 // The pause row VISE adds for the mod gets the mod's own icon ([ExtendedShops] pause_icon, default 1).
-void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename = true); // rename: [ExtendedShops] pause_row_name (0.32.276)
-void pause_icon_before_parse(void* element); // from the layout parser detour, before the game reads `element`
+void pause_icon_configure(bool on, void (*log)(const std::string&),
+                          bool rename = true); // rename: [ExtendedShops] pause_row_name (0.32.276)
+void pause_icon_before_parse(void* element);   // from the layout parser detour, before the game reads `element`
 } // namespace extshops

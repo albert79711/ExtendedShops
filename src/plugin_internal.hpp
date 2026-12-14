@@ -100,7 +100,8 @@ void VISE_CALL on_toggle(void* user, int32_t on)
     s.*Field = on != 0;
     apply_settings(s);
     if (user)
-        menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"), static_cast<const char*>(user));
+        menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"),
+                     static_cast<const char*>(user));
 }
 void VISE_CALL on_version(void*);
 extern bool g_dump_requested;
@@ -156,7 +157,8 @@ struct GuiPreset {
     bool locked, npc, cross, prices, every, convert;
 };
 constexpr int kPresetCount = 3;
-constexpr int kRecommendedPreset = 1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
+constexpr int kRecommendedPreset =
+    1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
 extern bool g_fresh_ini;
 struct GuiHelpKind {
     const char* id;

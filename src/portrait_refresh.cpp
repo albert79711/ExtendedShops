@@ -27,12 +27,12 @@ constexpr uint64_t kPerscharName = 0x45651669594B90BAull;     // PERSCHAR::_GET_
 constexpr uint64_t kPresetRequest = 0x50A8836310CB8585ull;    // STREAMING::_STREAMING_PRESET_REQUEST(preset)
 constexpr uint64_t kPresetReady = 0xD63B41849A1396D8ull;      // STREAMING::_STREAMING_PRESET_ARE_ASSETS_READY()
 constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;     // STREAMING::_STREAMING_PRESET_RENDER_CHARACTER
-constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;              // the preset the tattoo chair's script asks for
+constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;             // the preset the tattoo chair's script asks for
 
-constexpr double kCheckEvery = 0.5;    // how often the worn kits are read
-bool g_was_in_shop = false; // a shop menu was open at the last check
-constexpr double kStableFor = 2.0;     // a changed look must stay this long before it is drawn
-constexpr double kReadyWait = 8.0;     // longest wait for the preset's assets
+constexpr double kCheckEvery = 0.5; // how often the worn kits are read
+bool g_was_in_shop = false;         // a shop menu was open at the last check
+constexpr double kStableFor = 2.0;  // a changed look must stay this long before it is drawn
+constexpr double kReadyWait = 8.0;  // longest wait for the preset's assets
 
 bool g_on = true;
 void (*g_log)(const std::string&) = nullptr;
@@ -40,9 +40,9 @@ double g_since_check = 0.0;
 
 struct Watched {
     uint32_t character = 0;
-    uint64_t drawn = 0;      // look hash last drawn (0: not drawn yet)
-    uint64_t seen = 0;       // look hash last read
-    double stable = 0.0;     // seconds `seen` has not changed
+    uint64_t drawn = 0;  // look hash last drawn (0: not drawn yet)
+    uint64_t seen = 0;   // look hash last read
+    double stable = 0.0; // seconds `seen` has not changed
 };
 Watched g_watch[2]; // 0 = player, 1 = switch partner
 
@@ -206,7 +206,8 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
             g_watch[i].seen = look;
             if (g_watch[i].drawn != look) {
                 g_watch[i].drawn = look;
-                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character, 0, 0);
+                log_line("wheel portrait of character %08X: look changed in a shop, the game drew it itself", character,
+                         0, 0);
             }
         }
         return;

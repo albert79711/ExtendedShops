@@ -12,7 +12,9 @@
 #include <string>
 #include <vector>
 
-namespace vise { class Host; }
+namespace vise {
+class Host;
+}
 
 namespace extshops {
 
@@ -44,6 +46,6 @@ void hair_variants_tick(const vise::Host& host);
 // Read by the pad thread (kept_styles.cpp): an NPC hairstyle tile with variants has the focus.
 bool hair_variant_keys();
 void hair_variant_pad(int step); // +1 up (next), -1 down (previous)
-void menu_rehop(); // Right + left in the shop menu, the shop previews the tile again
+void menu_rehop();               // Right + left in the shop menu, the shop previews the tile again
 
 } // namespace extshops

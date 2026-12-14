@@ -49,7 +49,6 @@
 
 namespace extshops::shop_hooks {
 
-
 // ---- native_hooks.cpp ------------------------------------------------------------------------------------------------
 extern StyleRules* g_rules;
 extern Handler g_orig_subsets;
@@ -88,7 +87,7 @@ constexpr uint32_t kTattooJason = 0x5552F91Cu;
 constexpr uint32_t kNailSalon = 0x817A7937u;
 constexpr uint32_t kStyleShopTypes[] = {kBarberJason, kBarberLucia, kTattooLucia, kTattooJason, kNailSalon};
 constexpr uint32_t kHairstyleSignatureNode = 0x1EEA4FDBu; // Hairstyle / Signature, the first tab
-constexpr uint32_t kHairstyleSpecialNode = 0x7A9FF002u; // Hairstyle / Special, in both barbers' trees
+constexpr uint32_t kHairstyleSpecialNode = 0x7A9FF002u;   // Hairstyle / Special, in both barbers' trees
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
                       uint32_t studio, bool& incomplete, int whole_group = -1, uint64_t whole_pages = ~0ull,
                       const std::vector<SetEntry>* more_models = nullptr);
@@ -115,12 +114,12 @@ extern std::atomic<bool> g_npc_nails_tab;
 // colours and NPC make-up, the studios' NPC tattoos (one tab per body zone) and NPC piercings. A tab's items are made
 // from the items of the row's own tabs (models of an entry), read from the shop's tree.
 struct NpcKindTab {
-    uint32_t node;   // the tab's own node
-    uint32_t row;    // the node whose tabs it joins
-    bool studio;     // a tattoo studio's row, else a barber's
-    bool at_end;     // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
-    int group;       // every NPC style of this StyleGroup goes into the tab ...
-    uint64_t pages;  // ... of these Z-ROX pages (bit per page); group -1: what fits the row's own items
+    uint32_t node;  // the tab's own node
+    uint32_t row;   // the node whose tabs it joins
+    bool studio;    // a tattoo studio's row, else a barber's
+    bool at_end;    // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
+    int group;      // every NPC style of this StyleGroup goes into the tab ...
+    uint64_t pages; // ... of these Z-ROX pages (bit per page); group -1: what fits the row's own items
     const char* name;
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
 };
@@ -128,7 +127,8 @@ constexpr uint64_t kAllPages = ~0ull;
 constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcHairColorTabNode, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1, "hair colours"},
     {kNpcMakeupTabNode, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), kAllPages, "make-up"},
-    {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5, "beards"},
+    {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
+     "beards"},
     {kNpcBeardColorTabNode, 0x3F76EDD7u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 4 | 1ull << 6,
      "beard colours", kBeardColorOwnTabNode},
     // Grillz: no tabs (Nico 2026-12-12: with them the studio menu did not open Grillz); NPC grillz are in its list.
@@ -195,7 +195,8 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
         st = MH_QueueEnableHook(target);
     }
     details += std::string(name) + ": " +
-               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) + "\n";
+               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) +
+               "\n";
     return st == MH_OK;
 }
 

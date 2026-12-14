@@ -31,8 +31,8 @@ void check_random_wait()
     const uint64_t waited = GetTickCount64() - g_random_wait_since;
     if (missing && waited < kRandomWaitMs)
         return;
-    log("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again", g_random_wait_kits.size() - missing,
-        g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
+    log("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again",
+        g_random_wait_kits.size() - missing, g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
     g_random_wait_kits.clear();
     g_redress_asked = true;
 }
@@ -263,7 +263,8 @@ void load_backup_file()
     g_backup_from_file = true;
     g_restore_asked = true;
     g_restore_after_reload = g_hot_reload;
-    log("random look: a backup of the look before it was found (model %08X), it is put back once in game", g_backup->model);
+    log("random look: a backup of the look before it was found (model %08X), it is put back once in game",
+        g_backup->model);
 }
 
 namespace {
@@ -324,8 +325,8 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
     g_backup = std::move(b);
 }
 
-void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups, const std::vector<uint32_t>& keep,
-                        uint32_t zone)
+void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, uint32_t groups,
+                        const std::vector<uint32_t>& keep, uint32_t zone)
 {
     if (!groups)
         return;
@@ -340,7 +341,9 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
                 return true;
         return false;
     };
-    const auto kept_back = [&](uint32_t k) { return std::find(keep.begin(), keep.end(), k) != keep.end() || !in_zone(k); };
+    const auto kept_back = [&](uint32_t k) {
+        return std::find(keep.begin(), keep.end(), k) != keep.end() || !in_zone(k);
+    };
     std::vector<uint32_t> off;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -462,7 +465,9 @@ bool restore_look(EntityHandle ped, uint32_t model)
         set_list(g_off, model, b.off);
         g_dirty = true;
     }
-    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) {
+        return std::find(v.begin(), v.end(), k) != v.end();
+    };
     g_dressing = true;
     size_t npc_off = 0;
     for (uint32_t kit : now)
@@ -535,7 +540,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
             }
     }
     log("random look: put back: inventory %zu NPC styles worn again, %zu rolled ones taken off; ped %zu kits off, "
-        "%zu kits on again", inv_on, inv_off, ped_off, extra);
+        "%zu kits on again",
+        inv_on, inv_off, ped_off, extra);
     // Kept NPC styles whose outfit is not loaded: asked for, the ped is dressed again when they come.
     {
         std::lock_guard<SafeMutex> g(g_random_wait_mutex);
@@ -610,20 +616,21 @@ void random_look_end_at_loading()
     g_restore_asked = false;
     if (g_random_state_changed)
         g_random_state_changed(false, false);
-    log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it", b.model);
+    log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it",
+        b.model);
 }
 
-double g_loop_since = 1e9;             // script thread: seconds since the loop's last look
+double g_loop_since = 1e9; // script thread: seconds since the loop's last look
 
-std::atomic<int> g_loop_left_ms{0};    // The panel's countdown
+std::atomic<int> g_loop_left_ms{0}; // The panel's countdown
 
-std::vector<RolledLook> g_history;      // script thread
+std::vector<RolledLook> g_history; // script thread
 
-size_t g_history_pos = 0;               // the look on now (index into g_history)
+size_t g_history_pos = 0; // the look on now (index into g_history)
 
-std::optional<RolledLook> g_forced;     // the next roll puts this on instead of rolling
+std::optional<RolledLook> g_forced; // the next roll puts this on instead of rolling
 
-std::atomic<int> g_random_style{2};     // RandomStyle (Balanced)
+std::atomic<int> g_random_style{2}; // RandomStyle (Balanced)
 
 void restore_verify_tick(EntityHandle ped)
 {
@@ -652,7 +659,9 @@ void restore_verify_tick(EntityHandle ped)
     }
     if (!ped.valid() || g_player_model.load() != b.model || g_in_loading)
         return;
-    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) { return std::find(v.begin(), v.end(), k) != v.end(); };
+    const auto in = [](const std::vector<uint32_t>& v, uint32_t k) {
+        return std::find(v.begin(), v.end(), k) != v.end();
+    };
     uint32_t inventory = inventory_of_model(b.model);
     if (!inventory)
         inventory = g_inventory.load(std::memory_order_relaxed);
@@ -660,7 +669,8 @@ void restore_verify_tick(EntityHandle ped)
     std::string line;
     if (inventory && inventory_calls_ready())
         for (uint32_t k : b.inv_npc)
-            if (inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) && put_on_inventory_item(inventory, k)) {
+            if (inventory_item_count(inventory, k) > 0 && !inventory_item_worn(inventory, k) &&
+                put_on_inventory_item(inventory, k)) {
                 ++inv_on;
                 char w[12];
                 std::snprintf(w, sizeof w, " i%08X", k);

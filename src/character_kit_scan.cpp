@@ -48,8 +48,8 @@ bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes)
     const bool ok = GetFileSizeEx(f, &size) && size.QuadPart > 0 && size.QuadPart < (64ll << 20);
     if (ok)
         bytes.resize(static_cast<size_t>(size.QuadPart));
-    const bool read = ok && ReadFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &got, nullptr) &&
-                      got == bytes.size();
+    const bool read =
+        ok && ReadFile(f, bytes.data(), static_cast<DWORD>(bytes.size()), &got, nullptr) && got == bytes.size();
     CloseHandle(f);
     return read;
 }
@@ -136,7 +136,9 @@ void search(std::wstring folder, std::wstring report, std::vector<uint32_t> keys
             if (!wanted.count(key))
                 continue;
             const bool room = at + kRecordSize <= bytes.size();
-            const char shape = room && looks_like_kit(bytes.data() + at) ? 'K' : room && looks_like_variant(bytes.data() + at) ? 'V' : '?';
+            const char shape = room && looks_like_kit(bytes.data() + at)       ? 'K'
+                               : room && looks_like_variant(bytes.data() + at) ? 'V'
+                                                                               : '?';
             if (!named) {
                 std::fprintf(out, "@ %ls\n", found.cFileName);
                 named = true;

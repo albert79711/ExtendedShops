@@ -15,38 +15,38 @@
 namespace extshops {
 namespace {
 
-constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;        // PLAYER::PLAYER_PED_ID() -> Ped
-constexpr uint64_t kPlayerIndex = 0x26A8372BB81C7A4Full;        // PLAYER::GET_PLAYER_INDEX()
-constexpr uint64_t kPlayerCharacter = 0x6BB683FC651CCE47ull;    // PLAYER::_GET_PLAYER_CHARACTER_HASH(player)
-constexpr uint64_t kPartnerCharacter = 0xD619914E19AA62DDull;   // PLAYER::_GET_PARTNER_PLAYER_CHARACTER_HASH()
-constexpr uint64_t kActiveOutfit = 0x191BF9A5317725A0ull;       // PERSCHAR::_GET_ACTIVE_PERSCHAR_OUTFIT_HASH(char, i)
-constexpr uint64_t kSetActiveOutfit = 0xD6F4C201E1AFE58Eull;    // PERSCHAR::_SET_ACTIVE_PERSCHAR_OUTFIT_HASH
-constexpr uint64_t kOutfitHandle = 0x0E21C2761D0FB0EBull;       // PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT(char, o)
-constexpr uint64_t kSetOutfitHandle = 0xBCDD1890C94DD6E5ull;    // PERSCHAR::_SET_HANDLE_OF_PERSCHAR_OUTFIT(c, coll, o)
-constexpr uint64_t kDirtIntensity = 0x8F569CB89CA9B778ull;      // PERSCHAR::_SET_PERSCHAR_DIRT_INTENSITY(char, v)
-constexpr uint64_t kResetDirt = 0xB97DFBC724BFCF47ull;          // PERSCHAR::_RESET_PERSCHAR_DIRT(char)
-constexpr uint64_t kIndexFromPed = 0xC2AFEF69CD5E1C47ull;       // PERSCHAR::_GET_PERSCHAR_INDEX_FROM_PED_INDEX(ped)
-constexpr uint64_t kIndexFromHash = 0xCFF4391AEED220A9ull;      // PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH(char)
-constexpr uint64_t kUpdateFromPed = 0x6432F9AB2B49EBE8ull;      // PERSCHAR::_UPDATE_PERSCHAR_FROM_PED(index)
-constexpr uint64_t kRequestCollection = 0xF3C87E2F9F2FF6B1ull;  // MISC::_REQUEST_OUTFIT_COLLECTION()
-constexpr uint64_t kCopyPedOutfit = 0xB50C7619AE6B8700ull;      // MISC::_COPY_PED_OUTFIT_TO_COLLECTION(ped, coll)
-constexpr uint64_t kCopyAppearance = 0xC4A66B60B1AB2291ull;     // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION
-constexpr uint64_t kReleaseCollection = 0x8D7FC24751107432ull;  // MISC::_RELEASE_OUTFIT_COLLECTION(coll)
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull;       // PLAYER::PLAYER_PED_ID() -> Ped
+constexpr uint64_t kPlayerIndex = 0x26A8372BB81C7A4Full;       // PLAYER::GET_PLAYER_INDEX()
+constexpr uint64_t kPlayerCharacter = 0x6BB683FC651CCE47ull;   // PLAYER::_GET_PLAYER_CHARACTER_HASH(player)
+constexpr uint64_t kPartnerCharacter = 0xD619914E19AA62DDull;  // PLAYER::_GET_PARTNER_PLAYER_CHARACTER_HASH()
+constexpr uint64_t kActiveOutfit = 0x191BF9A5317725A0ull;      // PERSCHAR::_GET_ACTIVE_PERSCHAR_OUTFIT_HASH(char, i)
+constexpr uint64_t kSetActiveOutfit = 0xD6F4C201E1AFE58Eull;   // PERSCHAR::_SET_ACTIVE_PERSCHAR_OUTFIT_HASH
+constexpr uint64_t kOutfitHandle = 0x0E21C2761D0FB0EBull;      // PERSCHAR::_GET_HANDLE_OF_PERSCHAR_OUTFIT(char, o)
+constexpr uint64_t kSetOutfitHandle = 0xBCDD1890C94DD6E5ull;   // PERSCHAR::_SET_HANDLE_OF_PERSCHAR_OUTFIT(c, coll, o)
+constexpr uint64_t kDirtIntensity = 0x8F569CB89CA9B778ull;     // PERSCHAR::_SET_PERSCHAR_DIRT_INTENSITY(char, v)
+constexpr uint64_t kResetDirt = 0xB97DFBC724BFCF47ull;         // PERSCHAR::_RESET_PERSCHAR_DIRT(char)
+constexpr uint64_t kIndexFromPed = 0xC2AFEF69CD5E1C47ull;      // PERSCHAR::_GET_PERSCHAR_INDEX_FROM_PED_INDEX(ped)
+constexpr uint64_t kIndexFromHash = 0xCFF4391AEED220A9ull;     // PERSCHAR::_QUERY_PERSCHAR_INDEX_FROM_HASH(char)
+constexpr uint64_t kUpdateFromPed = 0x6432F9AB2B49EBE8ull;     // PERSCHAR::_UPDATE_PERSCHAR_FROM_PED(index)
+constexpr uint64_t kRequestCollection = 0xF3C87E2F9F2FF6B1ull; // MISC::_REQUEST_OUTFIT_COLLECTION()
+constexpr uint64_t kCopyPedOutfit = 0xB50C7619AE6B8700ull;     // MISC::_COPY_PED_OUTFIT_TO_COLLECTION(ped, coll)
+constexpr uint64_t kCopyAppearance = 0xC4A66B60B1AB2291ull;    // MISC::_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION
+constexpr uint64_t kReleaseCollection = 0x8D7FC24751107432ull; // MISC::_RELEASE_OUTFIT_COLLECTION(coll)
 constexpr uint32_t kAppearanceOutfit = 0x3DB5F65Au;
-constexpr uint64_t kPerscharName = 0x45651669594B90BAull;      // PERSCHAR::_GET_PERSCHAR_NAME(char) -> name hash
-constexpr uint64_t kPresetExists = 0xECEBA71714785DB6ull;      // STREAMING::_STREAMING_PRESET_DOES_EXIST(preset)
-constexpr uint64_t kPresetRequest = 0x50A8836310CB8585ull;     // STREAMING::_STREAMING_PRESET_REQUEST(preset)
-constexpr uint64_t kPresetReady = 0xD63B41849A1396D8ull;       // STREAMING::_STREAMING_PRESET_ARE_ASSETS_READY()
-constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full;      // STREAMING::_STREAMING_PRESET_RENDER_CHARACTER(name, ped, 0)
-constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;               // the preset the tattoo chair's script asks for
+constexpr uint64_t kPerscharName = 0x45651669594B90BAull;  // PERSCHAR::_GET_PERSCHAR_NAME(char) -> name hash
+constexpr uint64_t kPresetExists = 0xECEBA71714785DB6ull;  // STREAMING::_STREAMING_PRESET_DOES_EXIST(preset)
+constexpr uint64_t kPresetRequest = 0x50A8836310CB8585ull; // STREAMING::_STREAMING_PRESET_REQUEST(preset)
+constexpr uint64_t kPresetReady = 0xD63B41849A1396D8ull;   // STREAMING::_STREAMING_PRESET_ARE_ASSETS_READY()
+constexpr uint64_t kPresetRender = 0x07F7AC553636FE1Full; // STREAMING::_STREAMING_PRESET_RENDER_CHARACTER(name, ped, 0)
+constexpr uint32_t kPortraitPreset = 0xE5D3FEB6u;         // the preset the tattoo chair's script asks for
 
 std::wstring g_dir;
 void (*g_log)(const std::string&) = nullptr;
 double g_since_check = 0.0;
-std::vector<uint32_t> g_items;      // probes 7/8: item keys read from the request file
+std::vector<uint32_t> g_items; // probes 7/8: item keys read from the request file
 uint32_t g_inventory = 0;
-double g_put_on_in = -1.0;          // probe 8: seconds until the items are put on again
-double g_render_wait = -1.0;        // probe 9: seconds left to wait for the preset's assets
+double g_put_on_in = -1.0;   // probe 8: seconds until the items are put on again
+double g_render_wait = -1.0; // probe 9: seconds left to wait for the preset's assets
 double g_render_poll = 0.0;
 
 struct Result {
@@ -150,7 +150,8 @@ void run(const vise::Host& host, int step)
         const Result from_ped = call(host, kIndexFromPed, {p.ped_lo, p.ped_hi});
         const Result from_hash = call(host, kIndexFromHash, {p.character});
         const Result u = call(host, kUpdateFromPed, {from_ped.r0, from_ped.r1});
-        log("wheel probe update: index from ped %llX %llX (%u returns), from hash %llX %llX, update from ped (%d) -> %llX",
+        log("wheel probe update: index from ped %llX %llX (%u returns), from hash %llX %llX, update from ped (%d) -> "
+            "%llX",
             static_cast<unsigned long long>(from_ped.r0), static_cast<unsigned long long>(from_ped.r1), from_ped.count,
             static_cast<unsigned long long>(from_hash.r0), static_cast<unsigned long long>(from_hash.r1), u.ok,
             static_cast<unsigned long long>(u.r0));
@@ -200,8 +201,8 @@ void run(const vise::Host& host, int step)
                     ok, static_cast<long long>(answer));
             } else {
                 const TakeOff t = take_off_inventory_item(inv, item, &answer);
-                log("wheel probe off/on: inventory %08X item %08X worn %d, taken off (%d) -> %lld, on again in 2 s", inv,
-                    item, worn, static_cast<int>(t), static_cast<long long>(answer));
+                log("wheel probe off/on: inventory %08X item %08X worn %d, taken off (%d) -> %lld, on again in 2 s",
+                    inv, item, worn, static_cast<int>(t), static_cast<long long>(answer));
             }
         }
         if (step == 8)

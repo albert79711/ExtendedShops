@@ -39,7 +39,7 @@ constexpr uint32_t kColorStoreRva = 0x09E24DB8u;
 constexpr size_t kColorEntries = 0x28;
 constexpr size_t kColorCount = 0x30;
 
-constexpr size_t kMostElements = 60000;   // per game session
+constexpr size_t kMostElements = 60000; // per game session
 constexpr size_t kMostPerTree = 3000;
 constexpr int kDeepest = 12;
 constexpr unsigned kMostChildren = 256;
@@ -66,8 +66,8 @@ struct Pages {
             if (ok.count(page))
                 continue;
             MEMORY_BASIC_INFORMATION mbi{};
-            if (!VirtualQuery(reinterpret_cast<const void*>(page << 12), &mbi, sizeof mbi) ||
-                mbi.State != MEM_COMMIT || mbi.Protect == 0 || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
+            if (!VirtualQuery(reinterpret_cast<const void*>(page << 12), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+                mbi.Protect == 0 || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) != 0)
                 return false;
             ok.insert(page);
         }
@@ -137,7 +137,8 @@ void write_element(std::string& f, Pages& pages, const void* element, int depth,
             const std::string key = a.name ? text_at(pages, a.name) : std::string();
             add(f, " %s=", key.empty() ? "?" : key.c_str());
             if (a.kind == 0) {
-                const std::string value = a.value ? text_at(pages, reinterpret_cast<const void*>(a.value)) : std::string();
+                const std::string value =
+                    a.value ? text_at(pages, reinterpret_cast<const void*>(a.value)) : std::string();
                 add(f, "\"%s\"", value.c_str());
             } else {
                 float as_float;
@@ -150,8 +151,7 @@ void write_element(std::string& f, Pages& pages, const void* element, int depth,
     add(f, ">\n");
 
     unsigned linked = 0;
-    for (const void* child = read<const void*>(element, kFirstChild); child && linked < kMostChildren;
-         ++linked) {
+    for (const void* child = read<const void*>(element, kFirstChild); child && linked < kMostChildren; ++linked) {
         if (!pages.readable(child, kElementBytes))
             break;
         write_element(f, pages, child, depth + 1, in_tree);
@@ -255,7 +255,7 @@ SafeMutex g_pause_mutex;
 std::wstring g_pause_folder;
 void (*g_pause_log)(const std::string&) = nullptr;
 int g_pause_lists = 0;
-std::atomic<uint64_t> g_pause_list_ms{0}; // When the pause list was last parsed
+std::atomic<uint64_t> g_pause_list_ms{0};       // When the pause list was last parsed
 constexpr uint32_t kViseRowLabel = 0x4C415251u; // VISE's text key of plugin pause rows (vise.log "label=")
 
 bool rd(const void* p, void* out, size_t n)
@@ -344,7 +344,8 @@ void write_pause_element(std::string& f, const void* element, int depth, bool& r
             if (rd(attrs, a.data(), count * sizeof(Attribute)))
                 for (const Attribute& x : a) {
                     const std::string key = x.name ? safe_text(x.name) : std::string();
-                    const std::string vt = x.kind == 0 ? safe_text(reinterpret_cast<const void*>(x.value)) : std::string();
+                    const std::string vt =
+                        x.kind == 0 ? safe_text(reinterpret_cast<const void*>(x.value)) : std::string();
                     if (x.kind == 0)
                         add(f, " %s=\"%s\"", key.c_str(), vt.c_str());
                     else
@@ -522,7 +523,8 @@ bool rewrite_leaf(const void* element, const char* text)
     if (!WriteProcessMemory(self, p, buf.data(), len, &done) || done != len)
         return false;
     const uint32_t lens[2] = {new_len, new_len};
-    return WriteProcessMemory(self, static_cast<uint8_t*>(const_cast<void*>(element)) + 0x58, lens, sizeof lens, &done) &&
+    return WriteProcessMemory(self, static_cast<uint8_t*>(const_cast<void*>(element)) + 0x58, lens, sizeof lens,
+                              &done) &&
            done == sizeof lens;
 }
 } // namespace
@@ -586,7 +588,7 @@ void pause_icon_before_parse(void* element)
                         }
                 }
                 if (settings_rows.size() < 2)
-                    return; // not the pause list, or VISE's copy is not in yet
+                    return;                         // not the pause list, or VISE's copy is not in yet
                 g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
                 const void* copy = settings_rows.back();
@@ -640,8 +642,10 @@ void pause_icon_before_parse(void* element)
                         }
                 }
                 if (g_icon_log && g_icon_lines++ < 20)
-                    g_icon_log("pause menu: own icon put on the mod's row (" + std::to_string(changed) + " names changed, " + std::to_string(untinted) + " of them icon tints" + (renamed ? ", row renamed" : "") +
-                               (failed ? ", " + std::to_string(failed) + " could not be changed" : std::string()) + ")");
+                    g_icon_log(
+                        "pause menu: own icon put on the mod's row (" + std::to_string(changed) + " names changed, " +
+                        std::to_string(untinted) + " of them icon tints" + (renamed ? ", row renamed" : "") +
+                        (failed ? ", " + std::to_string(failed) + " could not be changed" : std::string()) + ")");
                 return;
             }
         }

@@ -19,8 +19,8 @@ typedef struct vise_menu_ext_v1 {
     uint32_t size;
     uint16_t abi_major;
     uint16_t abi_minor;
-    vise_status_t(VISE_CALL* register_submenu)(const char* page_id, const char* title,
-                                               const char* description, vise_menu_ext_handle_t* out);
+    vise_status_t(VISE_CALL* register_submenu)(const char* page_id, const char* title, const char* description,
+                                               vise_menu_ext_handle_t* out);
     vise_status_t(VISE_CALL* unregister_submenu)(vise_menu_ext_handle_t handle);
     vise_status_t(VISE_CALL* register_action)(const char* page_id, const char* label, const char* description,
                                               vise_menu_action_fn fn, void* user, vise_menu_ext_handle_t* out);

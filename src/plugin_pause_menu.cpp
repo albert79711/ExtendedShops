@@ -16,7 +16,7 @@ namespace {
 
 std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
 
-std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
+std::atomic<bool> g_pause_owned{false}; // the window was opened from the row and holds the pause commands
 
 std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
 
@@ -69,7 +69,8 @@ void register_pause_entry(const vise_host_api_v1* host)
         return;
     }
     const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
-    const vise_status_t st = h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
+    const vise_status_t st =
+        h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
     log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
                            : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
 }

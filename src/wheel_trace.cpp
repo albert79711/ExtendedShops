@@ -60,8 +60,8 @@ void detour(NativeCallContext* c)
     }
     g_lines.fetch_add(1);
     char line[260];
-    std::snprintf(line, sizeof line, "wheel trace: %s(%llX, %llX, %llX, %llX) %d arguments -> %llX", kTraceSites[I].name,
-                  static_cast<unsigned long long>(a[0]), static_cast<unsigned long long>(a[1]),
+    std::snprintf(line, sizeof line, "wheel trace: %s(%llX, %llX, %llX, %llX) %d arguments -> %llX",
+                  kTraceSites[I].name, static_cast<unsigned long long>(a[0]), static_cast<unsigned long long>(a[1]),
                   static_cast<unsigned long long>(a[2]), static_cast<unsigned long long>(a[3]), n,
                   static_cast<unsigned long long>(res));
     g_log(line);

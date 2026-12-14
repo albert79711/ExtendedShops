@@ -13,7 +13,7 @@ namespace extshops {
 
 namespace {
 
-constexpr uint64_t kRepeatMs = 60000;       // the same message at most this often
+constexpr uint64_t kRepeatMs = 60000;        // the same message at most this often
 constexpr uint64_t kActionMaxWaitMs = 90000; // an action message older than this is dropped (no stale news)
 constexpr float kShownSeconds = 5.0f;
 constexpr size_t kMostWaiting = 6;
@@ -80,7 +80,8 @@ void notify_tick(const vise::Host& host, double dt, bool in_shop)
     {
         std::lock_guard<std::mutex> g(g_mutex);
         const uint64_t now = GetTickCount64();
-        while (!g_queue.empty() && g_queue.front().kind == Notice::Action && now - g_queue.front().at > kActionMaxWaitMs)
+        while (!g_queue.empty() && g_queue.front().kind == Notice::Action &&
+               now - g_queue.front().at > kActionMaxWaitMs)
             g_queue.pop_front();
         auto it = g_queue.begin();
         if (in_shop && !overlay_ready()) // no small way to show it in a shop: wait for the menu to close

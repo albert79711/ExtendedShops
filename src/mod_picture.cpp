@@ -27,10 +27,12 @@ constexpr uint8_t kCreateTextureCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x
                                           0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x68};
 constexpr uint8_t kAllocateCode[] = {0x00}; // not checked: the general allocator, hooked by other mods too
 constexpr uint8_t kMakeDictionaryCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xCE, 0xE8};
-constexpr uint8_t kAddTextureCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x89, 0xCF, 0x89, 0x54, 0x24, 0x24};
+constexpr uint8_t kAddTextureCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30,
+                                       0x48, 0x89, 0xCF, 0x89, 0x54, 0x24, 0x24};
 constexpr uint8_t kRegisterCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48,
                                      0x83, 0xEC, 0x28, 0x48, 0x89, 0xCF, 0x48, 0x8B, 0x09};
-constexpr uint8_t kKeyExistsCode[] = {0x44, 0x8B, 0x91, 0x98, 0x00, 0x00, 0x00, 0x49, 0x89, 0xD0, 0x48, 0x89, 0xD0, 0x31, 0xD2};
+constexpr uint8_t kKeyExistsCode[] = {0x44, 0x8B, 0x91, 0x98, 0x00, 0x00, 0x00, 0x49,
+                                      0x89, 0xD0, 0x48, 0x89, 0xD0, 0x31, 0xD2};
 constexpr uint8_t kReleaseTextureCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x66, 0xB8, 0xFF,
                                            0xFF, 0x66, 0xF0, 0x0F, 0xC1, 0x41, 0x46};
 
@@ -67,7 +69,11 @@ bool matches(const GameFn& f)
     return f.size == 0 || std::memcmp(reinterpret_cast<const void*>(g_base + f.rva), f.code, f.size) == 0;
 }
 
-template <typename Fn> Fn game_fn(uint32_t rva) { return reinterpret_cast<Fn>(g_base + rva); }
+template <typename Fn>
+Fn game_fn(uint32_t rva)
+{
+    return reinterpret_cast<Fn>(g_base + rva);
+}
 
 // How much of the tile the logo fills, in percent; the rest is a clear margin around it.
 std::atomic<int> g_fill_percent{100};
@@ -93,8 +99,8 @@ bool decode(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& wi
     uint32_t own_width = 0, own_height = 0;
     if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
                                    reinterpret_cast<void**>(&factory))) &&
-        SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ,
-                                                     WICDecodeMetadataCacheOnLoad, &decoder)) &&
+        SUCCEEDED(factory->CreateDecoderFromFilename(file.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad,
+                                                     &decoder)) &&
         SUCCEEDED(decoder->GetFrame(0, &frame)) && SUCCEEDED(factory->CreateFormatConverter(&converter)) &&
         SUCCEEDED(converter->Initialize(frame, GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0,
                                         WICBitmapPaletteTypeCustom)) &&
@@ -169,7 +175,8 @@ bool tile_picture(const std::wstring& logo_file, const std::wstring& symbol_file
         sw = tw;
         sh = th;
         if (decode(symbol_file, symbol, sw, sh)) {
-            const uint32_t right = width * kSymbolMarginPercent / 100 + sw, down = height * kSymbolMarginPercent / 100 + sh;
+            const uint32_t right = width * kSymbolMarginPercent / 100 + sw,
+                           down = height * kSymbolMarginPercent / 100 + sh;
             lay_over(pixels, width, height, symbol, sw, sh, width > right ? width - right : 0,
                      height > down ? height - down : 0);
             with_symbol = true;
@@ -229,8 +236,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
             std::swap(pixels[i], pixels[i + 2]);
     g_width.store(width); // also kept when the texture is already in the store from before a reload
     g_height.store(height);
-    for (const GameFn* f : {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture,
-                            &kStoreLookup})
+    for (const GameFn* f :
+         {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture, &kStoreLookup})
         if (!matches(*f)) {
             log("logo: the texture code does not match this game build, left alone");
             return;
@@ -257,8 +264,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     description.height = static_cast<uint16_t>(height);
     const TextureSource source{pixels.data(), pixels.size()};
     std::array<uint8_t, 0x30> extra{};
-    using CreateTexture = void* (*)(uint64_t, const void*, uint32_t, uint32_t, const void*, uint32_t, uint8_t, void*,
-                                    uint64_t, void*);
+    using CreateTexture =
+        void* (*)(uint64_t, const void*, uint32_t, uint32_t, const void*, uint32_t, uint8_t, void*, uint64_t, void*);
     void* const texture =
         game_fn<CreateTexture>(kCreateTexture.rva)(0, &description, 0, 2, &source, 8, 0, extra.data(), 0, nullptr);
     if (!texture) {
@@ -291,7 +298,8 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     wchar_t mark[32];
     InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
     // The same for the texture itself (its count of users is the word at +0x46, see the release function).
-    __atomic_fetch_add(reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(texture) + 0x46), static_cast<uint16_t>(kOwnTextureHolds), __ATOMIC_SEQ_CST);
+    __atomic_fetch_add(reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(texture) + 0x46),
+                       static_cast<uint16_t>(kOwnTextureHolds), __ATOMIC_SEQ_CST);
     g_texture = static_cast<uint8_t*>(texture);
     swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(texture)));
     SetEnvironmentVariableW(kTextureMark, mark);
@@ -300,8 +308,9 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     SetEnvironmentVariableW(kDictionaryMark, mark);
     g_loaded.store(true);
     char line[220];
-    std::snprintf(line, sizeof line, "logo: logo.png (%u x %u%s) is in the texture store (texture %p, users %d, dictionary %p)",
-                  width, height, with_symbol ? ", with symbol.png" : "", texture, mod_picture_texture_users(),
+    std::snprintf(line, sizeof line,
+                  "logo: logo.png (%u x %u%s) is in the texture store (texture %p, users %d, dictionary %p)", width,
+                  height, with_symbol ? ", with symbol.png" : "", texture, mod_picture_texture_users(),
                   static_cast<void*>(dictionary));
     log(line);
     // The bytes handed to the game, to tell a wrong byte order from a picture the game did not take from us.
@@ -312,11 +321,12 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
     if (opaque + 3 >= pixels.size())
         opaque = centre;
     std::snprintf(line, sizeof line,
-                  "logo: bytes handed over (byte order 0 1 2 3, red and blue swapped: %s): first opaque pixel %u: %02X %02X %02X %02X, centre: "
+                  "logo: bytes handed over (byte order 0 1 2 3, red and blue swapped: %s): first opaque pixel %u: %02X "
+                  "%02X %02X %02X, centre: "
                   "%02X %02X %02X %02X, format %02X",
-                  g_swap_red_blue.load() ? "yes" : "no", static_cast<unsigned>(opaque / 4), pixels[opaque], pixels[opaque + 1], pixels[opaque + 2],
-                  pixels[opaque + 3], pixels[centre], pixels[centre + 1], pixels[centre + 2], pixels[centre + 3],
-                  description.format);
+                  g_swap_red_blue.load() ? "yes" : "no", static_cast<unsigned>(opaque / 4), pixels[opaque],
+                  pixels[opaque + 1], pixels[opaque + 2], pixels[opaque + 3], pixels[centre], pixels[centre + 1],
+                  pixels[centre + 2], pixels[centre + 3], description.format);
     log(line);
 }
 
@@ -336,7 +346,10 @@ int mod_picture_watch(bool* in_store)
     return g_dictionary ? static_cast<int>(*reinterpret_cast<volatile LONG*>(g_dictionary + 0x18)) : -2;
 }
 
-bool mod_picture_held() { return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr && g_texture != nullptr; }
+bool mod_picture_held()
+{
+    return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr && g_texture != nullptr;
+}
 
 int mod_picture_texture_users()
 {
@@ -379,7 +392,8 @@ std::string mod_picture_dump()
             uint64_t first = 0;
             if (w >= 0x10000 && !(w >> 47) && read(reinterpret_cast<const void*>(w), &first, 8) &&
                 read(reinterpret_cast<const void*>(w + 0x46), &users, 2)) {
-                std::snprintf(word, sizeof word, " (first %llX, users %u)", static_cast<unsigned long long>(first), users);
+                std::snprintf(word, sizeof word, " (first %llX, users %u)", static_cast<unsigned long long>(first),
+                              users);
                 out += word;
             }
         }
@@ -406,16 +420,18 @@ void* mod_picture_asset(void* context, void* data, void* place)
     const int users = mod_picture_texture_users();
     if (g_texture && (users <= 0 || users > 0x3000)) {
         if (g_loaded.exchange(false) && g_log)
-            g_log("logo: its texture is gone (users " + std::to_string(users) + "): no longer handed out, tiles stay without it");
+            g_log("logo: its texture is gone (users " + std::to_string(users) +
+                  "): no longer handed out, tiles stay without it");
         return nullptr;
     }
-    void* const answer = game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
+    void* const answer =
+        game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
     static std::atomic<uint32_t> answers{0};
     const uint32_t n = answers.fetch_add(1) + 1;
     if (g_log && (n <= 10 || n % 200 == 0)) {
         char line[160];
-        std::snprintf(line, sizeof line, "logo: handed to a menu, answer %u: handle %p, texture users %d, part %08X", n, answer,
-                      users, part);
+        std::snprintf(line, sizeof line, "logo: handed to a menu, answer %u: handle %p, texture users %d, part %08X", n,
+                      answer, users, part);
         g_log(line);
     }
     return answer;
