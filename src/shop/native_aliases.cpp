@@ -155,17 +155,23 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
 {
     if (!g_npc_prices.load(std::memory_order_relaxed))
         return kFreeItem;
-    if (!g_price_range.load(std::memory_order_relaxed))
-        return tmpl; // like every other answer about the style: the item it stands on
     if (t_building_price_lists)
         return tmpl; // asked from inside price_lists(): never wait for it on its own thread
+    const bool range = g_price_range.load(std::memory_order_relaxed);
     static SafeMutex mutex;
-    static std::unordered_map<uint32_t, uint32_t> known;
+    static std::unordered_map<uint32_t, uint32_t> known[2]; // [range]
     {
         std::lock_guard<SafeMutex> g(mutex);
-        const auto it = known.find(key);
-        if (it != known.end())
+        const auto it = known[range].find(key);
+        if (it != known[range].end())
             return it->second;
+    }
+    // Without the range the style costs what the item it stands on costs. Most NPC hairstyles stand on a template
+    // the game gives away (free with the Ultimate Edition): with prices on they were free (Nico 2026-12-14, preset
+    // Complete). Such a style gets the price of one of the game's priced styles of its kind, as with the range.
+    if (!range && (!tmpl || cash_price_of(tmpl))) {
+        std::lock_guard<SafeMutex> g(mutex);
+        return known[0][key] = tmpl;
     }
     const PriceLists& lists = price_lists();
     uint32_t item = 0;
@@ -183,7 +189,7 @@ uint32_t price_item(uint32_t key, uint32_t tmpl)
     if (!item)
         item = tmpl && cash_price_of(tmpl) ? tmpl : kPricedItem;
     std::lock_guard<SafeMutex> g(mutex);
-    return known[key] = item;
+    return known[range][key] = item;
 }
 
 namespace {
