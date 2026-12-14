@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes src/gui_presets.hpp: the four pictures of the menu's preset cards (Immersive, Complete, Lite, Custom),
-520 x 400 JPEG bytes each (decoded with WIC at run time). 0.32.243: Nico's own full-screen shots, cut to the face
-(docs/images/presets/preset0..3.jpg); the card shows them wide at its top."""
+520 x 400 JPEG bytes each (decoded with WIC at run time). One cut-out figure per card over the blurred
+ground picture, like the banner; the card shows them wide at its top."""
 import io, os, sys
 from PIL import Image
 
@@ -22,7 +22,6 @@ for i, (name, shift) in enumerate(FIGS):
     fh = 640
     f = f.resize((round(f.size[0] * fh / f.size[1]), fh), Image.LANCZOS)
     crop.paste(f, ((W - f.size[0]) // 2, 22), f)
-    crop.save(f"docs/images/presets/preset{i}.jpg", quality=92)
     buf = io.BytesIO()
     crop.save(buf, "JPEG", quality=86, optimize=True)
     data = buf.getvalue()
