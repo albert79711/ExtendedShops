@@ -8,6 +8,7 @@
 #include "ui/input_device.hpp"
 #include "ui/game_window.hpp"
 
+#include <cmath>
 #include <windows.h>
 #include <objidl.h>
 #include <wincodec.h>
@@ -277,7 +278,7 @@ public:
         for (auto& f : fonts_)
             if (f.first == key)
                 return f.second;
-        HFONT f = ui_font(u_ * tenths / 10, weight);
+        HFONT f = ui_font(ui_text_px(u_, tenths), weight);
         fonts_.push_back({key, f});
         return f;
     }
@@ -549,7 +550,31 @@ void render(const State& s)
                     const int ch = list_h - row_gap - u;
                     const int cw = card_count ? (rw - u) / card_count : 0;
                     const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
-                    const int pic_h = ch * 42 / 100;
+                    // The cards' text: name, badge, points and (Lite) the warning.
+                    HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
+                    HFONT wf = p.font(13, FW_SEMIBOLD);
+                    auto card_text_height = [&](int c) {
+                        const GuiCard& card = r.cards[c];
+                        const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
+                        int total = p.measure(nf2, wide(card.title)).cy + u;
+                        if (!card.badge.empty())
+                            total += p.measure(bf, wide(card.badge)).cy;
+                        for (const std::string& b : card.bullets) {
+                            RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
+                            total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
+                        }
+                        if (!card.warning.empty()) {
+                            RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
+                            total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
+                        }
+                        return total;
+                    };
+                    // The picture gives way to the text: it is as high as the longest card's text leaves room for, so
+                    // no name ever stands on a picture and every card's text starts at the same height.
+                    int text_most = 0;
+                    for (int c = 0; c < card_count; ++c)
+                        text_most = std::max(text_most, card_text_height(c));
+                    const int pic_h = std::clamp(ch - u * 3 - text_most, ch * 15 / 100, ch * 42 / 100);
                     // the border left of card k at row yy (the strip's own two ends stay upright)
                     auto border = [&](int k, int yy) {
                         return sx0 + k * cw +
@@ -560,7 +585,8 @@ void render(const State& s)
                         const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
                         const int span = cw + slant; // a card's picture reaches under both slanted borders
                         const double scale = std::max(static_cast<double>(span) / pw, static_cast<double>(pic_h) / ph);
-                        const double ox = (pw - span / scale) / 2.0, oy = (ph - pic_h / scale) / 2.0;
+                        const double ox = (pw - span / scale) / 2.0,
+                                     oy = (ph - pic_h / scale) / 4.0; // nearer the top: faces stay in a low picture
                         for (int yy = 0; yy < ch; ++yy) {
                             const bool in_pic = yy < pic_h;
                             const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
@@ -592,28 +618,48 @@ void render(const State& s)
                     }
                     // lines: a hairline around the strip and along the slanted borders, the picked card in pink on top
                     {
-                        HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
-                        HPEN thin = CreatePen(PS_SOLID, std::max(1, u / 10), kControl);
-                        HGDIOBJ op = SelectObject(mem, thin);
-                        Rectangle(mem, sx0, y0, sx0 + card_count * cw + 1, y0 + ch + 1);
-                        for (int k = 1; k < card_count; ++k) {
-                            MoveToEx(mem, border(k, 0), y0, nullptr);
-                            LineTo(mem, border(k, ch), y0 + ch);
-                        }
+                        // 0.32.398 (Nico: the pink slanted line looks pixelated): the slanted borders are set
+                        // pixel by pixel with soft edges (each pixel takes the colour by the share of it the line
+                        // covers); GDI's own lines have hard steps.
+                        GdiFlush();
+                        auto slanted = [&](int k, double width, COLORREF c) {
+                            const bool upright = k == 0 || k == card_count;
+                            for (int yy = 0; yy < ch; ++yy) {
+                                const double mid = sx0 + k * cw + 0.5 +
+                                                   (upright ? 0.0 : slant / 2.0 - slant * (yy + 0.5) / std::max(1, ch));
+                                const double left = mid - width / 2, right = mid + width / 2;
+                                for (int X = static_cast<int>(std::floor(left));
+                                     X <= static_cast<int>(std::floor(right)); ++X) {
+                                    if (X < 0 || X >= W)
+                                        continue;
+                                    const double cover = std::min<double>(X + 1, right) - std::max<double>(X, left);
+                                    if (cover <= 0)
+                                        continue;
+                                    const int a = static_cast<int>(std::min(1.0, cover) * 256);
+                                    uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
+                                    d[0] = static_cast<uint8_t>((d[0] * (256 - a) + GetBValue(c) * a) >> 8);
+                                    d[1] = static_cast<uint8_t>((d[1] * (256 - a) + GetGValue(c) * a) >> 8);
+                                    d[2] = static_cast<uint8_t>((d[2] * (256 - a) + GetRValue(c) * a) >> 8);
+                                }
+                            }
+                        };
+                        const int thin = std::max(1, u / 10), bold = std::max(2, u / 5);
+                        const int strip_w = card_count * cw;
+                        p.fill(sx0, y0, strip_w + 1, thin, kControl);
+                        p.fill(sx0, y0 + ch - thin + 1, strip_w + 1, thin, kControl);
+                        GdiFlush();
+                        for (int k = 0; k <= card_count; ++k)
+                            slanted(k, thin, kControl);
                         if (pick >= 0 && pick < card_count) {
-                            HPEN pink = CreatePen(PS_SOLID | PS_JOIN_MITER, std::max(2, u / 5), kAccent);
-                            SelectObject(mem, pink);
-                            const POINT pts[4] = {{border(pick, 0), y0},
-                                                  {border(pick + 1, 0), y0},
-                                                  {border(pick + 1, ch), y0 + ch},
-                                                  {border(pick, ch), y0 + ch}};
-                            Polygon(mem, pts, 4);
-                            SelectObject(mem, thin);
-                            DeleteObject(pink);
+                            // the picked card: top and bottom edge reach from one slanted side to the other
+                            const int xt0 = border(pick, 0), xt1 = border(pick + 1, 0);
+                            const int xb0 = border(pick, ch), xb1 = border(pick + 1, ch);
+                            p.fill(xt0, y0, xt1 - xt0 + 1, bold, kAccent);
+                            p.fill(xb0, y0 + ch - bold + 1, xb1 - xb0 + 1, bold, kAccent);
+                            GdiFlush();
+                            slanted(pick, bold, kAccent);
+                            slanted(pick + 1, bold, kAccent);
                         }
-                        SelectObject(mem, op);
-                        DeleteObject(thin);
-                        SelectObject(mem, ob);
                     }
                     for (int c = 0; c < card_count; ++c) {
                         const GuiCard& card = r.cards[c];
@@ -622,24 +668,8 @@ void render(const State& s)
                         const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
                         // name, badge and the points, on the picture's dark part
                         {
-                            HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
-                            HFONT wf = p.font(13, FW_SEMIBOLD);
                             const std::wstring name = wide(card.title);
-                            // 0.32.168 (Nico: "man kann hier nicht alles lesen"): measure the whole text first and
-                            // move it up so the last line (Lite's warning) always ends inside the card
-                            int total = p.measure(nf2, name).cy + u;
-                            if (!card.badge.empty())
-                                total += p.measure(bf, wide(card.badge)).cy;
-                            for (const std::string& b : card.bullets) {
-                                RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
-                                total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
-                            }
-                            if (!card.warning.empty()) {
-                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
-                                total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
-                            }
-                            int ty =
-                                std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
+                            int ty = y0 + pic_h + u * 3 / 2;
                             p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
                             if (card.active) {
                                 // the preset in use: quiet green text beside the name, no chip

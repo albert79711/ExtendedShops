@@ -30,21 +30,13 @@ bool roboto_loaded()
 
 HFONT ui_font(int px, int weight)
 {
-    // Roboto's files name themselves "Roboto" (Regular, Bold) and "Roboto Medium": the half-bold weights take the
-    // Medium file, everything from bold up the Bold one.
+    // The built-in files carry family names of their own (tools/gen_ui_font.py), each a plain regular font: a Roboto
+    // installed on the PC can never be taken instead. Half-bold weights take the Medium file, bold and up the Bold one.
     const wchar_t* face = L"Segoe UI";
     int w = weight;
     if (roboto_loaded()) {
-        if (weight >= FW_BOLD) {
-            face = L"Roboto";
-            w = FW_BOLD;
-        } else if (weight >= FW_MEDIUM) {
-            face = L"Roboto Medium";
-            w = FW_NORMAL;
-        } else {
-            face = L"Roboto";
-            w = FW_NORMAL;
-        }
+        face = weight >= FW_BOLD ? L"ES Roboto Bold" : weight >= FW_MEDIUM ? L"ES Roboto Medium" : L"ES Roboto";
+        w = FW_NORMAL;
     }
     return CreateFontW(-px, 0, 0, 0, w, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, face);
 }

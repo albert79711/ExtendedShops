@@ -509,7 +509,7 @@ void side_build()
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
     // 0.32.238 (Nico: look like the installer): no pink side bar any more; graphite surfaces, one pink accent
     const int pad = u * 2, bar_w = 0, logo = u * 5;
-    auto font = [&](int tenths, int weight) { return ui_font(u * tenths / 10, weight); };
+    auto font = [&](int tenths, int weight) { return ui_font(ui_text_px(u, tenths), weight); };
     HFONT f_title = font(20, FW_SEMIBOLD), f_status = font(13, FW_NORMAL), f_label = font(12, FW_NORMAL),
           f_big = font(22, FW_SEMIBOLD), f_chip = font(13, FW_NORMAL), f_key = font(13, FW_SEMIBOLD),
           f_line = font(14, FW_NORMAL), f_group = font(14, FW_SEMIBOLD), f_arrow = font(19, FW_SEMIBOLD);
