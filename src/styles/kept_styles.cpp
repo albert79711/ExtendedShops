@@ -1325,6 +1325,7 @@ struct BookJob {
     std::vector<uint32_t> asked;
     uint64_t next_at = 0;
     uint64_t check_at = 0;
+    bool waiting = false;
 };
 
 SafeMutex g_book_mutex;
@@ -1367,6 +1368,17 @@ void book_next_style()
     }
     if (job.items.empty() || now < job.next_at)
         return;
+    // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
+    // then the styles wait in the queue, they are not dropped.
+    if (!booking_ready()) {
+        if (!job.waiting)
+            log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
+                job.items.size());
+        job.waiting = true;
+        job.next_at = now + 2000;
+        return;
+    }
+    job.waiting = false;
     const uint32_t item = job.items.front();
     job.items.erase(job.items.begin());
     job.next_at = now + 500;
@@ -3076,7 +3088,7 @@ void put_clothes_back_on_leaving_random()
 void book_kept_styles_not_held(uint32_t model)
 {
     const uint32_t inventory = inventory_of_model(model);
-    if (!g_options.book_kept_random || !inventory)
+    if (!inventory)
         return;
     std::vector<uint32_t> items;
     {
