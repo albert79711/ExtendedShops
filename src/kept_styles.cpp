@@ -8968,6 +8968,30 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_companion_due = --g_companion_tries > 0 ? GetTickCount64() + 20000 : 0;
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
+            {
+                // 0.32.366: what that ped wears, with each kit's models (which file its slots stream decides its shape)
+                std::vector<uint32_t> on, parts;
+                if (ped_worn_kits(g_companion, on, parts)) {
+                    std::string line;
+                    char w[64];
+                    for (uint32_t kit : on) {
+                        const std::vector<uint64_t> models = body_fit_kit_models(kit);
+                        if (models.empty())
+                            continue;
+                        std::snprintf(w, sizeof w, " %08X", kit);
+                        line += w;
+                        for (uint64_t m : models) {
+                            std::snprintf(w, sizeof w, ":%016llX", (unsigned long long)m);
+                            line += w;
+                        }
+                        if (line.size() > 1500) {
+                            log("the other character's ped wears (kit:models):%s", line.c_str());
+                            line.clear();
+                        }
+                    }
+                    log("the other character's ped wears (kit:models, %zu kits):%s", on.size(), line.c_str());
+                }
+            }
             g_dress_why = "companion";
             start_dressing(g_companion, g_companion_model, true);
             portrait_refresh_redraw(1); // same kit list as before: the wheel would not draw it again by itself
