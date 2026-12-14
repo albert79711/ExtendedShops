@@ -273,6 +273,9 @@ void measure_all()
 
 } // namespace
 
+static bool g_folder_lost = false; // the folder "converted" was gone at the start: a fresh run follows
+static void forget_conversion_of_lost_folder();
+
 void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr_t image_base,
                        void (*logf)(const std::string&))
 {
@@ -302,6 +305,7 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         }
         fclose(f);
     }
+    forget_conversion_of_lost_folder();
     load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
         std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " +
@@ -594,6 +598,27 @@ static bool any_listed_but_folder_gone()
     return any;
 }
 
+// 1.0.28 (Nico renamed the folder: crash 20:26 local, 2026-12-14): with the folder "converted" gone, nothing of the
+// last run may be used. The resume after a cut-off run read the old convert_live.txt and gave body fit 6702 files
+// that were no longer there. So the list, the journal and the live lines go before anything reads them, and a fresh
+// run starts once the game's kit list is there.
+static void forget_conversion_of_lost_folder()
+{
+    if (!any_listed_but_folder_gone() || esconvert_running_elsewhere())
+        return;
+    g_folder_lost = true;
+    empty_converted_list();
+    for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt",
+                             L"convert_live.txt", L"convert_running.txt", L"convert_progress.txt"})
+        DeleteFileW((g_dir + n).c_str());
+    log("converted styles are listed but the folder \"converted\" is missing: the list and the last run's journal "
+        "are cleared, everything is converted anew");
+    notify_alert("converted_missing",
+                 "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for now and "
+                 "the game's own models are used. The mod fits them again in the background; they come back on their "
+                 "own when that is done.");
+}
+
 static void refresh_old_conversion()
 {
     static bool checked = false, redone = false, reloaded = false;
@@ -613,6 +638,13 @@ static void refresh_old_conversion()
         kits_seen = kits;
         if (!ready)
             return;
+    }
+    if (g_folder_lost) {
+        g_folder_lost = false;
+        redone = checked = true;
+        log("the folder \"converted\" was missing at the start: converting everything anew");
+        convert_start(true);
+        return;
     }
     if (marker) {
         if (redone || esconvert_running_elsewhere())
@@ -640,15 +672,6 @@ static void refresh_old_conversion()
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
-    if (any_listed_but_folder_gone() && !esconvert_running_elsewhere()) {
-        log("converted styles are listed but the folder \"converted\" is missing: converting them again");
-        notify_alert("converted_missing",
-                     "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for "
-                     "now and the game's own models are used. The mod fits them again in the background; they come "
-                     "back on their own when that is done.");
-        convert_start();
-        return;
-    }
     if (fit2 || !any || esconvert_running_elsewhere())
         return;
     log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "
