@@ -1861,7 +1861,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             if (r.es_newer) add(L"Newer " + widen(r.es_version) + L" installed");
             else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
             else if (g.uninstall) add(L"Not installed");
-            add(r.tested ? L"Tested" : L"Untested fork");
+            if (!g.uninstall) add(r.tested ? L"Tested" : L"Untested fork");  // of no use when removing (Nico 2026-12-14)
             if (r.running) add(L"Running");
             float sx = row.X + row.Width - sw - g.s(16);
             text(gc, vise, g_fonts.small.get(), vc, RectF(sx, row.Y + g.s(12), sw, g.s(20)), StringAlignmentFar,
