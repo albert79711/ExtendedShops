@@ -523,7 +523,6 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
 
 // 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
-bool g_gui_info_open = false; // the About page lists the mod info
 std::string g_gui_note;       // what the last menu action answered, shown on the About page for a while
 ULONGLONG g_gui_note_at = 0;
 std::string mod_info_lines()
@@ -1373,9 +1372,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                         "stay) and opens that folder: version, game and runner, settings, worn styles and the "
                                         "end of the log. Nothing is sent: write what happened at the top and attach the file to "
                                         "your report (GitHub issue, Discord ...)."));
-        about.rows.push_back(action_row("mod_info", g_gui_info_open ? "Hide mod info and settings" : "Show mod info and settings",
-                                        "Version, game, folder, loaded NPC styles and every ini switch, listed at the end of "
-                                        "this page (and written to ExtendedShops.log for bug reports)."));
+        about.rows.push_back(action_row("mod_info", "Show mod info and settings",
+                                        "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
+                                        "(also written to ExtendedShops.log for bug reports)."));
         about.rows.push_back(toggle_row("worn", "Worn styles panel",
                                         "A panel at the right edge lists every style you wear (name, number, kind). Also "
                                         "written to ExtendedShops_worn_styles.txt for bug reports.",
@@ -1392,23 +1391,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         about.rows.push_back(action_row("update_now", "Check for updates now",
                                         "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
                                         "the small window. Nothing is downloaded."));
-        if (g_gui_info_open) {
-            // 0.32.356 (Nico): the mod info inside the menu, not in the small window behind it
-            about.rows.push_back(section_row("Mod info and settings"));
-            std::istringstream in(mod_info_lines());
-            for (std::string line; std::getline(in, line);) {
-                if (line.empty())
-                    continue;
-                const size_t c = line.find(": ");
-                const size_t e = line.find(" = ");
-                if (c != std::string::npos)
-                    about.rows.push_back(info_row(line.substr(0, c), line.substr(c + 2)));
-                else if (e != std::string::npos)
-                    about.rows.push_back(info_row(line.substr(0, e), line.substr(e + 3)));
-                else
-                    about.rows.push_back(section_row(line));
-            }
-        }
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data", "Writes ExtendedShops_dump.txt for the generators in tools/."));
@@ -1734,9 +1716,9 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "report") {
         write_problem_report();
     } else if (id == "mod_info") {
-        g_gui_info_open = !g_gui_info_open;
-        if (g_gui_info_open)
-            log_line("mod info:\n" + mod_info_lines());
+        const std::string lines = mod_info_lines();
+        log_line("mod info:\n" + lines);
+        extshops::gui_show_info("Mod info and settings", lines);
     } else if (id == "worn") {
         on_worn_styles(nullptr, flip(g_info_worn_on.load()) ? 1 : 0);
     } else if (id == "dev_dump") {
