@@ -1411,6 +1411,19 @@ void book_probe_tick()
     const uint32_t inventory = inventory_of_model(g_player_model.load());
     log("booking probe: %zu items for inventory %08X (record type %s)", items.size(), inventory,
         booking_ready() ? "known" : "NOT known yet: no add record of the game seen");
+    for (uint32_t k : items) {
+        const uint32_t like = virtual_template(k);
+        for (const uint32_t asked : {k, like}) {
+            uint64_t a[4];
+            if (!asked || (asked == like && asked == k))
+                continue;
+            if (item_pathset_answer(asked, a))
+                log("booking probe: pathset of %08X%s: %llX %llX", asked, asked == k ? "" : " (its template)",
+                    static_cast<unsigned long long>(a[0]), static_cast<unsigned long long>(a[1]));
+            else
+                log("booking probe: the pathset call is missing");
+        }
+    }
     queue_booking(inventory, items);
 }
 

@@ -333,6 +333,11 @@ bool booking_ready()
     return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_add_record_type.load() != 0;
 }
 
+bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4])
+{
+    return call_booking(kItemPathset, {item, 0xE4DF46D5u, 0}, answer);
+}
+
 // The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt from the game's own
 // check of one, native_aliases learn_add_record_type; other records have other types),
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
