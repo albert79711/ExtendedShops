@@ -6,7 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Picked-up cash, jewelry and other loot are booked again, and valuables can be sold to fences, also after a visit to
+  a style shop (issue 150). The mod's own purchase lock is gone (ini `purchase_guard` no longer exists).
 
 ## 1.0.22 - 2026-12-14
 

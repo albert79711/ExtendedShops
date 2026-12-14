@@ -29,8 +29,6 @@ void input_device_detach_vise(const vise_host_api_v1* host);
 // whatever device it came from (XInput, SDL3 PlayStation pads under Vodka/LarpCity, keyboard turned into a pad by
 // the runner). Call from the script tick.
 void input_device_game_tick(const vise_host_api_v1* host);
-// Milliseconds since the last confirm press (pad A, Enter, Space, left mouse button; held counts), -1 = not known.
-long long input_device_ms_since_confirm();
 // The device used last (keyboard until a pad is touched).
 InputDevice last_input_device();
 // The tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.

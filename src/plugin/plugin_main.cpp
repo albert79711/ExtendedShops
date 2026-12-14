@@ -9,7 +9,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.23";
+constexpr const char* kVersion = "1.0.24";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -885,13 +885,6 @@ void configure_body_fit_and_converter()
         WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
     }
     extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
-    // [ExtendedShops] purchase_guard (0.32.209, default 1): a shop purchase without a confirm press is refused
-    int guard = GetPrivateProfileIntW(L"ExtendedShops", L"purchase_guard", -1, g_ini.c_str());
-    if (guard < 0) {
-        guard = 1;
-        WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
-    }
-    extshops::set_purchase_guard(guard != 0);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
     extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");

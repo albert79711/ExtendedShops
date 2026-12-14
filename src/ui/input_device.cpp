@@ -127,14 +127,10 @@ void note_press(const char* name)
     p.mod = GetTickCount64() < g_ignore_keys_until.load();
 }
 
-std::atomic<unsigned long long> g_confirm_at{0};
 std::atomic<unsigned long long> g_trail_alive{0};
 std::atomic<unsigned long long> g_focus_back_at{0}; // The click that brings the window back is no confirm
 std::atomic<unsigned long long> g_vise_key_at{0};   // Last key VISE's window callback delivered
 std::atomic<bool> g_vise_keys{false};               // the callback is registered
-
-// VISE's callback has delivered a key at some point = it works (the overlay's window hook is in).
-bool vise_keys_live() { return g_vise_keys.load() && g_vise_key_at.load() != 0; }
 
 void trail_tick()
 {
@@ -156,11 +152,7 @@ void trail_tick()
     for (const auto& b : kPad)
         if ((now & b.bit) && !(pad_was & b.bit)) {
             note_press(b.name);
-            if (b.bit == 0x1000)
-                g_confirm_at = GetTickCount64();
         }
-    if (now & 0x1000)
-        g_confirm_at = GetTickCount64(); // held counts too (the shop may act on the release)
     pad_was = now;
     // 0.32.221 (Nico: alt-tab out, left click back in, then a purchase nobody saw): focus changes are logged, and
     // the click that brings the window back is caught too (bit 0 = pressed since the last call, between frames).
@@ -215,9 +207,6 @@ void trail_tick()
         const bool down = (state & 0x8000) != 0;
         if ((down && !key_was[k.vk]) || (!down && (state & 1)))
             note_press(k.name);
-        if ((down || (state & 1)) &&
-            (k.vk == VK_LBUTTON || ((k.vk == VK_RETURN || k.vk == VK_SPACE) && !vise_keys_live())))
-            g_confirm_at = GetTickCount64();
         key_was[k.vk] = down;
     }
 }
@@ -268,7 +257,6 @@ void VISE_CALL on_vise_key(void*, uint32_t vk, int32_t down, uint32_t mods)
             // the mod's own synthetic keys (arrows, Insert) arrive here too: note_press marks them "mod key time"
             if (vk == VK_RETURN || vk == VK_SPACE) {
                 note_press(k.name);
-                g_confirm_at = GetTickCount64();
             }
             return;
         }
@@ -344,20 +332,9 @@ void input_device_game_tick(const vise_host_api_v1* host)
             if (!was[i])
                 note_press(focus_click ? (i == 2 ? "game: cursor accept (focus click)" : "game: accept (focus click)")
                                        : kAccept[i].name);
-            if (!focus_click && game_is_foreground())
-                g_confirm_at = now; // held counts too (the shop may act on the release)
         }
         was[i] = down;
     }
-}
-
-long long input_device_ms_since_confirm()
-{
-    const unsigned long long now = GetTickCount64();
-    if (now - g_trail_alive.load() > 1000)
-        return -1; // nobody reads the presses: unknown
-    const unsigned long long at = g_confirm_at.load();
-    return at ? static_cast<long long>(now - at) : 1LL << 40;
 }
 
 void input_device_tick()

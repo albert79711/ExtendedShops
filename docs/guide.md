@@ -424,7 +424,6 @@ Changes in the ini are read at the next game start.
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `check_updates` | 1 | Asks GitHub once per game start whether a newer release exists. Nothing is downloaded |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
-| `purchase_guard` | 1 | A shop purchase without your confirm press is refused |
 | `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body |
 | `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
