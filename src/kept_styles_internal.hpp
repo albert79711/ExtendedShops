@@ -3,6 +3,7 @@
 #pragma once
 
 #include "safe_lock.hpp"
+#include "state_file.hpp"
 #include "kept_styles.hpp"
 #include "wide_trace.hpp"
 #include "hair_variants.hpp"
@@ -348,8 +349,6 @@ extern bool g_backup_from_file ;
 extern const bool g_hot_reload ;
 std::wstring backup_file();
 void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list);
-std::FILE* open_new_version(const std::wstring& path);
-void put_new_version(std::FILE* f, const std::wstring& path);
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
 
 // Takes the styles of `groups` off: kept NPC styles leave the list, the game's own worn ones are taken off through

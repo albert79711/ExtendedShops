@@ -195,17 +195,6 @@ void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& lis
     std::fprintf(f, "\n");
 }
 
-// A file of the mod that must not be lost is written beside itself (.tmp) and then put in the old one's place, so
-// a crash in the middle of the write leaves the old file whole (as KeptStyles.txt is saved).
-std::FILE* open_new_version(const std::wstring& path) { return _wfopen((path + L".tmp").c_str(), L"w"); }
-
-void put_new_version(std::FILE* f, const std::wstring& path)
-{
-    const bool ok = !std::ferror(f);
-    if (std::fclose(f) == 0 && ok)
-        MoveFileExW((path + L".tmp").c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
-}
-
 namespace {
 
 void save_backup_file(const LookBackup& b)

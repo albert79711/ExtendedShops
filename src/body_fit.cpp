@@ -1,4 +1,5 @@
 #include "body_fit.hpp"
+#include "state_file.hpp"
 #include "dev_triggers.hpp"
 
 #include "rig_pairs.hpp"
@@ -384,9 +385,9 @@ uint32_t saved_own(uint64_t hash)
                     snprintf(line, sizeof line, "%016llX %08X\n", (unsigned long long)k, v);
                     all += line;
                 }
-                if (FILE* w = fopen((g_dir_utf8 + "converted_slots.txt").c_str(), "w")) {
+                if (FILE* w = open_new_version(g_dir_utf8 + "converted_slots.txt")) {
                     fwrite(all.data(), 1, all.size(), w);
-                    fclose(w);
+                    put_new_version(w, g_dir_utf8 + "converted_slots.txt");
                 }
             }
         }
@@ -1023,6 +1024,24 @@ size_t body_fit_kit_store_size()
     build_index_into(index);
     return index.size();
 }
+// A kit record's parts (count and array); a record without parts of its own has those of its base kit (up to 3
+// deep). kit_rec(kit) answers a kit's record, 0 when unknown.
+template <typename Lookup>
+void parts_of_kit_record(uintptr_t rec, Lookup&& kit_rec, uint32_t& cnt, uintptr_t& pp)
+{
+    for (int depth = 0; depth < 4; ++depth) {
+        if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
+            break;
+        uint32_t base = 0;
+        if ((cnt && pp) || !rd(rec + 4, base) || !base)
+            break;
+        const uintptr_t b = kit_rec(base);
+        if (!b)
+            break;
+        rec = b;
+    }
+}
+
 size_t body_fit_dump_kit_models(const std::wstring& path)
 {
     if (!g_base)
@@ -1038,17 +1057,7 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
         uintptr_t rec = rec0;
         uint32_t cnt = 0;
         uintptr_t pp = 0;
-        for (int depth = 0; depth < 4; ++depth) {
-            if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
-                break;
-            uint32_t base = 0;
-            if ((cnt && pp) || !rd(rec + 4, base) || !base)
-                break;
-            const uintptr_t b = kit_rec(base);
-            if (!b)
-                break;
-            rec = b;
-        }
+        parts_of_kit_record(rec, kit_rec, cnt, pp);
         if (!pp || !cnt || cnt > 32)
             continue;
         for (uint32_t i = 0; i < cnt; ++i) {
@@ -1145,17 +1154,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     }
     uint32_t cnt = 0;
     uintptr_t pp = 0;
-    for (int depth = 0; depth < 4; ++depth) {
-        if (!rd(rec + 8, cnt) || !rd(rec + 0x10, pp))
-            break;
-        uint32_t base = 0;
-        if ((cnt && pp) || !rd(rec + 4, base) || !base)
-            break;
-        const uintptr_t b = kit_rec(base);
-        if (!b)
-            break;
-        rec = b;
-    }
+    parts_of_kit_record(rec, kit_rec, cnt, pp);
     if (!pp || !cnt || cnt > 32) {
         if (g_log) {
             char line[120];
@@ -1578,6 +1577,31 @@ void build_model_repl()
                 list.push_back(it->second);
     }
 }
+// g_mx held: calls fn(model, Repl index) for every part model of a kit record and of its base kits (up to 3) that
+// has a converted file; fn returns true to stop.
+template <typename Fn>
+void each_repl_from(uintptr_t rec, Fn&& fn)
+{
+    for (int depth = 0; depth < 4 && rec; ++depth) {
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            uint64_t m = 0;
+            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
+                continue;
+            const auto it = g_model_repl.find(m);
+            if (it == g_model_repl.end())
+                continue;
+            for (uint32_t q : it->second)
+                if (q < g_repl.size() && fn(m, q))
+                    return;
+        }
+        rec = base ? kit_record(base) : 0;
+    }
+}
+
 // g_mx held, game thread. Returns how many slots changed.
 int swap_kit_now(uint32_t kit)
 {
@@ -1597,26 +1621,10 @@ int swap_kit_now(uint32_t kit)
     const uint32_t evicted_before = g_evicted;
     const bool quiet = g_pass_quiet;
     g_pass_quiet = true;
-    uint32_t k = kit;
-    for (int depth = 0; depth < 4 && rec; ++depth) {
-        uint32_t base = 0, cnt = 0;
-        uintptr_t parts = 0;
-        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
-            break;
-        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
-            uint64_t m = 0;
-            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
-                continue;
-            const auto it = g_model_repl.find(m);
-            if (it == g_model_repl.end())
-                continue;
-            for (uint32_t q : it->second)
-                if (q < g_repl.size())
-                    repl_one(q, rig);
-        }
-        k = base;
-        rec = k ? kit_record(k) : 0;
-    }
+    each_repl_from(rec, [&](uint64_t, uint32_t q) {
+        repl_one(q, rig);
+        return false;
+    });
     g_pass_quiet = quiet;
     flush_slots();
     const int on = g_pass.on - before.on, back = g_pass.back - before.back, busy = g_pass.busy - before.busy;
@@ -1643,24 +1651,11 @@ void need_add_kit(std::unordered_set<size_t>& out, uint32_t kit, int rig)
     if (g_model_repl_size != g_repl.size())
         build_model_repl();
     uintptr_t rec = kit_record(kit);
-    for (int depth = 0; depth < 4 && rec; ++depth) {
-        uint32_t base = 0, cnt = 0;
-        uintptr_t parts = 0;
-        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
-            break;
-        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
-            uint64_t m = 0;
-            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
-                continue;
-            const auto it = g_model_repl.find(m);
-            if (it == g_model_repl.end())
-                continue;
-            for (uint32_t q : it->second)
-                if (q < g_repl.size() && g_repl[q].rig == rig)
-                    out.insert(q);
-        }
-        rec = base ? kit_record(base) : 0;
-    }
+    each_repl_from(rec, [&](uint64_t, uint32_t q) {
+        if (g_repl[q].rig == rig)
+            out.insert(q);
+        return false;
+    });
 }
 void need_save()
 {
@@ -1668,12 +1663,12 @@ void need_save()
         return;
     g_need_dirty = false;
     g_need_saved_at = GetTickCount64();
-    if (FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "w")) {
+    if (FILE* f = open_new_version(g_dir_utf8 + "needed_models.txt")) {
         fputs("# ExtendedShops: converted slots the characters' styles use (read at the next game start)\n", f);
         for (size_t q : g_need)
             if (q < g_repl.size())
                 fprintf(f, "%u %016llX %u\n", g_repl[q].type, (unsigned long long)g_repl[q].hash, unsigned(g_repl[q].rig));
-        fclose(f);
+        put_new_version(f, g_dir_utf8 + "needed_models.txt");
     }
 }
 // g_mx held: the wanted set from the worn, kept and previewed kits
@@ -2000,9 +1995,9 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     int& last_rig = last_body_rig();
     if (rig && rig != last_rig) {
         last_rig = rig;
-        if (FILE* f = fopen((g_dir_utf8 + "last_body.txt").c_str(), "w")) {
+        if (FILE* f = open_new_version(g_dir_utf8 + "last_body.txt")) {
             fprintf(f, "%d\n", rig);
-            fclose(f);
+            put_new_version(f, g_dir_utf8 + "last_body.txt");
         }
     }
     static double since_repl = 2.0;
@@ -2111,24 +2106,7 @@ void each_kit_repl(uint32_t kit, Fn&& fn)
             rec = kit_record(kit);
         }
     }
-    for (int depth = 0; depth < 4 && rec; ++depth) {
-        uint32_t base = 0, cnt = 0;
-        uintptr_t parts = 0;
-        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
-            break;
-        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
-            uint64_t m = 0;
-            if (!rd(parts + size_t(i) * 184 + 8, m) || !m)
-                continue;
-            const auto it = g_model_repl.find(m);
-            if (it == g_model_repl.end())
-                continue;
-            for (uint32_t q : it->second)
-                if (q < g_repl.size() && fn(m, q))
-                    return;
-        }
-        rec = base ? kit_record(base) : 0;
-    }
+    each_repl_from(rec, fn);
 }
 } // namespace
 
