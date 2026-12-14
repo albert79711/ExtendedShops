@@ -278,7 +278,7 @@ StyleSettings g_style_set = kStylePresets[2];
 
 std::atomic<bool> g_style_custom{false};
 
-std::atomic<bool> g_style_random{false}; // Every new look takes another style
+std::atomic<bool> g_style_random{true}; // Every new look takes another style (the default, Nico 2026-12-14)
 
 std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
 

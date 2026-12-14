@@ -6,7 +6,8 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+- Random look: the style is **Random** by default (every new look takes another preset).
+- Random look: no bald head and no wrong hairstyle after a rolled hairstyle had to wait for its fitted files.
 
 ## 1.0.0 - 2026-12-14
 

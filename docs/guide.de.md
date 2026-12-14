@@ -282,7 +282,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 | **Underwear** | Zeigt den Look in Unterwäsche: ein Set aus dem Studio oder ein eigenes |
 | **Camera** | Free (die Kamera des Spiels) oder eine feste Ansicht für Screenshots: Auto, Face, Upper body, Full body, Back, Left side, Right side |
 | **Only ES styles** | Nur die Styles, die ExtendedShops bringt, keine des Spiels |
-| **Style** | 15 Stile: Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, 80s, Hip-hop, Rockabilly, Raver, Biker, Max ink. Aufgeklappt zeigt die Zeile, was der Stil setzt, und jeder Wert lässt sich ändern: Tattoos, Face tattoos, Piercings, Makeup, Grillz, Hair length (Any, Short, Medium, Long) und Dreads (Allowed, None, Only dreads) |
+| **Style** | **Random** (Standard: jeder neue Look nimmt einen anderen Stil) oder einer von 15 Stilen: Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, 80s, Hip-hop, Rockabilly, Raver, Biker, Max ink. Aufgeklappt zeigt die Zeile, was der Stil setzt, und jeder Wert lässt sich ändern: Tattoos, Face tattoos, Piercings, Makeup, Grillz, Hair length (Any, Short, Medium, Long) und Dreads (Allowed, None, Only dreads) |
 | **Categories** | Welche Arten "Everything" ändert: Haare, Bart, Make-up, jede Tattoo-Zone, Piercings, Grillz. <kbd>X</kbd> / <kbd>Entf</kbd> auf einer Kategorie nimmt sie sofort ab |
 | **More** | Better randomness (ein gerade getragener Style setzt die nächsten 10 bis 20 Looks aus) und den getragenen Bikini als eigenes Set speichern |
 
