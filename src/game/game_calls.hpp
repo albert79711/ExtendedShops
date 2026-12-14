@@ -99,6 +99,7 @@ bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4]);
 BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr);
 bool booking_ready();
 void note_add_record_type(uint64_t type); // the type of the scripts' add record, learnt from one
+uint64_t add_record_type();               // 0 while not learnt
 // The type of the game's own item records (learnt from one it made); the use-up call needs it.
 void note_item_record_type(uint64_t type);
 void set_use_up_enabled(bool on);
