@@ -528,9 +528,9 @@ namespace {
 // tick; does each table once per session.
 bool g_fresh_session = false; // this copy extended the first table itself (no earlier copy did)
 
-bool extend_tables(uintptr_t image_base)
+// The caller holds g_extend_mutex.
+bool extend_tables_locked(uintptr_t image_base)
 {
-    std::lock_guard<SafeMutex> lock(g_extend_mutex);
     bool all_done = true;
     const std::vector<VirtualPair> pairs = known_virtual_pairs();
     if (pairs.empty())
@@ -606,6 +606,12 @@ bool extend_tables(uintptr_t image_base)
     return all_done;
 }
 
+bool extend_tables(uintptr_t image_base)
+{
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    return extend_tables_locked(image_base);
+}
+
 // Start thread: a saved game is loaded (and its inventory checked against the item tables) before the first
 // plugin tick runs, so bought NPC styles were dropped (bald Jason after loading). This thread extends the tables
 // as soon as the game has built them, with templates by group (the kit categories are not loaded yet); the tick
@@ -679,7 +685,7 @@ bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key)
                       static_cast<unsigned>(key), total);
         g_log(line);
     }
-    extend_tables(image_base);
+    extend_tables_locked(image_base);
     return g_tables[2].db != nullptr;
 }
 
