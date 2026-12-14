@@ -6,7 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+
+- The box that says the fitted styles are off is now the mod's own dark window in the middle of the screen. It
+  stays until you press Enter or A; other keys do nothing while it is up.
 
 ## 1.0.29 - 2026-12-14
 

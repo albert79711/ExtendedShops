@@ -1538,6 +1538,44 @@ void gui_set_content(const std::string& title, const std::string& version, std::
     poke();
 }
 
+namespace {
+// 1.0.29 (Nico: the game's alert went away on any key): a notice in the middle of the screen (notify_alert) holds
+// every key, button and gameplay control until Enter / Space / pad A is pressed. A key already held when it came up
+// counts only after it was let go, so the notice cannot close the moment it appears.
+std::atomic<bool> g_notice_up{false};
+bool g_notice_armed = false; // all buttons were let go once since the notice came up
+
+bool hold_for_notice(const vise::Host& host)
+{
+    if (!g_notice_up.load())
+        return false;
+    install_key_filter();
+    g_key_filter = true;
+    set_mask(0xFFFF);
+    block_controls(host);
+    const unsigned b = read_buttons(nullptr);
+    if (!game_in_front())
+        return true;
+    if (!g_notice_armed) {
+        g_notice_armed = b == 0;
+        return true;
+    }
+    if (b & kA) {
+        g_notice_up = false;
+        g_after_close = 0.6; // the keys stay held from the game until let go
+        log("notice confirmed");
+    }
+    return true;
+}
+} // namespace
+
+void gui_notice_hold()
+{
+    g_notice_armed = false;
+    g_notice_up = true;
+}
+bool gui_notice_waiting() { return g_notice_up.load(); }
+
 std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu_open)
 {
     std::vector<GuiInput> out;
@@ -1600,6 +1638,8 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         std::lock_guard<std::mutex> lock(g_mutex);
         open = g_state.open;
     }
+    if (!open && hold_for_notice(host))
+        return out;
     if (!open) {
         if (g_closed_pending) {
             g_closed_pending = false;
