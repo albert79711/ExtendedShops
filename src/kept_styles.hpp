@@ -92,7 +92,7 @@ struct RandomLookOptions {
     uint16_t pad_report = 0x0002; // 0.32.210: with pad_hold (R3 + D-pad down) in a shop, random look off: report a wrong style
     // 0.32.360 (Nico): the keyboard combo that switches the random look on / off: key_mod 0 Ctrl+Shift, 1 Ctrl+Alt,
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
-    int key_mod = 0;
+    int key_mod = 3; // 0.32.362: Ctrl + R
     int key_vk = 'R';
     int report_key = 0;           // 0.32.210: keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
     bool pad_messages = true;

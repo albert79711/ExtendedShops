@@ -240,7 +240,15 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_report = buttons(L"pad_report", L"down");
     g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
     // 0.32.360 (Nico): the random look's keyboard combo is a setting (Controls tab)
-    g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str())), 0, 5);
+    // 0.32.362 (Nico): the default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
+    // or not) is moved over once; a combo set by hand afterwards stays.
+    if (GetPrivateProfileIntW(L"Random", L"key_default_ctrl_r", 0, g_ini.c_str()) == 0) {
+        if (GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str()) == 0 &&
+            GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()) == 'R')
+            WritePrivateProfileStringW(L"Random", L"key_mod", L"3", g_ini.c_str());
+        WritePrivateProfileStringW(L"Random", L"key_default_ctrl_r", L"1", g_ini.c_str());
+    }
+    g_random.key_mod = std::clamp(int(GetPrivateProfileIntW(L"Random", L"key_mod", 3, g_ini.c_str())), 0, 5);
     g_random.key_vk = int(GetPrivateProfileIntW(L"Random", L"key_vk", 'R', g_ini.c_str()));
     if (!((g_random.key_vk >= 'A' && g_random.key_vk <= 'Z') || (g_random.key_vk >= VK_F1 && g_random.key_vk <= VK_F12)))
         g_random.key_vk = 'R';
@@ -1231,7 +1239,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         ctl.rows.push_back(choice_row("key_mod", "Keyboard: hold",
                                       "The keys to hold for the Random look combo. Now: " + random_key_text() + ". Off: no "
                                       "keyboard combo.",
-                                      kKeyModNames[g_random.key_mod], "Ctrl + Shift"));
+                                      kKeyModNames[g_random.key_mod], "Ctrl"));
         ctl.rows.push_back(choice_row("key_vk", "Keyboard: press",
                                       "The key to press while the keys above are held (A to Z, F1 to F12). Now: " +
                                       random_key_text() + ".",
