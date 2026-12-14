@@ -1379,8 +1379,9 @@ void book_next_style()
         return;
     }
     int64_t answer = -1;
-    const BookItem step = book_inventory_item(job.inventory, item, &answer);
-    log("booking: %08X into inventory %08X: %s (answer %llX)", item, job.inventory,
+    const uint32_t place_like = virtual_template(item);
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
+    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
         step == BookItem::Asked       ? "the game was asked to add it"
         : step == BookItem::NoPathset ? "the item database names no place for it"
                                       : "calls or record type missing",

@@ -333,7 +333,7 @@ bool booking_ready()
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
 // count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
 // (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer)
 {
     constexpr uint32_t kReason = 0xE4DF46D5u;
     if (game_answer)
@@ -341,9 +341,15 @@ BookItem book_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_an
     if (!booking_ready() || !inventory_calls_ready())
         return BookItem::CallsMissing;
     uint64_t res[4];
-    if (!call_booking(kItemPathset, {item, kReason, 0}, res))
-        return BookItem::CallsMissing;
-    const int32_t pathset = static_cast<int32_t>(res[0]);
+    // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
+    int32_t pathset = -1;
+    for (const uint32_t asked : {item, place_like}) {
+        if (!asked || pathset > 0)
+            continue;
+        if (!call_booking(kItemPathset, {asked, kReason, 0}, res))
+            return BookItem::CallsMissing;
+        pathset = static_cast<int32_t>(res[0]);
+    }
     if (pathset <= 0)
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
