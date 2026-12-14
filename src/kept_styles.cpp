@@ -5715,7 +5715,7 @@ std::atomic<bool> g_panel_hidden{false}; // R3 + down; shown again each time ran
 
 // 0.32.118 (Nico: keyboard too, keys shown for the device in use): the panel menu on the keyboard while the game
 // window has the focus. Arrows up / down move (held: repeat), left / right change, Enter selects, Backspace hides
-// the panel; Ctrl + Shift + R switches random mode.
+// the panel; the combo from the Controls tab (default Ctrl + R) switches random mode.
 bool game_has_focus()
 {
     DWORD pid = 0;

@@ -31,6 +31,7 @@ void log(const std::string& s)
 
 // ---- shared state (mutex) -----------------------------------------------------------------------------------------
 
+std::atomic<int> g_info_visible{20}; // lines the info window shows at once
 std::atomic<int> g_visible{9}; // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 
 struct State {
@@ -44,6 +45,11 @@ struct State {
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
     PadKind pad = PadKind::Xbox;
+    // 0.32.362 (Nico): a window over the menu that only shows text (the mod info) and can only be closed
+    bool info_open = false;
+    std::string info_title;
+    std::vector<std::string> info_lines;
+    int info_scroll = 0;
     std::string hint_key, hint_pad; // 0.32.360: the random look's combos, shown on the card left of the menu
     uint64_t serial = 0; // + 1 on every change the window must draw
 };
@@ -883,8 +889,9 @@ void render(const State& s)
                 }
             }
         }
+        const bool info = s.info_open;
         // footer: keys for the device in use
-        {
+        if (!info) {
             // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
             // white bold condensed capitals with a black outline, each followed by a white rounded key with dark text
             const Keys k = keys_for(s.device, s.pad, s.setup);
@@ -924,6 +931,65 @@ void render(const State& s)
             GdiFlush();
             p.measure(kf, L" "); // another font selected before this one goes
             DeleteObject(f);
+        }
+        if (info) {
+            // the info window: over the middle of the menu, the text in two columns, a scroll bar, one way out
+            const int bw = std::min(W - 2 * edge, u * 96), bh = H - 2 * top - u * 8;
+            const int bx = (W - bw) / 2, by = top + u * 4;
+            p.fill(bx - u * 2, by - u * 2, bw + u * 4, bh + u * 4, kPanel);
+            p.box(bx, by, bw, bh, u * 8 / 10, kPanel2, kBorder);
+            HFONT hf = p.font(22, FW_SEMIBOLD), lf = p.font(14, FW_NORMAL), vf = p.font(14, FW_SEMIBOLD), sf = p.font(13, FW_SEMIBOLD);
+            p.text(hf, kText, bx + u * 3, by + u * 2, wide(s.info_title));
+            const int head = u * 2 + p.measure(hf, L"X").cy + u * 3 / 2;
+            p.fill(bx + u * 3, by + head, bw - u * 6, std::max(1, u / 10), kBorder);
+            const int foot = u * 6;
+            const int line_h = u * 3;
+            const int area_y = by + head + u, area_h = bh - head - u - foot;
+            const int vis = std::max(3, area_h / line_h);
+            g_info_visible = vis;
+            const int n = static_cast<int>(s.info_lines.size());
+            const int first = std::clamp(s.info_scroll, 0, std::max(0, n - vis));
+            for (int i = first; i < n && i < first + vis; ++i) {
+                const std::string& line = s.info_lines[i];
+                const int ly = area_y + (i - first) * line_h;
+                size_t c = line.find(": "), skip = 2;
+                if (c == std::string::npos) {
+                    c = line.find(" = ");
+                    skip = 3;
+                }
+                if (c == std::string::npos) {
+                    p.text(sf, kAccent, bx + u * 3, ly + u / 2, wide(line));
+                    continue;
+                }
+                p.text(lf, kText2, bx + u * 3, ly + u / 2, wide(line.substr(0, c)));
+                RECT vr{bx + bw * 42 / 100, ly + u / 2, bx + bw - u * 5, ly + line_h};
+                SelectObject(mem, vf);
+                SetTextColor(mem, kText);
+                const std::wstring v = wide(line.substr(c + skip));
+                DrawTextW(mem, v.c_str(), static_cast<int>(v.size()), &vr, DT_SINGLELINE | DT_NOPREFIX | DT_PATH_ELLIPSIS);
+            }
+            if (n > vis) {
+                const int sw2 = std::max(3, u * 4 / 10), sx = bx + bw - u * 2 - sw2;
+                const int thumb_h = std::max(u * 3, area_h * vis / n);
+                const int thumb_y = area_y + (area_h - thumb_h) * first / (n - vis);
+                p.box(sx, area_y, sw2, area_h, sw2 / 2, kTrackOff, CLR_INVALID);
+                p.box(sx, thumb_y, sw2, thumb_h, sw2 / 2, kAccent, CLR_INVALID);
+            }
+            // close: the one thing to do here
+            const Keys k = keys_for(s.device, s.pad, s.setup);
+            HFONT kf = p.font(13, FW_BOLD), cf = p.font(14, FW_SEMIBOLD);
+            const int cap_h = u * 3;
+            const int kw = std::max(cap_h, static_cast<int>(p.measure(kf, k.close).cx) + u * 3 / 2);
+            const SIZE cs = p.measure(cf, L"Close");
+            int x = bx + bw - u * 3 - cs.cx - u - kw;
+            const int fy = by + bh - foot + (foot - cap_h) / 2;
+            p.box(x, fy, kw, cap_h, u * 7 / 10, RGB(255, 255, 255), CLR_INVALID);
+            const SIZE ks = p.measure(kf, k.close);
+            p.text(kf, RGB(24, 24, 27), x + (kw - ks.cx) / 2, fy + (cap_h - ks.cy) / 2, k.close);
+            p.text(cf, kText, x + kw + u, fy + (cap_h - cs.cy) / 2, L"Close");
+            if (n > vis)
+                p.text(lf, kDim, bx + u * 3, fy + (cap_h - p.measure(lf, L"X").cy) / 2,
+                       std::to_wstring(first + 1) + L" - " + std::to_wstring(std::min(n, first + vis)) + L" of " + std::to_wstring(n));
         }
         GdiFlush();
     }
@@ -1352,6 +1418,25 @@ void gui_set_page(int page)
     poke();
 }
 
+void gui_show_info(const std::string& title, const std::string& text)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.info_open = true;
+    g_state.info_title = title;
+    g_state.info_lines.clear();
+    size_t at = 0;
+    while (at < text.size()) {
+        size_t nl = text.find('\n', at);
+        if (nl == std::string::npos)
+            nl = text.size();
+        if (nl > at)
+            g_state.info_lines.push_back(text.substr(at, nl - at));
+        at = nl + 1;
+    }
+    g_state.info_scroll = 0;
+    ++g_state.serial;
+}
+
 void gui_set_random_hint(const std::string& keys, const std::string& pad)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1413,8 +1498,10 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             was_open = g_state.open;
             g_state.open = true;
             g_state.setup = req == 2 || (was_open && g_state.setup);
-            if (!was_open)
+            if (!was_open) {
                 g_state.page = 0;
+                g_state.info_open = false;
+            }
             g_state.waiting_vise = vise_menu_open;
             g_state.device = last_input_device();
             g_state.pad = last_pad_kind();
@@ -1529,6 +1616,23 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         return out;
     std::lock_guard<std::mutex> lock(g_mutex);
     State& s = g_state;
+    if (s.info_open) {
+        // the info window: scroll, or close it (back to the menu, which stays open)
+        const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
+        if (fire & (kB | kA))
+            s.info_open = false;
+        else if (fire & kUp)
+            s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
+        else if (fire & kDown)
+            s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
+        else if (fire & kLB)
+            s.info_scroll = std::clamp(s.info_scroll - g_info_visible.load(), 0, most);
+        else if (fire & kRB)
+            s.info_scroll = std::clamp(s.info_scroll + g_info_visible.load(), 0, most);
+        ++s.serial;
+        poke();
+        return out;
+    }
     if (fire & kB) {
         g_closed_setup = s.setup;
         s.open = false;
