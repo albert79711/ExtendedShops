@@ -1524,15 +1524,7 @@ void book_one_style(BookJob& job, uint32_t item)
         return;
     }
     int64_t answer = -1;
-    uint32_t place_like = virtual_template(item);
-    // The NPC hairstyles' template is the barber's first hair entry, known only once a barber's list was opened (and
-    // then kept in the ini). After a fresh install nobody had been to a barber: the hairstyle of a kept random look was
-    // not booked ("names no place for it"), the save did not hold it and both characters were bald after loading (Nico
-    // 2026-12-14 12:41, 1.0.13). A hairstyle of the game for this character names the same place, the hair slot.
-    if (!place_like && is_virtual_hair(item))
-        place_like = job.inventory == 0xC0000002u   ? g_options.tattoo_hair_lucia
-                     : job.inventory == 0xC0000003u ? g_options.tattoo_hair_jason
-                                                    : 0;
+    const uint32_t place_like = virtual_template(item);
     const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
     log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
         step == BookItem::Asked       ? "the game was asked to add it"
