@@ -574,6 +574,23 @@ void learn_add_record_type(uint64_t list)
 std::atomic<uint64_t> g_trace_until{0};
 std::atomic<int> g_trace_lines{0};
 
+// The transaction info's first 12 cells, and 8 cells behind each that points to readable memory.
+void log_transaction_info(const uint64_t* info)
+{
+    if (!readable(info, 12 * sizeof(uint64_t)))
+        return;
+    char line[260];
+    for (int i = 0; i < 12; ++i) {
+        const uint64_t v = info[i];
+        int len = std::snprintf(line, sizeof line, "trace: transaction info cell %d: %llX", i, (unsigned long long)v);
+        const auto* behind = reinterpret_cast<const uint64_t*>(v);
+        if (v > 0x10000 && readable(behind, 8 * sizeof(uint64_t)))
+            for (int j = 0; j < 8 && len > 0 && len < static_cast<int>(sizeof line) - 20; ++j)
+                len += std::snprintf(line + len, sizeof line - len, " %llX", (unsigned long long)behind[j]);
+        g_dev_log(line);
+    }
+}
+
 void trace_call(size_t site, const NativeCallContext* c)
 {
     const char* name = kAliasSites[site].name;
@@ -600,7 +617,16 @@ void trace_call(size_t site, const NativeCallContext* c)
                       (unsigned long long)r[3], (unsigned long long)r[4], (unsigned long long)r[5],
                       (unsigned long long)r[6], (unsigned long long)r[7]);
         g_dev_log(line);
+        if (readable(r, 10 * sizeof(uint64_t))) {
+            std::snprintf(line, sizeof line, "trace: its record, cells 8-9: %llX %llX", (unsigned long long)r[8],
+                          (unsigned long long)r[9]);
+            g_dev_log(line);
+        }
     }
+    // What a shop purchase tells the transaction (price, source) before it is applied: to build one for a kept
+    // random look the way the shop does.
+    if (std::strstr(name, "SET_TRANSACTION") && n > 1 && c->args[1] > 0x10000)
+        log_transaction_info(reinterpret_cast<const uint64_t*>(c->args[1]));
 }
 
 // Research: every call the game makes about one style (the first NPC styles a shop previews while the price range
