@@ -429,7 +429,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 
 | Schlüssel | Standard | Bedeutung |
 |---|:---:|---|
-| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen |
+| `notifications` | 2 | Wie viele Meldungen der Mod zeigt: 0 keine, 1 nur Probleme, 2 Probleme und Aktionen. Eine Meldung, dass angepasste Styles aus sind, ist immer ein Fenster, das man mit OK schließt |
 | `shop_notices` | 1 | Meldungen erscheinen im eigenen kleinen Fenster des Mods; `0`: in der Hinweisbox des Spiels |
 | `notice_corner` | 0 | Ecke dieses Fensters: 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links |
 | `check_updates` | 1 | Fragt GitHub einmal pro Spielstart, ob es ein neueres Release gibt. Es wird nichts heruntergeladen |

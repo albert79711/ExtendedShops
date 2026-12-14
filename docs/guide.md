@@ -419,7 +419,7 @@ Changes in the ini are read at the next game start.
 
 | Key | Default | Meaning |
 |---|:---:|---|
-| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions |
+| `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. A message that fitted styles are off is always a box to close with OK |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `check_updates` | 1 | Asks GitHub once per game start whether a newer release exists. Nothing is downloaded |

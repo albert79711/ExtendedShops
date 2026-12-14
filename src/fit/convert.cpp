@@ -642,8 +642,10 @@ static void refresh_old_conversion()
     fclose(f);
     if (any_listed_but_folder_gone() && !esconvert_running_elsewhere()) {
         log("converted styles are listed but the folder \"converted\" is missing: converting them again");
-        notify(Notice::Problem, "convert",
-               "The fitted styles' files are missing: fitting them again (in the background)");
+        notify_alert("converted_missing",
+                     "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for "
+                     "now and the game's own models are used. The mod fits them again in the background; they come "
+                     "back on their own when that is done.");
         convert_start();
         return;
     }

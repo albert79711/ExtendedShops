@@ -1137,15 +1137,15 @@ void poll_dressing(double dt)
             return; // The hair swap, no kept-style checks
         }
         log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
-        if (g_dress_why && !ok)
-            notify(Notice::Problem, "dress-failed", "Your bought NPC styles could not be put back on");
-        else if (g_dress_why && g_dress_put_on) {
+        // 1.0.28 (Nico): these are log lines only, no messages on screen
+        if (g_dress_why && ok && g_dress_put_on) {
             const std::string n = std::to_string(g_dress_put_on);
             const std::string why = g_dress_why;
-            notify(Notice::Action, why.c_str(),
-                   why == "after-load"  ? n + " NPC styles were set after loading"
-                   : why == "companion" ? n + " styles of the other character were set"
-                                        : n + " NPC styles were taken off by the game and put back on");
+            log("kept NPC styles: %s",
+                (why == "after-load"  ? n + " NPC styles were set after loading"
+                 : why == "companion" ? n + " styles of the other character were set"
+                                      : n + " NPC styles were taken off by the game and put back on")
+                    .c_str());
         }
         g_dress_why = nullptr;
         g_just_dressed = ok;
@@ -1156,9 +1156,7 @@ void poll_dressing(double dt)
     }
     if (g_waited > kLoadGiveUpSeconds) {
         g_dress_quiet = false;
-        log("kept NPC styles: the look did not load in time");
-        if (g_dress_why)
-            notify(Notice::Problem, "dress-failed", "Your bought NPC styles did not load in time, trying again later");
+        log("kept NPC styles: the look did not load in time, trying again later");
         g_dress_why = nullptr;
         finish_dressing();
     }
@@ -1609,16 +1607,14 @@ void book_next_style()
         if (!job.waiting) {
             log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
                 job.items.size());
-            // Until then a save does not hold the kept look: the player has to know.
-            notify(Notice::Problem, "keep-waits-for-shop",
-                   "Random look style not saved yet: step into any style shop once, then save");
+            log("booking: random look style not saved yet: step into any style shop once, then save");
         }
         job.waiting = true;
         job.next_at = now + 2000;
         return;
     }
     if (job.waiting)
-        notify(Notice::Action, "keep-waits-for-shop", "Random look style booked: your next save holds it");
+        log("booking: random look style booked: the next save holds it");
     job.waiting = false;
     // All at once: the save holds what the inventory holds when it is written, and a player saves right after
     // keeping a look (2026-12-14 08:20: one style per half second, the save 6 s later kept the first 11 of 41).
@@ -2142,9 +2138,6 @@ bool tidy_old_makeup_and_nails(uint32_t model)
             }
             log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be",
                 inv, worn, used, failed);
-            if (failed)
-                notify(Notice::Problem, "tidy-failed",
-                       std::to_string(failed) + " old NPC make-ups/nails could not be cleared from the inventory");
             return true;
         }
     }
@@ -2891,8 +2884,6 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                     asked ? ++gone : ++kept_owned;
                 }
             log("NPC make-up or nails, pass 1: %d older ones of the kind used up, %d could not be", gone, kept_owned);
-            if (kept_owned)
-                notify(Notice::Problem, "tidy-failed", "The old make-up/nails could not be cleared from the inventory");
         }
         for (const AppearanceItem& other : kVirtualStyleKits)
             if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
