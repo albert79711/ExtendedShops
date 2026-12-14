@@ -16,7 +16,7 @@ update_notes="${3:-true}"
 repo="${GITHUB_REPOSITORY:?owner/name}"
 api="https://www.virustotal.com/api/v3"
 direct_upload_limit=$((32 * 1024 * 1024))
-poll_seconds=20     # the free key allows 4 requests a minute
+poll_seconds=15     # one request per wait: the free key allows 4 requests a minute
 max_wait_seconds=900
 marker_start="<!-- virustotal -->"
 marker_end="<!-- /virustotal -->"
@@ -66,39 +66,64 @@ upload() {
     vt -X POST -F "file=@$file" "$url" | jq -r .data.id
 }
 
-# Prints "malicious suspicious engines" once the analysis is done.
-wait_for_analysis() {
-    local id="$1" waited=0 answer
-    while ((waited < max_wait_seconds)); do
-        sleep "$poll_seconds"
-        waited=$((waited + poll_seconds))
-        answer="$(vt "$api/analyses/$id")" || continue
-        if [[ "$(jq -r .data.attributes.status <<< "$answer")" == "completed" ]]; then
-            jq -r '.data.attributes.stats | "\(.malicious) \(.suspicious) \(.malicious + .suspicious + .undetected + .harmless)"' <<< "$answer"
-            return 0
-        fi
-    done
-    return 1
+stats_jq='"\(.malicious) \(.suspicious) \(.malicious + .suspicious + .undetected + .harmless)"'
+
+# Prints "malicious suspicious engines" if VirusTotal already knows the file (same SHA-256), so nothing is uploaded.
+known_result() {
+    local answer
+    answer="$(vt "$api/files/$1" 2> /dev/null)" || return 1
+    jq -er ".data.attributes | select(.last_analysis_date != null) | .last_analysis_stats | $stats_jq" <<< "$answer"
 }
 
-scan_file() {
-    local file="$1" name sha id result malicious suspicious engines
-    name="$(basename "$file")"
-    sha="$(sha256sum "$file" | cut -d' ' -f1)"
-    if ! id="$(upload "$file")" || [[ -z "$id" || "$id" == null ]]; then
-        warn "upload of $name failed"
-        rows+=("| \`$name\` | upload failed | |")
-        return
-    fi
-    if ! result="$(wait_for_analysis "$id")"; then
-        warn "no result for $name after $max_wait_seconds s"
-        rows+=("| \`$name\` | still running | [report](https://www.virustotal.com/gui/file/$sha) |")
-        return
-    fi
+# Prints "malicious suspicious engines" if the analysis is done.
+finished_analysis() {
+    local answer
+    answer="$(vt "$api/analyses/$1")" || return 1
+    jq -er "select(.data.attributes.status == \"completed\") | .data.attributes.stats | $stats_jq" <<< "$answer"
+}
+
+add_row() {
+    local name="$1" sha="$2" result="$3" malicious suspicious engines
     read -r malicious suspicious engines <<< "$result"
-    local hits=$((malicious + suspicious))
-    rows+=("| \`$name\` | $hits / $engines | [report](https://www.virustotal.com/gui/file/$sha) |")
-    echo "$name: $hits of $engines engines report it (sha256 $sha)"
+    rows+=("| \`$name\` | $((malicious + suspicious)) / $engines | [report](https://www.virustotal.com/gui/file/$sha) |")
+    echo "$name: $((malicious + suspicious)) of $engines engines report it (sha256 $sha)"
+}
+
+# Known files are answered at once; the others are all uploaded first and then waited for together, one request at
+# a time in turn (the free key allows 4 a minute), instead of one file after the other.
+scan_files() {
+    local file name sha id result
+    local -a wait_names=() wait_shas=() wait_ids=()
+    for file in "$work"/*; do
+        [[ -f "$file" ]] || continue
+        name="$(basename "$file")"
+        sha="$(sha256sum "$file" | cut -d' ' -f1)"
+        if result="$(known_result "$sha")"; then
+            add_row "$name" "$sha" "$result"
+            continue
+        fi
+        if ! id="$(upload "$file")" || [[ -z "$id" || "$id" == null ]]; then
+            warn "upload of $name failed"
+            rows+=("| \`$name\` | upload failed | |")
+            continue
+        fi
+        wait_names+=("$name") wait_shas+=("$sha") wait_ids+=("$id")
+    done
+    local waited=0 i
+    while ((${#wait_ids[@]} > 0 && waited < max_wait_seconds)); do
+        for i in "${!wait_ids[@]}"; do
+            sleep "$poll_seconds"
+            waited=$((waited + poll_seconds))
+            if result="$(finished_analysis "${wait_ids[$i]}")"; then
+                add_row "${wait_names[$i]}" "${wait_shas[$i]}" "$result"
+                unset 'wait_ids[i]' 'wait_names[i]' 'wait_shas[i]'
+            fi
+        done
+    done
+    for i in "${!wait_ids[@]}"; do
+        warn "no result for ${wait_names[$i]} after $max_wait_seconds s"
+        rows+=("| \`${wait_names[$i]}\` | still running | [report](https://www.virustotal.com/gui/file/${wait_shas[$i]}) |")
+    done
 }
 
 write_notes() {
@@ -117,9 +142,7 @@ fi
 [[ -z "$only" ]] && add_asi_from_zip
 
 rows=()
-for file in "$work"/*; do
-    [[ -f "$file" ]] && scan_file "$file"
-done
+scan_files
 if ((${#rows[@]} == 0)); then
     warn "no files to scan in release $release_id"
     exit 0
