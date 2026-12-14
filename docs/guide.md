@@ -570,7 +570,8 @@ collection, put the kept styles into it, let the game load it and apply it to th
 | `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp` | The mod's own menu window, the small message window and side panels, input |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
-| `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup |
+| `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup; `install_hooks` puts the hooks of the units below in place |
+| `native_hooks_lists.cpp`, `native_hooks_tabs.cpp`, `native_hooks_ui.cpp`, `native_hooks_logo.cpp`, `native_hooks_internal.hpp` | What a shop list holds, the mod's own tabs in the shop tree, text lookup and item marks, the logo on the tiles |
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |

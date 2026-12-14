@@ -1,0 +1,348 @@
+// Hooks on the game's UI code: the text lookup (the mod's own labels), the alert's buttons, the mark on the mod's
+// items (UI data copy and data binding), and the layout research.
+#include "native_hooks_internal.hpp"
+
+namespace extshops::shop_hooks {
+
+namespace {
+
+// The game's text lookup: (table selector, label hash, a flag, unused) -> text entry or null. The flag is 1 from
+// "does this label exist" and 0 from the lookup the shop menus use; both are answered. A label
+// the game does not know is answered with one of our own texts (item_texts.cpp): the names of the NPC styles. Found
+// and documented by the VISE project (VISE::_SET_TEXT_LABEL, MIT). A plain text entry is {vtable, words}; slot 1
+// of that vtable hands out the words.
+constexpr uint32_t kTextLookupRva = 0x037580D0u;
+
+constexpr uint8_t kTextLookupCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55,
+                                       0x53, 0x48, 0x83, 0xEC, 0x78, 0xC5, 0xF9, 0x7F, 0x74, 0x24, 0x60};
+
+constexpr uint32_t kPlainTextVtableRva = 0x06501A20u;
+
+constexpr uint32_t kPlainTextWordsRva = 0x03756770u; // slot 1 of that vtable
+
+constexpr uint32_t kRemoveMakeupLabel = 0xF8C0D865u; // "Remove Makeup"
+
+constexpr uint32_t kRemovePolishLabel = 0xEF364213u; // "Remove Polish"
+
+using TextLookupFn = TextEntry* (*)(uint64_t* selector, uint32_t label, bool is_hash, void* unused);
+
+TextLookupFn g_orig_text_lookup = nullptr;
+
+TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
+{
+    const HookTimer timer(Timed::TextLookup);
+    TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
+    // 0.32.218 showed "Remove Makeup" empty on tiles of another kind. The label is looked up only once,
+    // when the script makes the prompt (right after a purchase, 23:36:25), not when the tile changes: it hid the
+    // real prompt after a make-up purchase and never reached the leftover one on beards. Taken out again.
+    const bool own = !e && is_own_text_label(label);
+    if (developer()) {
+        // The labels looked up around an NPC style's name, to see what the menu asks for and in which order.
+        static std::atomic<int> after{0}, shown{0};
+        static std::atomic<uint32_t> before[4];
+        static std::atomic<unsigned> at{0};
+        if (own && shown.load() < 6) {
+            shown.fetch_add(1);
+            char line[160];
+            std::snprintf(line, sizeof line, "dev: text lookup of own label %08X, before it: %08X %08X %08X %08X", label,
+                          before[(at + 0) % 4].load(), before[(at + 1) % 4].load(), before[(at + 2) % 4].load(),
+                          before[(at + 3) % 4].load());
+            g_log(line);
+            after = 8;
+        } else if (after.load() > 0) {
+            after.fetch_sub(1);
+            char line[96];
+            std::snprintf(line, sizeof line, "dev:   then %08X (%s)", label, e ? "game" : own ? "own" : "unknown");
+            g_log(line);
+        }
+        before[at.fetch_add(1) % 4].store(label);
+    }
+    if (uint32_t watched = 0; developer() && item_calls_watched(&watched)) {
+        // The texts the menu fetches while a watched style is highlighted (its price line, "sold out" ...).
+        static std::atomic<int> lines{0};
+        if (lines.fetch_add(1) < 160) {
+            char words[41] = {};
+            SIZE_T got = 0;
+            if (e && e->words)
+                ReadProcessMemory(GetCurrentProcess(), e->words, words, 40, &got);
+            for (char& ch : words)
+                if (ch && (static_cast<unsigned char>(ch) < 0x20 || static_cast<unsigned char>(ch) > 0x7E))
+                    ch = '?';
+            char line[160];
+            std::snprintf(line, sizeof line, "watch %08X: text %08X (%s) \"%s\"", watched, label,
+                          e ? "game" : own ? "own" : "unknown", words);
+            g_log(line);
+        }
+    }
+    // A style of the other character carries labels of the mod's own that read like the game's (item_marks.cpp).
+    if (!e && !own)
+        if (const uint32_t game_label = game_label_of(label))
+            return g_orig_text_lookup(selector, game_label, is_hash, unused);
+    if (own) {
+        // The alert screen takes a text only from a table it counts as loaded: the game's "any table" id says so
+        // (VISE's text hook does the same for its pages).
+        if (is_alert_label(label)) {
+            constexpr uint64_t kAnyTable = 0xFFFFFFFEA5B67FD4ull;
+            if (selector)
+                *selector = kAnyTable;
+            if (unused)
+                *static_cast<uint64_t*>(unused) = kAnyTable;
+        }
+        return own_text_entry(label);
+    }
+    return e;
+}
+
+} // namespace
+
+// install_hooks: the text lookup, only where a plain text entry looks the way the mod's own entries are built.
+void hook_text_lookup(uintptr_t image_base, HookReport& r)
+{
+    const auto* vtable = reinterpret_cast<const uintptr_t*>(image_base + kPlainTextVtableRva);
+    if (vtable[1] == image_base + kPlainTextWordsRva &&
+        hook_code(image_base, kTextLookupRva, kTextLookupCode, sizeof kTextLookupCode, &detour_text_lookup,
+                  &g_orig_text_lookup, "text lookup", r.details)) {
+        item_texts_set_vtable(vtable);
+        ++r.installed;
+    } else {
+        r.details += "text lookup: left alone, NPC styles keep their template's name\n";
+    }
+}
+
+namespace {
+
+// ---- the mod's alert (alert_dialog.cpp) ----------------------------------------------------------------------------
+
+// The game's handler of an alert's button events (manager, event). The mod's alert closes on any button.
+constexpr uint32_t kAlertButtonRva = 0x02358620u;
+
+constexpr uint8_t kAlertButtonCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                        0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x38};
+
+using AlertButtonFn = void (*)(void* manager, void* event);
+
+AlertButtonFn g_orig_alert_button = nullptr;
+
+void detour_alert_button(void* manager, void* event)
+{
+    g_orig_alert_button(manager, event);
+    alert_button_pressed(g_game_base, manager, event);
+}
+
+} // namespace
+
+// install_hooks: the alert closes on any button (not counted as a hook the mod needs).
+void hook_alert_buttons(uintptr_t image_base, HookReport& r)
+{
+    hook_code(image_base, kAlertButtonRva, kAlertButtonCode, sizeof kAlertButtonCode, &detour_alert_button,
+              &g_orig_alert_button, "alert buttons", r.details);
+}
+
+namespace {
+
+// ---- the mod's mark on its items (item_marks.cpp) ---------------------------------------------------------------
+
+// Copies one item's UI data (key, labels, images) into the lists the script gets from
+// ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA: (out, block, list type, list type).
+constexpr uint32_t kUiDataCopyRva = 0x01A87D70u;
+
+constexpr uint8_t kUiDataCopyCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x28, 0x8B, 0x02, 0x48, 0x89, 0xCE};
+
+using UiDataCopyFn = void* (*)(void* out, const void* block, void* a3, void* a4);
+
+UiDataCopyFn g_orig_ui_data_copy = nullptr;
+
+void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
+{
+    const HookTimer timer(Timed::UiData);
+    const void* marked = marked_ui_block(block);
+    if (developer() && marked != block) {
+        static std::atomic<uint32_t> logged{0};
+        const uint32_t n = marked_item_count();
+        if (n != logged.exchange(n) && n <= 5) {
+            char line[96];
+            std::snprintf(line, sizeof line, "dev: UI data of item %08X handed out with the mod's labels",
+                          *static_cast<const uint32_t*>(block));
+            g_log(line);
+        }
+    }
+    return g_orig_ui_data_copy(out, marked, a3, a4);
+}
+
+// One step of the menu's data binding: copies one value of a model into one property of a widget. The source
+// answers through its virtual functions where the value lies (11th) and how many bytes it has (12th).
+constexpr uint32_t kBindValueRva = 0x0100B0C0u;
+
+constexpr uint8_t kBindValueCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57,
+                                      0x55, 0x53, 0x48, 0x81, 0xEC, 0x88, 0x00, 0x00, 0x00};
+
+constexpr size_t kAddressSlot = 10;
+
+constexpr size_t kSizeSlot = 11;
+
+using BindValueFn = uint64_t (*)(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6);
+
+BindValueFn g_orig_bind_value = nullptr;
+
+bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_base + 0x05F41000u; }
+
+uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
+{
+    const HookTimer timer(Timed::MenuBinding);
+    void* badge = nullptr;
+    if (source) {
+        const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
+        const auto v = reinterpret_cast<uintptr_t>(vtable);
+        // Only sources whose virtual table and getters lie in the game's own data and code.
+        if (v > g_game_base + 0x05F41000u && v < g_game_base + 0x0ABCF000u && in_game_code(vtable[kAddressSlot]) &&
+            in_game_code(vtable[kSizeSlot])) {
+            using Getter = uintptr_t (*)(void*);
+            const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
+            if (size == 8 || size == 1) { // also with the logo off: the tile's style is asked for (kit loading)
+                const int tile = mark_tile_picture(
+                    reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)), size, mod_picture_key());
+                static std::atomic<int> lines{0};
+                if (tile && lines.fetch_add(1) < 12)
+                    g_log(tile == 1 ? "remove tile: logo set as its picture" :
+                          tile == 2 ? "remove tile: logo set in place of the picture it came with" :
+                                      "remove tile: logo NOT set (its model looks different)");
+            }
+            if (size == sizeof(uint32_t)) { // a label is 4 bytes
+                auto* value = reinterpret_cast<uint32_t*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source));
+                badge = mark_bound_value(value, source, developer(), [](const char* line) { g_log(line); });
+            }
+        }
+    }
+    {
+        // Every 3 s while menus bind values: how the mod's tiles were found (a line only when it changed).
+        static std::atomic<uint64_t> next{0};
+        static SafeMutex mutex;
+        static std::string last;
+        const uint64_t now = GetTickCount64();
+        uint64_t due = next.load(std::memory_order_relaxed);
+        if (now >= due && next.compare_exchange_strong(due, now + 3000)) {
+            std::string line = tile_picture_counts();
+            if (!mod_picture_key())
+                line += "; the logo's picture key is NOT set";
+            std::lock_guard<SafeMutex> g(mutex);
+            if (line != last) {
+                last = line;
+                g_log(line);
+            }
+            log_stand_in_entry();
+            const std::vector<uint32_t> fresh = take_new_tile_styles();
+            for (size_t at = 0; at < fresh.size(); at += 40) {
+                std::string tiles = "tiles: NPC styles shown for the first time:";
+                for (size_t i = at; i < fresh.size() && i < at + 40; ++i) {
+                    char k[12];
+                    std::snprintf(k, sizeof k, " %08X", fresh[i]);
+                    tiles += k;
+                }
+                g_log(tiles);
+            }
+        }
+    }
+    const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);
+    badge_bound(badge);
+    return result;
+}
+
+} // namespace
+
+// install_hooks: the mark on the mod's items needs both hooks.
+void hook_item_marks(uintptr_t image_base, HookReport& r)
+{
+    const bool marks =
+        hook_code(image_base, kUiDataCopyRva, kUiDataCopyCode, sizeof kUiDataCopyCode, &detour_ui_data_copy,
+                  &g_orig_ui_data_copy, "item UI data copy", r.details) &&
+        hook_code(image_base, kBindValueRva, kBindValueCode, sizeof kBindValueCode, &detour_bind_value,
+                  &g_orig_bind_value, "menu data binding", r.details);
+    r.installed += marks ? 2 : 0;
+}
+
+namespace {
+
+// Research (developer mode, [Developer] layout_dump=1): the game turns a list of layout source elements into
+// widgets here; ui_research.cpp writes each element tree to a file before the game reads it. VISE detours the same
+// function for its pause rows.
+constexpr uint32_t kLayoutParseRva = 0x04062610u;
+
+constexpr uint8_t kLayoutParseCode[] = {0x55, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56,
+                                        0x57, 0x53, 0x48, 0x81, 0xEC, 0xA8, 0x00, 0x00, 0x00};
+
+using LayoutParseFn = void (*)(void* parser, void* element, void* destination);
+
+LayoutParseFn g_orig_layout_parse = nullptr;
+
+bool g_layout_research = false;
+
+void detour_layout_parse(void* parser, void* element, void* destination)
+{
+    ui_research_layout(element);
+    g_orig_layout_parse(parser, element, destination);
+}
+
+// The pause menu research (ui_research.cpp pause_research): before and after the call, so a row VISE puts
+// into the list inside its own detour of this function shows on one side.
+bool g_pause_research = false;
+
+void detour_layout_parse_pause(void* parser, void* element, void* destination)
+{
+    pause_icon_before_parse(element);
+    pause_research(element, false);
+    g_orig_layout_parse(parser, element, destination);
+    pause_research(element, true);
+}
+
+} // namespace
+
+// install_hooks: the developer research on the menu layout parser, when one of the two is switched on.
+void hook_layout_research(uintptr_t image_base, HookReport& r)
+{
+    if (g_layout_research) {
+        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                                 &detour_layout_parse, &g_orig_layout_parse, "menu layout parser (developer)",
+                                 r.details);
+        ++r.wanted;
+    } else if (g_pause_research) {
+        g_allow_rel_jump = true;
+        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                                 &detour_layout_parse_pause, &g_orig_layout_parse, "menu layout parser (pause research)",
+                                 r.details);
+        g_allow_rel_jump = false;
+        ++r.wanted;
+    }
+}
+
+} // namespace extshops::shop_hooks
+
+namespace extshops {
+
+using namespace shop_hooks;
+
+// The words of a text label as the game (or the mod, for its own labels) would show them; false: unknown label or the
+// lookup is not hooked. For the worn-styles list (worn_styles.cpp).
+bool game_text(uint32_t label, std::string& out)
+{
+    out.clear();
+    if (!g_orig_text_lookup || !label)
+        return false;
+    uint64_t selector = 0xFFFFFFFEA5B67FD4ull; // the "any table" id the shop menus pass
+    const TextEntry* e = detour_text_lookup(&selector, label, false, nullptr);
+    if (!e || !e->words)
+        return false;
+    char words[97] = {};
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), e->words, words, 96, &got);
+    out = words;
+    return !out.empty();
+}
+
+void set_layout_research(bool on)
+{
+    g_layout_research = on;
+}
+
+void set_pause_research(bool on) { g_pause_research = g_pause_research || on; }
+
+} // namespace extshops

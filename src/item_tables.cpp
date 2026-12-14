@@ -91,15 +91,7 @@ bool sorted(const uint8_t* arr, size_t n, size_t stride)
 // An item's UI data entry: key, 0, key, 0, then {labels*, u16 count, u16 capacity} at +0x10 and the same for images
 // at +0x20. A label is {type, 0, u32* values, u16 count, u16 capacity, 0}. Hairstyles and tattoos have 73186832 (the
 // name) and 1E32A1BB (the same again); piercings have 00DCA6E6 and 1E32A1BB (the name) and 73186832 (the material).
-struct UiLabel {
-    uint32_t type;
-    uint32_t pad;
-    const uint32_t* values;
-    uint16_t count;
-    uint16_t capacity;
-    uint32_t pad2;
-};
-static_assert(sizeof(UiLabel) == 24);
+// (UiLabel is in item_tables.hpp.)
 constexpr uint32_t kUiName = 0x73186832u;
 constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
