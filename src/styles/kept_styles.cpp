@@ -2401,6 +2401,84 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
     return false;
 }
 
+// Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
+// not in the save's inventory (count 0, left out) or still waited for its fitted files, and the character stood there
+// bald. Whatever the reason, the head is never left bare: when the player wears no hairstyle at all for a few seconds
+// outside shops, loading and the random look, the own hairstyle goes on (a kept hairstyle that comes back replaces it
+// like any hairstyle in the slot).
+bool never_leave_head_bare(EntityHandle ped, uint32_t model)
+{
+    static uint64_t bare_since = 0, last_put = 0, looked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - looked < 1000)
+        return false;
+    looked = now;
+    bool parked = false;
+    {
+        std::lock_guard<SafeMutex> g(g_parked_mutex);
+        const auto it = g_parked_now.find(model);
+        parked = it != g_parked_now.end() && !it->second.empty();
+    }
+    std::vector<uint32_t> on, parts;
+    if (g_state != Dress::Idle || shop_menu_open() || g_in_loading || g_random_on.load() || parked ||
+        ms_since_last_preview() < 6000 || !ped_worn_kits(ped, on, parts) ||
+        std::any_of(on.begin(), on.end(), [](uint32_t k) { return is_hair_kit(k); })) {
+        bare_since = 0;
+        return false;
+    }
+    if (!bare_since)
+        bare_since = now;
+    if (now - bare_since < 4000 || now - last_put < 30000)
+        return false;
+    const char* where = "";
+    const std::vector<uint32_t> own = own_hair_to_put_back(model, &where);
+    if (own.empty())
+        return false;
+    last_put = now;
+    bare_since = 0;
+    log("model %08X wears no hairstyle: the own hairstyle goes on (%s, %zu kits, first %08X)", model, where, own.size(),
+        own[0]);
+    g_put_on_extra.insert(g_put_on_extra.end(), own.begin(), own.end());
+    start_dressing(ped, model, true);
+    return true;
+}
+
+// The save keeps one hairstyle per character: with a hairstyle of the game still marked worn in the inventory beside
+// the kept NPC hairstyle, the game's came back after loading (CNF log 2026-12-14 13:13:28: Jason's 1DB87671, put on
+// as own hair earlier, back instead of the kept 119F64E5; Lucia, with no game hairstyle item, kept hers). Like the
+// barber's purchase ("out <old> not worn"), the game's hairstyle is taken off in the inventory.
+bool unmark_game_hair_beside_kept_hair(uint32_t model)
+{
+    static uint64_t looked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - looked < 3000 || shop_menu_open() || g_in_loading || g_random_on.load())
+        return false;
+    looked = now;
+    const uint32_t inventory = inventory_of_model(model);
+    if (!inventory || !inventory_calls_ready())
+        return false;
+    bool kept_hair_worn = false;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (is_virtual_hair(k) && inventory_item_count(inventory, k) && inventory_item_worn(inventory, k))
+                    kept_hair_worn = true;
+    }
+    if (!kept_hair_worn)
+        return false;
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (a.group == StyleGroup::Hair && a.sub_page == 0 && inventory_item_worn(inventory, a.hash)) {
+            int64_t answer = -1;
+            const TakeOff step = take_off_inventory_item(inventory, a.hash, &answer);
+            log("game hairstyle %08X was still marked worn beside the kept NPC hairstyle in inventory %08X: %s "
+                "(answer %llX)",
+                a.hash, inventory, step == TakeOff::Asked ? "taken off there" : "could not be taken off",
+                static_cast<unsigned long long>(answer));
+        }
+    return false;
+}
+
 // 0.32.360 (Nico 23:39 "also Jason in the wheel"): the same for the other character's ped standing by. Their
 // kept styles stream the files fitted for them (body_fit g_comp), but a slot the game loaded first, or a
 // file fitted anew in this session, kept the old shape for good: nothing ever took the style off that ped.
@@ -3254,6 +3332,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (park_styles_with_old_shape(ped, model))
         return;
+    if (never_leave_head_bare(ped, model))
+        return;
+    unmark_game_hair_beside_kept_hair(model);
     if (park_companions_styles_with_old_shape(host, model))
         return;
     tell_body_fit_both_characters_styles(model);
@@ -3440,6 +3521,14 @@ void book_kept_styles_not_held(uint32_t model)
     }
     std::erase_if(items, [&](uint32_t k) { return inventory_item_count(inventory, k) != 0; });
     log("random look: %zu kept styles the inventory does not hold are booked into it", items.size());
+    // The game takes hairstyles, hair colours and beards into the inventory only when the character wears them (the
+    // add record leaves them at count 0). Kept 2 s after a roll, Jason's rolled hairstyle was not on yet (CNF log
+    // 2026-12-14 13:05:07): left out at count 0, never worn, never booked, bald. Until the inventory holds them they
+    // count as held for a minute, so the dressing puts them on and the game books them.
+    {
+        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
+        g_booked_back[model] = {items, GetTickCount64() + 60000};
+    }
     queue_booking(inventory, items);
 }
 
@@ -3476,6 +3565,41 @@ void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_stat
 
 // Keep the look on now. Random mode ends without putting the old look back: the backup goes, the rolled NPC
 // styles become normal kept styles of this character (they were kept + "free" while random was on).
+namespace {
+
+// The rolled hairstyle can still be on its way when the look is kept: its outfit is loaded first, and until then the
+// hairstyle of the roll before stays on (CNF log 2026-12-14 13:05:07, Jason kept 2 s after the roll: 80FC55B0 worn,
+// rolled 007641F6 never on). The player keeps what they see, so a worn NPC hairstyle takes the place of a kept one
+// that is not on.
+void keep_the_hairstyle_that_is_worn(uint32_t model)
+{
+    std::vector<uint32_t> on, parts;
+    if (!g_dress_ped.valid() || !ped_worn_kits(g_dress_ped, on, parts))
+        return;
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    if (it == g_kept.end())
+        return;
+    std::vector<uint32_t>& kept = it->second;
+    uint32_t worn = 0;
+    for (uint32_t k : on)
+        if (is_virtual_hair(k) && std::find(kept.begin(), kept.end(), k) == kept.end())
+            worn = k;
+    if (!worn)
+        return;
+    for (uint32_t& k : kept)
+        if (is_virtual_hair(k) && !wears(on, parts, k)) {
+            log("random look: kept hairstyle %08X was not on yet: the worn %08X is kept instead", k, worn);
+            if (const auto f = g_free.find(model); f != g_free.end())
+                std::replace(f->second.begin(), f->second.end(), k, worn);
+            k = worn;
+            g_dirty = true;
+            return;
+        }
+}
+
+} // namespace
+
 void kept_styles_keep_random_look()
 {
     if (!g_random_on.load())
@@ -3490,6 +3614,7 @@ void kept_styles_keep_random_look()
         g_backup_from_file = false;
     }
     DeleteFileW(backup_file().c_str());
+    keep_the_hairstyle_that_is_worn(model);
     size_t n = 0;
     uint32_t keep_makeup = 0, keep_nails = 0;
     {

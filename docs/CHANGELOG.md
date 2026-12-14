@@ -6,7 +6,14 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- A kept random look keeps its hairstyle after saving and loading, also when no barber was visited yet (both
+  characters were bald after a fresh install).
+- NPC hairstyles know their place in the inventory from the first start, not only after a barber visit.
+- A character is never left bald: when no hairstyle is worn outside shops and the random look, the own hairstyle
+  goes on.
+- A random look kept right after a roll keeps the hairstyle that is on, also when the rolled one was not on yet.
 
 ## 1.0.13 - 2026-12-14
 
