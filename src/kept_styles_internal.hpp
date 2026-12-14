@@ -75,7 +75,7 @@ constexpr uint64_t kInventoryOfPed = 0x5C09919CEC2DCB5Dull; // INVENTORY::_INVEN
 constexpr uint64_t kItemQuantity = 0x0368842118780FA2ull;   // INVENTORY::_INVENTORY_GET_ITEM_QUANTITY_WITH_ITEMID(inv, item, bool) -> i32
 extern KeptStylesOptions g_options;
 extern std::wstring g_file;
-extern void (*g_log)(const std::string&) ;
+extern void (*g_log)(const std::string&);
 extern std::atomic<uint32_t> g_last_kit;
 extern std::atomic<uint64_t> g_last_kit_ms;
 extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
@@ -85,14 +85,14 @@ extern SafeMutex g_mutex;
 extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
-extern uint32_t g_pending_kit ;
-extern uint64_t g_pending_ms ;
+extern uint32_t g_pending_kit;
+extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
 extern std::atomic<uint64_t> g_booked_ms;
 extern std::atomic<uint32_t> g_player_model;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
 extern std::atomic<bool> g_player_dressed;
-extern bool g_dirty ;
+extern bool g_dirty;
 template <typename... A>
 void log(const char* fmt, A... a)
 {
@@ -111,7 +111,7 @@ bool backup_lists_of(uint32_t model, std::vector<uint32_t>& kept, std::vector<ui
 extern std::unordered_set<uint32_t> g_rolled;
 extern std::map<uint32_t, std::vector<uint32_t>> g_dropped_free;
 extern std::vector<uint32_t> g_used_up;
-extern uint32_t g_mark_kit , g_mark_model ;
+extern uint32_t g_mark_kit, g_mark_model;
 void note_bought(uint32_t model, uint32_t kit, bool rolled = false);
 
 // Developer: names a part of the tick that took long.
@@ -134,9 +134,9 @@ struct SlowPart {
 };
 void remove_slot_rivals(uint32_t coll, uint32_t kit, std::vector<uint32_t>* removed = nullptr);
 enum class Dress { Idle, Settling, Loading };
-extern Dress g_state ;
-extern double g_waited ;
-extern uint32_t g_coll ;
+extern Dress g_state;
+extern double g_waited;
+extern uint32_t g_coll;
 extern EntityHandle g_dress_ped;
 extern std::atomic<bool> g_redress_asked;
 extern std::atomic<bool> g_random_asked;
@@ -149,16 +149,16 @@ extern RandomLookOptions g_random;
 extern std::atomic<bool> g_random_on;
 extern std::atomic<int> g_random_what;
 extern std::atomic<bool> g_restore_asked;
-extern void (*g_random_state_changed)(bool on, bool loop) ;
-extern bool g_kit_probe_running ;
+extern void (*g_random_state_changed)(bool on, bool loop);
+extern bool g_kit_probe_running;
 extern std::vector<uint32_t> g_take_off;
 extern std::vector<uint32_t> g_put_on_extra;
 extern std::atomic<bool> g_no_store;
 extern std::atomic<int> g_random_include_gen;
 constexpr wchar_t kUnderwearMark[] = L"EXTSHOPS_UNDERWEAR_COLL";
 extern std::atomic<int> g_underwear_want;
-extern bool g_underwear_on ;
-extern uint32_t g_underwear_coll ;
+extern bool g_underwear_on;
+extern uint32_t g_underwear_coll;
 extern std::atomic<uint32_t> g_remove_asked;
 extern std::atomic<uint32_t> g_inventory;
 
@@ -167,7 +167,7 @@ bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, 
 extern std::atomic<bool> g_grill_previewed;
 extern std::atomic<bool> g_grill_check_due;
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits);
-extern uint64_t g_store_due ;
+extern uint64_t g_store_due;
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
 // came back (freeze of 21:02 on 2026-12-11, right after a shop's menu closed).
@@ -180,7 +180,7 @@ void step(const char* fmt, A... a)
     std::snprintf(text, sizeof text, fmt, a...);
     log("dev: dressing step: %s", text);
 }
-extern bool g_dress_quiet ;
+extern bool g_dress_quiet;
 bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
@@ -191,7 +191,7 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
-extern uint64_t g_verify_at ;
+extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
@@ -252,11 +252,11 @@ void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
 extern std::atomic<uint64_t> g_script_dress_ms;
 extern std::atomic<bool> g_shop_visited;
-extern char g_other_mod_name[64] ;
+extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
 void watch_shop_ped();
-extern bool g_went_on ;
+extern bool g_went_on;
 constexpr int kLookFights = 3;
 constexpr uint64_t kLookFightWindowMs = 60000;
 bool note_look_fight(uint32_t kit);
@@ -271,10 +271,10 @@ struct TakeOffWatch {
     uint64_t last_ask;
     int asks;
 };
-extern bool g_take_off_now ;
+extern bool g_take_off_now;
 void check_removals();
 bool style_is_of(uint32_t key, uint32_t groups);
-extern uint64_t g_compare_removal_at , g_watch_removed_until ;
+extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
 // Which styles a removal takes: a shop tile's kinds, or the kinds the mod window's Help page names.
@@ -315,7 +315,7 @@ struct RandomPools {
 constexpr uint64_t kRandomWaitMs = 10000;
 extern SafeMutex g_random_wait_mutex;
 extern std::vector<uint32_t> g_random_wait_kits;
-extern uint64_t g_random_wait_since ;
+extern uint64_t g_random_wait_since;
 bool random_style_usable(uint32_t kit);
 void check_random_wait();
 
@@ -345,8 +345,8 @@ struct LookBackup {
 };
 extern SafeMutex g_backup_mutex;
 extern std::optional<LookBackup> g_backup;
-extern bool g_backup_from_file ;
-extern const bool g_hot_reload ;
+extern bool g_backup_from_file;
+extern const bool g_hot_reload;
 std::wstring backup_file();
 void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list);
 void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory);
@@ -368,10 +368,10 @@ struct RolledLook {
     bool beard;
     std::vector<uint32_t> picks;
 };
-extern double g_loop_since ;
+extern double g_loop_since;
 extern std::atomic<int> g_loop_left_ms;
 extern std::vector<RolledLook> g_history;
-extern size_t g_history_pos ;
+extern size_t g_history_pos;
 extern std::optional<RolledLook> g_forced;
 extern std::atomic<int> g_random_style;
 
@@ -486,24 +486,24 @@ constexpr StyleSettings kStylePresets[] = {
     {4, 0, 1, 60, 30, 0}, {3, 0, 5, 100, 50, 2}, {4, 0, 4, 100, 60, 0}, {5, 2, 2, 40, 90, 3}, {1, 0, 3, 100, 0, 4},
     {3, 1, 2, 50, 70, 5}, {3, 0, 1, 100, 0, 6}, {1, 0, 4, 100, 10, 7}, {4, 0, 2, 30, 10, 8}, {6, 3, 1, 30, 20, 0},
 };
-extern StyleSettings g_style_set ;
+extern StyleSettings g_style_set;
 extern std::atomic<bool> g_style_custom;
 extern std::atomic<bool> g_style_random;
 extern std::atomic<int> g_style_set_change;
-extern int g_style_loaded_for ;
+extern int g_style_loaded_for;
 void apply_style_preset(int style);
 std::string style_settings_text();
 void hair_warm_tick(bool in_game);
 void roll_enforce_tick(EntityHandle ped, bool in_game);
 void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model);
-extern bool g_shop_ped_refresh ;
+extern bool g_shop_ped_refresh;
 void shop_ped_off_check();
 void repair_other_characters_outfit(uint32_t model);
 extern EntityHandle g_companion;
-extern uint32_t g_companion_model ;
-extern uint64_t g_companion_due ;
+extern uint32_t g_companion_model;
+extern uint64_t g_companion_due;
 extern std::vector<uint32_t> g_companion_worn;
-extern int g_companion_tries ;
+extern int g_companion_tries;
 extern SafeMutex g_kit_back_mutex;
 extern std::vector<uint32_t> g_kit_back;
 
@@ -528,7 +528,7 @@ extern std::atomic<bool> g_report_style;
 extern std::atomic<bool> g_camera_keys;
 extern std::atomic<bool> g_panel_hidden;
 void set_random_loop(bool on, bool from_pad);
-extern bool g_in_loading ;
+extern bool g_in_loading;
 extern std::atomic<int> g_include_change;
 
 // The panel while random mode is on: what is randomized, the loop, the buttons (markup: overlay_toast.cpp).

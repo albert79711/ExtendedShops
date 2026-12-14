@@ -78,8 +78,7 @@ uint32_t pose_stand_in(uint32_t item)
         return sticky;
     if (const auto chosen = g_chosen_poses.find((uint64_t(studio) << 32) | item); chosen != g_chosen_poses.end())
         return chosen->second;
-    const auto it = g_pose_stand_ins.find((uint64_t(studio) << 32) | item);
-    return it == g_pose_stand_ins.end() ? 0 : it->second;
+    return it0 == g_pose_stand_ins.end() ? 0 : it0->second;
 }
 
 bool is_virtual_tattoo(uint32_t key)

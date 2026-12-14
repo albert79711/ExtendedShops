@@ -61,19 +61,19 @@
 
 namespace es_plugin {
 
-extern std::string g_mod_name , g_other_mod_text, g_removed_text;
+extern std::string g_mod_name, g_other_mod_text, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
 constexpr const char* kName = "ExtendedShops";
 extern const char* const kVersion; // plugin_main.cpp
 constexpr const char* kAuthor = "iMex6K";
 void write_tags_off(); // 0.32.102
-extern const vise_host_api_v1* g_host ;
+extern const vise_host_api_v1* g_host;
 extern std::wstring g_dir;
 extern std::wstring g_ini;
 extern std::string g_start_title, g_start_text, g_ready_text;
 extern extshops::StyleRules g_rules;
-extern int g_body_fit ;
-extern bool g_body_fit_material ;
+extern int g_body_fit;
+extern bool g_body_fit_material;
 void log_line(const std::string& text);
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
@@ -86,7 +86,7 @@ void VISE_CALL on_random_tag(void* user, int32_t on);
 void VISE_CALL on_random_style(void*);
 void VISE_CALL on_random_look(void*);
 extern std::atomic<bool> g_info_random_on, g_info_random_loop, g_info_worn_on;
-extern bool g_info_hot_loaded ;
+extern bool g_info_hot_loaded;
 extern SYSTEMTIME g_info_loaded_at;
 void VISE_CALL on_random_loop(void*, int32_t on);
 void VISE_CALL on_random_mode(void*, int32_t on);
@@ -103,44 +103,44 @@ void VISE_CALL on_toggle(void* user, int32_t on)
         menu_message(std::string(static_cast<const char*>(user)) + (on ? ": on" : ": off"), static_cast<const char*>(user));
 }
 void VISE_CALL on_version(void*);
-extern bool g_dump_requested ;
+extern bool g_dump_requested;
 void VISE_CALL on_dump(void*);
 void VISE_CALL on_body_fit(void*, int32_t on);
 void VISE_CALL on_body_fit_material(void*);
 void VISE_CALL on_worn_styles(void*, int32_t on);
 extern std::string g_gui_note;
-extern ULONGLONG g_gui_note_at ;
+extern ULONGLONG g_gui_note_at;
 void VISE_CALL on_mod_info(void*);
-extern bool g_vise_pages ;
+extern bool g_vise_pages;
 void VISE_CALL on_open_gui(void*);
 extern vise_handle_t g_pause_entry;
-extern bool g_pause_return ;
+extern bool g_pause_return;
 void register_pause_entry(const vise_host_api_v1* host);
 void pause_entry_tick();
-extern bool g_menu_done ;
-extern int g_menu_tries ;
-extern double g_since_menu_try ;
-extern const vise_menu_ext_v1* g_menu_ext ;
-extern vise_menu_ext_handle_t g_menu_page ;
-extern vise_menu_ext_handle_t g_menu_tags_page ;
+extern bool g_menu_done;
+extern int g_menu_tries;
+extern double g_since_menu_try;
+extern const vise_menu_ext_v1* g_menu_ext;
+extern vise_menu_ext_handle_t g_menu_page;
+extern vise_menu_ext_handle_t g_menu_tags_page;
 extern size_t g_tag_items[32];
-extern vise_menu_ext_handle_t g_menu_debug_page ;
-extern vise_menu_ext_handle_t g_menu_convert_page ;
+extern vise_menu_ext_handle_t g_menu_debug_page;
+extern vise_menu_ext_handle_t g_menu_convert_page;
 extern std::vector<vise_menu_ext_handle_t> g_convert_items;
-extern uint64_t g_convert_items_bytes ;
+extern uint64_t g_convert_items_bytes;
 extern std::vector<vise_menu_ext_handle_t> g_menu_items;
-extern size_t g_random_mode_item , g_random_loop_item ;
-extern size_t g_include_items[6] ;
+extern size_t g_random_mode_item, g_random_loop_item;
+extern size_t g_include_items[6];
 vise_menu_ext_handle_t* next_handle();
 void register_convert_items();
 void unregister_menu();
 void try_register_menu(double dt);
-extern bool g_setup_done ;
-extern int g_notify_level ;
-extern int g_notice_corner ;
-extern bool g_check_updates ;
-extern int g_pad_symbols ;
-extern double g_gui_build_wait ;
+extern bool g_setup_done;
+extern int g_notify_level;
+extern int g_notice_corner;
+extern bool g_check_updates;
+extern int g_pad_symbols;
+extern double g_gui_build_wait;
 struct GuiSwitch {
     const char* id;
     bool extshops::RuleSettings::*field;
@@ -157,7 +157,7 @@ struct GuiPreset {
 };
 constexpr int kPresetCount = 3;
 constexpr int kRecommendedPreset = 1; // 0.32.355 (Nico 2026-12-13 23:53): Complete is the recommended one, no longer Immersive
-extern bool g_fresh_ini ;
+extern bool g_fresh_ini;
 struct GuiHelpKind {
     const char* id;
     const char* label;
