@@ -1,0 +1,161 @@
+// The mod's row in the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu").
+#include "plugin_internal.hpp"
+
+namespace es_plugin {
+
+// ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
+// 0.32.228 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
+// opens the window over the paused game; while it is open this row owns the pause menu's commands (Back, Accept, ...),
+// so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
+// Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
+vise_handle_t g_pause_entry{};
+
+bool g_pause_return = false; // [Developer] pause_return (0.32.275)
+
+namespace {
+
+std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
+
+std::atomic<bool> g_pause_owned{false};     // the window was opened from the row and holds the pause commands
+
+std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
+
+// 0.32.239 (Nico 08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
+// "row chosen" while a shop menu was open, none before the pause menu was first used that session): VISE reports an
+// Accept in a shop's menu as a selection of this row. With a shop menu open the selection is not this row's: passed
+// on to VISE and the game untouched.
+std::atomic<int> g_pause_foreign{0};
+
+int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
+{
+    // 0.32.295 (Nico 18:30: the row opened the game's Controls page): the shop guard (a style shop's ped still
+    // there up to 15 min after its last preview) also held after leaving the shop, so the pause row's own select was
+    // passed on and the game ran the copied Settings action. The pause menu is built anew each time it opens (the
+    // layout parser sees VISE put the row in): a select after that and after the shop's last preview is this row's.
+    const uint64_t now = GetTickCount64();
+    const uint64_t pause_built = extshops::pause_list_parsed_ms();
+    const uint64_t since_preview = extshops::ms_since_last_preview();
+    const uint64_t last_preview = since_preview < now ? now - since_preview : 0;
+    const bool pause_newer = pause_built && pause_built > last_preview;
+    if (!pause_newer && (extshops::shop_menu_open() || extshops::shop_menu_open_for_guard())) {
+        g_pause_foreign.fetch_add(1);
+        return 0;
+    }
+    g_pause_select_at = now;
+    g_pause_owned = true;
+    extshops::gui_open_over_pause_menu();
+    return 1; // handled: no VISE default page, no cloned Settings action
+}
+
+int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_command_v1*)
+{
+    if ((extshops::shop_menu_open() || extshops::shop_menu_open_for_guard()) && !g_pause_owned.load())
+        return 0;
+    if (!g_pause_owned.load())
+        return GetTickCount64() < g_pause_release_at.load() ? 1 : 0;
+    // the window should be up within a moment; if the tick never opens it, the pause menu must not stay deaf
+    if (!extshops::gui_is_open() && GetTickCount64() - g_pause_select_at.load() > 3000)
+        return 0;
+    return 1;
+}
+
+} // namespace
+
+void register_pause_entry(const vise_host_api_v1* host)
+{
+    const vise::Host h(host);
+    if (!h.has_pause_menu()) {
+        log_line("pause menu: VISE has no pause menu entries (needs VISE 0.5.0 or newer), no row added");
+        return;
+    }
+    const std::string label = g_mod_name.empty() ? std::string("ExtendedShops") : g_mod_name;
+    const vise_status_t st = h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
+    log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
+                           : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+}
+
+// Plugin thread, every frame (after gui_tick).
+void pause_entry_tick()
+{
+    if (!vise_handle_valid(g_pause_entry))
+        return;
+    static bool page_active = false, was_open = false;
+    const vise::Host h(g_host);
+    const bool open = extshops::gui_is_open();
+    if (static int told = 0; g_pause_foreign.load() > told) {
+        told = g_pause_foreign.load();
+        if (told <= 20)
+            log_line("pause menu: VISE reported the row as chosen while a shop menu is open (" + std::to_string(told) +
+                     "): not this row, passed on to the game");
+    }
+    if (g_pause_owned && !page_active) {
+        page_active = h.set_pause_page_active(g_pause_entry, true) == VISE_OK;
+        const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
+        log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
+                 std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
+    }
+    if (g_pause_owned && was_open && !open) {
+        // closed: back to the pause menu, on this row, game still paused
+        g_pause_release_at = GetTickCount64() + 400;
+        g_pause_owned = false;
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        // 0.32.275 (Nico 13:15: after one visit the row stayed drawn as highlighted, also once left): the row never
+        // opened a page of its own (the select is answered as handled), so VISE's "back to the entry" put the row's
+        // focus on a second time. The pause menu still has its focus on the row; nothing more is done.
+        // [Developer] pause_return=1 = the old call.
+        if (g_pause_return) {
+            const vise_status_t st = h.return_to_pause_entry(g_pause_entry);
+            log_line(std::string("pause menu: window closed, back to the pause menu (") + vise_status_name(st) + ")");
+        } else {
+            log_line("pause menu: window closed, the pause menu has the keys again");
+        }
+    } else if (g_pause_owned && !open && GetTickCount64() - g_pause_select_at.load() > 3000) {
+        g_pause_owned = false; // never opened (should not happen): give the commands back
+        if (page_active)
+            h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+        log_line("pause menu: window did not open within 3 s, pause commands given back");
+    } else if (!g_pause_owned && page_active) {
+        h.set_pause_page_active(g_pause_entry, false);
+        page_active = false;
+    }
+    was_open = open;
+}
+
+bool g_menu_done = false;
+
+int g_menu_tries = 0;
+
+double g_since_menu_try = 0.0;
+
+const vise_menu_ext_v1* g_menu_ext = nullptr;
+
+vise_menu_ext_handle_t g_menu_page = 0;
+
+vise_menu_ext_handle_t g_menu_tags_page = 0; // 0.32.102: random look tags
+
+size_t g_tag_items[32];
+
+vise_menu_ext_handle_t g_menu_debug_page = 0; // 0.32.54: debug & developer tools
+
+vise_menu_ext_handle_t g_menu_convert_page = 0; // 0.32.13x: fit styles to the body (converter)
+
+std::vector<vise_menu_ext_handle_t> g_convert_items;
+
+uint64_t g_convert_items_bytes = ~0ull; // sizes the convert page shows (rebuilt when the measure is done)
+
+std::vector<vise_menu_ext_handle_t> g_menu_items;
+
+size_t g_random_mode_item = SIZE_MAX, g_random_loop_item = SIZE_MAX;
+
+size_t g_include_items[6] = {SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX, SIZE_MAX}; // 0.32.98
+
+vise_menu_ext_handle_t* next_handle()
+{
+    g_menu_items.push_back(0);
+    return &g_menu_items.back();
+}
+
+} // namespace es_plugin
