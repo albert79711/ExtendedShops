@@ -27,7 +27,7 @@ Methods, hashes and offsets were found with help from:
 
 ## Roboto font
 
-`assets/fonts/Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`: Roboto, Copyright 2015 Google Inc., Apache License 2.0 (`assets/fonts/Roboto-LICENSE.txt`). The mod's own windows (menu, random look panel, messages) are drawn in Roboto. The files are built into `ExtendedShops.asi` (`tools/gen_ui_font.py` writes `src/generated/ui_font_data.hpp`) and loaded for the game's process only; nothing is installed on the PC. Changed for the mod: a few symbols Roboto does not have (arrows, tick, cross, warning sign, triangles, circle, square) are added from DejaVu Sans.
+`assets/fonts/Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`: Roboto, Copyright 2015 Google Inc., Apache License 2.0 (`assets/fonts/Roboto-LICENSE.txt`). The mod's own windows (menu, random look panel, messages) are drawn in Roboto. The files are built into `ExtendedShops.asi` (`tools/gen_ui_font.py` writes `src/generated/ui_font_data.hpp`) and loaded for the game's process only; nothing is installed on the PC. Changed for the mod: a few symbols Roboto does not have (arrows, tick, cross, warning sign, triangles, circle, square) are added from DejaVu Sans, and hinting is added with ttfautohint so that small text is crisp in Windows.
 
 ## DejaVu Sans
 
