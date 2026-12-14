@@ -2,9 +2,9 @@
 // the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
-#include "config.hpp"
-#include "state_file.hpp"
-#include "text.hpp"
+#include "plugin/config.hpp"
+#include "game/state_file.hpp"
+#include "game/text.hpp"
 
 #include <windows.h>
 

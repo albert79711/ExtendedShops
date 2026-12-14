@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes src/gui_banner.hpp and docs/images/menu_banner.jpg: the strip at the top of the mod's own menu window.
+"""Makes src/generated/gui_banner.hpp and docs/images/menu_banner.jpg: the strip at the top of the mod's own menu window.
 0.32.3xx (Nico 2026-12-13): like the README banner: the logo on the left, cut-out figures side by side on the right,
 a blurred, darkened in-game picture behind them. Embedded as JPEG bytes (decoded with WIC at run time).
 Sources: docs/images/banner_src/logo.png, ground.png (blurred picture), docs/images/cutouts/<name>.png (figures cut
@@ -13,7 +13,7 @@ GROUND = (15, 15, 16)
 FIGS = [("jason-grey", 338, 575, 10), ("jason-dreads", 338, 860, 12), ("lucia-black", 325, 1140, 20),
         ("lucia-dreads", 318, 475, 30), ("lucia-red", 318, 675, 30), ("jason-orange", 335, 965, 14),
         ("lucia-pink", 312, 770, 36), ("lucia-camo", 320, 1060, 30)]
-out = sys.argv[1] if len(sys.argv) > 1 else "src/gui_banner.hpp"
+out = sys.argv[1] if len(sys.argv) > 1 else "src/generated/gui_banner.hpp"
 w, h = W * SS, H * SS
 
 

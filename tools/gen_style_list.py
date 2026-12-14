@@ -50,7 +50,7 @@ SHOPS_OF_GROUP = {
 
 
 def npc_kind(group, page):
-    """The kind name of src/item_texts.cpp (kind_name)."""
+    """The kind name of src/shop/item_texts.cpp (kind_name)."""
     if group == "Hair":
         return "NPC Hair Colour" if page == 1 else "NPC Hairstyle"
     if group == "FacialHair":
@@ -131,7 +131,7 @@ def main():
     body = (src / "virtual_styles.hpp").read_text().split("kVirtualStyleKits[] = {\n", 1)[1].split("};", 1)[0]
     styles = [(int(k, 16), g, int(p)) for k, g, p in
               re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", body)]
-    # The tiles of the mod's own menu entry (src/mod_actions.hpp) are no NPC styles.
+    # The tiles of the mod's own menu entry (src/shop/mod_actions.hpp) are no NPC styles.
     styles = [s for s in styles if s[0] not in (0xE57D5A31, 0xE57D5A32, 0xE57D5A33, 0xE57D5A36, 0xE57D5A37, 0xE57D5A3C, 0xE57D5A3D)]
     npc = []
     numbers = Counter()

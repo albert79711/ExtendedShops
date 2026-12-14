@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/wide_sites.hpp: the natives the wide research trace watches (wide_trace.cpp).
+"""Generates src/generated/wide_sites.hpp: the natives the wide research trace watches (wide_trace.cpp).
 
 PED, INVENTORY, HUD, DATABINDING, UIEVENTS, GRAPHICS, STREAMING, CAMERA, MISC and PLAYER natives that neither the
 alias hooks nor the wheel trace hook already. Hashes and handler addresses come from VISE's natives json (MIT).

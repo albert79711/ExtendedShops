@@ -5,7 +5,7 @@ their own, so they borrow a real tattoo's. This writes, for every kit category o
 most of its tattoos have, and every tattoo's position: an NPC tattoo then borrows a tattoo of its kind that has
 the kind's usual position instead of simply the first one.
 
-usage: gen_tattoo_poses.py <character_kits_streamed.zmt> <repo folder>   -> src/tattoo_poses.hpp
+usage: gen_tattoo_poses.py <character_kits_streamed.zmt> <repo folder>   -> src/generated/tattoo_poses.hpp
 """
 import csv
 import os
@@ -64,6 +64,6 @@ out += ["    {0x%08Xu, 0x%08Xu}," % (c, n.most_common(1)[0][0]) for c, n in sort
 out += ["};", "// Game tattoo item -> its position.", "inline constexpr TattooPosition kTattooItemPositions[] = {"]
 out += ["    {0x%08Xu, 0x%08Xu}," % (k, p) for k, p in sorted(pos.items())]
 out += ["};", "", "} // namespace extshops", ""]
-open(os.path.join(repo, "src/tattoo_poses.hpp"), "w").write("\n".join(out))
+open(os.path.join(repo, "src/generated/tattoo_poses.hpp"), "w").write("\n".join(out))
 print("%d tattoos with a position in %d kit categories (%d with more than one position)"
       % (len(pos), len(by_cat), sum(1 for c in by_cat.values() if len(c) > 1)))

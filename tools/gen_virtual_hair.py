@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/virtual_hair.hpp: hairstyle kits that exist in the game but have no shop item (NPC hair).
+"""Generates src/generated/virtual_hair.hpp: hairstyle kits that exist in the game but have no shop item (NPC hair).
 
 Input: ExtendedShops_dump.txt written in game by the vise-menu action "Dump style data" (0.4.1+). A piece of the
 Z-ROX appearance table in group 0 (hair), sub-page 0 (hair styles), whose kit exists and whose hash is not an

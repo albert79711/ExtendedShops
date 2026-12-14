@@ -6,7 +6,7 @@ offline from character_kits_streamed.zmt and the model kit files (research threa
 models", scripts in project files hair-colour-research/). docs/styles/hair_colour_families.tsv holds every colour
 kit with its family; kits marked "runtime" were not in the offline files: the mod reads the same property from the
 kit store record while the game runs.
-Family numbers (src/hair_colour_families.hpp, ini [Random] hair_colour):
+Family numbers (src/generated/hair_colour_families.hpp, ini [Random] hair_colour):
     1 blonde (D761EC29)  2 brown (0AED97B9)  3 black (2A13D29A)  4 platinum (6C7B4060)
     5 bleach blonde (5B315808)  6 red & fantasy (AECD46EB: red, pink, blue, green, lilac ... mixed by the game)
     7 other (8372A35F, 04D55487: NPC only, not named by the game)
@@ -38,5 +38,5 @@ out += ['};', '', '// family property value -> family number (0 = unknown)',
         '    case 0x6C7B4060u: return 4;', '    case 0x5B315808u: return 5;', '    case 0xAECD46EBu: return 6;',
         '    case 0x8372A35Fu: case 0x04D55487u: return 7;', '    default: return 0;', '    }', '}',
         '} // namespace extshops', '']
-open(os.path.join(repo, 'src/hair_colour_families.hpp'), 'w', newline='\n').write('\n'.join(out))
+open(os.path.join(repo, 'src/generated/hair_colour_families.hpp'), 'w', newline='\n').write('\n'.join(out))
 print(len(rows), 'kits')

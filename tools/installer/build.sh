@@ -18,7 +18,7 @@ command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
 WINDRES="${WINDRES:-x86_64-w64-mingw32-windres}"
 STRIP="${STRIP:-x86_64-w64-mingw32-strip}"
 
-version="$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' "$root/src/plugin_main.cpp" | head -1)"
+version="$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' "$root/src/plugin/plugin_main.cpp" | head -1)"
 [[ -n "$version" ]] || version="0.0.0"
 
 payload="${1:-$root/dist/bin}"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes src/shop_item_kinds.hpp from docs/styles/shop_items.csv: the game's own style items with their kind.
+"""Writes src/generated/shop_item_kinds.hpp from docs/styles/shop_items.csv: the game's own style items with their kind.
 
-usage: gen_shop_item_kinds.py docs/styles/shop_items.csv src/shop_item_kinds.hpp
+usage: gen_shop_item_kinds.py docs/styles/shop_items.csv src/generated/shop_item_kinds.hpp
 The mod prices an NPC style like one of the game's items of the same kind.
 """
 import csv

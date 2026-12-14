@@ -4,8 +4,8 @@
 |---|---|---|
 | MinHook by Tsuda Kageyu | `third_party/minhook/` | BSD-2-Clause (see `LICENSE.txt` there) |
 | VISE plugin header (`vise.h`, `vise.hpp`) by letilav0 | `third_party/vise/` | MIT (see `LICENSE` there) |
-| vise-menu extension ABI (mirrored struct) by letilav0 | `src/vise_menu_ext.hpp` | MIT |
-| Z-ROX appearance table by KLVS and the Z-ROX contributors, as shipped in the Modmee Character Editor | generated into `src/appearance_items.hpp`, `src/virtual_hair.hpp`, `src/virtual_styles.hpp` | GPL-3.0-or-later |
+| vise-menu extension ABI (mirrored struct) by letilav0 | `src/plugin/vise_menu_ext.hpp` | MIT |
+| Z-ROX appearance table by KLVS and the Z-ROX contributors, as shipped in the Modmee Character Editor | generated into `src/generated/appearance_items.hpp`, `src/generated/virtual_hair.hpp`, `src/generated/virtual_styles.hpp` | GPL-3.0-or-later |
 | Real piercing item hashes from the Kerosene / VISE wardrobe data, as shipped in Modmee (used to find the piercing kit categories) | `tools/gen_virtual_styles.py` | MIT |
 
 No code of the Modmee Character Editor is used. Its "re-apply the look after loading" idea inspired

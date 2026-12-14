@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without v, e.g. 0.33.0 (must match kVersion in src/plugin_main.cpp)"
+        description: "Version without v, e.g. 0.33.0 (must match kVersion in src/plugin/plugin_main.cpp)"
         required: true
         type: string
       ref:
@@ -49,13 +49,13 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3, got '$VERSION'"; exit 1; }
-          src_version=$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' src/plugin_main.cpp | head -1)
-          [[ "$src_version" == "$VERSION" ]] || { echo "::error::kVersion in src/plugin_main.cpp is '$src_version', not '$VERSION'"; exit 1; }
+          src_version=$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' src/plugin/plugin_main.cpp | head -1)
+          [[ "$src_version" == "$VERSION" ]] || { echo "::error::kVersion in src/plugin/plugin_main.cpp is '$src_version', not '$VERSION'"; exit 1; }
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             echo "::error::tag $TAG already exists"; exit 1
           fi
           # The public build must start with developer = 0 (the mod writes this default into a new ini).
-          grep -Eq 'bool developer = false;' src/style_rules.hpp || { echo "::error::developer default is not false in src/style_rules.hpp"; exit 1; }
+          grep -Eq 'bool developer = false;' src/shop/style_rules.hpp || { echo "::error::developer default is not false in src/shop/style_rules.hpp"; exit 1; }
 
       - name: Install MinGW-w64
         run: sudo apt-get update && sudo apt-get install -y g++-mingw-w64-x86-64-posix zip python3-pil

@@ -7,8 +7,8 @@ files; the kit probe (self-test 13) put samples of each group on the player. Onl
 every given dump are taken, minus the ones the probe saw fail. No NPC model has to be loaded for them.
 
 usage: add_store_styles.py <src folder> <character_kits.txt> <failed kits, comma separated> <kits dump>...
-Writes docs/styles/store_styles.txt (kit, category, group, page) and merges the kits into src/virtual_hair.hpp,
-src/virtual_styles.hpp and src/npc_kit_categories.hpp (all stay sorted by kit).
+Writes docs/styles/store_styles.txt (kit, category, group, page) and merges the kits into src/generated/virtual_hair.hpp,
+src/generated/virtual_styles.hpp and src/generated/npc_kit_categories.hpp (all stay sorted by kit).
 """
 from collections import Counter, defaultdict
 import os
