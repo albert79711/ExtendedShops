@@ -15,7 +15,8 @@ std::vector<uint32_t> g_real_hair; // the hair kits the player wore when the vis
 
 uint32_t g_real_hair_model = 0;
 
-std::atomic<uint64_t> g_tied_ms{0}; // when the tied hair last went into a preview
+std::atomic<uint64_t> g_tied_ms{0};    // when the tied hair last went into a preview
+std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
 
 } // namespace
 
@@ -215,7 +216,21 @@ void hair_ensure(EntityHandle ped, uint32_t model)
                 if (is_hair_kit(k) && !is_tied(k) && std::find(own.begin(), own.end(), k) == own.end())
                     own.push_back(k);
     }
+    // Per character: after a switch in the studio the other character's hair is not this one's. Hair read from
+    // the player is what goes back on when the visit ends: the visit's own note is only taken when a visit begins,
+    // so a character switched to during a visit had none and kept the tied-back hairstyle (Nico 2026-12-14 12:20:
+    // Jason left with the buzzcut, log 12:19:18 "player gets 1DB87671, off: 5C0BCD43").
     static std::vector<uint32_t> last_own;
+    static uint32_t last_own_model = 0;
+    if (last_own_model != model) {
+        last_own_model = model;
+        last_own.clear();
+    }
+    if (!own.empty()) {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        g_real_hair = own;
+        g_real_hair_model = model;
+    }
     if (own.empty())
         own = last_own;
     if (own.empty()) {
@@ -338,7 +353,11 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         start_dressing(ped, model, true);
         return;
     }
-    if (studio_head_neck_open() && shop_menu_open()) {
+    // Only for the character whose Head & Neck previews got the tied-back hair. "Studio open" outlives the visit
+    // for some seconds (any look the game builds counts as a preview): after a switch right behind a visit the
+    // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
+    // buzzcut, log 12:19:18).
+    if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
         hair_ensure(ped, model);
         return;
     }
@@ -360,6 +379,26 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         std::lock_guard<SafeMutex> g(g_tied_mutex);
         if (g_real_hair_model == model)
             real = g_real_hair;
+    }
+    // No other hair known = the tied-back hairstyle IS what the character wears (Lucia's own bun BF6FF707 after
+    // the mod's hair was removed): taken off with nothing to put back, she stood there bald (Nico 2026-12-14 12:16,
+    // log 12:15:58 "taken off, 0 kits of the own hair put back on"). It stays on.
+    bool kept_hair = false;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Hair)
+                    kept_hair = true; // dressing again puts it on
+    }
+    if (real.empty() && !kept_hair) {
+        static uint64_t told = 0;
+        if (now - told > 60000) {
+            told = now;
+            log("tied-back hair of Head & Neck is on the player and no other hair is known: it is the own hair, left "
+                "on");
+        }
+        return;
     }
     static int tries = 0;
     static uint64_t first_try = 0;
@@ -691,6 +730,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
             insert_kit(coll, k);
     }
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_dressing = was;
 }
 

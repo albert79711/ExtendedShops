@@ -280,6 +280,16 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         set.push_back(pieces[i] ? pieces[i] : base[i]);
     if (std::find(l.studio.begin(), l.studio.end(), set) != l.studio.end())
         return;
+    // Nothing new when every piece is in a set already: the tidy-up pairs the pieces anew (one set per piece), so
+    // a known top with a known bottom of another set was taken apart again and found anew at the shop's next
+    // preview, with its notice every time (Nico 2026-12-14: "Underwear set 5 found" again and again)
+    const auto known_piece = [&](uint32_t k) {
+        return std::any_of(l.studio.begin(), l.studio.end(), [&](const std::vector<uint32_t>& have) {
+            return std::find(have.begin(), have.end(), k) != have.end();
+        });
+    };
+    if (std::all_of(set.begin(), set.end(), known_piece))
+        return;
     l.studio.push_back(set);
     underwear_looks_save();
     std::string line;

@@ -9,6 +9,9 @@ Every released version gets a section here and a matching entry under
 ### Fixed
 
 - A bought NPC make-up no longer lies over every other make-up looked at in the barber's preview.
+- The notice "New underwear set found" no longer comes again and again for pieces that are in a set already.
+- The tattoo studio no longer leaves the character bald when the tied-back hairstyle is the only hair they have.
+- A character switched to right after a tattoo studio visit keeps their own hairstyle.
 
 ## 1.0.8 - 2026-12-14
 
