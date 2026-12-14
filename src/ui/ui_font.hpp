@@ -12,13 +12,8 @@ namespace extshops {
 // A font `px` pixels high in the weight asked for (FW_NORMAL, FW_SEMIBOLD, FW_BOLD ...). The caller deletes it.
 HFONT ui_font(int px, int weight);
 
-// The height in pixels of a text size given in tenths of the layout unit `u` (10 at 1080p). Text is drawn a fifth
-// larger than the layout's number and never under 1.6 units (16 px at 1080p): smaller Roboto looked rough in game.
-inline int ui_text_px(int u, int tenths)
-{
-    const int px = u * tenths * 12 / 100;
-    const int least = u * 16 / 10;
-    return px > least ? px : least;
-}
+// The height in pixels of a text size given in tenths of the layout unit `u` (10 at 1080p). One place for all of
+// the mod's windows: 0.32.395 drew text a fifth larger here, Nico took that back once the font itself was right.
+inline int ui_text_px(int u, int tenths) { return u * tenths / 10; }
 
 } // namespace extshops

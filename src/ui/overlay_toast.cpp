@@ -90,7 +90,7 @@ void build(const Text& t)
     const int logo = unit * 6;
     const int fs = t.big ? 14 : 10; // font scale in tenths
     HFONT title_font = ui_font(unit * 21 * fs / 100, FW_BOLD);
-    HFONT line_font = ui_font(t.list ? unit * 17 / 10 : unit * 19 * fs / 100, FW_NORMAL);
+    HFONT line_font = ui_font(t.list ? unit * 15 / 10 : unit * 19 * fs / 100, FW_NORMAL);
 
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);

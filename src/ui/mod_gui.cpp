@@ -8,6 +8,7 @@
 #include "ui/input_device.hpp"
 #include "ui/game_window.hpp"
 
+#include <cmath>
 #include <windows.h>
 #include <objidl.h>
 #include <wincodec.h>
@@ -420,13 +421,13 @@ void render(const State& s)
     const int top = std::max(u * 2, sh * 5 / 100);
     const int banner_w = col_w;
     const int banner_h = banner_w * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
-    const int head_h = u * 8; // title + intro under the banner
+    const int head_h = u * 7; // title + intro under the banner
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
     const int tabs_h = u * 4;
     const int foot_h = u * 5;
     const int list_top = top + banner_h + u * 2 + head_h + u + tabs_h + u * 2;
     const int foot_y = H - top - foot_h;
-    const int help_h = u * 15;
+    const int help_h = u * 13;
     const int kVisible = std::clamp((foot_y - u * 2 - help_h - u * 2 - list_top) / (row_h + row_gap), 4, 30);
     g_visible = kVisible;
     const int list_h = kVisible * (row_h + row_gap);
@@ -617,28 +618,48 @@ void render(const State& s)
                     }
                     // lines: a hairline around the strip and along the slanted borders, the picked card in pink on top
                     {
-                        HGDIOBJ ob = SelectObject(mem, GetStockObject(NULL_BRUSH));
-                        HPEN thin = CreatePen(PS_SOLID, std::max(1, u / 10), kControl);
-                        HGDIOBJ op = SelectObject(mem, thin);
-                        Rectangle(mem, sx0, y0, sx0 + card_count * cw + 1, y0 + ch + 1);
-                        for (int k = 1; k < card_count; ++k) {
-                            MoveToEx(mem, border(k, 0), y0, nullptr);
-                            LineTo(mem, border(k, ch), y0 + ch);
-                        }
+                        // 0.32.398 (Nico: the pink slanted line looks pixelated): the slanted borders are set
+                        // pixel by pixel with soft edges (each pixel takes the colour by the share of it the line
+                        // covers); GDI's own lines have hard steps.
+                        GdiFlush();
+                        auto slanted = [&](int k, double width, COLORREF c) {
+                            const bool upright = k == 0 || k == card_count;
+                            for (int yy = 0; yy < ch; ++yy) {
+                                const double mid = sx0 + k * cw + 0.5 +
+                                                   (upright ? 0.0 : slant / 2.0 - slant * (yy + 0.5) / std::max(1, ch));
+                                const double left = mid - width / 2, right = mid + width / 2;
+                                for (int X = static_cast<int>(std::floor(left));
+                                     X <= static_cast<int>(std::floor(right)); ++X) {
+                                    if (X < 0 || X >= W)
+                                        continue;
+                                    const double cover = std::min<double>(X + 1, right) - std::max<double>(X, left);
+                                    if (cover <= 0)
+                                        continue;
+                                    const int a = static_cast<int>(std::min(1.0, cover) * 256);
+                                    uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
+                                    d[0] = static_cast<uint8_t>((d[0] * (256 - a) + GetBValue(c) * a) >> 8);
+                                    d[1] = static_cast<uint8_t>((d[1] * (256 - a) + GetGValue(c) * a) >> 8);
+                                    d[2] = static_cast<uint8_t>((d[2] * (256 - a) + GetRValue(c) * a) >> 8);
+                                }
+                            }
+                        };
+                        const int thin = std::max(1, u / 10), bold = std::max(2, u / 5);
+                        const int strip_w = card_count * cw;
+                        p.fill(sx0, y0, strip_w + 1, thin, kControl);
+                        p.fill(sx0, y0 + ch - thin + 1, strip_w + 1, thin, kControl);
+                        GdiFlush();
+                        for (int k = 0; k <= card_count; ++k)
+                            slanted(k, thin, kControl);
                         if (pick >= 0 && pick < card_count) {
-                            HPEN pink = CreatePen(PS_SOLID | PS_JOIN_MITER, std::max(2, u / 5), kAccent);
-                            SelectObject(mem, pink);
-                            const POINT pts[4] = {{border(pick, 0), y0},
-                                                  {border(pick + 1, 0), y0},
-                                                  {border(pick + 1, ch), y0 + ch},
-                                                  {border(pick, ch), y0 + ch}};
-                            Polygon(mem, pts, 4);
-                            SelectObject(mem, thin);
-                            DeleteObject(pink);
+                            // the picked card: top and bottom edge reach from one slanted side to the other
+                            const int xt0 = border(pick, 0), xt1 = border(pick + 1, 0);
+                            const int xb0 = border(pick, ch), xb1 = border(pick + 1, ch);
+                            p.fill(xt0, y0, xt1 - xt0 + 1, bold, kAccent);
+                            p.fill(xb0, y0 + ch - bold + 1, xb1 - xb0 + 1, bold, kAccent);
+                            GdiFlush();
+                            slanted(pick, bold, kAccent);
+                            slanted(pick + 1, bold, kAccent);
                         }
-                        SelectObject(mem, op);
-                        DeleteObject(thin);
-                        SelectObject(mem, ob);
                     }
                     for (int c = 0; c < card_count; ++c) {
                         const GuiCard& card = r.cards[c];
