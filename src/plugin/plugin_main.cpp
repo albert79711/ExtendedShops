@@ -943,7 +943,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::g_dev_triggers = s.developer;
     g_rules.set_logger(&log_line);
     extshops::input_device_set_log(&log_line);
-    extshops::input_device_start_hooks();
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
@@ -1037,7 +1036,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         h.unregister_pause_entry(g_pause_entry);
         g_pause_entry = {};
     }
-    extshops::input_device_stop_hooks();
     extshops::kept_styles_shutdown();
     extshops::convert_shutdown();
     extshops::

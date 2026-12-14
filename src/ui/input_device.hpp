@@ -20,11 +20,9 @@ bool game_is_foreground();
 std::string input_device_recent(unsigned ms);
 // Read the presses (called every 4 ms from the random look pad thread).
 void input_device_press_tick();
-void input_device_start_hooks(); // low-level keyboard/mouse hooks (own thread)
-void input_device_stop_hooks();
 void input_device_set_log(void (*log)(const std::string&)); // Focus changes
 // Keys from VISE's game-window callback (register_key, ABI 1.4; only the keys the game window
-// really gets, needs VISE's DX12 overlay). While it delivers, the low-level keyboard hook is not used for presses.
+// really gets, needs VISE's DX12 overlay). While it delivers, Enter and Space are not taken from the polling.
 void input_device_attach_vise(const vise_host_api_v1* host);
 void input_device_detach_vise(const vise_host_api_v1* host);
 // What the GAME sees as a confirm (PAD::IS_CONTROL_PRESSED on the menu/frontend/cursor accept controls),
