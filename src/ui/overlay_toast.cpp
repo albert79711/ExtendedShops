@@ -48,10 +48,17 @@ std::deque<Text*> g_waiting;                    // UI thread only
 constexpr ULONGLONG kCooldownMs = 10000;        // The same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-// While the mod's own menu or the random look panel is up, no messages (conversion progress
-// and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
+// While the mod's own menu is up, no messages are drawn over it. While the random look panel is up, only the
+// conversion's messages are held back (0.32.401, Nico: the other messages belong there, the progress of the
+// conversion disturbs while rolling looks). Held messages wait like behind another program, old ones are dropped.
 std::atomic<bool> g_side_up{false};
 bool messages_quiet() { return gui_is_open() || g_side_up.load(); }
+bool held_back(const std::wstring& key)
+{
+    if (gui_is_open())
+        return true;
+    return g_side_up.load() && key == L"convert_progress";
+}
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
@@ -303,11 +310,10 @@ Slot* slot_of(HWND h)
 void wait_tick()
 {
     // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
-    const bool front = game_is_foreground() && !messages_quiet();
-    if (!front)
-        for (Slot& sl : g_slots)
-            if (sl.visible)
-                hide(sl);
+    const bool front = game_is_foreground();
+    for (Slot& sl : g_slots)
+        if (sl.visible && (!front || held_back(sl.key)))
+            hide(sl);
     const ULONGLONG now = GetTickCount64();
     static bool held = false;
     if (g_hold.load()) {
@@ -331,8 +337,12 @@ void wait_tick()
         delete g_waiting.front();
         g_waiting.pop_front();
     }
-    while (front && !g_waiting.empty()) {
-        Text* t = g_waiting.front();
+    for (auto next = g_waiting.begin(); front && next != g_waiting.end();) {
+        Text* t = *next;
+        if (held_back(t->key)) {
+            ++next; // stays waiting, the ones behind it may go up
+            continue;
+        }
         Slot* target = nullptr;
         bool replace = false;
         for (Slot& sl : g_slots)
@@ -345,7 +355,7 @@ void wait_tick()
                 target = &sl;
         if (!target)
             break; // all four in use: waits for one to go
-        g_waiting.pop_front();
+        next = g_waiting.erase(next);
         show_in(*target, *t, replace);
         delete t;
     }
