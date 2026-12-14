@@ -58,7 +58,7 @@ und Vodka mit VISE 0.5.0, GTA VI Build 1.0.2.1.
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="docs/screenshots/menu.jpg?v=2" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
@@ -268,7 +268,7 @@ Bewegen mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, best�
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg?v=2" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
   </tr>
 </table>
 
@@ -379,7 +379,7 @@ Filiale hat andere.
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="docs/screenshots/menu-help.jpg" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <img src="docs/screenshots/menu-help.jpg?v=2" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
   <sub>Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
 </p>
 
@@ -407,14 +407,14 @@ Im Spiel: Pause-Menü öffnen und **ExtendedShops** wählen (braucht VISE 0.5.0 
 | Seite | Was dort steht |
 |---|---|
 | **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom |
-| **Shops** | Was Friseure, Tattoostudios und Nagelstudios verkaufen: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment |
-| **Random look** | Öffnet das Zufalls-Look-Panel; Lautstärke |
+| **Settings** | Was Friseure, Tattoostudios und Nagelstudios verkaufen: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment |
+| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, die Tasten in seinem Panel, falschen Style im Shop melden |
 | **NPC style conversion** | Welche Arten an deinen Körper angepasst werden, Start und Fortschritt, falschen Style melden |
 | **Messages** | Wie viele Meldungen der Mod zeigt und wo, Tastensymbole, Update-Prüfung |
 | **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
 | **About** | Version, Berichtsdatei für Fehlerberichte, Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
 
-<img src="docs/screenshots/menu.jpg" alt="Das Menü des Mods" width="100%">
+<img src="docs/screenshots/menu.jpg?v=2" alt="Das Menü des Mods" width="100%">
 
 Jede Zeile zeigt eine Erklärung und ihren empfohlenen Wert, und die unterste Zeile zeigt die Tasten für das Gerät,
 das du benutzt:

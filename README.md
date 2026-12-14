@@ -58,7 +58,7 @@ finds your runner, installs VISE if you want and comes with an uninstaller. Test
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/menu.jpg" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <img src="docs/screenshots/menu.jpg?v=2" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
 
@@ -265,7 +265,7 @@ Move with the D-pad or the arrow keys, change a value with left / right, confirm
 <table>
   <tr>
     <td width="50%"><img src="docs/screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
+    <td width="50%"><img src="docs/screenshots/menu-conversion.jpg?v=2" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
   </tr>
 </table>
 
@@ -373,7 +373,7 @@ the same shop has others.
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="docs/screenshots/menu-help.jpg" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <img src="docs/screenshots/menu-help.jpg?v=2" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
   <sub>The Help page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 
@@ -401,14 +401,14 @@ In game: open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or n
 | Page | What it holds |
 |---|---|
 | **Start** | The four presets: Immersive, Complete, Lite, Custom |
-| **Shops** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
-| **Random look** | Opens the random look panel; sound volume |
+| **Settings** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
+| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, the keys inside its panel, reporting a wrong style in a shop |
 | **NPC style conversion** | Which kinds are fitted to your body, start and progress, how to report a wrong style |
 | **Messages** | How many messages the mod shows and where, button symbols, update check |
 | **Help** | Take off all styles of the mod, or one kind, without a shop |
 | **About** | Version, report file for bug reports, worn styles panel, the first-start setup again, reset to the recommended settings |
 
-<img src="docs/screenshots/menu.jpg" alt="The mod's menu" width="100%">
+<img src="docs/screenshots/menu.jpg?v=2" alt="The mod's menu" width="100%">
 
 Every row shows an explanation and its recommended value, and the bottom row shows the keys for the device you use:
 
