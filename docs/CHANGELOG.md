@@ -12,10 +12,9 @@ Nothing yet.
 
 ### Changed
 
-- The box that says the fitted styles are off is now the mod's own dark window in the middle of the screen. It
-  stays until you press Enter or A; other keys do nothing while it is up.
 - When the fitted (converted) styles are off, because their folder is missing or the last session ended while
-  they were on, the mod says so in a box in the middle of the screen that you close with OK, once the world is up.
+  they were on, the mod says so in its own dark window in the middle of the screen once the world is up. It stays
+  until you press Enter or A; other keys do nothing while it is up.
 - Fewer messages on screen: styles put back after loading, after a character switch or after a cutscene, booking a
   random look for the save, and make-ups/nails that could not be cleared now only go into `ExtendedShops.log`.
 
