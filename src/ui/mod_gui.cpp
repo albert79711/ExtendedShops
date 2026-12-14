@@ -549,7 +549,31 @@ void render(const State& s)
                     const int ch = list_h - row_gap - u;
                     const int cw = card_count ? (rw - u) / card_count : 0;
                     const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
-                    const int pic_h = ch * 42 / 100;
+                    // The cards' text: name, badge, points and (Lite) the warning.
+                    HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
+                    HFONT wf = p.font(13, FW_SEMIBOLD);
+                    auto card_text_height = [&](int c) {
+                        const GuiCard& card = r.cards[c];
+                        const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
+                        int total = p.measure(nf2, wide(card.title)).cy + u;
+                        if (!card.badge.empty())
+                            total += p.measure(bf, wide(card.badge)).cy;
+                        for (const std::string& b : card.bullets) {
+                            RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
+                            total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
+                        }
+                        if (!card.warning.empty()) {
+                            RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
+                            total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
+                        }
+                        return total;
+                    };
+                    // The picture gives way to the text: it is as high as the longest card's text leaves room for, so
+                    // no name ever stands on a picture and every card's text starts at the same height.
+                    int text_most = 0;
+                    for (int c = 0; c < card_count; ++c)
+                        text_most = std::max(text_most, card_text_height(c));
+                    const int pic_h = std::clamp(ch - u * 3 - text_most, ch * 15 / 100, ch * 42 / 100);
                     // the border left of card k at row yy (the strip's own two ends stay upright)
                     auto border = [&](int k, int yy) {
                         return sx0 + k * cw +
@@ -560,7 +584,8 @@ void render(const State& s)
                         const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
                         const int span = cw + slant; // a card's picture reaches under both slanted borders
                         const double scale = std::max(static_cast<double>(span) / pw, static_cast<double>(pic_h) / ph);
-                        const double ox = (pw - span / scale) / 2.0, oy = (ph - pic_h / scale) / 2.0;
+                        const double ox = (pw - span / scale) / 2.0,
+                                     oy = (ph - pic_h / scale) / 4.0; // nearer the top: faces stay in a low picture
                         for (int yy = 0; yy < ch; ++yy) {
                             const bool in_pic = yy < pic_h;
                             const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
@@ -622,24 +647,8 @@ void render(const State& s)
                         const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
                         // name, badge and the points, on the picture's dark part
                         {
-                            HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
-                            HFONT wf = p.font(13, FW_SEMIBOLD);
                             const std::wstring name = wide(card.title);
-                            // 0.32.168 (Nico: "man kann hier nicht alles lesen"): measure the whole text first and
-                            // move it up so the last line (Lite's warning) always ends inside the card
-                            int total = p.measure(nf2, name).cy + u;
-                            if (!card.badge.empty())
-                                total += p.measure(bf, wide(card.badge)).cy;
-                            for (const std::string& b : card.bullets) {
-                                RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
-                                total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
-                            }
-                            if (!card.warning.empty()) {
-                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
-                                total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
-                            }
-                            int ty =
-                                std::max(y0 + u * 3, std::min(y0 + pic_h + u * 3 / 2, y0 + ch - u * 3 / 2 - total));
+                            int ty = y0 + pic_h + u * 3 / 2;
                             p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
                             if (card.active) {
                                 // the preset in use: quiet green text beside the name, no chip
