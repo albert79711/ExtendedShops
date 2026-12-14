@@ -368,8 +368,9 @@ void convert_start(bool fresh)
     g_since_start = 0.0;
     log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     if (g_proc)
-        notify(Notice::Action, "convert",
-               "Fitting styles to the body started: it runs in the background, you can keep playing");
+        notify(
+            Notice::Action, "convert",
+            "Fitting styles to the body started in the background: until it is finished, more styles can look broken");
     else
         notify(Notice::Problem, "convert", "Fitting styles could not start (see the log)");
 }
@@ -788,7 +789,8 @@ void convert_tick(double dt)
     const bool have = read_progress(done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     static double shown = 0.0;
-    // The progress stays up the whole time, with the warning to stay out of shops
+    // The progress stays up the whole time. 0.32.378 (Nico): its warning says that more styles can look broken
+    // until the run is finished (half of a style's parts fitted, the rest not yet)
     if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
         const std::string line =
@@ -796,7 +798,7 @@ void convert_tick(double dt)
                    : (have && state == "converting"
                           ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
                           : std::string("reading the game files")) +
-                         "\x01You can keep playing and use shops meanwhile";
+                         "\x01Until this is finished, more styles can look broken";
         overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
     }
     if (!ended)
@@ -829,13 +831,15 @@ void convert_tick(double dt)
     if (code == 0) {
         merge_converted_list(); // The parts came one by one already; only what is still missing
         // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
-        overlay_show("Styles fitted to the body",
-                     std::to_string(total) + " models (" + mb(bytes) + ")" +
-                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
-                     8.0f, "convert_progress");
-        // No restart: files are replaced whole (esconvert writes a copy and swaps it in), and worn
-        // styles whose models the game still holds go off and on again once those slots are free (body_fit fresh)
-        notify(Notice::Action, "convert", "Worn styles take the fitted shape in a moment, no restart needed");
+        // 0.32.378 (Nico): one clear message that the run is finished, in the small window. No restart: files
+        // are replaced whole (esconvert writes a copy and swaps it in), and worn styles whose models the game still
+        // holds go off and on again once those slots are free (body_fit fresh)
+        overlay_show("Fitting styles finished",
+                     std::to_string(total) + " models fitted (" + mb(bytes) + ")" +
+                         (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
+                         "\x01Worn styles take the fitted shape in a moment, no restart needed",
+                     12.0f, "convert_progress");
+        log("fitting finished: the success message is shown");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
     }
