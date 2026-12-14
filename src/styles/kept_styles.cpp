@@ -1364,10 +1364,18 @@ void log_booked_counts(const BookJob& job)
     log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
 }
 
-// The add record's type is the scripts' own type object: learnt in a shop, and at the same address in the next
-// session of the same game (2026-12-14: 1D12A08228 in two sessions). It is kept in AddRecordType.txt with the
-// object's first bytes; a later session takes it only where the same bytes are found at that address again.
-constexpr size_t kTypeSnapshotBytes = 0x40;
+// The add record's type is the scripts' own type object (type_D21B3990DF027728 in the decompiled scripts): it holds
+// its hash at +0x10, starts with 0 and points into its own heap at +0x20 (AddRecordType.txt of 2026-12-14). Learnt from
+// the game's own check of an add record in a shop; without one, found by that hash in the game's memory, so a kept
+// look is booked without a shop visit. The address moves between game sessions (1D12A08228, then 1D0E608228).
+constexpr uint64_t kAddRecordTypeHash = 0xD21B3990DF027728ull;
+
+bool is_add_record_type(uint64_t p)
+{
+    const auto* cell = reinterpret_cast<const uint64_t*>(p);
+    return p > 0x10000 && (p & 7) == 0 && readable(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 &&
+           cell[2] == kAddRecordTypeHash && (cell[4] >> 32) == (p >> 32) && (cell[5] >> 32) == (p >> 32);
+}
 
 std::wstring add_record_type_path()
 {
@@ -1375,51 +1383,107 @@ std::wstring add_record_type_path()
     return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"AddRecordType.txt";
 }
 
+// The address, for a hot reload or a next session that has it at the same place.
 void remember_add_record_type()
 {
     static uint64_t written = 0;
     const uint64_t type = add_record_type();
-    const auto* bytes = reinterpret_cast<const uint8_t*>(type);
-    if (!type || type == written || !readable(bytes, kTypeSnapshotBytes))
+    if (!type || type == written)
         return;
-    const std::wstring path = add_record_type_path();
-    std::FILE* f = open_new_version(path);
-    if (!f)
-        return;
-    std::fprintf(f, "%llX", static_cast<unsigned long long>(type));
-    for (size_t i = 0; i < kTypeSnapshotBytes; ++i)
-        std::fprintf(f, " %02X", bytes[i]);
-    std::fprintf(f, "\n");
-    put_new_version(f, path);
     written = type;
+    const std::wstring path = add_record_type_path();
+    if (std::FILE* f = open_new_version(path)) {
+        std::fprintf(f, "%llX\n", static_cast<unsigned long long>(type));
+        put_new_version(f, path);
+    }
 }
 
-void take_add_record_type_from_last_session()
+bool take_remembered_add_record_type()
 {
-    if (add_record_type())
-        return;
     std::FILE* f = _wfopen(add_record_type_path().c_str(), L"r");
     if (!f)
-        return;
+        return false;
     unsigned long long type = 0;
-    uint8_t saved[kTypeSnapshotBytes] = {};
-    bool complete = std::fscanf(f, "%llx", &type) == 1;
-    for (size_t i = 0; complete && i < kTypeSnapshotBytes; ++i) {
-        unsigned v = 0;
-        complete = std::fscanf(f, "%x", &v) == 1;
-        saved[i] = static_cast<uint8_t>(v);
-    }
+    const bool read = std::fscanf(f, "%llx", &type) == 1;
     std::fclose(f);
-    const auto* now = reinterpret_cast<const uint8_t*>(type);
-    const bool same = complete && type > 0x10000 && readable(now, kTypeSnapshotBytes) &&
-                      std::memcmp(now, saved, kTypeSnapshotBytes) == 0;
-    static bool told = false;
-    if (same || !told)
-        log("booking: add record type %llX of an earlier session %s", type,
-            same ? "found again, taken" : "not found again (waiting for a shop to show it)");
-    told = true;
-    if (same)
-        note_add_record_type(type);
+    if (!read || !is_add_record_type(type))
+        return false;
+    log("booking: add record type %llX of an earlier load found again by its hash", type);
+    note_add_record_type(type);
+    return true;
+}
+
+// A walk through the game's committed read-write memory, a few MB per tick, read with ReadProcessMemory (a region
+// the game frees meanwhile gives an error, not a crash).
+struct TypeSearch {
+    uintptr_t next = 0x10000;
+    bool done = false;
+    uint64_t started_ms = 0;
+    size_t scanned_mb = 0;
+    int rounds = 0;
+    uint64_t done_ms = 0;
+};
+
+TypeSearch g_type_search;
+
+void search_add_record_type_step()
+{
+    TypeSearch& search = g_type_search;
+    // The scripts' types exist once the game runs a save: before the player is there a walk may miss it, so a walk
+    // that found nothing starts again a minute later (three walks).
+    if (add_record_type() || !g_player_model.load(std::memory_order_relaxed))
+        return;
+    if (search.done) {
+        if (search.rounds >= 3 || GetTickCount64() - search.done_ms < 60000)
+            return;
+        search = TypeSearch{0x10000, false, 0, 0, search.rounds, 0};
+    }
+    if (!search.started_ms) {
+        ++search.rounds;
+        search.started_ms = GetTickCount64();
+        if (take_remembered_add_record_type()) {
+            search.done = true;
+            return;
+        }
+    }
+    constexpr size_t kChunk = 1 << 20, kPerTick = 16;
+    static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
+    for (size_t chunks = 0; chunks < kPerTick;) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi)) {
+            search.done = true;
+            search.done_ms = GetTickCount64();
+            log("booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
+                search.scanned_mb, search.rounds);
+            return;
+        }
+        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        const bool wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
+        if (!wanted) {
+            search.next = region_end;
+            continue;
+        }
+        const size_t bytes = std::min<size_t>(kChunk, region_end - search.next);
+        SIZE_T got = 0;
+        if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(search.next), buffer.data(), bytes, &got)) {
+            for (size_t i = 2; i < got / sizeof(uint64_t); ++i)
+                if (buffer[i] == kAddRecordTypeHash) {
+                    const uint64_t candidate = search.next + (i - 2) * sizeof(uint64_t);
+                    if (is_add_record_type(candidate)) {
+                        note_add_record_type(candidate);
+                        search.done = true;
+                        log("booking: add record type %llX found by its hash in the game's memory (%zu MB, %llu "
+                            "ms)",
+                            static_cast<unsigned long long>(candidate), search.scanned_mb,
+                            static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+                        return;
+                    }
+                }
+        }
+        search.next += bytes;
+        ++search.scanned_mb;
+        ++chunks;
+    }
 }
 
 void book_one_style(BookJob& job, uint32_t item)
@@ -1466,9 +1530,9 @@ void book_next_style()
         job.asked.clear();
     }
     remember_add_record_type();
+    search_add_record_type_step();
     if (job.items.empty() || now < job.next_at)
         return;
-    take_add_record_type_from_last_session();
     // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
     // then the styles wait in the queue, they are not dropped.
     if (!booking_ready()) {
