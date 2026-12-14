@@ -54,6 +54,7 @@
 **Needs:** GTA VI build 1.0.2.1 on a larp-based runner (tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14) and VISE 0.5.0
 or newer. On other game builds the mod does nothing.
 
+<a name="virus-scanner"></a>
 > [!NOTE]
 > **Virus scanner warning?** A few scanners flag the setup with heuristic hits (no known malware), because it carries
 > programs inside, writes into your runner folder and is not code-signed. The source and the build are public, the
