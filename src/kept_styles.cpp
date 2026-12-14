@@ -2755,7 +2755,10 @@ uint32_t purchase_model()
     const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
     const uint32_t owner = inv == 0xC0000002u ? 0x3F959856u : inv == 0xC0000003u ? 0x1545B75Du : 0;
     if (owner && owner != played) {
-        log("purchase in inventory %08X belongs to model %08X (played model %08X): noted for %08X", inv, owner, played,
+        static std::atomic<uint64_t> last_said{0};
+        const uint64_t now = GetTickCount64();
+        if (now - last_said.exchange(now) > 2000) // 0.32.369: once per purchase, not per caller
+            log("purchase in inventory %08X belongs to model %08X (played model %08X): noted for %08X", inv, owner, played,
             owner);
         return owner;
     }
@@ -3070,8 +3073,14 @@ void note_booked_purchase()
     if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
         GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)
         return; // already booked from the purchase's own record
+    // 0.32.369 (log 23:39-23:42, converter thread: "purchases booked into Jason's inventory while Lucia was played"):
+    // this runs every 0.5 s; asking purchase_model() without a booked kit only wrote its "purchase in inventory ..."
+    // line twice a second (the shop had last checked Jason's inventory while the game dressed his ped) - nothing was
+    // booked. The owner is asked only for a real booking now.
+    if (!kit)
+        return;
     const uint32_t model = purchase_model();
-    if (kit && model && g_options.remember)
+    if (model && g_options.remember)
         note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
 }
 
