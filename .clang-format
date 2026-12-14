@@ -1,0 +1,19 @@
+# The style the code is written in (LLVM base, 4 spaces, 120 columns, function braces on their own line).
+# Generated tables (see docs/guide.md) are not formatted by hand: change their script in tools/.
+BasedOnStyle: LLVM
+IndentWidth: 4
+ColumnLimit: 120
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterFunction: true
+AccessModifierOffset: -4
+PointerAlignment: Left
+AllowShortFunctionsOnASingleLine: All
+AllowShortLambdasOnASingleLine: All
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+SortIncludes: Never
+AlwaysBreakTemplateDeclarations: Yes
+NamespaceIndentation: None
+SpacesBeforeTrailingComments: 1
+ReflowComments: false

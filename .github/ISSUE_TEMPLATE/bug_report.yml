@@ -1,0 +1,30 @@
+name: Bug report
+description: Something in ExtendedShops does not work as it should
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, what you saw instead. A screenshot helps.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ExtendedShops version
+      description: First line of ExtendedShops.log, or the About page of the mod's menu.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Game runner, VISE version and other mods
+      placeholder: "LarpCity, VISE 0.5.0, no other look mods"
+  - type: textarea
+    id: files
+    attributes:
+      label: Log and report file
+      description: >
+        Drag in ExtendedShops.log from bin\plugins\ExtendedShops\ (after a crash also ExtendedShops.previous.log)
+        and, if you can, ExtendedShops_report.txt (menu, About, "Report a problem").

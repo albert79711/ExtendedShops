@@ -97,13 +97,6 @@
       ]
     },
     {
-      "file": "numbers",
-      "kind": "section",
-      "title": "In numbers",
-      "title_de": "In Zahlen",
-      "shot": ["sec-teal-braids", 0.43, 0.37]
-    },
-    {
       "file": "choice",
       "kind": "section",
       "title": "Your choice",
@@ -130,13 +123,6 @@
       "title": "Installation",
       "title_de": "Installation",
       "shot": ["sec-jason-grey", 0.43, 0.3]
-    },
-    {
-      "file": "in-game",
-      "kind": "section",
-      "title": "Using it in game",
-      "title_de": "Im Spiel",
-      "shot": ["sec-jason-pink", 0.49, 0.37]
     },
     {
       "file": "settings",
@@ -167,25 +153,11 @@
       "shot": ["sec-jason-waves", 0.52, 0.33]
     },
     {
-      "file": "all-styles",
-      "kind": "section",
-      "title": "All styles at a glance",
-      "title_de": "Alle Styles im Überblick",
-      "shot": ["sec-orange-dreads", 0.47, 0.35]
-    },
-    {
       "file": "modders",
       "kind": "section",
       "title": "For modders",
       "title_de": "Für Modder",
       "shot": ["sec-jason-hoodie", 0.52, 0.38]
-    },
-    {
-      "file": "copyright",
-      "kind": "section",
-      "title": "Copyright and notes",
-      "title_de": "Urheberrecht und Hinweise",
-      "shot": ["sec-lucia-camo", 0.45, 0.35]
     },
     {
       "file": "credits",

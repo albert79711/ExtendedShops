@@ -1,0 +1,43 @@
+# Contributing to ExtendedShops
+
+Thanks for helping. This page is the short version; how the mod works is in [docs/guide.md](docs/guide.md) and what
+we learned about the game in [docs/modding-notes.md](docs/modding-notes.md).
+
+## Build
+
+- **The mod:** `./build.sh` (Linux, WSL or MSYS2 with MinGW-w64, posix threads) writes `build/ExtendedShops.asi`.
+  It compiles only what changed; `./build.sh clean` starts over. The build must stay free of warnings.
+- **With CMake** (for editors, writes `compile_commands.json`):
+  `cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release`, then
+  `cmake --build build/cmake -j`. `build.sh` stays the build the CI and the releases use.
+- **The style converter:** `cargo build --release` in `tools/esconvert`.
+- **The scripts in `tools/`:** `pip install -r tools/requirements.txt`.
+
+## Tests
+
+`tests/run.sh` builds and runs the tests of the units that need no game (text, state files, the ini). On Linux it
+needs Wine; the CI runs them on Windows for every pull request. What touches the game can only be tested in the game:
+say in the pull request what you tried there.
+
+## Style
+
+- `.clang-format` and `.editorconfig` describe the formatting (4 spaces, 120 columns). Format the lines you change.
+- One unit per job; every header starts with a comment that says what its unit is for.
+- A function or variable only one file needs lives in that file's unnamed namespace.
+- Comments say why, in plain words.
+- Generated tables (named in `docs/guide.md`) come from the scripts in `tools/`: change the script, not the table.
+
+## Rules of the code
+
+- Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
+- Never drop a feature or content to get around a bug.
+- Game memory is only read after `readable()`; state files are written to `<name>.tmp` and then moved over the old
+  file; shared state is guarded by `SafeMutex`.
+- Test triggers (`*.request` files) only work with `developer=1`.
+
+## Pull requests
+
+- One topic per pull request, with what changed and how it was checked.
+- Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and add
+  a line to `CHANGELOG.md` for anything a player notices.
+- The version is `kVersion` in `src/plugin_main.cpp`. Releases are made by the maintainer only.
