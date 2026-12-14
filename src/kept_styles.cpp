@@ -513,6 +513,19 @@ bool g_look_check_off = false;
 
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
 std::vector<uint32_t> g_take_off;
+// 0.32.360: kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept
+// styles should the ped wear" answer leaves them out (filter_by_save). Before, the dressing that followed the
+// take-off put the kept style straight back into the same look, so the parking never took anything off.
+SafeMutex g_parked_mutex;
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_parked_now;
+void set_parked(uint32_t model, const std::vector<uint32_t>& kits)
+{
+    std::lock_guard<SafeMutex> g(g_parked_mutex);
+    if (kits.empty())
+        g_parked_now.erase(model);
+    else
+        g_parked_now[model] = kits;
+}
 // Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
 // hair of the studio's Head & Neck reached the player). Script thread only.
 std::vector<uint32_t> g_put_on_extra;
@@ -554,6 +567,11 @@ std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: ke
 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
+    {
+        std::lock_guard<SafeMutex> g(g_parked_mutex);
+        if (const auto it = g_parked_now.find(model); it != g_parked_now.end())
+            std::erase_if(kits, [&](uint32_t k) { return std::find(it->second.begin(), it->second.end(), k) != it->second.end(); });
+    }
     const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
     if (!inv || kits.empty())
         return;
@@ -8524,15 +8542,27 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     {
         // 0.32.184: styles holding slots still converted for the other body (both characters wore the same
-        // style at a switch) go off until the slots have their own files again, then on again
+        // style at a switch) go off until the slots have their own files again, then on again.
+        // 0.32.360 (Nico 23:38-00:09, NPC Hairstyle 559 kept the male shape on Lucia through restarts and hot
+        // reloads): the parked style is a KEPT style, and the dressing right after the take-off put every kept
+        // style back into the same look ("dressing step: style AC80C910" in the same second, "wears: ... AC80C910"
+        // 5 s later), so it never left the ped and the game never let go of its 21 slots. Parked styles are now
+        // left out of the kept list until the slots are free (set_parked / filter_by_save).
         static std::vector<uint32_t> parked;
         static uint64_t parked_at = 0, looked = 0;
+        static uint32_t parked_model = 0;
+        static std::unordered_map<uint32_t, int> park_tries;
         const uint64_t now = GetTickCount64();
+        if (!parked.empty() && (parked_model != model || g_in_loading || shop_menu_open())) {
+            // a switch, a load or a shop meanwhile: the look check puts the style back like any missing kept style
+            log("body fit: parking of %zu styles ended early (%s)", parked.size(), parked_model != model ? "character switch" : g_in_loading ? "loading" : "shop");
+            set_parked(parked_model, {});
+            parked.clear();
+        }
         if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
             if (parked.empty() && now - looked > 3000) {
                 looked = now;
                 // 0.32.219: at most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
-                static std::unordered_map<uint32_t, int> park_tries;
                 static uint32_t tries_of_switch = 0;
                 if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
                     tries_of_switch = g_switches.load(std::memory_order_relaxed);
@@ -8544,22 +8574,92 @@ void kept_styles_tick(const vise::Host& host, double dt)
                         parked.push_back(kit);
                 if (!parked.empty()) {
                     parked_at = now;
+                    parked_model = model;
+                    set_parked(model, parked);
                     for (uint32_t kit : parked) {
                         take_style_off_ped(ped, kit);
                         npc_outfit_let_go(kit, 12000); // 0.32.235: the mod's own outfit request held the slot loaded
                     }
                     g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
-                    log("body fit: %zu worn styles hold models converted for the other body: off until the game's own files are back", parked.size());
+                    log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of their models (%s)",
+                        parked.size(), parked[0], body_fit_stuck_text().c_str());
                     start_dressing(ped, model, true);
                     return;
                 }
             } else if (!parked.empty() && now - parked_at > 2500 && (!body_fit_any_stuck() || now - parked_at > 15000)) {
+                const bool stuck = body_fit_any_stuck();
                 g_put_on_extra.insert(g_put_on_extra.end(), parked.begin(), parked.end());
-                log("body fit: %zu styles put on again (%s)", parked.size(), body_fit_any_stuck() ? "some slots still busy" : "own files back");
+                log("body fit: %zu styles put on again after %.1f s (%s)", parked.size(), double(now - parked_at) / 1000.0,
+                    stuck ? ("some slots still busy: " + body_fit_stuck_text()).c_str() : "fitted files in");
+                if (!stuck)
+                    for (uint32_t kit : parked)
+                        park_tries.erase(kit); // it worked: a later conversion of the style may park it again
+                set_parked(parked_model, {});
                 parked.clear();
                 looked = now;
                 start_dressing(ped, model, true);
                 return;
+            }
+        }
+    }
+    {
+        // 0.32.360 (Nico 23:39 "also Jason in the wheel"): the same for the other character's ped standing by. Their
+        // kept styles stream the files fitted for them (body_fit g_comp), but a slot the game loaded first, or a
+        // file fitted anew in this session, kept the old shape for good: nothing ever took the style off that ped.
+        static std::vector<uint32_t> cparked;
+        static uint64_t cparked_at = 0, clooked = 0;
+        static uint32_t cmodel = 0;
+        static std::unordered_map<uint32_t, int> ctries;
+        static uint32_t ctries_of_switch = 0;
+        const uint64_t now = GetTickCount64();
+        const bool comp_ok = g_companion.valid() && g_companion_model && g_companion_model != model &&
+                             entity_model(host, g_companion) == g_companion_model;
+        if (!cparked.empty() && (!comp_ok || cmodel != g_companion_model || g_in_loading)) {
+            set_parked(cmodel, {});
+            cparked.clear();
+        }
+        if (ctries_of_switch != g_switches.load(std::memory_order_relaxed)) {
+            ctries_of_switch = g_switches.load(std::memory_order_relaxed);
+            ctries.clear();
+        }
+        if (comp_ok && g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && !g_companion_due) {
+            if (cparked.empty() && now - clooked > 3000) {
+                clooked = now;
+                std::vector<uint32_t> theirs;
+                {
+                    std::lock_guard<SafeMutex> g(g_mutex);
+                    if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
+                        theirs = it->second;
+                }
+                for (uint32_t kit : body_fit_companion_stuck_kits(theirs))
+                    if (ctries[kit]++ < 3)
+                        cparked.push_back(kit);
+                if (!cparked.empty()) {
+                    cparked_at = now;
+                    cmodel = g_companion_model;
+                    set_parked(cmodel, cparked);
+                    for (uint32_t kit : cparked) {
+                        take_style_off_ped(g_companion, kit);
+                        npc_outfit_let_go(kit, 12000);
+                    }
+                    g_take_off.insert(g_take_off.end(), cparked.begin(), cparked.end());
+                    log("body fit: %zu styles of the other character's ped (first %08X) still show the old shape: off until the game let go of their models",
+                        cparked.size(), cparked[0]);
+                    start_dressing(g_companion, g_companion_model, true);
+                    return;
+                }
+            } else if (!cparked.empty() && now - cparked_at > 2500 && (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
+                const bool stuck = body_fit_companion_any_stuck();
+                log("body fit: the other character's %zu styles are put on again after %.1f s (%s)", cparked.size(),
+                    double(now - cparked_at) / 1000.0, stuck ? "some slots still busy" : "fitted files in");
+                if (!stuck)
+                    for (uint32_t kit : cparked)
+                        ctries.erase(kit);
+                set_parked(cmodel, {});
+                cparked.clear();
+                clooked = now;
+                g_companion_due = now; // the companion dressing puts their kept styles on and draws the wheel portrait
+                g_companion_tries = std::max(g_companion_tries, 1);
             }
         }
     }
