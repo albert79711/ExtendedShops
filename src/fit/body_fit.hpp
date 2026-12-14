@@ -29,6 +29,8 @@ void body_fit_reload_converted_later(const std::wstring& file);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
+// Part models a kit draws (variants through their base kit), -1 while it is not in the kit store; cached
+int body_fit_kit_model_count(uint32_t kit);
 // First value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
 // entry 24 B = key, count at +8, value array at +16). false while the kit is not in the store or has no such key.
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value);
