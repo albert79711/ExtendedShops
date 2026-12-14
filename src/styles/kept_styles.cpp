@@ -2401,6 +2401,48 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
     return false;
 }
 
+// Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
+// not in the save's inventory (count 0, left out) or still waited for its fitted files, and the character stood there
+// bald. Whatever the reason, the head is never left bare: when the player wears no hairstyle at all for a few seconds
+// outside shops, loading and the random look, the own hairstyle goes on (a kept hairstyle that comes back replaces it
+// like any hairstyle in the slot).
+bool never_leave_head_bare(EntityHandle ped, uint32_t model)
+{
+    static uint64_t bare_since = 0, last_put = 0, looked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - looked < 1000)
+        return false;
+    looked = now;
+    bool parked = false;
+    {
+        std::lock_guard<SafeMutex> g(g_parked_mutex);
+        const auto it = g_parked_now.find(model);
+        parked = it != g_parked_now.end() && !it->second.empty();
+    }
+    std::vector<uint32_t> on, parts;
+    if (g_state != Dress::Idle || shop_menu_open() || g_in_loading || g_random_on.load() || parked ||
+        ms_since_last_preview() < 6000 || !ped_worn_kits(ped, on, parts) ||
+        std::any_of(on.begin(), on.end(), [](uint32_t k) { return is_hair_kit(k); })) {
+        bare_since = 0;
+        return false;
+    }
+    if (!bare_since)
+        bare_since = now;
+    if (now - bare_since < 4000 || now - last_put < 30000)
+        return false;
+    const char* where = "";
+    const std::vector<uint32_t> own = own_hair_to_put_back(model, &where);
+    if (own.empty())
+        return false;
+    last_put = now;
+    bare_since = 0;
+    log("model %08X wears no hairstyle: the own hairstyle goes on (%s, %zu kits, first %08X)", model, where, own.size(),
+        own[0]);
+    g_put_on_extra.insert(g_put_on_extra.end(), own.begin(), own.end());
+    start_dressing(ped, model, true);
+    return true;
+}
+
 // 0.32.360 (Nico 23:39 "also Jason in the wheel"): the same for the other character's ped standing by. Their
 // kept styles stream the files fitted for them (body_fit g_comp), but a slot the game loaded first, or a
 // file fitted anew in this session, kept the old shape for good: nothing ever took the style off that ped.
@@ -3253,6 +3295,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (refit_worn_styles(ped, model, dt))
         return;
     if (park_styles_with_old_shape(ped, model))
+        return;
+    if (never_leave_head_bare(ped, model))
         return;
     if (park_companions_styles_with_old_shape(host, model))
         return;
