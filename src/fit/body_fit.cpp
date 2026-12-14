@@ -1828,13 +1828,15 @@ void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
     if (g_rig && g_need_ready) {
-        // Wanted before the swap (repl_one only swaps wanted slots)
-        const bool fresh = g_need_prev.find(kit) == g_need_prev.end();
+        // Wanted before the swap (repl_one only swaps wanted slots). Asked at every preview, not only the first:
+        // a shop often shows a style before its NPC outfit brought the kit, and then its record (so its models) is
+        // not there yet; the kit was marked as previewed and stayed unwanted, the bought style got the old shape
+        // and was parked (log 10:31:02 looked at, 10:31:04 came, 10:31:21 "13 are in use by the game").
         g_need_prev[kit] = GetTickCount64();
-        if (fresh) {
-            need_add_kit(g_need, kit, g_rig);
+        const size_t before = g_need.size();
+        need_add_kit(g_need, kit, g_rig);
+        if (g_need.size() != before)
             g_need_dirty = true;
-        }
     }
     swap_kit_now(kit);
     if (g_preview_queue.size() < 64)
