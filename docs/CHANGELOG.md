@@ -6,6 +6,13 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+### Fixed
+
+- **NPC styles cost money again with prices on** (preset Complete or Immersive): most NPC hairstyles stand on a style
+  the game gives away with the Ultimate Edition and were free. Such a style now costs what one of the game's priced
+  styles of its kind costs.
+- A style looked at in a shop before the game had loaded it is fitted to the body right away, not only after buying.
+
 ### Changed
 
 - **Fewer messages:** no "Version loaded" message on the first start (the setup window opens then), no message after
