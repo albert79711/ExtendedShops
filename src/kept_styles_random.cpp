@@ -418,17 +418,23 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     for (uint32_t kit : kVirtualHairKits)
         if (random_style_usable(kit))
             hair.npc.push_back(kit);
+    // The pool a style belongs to. NPC hairstyles come from kVirtualHairKits above, so only the game's own
+    // hairstyles (`own_hair`) go to the hair pool here.
+    const auto pool_of = [&](const AppearanceItem& a, bool own_hair) -> RandomPools* {
+        return a.group == StyleGroup::Hair && a.sub_page == 0 ? (own_hair ? &hair : nullptr)
+               : a.group == StyleGroup::Hair && a.sub_page == 1       ? &hair_colour
+               : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
+               : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
+               : a.group == StyleGroup::Tattoos                       ? &tattoos
+               : a.group == StyleGroup::Piercings                     ? &piercings
+               : a.group == StyleGroup::Makeup                        ? &makeup
+               : a.group == StyleGroup::Grills                        ? &grillz
+                                                                      : nullptr;
+    };
     for (const AppearanceItem& a : kVirtualStyleKits) {
         if (is_reset_item(a.hash))
             continue;
-        RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 1         ? &hair_colour
-                         : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
-                         : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
-                         : a.group == StyleGroup::Tattoos                       ? &tattoos
-                         : a.group == StyleGroup::Piercings                     ? &piercings
-                         : a.group == StyleGroup::Makeup                        ? &makeup
-                         : a.group == StyleGroup::Grills                        ? &grillz
-                                                                                : nullptr;
+        RandomPools* p = pool_of(a, false);
         if (p == &tattoos && !tattoo_zone_allowed(kit_category(a.hash)))
             continue;
         if (p && random_style_usable(a.hash))
@@ -436,15 +442,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     if (can_own)
         for (const AppearanceItem& a : kAppearanceItems) {
-            RandomPools* p = a.group == StyleGroup::Hair && a.sub_page == 0         ? &hair
-                             : a.group == StyleGroup::Hair && a.sub_page == 1       ? &hair_colour
-                             : a.group == StyleGroup::FacialHair && a.sub_page == 3 ? &beard
-                             : a.group == StyleGroup::FacialHair && a.sub_page == 4 ? &beard_colour
-                             : a.group == StyleGroup::Tattoos                       ? &tattoos
-                             : a.group == StyleGroup::Piercings                     ? &piercings
-                             : a.group == StyleGroup::Makeup                        ? &makeup
-                             : a.group == StyleGroup::Grills                        ? &grillz
-                                                                                    : nullptr;
+            RandomPools* p = pool_of(a, true);
             if (p == &tattoos && !tattoo_zone_allowed(kit_category(a.hash)))
                 continue;
             if (p && inventory_item_count(inventory, a.hash) > 0)

@@ -751,16 +751,13 @@ bool menu_value_change(int dir)
         g_random_include_gen.fetch_add(1);
         return true;
     case MenuRow::OnlyEs:
-        {
         g_random.only_es = !g_random.only_es;
         g_only_es_change = g_random.only_es ? 1 : 0;
         play_sound_cue(g_random.only_es ? SoundCue::On : SoundCue::Off);
         g_random_include_gen.fetch_add(1);
         log("random look: only ES styles %s", g_random.only_es ? "on" : "off");
-    }
         return true;
     case MenuRow::Better:
-        {
         g_random.better_random = !g_random.better_random;
         if (!g_random.better_random)
             g_sit_out.clear();
@@ -768,7 +765,6 @@ bool menu_value_change(int dir)
         play_sound_cue(g_random.better_random ? SoundCue::On : SoundCue::Off);
         g_random_include_gen.fetch_add(1);
         log("random look: better randomness %s", g_random.better_random ? "on" : "off");
-    }
         return true;
     case MenuRow::Camera:
         g_cam_preset = (g_cam_preset.load() + (dir > 0 ? 1 : 7)) % 8;
@@ -948,45 +944,13 @@ void random_pad_tick(const vise::Host& host)
             break;
         case MenuRow::Save: g_pad_events.fetch_or(128); break;
         case MenuRow::Previous: g_pad_events.fetch_or(64); break;
-        case MenuRow::Kind: ev_next_kind(1); break;
+        // accept on these rows is the same as one step to the right
+        case MenuRow::Kind:
         case MenuRow::HairLength:
-            g_random.hair_length = (g_random.hair_length + 1) % 4;
-            g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
-            play_sound_cue(SoundCue::Up);
-            g_random_include_gen.fetch_add(1);
-            break;
         case MenuRow::HairColour:
-            g_random.hair_colour = (g_random.hair_colour + 1) % kHairColourCount;
-            g_hair_colour_change = g_random.hair_colour;
-            play_sound_cue(SoundCue::Up);
-            g_random_include_gen.fetch_add(1);
-            break;
         case MenuRow::Dreads:
-            g_random.dreads = (g_random.dreads + 1) % 3;
-            g_hair_pref_change = g_random.hair_length | (g_random.dreads << 4);
-            play_sound_cue(SoundCue::Up);
-            g_random_include_gen.fetch_add(1);
-            break;
         case MenuRow::OnlyEs:
-            {
-        g_random.only_es = !g_random.only_es;
-        g_only_es_change = g_random.only_es ? 1 : 0;
-        play_sound_cue(g_random.only_es ? SoundCue::On : SoundCue::Off);
-        g_random_include_gen.fetch_add(1);
-        log("random look: only ES styles %s", g_random.only_es ? "on" : "off");
-    }
-            break;
-        case MenuRow::Better:
-            {
-        g_random.better_random = !g_random.better_random;
-        if (!g_random.better_random)
-            g_sit_out.clear();
-        g_better_change = g_random.better_random ? 1 : 0;
-        play_sound_cue(g_random.better_random ? SoundCue::On : SoundCue::Off);
-        g_random_include_gen.fetch_add(1);
-        log("random look: better randomness %s", g_random.better_random ? "on" : "off");
-    }
-            break;
+        case MenuRow::Better: menu_value_change(1); break;
         case MenuRow::Camera:
             g_cam_preset = g_cam_preset.load() == 0 ? 4 : 0;
             g_random_include_gen.fetch_add(1);
