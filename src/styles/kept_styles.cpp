@@ -1449,13 +1449,19 @@ void book_next_style()
     // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
     // then the styles wait in the queue, they are not dropped.
     if (!booking_ready()) {
-        if (!job.waiting)
+        if (!job.waiting) {
             log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
                 job.items.size());
+            // Until then a save does not hold the kept look: the player has to know.
+            notify(Notice::Problem, "keep-waits-for-shop",
+                   "Kept look not saved yet: step into any style shop once, then save");
+        }
         job.waiting = true;
         job.next_at = now + 2000;
         return;
     }
+    if (job.waiting)
+        notify(Notice::Action, "keep-waits-for-shop", "Kept look booked: your next save holds it");
     job.waiting = false;
     // All at once: the save holds what the inventory holds when it is written, and a player saves right after
     // keeping a look (2026-12-14 08:20: one style per half second, the save 6 s later kept the first 11 of 41).
