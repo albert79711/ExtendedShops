@@ -1413,7 +1413,7 @@ void book_probe_tick()
     DeleteFileW(path.c_str());
     const uint32_t inventory = inventory_of_model(g_player_model.load());
     log("booking probe: %zu items for inventory %08X (record type %s)", items.size(), inventory,
-        booking_ready() ? "known" : "NOT known yet: buy anything in a shop first");
+        booking_ready() ? "known" : "NOT known yet: no add record of the game seen");
     queue_booking(inventory, items);
 }
 

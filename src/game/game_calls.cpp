@@ -324,12 +324,17 @@ bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint6
 
 } // namespace
 
+std::atomic<uint64_t> g_add_record_type{0};
+
+void note_add_record_type(uint64_t type) { g_add_record_type.store(type, std::memory_order_relaxed); }
+
 bool booking_ready()
 {
-    return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_use_record_type.load() != 0;
+    return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_add_record_type.load() != 0;
 }
 
-// The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt like the use record's),
+// The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt from the game's own
+// check of one, native_aliases learn_add_record_type; other records have other types),
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
 // count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
 // (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
@@ -353,7 +358,7 @@ BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_l
     if (pathset <= 0)
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
-    const uint64_t type = g_use_record_type.load(std::memory_order_relaxed);
+    const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);
     std::memcpy(record + 0x00, &type, 8);
     std::memcpy(record + 0x08, &kReason, 4);
     std::memcpy(record + 0x24, &item, 4);
