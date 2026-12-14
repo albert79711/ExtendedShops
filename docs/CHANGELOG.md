@@ -6,5 +6,19 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-The mod has no public release yet. Up to the first one, the history is in the
-[merged pull requests](https://github.com/iMex6K/ExtendedShops/pulls?q=is%3Apr+is%3Amerged).
+Nothing yet.
+
+## 1.0.0 - 2026-12-14
+
+The first public release.
+
+- **Every style in every shop:** barbers, tattoo studios and nail salons sell all hairstyles, beards, hair colours,
+  make-up, tattoos, piercings, grillz and nails of the game, not only the few each shop had.
+- **Jason and Lucia:** each of them can buy the other one's styles.
+- **Over 5,000 NPC styles**, unlocked and converted to fit Jason and Lucia, in their own tabs in the normal shop menus.
+- **Fitted to your body:** a converter fits the styles to your character's head and body once, in the background.
+- **Random look:** a new look at the push of a button, or in a loop, with your own rules for what may change.
+- **Your rules:** a setup on the first start (presets such as Immersive) and the mod's own menu, also from the pause
+  menu, for every setting.
+- **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
+- **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
