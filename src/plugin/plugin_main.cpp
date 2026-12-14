@@ -9,7 +9,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "0.32.380";
+constexpr const char* kVersion = "0.32.382";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -39,8 +39,6 @@ bool g_wheel_look = true; // [Developer] wheel_look=0
 
 bool g_makeup_replace = true; // [Developer] makeup_replace=0
 
-bool g_book_kept_random = false; // [Developer] book_kept_random=1
-
 bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles repair_other_characters_outfit
 
 } // namespace
@@ -69,8 +67,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             g_tattoo_hair,
             g_tattoo_hair_jason,
             g_tattoo_hair_lucia,
-            s.enabled && s.cross_character && s.missing_tabs,
-            g_book_kept_random};
+            s.enabled && s.cross_character && s.missing_tabs};
 }
 
 namespace {
@@ -789,7 +786,6 @@ void read_developer_switches()
                                          &log_line);
     g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) !=
                        0; // 0.32.189+: off by default (research done)
-    g_book_kept_random = GetPrivateProfileIntW(L"Developer", L"book_kept_random", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
 }
 
