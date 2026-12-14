@@ -447,11 +447,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                        "The button to press while the hold button is held. Now: " + random_pad_text() + ".",
                        kTogglePads[toggle_pad_index()].first, "D-pad up"));
         const std::string hold = kHoldPads[hold_pad_index()].first;
-        ctl.rows.push_back(section_row("In the Random look panel"));
-        ctl.rows.push_back(info_row("Move / change", "Arrow keys or D-pad"));
-        ctl.rows.push_back(info_row("Select", "Enter or A / cross"));
-        ctl.rows.push_back(info_row("Hide the panel", "H or " + hold + " + D-pad down"));
-        ctl.rows.push_back(info_row("End Random look", "Esc, Backspace or B / circle"));
         int rp = 3;
         for (int i = 0; i < 4; ++i)
             if (kReportPads[i].second == g_random.pad_report)
@@ -466,6 +461,21 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                        rp < 3 ? hold + " + " + parts[rp] : "Off", hold + " + D-pad down"));
         ctl.rows.push_back(choice_row("report_key", "Keyboard", "The same on the keyboard.",
                                       kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
+        // Last, because they cannot be changed (Nico): the keys inside the Random look panel. The cursor still stops
+        // on each of them, so the page scrolls through them and the help says what the key does.
+        ctl.rows.push_back(section_row("In the Random look panel (fixed)"));
+        const auto fixed = [&](const char* label, const std::string& keys, const char* help) {
+            extshops::GuiRow r = info_row(label, keys);
+            r.focus = true;
+            r.help = std::string(help) + " This one is fixed and cannot be changed.";
+            ctl.rows.push_back(std::move(r));
+        };
+        fixed("Move / change", "Arrow keys or D-pad",
+              "Up and down move through the panel, left and right change a value.");
+        fixed("Select", "Enter or A / cross", "Presses the button under the cursor or opens a group.");
+        fixed("Hide the panel", "H or " + hold + " + D-pad down",
+              "Hides the panel for screenshots; the same again shows it.");
+        fixed("End Random look", "Esc, Backspace or B / circle", "Closes the panel and puts your own look back on.");
         pages.push_back(std::move(ctl));
     }
 

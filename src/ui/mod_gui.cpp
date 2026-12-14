@@ -63,7 +63,7 @@ std::atomic<int> g_open_request{0}; // 1 open, 2 open as setup, 3 close
 bool selectable(const GuiRow& r)
 {
     return r.kind == GuiKind::Toggle || r.kind == GuiKind::Choice || r.kind == GuiKind::Action ||
-           r.kind == GuiKind::Cards;
+           r.kind == GuiKind::Cards || (r.kind == GuiKind::Info && r.focus);
 }
 
 int picked_card(const State& s, int page, const GuiRow& r)
@@ -1488,7 +1488,7 @@ void gui_set_content(const std::string& title, const std::string& version, std::
             const GuiRow& y = b.rows[j];
             same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
                    x.on == y.on && x.progress == y.progress && x.recommended == y.recommended &&
-                   x.changed == y.changed && x.cards == y.cards && x.card == y.card;
+                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus;
         }
     }
     if (same)
@@ -1696,7 +1696,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
                 }
                 if (fire & kA)
                     out.push_back({r.id, pick});
-            } else if (fire & kA)
+            } else if ((fire & kA) && r.kind != GuiKind::Info)
                 out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
             else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
                 out.push_back({r.id, (fire & kRight) ? 1 : -1});

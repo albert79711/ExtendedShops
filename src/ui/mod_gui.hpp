@@ -46,6 +46,7 @@ struct GuiRow {
     bool changed = false;       // differs from the recommended value (a small mark)
     std::vector<GuiCard> cards; // Cards
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
+    bool focus = false;         // Info: the cursor stops on it although there is nothing to change (its help shows)
 };
 
 struct GuiPage {
