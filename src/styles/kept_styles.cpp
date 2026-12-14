@@ -2276,6 +2276,11 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                     "their models (%s)%s",
                     parked.size(), parked[0], body_fit_stuck_text().c_str(),
                     stand_in.empty() ? "" : "; the own hairstyle stands in meanwhile");
+                // The player sees a style vanish: say why (Nico 2026-12-14 09:38)
+                notify(Notice::Action, "park-fit",
+                       stand_in.empty() ? "Style is being fitted to this body: back on in a few seconds"
+                                        : "Hairstyle is being fitted to this body: your own hair stands in for a few "
+                                          "seconds");
                 start_dressing(ped, model, true);
                 return true;
             }
@@ -2288,6 +2293,8 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
             if (!stuck)
                 for (uint32_t kit : parked)
                     park_tries.erase(kit); // it worked: a later conversion of the style may park it again
+            notify(Notice::Action, "park-fit",
+                   stuck ? "Style back on (it may still look a little off)" : "Style fitted: back on");
             set_parked(parked_model, {});
             parked.clear();
             looked = now;
