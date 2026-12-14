@@ -331,6 +331,32 @@ uint64_t g_enforce_until = 0;
 
 size_t g_enforce_removed = 0;
 
+// The hairstyle of the last roll and whether its check 2 s after the roll ran (Nico 2026-12-14 09:31: Lucia was
+// suddenly bald in the random look, nothing in the log said why).
+uint32_t g_enforce_hair = 0;
+
+bool g_hair_checked = true;
+
+// What the player wears on the head 2 s after a roll, in a line of its own: a bald player shows here.
+void log_hair_after_roll(EntityHandle ped)
+{
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::string hair;
+    for (uint32_t kit : on)
+        if (is_hair_kit(kit)) {
+            char word[12];
+            std::snprintf(word, sizeof word, " %08X", kit);
+            hair += word;
+        }
+    const bool rolled_on = wears(on, parts, g_enforce_hair);
+    if (hair.empty() || !rolled_on)
+        log("random look: 2 s after the roll the player wears %s (rolled hairstyle %08X %s, in the kit store %d)",
+            hair.empty() ? "NO hairstyle" : ("the hair kits" + hair).c_str(), g_enforce_hair,
+            rolled_on ? "on" : "not on", int(kit_in_store_now(g_enforce_hair)));
+}
+
 } // namespace
 
 // 0.32.274 (Nico: opening Random lagged a moment): the hair types are worked out a few at a time in the background
@@ -395,6 +421,10 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
     if (now - last < (first ? 400u : 1500u) || !in_game || !ped.valid() || shop_menu_open() || g_dressing)
         return;
     last = now;
+    if (!g_hair_checked && g_enforce_hair && now + 6000 >= g_enforce_until) {
+        g_hair_checked = true;
+        log_hair_after_roll(ped);
+    }
     for (uint32_t kit : worn_style_kits(ped, g_enforce_groups)) {
         uint32_t item = 0;
         StyleGroup grp{};
@@ -601,6 +631,12 @@ void watch_for_what_comes_back(const std::vector<uint32_t>& picks, uint32_t roll
             g_enforce_keep.push_back(kk);
     g_enforce_until = GetTickCount64() + 8000;
     g_enforce_removed = 0;
+    for (uint32_t k : picks)
+        if (is_hair_kit(k) || is_hair_kit(kit_of_item(k))) {
+            g_enforce_hair = is_hair_kit(k) ? k : kit_of_item(k);
+            g_hair_checked = false;
+            break;
+        }
 }
 
 // The NPC styles of a roll, so that leaving random mode can take them off again.
