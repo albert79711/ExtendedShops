@@ -68,6 +68,11 @@
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
+- A new system or feature gets a log file of its own from the start (beside `ExtendedShops.log`, in
+  `plugins\ExtendedShops\`, named for the system), so a fault is found by reading one small file instead of the
+  whole session log. The main log keeps only one line per event that points there.
+- Planned, not built yet: the mod window's "Log" tab lists the log files with their sizes, opens their folder, and
+  empties or deletes them. A new log file is added to that list.
 
 ## Changing a lot at once
 - Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a
