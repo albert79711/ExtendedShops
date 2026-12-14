@@ -11,7 +11,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.27";
+constexpr const char* kVersion = "1.0.28";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -898,9 +898,9 @@ void pause_body_fit_after_a_crash()
                    "body_fit_files.log)"
                  : "body fit: still off after a session that ended while converted styles were on (see "
                    "body_fit_files.log)");
-    extshops::notify(extshops::Notice::Problem, "body_fit_paused",
-                     "Converted styles are off for now: the last game session ended while they were on. To try "
-                     "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
+    extshops::notify_alert("body_fit_paused",
+                           "Converted styles are off for now: the last game session ended while they were on. To try "
+                           "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
 }
 
 void configure_body_fit_and_converter()

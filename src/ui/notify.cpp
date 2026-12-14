@@ -1,7 +1,10 @@
 #include "ui/notify.hpp"
 
-#include "ui/overlay_toast.hpp"
+#include "game/game_image.hpp"
 #include "plugin/start_message.hpp"
+#include "ui/alert_dialog.hpp"
+#include "ui/mod_gui.hpp"
+#include "ui/overlay_toast.hpp"
 
 #include <windows.h>
 
@@ -17,6 +20,8 @@ constexpr uint64_t kRepeatMs = 60000;        // the same message at most this of
 constexpr uint64_t kActionMaxWaitMs = 90000; // an action message older than this is dropped (no stale news)
 constexpr float kShownSeconds = 5.0f;
 constexpr size_t kMostWaiting = 6;
+constexpr double kAlertAfterWorldSeconds = 4.0; // the world up this long before an alert (not over loading screens)
+constexpr float kAlertFallbackSeconds = 30.0f;  // the small window, only when the game's alert cannot be shown
 
 struct Pending {
     Notice kind;
@@ -28,6 +33,8 @@ struct Pending {
 std::mutex g_mutex;
 std::deque<Pending> g_queue;
 std::map<std::string, uint64_t> g_last_shown;
+std::deque<Pending> g_alerts;
+std::map<std::string, bool> g_alerted; // keys shown as an alert this session
 int g_level = 2;
 std::string g_title = "ExtendedShops";
 void (*g_log)(const std::string&) = nullptr;
@@ -68,8 +75,53 @@ void notify(Notice kind, const char* key, const std::string& text)
     g_queue.push_back({kind, key, text, now, 0});
 }
 
+void notify_alert(const char* key, const std::string& text)
+{
+    std::lock_guard<std::mutex> g(g_mutex);
+    if (text.empty() || g_alerted.count(key))
+        return;
+    for (Pending& p : g_alerts)
+        if (p.key == key) {
+            p.text = text;
+            return;
+        }
+    g_alerts.push_back({Notice::Problem, key, text, GetTickCount64(), 0});
+    log(std::string("alert waits for the world: ") + text);
+}
+
+namespace {
+
+// Returns true while an alert was shown this tick (the small messages wait for the next).
+bool alert_tick(const vise::Host& host, double dt, bool in_shop)
+{
+    static double in_world = 0.0;
+    in_world = player_in_game(host) && !in_shop && !gui_is_open() ? in_world + dt : 0.0;
+    Pending p;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        if (g_alerts.empty() || in_world < kAlertAfterWorldSeconds)
+            return false;
+        p = g_alerts.front();
+        g_alerts.pop_front();
+        g_alerted[p.key] = true;
+    }
+    in_world = 0.0; // a second alert only a while after this one
+    if (show_alert(find_game_image(), p.text, g_log)) {
+        log("alert shown in the middle of the screen: " + p.text);
+        return true;
+    }
+    const char* how = "";
+    show_small(host, g_title, p.text, kAlertFallbackSeconds, false, &how);
+    log(std::string("the game's alert could not be shown, notice shown as ") + how + ": " + p.text);
+    return true;
+}
+
+} // namespace
+
 void notify_tick(const vise::Host& host, double dt, bool in_shop)
 {
+    if (alert_tick(host, dt, in_shop))
+        return;
     static double next_in = 0.0, since_check = 0.0;
     next_in -= dt;
     since_check += dt;
