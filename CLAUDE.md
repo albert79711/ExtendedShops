@@ -11,7 +11,9 @@
   `grep -m1 '^//' src/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - `kept_styles*.cpp` is one module in ten units; `kept_styles_internal.hpp` declares what they share. The same for
-  `plugin_*.cpp` (entry point, settings, menu pages) with `plugin_internal.hpp`. A function or variable only one
+  `plugin_*.cpp` (entry point, settings, menu pages) with `plugin_internal.hpp`, and for `native_hooks*.cpp` (shop
+  lists, shop tree tabs, UI hooks, logo) with `native_hooks_internal.hpp`; each unit installs its own hooks in a
+  `hook_*` function that `install_hooks` calls. A function or variable only one
   unit needs lives in that unit's unnamed namespace and is not declared in the header.
 - `kept_styles_tick` (kept_styles.cpp) is a list of named steps; a new job there becomes a new step, not more
   lines in the tick.
