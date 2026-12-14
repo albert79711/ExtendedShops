@@ -604,7 +604,12 @@ static bool any_listed_but_folder_gone()
 // run starts once the game's kit list is there.
 static void forget_conversion_of_lost_folder()
 {
-    if (!any_listed_but_folder_gone() || esconvert_running_elsewhere())
+    // 1.0.31 (Nico: no message at the next start): the list was emptied at the first start, but the new run was cut
+    // off by closing the game before it wrote a file; its journal names parts whose files are not there either, so a
+    // cut-off run with no folder counts the same and the notice comes at every start until the folder is back.
+    const bool cut_off_without_folder = !exists(g_dir + L"converted") && exists(g_dir + L"convert_running.txt");
+    const bool listed = any_listed_but_folder_gone();
+    if ((!listed && !cut_off_without_folder) || esconvert_running_elsewhere())
         return;
     g_folder_lost = true;
     empty_converted_list();
@@ -614,9 +619,13 @@ static void forget_conversion_of_lost_folder()
     log("converted styles are listed but the folder \"converted\" is missing: the list and the last run's journal "
         "are cleared, everything is converted anew");
     notify_alert("converted_missing",
-                 "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for now and "
-                 "the game's own models are used. The mod fits them again in the background; they come back on their "
-                 "own when that is done.");
+                 cut_off_without_folder && !listed
+                     ? "The fitted styles are off for now: their folder \"converted\" is not there yet, the last "
+                       "fitting was cut off when the game closed. The mod fits them again in the background; they "
+                       "come on by themselves when that is done."
+                     : "The folder \"converted\" with the fitted styles is missing, so the fitted styles are off for "
+                       "now and the game's own models are used. The mod fits them again in the background; they come "
+                       "back on their own when that is done.");
 }
 
 static void refresh_old_conversion()
