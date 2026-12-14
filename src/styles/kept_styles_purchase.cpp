@@ -835,9 +835,9 @@ void on_purchase_applied(bool ok)
         return;
     }
     if (is_reset_item(item)) {
-        if (item == kBeardOffTile) {
+        if (is_booked_reset_tile(item)) {
             // Bought for real; the mod's own lists follow (kept list, stored outfit, the shop's own ped)
-            log("purchase applied: the game put in the beard remove tile %08X, the mod's lists follow", item);
+            log("purchase applied: the game put in the remove tile %08X, the mod's lists follow", item);
             g_wo_pending_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
                                        ? g_record_out.exchange(0, std::memory_order_relaxed)
                                        : 0,

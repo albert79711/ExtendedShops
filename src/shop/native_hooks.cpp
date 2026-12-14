@@ -222,7 +222,7 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
     // (native_aliases.cpp), so nothing is booked or paid.
     // 0.32.233 (Nico 07:56: after Clean Shaven the old NPC beard kept its tick): the beard tab's tile is bought for
     // real, like the game's own shave item - the game takes the worn beard out itself and builds its tiles again.
-    if (is_reset_item(id) && id != kBeardOffTile &&
+    if (is_reset_item(id) && !is_booked_reset_tile(id) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller) {
         note_reset_tile_in_purchase(id);
         if (developer())
@@ -292,7 +292,7 @@ const void* detour_item_lookup(const void* db, uint32_t key)
     // holds the item and it is equipped", shared.cs func_605A5B / func_605414): this very line told the purchase
     // code that the tile is no item, so it could never be booked. The beard tile is booked like an NPC beard now:
     // the game takes the old beard out, puts the tile's item in, and ticks it. The other remove tiles stay as before.
-    if (is_reset_item(key) && key != kBeardOffTile &&
+    if (is_reset_item(key) && !is_booked_reset_tile(key) &&
         reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseLookupCaller)
         return nullptr; // should a tile of the mod's own ever get this far: it is no item to hand out
     if (is_virtual_item(key) &&

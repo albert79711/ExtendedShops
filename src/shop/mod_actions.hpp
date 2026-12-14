@@ -47,6 +47,12 @@ inline constexpr ResetAction kResetActions[] = {
     {0u, 0xE57D5A3Eu, group_bit(StyleGroup::FacialHair), ResetShop::Barber},
 };
 inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
+inline constexpr uint32_t kBarberOffTile = 0xE57D5A31u; // Remove Mod Styles in the barbers' main list
+// 0.32.376 (Nico 2026-12-14: Remove Mod Styles gives no tick, no sign that it was bought): these tiles are bought
+// for real like a hairstyle or beard of the game. The game books the tile into its slot, takes the worn item of that
+// slot out and ticks the tile ("Applied" = the inventory holds it and it is equipped); the mod then takes its styles
+// off. The other tiles are refused at the purchase and done by the mod alone.
+constexpr bool is_booked_reset_tile(uint32_t key) { return key == kBeardOffTile || key == kBarberOffTile; }
 // Nodes of earlier versions, only taken out again: the studios' single entry had the barber's key, 0.22.2 to
 // 0.22.8 had a tab in Creative Styles.
 inline constexpr uint32_t kResetLegacyTab = 0xE57D5A35u;
