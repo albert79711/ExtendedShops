@@ -6,12 +6,9 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-### Fixed
+Nothing yet.
 
-- No crash after the start when the folder `converted` is missing while the last conversion was cut off: the mod
-  no longer uses that run's files, it converts everything anew.
-
-## 1.0.28 - 2026-12-14
+## 1.0.29 - 2026-12-14
 
 ### Changed
 
@@ -22,6 +19,8 @@ Every released version gets a section here and a matching entry under
 
 ### Fixed
 
+- No crash after the start when the folder `converted` is missing while the last conversion was cut off: the mod
+  no longer uses that run's files, it converts everything anew.
 - Bought styles go on again after loading a save, also when another mod (a VISE script or plugin) put a look on
   the player earlier in the session. Before, one such look stopped the mod from putting them back until a restart.
 - Picked-up cash, jewelry and other loot are booked again, and valuables can be sold to fences, also after a visit to
