@@ -4,6 +4,7 @@
 #include "npc_outfits.hpp"
 #include "mod_actions.hpp"
 
+#include "item_tables.hpp"
 #include "item_texts.hpp"
 #include "virtual_items.hpp"
 
@@ -23,17 +24,6 @@
 
 namespace extshops {
 namespace {
-
-// A text label list of the UI data, as the game lays it out (24 bytes).
-struct UiLabel {
-    uint32_t type;
-    uint32_t pad;
-    const uint32_t* values;
-    uint16_t count;
-    uint16_t capacity;
-    uint32_t pad2;
-};
-static_assert(sizeof(UiLabel) == 24);
 
 // The block the game's code reads: key, labels, images (0x28 bytes).
 struct UiBlock {

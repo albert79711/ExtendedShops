@@ -14,6 +14,18 @@
 
 namespace extshops {
 
+// A text label list of an item's UI data, as the game lays it out (24 bytes): {type, 0, u32* values, u16 count,
+// u16 capacity, 0}. Read by item_tables.cpp (the names of the template items) and item_marks.cpp (the mod's mark).
+struct UiLabel {
+    uint32_t type;
+    uint32_t pad;
+    const uint32_t* values;
+    uint16_t count;
+    uint16_t capacity;
+    uint32_t pad2;
+};
+static_assert(sizeof(UiLabel) == 24);
+
 // Starts a thread that extends the tables as soon as the game has built them (templates by kind of style).
 void start_item_tables(uintptr_t image_base, void (*log)(const std::string&));
 void stop_item_tables();
