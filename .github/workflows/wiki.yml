@@ -5,7 +5,7 @@ name: wiki
 
 on:
   push:
-    branches: [main, claude/project-thread-6lkvs3]
+    branches: [main]
     paths: [docs/guide.md, docs/guide.de.md, tools/sync_wiki.py, .github/workflows/wiki.yml]
   workflow_dispatch:
 
