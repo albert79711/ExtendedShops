@@ -128,6 +128,7 @@ std::atomic<size_t> g_styles_there{0};
 // Models whose outfit is wanted: a style of theirs is on a tile the menu shows, in a shop's preview, or kept.
 std::atomic<uint8_t> g_wanted[std::size(kNpcKitModels)];
 std::atomic<uint32_t> g_wanted_count{0};
+std::atomic<uint32_t> g_last_wanted_kit{0};                  // names the shop tab in the tab-load line
 std::atomic<uint64_t> g_wanted_ms[std::size(kNpcKitModels)]; // last time a style of the model was wanted
 // Script thread only: the requests the mod made per model and not given back yet; models never given back.
 std::vector<Request> g_held[std::size(kNpcKitModels)];
@@ -191,6 +192,7 @@ void npc_outfit_wanted(uint32_t kit)
     if (i == SIZE_MAX)
         return;
     g_wanted_ms[i].store(GetTickCount64(), std::memory_order_relaxed);
+    g_last_wanted_kit.store(kit, std::memory_order_relaxed);
     if (!g_wanted[i].exchange(1, std::memory_order_relaxed))
         g_wanted_count.fetch_add(1, std::memory_order_relaxed);
 }
@@ -434,6 +436,83 @@ void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, void (*log)(cons
     }
 }
 
+// The kind of style a kit is, in one word for the tab-load line.
+const char* kind_word(uint32_t kit)
+{
+    if (is_virtual_hair(kit))
+        return "hair";
+    const size_t v = virtual_style_index(kit);
+    if (v == SIZE_MAX)
+        return "unknown";
+    switch (kVirtualStyleKits[v].group) {
+    case StyleGroup::Hair:
+        return "hair";
+    case StyleGroup::FacialHair:
+        return "beard";
+    case StyleGroup::Brows:
+        return "brows";
+    case StyleGroup::Makeup:
+        return "makeup";
+    case StyleGroup::Nails:
+        return "nails";
+    case StyleGroup::Tattoos:
+        return "tattoo";
+    case StyleGroup::Grills:
+        return "grillz";
+    case StyleGroup::Piercings:
+        return "piercing";
+    }
+    return "unknown";
+}
+
+// One shop tab's outfit loading, measured to judge how many outfits may be asked for at once: from the first outfit
+// asked for while a shop menu is open until every outfit asked for since then is in the kit store (or given up).
+struct TabLoad {
+    uint64_t started_ms = 0; // 0: nothing measured
+    const char* kind = "";
+    std::vector<size_t> models;
+};
+
+void note_tab_load_request(TabLoad& load, size_t model, uint64_t now_ms)
+{
+    if (!load.started_ms) {
+        if (!shop_menu_open())
+            return; // kept styles and preloading are no tab
+        load.started_ms = now_ms;
+        load.kind = kind_word(g_last_wanted_kit.load(std::memory_order_relaxed));
+        load.models.clear();
+    }
+    if (std::find(load.models.begin(), load.models.end(), model) == load.models.end())
+        load.models.push_back(model);
+}
+
+// Checked every tick while measuring, so the time is not rounded to the outfit check's 2 s.
+void finish_tab_load_when_loaded(TabLoad& load, const NpcOutfitWishes& wishes, uint64_t now_ms, const int* asks,
+                                 void (*log)(const std::string&))
+{
+    constexpr uint64_t kGiveUpMs = 60000;
+    if (!load.started_ms)
+        return;
+    size_t loaded = 0, open = 0;
+    for (const size_t i : load.models) {
+        const NpcKitModel& m = kNpcKitModels[i];
+        if (kits_in_store(m) == m.kit_count)
+            ++loaded;
+        else if (needed(i, wishes, now_ms) && asks[i] < kMostAsksPerModel)
+            ++open;
+    }
+    const uint64_t ms = now_ms - load.started_ms;
+    if (open && ms < kGiveUpMs)
+        return;
+    if (log) {
+        char line[160];
+        std::snprintf(line, sizeof line, "shop-tab-load | kind=%s requested=%zu loaded=%zu ms=%llu%s", load.kind,
+                      load.models.size(), loaded, static_cast<unsigned long long>(ms), open ? " timeout" : "");
+        log(line);
+    }
+    load.started_ms = 0;
+}
+
 } // namespace
 
 void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
@@ -443,6 +522,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     static double asked_at[kModels];
     static int asks[kModels];
     static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
+    static TabLoad tab_load;
     if ((!wishes.all && !wishes.face_tattoos) || !base || code_ok == 0)
         return;
     if (code_ok < 0) {
@@ -464,6 +544,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     clock += dt;
     since_check += dt;
     ask_for_kept_styles_first(base, dt, clock, now_ms, wishes, log);
+    finish_tab_load_when_loaded(tab_load, wishes, now_ms, asks, log);
     static uint32_t wanted_seen = 0;
     const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
     const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
@@ -509,6 +590,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             asked_at[i] = clock;
             ++asks[i];
             ++asked;
+            note_tab_load_request(tab_load, i, now_ms);
         }
     }
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
