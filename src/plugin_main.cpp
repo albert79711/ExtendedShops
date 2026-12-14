@@ -178,7 +178,7 @@ int g_outfits_max = 60;
 
 } // namespace
 
-// 0.32.40: every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
+// Every use of the mod's vise-menu entries gets a word in the small window (Nico). Any thread.
 void menu_message(const std::string& line, const std::string& key)
 {
     extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
@@ -191,7 +191,7 @@ void menu_message(const std::string& line, const std::string& key)
 
 namespace {
 
-bool g_hot_reloaded = false; // 0.32.33: loaded again into a running game (Nico: say when it is ready again)
+bool g_hot_reloaded = false; // Loaded again into a running game (Nico: say when it is ready again)
 
 // [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
 bool g_skeleton_probe = true;
@@ -205,7 +205,7 @@ void VISE_CALL on_tick(void*, double dt)
     struct TickEnd {
         ~TickEnd() { extshops::tick_ended(); }
     } tick_end;
-    extshops::input_device_game_tick(g_host); // 0.32.223: the game's own accept controls, before anything acts on them
+    extshops::input_device_game_tick(g_host); // The game's own accept controls, before anything acts on them
     if (!g_menu_done)
         try_register_menu(dt);
     extshops::tick_step("menu window");
@@ -236,8 +236,8 @@ void VISE_CALL on_tick(void*, double dt)
     if (const int b = extshops::kept_styles_take_better_change(); b >= 0)
         WritePrivateProfileStringW(L"Random", L"better_random", b ? L"1" : L"0", g_ini.c_str());
     if (const int ch = extshops::kept_styles_take_tag_change(); ch >= 0) {
-        // 0.32.102: a tag switched in the panel menu: ini and menu follow
-        // 0.32.134: a group row switches many tags at once: every toggle follows its tag
+        // A tag switched in the panel menu: ini and menu follow
+        // A group row switches many tags at once: every toggle follows its tag
         write_tags_off();
         for (int tag = 0; tag < extshops::kRandomTagCount; ++tag)
             if (g_menu_ext && g_menu_ext->set_toggle_state && g_menu_tags_page && g_tag_items[tag] < g_menu_items.size() &&
@@ -248,7 +248,7 @@ void VISE_CALL on_tick(void*, double dt)
             }
     }
     if (const int ch = extshops::kept_styles_take_include_change(); ch >= 0) {
-        // 0.32.98: a kind switched in or out of "Everything" on the controller: ini and menu follow.
+        // A kind switched in or out of "Everything" on the controller: ini and menu follow.
         static const wchar_t* keys[] = {L"everything_hair", L"everything_hair_colour", L"everything_makeup",
                                         L"everything_tattoos", L"everything_piercings", L"everything_grillz"};
         const int kind = ch & 255;
@@ -327,7 +327,7 @@ void VISE_CALL on_tick(void*, double dt)
     if (npc_styles)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
-    // 0.32.149: hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
+    // Hairstyles of NPCs near the player that the mod does not list yet (Nico: long grey dreads seen on
     // the street, not in the shop): logged once each and written to unlisted_hair.txt with the player's model.
     if (npc_styles) {
         static double since = 0.0;
@@ -443,7 +443,7 @@ void VISE_CALL on_tick(void*, double dt)
         }
     }
     if (g_self_test == 15) {
-        // 0.32.20: the mod's own small window and a message card, once, 10 s after the player is in the game.
+        // The mod's own small window and a message card, once, 10 s after the player is in the game.
         static double in_game = 0.0;
         static bool done = false;
         in_game = extshops::player_in_game(vise::Host(g_host)) ? in_game + dt : 0.0;
@@ -569,7 +569,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     vise::fill_info(info, kName, kVersion, kAuthor);
-    // 0.32.223: built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
+    // Built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
     // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
     if (info)
         info->abi_minor = 1;
@@ -636,9 +636,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     // "{version}" in the text stands for the mod's version, so the ini never goes out of date.
     g_start_title = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
     g_start_text = extshops::load_text(g_ini, L"start_message", L"Version {version} loaded");
-    // 0.32.33: the start message was already shown in this game session, so this load is a hot reload.
+    // The start message was already shown in this game session, so this load is a hot reload.
     g_hot_reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_GREETED", nullptr, 0) != 0;
-    // 0.32.356 (Nico): at game start the "loaded" message comes first, every other message of the mod after it
+    // At game start the "loaded" message comes first, every other message of the mod after it
     extshops::overlay_hold(!g_hot_reloaded);
     g_info_hot_loaded = g_hot_reloaded;
     GetLocalTime(&g_info_loaded_at);
@@ -693,7 +693,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_pin_logo_slots(GetPrivateProfileIntW(L"Developer", L"pin_logo_slots", 1, g_ini.c_str()) != 0);
     extshops::set_logo_own_entry(GetPrivateProfileIntW(L"Developer", L"logo_own_entry", 1, g_ini.c_str()) != 0);
     extshops::set_wheel_trace(GetPrivateProfileIntW(L"Developer", L"wheel_trace", 0, g_ini.c_str()) != 0);
-    // 0.32.221: purchase black box (what the game did in the 5 s before each purchase), on with developer=1
+    // Purchase black box (what the game did in the 5 s before each purchase), on with developer=1
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace", g_rules.settings().developer ? 1 : 0,
                                                     g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
@@ -741,7 +741,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                            GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
         extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
         extshops::set_pause_research(pause);
-        // 0.32.256 (Nico): the mod's pause row shows the mod's logo instead of the Settings icon
+        // The mod's pause row shows the mod's logo instead of the Settings icon
         const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
         g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
         const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
@@ -774,10 +774,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
             WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
         }
         extshops::set_purchase_guard(guard != 0);
-        if (!g_hot_reloaded) // 0.32.320: a "Delete fitted styles" of the last session removes the files now
+        if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
             extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
-        if (!g_hot_reloaded) // 0.32.352: converted files on in the start screens (the tick starts after the save's look streamed)
+        if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
             extshops::body_fit_open_early();
         extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
         extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
@@ -802,7 +802,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_outfit_keep_seconds = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
     {
-        // 0.32.18: messages when the mod does something notable or hits a problem (notify.cpp); written with their
+        // Messages when the mod does something notable or hits a problem (notify.cpp); written with their
         // defaults when missing, so they can be found.
         if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
             WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
@@ -820,7 +820,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                     static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
     }
     {
-        // 0.32.137: the mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod
+        // The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod
         g_setup_done = GetPrivateProfileIntW(L"ExtendedShops", L"setup_done", 0, g_ini.c_str()) == 1;
         g_vise_pages = GetPrivateProfileIntW(L"Developer", L"vise_menu_pages", 0, g_ini.c_str()) != 0;
         g_notify_level = std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str())), 0, 2);
@@ -832,7 +832,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         extshops::gui_start(&log_line);
     }
     {
-        // 0.32.35: once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+        // Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
         if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
             WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
         if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
@@ -855,8 +855,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                     " hooks installed, see ExtendedShops.log");
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
-    extshops::input_device_attach_vise(host); // 0.32.223: VISE 0.5.0 game-window keys
-    register_pause_entry(host);               // 0.32.228: own row in the game's pause menu
+    extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
+    register_pause_entry(host);               // Own row in the game's pause menu
     if (st != VISE_OK)
         host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
     host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");

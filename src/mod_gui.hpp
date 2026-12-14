@@ -28,7 +28,7 @@ struct GuiCard {
     std::string badge;                // small pink line under the title ("RECOMMENDED")
     std::vector<std::string> bullets; // on the picture
     std::string help;                 // under the list while it is picked
-    std::string warning;              // 0.32.158: an amber warning line on the picture (empty = none)
+    std::string warning;              // An amber warning line on the picture (empty = none)
     bool active = false;              // the settings match it now
     int picture = 0;                  // gui_presets.hpp
     bool operator==(const GuiCard&) const = default;
@@ -63,7 +63,7 @@ void gui_start(void (*log)(const std::string&));
 void gui_stop();
 // Any thread. `setup`: the first-start setup (title, steps, closing finishes it).
 void gui_open(bool setup);
-void gui_open_over_pause_menu(); // 0.32.228: from the game's pause menu entry (no own pause look)
+void gui_open_over_pause_menu(); // From the game's pause menu entry (no own pause look)
 void gui_close();
 bool gui_is_open();    // any thread; other input users (random look panel) stay quiet while true
 bool gui_in_setup();
@@ -75,10 +75,10 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages);
 // The page shown (index), e.g. to jump to the last page.
 void gui_set_page(int page);
-// 0.32.362: a window over the menu with text only ("name: value" lines in two columns, other lines as headings);
+// A window over the menu with text only ("name: value" lines in two columns, other lines as headings);
 // it scrolls and can only be closed (back / select), the menu stays open under it
 void gui_show_info(const std::string& title, const std::string& text);
-// 0.32.360: the combos that open the random look, shown on the card left of the menu ("" = off)
+// The combos that open the random look, shown on the card left of the menu ("" = off)
 void gui_set_random_hint(const std::string& keys, const std::string& pad);
 
 } // namespace extshops

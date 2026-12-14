@@ -23,7 +23,7 @@ namespace {
 constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
 constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
 constexpr BYTE kPanelAlpha = 228;
-constexpr COLORREF kPanel = RGB(20, 20, 21); // 0.32.238: the installer's page colour (#141415)
+constexpr COLORREF kPanel = RGB(20, 20, 21); // The installer's page colour (#141415)
 constexpr COLORREF kTitle = RGB(255, 255, 255);
 constexpr COLORREF kLine = RGB(205, 205, 210);
 constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
@@ -33,21 +33,21 @@ struct Text {
     UINT ms;
     ULONGLONG at = 0; // when it was asked for
     bool list = false; // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
-    bool big = false;  // 0.32.171: the centered window (bigger text, wider)
+    bool big = false;  // The centered window (bigger text, wider)
     bool first = false; // the start message: goes up before everything that waits (0.32.356)
 };
-// 0.32.356 (Nico): at game start the "loaded" message comes first. While this is set, messages only wait; the start
+// At game start the "loaded" message comes first. While this is set, messages only wait; the start
 // message (first) opens it.
 std::atomic<bool> g_hold{false};
 bool g_first_came = false; // UI thread: the start message arrived (it may have been dropped as a repeat)
-constexpr COLORREF kWarn = RGB(255, 92, 92); // 0.32.171: the part of a line after '\x01', on its own line
+constexpr COLORREF kWarn = RGB(255, 92, 92); // The part of a line after '\x01', on its own line
 constexpr UINT_PTR kWaitTimer = 3;      // looks every 200 ms whether the next waiting message can be shown
 constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
 std::deque<Text*> g_waiting;            // UI thread only
-constexpr ULONGLONG kCooldownMs = 10000;   // 0.32.43: the same message at most every 10 s (Nico: a small cooldown)
+constexpr ULONGLONG kCooldownMs = 10000;   // The same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-// 0.32.351 (Nico): while the mod's own menu or the random look panel is up, no messages (conversion progress
+// While the mod's own menu or the random look panel is up, no messages (conversion progress
 // and the like) are drawn over them. They wait like behind another program, and old ones are dropped.
 std::atomic<bool> g_side_up{false};
 bool messages_quiet()
@@ -66,7 +66,7 @@ uint32_t g_logo_size = 0;
 HBITMAP g_bitmap = nullptr; // build()'s result
 SIZE g_size{};
 
-// 0.32.43: up to four messages at once, stacked from the corner (Nico); one window each.
+// Up to four messages at once, stacked from the corner (Nico); one window each.
 struct Slot {
     HWND window = nullptr;
     HBITMAP bitmap = nullptr;
@@ -101,7 +101,7 @@ void build(const Text& t)
     // Measure: the line wraps at about a quarter of the screen's width.
     const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20)
                                 : (t.big ? std::max(unit * 50, screen_w * 2 / 5) : std::max(unit * 26, screen_w / 4));
-    // 0.32.171: text after '\x01' is a warning: its own line(s), red
+    // Text after '\x01' is a warning: its own line(s), red
     std::wstring main_line = t.line, warn_line;
     if (const size_t cut = t.line.find(L'\x01'); cut != std::wstring::npos) {
         main_line = t.line.substr(0, cut);
@@ -484,7 +484,7 @@ void side_push(bool show)
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
 
-// 0.32.58: the panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
+// The panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
 //   ~+text / ~-text  status line with a green / grey dot      =TEXT     small section label
 //   ^text            the big current value                    *i|a|b|c  chips, chip i lit
 //   >KEY|label       a key cap and what it does               -         a thin separator line
@@ -556,7 +556,7 @@ void side_build()
     int w = 0, h = 0;
     std::wstring bubble_text; // "?text": the tooltip of the row above it
     int bubble_cy = 0, last_row_cy = 0;
-    int val_col = u * 9; // 0.32.270: one width for all values between their arrows (measured in the first pass)
+    int val_col = u * 9; // One width for all values between their arrows (measured in the first pass)
     auto layout = [&](bool draw) {
         const int x0 = bar_w + pad;
         int y = pad, right = 0;
@@ -698,7 +698,7 @@ void side_build()
                         label = label.substr(k2 + 1);
                     }
                 }
-                // 0.32.238: a group row (tick row with a right mark, no indent) reads as a heading: semibold
+                // A group row (tick row with a right mark, no indent) reads as a heading: semibold
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
                 HFONT lf = type == L'b' ? f_key : group ? f_group : f_line;
@@ -713,7 +713,7 @@ void side_build()
                     ls.cx += pre_w + cap_w + u / 2;
                 }
                 const int rx = x0 - u / 2;
-                const int ab = row - u / 3; // 0.32.270: the arrow buttons, big enough for the mouse
+                const int ab = row - u / 3; // The arrow buttons, big enough for the mouse
                 if (!draw && type == L'v' && !plain)
                     val_col = std::max<int>(val_col, vs.cx + u * 2);
                 const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 + (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
@@ -763,7 +763,7 @@ void side_build()
                             tx += cap_w + u / 2;
                         }
                         text_at(lf, sel || on ? kText : kText2, tx, cy - ls.cy / 2, label);
-                        // 0.32.143: a tick row may carry a small mark on the right (a group's open / closed arrow)
+                        // A tick row may carry a small mark on the right (a group's open / closed arrow)
                         if (parts.size() > 2 && !parts[2].empty()) {
                             const SIZE ms = measure(f_chip, parts[2]);
                             text_at(f_chip, sel ? kText : kDim, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
@@ -928,7 +928,7 @@ void side_build()
     g_side_place = {area.left + screen_w / 40, area.top + y};
 }
 
-// 0.32.141 (Nico): the logo small in the bottom right while the random look's panel is hidden (for screenshots).
+// The logo small in the bottom right while the random look's panel is hidden (for screenshots).
 constexpr UINT kMarkMsg = WM_APP + 0x54; // wParam 1 show, 0 hide
 HWND g_mark_window = nullptr;
 bool g_mark_on = false;
@@ -1141,7 +1141,7 @@ DWORD WINAPI ui_thread(void*)
             if (t->key.empty() && last != g_last_shown.end() && t->at - last->second < kCooldownMs)
                 same = true;
             if (same) {
-                // 0.32.160: a keyed message that is up with the same text stays up (a progress line that has not
+                // A keyed message that is up with the same text stays up (a progress line that has not
                 // changed must not run out and fade)
                 bool fading = false;
                 if (!t->key.empty())

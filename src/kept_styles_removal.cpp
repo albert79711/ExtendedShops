@@ -45,14 +45,14 @@ void watch_shop_ped()
 }
 
 // Whether a shop menu is probably open: a preview lately, and the shop's own ped not gone since.
-// 0.32.177: the shop's own ped vanished after its last preview = the menu was closed (no quiet time: the studio
+// The shop's own ped vanished after its last preview = the menu was closed (no quiet time: the studio
 // panels stay while the player sits on one tile).
 bool shop_closed_since_preview()
 {
     return g_shop_ped_gone_ms.load(std::memory_order_relaxed) >= g_last_kit_ms.load(std::memory_order_relaxed);
 }
 
-// 0.32.220: for the purchase guard - the shop's ped is still there since the last preview (any time in the last
+// For the purchase guard - the shop's ped is still there since the last preview (any time in the last
 // 15 min). shop_menu_open() wants a preview in the last 8 s: the game bought NPC beard 00CFFADC at 23:30:29 with no
 // press, 11 s after the last preview (Nico stood on the tile), and the guard did not look.
 bool shop_menu_open_for_guard()
@@ -401,7 +401,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 if (f.match(a.hash))
                     add(a.hash);
         }
-        // 0.32.261: the beard tile stays booked and worn - that is its tick ("Applied") in the barber's list.
+        // The beard tile stays booked and worn - that is its tick ("Applied") in the barber's list.
         if (tile && tile != kBeardOffTile)
             items.push_back(tile);
         for (size_t i = 0; i < items.size(); ++i) {
@@ -588,7 +588,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     remove_styles_of(host, ped, model, *action, f, tile, 0, quiet);
 }
 
-// 0.32.241 (Nico): the mod window's Help page takes the mod's styles off the current character at once, by the same
+// The mod window's Help page takes the mod's styles off the current character at once, by the same
 // steps a shop's remove tile takes (kept list, off list, inventory unequip, ped, stored outfit); one pass per kind of
 // shop the kinds belong to. Bits 0-7 StyleGroup, bit 8 hairstyles only, bit 9 hair colours only.
 std::atomic<uint32_t> g_help_remove_asked{0};

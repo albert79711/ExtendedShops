@@ -4,7 +4,7 @@
 namespace es_plugin {
 
 // ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
-// 0.32.228 (Nico): an "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
+// An "ExtendedShops" row in the game's pause menu that opens the mod's own window. Accept on the row
 // opens the window over the paused game; while it is open this row owns the pause menu's commands (Back, Accept, ...),
 // so the pause menu does not react under the window. Closing the window gives the pause menu back on this row.
 // Callbacks come on the game's UI thread: they only flip flags, the plugin tick does the rest.
@@ -134,13 +134,13 @@ const vise_menu_ext_v1* g_menu_ext = nullptr;
 
 vise_menu_ext_handle_t g_menu_page = 0;
 
-vise_menu_ext_handle_t g_menu_tags_page = 0; // 0.32.102: random look tags
+vise_menu_ext_handle_t g_menu_tags_page = 0; // Random look tags
 
 size_t g_tag_items[32];
 
-vise_menu_ext_handle_t g_menu_debug_page = 0; // 0.32.54: debug & developer tools
+vise_menu_ext_handle_t g_menu_debug_page = 0; // Debug & developer tools
 
-vise_menu_ext_handle_t g_menu_convert_page = 0; // 0.32.13x: fit styles to the body (converter)
+vise_menu_ext_handle_t g_menu_convert_page = 0; // Fit styles to the body (converter)
 
 std::vector<vise_menu_ext_handle_t> g_convert_items;
 

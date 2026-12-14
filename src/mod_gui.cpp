@@ -46,12 +46,12 @@ struct State {
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
     PadKind pad = PadKind::Xbox;
-    // 0.32.362 (Nico): a window over the menu that only shows text (the mod info) and can only be closed
+    // A window over the menu that only shows text (the mod info) and can only be closed
     bool info_open = false;
     std::string info_title;
     std::vector<std::string> info_lines;
     int info_scroll = 0;
-    std::string hint_key, hint_pad; // 0.32.360: the random look's combos, shown on the card left of the menu
+    std::string hint_key, hint_pad; // The random look's combos, shown on the card left of the menu
     uint64_t serial = 0; // + 1 on every change the window must draw
 };
 std::mutex g_mutex;
@@ -353,7 +353,7 @@ HBITMAP g_bitmap = nullptr;
 SIZE g_size{};
 POINT g_place{};
 
-// 0.32.358 (Nico): short tips beside the menu, each stays a few seconds, then the next one
+// Short tips beside the menu, each stays a few seconds, then the next one
 const wchar_t* const kTips[] = {
     L"Random look is great for screenshots: roll until you like it, take the picture, and your own look comes back when you close the panel.",
     L"Want a wild style just for tonight? Open Random look, pick a preset like Max ink, and end it whenever you like. Nothing is bought.",
@@ -500,7 +500,7 @@ void render(const State& s)
                 const bool on = static_cast<int>(i) == s.page;
                 if (x + pw > W - pad - right_w - u)
                     break;
-                // 0.32.238: plain tabs, the open one in primary text with a 2 px pink line under it
+                // Plain tabs, the open one in primary text with a 2 px pink line under it
                 p.text(f, on ? kText : kText2, x + (pw - ns.cx) / 2, y + (tabs_h - ns.cy) / 2, name);
                 if (on)
                     p.fill(x + u / 2, y + tabs_h - std::max(2, u / 5), pw - u, std::max(2, u / 5), kAccent);
@@ -529,14 +529,14 @@ void render(const State& s)
                 const int cy = y + row_h / 2;
                 const std::wstring label = wide(r.label);
                 if (r.kind == GuiKind::Cards) {
-                    // 0.32.152 (Nico): the presets as pictures side by side, name and points on the picture, the
+                    // The presets as pictures side by side, name and points on the picture, the
                     // picked one lit up in pink
                     decode_pictures();
                     const int pick = picked_card(s, s.page, r);
                     if (sel)
                         selected_card = pick;
                     const int card_count = static_cast<int>(r.cards.size());
-                    // 0.32.243 (Nico): the cards as one strip: no rounding, no space between them, the borders between
+                    // The cards as one strip: no rounding, no space between them, the borders between
                     // them a little slanted; the cards not picked show their picture in black and white
                     const int ch = list_h - row_gap - u;
                     const int cw = card_count ? (rw - u) / card_count : 0;
@@ -649,7 +649,7 @@ void render(const State& s)
                                 ty += p.wrapped(pf, on ? kText2 : kDim, br, wide(b)) + u / 2;
                             }
                             if (!card.warning.empty()) {
-                                // 0.32.158 (Nico): Lite warns that many styles look broken without the conversion
+                                // Lite warns that many styles look broken without the conversion
                                 ty += u / 2;
                                 RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u * 5 / 2, y0 + ch - u / 2};
                                 p.wrapped(wf, on ? kWarn : RGB(160, 112, 40), wr, L"\x26A0 " + wide(card.warning));
@@ -667,7 +667,7 @@ void render(const State& s)
                     continue;
                 }
                 if (r.kind == GuiKind::Section) {
-                    // 0.32.238: a quiet heading in sentence case over a hairline
+                    // A quiet heading in sentence case over a hairline
                     const SIZE ss = p.measure(sf, label);
                     p.text(sf, kText2, rx + u, y + row_h - ss.cy - u * 3 / 4, label);
                     p.fill(rx + u, y + row_h - std::max(1, u / 10), rw - u * 2, std::max(1, u / 10), kBorder);
@@ -733,7 +733,7 @@ void render(const State& s)
                 }
                 y += row_h + row_gap;
             }
-            // 0.32.355 (Nico): a scroll bar right of the list whenever there are more rows than fit: a quiet track
+            // A scroll bar right of the list whenever there are more rows than fit: a quiet track
             // with a pink thumb for the part in view
             if (n > kVisible) {
                 const int bw = std::max(3, u * 4 / 10), bx = rx + rw + u * 6 / 10;
@@ -792,7 +792,7 @@ void render(const State& s)
             }
             y = foot_y;
         }
-        // 0.32.360 (Nico): beside the content, level with the list (only when the screen is wide enough): on the left
+        // Beside the content, level with the list (only when the screen is wide enough): on the left
         // a card for the Random look with its picture and the combos that open it, on the right the tips with a picture
         // each and a bar that shows how long the tip stays
         {
@@ -1333,7 +1333,7 @@ void send_insert(bool down)
     in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_INSERT, MAPVK_VK_TO_VSC));
     in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (down ? 0 : KEYEVENTF_KEYUP);
     if (down && !game_in_front())
-        return; // 0.32.177: never type into another program
+        return; // Never type into another program
     SendInput(1, &in, sizeof in);
 }
 
@@ -1370,7 +1370,7 @@ void gui_stop()
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }
-// 0.32.228: opened from the game's pause menu, which already lays its own pause look over the world. The window
+// Opened from the game's pause menu, which already lays its own pause look over the world. The window
 // then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
 std::atomic<bool> g_open_without_look{false};
 bool g_look_played = false;

@@ -164,7 +164,7 @@ uint32_t hair_variant_on_insert(uint32_t kit)
         return kit;
     // The shop puts the whole look into its preview, the style looked at last; the tick reads the last one once the
     // burst is over (hair_variants_tick).
-    // 0.32.172: the looked-at style is the FIRST of the burst (log 18:16: the tile's kit, then the kept styles the
+    // The looked-at style is the FIRST of the burst (log 18:16: the tile's kit, then the kept styles the
     // shop puts back in); a burst starts after 80 ms without an insert.
     const uint64_t now = GetTickCount64();
     if (now - g_last_insert_ms.load(std::memory_order_relaxed) >= 80)
@@ -207,7 +207,7 @@ bool hair_variant_keys()
 
 void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 
-// 0.32.219: a plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
+// A plain menu hop (right, then left back 400 ms later) so that the shop previews the tile again: the
 // converter's new file for a previewed style only loads when the shop puts the style on anew (Nico 23:27)
 namespace { int g_rehop = 0; uint64_t g_rehop_at = 0; }
 void menu_rehop()

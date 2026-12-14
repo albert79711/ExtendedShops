@@ -19,7 +19,7 @@ struct NpcOutfitWishes {
     bool all = false;          // the feature is on (ini npc_outfits): a model is loaded once a style of it is wanted
     bool face_tattoos = false; // with `all` off: the models that hold face tattoos, ahead (ini face_tattoos)
     bool preload = false;      // every model ahead, as before 0.29 (ini preload_npc_outfits)
-    // 0.32.15: an outfit loaded on demand is given back to the game (MISC::_RELEASE_OUTFIT_REQUEST) once none of its
+    // An outfit loaded on demand is given back to the game (MISC::_RELEASE_OUTFIT_REQUEST) once none of its
     // styles was wanted for keep_seconds, and at most max_models are held on demand (the oldest wish goes first).
     // Kept styles and, with face_tattoos, the face tattoo models are never given back. 0 = keep for the session.
     int keep_seconds = 90;
@@ -37,10 +37,10 @@ bool npc_kit_has_model(uint32_t kit);
 // A style is shown on a tile, previewed or kept: the outfit of the model that brings its kit is asked for and kept
 // while it is wanted (see keep_seconds). Any thread.
 void npc_outfit_wanted(uint32_t kit);
-// 0.32.235: the outfit of the model that brings the kit is given back for ms and not asked for again meanwhile
+// The outfit of the model that brings the kit is given back for ms and not asked for again meanwhile
 // (a kept style's outfit holds its drawables loaded, so a converted file could never be swapped in). Any thread.
 void npc_outfit_let_go(uint32_t kit, uint32_t ms);
-// 0.32.292: all outfits the mod asked for are given back for ms (a character switch), then asked for again
+// All outfits the mod asked for are given back for ms (a character switch), then asked for again
 void npc_outfits_let_go_all(uint32_t ms);
 
 // From the plugin tick (game script thread).

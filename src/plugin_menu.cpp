@@ -48,7 +48,7 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
     extshops::worn_styles_set(on != 0);
 }
 
-// 0.32.54 (Nico): version, where the mod runs, its state and every ini switch, in the small window (as list pages)
+// Version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
 std::string g_gui_note;       // what the last menu action answered, shown on the About page for a while
 
@@ -152,7 +152,7 @@ const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom l
 
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
 
-// 0.32.210: "report a wrong style" buttons (with R3 held) and keys
+// "report a wrong style" buttons (with R3 held) and keys
 const std::pair<const char*, uint16_t> kReportPads[] = {{"R3 + D-pad down", 0x0002}, {"R3 + Y / triangle", 0x8000}, {"R3 + X / square", 0x4000}, {"Off", 0}};
 
 const wchar_t* kReportPadIni[] = {L"down", L"y", L"x", L"none"};
@@ -313,7 +313,7 @@ const GuiHelpKind kGuiHelpKinds[] = {
     {"help_nails", "Remove the mod's nails", "NPC nails come off.", help_bit(extshops::StyleGroup::Nails)},
 };
 
-// 0.32.360 (Nico): the Controls tab. The random look opens with a keyboard combo of at least two keys and with a
+// The Controls tab. The random look opens with a keyboard combo of at least two keys and with a
 // controller combo (hold one button, press another); both can be changed here.
 const char* kKeyModNames[] = {"Ctrl + Shift", "Ctrl + Alt", "Shift + Alt", "Ctrl", "Alt", "Off"};
 
@@ -364,7 +364,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     std::vector<GuiPage> pages;
 
     {
-        // 0.32.152 (Nico): the presets as four pictures side by side, name and points on the picture
+        // The presets as four pictures side by side, name and points on the picture
         GuiPage start{"Start", "Pick how you want to play. Left / right to look, select to use it.", {}};
         const int active = matching_preset();
         static const std::vector<std::string> bullets[4] = {
@@ -401,7 +401,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     GuiPage shops{"Settings", "What the barbers, tattoo studios and nail salons sell.", {}};
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
-    // 0.32.360 (Nico): no Random look tab and no button here: the card left of the menu shows the combos that open it
+    // No Random look tab and no button here: the card left of the menu shows the combos that open it
     pages.push_back(std::move(shops));
 
     if (!setup) {
@@ -443,7 +443,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(std::move(ctl));
     }
 
-    // 0.32.152 (Nico): "NPC style conversion", with what it does and why on the page
+    // "NPC style conversion", with what it does and why on the page
     GuiPage fit{"NPC style conversion", "Makes NPC styles made for the other body fit Jason or Lucia.", {}};
     {
         extshops::GuiRow t;
@@ -511,7 +511,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                                   kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
     pages.push_back(std::move(msg));
 
-    // 0.32.241 (Nico): a Help page that takes the mod's styles off the current character at once, should something
+    // A Help page that takes the mod's styles off the current character at once, should something
     // not work. Same steps as the shops' remove tiles (kept list, inventory unequip, ped, stored outfit).
     if (!setup) {
         GuiPage help{"Help", "If a style of the mod sticks or looks wrong: take it off here, right now, no shop needed.", {}};
@@ -648,7 +648,7 @@ int step_in(const int* steps, int n, int now, int dir)
     return steps[std::clamp(i + dir, 0, n - 1)];
 }
 
-// 0.32.158 (Nico): a file the player attaches to a bug report; nothing is sent anywhere.
+// A file the player attaches to a bug report; nothing is sent anywhere.
 std::string file_tail(const std::wstring& path, size_t max_bytes)
 {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
@@ -709,7 +709,7 @@ void write_problem_report()
     r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) + "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 400 * 1024) + "\n";
-    // 0.32.356 (Nico): a folder of its own, one file per report, and the folder opens with the new file marked
+    // A folder of its own, one file per report, and the folder opens with the new file marked
     const std::wstring folder = g_dir + L"reports\\";
     CreateDirectoryW(folder.c_str(), nullptr);
     wchar_t stamp[64];

@@ -1,4 +1,4 @@
-// 0.32.125/0.32.127: the panels' pad symbols. [Random] pad_symbols = auto | xbox | playstation; auto follows
+// The panels' pad symbols. [Random] pad_symbols = auto | xbox | playstation; auto follows
 // last_pad_kind() (input_device.cpp: a Sony pad among the HID devices). Neither the game (an Xbox build) nor
 // LarpCity / Vodka have a setting for the prompt style.
 #include "input_device.hpp"

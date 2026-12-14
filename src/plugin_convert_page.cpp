@@ -109,7 +109,7 @@ void try_register_menu(double dt)
         return;
 
     using S = extshops::RuleSettings;
-    // 0.32.54 (Nico): normal options on the main page, debug and developer tools on a page of their own.
+    // Normal options on the main page, debug and developer tools on a page of their own.
     // vise-menu has no nested pages and no section rows inside a plugin page, so the debug page is a second
     // submenu, registered right after the main one so that both stand together in the list.
     // vise-menu cuts labels at 80 and descriptions at 240 characters.
@@ -119,7 +119,7 @@ void try_register_menu(double dt)
     g_menu_items.reserve(128); // handles are written through pointers into this vector
     g_menu_ext = ext;
     if (!g_vise_pages) {
-        // 0.32.137 (Nico): the mod has its own menu window; the VISE menu only opens it (one entry on its
+        // The mod has its own menu window; the VISE menu only opens it (one entry on its
         // Extensions page). [Developer] vise_menu_pages=1 brings the old pages back.
         const std::string label = std::string("ExtendedShops ") + kVersion;
         if (ext->register_action("", label.c_str(),
@@ -135,7 +135,7 @@ void try_register_menu(double dt)
         log_line("added the menu entry to vise-menu (opens the mod's own menu window)");
         return;
     }
-    // 0.32.54 (Nico): the loaded version stands in both page titles and as the first row.
+    // The loaded version stands in both page titles and as the first row.
     const std::string main_title = std::string("ExtendedShops ") + kVersion;
     const std::string debug_title = std::string("ExtendedShops ") + kVersion + " - Debug & Developer";
     const std::string version_row = std::string("Loaded version: ") + kVersion;

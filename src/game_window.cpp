@@ -31,7 +31,7 @@ void key_event(WORD vk, bool up)
     in.ki.wScan = static_cast<WORD>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
     in.ki.dwFlags = KEYEVENTF_EXTENDEDKEY | (up ? KEYEVENTF_KEYUP : 0);
     if (!up && !game_is_foreground())
-        return; // 0.32.177: never type into another program
+        return; // Never type into another program
     SendInput(1, &in, sizeof(INPUT));
 }
 

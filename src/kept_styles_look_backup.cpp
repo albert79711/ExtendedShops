@@ -159,7 +159,7 @@ bool g_backup_from_file = false; // read at start: put back once the player is i
 
 namespace {
 
-std::optional<LookBackup> g_verify_backup; // 0.32.69: the backup just put back, checked again at g_restore_check_at
+std::optional<LookBackup> g_verify_backup; // The backup just put back, checked again at g_restore_check_at
 
 uint64_t g_restore_check_at = 0;
 
@@ -167,7 +167,7 @@ bool g_restore_check_again = false;
 
 } // namespace
 
-// 0.32.61: this instance came by a hot reload (the marker stays in the process environment from the instance before)
+// This instance came by a hot reload (the marker stays in the process environment from the instance before)
 const bool g_hot_reload = [] {
     constexpr wchar_t kMark[] = L"EXTSHOPS_LOADED_ONCE";
     const bool again = GetEnvironmentVariableW(kMark, nullptr, 0) != 0;
@@ -252,7 +252,7 @@ void load_backup_file()
         else if (key == "own") {
             b.own_worn = list;
             b.own_known = true;
-        } else if (key == "rolled") // 0.32.61: what the rolls gave, so a restore after a reload knows it
+        } else if (key == "rolled") // What the rolls gave, so a restore after a reload knows it
             g_rolled.insert(list.begin(), list.end());
     }
     std::fclose(f);
@@ -292,7 +292,7 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
         if (g_backup)
             return;
     }
-    // 0.32.69: a new random session starts from what is worn now. Styles an EARLIER session rolled (and that were
+    // A new random session starts from what is worn now. Styles an EARLIER session rolled (and that were
     // kept or bought since) are part of this look: they were left out of the backup and taken off at the restore,
     // so a kept rolled hairstyle went away after the next random session (Nico 12:57).
     g_rolled.clear();
@@ -309,7 +309,7 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
             if ((kRandomGroups & group_bit(a.group)) && inventory_item_count(inventory, a.hash) > 0 &&
                 inventory_item_worn(inventory, a.hash))
                 b.own_worn.push_back(a.hash);
-    // 0.32.36: every style kit the ped wears (game and NPC) and every NPC style item the inventory wears.
+    // Every style kit the ped wears (game and NPC) and every NPC style item the inventory wears.
     for (uint32_t k : worn_style_kits(ped, kRandomGroups))
         if (!g_rolled.count(k))
             b.ped_npc.push_back(k);
@@ -329,7 +329,7 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
 {
     if (!groups)
         return;
-    // 0.32.161: zone != 0 = only tattoos of that zone count (the rest counts as kept back)
+    // Zone != 0 = only tattoos of that zone count (the rest counts as kept back)
     const auto in_zone = [&](uint32_t key) {
         if (!zone)
             return true;
@@ -384,13 +384,13 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
 
 namespace {
 
-std::vector<uint32_t> g_restore_inv_off; // 0.32.82: rolled inventory items to unequip after the put-back's load
+std::vector<uint32_t> g_restore_inv_off; // Rolled inventory items to unequip after the put-back's load
 
 uint32_t g_restore_inv_inventory = 0;
 
 } // namespace
 
-// 0.32.161 (Nico): take only one kind off (all make-up, all tattoos ...), the rest stays.
+// Take only one kind off (all make-up, all tattoos ...), the rest stays.
 void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups)
 {
     uint32_t inventory = inventory_of_model(model);
@@ -398,7 +398,7 @@ void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups)
         inventory = g_inventory.load(std::memory_order_relaxed);
     const uint32_t zone = g_clear_zone.exchange(0);
     reset_style_groups(ped, model, inventory, groups, {}, zone);
-    g_redress_asked = true; // 0.32.202: dressed again at once (the change showed only ~5 s later before)
+    g_redress_asked = true; // Dressed again at once (the change showed only ~5 s later before)
     log("random look: groups %X taken off (panel, zone %08X)", groups, zone);
 }
 
@@ -488,7 +488,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     // mod dresses into the inventory, and dresses the player from there: the rolled hair stayed, 0.32.33).
     size_t inv_on = 0, inv_off = 0, extra = 0, ped_off = 0;
     if (inventory && inventory_calls_ready()) {
-        // 0.32.82: taken off the inventory only once the outfit load below is through: the game takes the hair off
+        // Taken off the inventory only once the outfit load below is through: the game takes the hair off
         // the ped at once when its item is unequipped (the bald moment).
         g_restore_inv_off.clear();
         for (uint32_t k : inventory_worn_styles(inventory, kRandomGroups))
@@ -504,7 +504,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     }
     // The ped: style kits it did not wear before come off, the ones it wore come back.
     g_dressing = true;
-    // 0.32.75: a rolled hairstyle stays on until the dressing puts the old one over it (no bald moment); the check
+    // A rolled hairstyle stays on until the dressing puts the old one over it (no bald moment); the check
     // after the put-back takes it off if it is still there.
     // 0.32.82 (Nico: still no hair, then the random hair, then the right one): the rolled hair comes out of the same
     // outfit load that puts the old hair on (one swap), not off the ped before it.
@@ -526,7 +526,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     {
         std::vector<uint32_t> on, parts;
         ped_worn_kits(ped, on, parts);
-        // 0.32.82: kept styles too: a look kept from the random look has no inventory count, so the dressing of the
+        // Kept styles too: a look kept from the random look has no inventory count, so the dressing of the
         // kept list skips it (per_save) and only the check 2 s later put it on (the flicker Nico saw).
         for (uint32_t k : b.ped_npc)
             if (!wears(on, parts, k) && !in(g_put_on_extra, k)) {
@@ -548,7 +548,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_random_wait_since = GetTickCount64();
     }
     start_dressing(ped, model, true);
-    // 0.32.69: 4 s later the look is checked against the backup once more (the game re-dresses from its inventory and
+    // 4 s later the look is checked against the backup once more (the game re-dresses from its inventory and
     // can undo a put-back): what is still missing is put on again.
     g_verify_backup = b;
     g_restore_check_at = GetTickCount64() + 1200;
@@ -615,7 +615,7 @@ void random_look_end_at_loading()
 
 double g_loop_since = 1e9;             // script thread: seconds since the loop's last look
 
-std::atomic<int> g_loop_left_ms{0};    // 0.32.65: the panel's countdown
+std::atomic<int> g_loop_left_ms{0};    // The panel's countdown
 
 std::vector<RolledLook> g_history;      // script thread
 
@@ -644,7 +644,7 @@ void restore_verify_tick(EntityHandle ped)
     g_restore_check_at = 0;
     const LookBackup b = *g_verify_backup;
     if (g_restore_check_again) {
-        // 0.32.75: a second look 3 s later (the game's own re-dressing can come after the first)
+        // A second look 3 s later (the game's own re-dressing can come after the first)
         g_restore_check_again = false;
         g_restore_check_at = GetTickCount64() + 3000;
     } else {

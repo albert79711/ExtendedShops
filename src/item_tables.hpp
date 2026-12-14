@@ -25,7 +25,7 @@ void item_tables_tick(uintptr_t image_base);
 bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
-// 0.32.149: hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
+// Hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
 std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex

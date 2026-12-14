@@ -18,7 +18,7 @@ namespace extshops {
 bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height);
 
 // The key the logo is known by (a constant of the mod's own, no title picture uses it).
-constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A02ull; // 0.29.2: new key, so no copy kept under the old one is used
+constexpr uint64_t kModPictureKey = 0xE57D5A00E57D5A02ull; // New key, so no copy kept under the old one is used
 
 // Decodes `file` (PNG, at most 512 x 512) and puts it into the game's texture store. Call on the script thread;
 // later calls do nothing. After a reload of the mod in a running game the picture is still in the store and is

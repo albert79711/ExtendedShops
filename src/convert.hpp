@@ -16,13 +16,13 @@ void convert_tick(double dt);
 // Models listed for a kind (both bodies) and the disk size measured for them (0 = not measured yet).
 int convert_count(int kind);
 uint64_t convert_bytes(int kind);
-bool convert_sizes_real(); // 0.32.356: counts/sizes from the last complete run (else the list and an estimate)
+bool convert_sizes_real(); // counts/sizes from the last complete run (else the list and an estimate)
 bool convert_kind_wanted(int kind);
 void convert_set_kind(int kind, bool on);
 bool convert_running();
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
-void convert_wipe(bool redo);  // 0.32.320: deletes every fitted style (files at the next start); redo = convert anew at once
+void convert_wipe(bool redo);  // Deletes every fitted style (files at the next start); redo = convert anew at once
 void convert_early_cleanup(const std::wstring& dir, void (*log)(const std::string&)); // before converted.txt is read: a wipe asked last session
 void convert_delete();         // removes the converted files, the game's own models are used again
 void convert_shutdown();       // stops a running conversion

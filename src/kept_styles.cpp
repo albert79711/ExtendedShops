@@ -6,7 +6,7 @@ namespace extshops {
 
 namespace {
 
-// 0.32.222: the looks the game builds behind a loading screen are no shop previews (2026-12-13 06:26: they made
+// The looks the game builds behind a loading screen are no shop previews (2026-12-13 06:26: they made
 // the wheel-portrait check think a shop menu was open, so neither character's portrait was redrawn: both bald)
 std::atomic<bool> g_loading_now{false};
 
@@ -32,9 +32,9 @@ std::atomic<bool> g_dressing{false}; // our own collection calls are running (th
 
 namespace {
 
-std::atomic<bool> g_other_char_dressing{false}; // 0.32.364: the mod dresses the other character's ped (no body fit for the played body)
+std::atomic<bool> g_other_char_dressing{false}; // The mod dresses the other character's ped (no body fit for the played body)
 
-std::atomic<bool> g_npc_guard_dressing{false}; // 0.32.334: the NPC guard's own collection calls (no body fit, no preview)
+std::atomic<bool> g_npc_guard_dressing{false}; // The NPC guard's own collection calls (no body fit, no preview)
 
 } // namespace
 
@@ -325,7 +325,7 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
     }
     if (!ped.valid() || !model)
         return;
-    // 0.32.181: the first inventory questions right after the game is entered held the tick 5 s (HANG WATCH 18:10
+    // The first inventory questions right after the game is entered held the tick 5 s (HANG WATCH 18:10
     // and 19:02 local, step "inventory watch", Nico: freeze when entering the game): wait until the game has run
     // 30 s without a loading screen.
     {
@@ -445,19 +445,19 @@ std::atomic<bool> g_redress_asked{false};
 
 std::atomic<bool> g_random_asked{false}; // the menu's random look
 
-std::atomic<uint32_t> g_clear_asked{0}; // 0.32.161: style groups to take off (panel, X on a category)
+std::atomic<uint32_t> g_clear_asked{0}; // Style groups to take off (panel, X on a category)
 
 std::atomic<uint32_t> g_clear_zone{0};   // ... only this tattoo zone (0 = all)
 
-std::atomic<int> g_cam_preset{0}; // 0.32.141: index into kCamPresets
+std::atomic<int> g_cam_preset{0}; // Index into kCamPresets
 
-std::atomic<bool> g_loop_armed{false}; // 0.32.134 (Nico): the Loop row only sets the time, Randomize starts / stops
+std::atomic<bool> g_loop_armed{false}; // The Loop row only sets the time, Randomize starts / stops
 
 std::atomic<bool> g_random_loop{false};  // ... again every loop_seconds until switched off
 
 RandomLookOptions g_random;
 
-// 0.32.17: random mode (menu toggle "Random look"): the look before it is kept in a backup and comes back when the
+// Random mode (menu toggle "Random look"): the look before it is kept in a backup and comes back when the
 // mode is switched off. The backup is in RandomLookBackup.txt too, so a game start or hot reload brings it back.
 std::atomic<bool> g_random_on{false};
 
@@ -516,7 +516,7 @@ std::vector<uint32_t> g_take_off;
 
 namespace {
 
-// 0.32.360: kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept
+// Kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept
 // styles should the ped wear" answer leaves them out (filter_by_save). Before, the dressing that followed the
 // take-off put the kept style straight back into the same look, so the parking never took anything off.
 SafeMutex g_parked_mutex;
@@ -538,7 +538,7 @@ void set_parked(uint32_t model, const std::vector<uint32_t>& kits)
 // hair of the studio's Head & Neck reached the player). Script thread only.
 std::vector<uint32_t> g_put_on_extra;
 
-// 0.32.67: while underwear only (or the random look) is on, the look is not written into the game's stored outfit
+// While underwear only (or the random look) is on, the look is not written into the game's stored outfit
 // (it went into the save stripped once).
 std::atomic<bool> g_no_store{false};
 
@@ -740,13 +740,13 @@ void store_players_look(EntityHandle ped, uint32_t model)
         looks_written ? "written" : looks_copied ? "could not be written" : "could not be copied");
 }
 
-// 0.32.18: why the dressing that is running was started, for the player's message when it is done (nullptr: no
+// Why the dressing that is running was started, for the player's message when it is done (nullptr: no
 // message), and how many kept styles it puts on.
 const char* g_dress_why = nullptr;
 
 } // namespace
 
-bool g_dress_quiet = false; // 0.32.213: the dressing running is the tied-hair swap (no kept-style checks after it)
+bool g_dress_quiet = false; // The dressing running is the tied-hair swap (no kept-style checks after it)
 
 namespace {
 
@@ -819,7 +819,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             taken_off += remove_collection_item(coll, kit) ? 1 : 0;
         for (uint32_t kit : put_extra)
             if (!insert_kit(coll, kit)) {
-                // 0.32.134: the studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
+                // The studio bikini bottom (t9) never went on: a kit in its slot blocks it, that one goes
                 remove_slot_rivals(coll, kit);
                 const bool in2 = insert_kit(coll, kit);
                 log("dressing: kit %08X did not go into the look, %s", kit, in2 ? "in after its slot was cleared" : "still not in (not loaded?)");
@@ -838,7 +838,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 ++put_on;
         }
     }
-    // 0.32.344: a style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
+    // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
     // kits leave the look in this same load. base_face_tick did it afterwards, at most 3 times in 2 minutes: a few
     // random rolls in a row used that up and the double rows stayed (Nico 2026-12-13 21:13)
     size_t face_out = 0;
@@ -1010,7 +1010,7 @@ void poll_dressing(double dt)
         if (g_dress_quiet) {
             g_dress_quiet = false;
             finish_dressing();
-            return; // 0.32.213: the hair swap, no kept-style checks
+            return; // The hair swap, no kept-style checks
         }
         log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
         if (g_dress_why && !ok)
@@ -1067,7 +1067,7 @@ SafeMutex g_preview_mutex;
 
 namespace {
 
-std::atomic<uint32_t> g_switches{0}; // 0.32.292: character switches seen this session
+std::atomic<uint32_t> g_switches{0}; // Character switches seen this session
 
 std::string g_preview_line;
 
@@ -1102,11 +1102,11 @@ bool remove_tile_shown()
 
 void on_preview_kit(uint32_t kit)
 {
-    // 0.32.334: the NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
+    // The NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
     // and clashed itself (live 19:53 local 12-13: one NPC went through 10 stand-ins in 10 s)
     if (g_npc_guard_dressing.load(std::memory_order_relaxed))
         return;
-    // 0.32.364: the other character's own styles put on their ped standing by are no preview of the played
+    // The other character's own styles put on their ped standing by are no preview of the played
     // character: they made the played body's fitted file wanted for the model (log 01:35:59 "kit A844FF1E shown",
     // Jason's beard while Lucia is played) and took it out of the companion set
     if (g_other_char_dressing.load(std::memory_order_relaxed))
@@ -1472,7 +1472,7 @@ namespace {
 
 // The steps of kept_styles_tick, in the order it runs them. A step that returns true ends this tick.
 
-// 0.32.274: hair types in the background, 20 s after the player is there
+// Hair types in the background, 20 s after the player is there
 void warm_hair_types_after_start()
 {
     static uint64_t player_since = 0;
@@ -1833,7 +1833,7 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
     return false;
 }
 
-// 0.32.184: styles holding slots still converted for the other body (both characters wore the same
+// Styles holding slots still converted for the other body (both characters wore the same
 // style at a switch) go off until the slots have their own files again, then on again.
 // 0.32.360 (Nico 23:38-00:09, NPC Hairstyle 559 kept the male shape on Lucia through restarts and hot
 // reloads): the parked style is a KEPT style, and the dressing right after the take-off put every kept
@@ -1856,11 +1856,11 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
     if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
         if (parked.empty() && now - looked > 3000) {
             looked = now;
-            // 0.32.219: at most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
+            // At most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
             static uint32_t tries_of_switch = 0;
             if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
                 tries_of_switch = g_switches.load(std::memory_order_relaxed);
-                park_tries.clear(); // 0.32.292: per switch, not per session
+                park_tries.clear(); // Per switch, not per session
             }
             parked.clear();
             for (uint32_t kit : body_fit_stuck_kits(ped))
@@ -1872,7 +1872,7 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 set_parked(model, parked);
                 for (uint32_t kit : parked) {
                     take_style_off_ped(ped, kit);
-                    npc_outfit_let_go(kit, 12000); // 0.32.235: the mod's own outfit request held the slot loaded
+                    npc_outfit_let_go(kit, 12000); // The mod's own outfit request held the slot loaded
                 }
                 g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
                 log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of their models (%s)",
@@ -1972,7 +1972,7 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
     return false;
 }
 
-// 0.32.235: the other character's kept styles (the companion beside the played one) stream their own
+// The other character's kept styles (the companion beside the played one) stream their own
 // character's converted files
 void tell_body_fit_both_characters_styles(uint32_t model)
 {
@@ -2011,7 +2011,7 @@ void tell_body_fit_both_characters_styles(uint32_t model)
     }
 }
 
-// 0.32.219: in a shop the parking above is off, so a style shown in the preview kept the OLD shape after
+// In a shop the parking above is off, so a style shown in the preview kept the OLD shape after
 // its repair / conversion finished (Nico 23:27: "the new versions are not put on the shop ped"). The held
 // styles come off the preview; once the game let go of the slots (or after 8 s) the menu hops off the tile
 // and back, and the shop shows the style anew with the new file. At most twice per style and session.
@@ -2024,7 +2024,7 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
     static uint32_t tries_of_switch = 0;
     if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
         tries_of_switch = g_switches.load(std::memory_order_relaxed);
-        tries.clear(); // 0.32.292: per switch, not per session
+        tries.clear(); // Per switch, not per session
     }
     if (!shop_menu_open() || g_in_loading) {
         held.clear();
@@ -2073,7 +2073,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
                 g_companion_tries = 2;
                 char v[64];
                 std::snprintf(v, sizeof v, "%llX %llX %X", (unsigned long long)other.lo, (unsigned long long)other.hi, theirs);
-                SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // 0.32.362: known again after a hot reload
+                SetEnvironmentVariableA("EXTENDEDSHOPS_COMPANION", v); // Known again after a hot reload
             }
             log("a ped the scripts dressed has another model than the player (%08X, the player %08X): not a shop's "
                 "copy of the player, left alone", theirs, model);
@@ -2169,7 +2169,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         if (use_up_ready() && pass == 1) {
             int gone = 0, kept_owned = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
-                // 0.32.215: count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
+                // Count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
                 // the game to use up all of them again (151 calls at 23:12:24, the tile's tick did not follow)
                 if (other.group == a.group && other.hash != mark && inventory_item_count(inv, other.hash) > 0) {
                     log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was bought after it)",
@@ -2254,7 +2254,7 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
     }
 }
 
-// 0.32.290: a kept style of the other character came back into the kit store after it had left (the body
+// A kept style of the other character came back into the kit store after it had left (the body
 // fit gives an NPC outfit back for a slot swap, an NPC nearby that brought it went away): the ped standing
 // by wore it meanwhile without its model (Nico 17:59: Lucia bald beside Jason after a game start, in the
 // world and in the wheel, until he switched to her; log 17:58:04 her hair 062C9306 left the store with
@@ -2297,7 +2297,7 @@ bool dress_companion_when_due(const vise::Host& host)
         if (entity_model(host, g_companion) == g_companion_model) {
             log("the other character's ped (model %08X): their own kept NPC styles are put on", g_companion_model);
             {
-                // 0.32.366: what that ped wears, with each kit's models (which file its slots stream decides its shape)
+                // What that ped wears, with each kit's models (which file its slots stream decides its shape)
                 std::vector<uint32_t> on, parts;
                 if (ped_worn_kits(g_companion, on, parts)) {
                     std::string line;
@@ -2440,7 +2440,7 @@ void put_back_missing_kept_style(EntityHandle ped, uint32_t model)
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running || !g_options.redress_after_load ||
         g_since_look_check < kLookCheckSeconds || shop_menu_open() || remove_tile_shown())
         return;
-    // 0.32.191: right after a shop menu closes the ped still wears the last preview until the game dresses it back;
+    // Right after a shop menu closes the ped still wears the last preview until the game dresses it back;
     // a re-dress then copied the preview make-up for good (Nico 2026-12-12 19:41)
     if (ms_since_last_preview() < 6000)
         return;
@@ -2535,7 +2535,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (model)
         g_player_model.store(model, std::memory_order_relaxed);
     if (model && body_fit_model_seen(model)) {
-        // 0.32.292: a character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
+        // A character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
         // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)
         g_switches.fetch_add(1, std::memory_order_relaxed);
         npc_outfits_let_go_all(8000);
@@ -2654,7 +2654,7 @@ void kept_styles_set_report_keys(uint16_t pad, int key)
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
-    // 0.32.259: only a changed start style counts (this is called again on every menu setting; the panel's style and
+    // Only a changed start style counts (this is called again on every menu setting; the panel's style and
     // its rows stayed reset to the ini's before)
     static int applied = -1;
     const int st = std::clamp(o.style, 0, static_cast<int>(RandomStyle::Count) - 1);
@@ -2666,7 +2666,7 @@ void kept_styles_set_random(const RandomLookOptions& o)
     }
 }
 
-// 0.32.259: [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
+// [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
 void kept_styles_set_style_settings(int style, const std::string& text)
 {
     int c = 0, rnd = 0;
@@ -2731,7 +2731,7 @@ void kept_styles_open_panel()
 {
     g_random.panel = true;
     g_panel_hidden = false;
-    g_menu_cursor = 0; // 0.32.274 (Nico): opening always starts on the first button
+    g_menu_cursor = 0; // Opening always starts on the first button
     if (!g_random_on.load())
         kept_styles_random_mode(true);
 }
@@ -2743,7 +2743,7 @@ void kept_styles_random_mode(bool on)
     g_random_on = on;
     if (on) {
         g_panel_hidden = false; // Nico: the panel is back each time random mode goes on
-        g_menu_cursor = 0; // 0.32.274 (Nico): opening always starts on the first button
+        g_menu_cursor = 0; // Opening always starts on the first button
         g_no_store = true;
         g_history.clear();
         g_history_pos = 0;
@@ -2770,7 +2770,7 @@ void kept_styles_random_mode(bool on)
 
 void kept_styles_on_random_state(void (*fn)(bool on, bool loop)) { g_random_state_changed = fn; }
 
-// 0.32.63: keep the look on now. Random mode ends without putting the old look back: the backup goes, the rolled NPC
+// Keep the look on now. Random mode ends without putting the old look back: the backup goes, the rolled NPC
 // styles become normal kept styles of this character (they were kept + "free" while random was on).
 void kept_styles_keep_random_look()
 {
@@ -2937,7 +2937,7 @@ void set_tattoo_camera_keys(bool on)
     g_camera_keys.store(on, std::memory_order_relaxed);
 }
 
-// 0.32.224: the other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
+// The other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
 void kept_style_kit_back(uint32_t kit)
 {
     std::lock_guard<SafeMutex> g(g_kit_back_mutex);

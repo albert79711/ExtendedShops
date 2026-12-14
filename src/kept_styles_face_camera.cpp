@@ -17,7 +17,7 @@ uint64_t native_of(const vise::Host& host, const char* name)
 
 namespace {
 
-uint64_t g_face_cam_recheck = 0; // 0.32.205: script cameras switched off once more a second after the camera went
+uint64_t g_face_cam_recheck = 0; // Script cameras switched off once more a second after the camera went
 
 void face_cam_off(const vise::Host& host, bool blend)
 {
@@ -126,7 +126,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     vise::Vec3 eye{}, face{};
     float cam_fov = static_cast<float>(std::clamp(g_random.face_fov, 15, 90));
     if (preset >= 3) {
-        // 0.32.141: fixed views around the player (x side, y front, z up from the ped's middle)
+        // Fixed views around the player (x side, y front, z up from the ped's middle)
         struct View { float ex, ey, ez, tz, fov; };
         static const View kViews[] = {{0.0f, 1.45f, 0.45f, 0.35f, 45.0f}, {0.0f, 3.1f, 0.2f, -0.05f, 50.0f},
                                       {0.0f, -1.9f, 0.45f, 0.3f, 50.0f},  {-1.9f, 0.25f, 0.45f, 0.3f, 50.0f},

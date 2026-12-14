@@ -150,7 +150,7 @@ void portrait_refresh_configure(bool on, void (*log)(const std::string&))
     g_log = log;
 }
 
-// 0.32.362: the game's partner ped whether or not the partner counts as active (the caller checks its model)
+// The game's partner ped whether or not the partner counts as active (the caller checks its model)
 EntityHandle portrait_partner_ped(const vise::Host& host)
 {
     const Ret ped = call(host, kPartnerPed, {});

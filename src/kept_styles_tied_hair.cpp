@@ -31,7 +31,7 @@ bool is_hair_kit(uint32_t kit)
             }
         for (uint32_t h : kVirtualHairKits)
             g_hair_kit_set.insert(h);
-        // 0.32.325: the tied hairstyles of the ini always count as hair
+        // The tied hairstyles of the ini always count as hair
         for (uint32_t item : {g_options.tattoo_hair_lucia, g_options.tattoo_hair_jason})
             if (item) {
                 g_hair_kit_set.insert(item);
@@ -52,7 +52,7 @@ std::atomic<bool> g_tie_hair_keys{false};
 
 namespace {
 
-bool g_hair_off_player = false; // 0.32.182: the mod took the own hair off the player for a studio preview
+bool g_hair_off_player = false; // The mod took the own hair off the player for a studio preview
 
 uint32_t tied_hair_item(uint32_t model)
 {
@@ -101,7 +101,7 @@ std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
     return out;
 }
 
-// 0.32.189: the kits of the model's tied hairstyle the ped wears, whether the switch is on or not.
+// The kits of the model's tied hairstyle the ped wears, whether the switch is on or not.
 std::vector<uint32_t> tied_hair_worn_any(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> out, on, parts;
@@ -255,7 +255,7 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             for (uint32_t k : *t.want)
                 missing = missing || std::find(on.begin(), on.end(), k) == on.end();
             for (uint32_t k : on)
-                // 0.32.325: the tied hairstyle counts as hair even where the hair list lacks it (Lucia's Sleek Bun
+                // The tied hairstyle counts as hair even where the hair list lacks it (Lucia's Sleek Bun
                 // BF6FF707 was never taken off on "off": 19:21:27 "player gets 321BAC2E, off: none")
                 if ((is_hair_kit(k) || is_tied(k)) && std::find(t.want->begin(), t.want->end(), k) == t.want->end() &&
                     std::find(off.begin(), off.end(), k) == off.end())
@@ -322,7 +322,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     }
     if (g_hair_off_player && g_state == Dress::Idle &&
         (!tied_hair_item(model) || !studio_head_neck_open() || !shop_menu_open())) {
-        // 0.32.182: the visit is over (or the hair untied): the own hair back on the player
+        // The visit is over (or the hair untied): the own hair back on the player
         g_hair_off_player = false;
         std::vector<uint32_t> real;
         {
@@ -380,12 +380,12 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     start_dressing(ped, model, true);
 }
 
-// 0.32.317: the characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC
+// The characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC
 // make-ups in categories 637BC818 / 0242A48F carry lashes*/brows* models) is the face look on NPCs; worn over the
 // base kit both were drawn: two rows of lashes, two pairs of brows (Nico 2026-12-13 18:14 / 18:55, shop and random
 // look alike). Like the game's own lash make-ups, which take the place of the base lash kit, the base kit goes out
 // while such a style is worn and comes back when it is gone.
-// 0.32.174: Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
+// Jason wore Lucia's base brows (2E50B2E8) and lashes (5305781B) while his own brows were on the mod's
 // "off" list: female lash strands hung 9 cm low across his cheeks (Nico 2026-12-12 18:17). The base face kits of
 // one character never stay on the other: taken off, the own base brows + lashes put back, the own ones leave "off".
 void base_face_tick(EntityHandle ped, uint32_t model)
@@ -397,7 +397,7 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     const bool jason = model == 0x1545B75D, lucia = model == 0x3F959856;
     if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
         return;
-    // 0.32.184: never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed
+    // Never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed
     // for good (Nico 2026-12-12 19:11)
     if (in_style_shop() || ms_since_last_preview() < 30000)
         return;
@@ -421,9 +421,9 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     else
         own_all.assign(std::begin(kLucia), std::end(kLucia));
     if (foreign.empty()) {
-        // 0.32.317: a worn style with lashes/brows of its own: the base kit of that part goes out
+        // A worn style with lashes/brows of its own: the base kit of that part goes out
         const uint8_t face = style_face_parts(on);
-        // 0.32.344: the try limits count per look: every random roll is a new look
+        // The try limits count per look: every random roll is a new look
         static std::vector<uint32_t> last_look;
         std::vector<uint32_t> look = on;
         std::sort(look.begin(), look.end());
@@ -472,7 +472,7 @@ void base_face_tick(EntityHandle ped, uint32_t model)
             if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows)
                 brows_on = true;
         }
-        // 0.32.317: lashes too (a lash make-up taken off left the character without lashes)
+        // Lashes too (a lash make-up taken off left the character without lashes)
         const bool lashes_on = has(lash_a) || has(lash_b) || (face & 1);
         if ((brows_on && lashes_on) || brow_tries >= 3)
             return;
@@ -563,7 +563,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                     if (is_hair_kit(k) && std::find(real.begin(), real.end(), k) == real.end())
                         real.push_back(k);
             }
-            // 0.32.303: the player may wear the tied hair itself now (hair_ensure): never take that for the own hair
+            // The player may wear the tied hair itself now (hair_ensure): never take that for the own hair
             real.erase(std::remove_if(real.begin(), real.end(),
                                       [&](uint32_t k) { return std::find(tied.begin(), tied.end(), k) != tied.end(); }),
                        real.end());

@@ -29,7 +29,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.dreads = num(L"dreads", 0, 0, 2);
     g_random.hair_colour = num(L"hair_colour", 0, 0, 7);          // 0.32.340
     g_random.loop_seconds = num(L"loop_seconds", 3, 1, 3600);
-    // 0.32.65 (Nico): 3 s; an ini still on an old default (10, 5) is moved once.
+    // 3 s; an ini still on an old default (10, 5) is moved once.
     if ((g_random.loop_seconds == 10 || g_random.loop_seconds == 5) &&
         GetPrivateProfileIntW(L"Random", L"loop_3s_done", 0, g_ini.c_str()) == 0) {
         g_random.loop_seconds = 3;
@@ -77,11 +77,11 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.pad_keep = buttons(L"pad_keep", L"right");
     g_random.pad_style = buttons(L"pad_style", L"lb");
     g_random.pad_underwear = buttons(L"pad_underwear", L"rb");
-    // 0.32.210 (Nico): report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
+    // Report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
     g_random.pad_report = buttons(L"pad_report", L"down");
     g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
-    // 0.32.360 (Nico): the random look's keyboard combo is a setting (Controls tab)
-    // 0.32.362 (Nico): the default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
+    // The random look's keyboard combo is a setting (Controls tab)
+    // The default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
     // or not) is moved over once; a combo set by hand afterwards stays.
     if (GetPrivateProfileIntW(L"Random", L"key_default_ctrl_r", 0, g_ini.c_str()) == 0) {
         if (GetPrivateProfileIntW(L"Random", L"key_mod", 0, g_ini.c_str()) == 0 &&
@@ -100,7 +100,7 @@ void load_random_options(const extshops::RuleSettings& s)
     }
     g_random.pad_include = buttons(L"pad_switch", L"a");
     {
-        // 0.32.125: pad symbols in the panels: auto | xbox | playstation
+        // Pad symbols in the panels: auto | xbox | playstation
         wchar_t text[16] = {};
         GetPrivateProfileStringW(L"Random", L"pad_symbols", L"", text, 16, g_ini.c_str());
         if (!text[0]) {
@@ -122,7 +122,7 @@ void load_random_options(const extshops::RuleSettings& s)
         for (int i = 0; i < 8; ++i)
             if (_wcsicmp(text, names[i]) == 0)
                 g_random.style = i;
-        // 0.32.259: the panel's style and the rows below it ("index;custom,tattoos,face,piercings,makeup,grill,theme")
+        // The panel's style and the rows below it ("index;custom,tattoos,face,piercings,makeup,grill,theme")
         wchar_t set[96] = {};
         GetPrivateProfileStringW(L"Random", L"style_settings", L"", set, 96, g_ini.c_str());
         if (const wchar_t* semi = wcschr(set, L';')) {
@@ -136,7 +136,7 @@ void load_random_options(const extshops::RuleSettings& s)
             }
         }
     }
-    // 0.32.58: sound volume, face camera (make-up / piercings only); written once so they can be found.
+    // Sound volume, face camera (make-up / piercings only); written once so they can be found.
     const auto num_once = [&](const wchar_t* key, int def, int lo, int hi) {
         if (static_cast<int>(GetPrivateProfileIntW(L"Random", key, -12345, g_ini.c_str())) == -12345)
             WritePrivateProfileStringW(L"Random", key, std::to_wstring(def).c_str(), g_ini.c_str());
@@ -153,7 +153,7 @@ void load_random_options(const extshops::RuleSettings& s)
         // kit types the underwear switch takes off, comma separated (the log names each worn kit's type)
         wchar_t text[96] = {};
         GetPrivateProfileStringW(L"Random", L"underwear_types", L"", text, 96, g_ini.c_str());
-        // 0.32.75: by type only the trousers came off (the tops are type 0 like the body) and nothing is under them;
+        // By type only the trousers came off (the tops are type 0 like the body) and nothing is under them;
         // off until the tattoo studio's underwear is known (research log "shop look probe").
         if (!text[0] || wcscmp(text, L"1,3,5,6,7,8,9,11") == 0) {
             WritePrivateProfileStringW(L"Random", L"underwear_types", L"none", g_ini.c_str());
@@ -175,7 +175,7 @@ void load_random_options(const extshops::RuleSettings& s)
     g_random.inc_piercings = num_once(L"everything_piercings", 1, 0, 1) != 0;
     g_random.inc_grillz = num_once(L"everything_grillz", 1, 0, 1) != 0;
     {
-        // 0.32.102: the tags of "Everything" ([Random] tags_off = keys of the tags that are off). First time: from the
+        // The tags of "Everything" ([Random] tags_off = keys of the tags that are off). First time: from the
         // old everything_* switches and the beard switch.
         wchar_t text[1024] = {};
         GetPrivateProfileStringW(L"Random", L"tags_off", L"\x01", text, 1024, g_ini.c_str());
@@ -202,7 +202,7 @@ void load_random_options(const extshops::RuleSettings& s)
                     bits &= ~(1u << i);
             }
         }
-        // 0.32.253 (Nico): Jason's beard tags on by default (once), Lucia's own bits off by default.
+        // Jason's beard tags on by default (once), Lucia's own bits off by default.
         if (GetPrivateProfileIntW(L"Random", L"beard_default_done", 0, g_ini.c_str()) == 0) {
             bits |= 0xCu;
             WritePrivateProfileStringW(L"Random", L"beard_default_done", L"1", g_ini.c_str());
@@ -290,7 +290,7 @@ void VISE_CALL on_random_look(void*)
     menu_message("New random look", "random-new");
 }
 
-// 0.32.54: what the debug page's mod info reports.
+// What the debug page's mod info reports.
 std::atomic<bool> g_info_random_on{false}, g_info_random_loop{false}, g_info_worn_on{false};
 
 bool g_info_hot_loaded = false;

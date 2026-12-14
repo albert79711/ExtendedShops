@@ -27,7 +27,7 @@ bool style_group_of(uint32_t key, StyleGroup& group);
 void set_pose_stand_in(uint32_t studio, uint32_t item, uint32_t own_item);
 void set_current_studio(uint32_t studio);
 uint32_t pose_stand_in(uint32_t item);
-// 0.32.133: off = every NPC tattoo uses the game-like stand-in (no picks); sticky = the pick that wins for every
+// Off = every NPC tattoo uses the game-like stand-in (no picks); sticky = the pick that wins for every
 // NPC tattoo of the current zone (0 = none). Set by tattoo_camera.cpp.
 void set_pose_override(bool on);
 bool pose_override();
@@ -47,7 +47,7 @@ void set_hair_template(uint32_t real_item);
 void set_style_template(size_t index, uint32_t real_item);
 // Index of a virtual style kit in kVirtualStyleKits, or SIZE_MAX.
 size_t virtual_style_index(uint32_t key);
-uint32_t body_tattoo_template(); // 0.32.303: a game body tattoo of this studio (remove-tattoo tiles stand on it)
+uint32_t body_tattoo_template(); // A game body tattoo of this studio (remove-tattoo tiles stand on it)
 // Every NPC style (hair and others) whose template is known: {key, template}, sorted by key.
 struct VirtualPair {
     uint32_t key;

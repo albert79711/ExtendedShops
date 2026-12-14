@@ -4,7 +4,7 @@
 
 namespace extshops {
 
-// 0.32.215: the tile the player is on in a style shop = the first style kit of a new preview collection (the shop
+// The tile the player is on in a style shop = the first style kit of a new preview collection (the shop
 // builds a new collection per highlighted tile, the looked-at style first, the worn look after it; log 23:10).
 std::atomic<uint32_t> g_focus_kit{0};
 
@@ -29,7 +29,7 @@ void note_focus_kit(uint32_t coll, uint32_t kit)
     }
 }
 
-// 0.32.230: the kind of a game shop item (price table) or a remove tile, as StyleGroup bits (+ sub page for hair and
+// The kind of a game shop item (price table) or a remove tile, as StyleGroup bits (+ sub page for hair and
 // beards). 0 = not such an item, or a kind the mod leaves to slots / categories (colours, tattoos, piercings).
 std::atomic<uint32_t> g_beard_off_item{0};
 
@@ -60,7 +60,7 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
     if (k == std::end(kShopItemKinds) || k->item != kit)
         return false;
     switch (k->kind) {
-    // 0.32.234: not hair - the price table lists the game's beard colours as kind 0 too, and their looks lost the
+    // Not hair - the price table lists the game's beard colours as kind 0 too, and their looks lost the
     // kept NPC hairstyle (Nico 08:22: bald in Facial Hair Color).
     case PriceKind::FacialHair: groups = group_bit(StyleGroup::FacialHair); sub = 3; break;
     case PriceKind::MakeUp: groups = group_bit(StyleGroup::Makeup); break;
@@ -288,7 +288,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             log("shop preview %08X: NPC %s %08X shown, %zu shown before taken out of the preview", coll,
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
-    // 0.32.317: a previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
+    // A previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
     // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
     const uint8_t preview_face = is_reset_item(kit) ? 0 : style_face_parts(std::vector<uint32_t>{kit});
     if (preview_face) {
@@ -420,7 +420,7 @@ uint32_t purchase_model()
     if (owner && owner != played) {
         static std::atomic<uint64_t> last_said{0};
         const uint64_t now = GetTickCount64();
-        if (now - last_said.exchange(now) > 2000) // 0.32.369: once per purchase, not per caller
+        if (now - last_said.exchange(now) > 2000) // Once per purchase, not per caller
             log("purchase in inventory %08X belongs to model %08X (played model %08X): noted for %08X", inv, owner, played,
             owner);
         return owner;
@@ -698,7 +698,7 @@ void wo_kind_log()
 
 void watch_out_item_tick()
 {
-    // 0.32.229: the watch starts at the first script tick after the purchase (not at the 0.5 s check): the item taken
+    // The watch starts at the first script tick after the purchase (not at the 0.5 s check): the item taken
     // out came back within a second, before the old start.
     if (const uint32_t in = g_wo_pending_in.exchange(0, std::memory_order_relaxed)) {
         g_wo_inv = g_inventory.load(std::memory_order_relaxed);
@@ -771,14 +771,14 @@ void note_booked_purchase()
         return;
     const uint32_t model = purchase_model();
     if (model && g_options.remember)
-        note_bought(model, hair_variant_chosen(kit)); // 0.32.149: the variant the hair tile showed
+        note_bought(model, hair_variant_chosen(kit)); // The variant the hair tile showed
 }
 
 void on_purchase_applied(bool ok)
 {
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        g_pending_kit = 0; // 0.32.221: the previewed kit is no longer used to book a purchase
+        g_pending_kit = 0; // The previewed kit is no longer used to book a purchase
     }
     const uint32_t item = g_record_item.exchange(0, std::memory_order_relaxed);
     const bool fresh = item && GetTickCount64() - g_record_ms.load(std::memory_order_relaxed) < 3000;
@@ -789,7 +789,7 @@ void on_purchase_applied(bool ok)
     }
     if (is_reset_item(item)) {
         if (item == kBeardOffTile) {
-            // 0.32.233: bought for real; the mod's own lists follow (kept list, stored outfit, the shop's own ped)
+            // Bought for real; the mod's own lists follow (kept list, stored outfit, the shop's own ped)
             log("purchase applied: the game put in the beard remove tile %08X, the mod's lists follow", item);
             g_wo_pending_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
                                        ? g_record_out.exchange(0, std::memory_order_relaxed) : 0,
@@ -914,7 +914,7 @@ int npc_style_applied(uint32_t kit)
         removed = g_removed_in_shop;
     }
     if (removed.count(kit))
-        return 0; // 0.32.240: taken off by the shop's remove, not bought again since
+        return 0; // Taken off by the shop's remove, not bought again since
     if (kit == kBeardOffTile) {
         // 0.32.240 (Nico 09:01: Clean Shaven gets no "Applied"): applied while no beard is worn, neither an NPC
         // beard in the shop's look nor a beard of the game's.
@@ -1140,11 +1140,11 @@ uint32_t g_companion_model = 0;
 
 uint64_t g_companion_due = 0;
 
-std::vector<uint32_t> g_companion_worn; // 0.32.368: kits the other character's ped was last seen wearing
+std::vector<uint32_t> g_companion_worn; // Kits the other character's ped was last seen wearing
 
 int g_companion_tries = 0; // right after a load the other character's inventory can still read empty: asked twice
 
-// 0.32.290: kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
+// kept-style kits that came back into the kit store after they had left (kept_style_kit_back)
 SafeMutex g_kit_back_mutex;
 
 std::vector<uint32_t> g_kit_back;

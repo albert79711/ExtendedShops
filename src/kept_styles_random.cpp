@@ -31,7 +31,7 @@ void sync_inc_from_tags()
 
 namespace {
 
-// 0.32.202: the zone tag of a tattoo's kit category (the tags name studio rows, see studio_row_categories), -1 when
+// The zone tag of a tattoo's kit category (the tags name studio rows, see studio_row_categories), -1 when
 // no zone knows it, -2 while no zone row is known yet (tree not loaded).
 int tattoo_zone_tag(uint32_t category)
 {
@@ -77,7 +77,7 @@ std::atomic<int> g_only_es_change{-1};
 
 std::atomic<int> g_hair_pref_change{-1};
 
-// 0.32.340 (Nico): Hair colour row = the game's colour families (kit property 7B0E292D)
+// Hair colour row = the game's colour families (kit property 7B0E292D)
 std::atomic<int> g_hair_colour_change{-1};
 
 namespace {
@@ -139,9 +139,9 @@ uint32_t sit_out_key(uint32_t k)
     return it == group.end() ? k : 0xF0000000u | it->second;
 }
 
-// 0.32.253: length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
+// Length (1 short, 2 medium, 3 long) | 4 dreads of a hairstyle (kit or game item), 0 unknown. NPC kits of
 // style_rigs by kit, others by the 3D model the kit store names (cached once known).
-bool g_hair_asked = false; // 0.32.294: the warm-up asked for an outfit in this pass (script thread only)
+bool g_hair_asked = false; // The warm-up asked for an outfit in this pass (script thread only)
 
 uint8_t hair_type_of(uint32_t key, bool warm = false)
 {
@@ -274,7 +274,7 @@ StyleSettings g_style_set = kStylePresets[2];
 
 std::atomic<bool> g_style_custom{false};
 
-std::atomic<bool> g_style_random{false}; // 0.32.336 (Nico): every new look takes another style
+std::atomic<bool> g_style_random{false}; // Every new look takes another style
 
 std::atomic<int> g_style_set_change{0}; // 1: write style + settings to the ini
 
@@ -333,7 +333,7 @@ void hair_warm_tick(bool in_game)
     static uint64_t last = 0;
     const size_t total = std::size(kVirtualHairKits) + std::size(kAppearanceItems);
     const uint64_t now = GetTickCount64();
-    // 0.32.286: a new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
+    // A new pass every 2 minutes (known keys answer from the cache at once): NPC hairstyles that were
     // not in the kit store at the last pass get their models when they come
     static uint64_t pass_done = 0;
     static bool repass = false; // later passes look up fewer keys per tick (each unknown key walks the kit store)
@@ -366,7 +366,7 @@ void hair_warm_tick(bool in_game)
     }
 }
 
-// 0.32.237: see apply_random_look. Every 400 ms while the window is open; logs what it took off once at the end.
+// See apply_random_look. Every 400 ms while the window is open; logs what it took off once at the end.
 void roll_enforce_tick(EntityHandle ped, bool in_game)
 {
     static uint64_t last = 0;
@@ -448,7 +448,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
         }
-    // 0.32.253 (Nico): preferred hair length and dreads (unknown types are left out while a preference is set; a
+    // Preferred hair length and dreads (unknown types are left out while a preference is set; a
     // preference no hairstyle meets leaves the pool as it is).
     if (g_random.hair_length || g_random.dreads) {
         // 0.32.279 (hair length audit): when no hairstyle meets both rows, the dreads row is kept and the length
@@ -486,7 +486,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (!q.npc.empty() || !q.game.empty())
             hair = std::move(q);
     }
-    // 0.32.340 (Nico): preferred hair colour family; a family no colour meets leaves the pool as it is
+    // Preferred hair colour family; a family no colour meets leaves the pool as it is
     if (g_random.hair_colour > 0 && g_random.hair_colour < kHairColourCount) {
         RandomPools q;
         for (uint32_t k : hair_colour.npc)
@@ -531,7 +531,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         const uint64_t r = std::uniform_int_distribution<uint64_t>(0, total - 1)(rng);
         return r < npc_total ? p.npc[r / w] : p.game[(r - npc_total) / 100];
     };
-    // 0.32.205: a themed style picks from the theme's styles first (85 %, while the pool has any).
+    // A themed style picks from the theme's styles first (85 %, while the pool has any).
     std::map<const RandomPools*, RandomPools> themed;
     const auto pick_any = pick;
     const auto pick_themed = [&](const RandomPools& p) -> uint32_t {
@@ -558,7 +558,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         if (key)
             picks.push_back(key);
     };
-    // 0.32.45: what this roll changes (controller D-pad up/down while random mode is on).
+    // What this roll changes (controller D-pad up/down while random mode is on).
     std::optional<RolledLook> forced;
     forced.swap(g_forced);
     const RandomWhat what = forced ? forced->what : static_cast<RandomWhat>(g_random_what.load(std::memory_order_relaxed));
@@ -574,7 +574,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         apply_style_preset(st);
         g_random_include_gen.fetch_add(1); // the panel shows the style now in use
     }
-    // 0.32.259: the rows below "Style" (a style only presets them)
+    // The rows below "Style" (a style only presets them)
     const StyleRecipe rec = current_recipe();
     struct Range {
         int lo, hi;
@@ -582,14 +582,14 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     };
     const Range tat{rec.tat_lo, rec.tat_hi, rec.tat_low}, pie{rec.pie_lo, rec.pie_hi, rec.pie_low};
     const int makeup_chance = rec.makeup < 0 ? g_random.makeup_chance : rec.makeup;
-    // 0.32.63: hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
+    // Hair style and hair colour (beard and beard colour) also on their own, as the shops split them.
     const RandomLookOptions& ro = g_random;
     const bool do_hair_style = (all && ro.inc_hair) || what == RandomWhat::Hair;
     const bool do_hair_colour = (all && ro.inc_hair_colour) || what == RandomWhat::Hair || what == RandomWhat::HairColour;
     const bool do_hair = do_hair_style || do_hair_colour, do_makeup = (all && ro.inc_makeup) || what == RandomWhat::Makeup;
     const bool do_tattoos = (all && ro.inc_tattoos) || what == RandomWhat::Tattoos;
     const bool do_piercings = (all && ro.inc_piercings) || what == RandomWhat::Piercings;
-    // 0.32.90 (Nico): grillz as a kind of their own; in "Everything" now and then (more often in the louder styles).
+    // Grillz as a kind of their own; in "Everything" now and then (more often in the louder styles).
     const bool do_grillz = (all && ro.inc_grillz) || what == RandomWhat::Grillz;
     const bool grill_rolled = !forced && do_grillz && (!all || roll(1, 100) <= rec.grill);
     if (grill_rolled)
@@ -703,7 +703,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         g_dressing = false;
     }
     // Only tattoos (or only piercings): at least one.
-    // 0.32.205: Gang (and a little Hip-hop): tattoos on head and face first, one per place.
+    // Gang (and a little Hip-hop): tattoos on head and face first, one per place.
     int head_got = 0;
     if (do_tattoos && rec.head_hi > 0) {
         RandomPools head;
@@ -816,7 +816,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     // stripped kinds that is no pick comes off again, whoever put it back (the game from its look, the inventory).
     {
         std::lock_guard<SafeMutex> g(g_enforce_mutex);
-        // 0.32.272: the watch runs on for the whole random look; a roll of one kind only adds its picks (the
+        // The watch runs on for the whole random look; a roll of one kind only adds its picks (the
         // styles of the other kinds from the roll before stay wanted)
         const uint32_t groups_now = rolled_groups & ~group_bit(StyleGroup::Hair) &
                                     ~(what == RandomWhat::BeardColour ? group_bit(StyleGroup::FacialHair) : 0u);
@@ -861,7 +861,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
                 g_rolled.insert(key);
                 rolled_now.push_back(key);
             }
-        // 0.32.61: kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
+        // Kept in the backup file too (a reload loses g_rolled, and the restore must take these off).
         if (!rolled_now.empty() && GetFileAttributesW(backup_file().c_str()) != INVALID_FILE_ATTRIBUTES)
             if (std::FILE* f = _wfopen(backup_file().c_str(), L"a")) {
                 write_list(f, "rolled", rolled_now);

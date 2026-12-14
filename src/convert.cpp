@@ -34,7 +34,7 @@ std::atomic<uint64_t> g_bytes[kConvKinds];
 bool g_want[kConvKinds] = {true, true, true, true};
 HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
-bool g_only = false;         // 0.32.210: g_proc is a short run for reported styles (--only-priority)
+bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 std::atomic<bool> g_measuring{false};
@@ -178,7 +178,7 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
         log("could not start esconvert.exe (error " + std::to_string(GetLastError()) + ")");
         return nullptr;
     }
-    // 0.32.204: esconvert ends with the game (it kept running after the game was closed and the game would not
+    // Esconvert ends with the game (it kept running after the game was closed and the game would not
     // start again, Nico 21:28): a job that kills its processes when the game's last handle to it goes
     static HANDLE job = [] {
         HANDLE j = CreateJobObjectW(nullptr, nullptr);
@@ -347,7 +347,7 @@ void convert_start(bool fresh)
         return;
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
-    // 0.32.206: models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
+    // Models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
     g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") + (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""), false);
@@ -418,7 +418,7 @@ void convert_shutdown()
 }
 
 namespace {
-// 0.32.171: after a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
+// After a conversion, a note in the middle of the screen until Enter / A (controller) closes it.
 bool g_restart_note = false, g_note_shown = false;
 struct PadRaw { DWORD packet; uint16_t buttons; uint8_t lt, rt; int16_t lx, ly, rx, ry; };
 bool confirm_pressed()
@@ -475,7 +475,7 @@ bool esconvert_running_elsewhere()
     }
     return false;
 }
-// 0.32.210: the lines of converted.txt that body_fit does not have yet (end of a run: no reload of the whole list,
+// The lines of converted.txt that body_fit does not have yet (end of a run: no reload of the whole list,
 // so worn styles are not all taken off and on again)
 static void merge_converted_list()
 {
@@ -490,7 +490,7 @@ static void merge_converted_list()
     fclose(f);
     body_fit_add_lines_later(std::move(lines), false);
 }
-// 0.32.210 (Nico): parts become fitted one by one while esconvert runs (convert_live.txt, complete lines only)
+// Parts become fitted one by one while esconvert runs (convert_live.txt, complete lines only)
 static void live_tail()
 {
     FILE* f = _wfopen((g_dir + L"convert_live.txt").c_str(), L"rb");
@@ -548,7 +548,7 @@ static void start_priority_run()
 // convert_priority.txt; esconvert fits them first, tries several ways and keeps the best (reported_styles.txt)
 static void report_style()
 {
-    // 0.32.214: the burst starts with the tile looked at, then its neighbours; the first kit with models is the
+    // The burst starts with the tile looked at, then its neighbours; the first kit with models is the
     // reported style (a remove tile has none), its two neighbours come along (cheap, and the focus may be off by one)
     const std::vector<uint32_t> burst = body_fit_last_previewed();
     std::vector<uint32_t> kits;
@@ -602,7 +602,7 @@ static void report_style()
            std::string("Style ") + kit + " reported: it is fitted again now (several ways, the best one is kept). It changes in a moment");
 }
 
-// 0.32.200: files converted by an older esconvert (head move only, before the face-surface fit) are converted
+// Files converted by an older esconvert (head move only, before the face-surface fit) are converted
 // again once, in the background, 90 s after the game start. 0.32.204: so is a conversion that was cut off
 // (convert_running.txt left behind); a run of an earlier mod instance (hot reload) is waited for.
 static void refresh_old_conversion()
@@ -610,7 +610,7 @@ static void refresh_old_conversion()
     static bool checked = false, redone = false, reloaded = false;
     static double last = 0.0;
     const bool marker = exists(g_dir + L"convert_running.txt");
-    // 0.32.210: a cut-off run goes on 30 s after the start (it picks up where it stopped)
+    // A cut-off run goes on 30 s after the start (it picks up where it stopped)
     // 0.32.337 (Nico: why wait 90 s?): the run needs the game's kit list (kit_models.txt is written from it), which
     // is filled during the loading screen. It starts as soon as that list is there and has stopped growing for 5 s
     // (hot reload: right away), at the latest 90 s after the start.
@@ -754,7 +754,7 @@ void convert_tick(double dt)
     const bool have = read_progress(done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     static double shown = 0.0;
-    // 0.32.160 (Nico): the progress stays up the whole time, with the warning to stay out of shops
+    // The progress stays up the whole time, with the warning to stay out of shops
     if (!ended && (shown += 1.0) >= 1.0) {
         shown = 0.0;
         const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing") : (have && state == "converting"
@@ -791,13 +791,13 @@ void convert_tick(double dt)
     if (code == 0)
         load_done_stats(); // the page shows what the run really wrote
     if (code == 0) {
-        merge_converted_list(); // 0.32.210: the parts came one by one already; only what is still missing
+        merge_converted_list(); // The parts came one by one already; only what is still missing
         // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
         overlay_show("Styles fitted to the body",
                      std::to_string(total) + " models (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)"),
                      8.0f, "convert_progress");
-        // 0.32.203 (Nico): no restart: files are replaced whole (esconvert writes a copy and swaps it in), and worn
+        // No restart: files are replaced whole (esconvert writes a copy and swaps it in), and worn
         // styles whose models the game still holds go off and on again once those slots are free (body_fit fresh)
         notify(Notice::Action, "convert", "Worn styles take the fitted shape in a moment, no restart needed");
     } else {
