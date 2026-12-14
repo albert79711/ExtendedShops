@@ -3,9 +3,13 @@ name: VirusTotal scan
 # Scans a release's files with VirusTotal when the release is published (drafts never trigger it) and writes the
 # results with links into the release notes. Needs the repository secret VT_API_KEY; without it nothing happens.
 # Run it by hand to scan a release again, or to test it on a draft without touching its notes.
+# Publishing a draft that the release workflow made fires no "release" event here (1.0.0 showed it: the draft came
+# from GITHUB_TOKEN), but the tag it creates is pushed by the person who publishes, so the tag push starts the scan.
 on:
   release:
     types: [published]
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       release_id:
@@ -26,6 +30,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: virustotal-${{ github.event.release.tag_name || github.ref_name || inputs.release_id }}
+  cancel-in-progress: false
+
 jobs:
   scan:
     runs-on: ubuntu-latest
@@ -37,6 +45,16 @@ jobs:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ github.event.release.id || inputs.release_id }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
           ONLY: ${{ inputs.only }}
-          UPDATE_NOTES: ${{ github.event_name == 'release' || inputs.update_notes }}
-        run: bash tools/virustotal_scan.sh "$RELEASE_ID" "$ONLY" "$UPDATE_NOTES"
+          UPDATE_NOTES: ${{ github.event_name != 'workflow_dispatch' || inputs.update_notes }}
+        run: |
+          if [[ -z "$RELEASE_ID" && -n "$TAG" ]]; then
+            # The release behind a pushed tag; a tag without a release (or a draft) is not scanned.
+            RELEASE_ID="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id 2> /dev/null || true)"
+            if [[ -z "$RELEASE_ID" ]]; then
+              echo "::notice::No published release for tag $TAG, nothing to scan."
+              exit 0
+            fi
+          fi
+          bash tools/virustotal_scan.sh "$RELEASE_ID" "$ONLY" "$UPDATE_NOTES"
