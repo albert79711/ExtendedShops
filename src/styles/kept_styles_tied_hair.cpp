@@ -553,6 +553,26 @@ void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model)
     filled.hair_taken.clear();
 }
 
+namespace {
+
+// Whether the player or the studio's own ped wears every kit of `kits` now.
+bool player_or_shop_ped_wears_all(const std::vector<uint32_t>& kits)
+{
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    for (const EntityHandle who : {player, shop_ped()}) {
+        std::vector<uint32_t> on, parts;
+        if (!who.valid() || !ped_worn_kits(who, on, parts))
+            continue;
+        on.insert(on.end(), parts.begin(), parts.end());
+        if (std::all_of(kits.begin(), kits.end(),
+                        [&](uint32_t k) { return std::find(on.begin(), on.end(), k) != on.end(); }))
+            return true;
+    }
+    return false;
+}
+
+} // namespace
+
 // After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 {
@@ -624,6 +644,11 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
         size_t in = 0;
         for (uint32_t k : tied)
             in += insert_kit(coll, k) ? 1 : 0;
+        // The studio copies the player's look into its preview, and the player wears the tied hair too (hair_ensure):
+        // then the look holds it already and the insert answers false. That is no "not loaded": putting the own hair
+        // back here flashed it at every camera change (Nico 2026-12-14, log 07:06:33 "could not go into preview").
+        if (!in && player_or_shop_ped_wears_all(tied))
+            in = tied.size();
         if (!in && !taken.empty()) {
             // The short hair is not loaded: the look keeps its own hair.
             for (uint32_t k : taken)

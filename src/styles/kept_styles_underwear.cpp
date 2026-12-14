@@ -554,10 +554,16 @@ void put_back_clothes_still_missing(bool in_game, EntityHandle ped)
             std::fclose(f);
             std::vector<uint32_t> on, parts;
             if (model == g_player_model.load() && ped_worn_kits(ped, on, parts)) {
-                for (uint32_t k : kits)
+                // Clothes only: the underwear took nothing else off. A style kit the ped no longer wears was changed
+                // on purpose since (a random roll, a purchase, a remove tile); putting it back brought the tattoos of
+                // an older random look back (log 2026-12-14 07:12:11: six kits of the roll of 07:11:24).
+                for (uint32_t k : kits) {
+                    uint32_t item = 0;
+                    StyleGroup group{};
                     if (std::find(on.begin(), on.end(), k) == on.end() &&
-                        std::find(parts.begin(), parts.end(), k) == parts.end())
+                        std::find(parts.begin(), parts.end(), k) == parts.end() && !style_of_kit_cached(k, item, group))
                         missing.push_back(k);
+                }
                 for (uint32_t k : added)
                     if (std::find(kits.begin(), kits.end(), k) == kits.end() &&
                         std::find(on.begin(), on.end(), k) != on.end())

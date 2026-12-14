@@ -541,7 +541,11 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (const EntityHandle other = shop_ped(); g_options.menu_look_fix && other.valid() && !(other == ped)) {
         for (uint32_t kit : g_take_off)
             take_style_off_ped(other, kit);
-        log("the mod's styles removed in a shop: taken off the shop's own ped too");
+        // Taking kits off changes what the ped wears, not what it shows: tattoos stayed on the studio's ped until
+        // the player stood up (Nico 2026-12-14, log 07:05:23: 70 styles read "off", still seen). Its look is
+        // loaded again, as when the script put a removed style back (reload_shop_peds_look_after_removal).
+        g_shop_ped_refresh = true;
+        log("the mod's styles removed in a shop: taken off the shop's own ped too, its look is loaded again next");
     }
     // The shop's script puts the character's stored outfit back on after its next purchase and reads from it what
     // is applied: the removed styles leave it too.
@@ -601,7 +605,9 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     RemoveFilter f;
     f.groups = action->groups;
     f.all = reset_item_takes_all(tile);
-    remove_styles_of(host, ped, model, *action, f, tile, 0, quiet);
+    // The character's own inventory: the one the game checked last can be the other character's (log 2026-12-14
+    // 07:14:43: Lucia's random rolls asked Jason's inventory C0000003 after a load)
+    remove_styles_of(host, ped, model, *action, f, tile, inventory_of_model(model), quiet);
 }
 
 // The mod window's Help page takes the mod's styles off the current character at once, by the same

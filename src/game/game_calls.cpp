@@ -298,6 +298,69 @@ bool use_up_inventory_item(uint32_t inventory, uint32_t item)
     return call_inventory(kUseStackable, {inventory, reinterpret_cast<uint64_t>(&record[0])}, res);
 }
 
+// Booking an item into an inventory the way the game's scripts give one (shared.cs func_219DB1 builds the record,
+// func_691D23 hands it to _INVENTORY_ADD_ITEM_BY_GUID after _INVENTORY_VALIDATE_ITEM_LIST). Optional: without these
+// handlers nothing else stops working.
+namespace {
+
+enum BookingCall : size_t { kAddItemByGuid, kItemPathset, kBookingCallCount };
+constexpr NativeSite kBookingSites[kBookingCallCount] = {
+    {"INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID", 0x89A26B655BE4EE2Cull, 0x03E89270u},
+    {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_PATHSET", 0xCEE738C70BBAD317ull, 0x03E8D6A0u},
+};
+Handler g_booking_handlers[kBookingCallCount] = {};
+
+bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
+{
+    std::memset(res, 0, sizeof res);
+    if (!g_booking_handlers[which] || args.size() > 6)
+        return false;
+    uint64_t a[6] = {};
+    std::copy(args.begin(), args.end(), a);
+    NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    g_booking_handlers[which](&c);
+    return true;
+}
+
+} // namespace
+
+bool booking_ready()
+{
+    return g_booking_handlers[kAddItemByGuid] && g_booking_handlers[kItemPathset] && g_use_record_type.load() != 0;
+}
+
+// The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt like the use record's),
+// +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
+// count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
+// (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+{
+    constexpr uint32_t kReason = 0xE4DF46D5u;
+    if (game_answer)
+        *game_answer = -1;
+    if (!booking_ready() || !inventory_calls_ready())
+        return BookItem::CallsMissing;
+    uint64_t res[4];
+    if (!call_booking(kItemPathset, {item, kReason, 0}, res))
+        return BookItem::CallsMissing;
+    const int32_t pathset = static_cast<int32_t>(res[0]);
+    if (pathset <= 0)
+        return BookItem::NoPathset;
+    alignas(8) uint8_t record[0x50] = {};
+    const uint64_t type = g_use_record_type.load(std::memory_order_relaxed);
+    std::memcpy(record + 0x00, &type, 8);
+    std::memcpy(record + 0x08, &kReason, 4);
+    std::memcpy(record + 0x24, &item, 4);
+    const int32_t count = 1;
+    std::memcpy(record + 0x28, &count, 4);
+    std::memcpy(record + 0x40, &pathset, 4);
+    if (!call_booking(kAddItemByGuid, {inventory, reinterpret_cast<uint64_t>(record)}, res))
+        return BookItem::CallsMissing;
+    if (game_answer)
+        *game_answer = static_cast<int64_t>(res[0]);
+    return BookItem::Asked;
+}
+
 // A style stays in the inventory for good (the game's removal takes other kinds of items only); what the game does
 // with one is equip it or not: _INVENTORY_EQUIP_ITEM_WITH_GUID(inventory, guid*, equipped, reason) -> request.
 TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
@@ -544,22 +607,26 @@ bool put_on_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answ
     return true;
 }
 
+namespace {
+
+void resolve_sites(uintptr_t image_base, const NativeSite* sites, size_t count, Handler* handlers, std::string& details)
+{
+    for (size_t i = 0; i < count; ++i) {
+        const uintptr_t at = image_base + sites[i].rva;
+        if (is_native_handler(at, sites[i].hash))
+            handlers[i] = reinterpret_cast<Handler>(at);
+        else
+            details += std::string(sites[i].name) + ": handler does not match this game build\n";
+    }
+}
+
+} // namespace
+
 bool resolve_game_calls(uintptr_t image_base, std::string& details)
 {
-    for (size_t i = 0; i < kCharacterCallCount; ++i) {
-        const uintptr_t at = image_base + kCharacterSites[i].rva;
-        if (is_native_handler(at, kCharacterSites[i].hash))
-            g_character_handlers[i] = reinterpret_cast<Handler>(at);
-        else
-            details += std::string(kCharacterSites[i].name) + ": handler does not match this game build\n";
-    }
-    for (size_t i = 0; i < kInventoryCallCount; ++i) {
-        const uintptr_t at = image_base + kInventorySites[i].rva;
-        if (is_native_handler(at, kInventorySites[i].hash))
-            g_inventory_handlers[i] = reinterpret_cast<Handler>(at);
-        else
-            details += std::string(kInventorySites[i].name) + ": handler does not match this game build\n";
-    }
+    resolve_sites(image_base, kCharacterSites, kCharacterCallCount, g_character_handlers, details);
+    resolve_sites(image_base, kInventorySites, kInventoryCallCount, g_inventory_handlers, details);
+    resolve_sites(image_base, kBookingSites, kBookingCallCount, g_booking_handlers, details);
     bool all = true;
     for (size_t i = 0; i < kCallCount; ++i) {
         const uintptr_t at = image_base + kSites[i].rva;

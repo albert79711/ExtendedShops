@@ -90,6 +90,11 @@ bool inventory_item_worn(uint32_t inventory, uint32_t item);
 int inventory_item_equipped(uint32_t inventory, uint32_t item); // -1 not found, else the equipped bit
 // INVENTORY::_INVENTORY_USE_STACKABLE_ITEM on the item's instance: takes one of it out of the inventory.
 bool use_up_inventory_item(uint32_t inventory, uint32_t item);
+// Books one of the item into the inventory the way the game's scripts give an item (_INVENTORY_ADD_ITEM_BY_GUID with
+// the script's add record). `game_answer`: what the game answered.
+enum class BookItem { CallsMissing, NoPathset, Asked };
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
+bool booking_ready();
 // The type of the game's own item records (learnt from one it made); the use-up call needs it.
 void note_item_record_type(uint64_t type);
 void set_use_up_enabled(bool on);

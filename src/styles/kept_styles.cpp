@@ -2,6 +2,8 @@
 // preview watch, the NPC guard, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
 
+#include "dev/dev_triggers.hpp"
+
 namespace extshops {
 
 namespace {
@@ -1295,6 +1297,102 @@ void inv_probe_tick()
     }
 }
 
+// Styles waiting to be booked into the inventory (a kept random look, the developer's book_probe.request): one per
+// half second from the tick, each followed by what the inventory holds of it a moment later.
+struct BookJob {
+    uint32_t inventory = 0;
+    std::vector<uint32_t> items;
+    std::vector<uint32_t> asked;
+    uint64_t next_at = 0;
+    uint64_t check_at = 0;
+};
+
+SafeMutex g_book_mutex;
+
+BookJob g_book_job;
+
+void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
+{
+    if (!inventory || items.empty())
+        return;
+    std::lock_guard<SafeMutex> g(g_book_mutex);
+    g_book_job.inventory = inventory;
+    for (uint32_t k : items)
+        if (std::find(g_book_job.items.begin(), g_book_job.items.end(), k) == g_book_job.items.end())
+            g_book_job.items.push_back(k);
+    g_book_job.next_at = GetTickCount64() + 500;
+}
+
+void log_booked_counts(const BookJob& job)
+{
+    std::string line;
+    for (uint32_t k : job.asked) {
+        char w[24];
+        std::snprintf(w, sizeof w, " %08X:%u%s", k, inventory_item_count(job.inventory, k),
+                      inventory_item_worn(job.inventory, k) ? "w" : "");
+        line += w;
+    }
+    log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
+}
+
+void book_next_style()
+{
+    std::lock_guard<SafeMutex> g(g_book_mutex);
+    BookJob& job = g_book_job;
+    const uint64_t now = GetTickCount64();
+    if (job.check_at && now >= job.check_at) {
+        job.check_at = 0;
+        log_booked_counts(job);
+        job.asked.clear();
+    }
+    if (job.items.empty() || now < job.next_at)
+        return;
+    const uint32_t item = job.items.front();
+    job.items.erase(job.items.begin());
+    job.next_at = now + 500;
+    const uint32_t before = inventory_item_count(job.inventory, item);
+    if (before) {
+        log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
+        return;
+    }
+    int64_t answer = -1;
+    const BookItem step = book_inventory_item(job.inventory, item, &answer);
+    log("booking: %08X into inventory %08X: %s (answer %llX)", item, job.inventory,
+        step == BookItem::Asked       ? "the game was asked to add it"
+        : step == BookItem::NoPathset ? "the item database names no place for it"
+                                      : "calls or record type missing",
+        static_cast<unsigned long long>(answer));
+    job.asked.push_back(item);
+    job.check_at = now + 1500;
+}
+
+// Developer: plugins\ExtendedShops\book_probe.request with item keys (hex) books each into the played character's
+// inventory by the same path a kept random look takes; the log says what the inventory holds afterwards.
+void book_probe_tick()
+{
+    static uint64_t last = 0;
+    const uint64_t now = GetTickCount64();
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    const size_t slash = g_file.find_last_of(L"\\/");
+    const std::wstring path =
+        (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"book_probe.request";
+    std::FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<uint32_t> items;
+    unsigned v = 0;
+    while (std::fscanf(f, "%x", &v) == 1)
+        items.push_back(v);
+    std::fclose(f);
+    DeleteFileW(path.c_str());
+    const uint32_t inventory = inventory_of_model(g_player_model.load());
+    log("booking probe: %zu items for inventory %08X (record type %s)", items.size(), inventory,
+        booking_ready() ? "known" : "NOT known yet: buy anything in a shop first");
+    queue_booking(inventory, items);
+}
+
 } // namespace
 
 EntityHandle companion_ped(uint32_t& model); // below
@@ -2558,6 +2656,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
 {
     check_removals();
     inv_probe_tick();
+    book_probe_tick();
+    book_next_style();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");
@@ -2839,6 +2939,42 @@ void kept_styles_open_panel()
         kept_styles_random_mode(true);
 }
 
+namespace {
+
+// 0.32.134 (Nico 15:52): leaving random mode in underwear kept it on: the clothes always come back first, whether
+// the old look is put back or the look on now is kept.
+void put_clothes_back_on_leaving_random()
+{
+    if (g_underwear_on || g_uw_choice.load() >= 0) {
+        g_uw_choice = -1;
+        g_uw_apply_at = 0;
+        g_underwear_want = 0;
+    }
+}
+
+// Keeping the random look is the choice a purchase is: what the inventory does not hold yet is booked into it, so
+// the save keeps it like a bought style (Nico 2026-12-14: tattoos of a kept look were gone after loading; the game
+// books hair, colour and make-up when they are dressed, tattoos, piercings and grillz never).
+void book_kept_styles_not_held(uint32_t model)
+{
+    const uint32_t inventory = inventory_of_model(model);
+    if (!g_options.book_kept_random || !inventory)
+        return;
+    std::vector<uint32_t> items;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (is_virtual_item(k))
+                    items.push_back(k);
+    }
+    std::erase_if(items, [&](uint32_t k) { return inventory_item_count(inventory, k) != 0; });
+    log("random look: %zu kept styles the inventory does not hold are booked into it", items.size());
+    queue_booking(inventory, items);
+}
+
+} // namespace
+
 void kept_styles_random_mode(bool on)
 {
     if (on == g_random_on.load())
@@ -2859,12 +2995,7 @@ void kept_styles_random_mode(bool on)
         g_random_loop = false;
         g_random_asked = false;
         g_restore_asked = true;
-        // 0.32.134 (Nico 15:52): leaving in underwear kept it on: the clothes always come back first
-        if (g_underwear_on || g_uw_choice.load() >= 0) {
-            g_uw_choice = -1;
-            g_uw_apply_at = 0;
-            g_underwear_want = 0;
-        }
+        put_clothes_back_on_leaving_random();
     }
     log("random look %s", on ? "on: the look is backed up, then a random one" : "off: the look before it is put back");
     if (g_random_state_changed)
@@ -2922,7 +3053,11 @@ void kept_styles_keep_random_look()
         note_bought(model, keep_makeup);
     if (keep_nails)
         note_bought(model, keep_nails);
+    book_kept_styles_not_held(model);
     g_rolled.clear();
+    // Keeping the look keeps the styles, not the underwear of the random mode (Nico 2026-12-14: the clothes did not
+    // come back after "Save this look" with underwear on)
+    put_clothes_back_on_leaving_random();
     g_no_store = g_underwear_on;
     g_random_on = false;
     g_random_loop = false;
