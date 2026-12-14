@@ -572,7 +572,7 @@ scripts in `tools/`).
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
-| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp` | The mod's own menu window, the small message window and side panels, input |
+| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in) |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup; `install_hooks` puts the hooks of the units below in place |

@@ -24,3 +24,11 @@ Methods, hashes and offsets were found with help from:
 ## Optional logo fonts
 
 `assets/logo/fonts/alt_Sedgwick.woff2` (Sedgwick Ave Display, The Sedgwick Ave Project Authors), `alt_Yellowtail.woff2` (Yellowtail, Astigmatic), `alt_RubikSprayPaint.woff2` and `alt_RubikWetPaint.woff2` (Rubik Spray Paint / Wet Paint, The Rubik Filtered Project Authors), `alt_Pacifico.woff2` (Pacifico, The Pacifico Project Authors), `alt_Rye.woff2` (Rye, Nicole Fally), `alt_Bungee.woff2` (Bungee, David Jonathan Ross): SIL Open Font License 1.1. `alt_PermanentMarker.woff2` (Permanent Marker, Font Diner): Apache License 2.0. Used only for the `{L:alt}` letters in the logo generator.
+
+## Roboto font
+
+`assets/fonts/Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`: Roboto, Copyright 2015 Google Inc., Apache License 2.0 (`assets/fonts/Roboto-LICENSE.txt`). The mod's own windows (menu, random look panel, messages) are drawn in Roboto. The files are built into `ExtendedShops.asi` (`tools/gen_ui_font.py` writes `src/generated/ui_font_data.hpp`) and loaded for the game's process only; nothing is installed on the PC. Changed for the mod: a few symbols Roboto does not have (arrows, tick, cross, warning sign, triangles, circle, square) are added from DejaVu Sans.
+
+## DejaVu Sans
+
+`assets/fonts/symbols/DejaVuSans.ttf`, `DejaVuSans-Bold.ttf`: DejaVu fonts, Copyright 2003 Bitstream, Inc. (Bitstream Vera), DejaVu changes in the public domain; licence in `assets/fonts/symbols/DejaVu-LICENSE.txt`. Only the symbols named above are taken from it.
