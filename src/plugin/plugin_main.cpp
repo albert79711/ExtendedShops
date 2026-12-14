@@ -9,7 +9,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.14";
+constexpr const char* kVersion = "1.0.15";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -990,8 +990,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                            L"back on until the game is restarted.");
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
-    if (g_saved_hair_template)
-        extshops::set_hair_template(g_saved_hair_template);
+    // The template is an item hash of the game, the same in every game and for both characters: the barber's first
+    // hairstyle (Voluminous Curly Lob 89A8D826, in Nico's ini for days, both characters booked with it). Known from the
+    // start, a fresh install books kept NPC hairstyles without a barber visit first (Nico 2026-12-14 12:48); a barber
+    // still sets the one it lists.
+    constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
+    extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);
     extshops::set_npc_style_prices(s.prices, s.price_range);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
