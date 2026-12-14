@@ -1,4 +1,5 @@
 #include "ui/mod_gui.hpp"
+#include "ui_font.hpp"
 #include "game/text.hpp"
 
 #include "generated/gui_banner.hpp"
@@ -276,8 +277,7 @@ public:
         for (auto& f : fonts_)
             if (f.first == key)
                 return f.second;
-        HFONT f = CreateFontW(-(u_ * tenths / 10), 0, 0, 0, weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY,
-                              0, L"Segoe UI");
+        HFONT f = ui_font(u_ * tenths / 10, weight);
         fonts_.push_back({key, f});
         return f;
     }

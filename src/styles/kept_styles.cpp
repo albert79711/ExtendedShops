@@ -850,7 +850,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                  model != g_player_model.load(std::memory_order_relaxed));
     const uint32_t coll = request_outfit_collection();
     step("collection %08X", coll);
-    size_t put_on = 0; // kept styles the player did not wear
+    size_t put_on = 0;       // kept styles the player did not wear
+    std::string put_on_list; // their keys, for the log
     size_t worn = 0;
     bool copied = false;
     g_not_streamed.clear();
@@ -882,8 +883,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 g_not_streamed.push_back(kit);
             else if (was_on)
                 ++worn;
-            else
+            else {
                 ++put_on;
+                char k[12];
+                std::snprintf(k, sizeof k, " %08X", kit);
+                put_on_list += k;
+            }
         }
     }
     // A style of the new look that brings its own lashes/brows (NPC or game make-up): the base lash/brow
@@ -933,6 +938,9 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_state = Dress::Loading;
     log("%s: %zu kept NPC styles put on for model %08X (%zu already on)",
         refresh ? "look loaded again" : "dressing again", put_on, model, worn);
+    // Which ones, in a line of their own (the log cuts long lines): a style put on again and again shows here.
+    if (put_on && g_options.developer)
+        log("dressing: put on:%s", put_on_list.substr(0, 280).c_str());
     g_dress_put_on = put_on;
     g_dress_why = why;
 }
@@ -1341,7 +1349,7 @@ void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items)
     for (uint32_t k : items)
         if (std::find(g_book_job.items.begin(), g_book_job.items.end(), k) == g_book_job.items.end())
             g_book_job.items.push_back(k);
-    g_book_job.next_at = GetTickCount64() + 500;
+    g_book_job.next_at = 0;
 }
 
 void log_booked_counts(const BookJob& job)
@@ -1356,32 +1364,131 @@ void log_booked_counts(const BookJob& job)
     log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
 }
 
-void book_next_style()
+// The add record's type is the scripts' own type object (type_D21B3990DF027728 in the decompiled scripts): it holds
+// its hash at +0x10, starts with 0 and points into its own heap at +0x20 (AddRecordType.txt of 2026-12-14). Learnt from
+// the game's own check of an add record in a shop; without one, found by that hash in the game's memory, so a kept
+// look is booked without a shop visit. The address moves between game sessions (1D12A08228, then 1D0E608228).
+constexpr uint64_t kAddRecordTypeHash = 0xD21B3990DF027728ull;
+
+bool is_add_record_type(uint64_t p)
 {
-    std::lock_guard<SafeMutex> g(g_book_mutex);
-    BookJob& job = g_book_job;
-    const uint64_t now = GetTickCount64();
-    if (job.check_at && now >= job.check_at) {
-        job.check_at = 0;
-        log_booked_counts(job);
-        job.asked.clear();
-    }
-    if (job.items.empty() || now < job.next_at)
+    const auto* cell = reinterpret_cast<const uint64_t*>(p);
+    return p > 0x10000 && (p & 7) == 0 && readable(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 &&
+           cell[2] == kAddRecordTypeHash && (cell[4] >> 32) == (p >> 32) && (cell[5] >> 32) == (p >> 32);
+}
+
+std::wstring add_record_type_path()
+{
+    const size_t slash = g_file.find_last_of(L"\\/");
+    return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"AddRecordType.txt";
+}
+
+// The address, for a hot reload or a next session that has it at the same place.
+void remember_add_record_type()
+{
+    static uint64_t written = 0;
+    const uint64_t type = add_record_type();
+    if (!type || type == written)
         return;
-    // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
-    // then the styles wait in the queue, they are not dropped.
-    if (!booking_ready()) {
-        if (!job.waiting)
-            log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
-                job.items.size());
-        job.waiting = true;
-        job.next_at = now + 2000;
-        return;
+    written = type;
+    const std::wstring path = add_record_type_path();
+    if (std::FILE* f = open_new_version(path)) {
+        std::fprintf(f, "%llX\n", static_cast<unsigned long long>(type));
+        put_new_version(f, path);
     }
-    job.waiting = false;
-    const uint32_t item = job.items.front();
-    job.items.erase(job.items.begin());
-    job.next_at = now + 500;
+}
+
+bool take_remembered_add_record_type()
+{
+    std::FILE* f = _wfopen(add_record_type_path().c_str(), L"r");
+    if (!f)
+        return false;
+    unsigned long long type = 0;
+    const bool read = std::fscanf(f, "%llx", &type) == 1;
+    std::fclose(f);
+    if (!read || !is_add_record_type(type))
+        return false;
+    log("booking: add record type %llX of an earlier load found again by its hash", type);
+    note_add_record_type(type);
+    return true;
+}
+
+// A walk through the game's committed read-write memory, a few MB per tick, read with ReadProcessMemory (a region
+// the game frees meanwhile gives an error, not a crash).
+struct TypeSearch {
+    uintptr_t next = 0x10000;
+    bool done = false;
+    uint64_t started_ms = 0;
+    size_t scanned_mb = 0;
+    int rounds = 0;
+    uint64_t done_ms = 0;
+};
+
+TypeSearch g_type_search;
+
+void search_add_record_type_step()
+{
+    TypeSearch& search = g_type_search;
+    // The scripts' types exist once the game runs a save: before the player is there a walk may miss it, so a walk
+    // that found nothing starts again a minute later (three walks).
+    if (add_record_type() || !g_player_model.load(std::memory_order_relaxed) ||
+        g_loading_now.load(std::memory_order_relaxed))
+        return;
+    if (search.done) {
+        if (search.rounds >= 3 || GetTickCount64() - search.done_ms < 60000)
+            return;
+        search = TypeSearch{0x10000, false, 0, 0, search.rounds, 0};
+    }
+    if (!search.started_ms) {
+        ++search.rounds;
+        search.started_ms = GetTickCount64();
+        if (take_remembered_add_record_type()) {
+            search.done = true;
+            return;
+        }
+    }
+    constexpr size_t kChunk = 1 << 20, kPerTick = 16;
+    static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
+    for (size_t chunks = 0; chunks < kPerTick;) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi)) {
+            search.done = true;
+            search.done_ms = GetTickCount64();
+            log("booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
+                search.scanned_mb, search.rounds);
+            return;
+        }
+        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        const bool wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
+        if (!wanted) {
+            search.next = region_end;
+            continue;
+        }
+        const size_t bytes = std::min<size_t>(kChunk, region_end - search.next);
+        SIZE_T got = 0;
+        if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(search.next), buffer.data(), bytes, &got)) {
+            for (size_t i = 2; i < got / sizeof(uint64_t); ++i)
+                if (buffer[i] == kAddRecordTypeHash) {
+                    const uint64_t candidate = search.next + (i - 2) * sizeof(uint64_t);
+                    if (is_add_record_type(candidate)) {
+                        note_add_record_type(candidate);
+                        search.done = true;
+                        log("booking: add record type %llX found by its hash in the game's memory (%zu MB, %llu "
+                            "ms)",
+                            static_cast<unsigned long long>(candidate), search.scanned_mb,
+                            static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+                        return;
+                    }
+                }
+        }
+        search.next += bytes;
+        ++search.scanned_mb;
+        ++chunks;
+    }
+}
+
+void book_one_style(BookJob& job, uint32_t item)
+{
     const uint32_t before = inventory_item_count(job.inventory, item);
     if (before) {
         log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
@@ -1396,6 +1503,67 @@ void book_next_style()
                                       : "calls or record type missing",
         static_cast<unsigned long long>(answer));
     job.asked.push_back(item);
+}
+
+// A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
+// player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
+// 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
+void mark_booked_styles_worn(const BookJob& job)
+{
+    for (uint32_t k : job.asked)
+        if (inventory_item_count(job.inventory, k) && !inventory_item_worn(job.inventory, k)) {
+            int64_t answer = -1;
+            const bool asked = put_on_inventory_item(job.inventory, k, &answer);
+            log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
+                asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
+        }
+}
+
+void book_next_style()
+{
+    std::lock_guard<SafeMutex> g(g_book_mutex);
+    BookJob& job = g_book_job;
+    const uint64_t now = GetTickCount64();
+    if (job.check_at && now >= job.check_at) {
+        job.check_at = 0;
+        mark_booked_styles_worn(job);
+        log_booked_counts(job);
+        job.asked.clear();
+    }
+    // The scripts' types move whenever a save is loaded (1D0E608228 learnt at 08:41, gone by 08:57, 1D13208228 at
+    // 09:01 in the same game session): a type no longer found at its address is dropped and searched for again.
+    if (const uint64_t type = add_record_type(); type && !is_add_record_type(type)) {
+        log("booking: add record type %llX is no longer there (a save was loaded): searching again",
+            static_cast<unsigned long long>(type));
+        note_add_record_type(0);
+        g_type_search = TypeSearch{};
+    }
+    remember_add_record_type();
+    search_add_record_type_step();
+    if (job.items.empty() || now < job.next_at)
+        return;
+    // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
+    // then the styles wait in the queue, they are not dropped.
+    if (!booking_ready()) {
+        if (!job.waiting) {
+            log("booking: %zu styles wait until the game has checked an add record of its own (in a shop)",
+                job.items.size());
+            // Until then a save does not hold the kept look: the player has to know.
+            notify(Notice::Problem, "keep-waits-for-shop",
+                   "Random look style not saved yet: step into any style shop once, then save");
+        }
+        job.waiting = true;
+        job.next_at = now + 2000;
+        return;
+    }
+    if (job.waiting)
+        notify(Notice::Action, "keep-waits-for-shop", "Random look style booked: your next save holds it");
+    job.waiting = false;
+    // All at once: the save holds what the inventory holds when it is written, and a player saves right after
+    // keeping a look (2026-12-14 08:20: one style per half second, the save 6 s later kept the first 11 of 41).
+    for (const uint32_t item : job.items)
+        book_one_style(job, item);
+    job.items.clear();
     job.check_at = now + 1500;
 }
 
@@ -1720,8 +1888,12 @@ void save_kept_list_if_changed()
 void note_loading_change(bool loading)
 {
     static bool was_loading = false;
-    if (loading && !was_loading)
+    if (loading && !was_loading) {
         random_look_end_at_loading();
+        // A loaded save brings the scripts' types anew: the add record type is searched for again afterwards.
+        note_add_record_type(0);
+        g_type_search = TypeSearch{};
+    }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
     was_loading = loading;
