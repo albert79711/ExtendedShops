@@ -6,7 +6,19 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- A bought NPC beard (or other style) no longer goes off and on again every few seconds while NPCs are around or a
+  conversion runs.
+- Tattoo studio, Head & Neck: the hair switch (T / L3) acts at once, also when the visit began with the own
+  hairstyle; before, it only showed after moving to another tile.
+
+### Changed
+
+- Tattoo studio, Head & Neck: tying the hair back also takes the beard off for the previews; it comes back with the
+  own hairstyle.
+- Tattoo studio: no message any more when the camera of an NPC tattoo is changed, and the panel no longer names the
+  camera.
 
 ## 1.0.19 - 2026-12-14
 

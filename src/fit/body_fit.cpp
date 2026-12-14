@@ -10,6 +10,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <cstring>
 #include <atomic>
@@ -722,8 +723,56 @@ int fit_kit(uint32_t kit, int rig)
     return changed;
 }
 
+// What a kit's parts were pointed at when the patches were last taken back (undo_all), and when. The patches are
+// taken back and made anew whenever slots change hands (a conversion adding files, the NPC guard, a pass that
+// ended): a worn kit that comes out of it exactly as it was needs no dressing again. Without this the player's
+// beard B526052D went off and on every few seconds (Nico 2026-12-14 13:32, log 13:25-13:33 "worn kits with changed
+// parts, dressed again: B526052D", 30 times in 8 minutes).
+struct FitBefore {
+    uint64_t at_ms = 0;
+    std::vector<std::pair<uintptr_t, std::array<uint64_t, 4>>> parts;
+};
+std::unordered_map<uint32_t, FitBefore> g_fit_before;
+
+std::vector<std::pair<uintptr_t, std::array<uint64_t, 4>>> fit_of_kit(uint32_t kit)
+{
+    std::vector<std::pair<uintptr_t, std::array<uint64_t, 4>>> parts;
+    for (const Patch& pt : g_patches)
+        if (pt.kit == kit) {
+            std::array<uint64_t, 4> mine;
+            std::memcpy(mine.data(), pt.mine, sizeof pt.mine);
+            parts.emplace_back(pt.at, mine);
+        }
+    std::sort(parts.begin(), parts.end());
+    return parts;
+}
+
+// Whether `kit`, fitted again just now, must be dressed again: yes when its parts changed (`changed`) and it does
+// not stand exactly as it did before the patches were taken back; yes too when it was patched before and stands
+// differently now (the model itself streams the fitted file, so the stand-in went). The note is used up.
+bool fit_needs_dressing(uint32_t kit, int changed)
+{
+    const auto it = g_fit_before.find(kit);
+    if (it == g_fit_before.end())
+        return changed > 0;
+    const FitBefore before = std::move(it->second);
+    g_fit_before.erase(it);
+    if (GetTickCount64() - before.at_ms > 10000)
+        return changed > 0; // too long ago: the ped may have been dressed in between
+    return before.parts != fit_of_kit(kit);
+}
+
 void undo_all()
 {
+    {
+        const uint64_t now = GetTickCount64();
+        std::vector<uint32_t> kits;
+        for (const Patch& pt : g_patches)
+            if (std::find(kits.begin(), kits.end(), pt.kit) == kits.end())
+                kits.push_back(pt.kit);
+        for (uint32_t kit : kits)
+            g_fit_before[kit] = FitBefore{now, fit_of_kit(kit)};
+    }
     int back = 0;
     for (auto it = g_patches.rbegin(); it != g_patches.rend(); ++it) {
         uint64_t now[4];
@@ -2029,6 +2078,7 @@ void rig_changed(int rig)
 {
     need_load_saved(rig); // A game start / hot reload: the saved wanted list before the first pass
     undo_all();
+    g_fit_before.clear(); // another body: everything worn is dressed again
     g_rig = rig;
     g_repl_cursor = 0;
     g_repl_pass_on = false;
@@ -2081,6 +2131,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         if (!file.empty()) {
             std::lock_guard<std::mutex> l(g_mx);
             undo_all();
+            g_fit_before.clear();                // new files: what is worn is dressed again to show them
             body_fit_load_converted(file, true); // slots back first, then the new list (game thread)
         }
         std::vector<std::pair<std::string, bool>> add;
@@ -2100,6 +2151,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             rig_changed(rig);
         } else {
             undo_all();
+            g_fit_before.clear();
             g_rig = rig;
         }
         since = 10.0;
@@ -2161,25 +2213,18 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         need_save();
     }
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
-        // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself
-        std::vector<uint32_t> again;
-        for (const Patch& pt : g_patches)
-            if (replaced_now(pt.old[0], rig) && std::find(again.begin(), again.end(), pt.kit) == again.end())
-                again.push_back(pt.kit);
+        // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself.
+        // All patches are taken back and made anew right below; only a worn kit that stands differently after
+        // that is dressed again (fit_needs_dressing).
         undo_all();
-        std::vector<uint32_t> kits, parts;
-        if (ped.valid() && ped_worn_kits(ped, kits, parts))
-            for (uint32_t k : again)
-                if (std::find(kits.begin(), kits.end(), k) != kits.end())
-                    reload.push_back(k);
-        return reload;
     }
     std::vector<uint32_t> kits, parts;
     if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
         return reload;
     bool indexed = false;
     for (uint32_t kit : kits)
-        if (g_done.insert(kit).second && ((indexed || (build_index(), indexed = true)), fit_kit(kit, rig) > 0))
+        if (g_done.insert(kit).second &&
+            ((indexed || (build_index(), indexed = true)), fit_needs_dressing(kit, fit_kit(kit, rig))))
             reload.push_back(kit);
     for (uint32_t kit : preview_changed)
         if (std::find(kits.begin(), kits.end(), kit) != kits.end() &&
