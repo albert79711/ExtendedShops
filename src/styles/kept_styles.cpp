@@ -2009,6 +2009,14 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
 
 bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading)
 {
+    // A loaded save starts from its own inventory: the styles bought there go on again, even when another mod put a
+    // look on the player earlier. A VISE script that dressed the player once right after the first load stopped every
+    // later load from putting them back (outside report, 1.0.20 log 12:15:14). Yielding starts again only when the
+    // other mod changes the look after this load.
+    if (loading && g_other_mod.exchange(false, std::memory_order_acq_rel))
+        log("loading screen: the other look mod (%s) seen before no longer counts, the styles bought in the loaded "
+            "save go on again",
+            g_other_mod_name);
     if (other_mod_changes_look()) {
         // Only what the player asks for by hand; and a word in the shop, at most every five minutes.
         static double since_warning = 1e9;

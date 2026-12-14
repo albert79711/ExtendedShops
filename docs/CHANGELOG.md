@@ -8,6 +8,8 @@ Every released version gets a section here and a matching entry under
 
 ### Fixed
 
+- Bought styles go on again after loading a save, also when another mod (a VISE script or plugin) put a look on
+  the player earlier in the session. Before, one such look stopped the mod from putting them back until a restart.
 - Picked-up cash, jewelry and other loot are booked again, and valuables can be sold to fences, also after a visit to
   a style shop (issue 150). The mod's own purchase lock is gone (ini `purchase_guard` no longer exists).
 - A converted style file the game cannot open no longer crashes the game: the style keeps the game's own model and
