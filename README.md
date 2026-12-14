@@ -46,6 +46,10 @@
 
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
+> [!WARNING]
+> **Back up your saves first.** I recommend copying your save games somewhere safe before you install the mod. It
+> should not harm them, but you never know.
+
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Run it.** It finds your runner (LarpCity or Vodka), installs [VISE](https://github.com/letilav0/VISE) if you want
    and adds an uninstaller.

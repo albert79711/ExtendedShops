@@ -46,6 +46,10 @@
 
 <img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
+> [!WARNING]
+> **Sichere zuerst deine Speicherstände.** Ich empfehle, deine Spielstände vor der Installation an einen sicheren Ort
+> zu kopieren. Der Mod sollte ihnen nicht schaden, aber man weiß ja nie.
+
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Starten.** Es findet deinen Runner (LarpCity oder Vodka), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
    und legt einen Uninstaller an.

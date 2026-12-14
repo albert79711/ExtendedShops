@@ -26,9 +26,17 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 
 <img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
+<p align="center">
+  <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
+</p>
+
 > [!IMPORTANT]
 > **Download:** [**neuestes Release**](https://github.com/iMex6K/ExtendedShops/releases/latest). Nimm `ExtendedShops-Setup-<version>.exe` (empfohlen, installiert
 > alles für dich). Die `ExtendedShops-<version>.zip` ist nur für die Installation von Hand.
+
+> [!WARNING]
+> **Sichere zuerst deine Speicherstände.** Ich empfehle, deine Spielstände vor der Installation an einen sicheren Ort
+> zu kopieren. Der Mod sollte ihnen nicht schaden, aber man weiß ja nie.
 
 ### Voraussetzungen
 
