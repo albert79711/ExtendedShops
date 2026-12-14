@@ -87,6 +87,7 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
+std::atomic<bool> g_other_char_dressing{false}; // 0.32.364: the mod dresses the other character's ped (no body fit for the played body)
 std::atomic<bool> g_npc_guard_dressing{false}; // 0.32.334: the NPC guard's own collection calls (no body fit, no preview)
 
 SafeMutex g_mutex;
@@ -773,6 +774,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false)
     g_put_on_extra.clear();
     size_t taken_off = 0;
     g_dressing = true;
+    struct OtherChar {
+        bool on;
+        explicit OtherChar(bool o) : on(o) { if (on) g_other_char_dressing = true; }
+        ~OtherChar() { if (on) g_other_char_dressing = false; }
+    } other_char(model && g_player_model.load(std::memory_order_relaxed) && model != g_player_model.load(std::memory_order_relaxed));
     const uint32_t coll = request_outfit_collection();
     step("collection %08X", coll);
     size_t put_on = 0; // kept styles the player did not wear
@@ -1606,6 +1612,11 @@ void on_preview_kit(uint32_t kit)
     // 0.32.334: the NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
     // and clashed itself (live 19:53 local 12-13: one NPC went through 10 stand-ins in 10 s)
     if (g_npc_guard_dressing.load(std::memory_order_relaxed))
+        return;
+    // 0.32.364: the other character's own styles put on their ped standing by are no preview of the played
+    // character: they made the played body's fitted file wanted for the model (log 01:35:59 "kit A844FF1E shown",
+    // Jason's beard while Lucia is played) and took it out of the companion set
+    if (g_other_char_dressing.load(std::memory_order_relaxed))
         return;
     body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
