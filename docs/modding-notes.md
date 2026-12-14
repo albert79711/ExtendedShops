@@ -119,7 +119,7 @@ purchase) crashed the game; skipping the load step is the likely reason.
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
 `MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
-object. Its engine side can be called directly (`src/npc_outfits.cpp`):
+object. Its engine side can be called directly (`src/styles/npc_outfits.cpp`):
 
 1. model info `0x00FB4C70(u64 model)` → info; outfit count at `+4`, 32-byte outfit entries at `+8`, outfit hash first
 2. outfit id `0x027946F0(out, model, outfit hash)` → 12-byte request. It only names the outfit.
@@ -156,11 +156,11 @@ request that never loads.
 - Menus name a picture by a 64-bit key and ask the **asset lookup** `0x04037A10` for it. The tile picture of an
   item does **not** come from its UI data entry at tile time: changing those entries changed nothing.
 - An own picture: decode a PNG, put it into the texture store as a dictionary of its own (the route of VISE's
-  `picture_load`, see `src/mod_picture.cpp`) and answer its key in the asset lookup. The game's list of picture
+  `picture_load`, see `src/shop/mod_picture.cpp`) and answer its key in the asset lookup. The game's list of picture
   assets (inner function `0x04F66AC0`; the outer `0x04F66960` starts with a thread-local read that LarpCity rewrites)
   must see the key as one of its own, already loaded pictures: own answers for size and loaded state drew nothing.
 - The game's message card (HUD message type 12: picture, title, line) can be posted from a plugin, as VISE documents
-  in `docs/ui/hud.md`; `src/hud_card.cpp` has the functions for this build.
+  in `docs/ui/hud.md`; `src/ui/hud_card.cpp` has the functions for this build.
 
 ## Own menu entries and action tiles
 
@@ -210,7 +210,7 @@ Two functions nothing in the mod calls any more. They are kept here because they
 layouts of 1.0.2.1; the names they use (`wearer_of`, `kTakeKitOff`, `readable`, `g_log` ...) are those of the file
 they came from.
 
-### Taking a kit off a ped without asking the kit store (`src/game_calls.cpp`)
+### Taking a kit off a ped without asking the kit store (`src/game/game_calls.cpp`)
 
 What `PED::_REMOVE_OUTFIT_KIT_FROM_PED` does once it knows the kit: the wearer's info (`kWearerInfoOfId`, flag at
 +0x2A), then the two calls at `kTakeKitOff` and `kTakePartOff`.
@@ -231,7 +231,7 @@ bool take_kit_off_wearer(EntityHandle ped, uint32_t kit)
 }
 ```
 
-### Finding the item whose UI data holds a picture key (`src/item_tables.cpp`)
+### Finding the item whose UI data holds a picture key (`src/shop/item_tables.cpp`)
 
 The UI data table (pointer at image + 0x0ABB75A0, array +0x110, count +0x118, 0x30 bytes an entry) holds each item's
 pictures at +0x20 (count +0x28), three 64-bit values a picture.

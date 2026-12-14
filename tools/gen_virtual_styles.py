@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/virtual_styles.hpp: style kits of every kind except hairstyles that exist in the game but have no
+"""Generates src/generated/virtual_styles.hpp: style kits of every kind except hairstyles that exist in the game but have no
 shop item (NPC tattoos, beards, make-up, brows, nails, grillz, hair colours). Hairstyles: gen_virtual_hair.py.
 
 Input: ExtendedShops_dump.txt from the in-game action "Dump style data". A piece of the Z-ROX appearance table whose

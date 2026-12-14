@@ -85,7 +85,7 @@ tools/installer/build.sh dist/bin   # payload = the CI release folder
 ```
 
 Needs MinGW-w64 (`g++-mingw-w64-x86-64-posix`) and python3 with Pillow (for the icon). Output:
-`build/ExtendedShops-Setup-<version>.exe`. The version comes from `kVersion` in `src/plugin_main.cpp`.
+`build/ExtendedShops-Setup-<version>.exe`. The version comes from `kVersion` in `src/plugin/plugin_main.cpp`.
 The CI build (`.github/workflows/build.yml`) puts the installer into the build artifact next to the plain files.
 
 ## Command line

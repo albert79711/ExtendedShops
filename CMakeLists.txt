@@ -21,8 +21,8 @@ add_library(minhook STATIC
 target_include_directories(minhook PUBLIC third_party/minhook/include)
 target_compile_options(minhook PRIVATE -w)
 
-# Every src/*.cpp is part of the mod, as in build.sh.
-file(GLOB ES_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+# Every src/<module>/*.cpp is part of the mod, as in build.sh.
+file(GLOB ES_SOURCES CONFIGURE_DEPENDS src/*/*.cpp)
 add_library(ExtendedShops SHARED ${ES_SOURCES})
 set_target_properties(ExtendedShops PROPERTIES PREFIX "" SUFFIX ".asi")
 target_include_directories(ExtendedShops PRIVATE src third_party/vise)
@@ -32,7 +32,7 @@ target_link_libraries(ExtendedShops PRIVATE minhook windowscodecs ole32 uuid gdi
 target_link_options(ExtendedShops PRIVATE -static -static-libgcc -static-libstdc++ -Wl,--kill-at)
 
 enable_testing()
-add_executable(es_tests tests/tests.cpp src/text.cpp src/state_file.cpp src/config.cpp)
+add_executable(es_tests tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/plugin/config.cpp)
 target_include_directories(es_tests PRIVATE src)
 target_compile_definitions(es_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 target_compile_options(es_tests PRIVATE -Wall -Wextra)

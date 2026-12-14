@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/trace_sites.hpp: the natives the character wheel research trace logs (wheel_trace.cpp).
+"""Generates src/generated/trace_sites.hpp: the natives the character wheel research trace logs (wheel_trace.cpp).
 
 Every PERSCHAR native, the MISC natives about outfits and the PLAYER natives about the character switch. Hashes and
 handler addresses come from VISE's natives json (MIT).

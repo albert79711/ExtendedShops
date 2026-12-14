@@ -6,7 +6,7 @@ hash is MurmurHash3 x64-128 (h1, seed 0) of the lower-case file name without ext
 body sits wrong on the protagonist (a male grill on Lucia's forehead, a male hairstyle floating above her head).
 
 usage: gen_style_rigs.py <character_kits_streamed.zmt> <repo folder> <folder of per-model kit files> <names.txt>
-Needs the mmh3 module. Writes src/style_rigs.hpp, src/rig_pairs.hpp and docs/styles/style_rigs.csv.
+Needs the mmh3 module. Writes src/generated/style_rigs.hpp, src/generated/rig_pairs.hpp and docs/styles/style_rigs.csv.
 
 rig_pairs.hpp: for every model a kit uses (NPC styles and shop items alike), the same model made for the other body
 (same file name with fr1 <-> mr1), so Lucia can wear a style made for a male body and Jason one made for a female body.

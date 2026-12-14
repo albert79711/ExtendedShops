@@ -24,7 +24,7 @@ for src in third_party/minhook/src/hook.c third_party/minhook/src/buffer.c \
     MH_OBJ+=("$obj")
 done
 
-# Every src/*.cpp becomes its own object file; only what changed (the file itself or a header it includes) is
+# Every src/<module>/*.cpp becomes its own object file; only what changed (the file itself or a header it includes) is
 # compiled again, several files at a time. "./build.sh clean" starts from nothing.
 [[ "${1:-}" == clean ]] && rm -f build/obj/es_*.o build/obj/es_*.d build/obj/flags.txt
 
@@ -38,7 +38,7 @@ fi
 
 TODO=()
 OBJ=()
-for src in src/*.cpp; do
+for src in src/*/*.cpp; do
     obj="build/obj/es_$(basename "${src%.cpp}").o"
     OBJ+=("$obj")
     dep="${obj%.o}.d"
@@ -57,7 +57,7 @@ done
 for obj in build/obj/es_*.o; do
     [[ -e "$obj" ]] || continue
     name="$(basename "${obj%.o}")"
-    [[ -f "src/${name#es_}.cpp" ]] || rm -f "$obj" "${obj%.o}.d"
+    compgen -G "src/*/${name#es_}.cpp" >/dev/null || rm -f "$obj" "${obj%.o}.d"
 done
 
 if (( ${#TODO[@]} )); then

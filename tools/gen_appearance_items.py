@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Generates src/appearance_items.hpp from the Z-ROX appearance tables.
+"""Generates src/generated/appearance_items.hpp from the Z-ROX appearance tables.
 
 The input is the Modmee Character Editor source (GPL-3.0), which carries the
 tables as generated C++ (zrox_tables.hpp: APPEAR, zrox_appear.hpp: APPEAR_SUB).
-Usage: gen_appearance_items.py <modmee source/src folder> > src/appearance_items.hpp
+Usage: gen_appearance_items.py <modmee source/src folder> > src/generated/appearance_items.hpp
 """
 import re
 import sys

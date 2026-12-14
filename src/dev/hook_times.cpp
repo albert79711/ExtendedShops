@@ -1,0 +1,88 @@
+#include "dev/hook_times.hpp"
+
+#include <windows.h>
+
+#include <atomic>
+#include <cstdio>
+
+namespace extshops {
+namespace {
+
+constexpr size_t kSlots = static_cast<size_t>(Timed::Count);
+constexpr const char* kNames[kSlots] = {"tick",        "item lists", "item lookups", "item natives", "unlock tests",
+                                        "text lookup", "UI data",    "menu binding", "pictures"};
+// Below this much time in one second the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
+constexpr double kWorthLoggingMs = 8.0;
+
+std::atomic<bool> g_on{false};
+std::atomic<long long> g_ticks[kSlots];
+std::atomic<long long> g_longest[kSlots];
+std::atomic<unsigned> g_calls[kSlots];
+
+long long now()
+{
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t.QuadPart;
+}
+
+double to_ms(long long ticks)
+{
+    static const double per_ms = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart) / 1000.0;
+    }();
+    return static_cast<double>(ticks) / per_ms;
+}
+
+} // namespace
+
+void hook_times_enable(bool on) { g_on.store(on, std::memory_order_relaxed); }
+
+HookTimer::HookTimer(Timed slot) : slot_(slot), start_(g_on.load(std::memory_order_relaxed) ? now() : 0) {}
+
+HookTimer::~HookTimer()
+{
+    if (!start_)
+        return;
+    const long long took = now() - start_;
+    const size_t i = static_cast<size_t>(slot_);
+    g_ticks[i].fetch_add(took, std::memory_order_relaxed);
+    g_calls[i].fetch_add(1, std::memory_order_relaxed);
+    long long longest = g_longest[i].load(std::memory_order_relaxed);
+    while (took > longest && !g_longest[i].compare_exchange_weak(longest, took, std::memory_order_relaxed)) {
+    }
+}
+
+void hook_times_tick(double dt, void (*log)(const std::string&))
+{
+    static double since = 0.0;
+    since += dt;
+    if (since < 1.0 || !g_on.load(std::memory_order_relaxed))
+        return;
+    since = 0.0;
+    long long ticks[kSlots], longest[kSlots];
+    unsigned calls[kSlots];
+    long long sum = 0;
+    for (size_t i = 0; i < kSlots; ++i) {
+        ticks[i] = g_ticks[i].exchange(0, std::memory_order_relaxed);
+        longest[i] = g_longest[i].exchange(0, std::memory_order_relaxed);
+        calls[i] = g_calls[i].exchange(0, std::memory_order_relaxed);
+        sum += ticks[i];
+    }
+    if (!log || to_ms(sum) < kWorthLoggingMs)
+        return;
+    std::string line = "dev: time in the mod's hooks in the last second (game's own functions included):";
+    char part[96];
+    for (size_t i = 0; i < kSlots; ++i) {
+        if (to_ms(ticks[i]) < 0.5)
+            continue;
+        std::snprintf(part, sizeof part, " %s %.1f ms in %u calls (longest %.1f ms);", kNames[i], to_ms(ticks[i]),
+                      calls[i], to_ms(longest[i]));
+        line += part;
+    }
+    log(line);
+}
+
+} // namespace extshops

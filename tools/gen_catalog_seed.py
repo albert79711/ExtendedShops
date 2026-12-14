@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/catalog_seed.hpp from the game's own item database (build 1.0.2.1).
+"""Generates src/generated/catalog_seed.hpp from the game's own item database (build 1.0.2.1).
 
 Inputs (extracted read-only with vicerpf into gamedata/, see README):
   catalog_shop_sp.zmt.xml   shop types: a category tree per type, a base list, and per-shop extra lists

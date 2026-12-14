@@ -1,0 +1,2 @@
+# Commits that only change layout: git blame skips them (git config blame.ignoreRevsFile .git-blame-ignore-revs)
+94394582234641e4840b734a610d0330679958d0

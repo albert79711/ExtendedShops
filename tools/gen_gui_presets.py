@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes src/gui_presets.hpp: the four pictures of the menu's preset cards (Immersive, Complete, Lite, Custom),
+"""Makes src/generated/gui_presets.hpp: the four pictures of the menu's preset cards (Immersive, Complete, Lite, Custom),
 520 x 400 JPEG bytes each (decoded with WIC at run time). One cut-out figure per card over the blurred
 ground picture, like the banner; the card shows them wide at its top."""
 import io, os, sys
@@ -33,5 +33,5 @@ for i, (name, shift) in enumerate(FIGS):
 out.append("inline constexpr const uint8_t* kGuiPresetPics[4] = {kGuiPresetPic0, kGuiPresetPic1, kGuiPresetPic2, kGuiPresetPic3};")
 out.append("inline constexpr size_t kGuiPresetPicSizes[4] = {" + ", ".join(f"sizeof kGuiPresetPic{i}" for i in range(4)) + "};")
 out += ["", "} // namespace extshops", ""]
-open("src/gui_presets.hpp", "w").write("\n".join(out))
+open("src/generated/gui_presets.hpp", "w").write("\n".join(out))
 print(sizes)

@@ -1,36 +1,79 @@
 # ExtendedShops: notes for whoever works on the code
 
-## Build
+## Build, test, format
 - `./build.sh` builds `build/ExtendedShops.asi` (MinGW-w64, posix threads). It compiles only what changed, several
   files at a time: a few seconds after a small change, about two minutes from nothing. `./build.sh clean` starts over.
-- The build must stay free of warnings. The version is `kVersion` in `src/plugin_main.cpp`.
-- `tools/esconvert` (Rust): `cargo build --release`.
+- The build must stay free of warnings. The version is `kVersion` in `src/plugin/plugin_main.cpp`.
 - `tests/run.sh` builds and runs the tests of the units that need no game (needs Wine on Linux; the CI runs them on
   Windows). A unit that can be tested without the game gets its test there.
+- `tools/format.sh` formats the hand-written C++ with clang-format 18 (`.clang-format`); the CI fails on unformatted
+  code. Run it before every commit that touches C++.
 - `CMakeLists.txt` builds the same thing for editors (`compile_commands.json`); `build.sh` is the build that counts.
+- `tools/esconvert` (Rust): `cargo build --release`. Scripts in `tools/`: `pip install -r tools/requirements.txt`.
+- The CI (`.github/workflows/build.yml`) has four jobs: build, tests, format, reports (cppcheck and clippy findings
+  in the run summary). Actions are pinned to a commit, not to a tag.
+
+## Where things go
+- `src/<module>/`, one folder per module. A new file goes into the module it belongs to; a new folder only for a new
+  module.
+  - `plugin/` entry point, ini, the mod's menu pages, update check
+  - `shop/` what the shops list and sell: hooks on the shop natives, tabs, item tables, texts, marks
+  - `styles/` bought styles and their life: kept styles, random look, hair variants, tattoo camera, NPC outfits
+  - `fit/` fitting styles to the body, the converter's side in the mod
+  - `ui/` the mod's own window, messages, input, sounds
+  - `game/` access to the game and small helpers everything uses (game calls, memory checks, locks, text, state files)
+  - `dev/` research and developer tools (traces, dumps, probes, hook timing, test triggers)
+  - `generated/` tables written by the scripts in `tools/`: change the script, never the table; not formatted by hand
+- Includes name the module: `#include "game/game_calls.hpp"`. A unit's own header comes first.
+- `tests/` tests, `tools/` generators and the installer, `docs/` the guide (source of the wiki) and pictures,
+  `assets/` what ships beside the .asi, `third_party/` other people's code with its licence.
+- A picture, script or file nothing uses any more is deleted in the same change that stops using it.
 
 ## Finding your way
-- One unit per job. Every `src/*.hpp` starts with a comment that says what its unit is for:
-  `grep -m1 '^//' src/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
+- One unit per job. Every header starts with a comment that says what its unit is for:
+  `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
-- `kept_styles*.cpp` is one module in ten units; `kept_styles_internal.hpp` declares what they share. The same for
-  `plugin_*.cpp` (entry point, settings, menu pages) with `plugin_internal.hpp`, and for `native_hooks*.cpp` (shop
-  lists, shop tree tabs, UI hooks, logo) with `native_hooks_internal.hpp`; engine hooks are put in place
-  by a `hook_*` function beside their detours, and `install_hooks` calls those in order. A function or variable only one
-  unit needs lives in that unit's unnamed namespace and is not declared in the header.
-- `kept_styles_tick` (kept_styles.cpp) is a list of named steps; a new job there becomes a new step, not more
-  lines in the tick.
-- Headers named in `docs/guide.md` as generated tables come from the scripts in `tools/`: change the script, not the
-  table.
+- A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
+  that declares only what more than one of them uses: `kept_styles*` (ten units), `plugin_*` (namespace `es_plugin`),
+  `native_hooks*` (namespace `extshops::shop_hooks`). A function or variable only one unit needs lives in that unit's
+  unnamed namespace and is not declared in the header.
 - What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
 
-## Rules of the code
+## Names
+- Files and folders: `snake_case`, a .cpp and its header share the name; a split module's parts start with the
+  module's name.
+- Functions and variables: `snake_case`. A function is named for what it does, as a verb phrase a reader understands
+  without the body (`keep_hair_of_preferred_kind`, `put_back_missing_kept_style`); a bool reads as a statement
+  (`is_...`, `has_...`, `..._ready`).
+- Types (struct, class, enum): `PascalCase`. Constants and enumerators: `kPascalCase`. Globals: `g_snake_case`.
+  Macros (rare): `UPPER_CASE`.
+- Game addresses: `k<What>Rva`, the bytes checked before hooking `k<What>Code`, a detour `detour_<what>`, the
+  original it calls `g_orig_<what>`, the function that installs it `hook_<what>`.
+- No abbreviations a newcomer has to guess, no Hungarian prefixes; Windows' own field names stay as Windows has them.
+- English everywhere in code, comments and commit messages.
+
+## How code is written here
+- Short functions. A long job is a list of named steps: `kept_styles_tick`, `on_tick` and `install_hooks` read as
+  such lists, and a new job becomes a new step (a step that returns true ends the tick), not more lines in the list.
+- The same lines twice become one function; the same struct twice becomes one header.
+- Engine hooks are put in place by a `hook_*` function beside their detours; `install_hooks` calls them in order.
+  Every hook checks the first bytes of its target before it is installed.
+- No new global where a parameter or a struct of the unit does; no new thread without a way to stop and join it.
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
 - Never drop a feature or content to get around a bug.
-- Test triggers (`*.request` files) only work with `developer=1` (`dev_triggers.hpp`).
-- State files are written to `<name>.tmp` and then moved over the old file.
-- Game memory is only read after `readable()` (`game_image.hpp`); text goes through `narrow()` / `wide()`
-  (`text.hpp`); shared state is guarded by `SafeMutex` (`safe_lock.hpp`).
+- Test triggers (`*.request` files) only work with `developer=1` (`dev/dev_triggers.hpp`).
+- State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
+- Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
+  (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
-- Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and the
-  module table in `docs/guide.md` in step with the files.
+
+## Changing a lot at once
+- Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a
+  multiset): only the lines rewritten on purpose may differ. That check has caught dropped lines that still compiled.
+- A commit that only changes layout is listed in `.git-blame-ignore-revs`.
+- Whatever changes behaviour is said plainly in the pull request, with what was tested in the game and what was not.
+
+## Keeping the rest in step
+- `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
+  `docs/guide.md` follows the files; `CHANGELOG.md` gets a line for anything a player notices; `CONTRIBUTING.md`
+  repeats the rules above for people.

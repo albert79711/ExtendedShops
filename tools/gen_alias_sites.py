@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generates src/alias_sites.hpp: the natives ExtendedShops watches to make NPC styles work as shop items.
+"""Generates src/generated/alias_sites.hpp: the natives ExtendedShops watches to make NPC styles work as shop items.
 
 Every ITEMDATABASE, INVENTORY and UNLOCK native may get an item key as its first argument; for an NPC style the
 key is swapped for its template item while the game's handler runs (native_aliases.cpp). Three MISC natives are

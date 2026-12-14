@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Makes src/gui_tips.hpp: the pictures beside the mod's own menu (0.32.360, Nico): picture 0 = the Random look card
-on the left, the others = one per tip on the right (kTips in src/mod_gui.cpp names its picture by number).
+"""Makes src/generated/gui_tips.hpp: the pictures beside the mod's own menu (0.32.360, Nico): picture 0 = the Random look card
+on the left, the others = one per tip on the right (kTips in src/ui/mod_gui.cpp names its picture by number).
 Each entry: (file under docs/, x, y, zoom, width, height) - x/y = centre of the cut (0..1), zoom = share of the
 picture's height shown. Embedded as JPEG bytes (decoded with WIC at run time)."""
 import io, os
@@ -50,5 +50,5 @@ out.append(f"inline constexpr size_t kGuiTipPicSizes[{n}] = {{" + ", ".join(f"si
 out.append(f"inline constexpr int kGuiTipPicW[{n}] = {{" + ", ".join(str(p[4]) for p in PICS) + "};")
 out.append(f"inline constexpr int kGuiTipPicH[{n}] = {{" + ", ".join(str(p[5]) for p in PICS) + "};")
 out += ["", "} // namespace extshops", ""]
-open("src/gui_tips.hpp", "w").write("\n".join(out))
-print(n, os.path.getsize("src/gui_tips.hpp"))
+open("src/generated/gui_tips.hpp", "w").write("\n".join(out))
+print(n, os.path.getsize("src/generated/gui_tips.hpp"))

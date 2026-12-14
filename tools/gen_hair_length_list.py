@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """docs/styles/hair_length_list.csv: every hairstyle the mod offers with its random-look hair length.
 Kit -> model: docs/styles/style_rigs.csv, then docs/styles/hair_kit_models.txt (written by the mod in game);
-length: src/hair_types.hpp (tools/gen_hair_types.py). usage: gen_hair_length_list.py <repo folder>   (needs mmh3)"""
+length: src/generated/hair_types.hpp (tools/gen_hair_types.py). usage: gen_hair_length_list.py <repo folder>   (needs mmh3)"""
 import csv, os, re, sys, collections
 import mmh3
 repo = sys.argv[1]
 j = lambda *p: os.path.join(repo, *p)
-a, b = open(j("src/hair_types.hpp")).read().split("kHairKitTypes")
+a, b = open(j("src/generated/hair_types.hpp")).read().split("kHairKitTypes")
 M = {int(h, 16): int(v) for h, v in re.findall(r"\{0x([0-9A-F]{16})ull, (\d+)\}", a)}
 names = {}
 for l in open(j("docs/styles/hair_lengths.txt")):
@@ -27,7 +27,7 @@ shop = {}
 for r in csv.DictReader(open(j("docs/styles/shop_items.csv"))):
     if r["kind"] == "hairstyles":
         shop.setdefault(int(r["item"], 16), re.sub(r"~[a-z_]+~", "", r["name"]).strip())
-npc = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", open(j("src/virtual_hair.hpp")).read().split("{", 1)[1])]
+npc = [int(x, 16) for x in re.findall(r"0x([0-9A-F]{8})u", open(j("src/generated/virtual_hair.hpp")).read().split("{", 1)[1])]
 L = {1: "short", 2: "medium", 3: "long"}
 rows, c = [], collections.Counter()
 for k in npc + [k for k in shop if k not in npc]:
