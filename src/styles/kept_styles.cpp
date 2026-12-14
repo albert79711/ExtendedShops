@@ -594,7 +594,7 @@ std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept st
 } // namespace
 
 // The list of kept styles is one per model, not per save: a style this save's inventory does not hold is another
-// save's and is left out ([Developer] per_save=1). What the inventory says about each style is logged whenever it
+// save's and is left out (always: each save has its own styles, Nico 2026-12-14). What the inventory says about each style is logged whenever it
 // changes (`tell`). Everything that asks "which kept styles should the ped wear" goes through here, the look check
 // too: it took a left-out style for one "taken off" and raised a false "another mod" alarm (2026-12-11 20:31).
 // A grill of the studio's list was shown in this shop visit (set by the previews), and the first dressing of the
@@ -659,7 +659,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-            inv, line.c_str(), g_options.per_save ? " -- styles with count 0 are not put on" : "");
+            inv, line.c_str(), " -- styles with count 0 are not put on");
     }
     {
         std::lock_guard<SafeMutex> g(g_not_held_mutex);
@@ -686,8 +686,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
             "kept list, not put on again",
             kit);
     }
-    if (g_options.per_save)
-        kits = held;
+    kits = held;
 }
 
 } // namespace
@@ -696,8 +695,6 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 // calls (a collection being filled), where another call into the game can wait for ever (freeze of 21:02, 0.27.48).
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
 {
-    if (!g_options.per_save)
-        return;
     std::lock_guard<SafeMutex> g(g_not_held_mutex);
     const auto it = g_not_held.find(model);
     if (it == g_not_held.end())
