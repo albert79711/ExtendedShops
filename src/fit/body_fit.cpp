@@ -1866,8 +1866,18 @@ void need_load_saved(int played_rig)
     if (g_need_ready || g_repl.empty())
         return;
     FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "r");
-    if (!f)
-        return; // first start with this build: every listed slot of the body, until the player's kits are read
+    if (!f) {
+        // 1.0.22: no list from a last session (first start after a conversion finished, the file deleted ...):
+        // nothing is wanted until the player's kits are read in game (need_rebuild). Wanting every listed slot
+        // of the body instead pointed 6179 slots at converted files in the loading screen, and the game crashed
+        // right after, as it streamed the first look (outside report 2026-12-14, Vodka 0.7.2, Lucia, 1.0.21).
+        g_need.clear();
+        g_need_ready = true;
+        if (g_log)
+            g_log("body fit: no needed_models.txt from a last session: no converted slot is switched before the "
+                  "player is in the game (the worn styles' slots follow then)");
+        return;
+    }
     std::unordered_map<uint64_t, size_t> at;
     at.reserve(g_repl.size() * 2);
     for (size_t q = 0; q < g_repl.size(); ++q)
@@ -2169,6 +2179,8 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     static double since_repl = 2.0;
     if (!rig && g_base && !g_repl.empty() && ((since_repl += dt) >= 2.0 || g_repl_cursor)) {
         since_repl = 0.0;
+        if (g_on && last_rig)
+            need_load_saved(last_rig); // the saved wanted list (or none) before any slot is switched
         repl_tick(g_on ? last_rig : 0);
     }
     if (!rig || !g_base)

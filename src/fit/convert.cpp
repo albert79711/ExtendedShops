@@ -135,7 +135,10 @@ std::wstring find_game(uintptr_t base)
                 return g;
         }
     }
-    const wchar_t* places[] = {L"Games\\Grand Theft Auto VI\\game\\",
+    // 1.0.22: a game folder right on a drive was not found (outside report 2026-12-14, drive Z:)
+    const wchar_t* places[] = {L"Grand Theft Auto VI\\game\\",
+                               L"Grand Theft Auto VI\\",
+                               L"Games\\Grand Theft Auto VI\\game\\",
                                L"Games\\Grand Theft Auto VI\\",
                                L"XboxGames\\Grand Theft Auto VI\\Content\\",
                                L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",

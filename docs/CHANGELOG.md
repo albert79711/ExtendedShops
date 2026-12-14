@@ -8,6 +8,16 @@ Every released version gets a section here and a matching entry under
 
 Nothing yet.
 
+## 1.0.22 - 2026-12-14
+
+### Fixed
+
+- The game no longer crashes while loading a save on the first start after the conversion of the shop styles has
+  finished. The mod used to point every converted style of the character at its converted file at once in the
+  loading screen; now only the styles the character actually wears switch, once the character is in the game.
+- The style conversion finds a game installed straight on a drive (such as `D:\Grand Theft Auto VI`) without
+  setting `game_folder` in the ini.
+
 ## 1.0.21 - 2026-12-14
 
 ### Fixed
