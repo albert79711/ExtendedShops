@@ -315,6 +315,7 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
 // never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
 bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's
 void remember_own_hairstyle(EntityHandle ped, uint32_t model);
+void remember_own_hair_item(uint32_t model, uint32_t item); // a game hairstyle the barber's tile took out
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where = nullptr);
 std::vector<uint32_t> owed_hair_kits(uint32_t model); // put into every look of the player for a while after a removal
 

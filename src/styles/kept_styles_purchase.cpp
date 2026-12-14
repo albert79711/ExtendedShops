@@ -843,6 +843,10 @@ void on_purchase_applied(bool ok)
                                        : 0,
                                    std::memory_order_relaxed);
             g_wo_pending_in.store(item, std::memory_order_relaxed);
+            // The barber's tile takes the hair slot: the game's hairstyle it took out is the character's own hair,
+            // which the removal puts back into the look (log 07:51:00: out BF6FF707 count 0, in the tile worn)
+            if (item == kBarberOffTile)
+                remember_own_hair_item(purchase_model(), g_wo_pending_out.load(std::memory_order_relaxed));
             kept_styles_remove_all(item);
         }
         return;
@@ -1094,7 +1098,9 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             AppearanceItem a{};
             return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
         };
-        if (std::any_of(kits.begin(), kits.end(), hairstyle) || std::any_of(held.begin(), held.end(), hairstyle))
+        // The booked tile takes the hair slot itself (the worn hairstyle item goes out): the own hair in any case
+        if (tile == kBarberOffTile || std::any_of(kits.begin(), kits.end(), hairstyle) ||
+            std::any_of(held.begin(), held.end(), hairstyle))
             for (uint32_t k : own_hair_to_put_back(g_player_model.load(std::memory_order_relaxed)))
                 insert_kit(coll, k);
     }
