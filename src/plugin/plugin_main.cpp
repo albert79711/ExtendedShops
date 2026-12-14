@@ -680,44 +680,13 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID)
     return TRUE;
 }
 
-VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
+namespace {
+
+// The steps of the plugin entry below, in the order it runs them.
+
+// The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
+void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
-    vise::fill_info(info, kName, kVersion, kAuthor);
-    // Built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
-    // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
-    if (info)
-        info->abi_minor = 1;
-    vise::Host h(host);
-    if (!host || host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1)
-        return VISE_ERR_ABI_MISMATCH;
-    g_host = host;
-
-    g_dir = plugin_directory();
-    CreateDirectoryW(g_dir.c_str(), nullptr);
-    open_log();
-    log_line(std::string("ExtendedShops ") + kVersion);
-    extshops::tick_watch_start([](const char* text) { log_line(text); });
-
-    // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
-    const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
-    g_ini = g_dir + L"ExtendedShops.ini";
-    g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
-    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
-    extshops::wheel_probe_configure(g_dir, &log_line);
-    extshops::wide_trace_configure(g_dir);
-    const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
-    g_rules.configure(s);
-    extshops::g_dev_triggers = s.developer;
-    g_rules.set_logger(&log_line);
-    extshops::input_device_set_log(&log_line);
-    extshops::input_device_start_hooks();
-    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
-                                     extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
-    g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
-    g_other_mod_text = extshops::load_text(g_ini, L"other_mod_message",
-                                           L"Another mod changes the character's look. Bought NPC styles are not put "
-                                           L"back on until the game is restarted.");
-    // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
     extshops::item_texts_add(extshops::kAlertHeadingLabel, g_mod_name);
     extshops::item_texts_add(extshops::kAlertButtonLabel, extshops::load_text(g_ini, L"alert_button", L"OK"));
     g_removed_text = extshops::load_text(g_ini, L"removed_message", L"The mod's styles were taken off this character.");
@@ -769,10 +738,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                              extshops::load_text(g_ini, L"variants_tab", L"Variants"));
     for (uint32_t tab : {extshops::kBeardColorOwnTabNode, extshops::kGrillzOwnTabNode})
         extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
-    g_saved_hair_template = extshops::load_hair_template(g_ini);
-    if (g_saved_hair_template)
-        extshops::set_hair_template(g_saved_hair_template);
-    extshops::set_npc_style_prices(s.prices, s.price_range);
+}
+
+void read_developer_switches()
+{
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
     extshops::set_face_camera(
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"face_camera", 0, g_ini.c_str())));
@@ -822,13 +791,16 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                        0; // 0.32.189+: off by default (research done)
     g_per_save = GetPrivateProfileIntW(L"Developer", L"per_save", 0, g_ini.c_str()) != 0;
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
-    extshops::kept_styles_on_random_state(&on_random_state);
-    extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_line);
-    load_random_options(s);
-    {
-        const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");
-        g_rules.load_catalog(c.lists, c.items);
-    }
+}
+
+void load_catalog()
+{
+    const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");
+    g_rules.load_catalog(c.lists, c.items);
+}
+
+void configure_developer_dumps(const extshops::RuleSettings& s)
+{
     if (s.developer) {
         extshops::set_kit_dump_path(g_dir + L"ExtendedShops_kits.txt");
         wchar_t folder[MAX_PATH] = {};
@@ -847,24 +819,154 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                             &log_line);
         }
     }
+}
 
-    {
-        // Research into the menus' layout and colours: files only, nothing in the game is changed.
-        const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
-        extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
-        extshops::set_layout_research(research);
-        // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
-        const bool pause =
-            !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
-        extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
-        extshops::set_pause_research(pause);
-        // The mod's pause row shows the mod's logo instead of the Settings icon
-        const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
-        g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
-        const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
-        extshops::pause_icon_configure(icon, &log_line, rename);
-        extshops::set_pause_research(icon || rename); // the same parser detour carries it
+// Research into the menus' layout and colours: files only, nothing in the game is changed.
+void configure_layout_research(const extshops::RuleSettings& s)
+{
+    const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
+    extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
+    extshops::set_layout_research(research);
+    // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
+    const bool pause =
+        !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
+    extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
+    extshops::set_pause_research(pause);
+    // The mod's pause row shows the mod's logo instead of the Settings icon
+    const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
+    g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
+    const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
+    extshops::pause_icon_configure(icon, &log_line, rename);
+    extshops::set_pause_research(icon || rename); // the same parser detour carries it
+}
+
+// [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
+// game has one (grills, some piercings and hairstyles)
+void configure_body_fit_and_converter()
+{
+    g_body_fit = GetPrivateProfileIntW(L"ExtendedShops", L"body_fit", -1, g_ini.c_str());
+    if (g_body_fit < 0) {
+        g_body_fit = 1;
+        WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
     }
+    extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+    // [ExtendedShops] purchase_guard (0.32.209, default 1): a shop purchase without a confirm press is refused
+    int guard = GetPrivateProfileIntW(L"ExtendedShops", L"purchase_guard", -1, g_ini.c_str());
+    if (guard < 0) {
+        guard = 1;
+        WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
+    }
+    extshops::set_purchase_guard(guard != 0);
+    if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
+        extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
+    extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
+    if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
+        extshops::body_fit_open_early();
+    extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
+    extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
+}
+
+// Messages when the mod does something notable or hits a problem (notify.cpp); written with their
+// defaults when missing, so they can be found.
+void configure_notices(const extshops::RuleSettings& s)
+{
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
+    const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
+    extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_line);
+    // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
+    // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
+    // 2 bottom right, 3 bottom left.
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"shop_notices", L"1", g_ini.c_str());
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"notice_corner", L"0", g_ini.c_str());
+    if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
+        extshops::overlay_start(g_dir + L"logo.png", static_cast<int>(GetPrivateProfileIntW(
+                                                         L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
+}
+
+// The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod
+void configure_own_menu()
+{
+    g_setup_done = GetPrivateProfileIntW(L"ExtendedShops", L"setup_done", 0, g_ini.c_str()) == 1;
+    g_vise_pages = GetPrivateProfileIntW(L"Developer", L"vise_menu_pages", 0, g_ini.c_str()) != 0;
+    g_notify_level =
+        std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str())), 0, 2);
+    g_notice_corner =
+        std::clamp(static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())), 0, 3);
+    g_check_updates = GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0;
+    wchar_t text[16] = {};
+    GetPrivateProfileStringW(L"Random", L"pad_symbols", L"auto", text, 16, g_ini.c_str());
+    g_pad_symbols = _wcsicmp(text, L"xbox") == 0                                          ? 1
+                    : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2
+                                                                                          : 0;
+    extshops::gui_start(&log_line);
+}
+
+// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+void start_update_check()
+{
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
+    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
+        extshops::update_check_start(kVersion, &log_line);
+    else
+        log_line("update check: off (check_updates=0)");
+}
+
+} // namespace
+
+VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
+{
+    vise::fill_info(info, kName, kVersion, kAuthor);
+    // Built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
+    // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
+    if (info)
+        info->abi_minor = 1;
+    vise::Host h(host);
+    if (!host || host->abi_major != VISE_ABI_MAJOR || host->abi_minor < 1)
+        return VISE_ERR_ABI_MISMATCH;
+    g_host = host;
+
+    g_dir = plugin_directory();
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    open_log();
+    log_line(std::string("ExtendedShops ") + kVersion);
+    extshops::tick_watch_start([](const char* text) { log_line(text); });
+
+    // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
+    const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
+    g_ini = g_dir + L"ExtendedShops.ini";
+    g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
+    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
+    extshops::wheel_probe_configure(g_dir, &log_line);
+    extshops::wide_trace_configure(g_dir);
+    const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
+    g_rules.configure(s);
+    extshops::g_dev_triggers = s.developer;
+    g_rules.set_logger(&log_line);
+    extshops::input_device_set_log(&log_line);
+    extshops::input_device_start_hooks();
+    extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
+                                     extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
+    g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
+    g_other_mod_text = extshops::load_text(g_ini, L"other_mod_message",
+                                           L"Another mod changes the character's look. Bought NPC styles are not put "
+                                           L"back on until the game is restarted.");
+    read_texts_of_the_shop_entries(s);
+    g_saved_hair_template = extshops::load_hair_template(g_ini);
+    if (g_saved_hair_template)
+        extshops::set_hair_template(g_saved_hair_template);
+    extshops::set_npc_style_prices(s.prices, s.price_range);
+    read_developer_switches();
+    extshops::kept_styles_on_random_state(&on_random_state);
+    extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_line);
+    load_random_options(s);
+    load_catalog();
+    configure_developer_dumps(s);
+
+    configure_layout_research(s);
     {
         // [Developer] hook_times (default: on with developer=1). With developer=0 and hook_times=1 the log shows what
         // the mod costs a player: the hooks' time each second and the tick's steps every 10 s, without the developer
@@ -875,30 +977,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     }
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
-    {
-        // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
-        // game has one (grills, some piercings and hairstyles)
-        g_body_fit = GetPrivateProfileIntW(L"ExtendedShops", L"body_fit", -1, g_ini.c_str());
-        if (g_body_fit < 0) {
-            g_body_fit = 1;
-            WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
-        }
-        extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
-        // [ExtendedShops] purchase_guard (0.32.209, default 1): a shop purchase without a confirm press is refused
-        int guard = GetPrivateProfileIntW(L"ExtendedShops", L"purchase_guard", -1, g_ini.c_str());
-        if (guard < 0) {
-            guard = 1;
-            WritePrivateProfileStringW(L"ExtendedShops", L"purchase_guard", L"1", g_ini.c_str());
-        }
-        extshops::set_purchase_guard(guard != 0);
-        if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
-            extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
-        extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
-        if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
-            extshops::body_fit_open_early();
-        extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
-        extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
-    }
+    configure_body_fit_and_converter();
     if (!g_image_base) {
         host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
@@ -921,49 +1000,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_outfit_keep_seconds =
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
-    {
-        // Messages when the mod does something notable or hits a problem (notify.cpp); written with their
-        // defaults when missing, so they can be found.
-        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
-            WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
-        const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
-        extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_line);
-        // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
-        // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
-        // 2 bottom right, 3 bottom left.
-        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", -1, g_ini.c_str())) == -1)
-            WritePrivateProfileStringW(L"ExtendedShops", L"shop_notices", L"1", g_ini.c_str());
-        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", -1, g_ini.c_str())) == -1)
-            WritePrivateProfileStringW(L"ExtendedShops", L"notice_corner", L"0", g_ini.c_str());
-        if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
-            extshops::overlay_start(g_dir + L"logo.png", static_cast<int>(GetPrivateProfileIntW(
-                                                             L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
-    }
-    {
-        // The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod
-        g_setup_done = GetPrivateProfileIntW(L"ExtendedShops", L"setup_done", 0, g_ini.c_str()) == 1;
-        g_vise_pages = GetPrivateProfileIntW(L"Developer", L"vise_menu_pages", 0, g_ini.c_str()) != 0;
-        g_notify_level = std::clamp(
-            static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str())), 0, 2);
-        g_notice_corner = std::clamp(
-            static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())), 0, 3);
-        g_check_updates = GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0;
-        wchar_t text[16] = {};
-        GetPrivateProfileStringW(L"Random", L"pad_symbols", L"auto", text, 16, g_ini.c_str());
-        g_pad_symbols = _wcsicmp(text, L"xbox") == 0                                          ? 1
-                        : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2
-                                                                                              : 0;
-        extshops::gui_start(&log_line);
-    }
-    {
-        // Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
-        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
-            WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
-        if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
-            extshops::update_check_start(kVersion, &log_line);
-        else
-            log_line("update check: off (check_updates=0)");
-    }
+    configure_notices(s);
+    configure_own_menu();
+    start_update_check();
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
     extshops::wide_trace_arm_focus(g_dir);
     log_line(r.details);

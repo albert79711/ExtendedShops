@@ -120,6 +120,362 @@ void run_kit_probe(const vise::Host& host, EntityHandle ped)
     show_message(host, "Kit test", body, static_cast<float>(kKitProbeHold - 1.0));
 }
 
+// Self-test 14. The random look without the menu: 15 s after the mod started, again at 55 s; each time the ped is read 6 s
+// later and every pick is checked on the player.
+void self_test_random_look(EntityHandle ped, uint32_t model)
+{
+    static uint64_t started = 0;
+    static int phase = 0;
+    static std::vector<uint32_t> before;
+    const uint64_t now = GetTickCount64();
+    if (!started)
+        started = now;
+    const uint64_t t = (now - started) / 1000;
+    if ((phase == 0 && t >= 15) || (phase == 2 && t >= 55)) {
+        ++phase;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                before = it->second;
+        }
+        log("self-test 14: t=%llu s: random look asked", static_cast<unsigned long long>(t));
+        g_random_asked = true;
+    } else if ((phase == 1 && t >= 21) || (phase == 3 && t >= 61)) {
+        ++phase;
+        std::vector<uint32_t> kept;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                kept = it->second;
+        }
+        std::string line;
+        size_t on = 0, all = 0;
+        for (uint32_t kit : kept) {
+            if (std::find(before.begin(), before.end(), kit) != before.end())
+                continue;
+            ++all;
+            const bool is_on = style_on_ped(ped, kit);
+            on += is_on ? 1 : 0;
+            char word[32];
+            std::snprintf(word, sizeof word, " %08X:%s", kit, is_on ? "on" : "NOT ON");
+            line += word;
+        }
+        std::vector<uint32_t> worn, parts;
+        ped_worn_kits(ped, worn, parts);
+        size_t old_on = 0;
+        for (uint32_t kit : before)
+            if (std::find(kept.begin(), kept.end(), kit) == kept.end() && style_on_ped(ped, kit))
+                ++old_on;
+        log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles "
+            "still "
+            "on; the ped wears %zu kits",
+            static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
+        if (phase == 4)
+            log("self-test 14: done");
+    }
+}
+
+// Self-test 4. Which part of the mod's styles two shops at different places sell, asked twice each.
+void self_test_shop_spread()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    const uint32_t lists[][2] = {{0x1546FB62u, 0xE57D5A20u}, {0x1546FB62u, 0x7A9FF002u}, {0x50D3744Eu, 0xE57D5A20u}};
+    const uint32_t places[] = {0x11111111u, 0x22222222u, 0x11111111u, 0u};
+    for (const auto& l : lists)
+        for (uint32_t place : places) {
+            uint32_t sum = 0;
+            const size_t n = styles_listed_at(l[0], l[1], place, &sum);
+            log("self-test: list %08X of shop kind %08X at place %08X: %zu items, sum %08X", l[1], l[0], place, n, sum);
+        }
+}
+
+// Self-test 6. How many of the NPC styles the mod knows are in the game's kit store right now, by group (every 60 s).
+void self_test_count_kit_store()
+{
+    static uint64_t last = 0;
+    if (last && GetTickCount64() - last < 60000)
+        return;
+    last = GetTickCount64();
+    std::map<uint32_t, std::pair<uint32_t, uint32_t>> groups; // group -> there, all
+    auto note = [&](uint32_t key, uint32_t group) {
+        auto& g = groups[group];
+        g.first += kit_in_store_now(key) ? 1 : 0;
+        ++g.second;
+    };
+    for (uint32_t key : kVirtualHairKits)
+        note(key, static_cast<uint32_t>(StyleGroup::Hair));
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        note(a.hash, (static_cast<uint32_t>(a.group) << 8) | a.sub_page);
+    uint32_t there = 0, all = 0;
+    for (const auto& [group, g] : groups) {
+        log("self-test 6: NPC styles of group %u page %u: %u of %u in the kit store", group >> 8, group & 0xFF, g.first,
+            g.second);
+        there += g.first;
+        all += g.second;
+    }
+    log("self-test 6: %u of %u NPC styles are in the kit store now", there, all);
+}
+
+// Self-test 10. Research: what the shop script's cost reader gets for an NPC style in both price modes, beside a game item.
+void self_test_cost_reader()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
+    for (int pass = 0; pass < 2; ++pass) {
+        set_npc_style_prices(true, pass == 0);
+        log("self-test 10: %s", pass == 0 ? "prices from the range" : "prices of the style's own item");
+        for (uint32_t item : {0x024914B8u, 0x024CF158u, 0x01D2E4C8u, 0x00F9E728u, 0x52459A07u, 0x1D013211u}) {
+            uint64_t array = 0, buyable = 0;
+            bool valid = false;
+            const bool ok = buy_award_costs(item, &array, &valid, &buyable);
+            uint64_t q[14] = {};
+            SIZE_T got = 0;
+            if (array > 0x10000)
+                ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(array), q, sizeof q, &got);
+            std::string line;
+            char word[20];
+            for (uint64_t v : q) {
+                std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(v));
+                line += word;
+            }
+            log("self-test 10:   %08X award valid %d, buyable %llX, costs %s, array %llX ->%s", item, valid ? 1 : 0,
+                static_cast<unsigned long long>(buyable), ok ? "filled" : "NOT filled",
+                static_cast<unsigned long long>(array), line.c_str());
+            // Each cost is four cells; cells 2 and 3 point at arrays (amounts, unlocks).
+            for (int k = 0; k < 14; ++k) {
+                if (q[k] < 0x100000000ull || q[k] > 0x7FFFFFFFFFFFull)
+                    continue;
+                uint64_t r[6] = {};
+                if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q[k]), r, sizeof r, &got))
+                    log("self-test 10:     [%d] %llX -> %llX %llX %llX %llX %llX %llX", k,
+                        static_cast<unsigned long long>(q[k]), static_cast<unsigned long long>(r[0]),
+                        static_cast<unsigned long long>(r[1]), static_cast<unsigned long long>(r[2]),
+                        static_cast<unsigned long long>(r[3]), static_cast<unsigned long long>(r[4]),
+                        static_cast<unsigned long long>(r[5]));
+            }
+        }
+    }
+    set_npc_style_prices(was_on, was_range);
+}
+
+// Self-test 9. A purchase and a removal without a shop: an NPC hairstyle the inventory holds is put on and noted the way
+// a purchase does it, 25 s later the barber's remove tile is "bought". Every 3 s for two minutes: is the
+// style on the player, does the inventory hold it as worn (from that a barber builds its main menu's look).
+void self_test_purchase_and_removal(EntityHandle ped, uint32_t model)
+{
+    static uint64_t started = 0, last_line = 0;
+    static uint32_t style = 0;
+    static int phase = 0;
+    const uint64_t now = GetTickCount64();
+    if (!started)
+        started = now;
+    const uint64_t t = (now - started) / 1000;
+    uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    if (!inventory)
+        inventory = 0xC0000002u; // the player's, as every purchase check so far named it
+    if (phase == 0 && t >= 10) {
+        phase = 1;
+        for (uint32_t s : {0x85A8FB3Cu, 0x15BE4B4Au})
+            if (!style && inventory_item_count(inventory, s))
+                style = s;
+        if (!style) {
+            log("self-test 9: the inventory holds neither test hairstyle: nothing done");
+            phase = 3;
+            return;
+        }
+        int64_t answer = -1;
+        const bool asked = put_on_inventory_item(inventory, style, &answer);
+        note_bought(model, style);
+        g_redress_asked = true;
+        log("self-test 9: t=%llu s: NPC hairstyle %08X put on like a purchase (inventory %08X, equip %s, request "
+            "%lld)",
+            static_cast<unsigned long long>(t), style, inventory, asked ? "asked" : "not asked",
+            static_cast<long long>(answer));
+    }
+    if (phase == 1 && t >= 35) {
+        phase = 2;
+        g_inventory.store(inventory, std::memory_order_relaxed);
+        g_remove_asked = kResetActions[0].item;
+        log("self-test 9: t=%llu s: the barber's remove tile %08X bought", static_cast<unsigned long long>(t),
+            kResetActions[0].item);
+    }
+    if (phase >= 1 && phase < 3 && style && now - last_line >= 3000) {
+        last_line = now;
+        constexpr uint32_t kBuzzCut = 0x1D013211u;
+        log("self-test 9: t=%llu s: %08X on the player %s, inventory holds %u, worn %s | buzz cut: on the player "
+            "%s, inventory holds %u, worn %s",
+            static_cast<unsigned long long>(t), style, style_on_ped(ped, style) ? "YES" : "no",
+            inventory_item_count(inventory, style), inventory_item_worn(inventory, style) ? "YES" : "no",
+            style_on_ped(ped, kBuzzCut) ? "YES" : "no", inventory_item_count(inventory, kBuzzCut),
+            inventory_item_worn(inventory, kBuzzCut) ? "YES" : "no");
+        if (t >= 150) {
+            phase = 3;
+            log("self-test 9: done");
+        }
+    }
+}
+
+// Self-test 8. Research: what else a price carries. Each price's cell 3 names unlocks the shop script wants unlocked
+// before it counts the price (shared.cs func_378B5E); a style whose only price fails that cannot be bought.
+void self_test_price_unlocks()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
+    for (int pass = 0; pass < 2; ++pass) {
+        set_npc_style_prices(true, pass == 0);
+        uint32_t styles = 0, with_unlocks = 0, no_price = 0, shown = 0;
+        auto look = [&](uint32_t key) {
+            ++styles;
+            const int n = item_cost_count(key);
+            if (n <= 0) {
+                ++no_price;
+                return;
+            }
+            bool any = false;
+            for (int i = 0; i < n && i < 3; ++i) {
+                uint64_t c[4] = {};
+                if (!item_shop_cost(key, i, c))
+                    continue;
+                uint64_t q[6] = {};
+                SIZE_T got = 0;
+                if (c[3] > 0x10000)
+                    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[3]), q, sizeof q, &got);
+                const bool has = c[3] > 0x10000 && static_cast<uint32_t>(q[1]) != 0;
+                any = any || has;
+                if ((has && shown < 12) || styles <= 3) {
+                    if (has)
+                        ++shown;
+                    log("self-test 8:   style %08X price %d of %d: %llX %llX %llX %llX | cell 3 -> %llX %llX %llX "
+                        "%llX %llX %llX",
+                        key, i, n, static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
+                        static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]),
+                        static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
+                        static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
+                        static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+                }
+            }
+            if (any)
+                ++with_unlocks;
+        };
+        for (uint32_t key : kVirtualHairKits)
+            look(key);
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            look(a.hash);
+        log("self-test 8: %s: %u NPC styles, %u without a price, %u whose price names unlocks",
+            pass == 0 ? "prices from the range" : "prices of the style's own item", styles, no_price, with_unlocks);
+    }
+    set_npc_style_prices(was_on, was_range);
+}
+
+// Self-test 5. What the NPC styles cost, by group: number, lowest, highest, how many different prices, and a few of them.
+void self_test_price_summary()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    struct Seen {
+        uint32_t n = 0, none = 0, low = UINT32_MAX, high = 0;
+        std::map<uint32_t, uint32_t> prices;
+        std::string first;
+    };
+    std::map<uint32_t, Seen> groups;
+    auto note = [&](uint32_t key, uint32_t group) {
+        Seen& g = groups[group];
+        const uint32_t price = shown_cash_price(key);
+        ++g.n;
+        if (!price) {
+            ++g.none;
+            return;
+        }
+        g.low = std::min(g.low, price);
+        g.high = std::max(g.high, price);
+        ++g.prices[price];
+        if (g.prices.size() <= 8 && g.prices[price] == 1)
+            g.first += " $" + std::to_string(price);
+    };
+    for (uint32_t key : kVirtualHairKits)
+        note(key, static_cast<uint32_t>(StyleGroup::Hair));
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        note(a.hash, static_cast<uint32_t>(a.group));
+    for (const auto& [group, g] : groups)
+        log("self-test 5: NPC styles of group %u: %u styles, %u without a price, $%u to $%u, %zu different prices, "
+            "e.g.%s",
+            group, g.n, g.none, g.low, g.high, g.prices.size(), g.first.c_str());
+}
+
+// Self-test 3. Research: what the mod's items and the game's own cost.
+void self_test_costs()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    for (int pass = 0; pass < 2; ++pass) {
+        if (pass == 1) {
+            set_npc_style_prices(false);
+            log("self-test 3: the same with NPC style prices switched off");
+        }
+        for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u}) {
+            const int n = item_cost_count(item);
+            log("self-test 3: item %08X has %d prices", item, n);
+            for (int i = 0; i < n && i < 3; ++i) {
+                uint64_t c[4];
+                const bool ok = item_shop_cost(item, i, c);
+                log("self-test 3:   price %d %s: %llX %llX %llX %llX", i, ok ? "read" : "not read",
+                    static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
+                    static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]));
+                for (int k = 2; k < 4; ++k) {
+                    uint64_t q[6] = {};
+                    SIZE_T got = 0;
+                    if (c[k] > 0x10000 &&
+                        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[k]), q, sizeof q, &got))
+                        log("self-test 3:     cell %d -> %llX %llX %llX %llX %llX %llX", k,
+                            static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
+                            static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
+                            static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
+                }
+            }
+        }
+    }
+    set_npc_style_prices(true);
+}
+
+// Self-test 2. Plays a mod that wants a kept style gone: takes the first kept style off whenever it is on.
+void self_test_other_mod_takes_style_off(EntityHandle ped, uint32_t model)
+{
+    static uint64_t until = 0, last = 0;
+    static int taken = 0;
+    const uint64_t now = GetTickCount64();
+    if (!until) {
+        until = now + 120000;
+        log("self-test 2: taking the first kept style off the player whenever it is on, for two minutes");
+    }
+    if (now > until || now - last < 1000 || g_state != Dress::Idle)
+        return;
+    last = now;
+    uint32_t kit = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_kept.find(model);
+        if (it != g_kept.end() && !it->second.empty())
+            kit = it->second[0];
+    }
+    if (kit && style_on_ped(ped, kit)) {
+        remove_kit_from_ped(ped, kit);
+        log("self-test 2: kept style %08X taken off (%d)", kit, ++taken);
+    }
+}
+
 } // namespace
 
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
@@ -132,358 +488,39 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
         {0x00F9E728u, "NPC nails"},          {0x5A5DFD5Bu, "NPC hairstyle"},    {0x01D2E4C8u, "NPC tattoo"},
         {0x8B570C29u, "Jason's beard item"}, {0x8FFBF352u, "salon nails item"},
     };
-    if (g_options.self_test == 13) {
+    switch (g_options.self_test) {
+    case 13:
         run_kit_probe(host, ped);
         return;
-    }
-    if (g_options.self_test == 14) {
-        // The random look without the menu: 15 s after the mod started, again at 55 s; each time the ped is read 6 s
-        // later and every pick is checked on the player.
-        static uint64_t started = 0;
-        static int phase = 0;
-        static std::vector<uint32_t> before;
-        const uint64_t now = GetTickCount64();
-        if (!started)
-            started = now;
-        const uint64_t t = (now - started) / 1000;
-        if ((phase == 0 && t >= 15) || (phase == 2 && t >= 55)) {
-            ++phase;
-            {
-                std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(model); it != g_kept.end())
-                    before = it->second;
-            }
-            log("self-test 14: t=%llu s: random look asked", static_cast<unsigned long long>(t));
-            g_random_asked = true;
-        } else if ((phase == 1 && t >= 21) || (phase == 3 && t >= 61)) {
-            ++phase;
-            std::vector<uint32_t> kept;
-            {
-                std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(model); it != g_kept.end())
-                    kept = it->second;
-            }
-            std::string line;
-            size_t on = 0, all = 0;
-            for (uint32_t kit : kept) {
-                if (std::find(before.begin(), before.end(), kit) != before.end())
-                    continue;
-                ++all;
-                const bool is_on = style_on_ped(ped, kit);
-                on += is_on ? 1 : 0;
-                char word[32];
-                std::snprintf(word, sizeof word, " %08X:%s", kit, is_on ? "on" : "NOT ON");
-                line += word;
-            }
-            std::vector<uint32_t> worn, parts;
-            ped_worn_kits(ped, worn, parts);
-            size_t old_on = 0;
-            for (uint32_t kit : before)
-                if (std::find(kept.begin(), kept.end(), kit) == kept.end() && style_on_ped(ped, kit))
-                    ++old_on;
-            log("self-test 14: t=%llu s: %zu of %zu new kept NPC styles on the player:%s; %zu replaced kept styles "
-                "still "
-                "on; the ped wears %zu kits",
-                static_cast<unsigned long long>(t), on, all, line.c_str(), old_on, worn.size());
-            if (phase == 4)
-                log("self-test 14: done");
-        }
+    case 14:
+        self_test_random_look(ped, model);
         return;
-    }
-    if (g_options.self_test == 4) {
-        // Which part of the mod's styles two shops at different places sell, asked twice each.
-        static bool done = false;
-        if (done)
-            return;
-        done = true;
-        const uint32_t lists[][2] = {
-            {0x1546FB62u, 0xE57D5A20u}, {0x1546FB62u, 0x7A9FF002u}, {0x50D3744Eu, 0xE57D5A20u}};
-        const uint32_t places[] = {0x11111111u, 0x22222222u, 0x11111111u, 0u};
-        for (const auto& l : lists)
-            for (uint32_t place : places) {
-                uint32_t sum = 0;
-                const size_t n = styles_listed_at(l[0], l[1], place, &sum);
-                log("self-test: list %08X of shop kind %08X at place %08X: %zu items, sum %08X", l[1], l[0], place, n,
-                    sum);
-            }
+    case 4:
+        self_test_shop_spread();
         return;
-    }
-    if (g_options.self_test == 6) {
-        // How many of the NPC styles the mod knows are in the game's kit store right now, by group (every 60 s).
-        static uint64_t last = 0;
-        if (last && GetTickCount64() - last < 60000)
-            return;
-        last = GetTickCount64();
-        std::map<uint32_t, std::pair<uint32_t, uint32_t>> groups; // group -> there, all
-        auto note = [&](uint32_t key, uint32_t group) {
-            auto& g = groups[group];
-            g.first += kit_in_store_now(key) ? 1 : 0;
-            ++g.second;
-        };
-        for (uint32_t key : kVirtualHairKits)
-            note(key, static_cast<uint32_t>(StyleGroup::Hair));
-        for (const AppearanceItem& a : kVirtualStyleKits)
-            note(a.hash, (static_cast<uint32_t>(a.group) << 8) | a.sub_page);
-        uint32_t there = 0, all = 0;
-        for (const auto& [group, g] : groups) {
-            log("self-test 6: NPC styles of group %u page %u: %u of %u in the kit store", group >> 8, group & 0xFF,
-                g.first, g.second);
-            there += g.first;
-            all += g.second;
-        }
-        log("self-test 6: %u of %u NPC styles are in the kit store now", there, all);
+    case 6:
+        self_test_count_kit_store();
         return;
-    }
-    if (g_options.self_test == 10) {
-        // Research: what the shop script's cost reader gets for an NPC style in both price modes, beside a game item.
-        static bool done = false;
-        if (done)
-            return;
-        done = true;
-        const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
-        for (int pass = 0; pass < 2; ++pass) {
-            set_npc_style_prices(true, pass == 0);
-            log("self-test 10: %s", pass == 0 ? "prices from the range" : "prices of the style's own item");
-            for (uint32_t item : {0x024914B8u, 0x024CF158u, 0x01D2E4C8u, 0x00F9E728u, 0x52459A07u, 0x1D013211u}) {
-                uint64_t array = 0, buyable = 0;
-                bool valid = false;
-                const bool ok = buy_award_costs(item, &array, &valid, &buyable);
-                uint64_t q[14] = {};
-                SIZE_T got = 0;
-                if (array > 0x10000)
-                    ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(array), q, sizeof q, &got);
-                std::string line;
-                char word[20];
-                for (uint64_t v : q) {
-                    std::snprintf(word, sizeof word, " %llX", static_cast<unsigned long long>(v));
-                    line += word;
-                }
-                log("self-test 10:   %08X award valid %d, buyable %llX, costs %s, array %llX ->%s", item, valid ? 1 : 0,
-                    static_cast<unsigned long long>(buyable), ok ? "filled" : "NOT filled",
-                    static_cast<unsigned long long>(array), line.c_str());
-                // Each cost is four cells; cells 2 and 3 point at arrays (amounts, unlocks).
-                for (int k = 0; k < 14; ++k) {
-                    if (q[k] < 0x100000000ull || q[k] > 0x7FFFFFFFFFFFull)
-                        continue;
-                    uint64_t r[6] = {};
-                    if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(q[k]), r, sizeof r, &got))
-                        log("self-test 10:     [%d] %llX -> %llX %llX %llX %llX %llX %llX", k,
-                            static_cast<unsigned long long>(q[k]), static_cast<unsigned long long>(r[0]),
-                            static_cast<unsigned long long>(r[1]), static_cast<unsigned long long>(r[2]),
-                            static_cast<unsigned long long>(r[3]), static_cast<unsigned long long>(r[4]),
-                            static_cast<unsigned long long>(r[5]));
-                }
-            }
-        }
-        set_npc_style_prices(was_on, was_range);
+    case 10:
+        self_test_cost_reader();
         return;
-    }
-    if (g_options.self_test == 9) {
-        // A purchase and a removal without a shop: an NPC hairstyle the inventory holds is put on and noted the way
-        // a purchase does it, 25 s later the barber's remove tile is "bought". Every 3 s for two minutes: is the
-        // style on the player, does the inventory hold it as worn (from that a barber builds its main menu's look).
-        static uint64_t started = 0, last_line = 0;
-        static uint32_t style = 0;
-        static int phase = 0;
-        const uint64_t now = GetTickCount64();
-        if (!started)
-            started = now;
-        const uint64_t t = (now - started) / 1000;
-        uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
-        if (!inventory)
-            inventory = 0xC0000002u; // the player's, as every purchase check so far named it
-        if (phase == 0 && t >= 10) {
-            phase = 1;
-            for (uint32_t s : {0x85A8FB3Cu, 0x15BE4B4Au})
-                if (!style && inventory_item_count(inventory, s))
-                    style = s;
-            if (!style) {
-                log("self-test 9: the inventory holds neither test hairstyle: nothing done");
-                phase = 3;
-                return;
-            }
-            int64_t answer = -1;
-            const bool asked = put_on_inventory_item(inventory, style, &answer);
-            note_bought(model, style);
-            g_redress_asked = true;
-            log("self-test 9: t=%llu s: NPC hairstyle %08X put on like a purchase (inventory %08X, equip %s, request "
-                "%lld)",
-                static_cast<unsigned long long>(t), style, inventory, asked ? "asked" : "not asked",
-                static_cast<long long>(answer));
-        }
-        if (phase == 1 && t >= 35) {
-            phase = 2;
-            g_inventory.store(inventory, std::memory_order_relaxed);
-            g_remove_asked = kResetActions[0].item;
-            log("self-test 9: t=%llu s: the barber's remove tile %08X bought", static_cast<unsigned long long>(t),
-                kResetActions[0].item);
-        }
-        if (phase >= 1 && phase < 3 && style && now - last_line >= 3000) {
-            last_line = now;
-            constexpr uint32_t kBuzzCut = 0x1D013211u;
-            log("self-test 9: t=%llu s: %08X on the player %s, inventory holds %u, worn %s | buzz cut: on the player "
-                "%s, inventory holds %u, worn %s",
-                static_cast<unsigned long long>(t), style, style_on_ped(ped, style) ? "YES" : "no",
-                inventory_item_count(inventory, style), inventory_item_worn(inventory, style) ? "YES" : "no",
-                style_on_ped(ped, kBuzzCut) ? "YES" : "no", inventory_item_count(inventory, kBuzzCut),
-                inventory_item_worn(inventory, kBuzzCut) ? "YES" : "no");
-            if (t >= 150) {
-                phase = 3;
-                log("self-test 9: done");
-            }
-        }
+    case 9:
+        self_test_purchase_and_removal(ped, model);
         return;
-    }
-    if (g_options.self_test == 8) {
-        // Research: what else a price carries. Each price's cell 3 names unlocks the shop script wants unlocked
-        // before it counts the price (shared.cs func_378B5E); a style whose only price fails that cannot be bought.
-        static bool done = false;
-        if (done)
-            return;
-        done = true;
-        const bool was_on = npc_style_prices_on(), was_range = npc_style_price_range_on();
-        for (int pass = 0; pass < 2; ++pass) {
-            set_npc_style_prices(true, pass == 0);
-            uint32_t styles = 0, with_unlocks = 0, no_price = 0, shown = 0;
-            auto look = [&](uint32_t key) {
-                ++styles;
-                const int n = item_cost_count(key);
-                if (n <= 0) {
-                    ++no_price;
-                    return;
-                }
-                bool any = false;
-                for (int i = 0; i < n && i < 3; ++i) {
-                    uint64_t c[4] = {};
-                    if (!item_shop_cost(key, i, c))
-                        continue;
-                    uint64_t q[6] = {};
-                    SIZE_T got = 0;
-                    if (c[3] > 0x10000)
-                        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(c[3]), q, sizeof q, &got);
-                    const bool has = c[3] > 0x10000 && static_cast<uint32_t>(q[1]) != 0;
-                    any = any || has;
-                    if ((has && shown < 12) || styles <= 3) {
-                        if (has)
-                            ++shown;
-                        log("self-test 8:   style %08X price %d of %d: %llX %llX %llX %llX | cell 3 -> %llX %llX %llX "
-                            "%llX %llX %llX",
-                            key, i, n, static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
-                            static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]),
-                            static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
-                            static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
-                            static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
-                    }
-                }
-                if (any)
-                    ++with_unlocks;
-            };
-            for (uint32_t key : kVirtualHairKits)
-                look(key);
-            for (const AppearanceItem& a : kVirtualStyleKits)
-                look(a.hash);
-            log("self-test 8: %s: %u NPC styles, %u without a price, %u whose price names unlocks",
-                pass == 0 ? "prices from the range" : "prices of the style's own item", styles, no_price, with_unlocks);
-        }
-        set_npc_style_prices(was_on, was_range);
+    case 8:
+        self_test_price_unlocks();
         return;
-    }
-    if (g_options.self_test == 5) {
-        // What the NPC styles cost, by group: number, lowest, highest, how many different prices, and a few of them.
-        static bool done = false;
-        if (done)
-            return;
-        done = true;
-        struct Seen {
-            uint32_t n = 0, none = 0, low = UINT32_MAX, high = 0;
-            std::map<uint32_t, uint32_t> prices;
-            std::string first;
-        };
-        std::map<uint32_t, Seen> groups;
-        auto note = [&](uint32_t key, uint32_t group) {
-            Seen& g = groups[group];
-            const uint32_t price = shown_cash_price(key);
-            ++g.n;
-            if (!price) {
-                ++g.none;
-                return;
-            }
-            g.low = std::min(g.low, price);
-            g.high = std::max(g.high, price);
-            ++g.prices[price];
-            if (g.prices.size() <= 8 && g.prices[price] == 1)
-                g.first += " $" + std::to_string(price);
-        };
-        for (uint32_t key : kVirtualHairKits)
-            note(key, static_cast<uint32_t>(StyleGroup::Hair));
-        for (const AppearanceItem& a : kVirtualStyleKits)
-            note(a.hash, static_cast<uint32_t>(a.group));
-        for (const auto& [group, g] : groups)
-            log("self-test 5: NPC styles of group %u: %u styles, %u without a price, $%u to $%u, %zu different prices, "
-                "e.g.%s",
-                group, g.n, g.none, g.low, g.high, g.prices.size(), g.first.c_str());
+    case 5:
+        self_test_price_summary();
         return;
-    }
-    if (g_options.self_test == 3) {
-        // Research: what the mod's items and the game's own cost.
-        static bool done = false;
-        if (done)
-            return;
-        done = true;
-        for (int pass = 0; pass < 2; ++pass) {
-            if (pass == 1) {
-                set_npc_style_prices(false);
-                log("self-test 3: the same with NPC style prices switched off");
-            }
-            for (uint32_t item : {0x5A5DFD5Bu, 0x01D2E4C8u, 0x00F9E728u, 0x8B570C29u}) {
-                const int n = item_cost_count(item);
-                log("self-test 3: item %08X has %d prices", item, n);
-                for (int i = 0; i < n && i < 3; ++i) {
-                    uint64_t c[4];
-                    const bool ok = item_shop_cost(item, i, c);
-                    log("self-test 3:   price %d %s: %llX %llX %llX %llX", i, ok ? "read" : "not read",
-                        static_cast<unsigned long long>(c[0]), static_cast<unsigned long long>(c[1]),
-                        static_cast<unsigned long long>(c[2]), static_cast<unsigned long long>(c[3]));
-                    for (int k = 2; k < 4; ++k) {
-                        uint64_t q[6] = {};
-                        SIZE_T got = 0;
-                        if (c[k] > 0x10000 && ReadProcessMemory(GetCurrentProcess(),
-                                                                reinterpret_cast<const void*>(c[k]), q, sizeof q, &got))
-                            log("self-test 3:     cell %d -> %llX %llX %llX %llX %llX %llX", k,
-                                static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]),
-                                static_cast<unsigned long long>(q[2]), static_cast<unsigned long long>(q[3]),
-                                static_cast<unsigned long long>(q[4]), static_cast<unsigned long long>(q[5]));
-                    }
-                }
-            }
-        }
-        set_npc_style_prices(true);
+    case 3:
+        self_test_costs();
         return;
-    }
-    if (g_options.self_test == 2) {
-        // Plays a mod that wants a kept style gone: takes the first kept style off whenever it is on.
-        static uint64_t until = 0, last = 0;
-        static int taken = 0;
-        const uint64_t now = GetTickCount64();
-        if (!until) {
-            until = now + 120000;
-            log("self-test 2: taking the first kept style off the player whenever it is on, for two minutes");
-        }
-        if (now > until || now - last < 1000 || g_state != Dress::Idle)
-            return;
-        last = now;
-        uint32_t kit = 0;
-        {
-            std::lock_guard<SafeMutex> g(g_mutex);
-            const auto it = g_kept.find(model);
-            if (it != g_kept.end() && !it->second.empty())
-                kit = it->second[0];
-        }
-        if (kit && style_on_ped(ped, kit)) {
-            remove_kit_from_ped(ped, kit);
-            log("self-test 2: kept style %08X taken off (%d)", kit, ++taken);
-        }
+    case 2:
+        self_test_other_mod_takes_style_off(ped, model);
         return;
+    default:
+        break; // self-test 1 is the rest of this function
     }
     static int phase = 0;
     static double wait = 0.0;
