@@ -835,14 +835,18 @@ void on_purchase_applied(bool ok)
         return;
     }
     if (is_reset_item(item)) {
-        if (item == kBeardOffTile) {
+        if (is_booked_reset_tile(item)) {
             // Bought for real; the mod's own lists follow (kept list, stored outfit, the shop's own ped)
-            log("purchase applied: the game put in the beard remove tile %08X, the mod's lists follow", item);
+            log("purchase applied: the game put in the remove tile %08X, the mod's lists follow", item);
             g_wo_pending_out.store(GetTickCount64() - g_record_out_ms.load(std::memory_order_relaxed) < 3000
                                        ? g_record_out.exchange(0, std::memory_order_relaxed)
                                        : 0,
                                    std::memory_order_relaxed);
             g_wo_pending_in.store(item, std::memory_order_relaxed);
+            // The barber's tile takes the hair slot: the game's hairstyle it took out is the character's own hair,
+            // which the removal puts back into the look (log 07:51:00: out BF6FF707 count 0, in the tile worn)
+            if (item == kBarberOffTile)
+                remember_own_hair_item(purchase_model(), g_wo_pending_out.load(std::memory_order_relaxed));
             kept_styles_remove_all(item);
         }
         return;
@@ -1087,6 +1091,18 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         for (uint32_t real : kits_of_item(kit))
             if (real != kit)
                 remove_collection_item(coll, real);
+    }
+    // Without the mod's hairstyle the preview showed the character bald: the own hair the tile gives back is in it
+    if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair))) {
+        const auto hairstyle = [&](uint32_t k) {
+            AppearanceItem a{};
+            return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
+        };
+        // The booked tile takes the hair slot itself (the worn hairstyle item goes out): the own hair in any case
+        if (tile == kBarberOffTile || std::any_of(kits.begin(), kits.end(), hairstyle) ||
+            std::any_of(held.begin(), held.end(), hairstyle))
+            for (uint32_t k : own_hair_to_put_back(g_player_model.load(std::memory_order_relaxed)))
+                insert_kit(coll, k);
     }
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};

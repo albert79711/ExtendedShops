@@ -383,7 +383,7 @@ void call_with_alias(size_t site, NativeCallContext* c)
     // its costs is asked as itself; the cells that named the template before still do.
     // 0.32.266 (Nico 10:41: Clean Shaven read "Sold Out" once its costs were its own, 0.32.265): the beard tile too.
     if (site == g_fillout_item_by_name && c->arg_count >= 2 && c->args[1] && c->result &&
-        (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key) && npc_style_has_own_costs(key)) {
+        (!is_reset_item(key) || is_booked_reset_tile(key)) && is_virtual_item(key) && npc_style_has_own_costs(key)) {
         g_orig[site](c);
         if (c->result[0]) {
             const uint32_t stands_on = virtual_template(key);
@@ -400,12 +400,13 @@ void call_with_alias(size_t site, NativeCallContext* c)
     uint32_t tmpl = g_alias[site] && is_virtual_item(key) ? virtual_template(key) : 0;
     // Prices do not need a style to stand on a game item: brows, make-up and grillz of NPCs have none.
     // A style whose own item entry holds its costs (item_tables sync_npc_style_costs) is asked as itself.
-    if (g_cost_site[site] && g_alias[site] && (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key))
+    if (g_cost_site[site] && g_alias[site] && (!is_reset_item(key) || is_booked_reset_tile(key)) &&
+        is_virtual_item(key))
         tmpl = npc_style_has_own_costs(key) ? 0 : price_item(key, tmpl);
     // Price modifiers come from a table of their own (object A +0x90, 32-byte entries) in which only items with
     // a price have an entry. Without one the menu calls a priced style "Sold Out": the template of an NPC
     // hairstyle is free and has none, so the item the price comes from answers.
-    if (g_modifier_site[site] && (!is_reset_item(key) || key == kBeardOffTile) && is_virtual_item(key))
+    if (g_modifier_site[site] && (!is_reset_item(key) || is_booked_reset_tile(key)) && is_virtual_item(key))
         tmpl = price_item(key, tmpl);
     if (!tmpl) {
         if (g_dev_log && is_reset_item(key)) {
@@ -532,6 +533,40 @@ bool answered_as_unworn(const NativeCallContext* c)
             return true;
         }
     return false;
+}
+
+// The scripts' add record (shared.cs func_219DB1: +8 reason E4DF46D5, +0x24 item, +0x28 count) is checked with
+// _INVENTORY_VALIDATE_ITEM_LIST before it is handed to _INVENTORY_ADD_ITEM_BY_GUID: its type is learnt from the
+// first one seen, so that the mod's own add record carries the same (game_calls book_inventory_item).
+void learn_add_record_type(uint64_t list)
+{
+    static std::atomic<bool> learnt{false};
+    if (learnt.load(std::memory_order_relaxed) || list < 0x10000 ||
+        !readable(reinterpret_cast<const void*>(list), 10 * sizeof(uint64_t)))
+        return;
+    const auto* head = reinterpret_cast<const uint64_t*>(list);
+    for (int i = 0; i < 10; ++i) {
+        const uint64_t q = head[i];
+        if (q < 0x10000 || (q >> 47) || !readable(reinterpret_cast<const void*>(q), 0x30))
+            continue;
+        const auto* r = reinterpret_cast<const uint8_t*>(q);
+        uint64_t type = 0;
+        uint32_t reason = 0, count = 0;
+        std::memcpy(&type, r, 8);
+        std::memcpy(&reason, r + 0x08, 4);
+        std::memcpy(&count, r + 0x28, 4);
+        if (reason != 0xE4DF46D5u || count == 0 || count > 1000 || type < 0x10000)
+            continue;
+        note_add_record_type(type);
+        learnt = true;
+        if (g_dev_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "add record type %llX learnt from the game's check of item %08X",
+                          static_cast<unsigned long long>(type), *reinterpret_cast<const uint32_t*>(r + 0x24));
+            g_dev_log(line);
+        }
+        return;
+    }
 }
 
 // After a removal in a shop: every inventory and outfit native the shop's script calls for a while, with its first
@@ -922,8 +957,10 @@ void detour(NativeCallContext* c)
             }
         }
     }
-    if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
+    if (I == g_validate_item_list && c->arg_count >= 2 && c->args) {
         on_inventory_seen(low(c->args[0]));
+        learn_add_record_type(c->args[1]);
+    }
     // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
     // list alone says nothing about a purchase. A purchase's check goes through the game's transaction unlock
     // check, which notes the tile (native_hooks.cpp): then the mod does the work and the purchase is refused.
