@@ -2546,8 +2546,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if (g.intro) {
                 g.slide_start = g.shot_start = now;  // the clocks start when the window shows
             } else {
-                if (g.hover == HOT_SHOW) g.slide_start += dt;  // held while the mouse is on it
-                if (g.hover == HOT_SHOT) g.shot_start += dt;
+                // held while the mouse is on it; never past now (a click sets the clock to now, and a start in the
+                // future made now - start wrap around: the next tick moved one more picture on)
+                if (g.hover == HOT_SHOW) g.slide_start = std::min(g.slide_start + dt, now);
+                if (g.hover == HOT_SHOT) g.shot_start = std::min(g.shot_start + dt, now);
                 bool changed = false;
                 if (now - g.slide_start >= kSlideMs && kShowW > 0) {
                     g.slide = (g.slide + 1) % kSlideCount;
