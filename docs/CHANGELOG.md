@@ -6,6 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.7 - 2026-12-14
+
 ### Fixed
 
 - **NPC styles cost money again with prices on** (preset Complete or Immersive): most NPC hairstyles stand on a style
