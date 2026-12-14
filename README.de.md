@@ -13,10 +13,14 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="https://img.shields.io/github/v/release/iMex6K/ExtendedShops?style=for-the-badge&label=release&color=db2777" alt="Neuestes Release"></a>
+  <a href="https://github.com/iMex6K/ExtendedShops/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/iMex6K/ExtendedShops/build.yml?branch=main&style=for-the-badge&label=build" alt="Build-Status"></a>
+  <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="Lizenz"></a>
+  <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Getestet auf LarpCity und Vodka">
   <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.5.0-1f1f2e?style=for-the-badge" alt="VISE 0.5.0"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="Lizenz"></a>
 </p>
 
 <p align="center"><b>
@@ -32,7 +36,7 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.de.jpg?v=4" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="docs/images/readme/features.de.jpg?v=5" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">

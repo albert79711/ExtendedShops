@@ -9,7 +9,7 @@ features(.de).jpg. To swap a card picture: change its "shot" [file in docs/scree
 """
 import json
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "images", "readme")
@@ -19,8 +19,8 @@ GROUND, CARD, LINE, TEXT, TEXT2, ACCENT = (20, 20, 21), (25, 25, 27), (48, 48, 5
 SS = 2  # drawn at twice the size, scaled down at the end
 
 
-def font(weight, size):
-    for path in (f"/usr/share/fonts/opentype/inter/Inter-{weight}.otf", f"C:/Windows/Fonts/segoeui{'b' if weight != 'Regular' else ''}.ttf",
+def font(weight, size, display=False):
+    for path in (f"/usr/share/fonts/opentype/inter/Inter{'Display' if display else ''}-{weight}.otf", f"/usr/share/fonts/opentype/inter/Inter-{weight}.otf", f"C:/Windows/Fonts/segoeui{'b' if weight != 'Regular' else ''}.ttf",
                  f"/usr/share/fonts/truetype/dejavu/DejaVuSans{'-Bold' if weight != 'Regular' else ''}.ttf"):
         if os.path.exists(path):
             return ImageFont.truetype(path, size * SS)
@@ -74,33 +74,111 @@ def download_button(cfg, lang, path):
     im.resize((w // SS, h // SS), Image.LANCZOS).save(path, optimize=True)
 
 
+def glow(size, spots):
+    """Soft colour light on the ground: [(x, y, radius, colour, strength)] in picture pixels."""
+    layer = Image.new("RGB", size, GROUND)
+    for x, y, r, colour, strength in spots:
+        spot = Image.new("L", size, 0)
+        ImageDraw.Draw(spot).ellipse([x - r, y - r, x + r, y + r], fill=int(255 * strength))
+        spot = spot.filter(ImageFilter.GaussianBlur(r * 0.55))
+        layer.paste(Image.new("RGB", size, colour), (0, 0), spot)
+    return layer
+
+
+def fade(w, h, start, strength=1.0):
+    """A mask that is clear at the top and full at the bottom, from `start` (0..1 of the height) on."""
+    col = Image.new("L", (1, h), 0)
+    for y in range(h):
+        t = max(0.0, (y / h - start) / (1 - start))
+        col.putpixel((0, y), int(255 * strength * (t * t * (3 - 2 * t))))
+    return col.resize((w, h))
+
+
+def card(im, shadow, d, box, c, lang, number, hero=False):
+    """One feature card: the picture fills it, the text sits on a fade at its lower edge."""
+    x, y, w, h = box
+    r = 16 * SS
+    ImageDraw.Draw(shadow).rounded_rectangle([x, y + 14 * SS, x + w, y + h + 22 * SS], r, fill=150)
+    face = Image.new("RGB", (w, h), CARD)
+    if hero:
+        shot = crop(*c["shot"], int(w * 0.62), h)
+        face.paste(shot, (w - shot.width, 0))
+        side = Image.new("L", (shot.width, 1), 0)
+        for px in range(shot.width):
+            t = min(1.0, px / (shot.width * 0.55))
+            side.putpixel((px, 0), int(255 * (1 - t * t * (3 - 2 * t))))
+        face.paste(Image.new("RGB", (shot.width, h), CARD), (w - shot.width, 0), side.resize((shot.width, h)))
+    else:
+        ph = int(h * 0.68)
+        face.paste(crop(*c["shot"], w, ph), (0, 0))
+        face.paste(Image.new("RGB", (w, ph), CARD), (0, 0), fade(w, ph, 0.66))
+    return face, (x, y, w, h, r)
+
+
 def features(cfg, lang, path):
-    cols, pad, gap, inset = 2, 32, 24, 14
-    w = 1600
-    cw = (w - 2 * pad - (cols - 1) * gap) // cols
-    pw = cw - 2 * inset
-    ph = pw // 2
-    th = 176
-    ch = inset + ph + th
-    rows = (len(cfg["cards"]) + cols - 1) // cols
-    h = 2 * pad + rows * ch + (rows - 1) * gap
-    im = Image.new("RGB", (w * SS, h * SS), GROUND)
+    w, pad, gap = 1600, 40, 26
+    head = 170
+    heights = {1: 460, 2: 540, 3: 500}
+    h = pad + head + sum(heights[n] for n in cfg["rows"]) + gap * (len(cfg["rows"]) - 1) + pad
+    W, H = w * SS, h * SS
+    im = glow((W, H), [(int(W * 0.08), int(H * 0.04), 520 * SS, (120, 22, 70), 0.55),
+                       (int(W * 0.95), int(H * 0.42), 460 * SS, (70, 40, 130), 0.4),
+                       (int(W * 0.1), int(H * 0.86), 480 * SS, (110, 24, 72), 0.4)])
     d = ImageDraw.Draw(im)
-    ft, fl = font("SemiBold", 40), font("Regular", 29)
-    for i, c in enumerate(cfg["cards"]):
-        x = (pad + (i % cols) * (cw + gap)) * SS
-        y = (pad + (i // cols) * (ch + gap)) * SS
-        d.rounded_rectangle([x, y, x + cw * SS - 1, y + ch * SS - 1], 12 * SS, fill=CARD, outline=LINE, width=SS)
-        shot = crop(*c["shot"], pw * SS, ph * SS)
-        im.paste(shot, (x + inset * SS, y + inset * SS), rounded_mask(pw * SS, ph * SS, 8 * SS))
-        tx, ty = x + (inset + 10) * SS, y + (inset + ph + 22) * SS
+    # header: title, pink line, one sentence; the logo at the right
+    hx, hy = pad * SS, pad * SS
+    d.text((hx, hy), cfg["header"]["title_" + lang], font=font("Bold", 64, display=True), fill=TEXT)
+    d.rectangle([hx, hy + 88 * SS, hx + 72 * SS, hy + 93 * SS], fill=ACCENT)
+    d.text((hx, hy + 108 * SS), cfg["header"]["text_" + lang], font=font("Regular", 28), fill=TEXT2)
+    logo = Image.open(os.path.join(ROOT, "assets", "logo", "logo_256.png")).convert("RGBA")
+    logo = logo.resize((132 * SS, 132 * SS), Image.LANCZOS)
+    im.paste(logo, (W - pad * SS - logo.width, hy), logo)
+
+    shadow = Image.new("L", (W, H), 0)
+    faces, i, y = [], 0, (pad + head) * SS
+    for n in cfg["rows"]:
+        ch = heights[n] * SS
+        cw = (W - 2 * pad * SS - (n - 1) * gap * SS) // n
+        for k in range(n):
+            c = cfg["cards"][i]
+            faces.append((c, i) + card(im, shadow, d, (pad * SS + k * (cw + gap * SS), y, cw, ch), c, lang, i + 1, hero=n == 1))
+            i += 1
+        y += ch + gap * SS
+    dark = Image.new("RGB", (W, H), (0, 0, 0))
+    im.paste(dark, (0, 0), shadow.filter(ImageFilter.GaussianBlur(22 * SS)))
+    d = ImageDraw.Draw(im)
+    for c, i, face, (x, y, cw, ch, r) in faces:
+        im.paste(face, (x, y), rounded_mask(cw, ch, r))
+        d.rounded_rectangle([x, y, x + cw - 1, y + ch - 1], r, outline=LINE, width=SS)
+        hero = "big_" + lang in c
+        num = f"{i + 1:02d}"
+        if hero:
+            tx, ty = x + 48 * SS, y + 44 * SS
+            d.text((tx, ty), num, font=font("SemiBold", 22), fill=ACCENT)
+            d.text((tx - 4 * SS, ty + 34 * SS), c["big_" + lang], font=font("ExtraBold", 132, display=True), fill=TEXT)
+            d.text((tx, ty + 190 * SS), c["title_" + lang], font=font("SemiBold", 44, display=True), fill=TEXT)
+            d.rectangle([tx, ty + 252 * SS, tx + 64 * SS, ty + 257 * SS], fill=ACCENT)
+            ly, fl = ty + 276 * SS, font("Regular", 26)
+            for line in wrap(d, c["text_" + lang], fl, int(cw * 0.43))[:3]:
+                d.text((tx, ly), line, font=fl, fill=TEXT2)
+                ly += 36 * SS
+            continue
+        small = cw < 600 * SS
+        ft = font("SemiBold", 34 if small else 42, display=True)
+        fl = font("Regular", 23 if small else 26)
+        step = (31 if small else 35) * SS
+        lines = wrap(d, c["text_" + lang], fl, cw - 64 * SS)[:3]
+        tx = x + 32 * SS
+        ty = y + int(ch * 0.68) - (8 if small else 6) * SS
+        d.text((tx, ty - 30 * SS), num, font=font("SemiBold", 20), fill=ACCENT)
         d.text((tx, ty), c["title_" + lang], font=ft, fill=TEXT)
-        d.rectangle([tx, ty + 58 * SS, tx + 44 * SS, ty + 61 * SS - 1], fill=ACCENT)
-        ly = ty + 76 * SS
-        for line in wrap(d, c["text_" + lang], fl, (pw - 20) * SS)[:2]:
+        by = ty + (50 if small else 60) * SS
+        d.rectangle([tx, by, tx + 48 * SS, by + 4 * SS], fill=ACCENT)
+        ly = by + 20 * SS
+        for line in lines:
             d.text((tx, ly), line, font=fl, fill=TEXT2)
-            ly += 38 * SS
-    im.resize((w, h), Image.LANCZOS).save(path, quality=88, optimize=True)
+            ly += step
+    im.resize((w, h), Image.LANCZOS).save(path, quality=90, optimize=True)
 
 
 def main():
