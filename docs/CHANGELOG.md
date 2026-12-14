@@ -6,15 +6,14 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.8 - 2026-12-14
+
 ### Fixed
 
 - Lucia's (and Jason's) own eyebrows come back after a random look or make-up with brows of its own, also while
   an NPC brow colour is worn. Before, many make-ups showed her without eyebrows.
-
-## 1.0.7 - 2026-12-14
-
-### Fixed
-
 - **NPC styles cost money again with prices on** (preset Complete or Immersive): most NPC hairstyles stand on a style
   the game gives away with the Ultimate Edition and were free. Such a style now costs what one of the game's priced
   styles of its kind costs.
