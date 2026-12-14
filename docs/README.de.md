@@ -1,13 +1,13 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
+  <img src="images/readme/banner.jpg?v=1" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
 <h3 align="center">Jede Frisur, jedes Tattoo, Piercing, Make-up, Nageldesign und jeder Grill von GTA VI,<br>in den Shops des Spiels, für Jason und Lucia. Kein Trainer-Menü.</h3>
 
 <p align="center">
-  <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.de.png" alt="Herunterladen" width="358"></a>
+  <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
   <br>
   <sub>Das Setup-Programm kommt mit dem nächsten Release. Bis dahin liegen die Downloads auf der <a href="https://github.com/iMex6K/ExtendedShops/releases">Releases-Seite</a>.</sub>
 </p>
@@ -16,7 +16,7 @@
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="https://img.shields.io/github/v/release/iMex6K/ExtendedShops?style=for-the-badge&label=release&color=db2777" alt="Neuestes Release"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/iMex6K/ExtendedShops/build.yml?branch=main&style=for-the-badge&label=build" alt="Build-Status"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="Lizenz"></a>
+  <a href="../LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="Lizenz"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Getestet auf LarpCity und Vodka">
@@ -30,23 +30,23 @@
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki/Startseite">Wiki</a> ·
-  <a href="README.md">English</a>
+  <a href="../README.md">English</a>
 </b></p>
 
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.de.jpg?v=5" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=5" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/random-loop.gif" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
+  <img src="screenshots/random-loop.gif" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
   <sub>Der Zufalls-Look: alle paar Sekunden ein neuer Look</sub>
 </p>
 
 <a name="installieren"></a>
 
-<img src="docs/images/readme/section-installation.de.jpg" alt="Installation" width="100%">
+<img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Starten.** Es findet deinen Runner (LarpCity oder Vodka), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
@@ -75,7 +75,7 @@
 
 <a name="deine-wahl"></a>
 
-<img src="docs/images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
+<img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
 Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**.
 
@@ -90,30 +90,30 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 
 <a name="screenshots"></a>
 
-<img src="docs/images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
+<img src="images/readme/section-screenshots.de.jpg" alt="Screenshots" width="100%">
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
-    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
-    <td width="50%"><img src="docs/screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
+    <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
+    <td width="50%"><img src="screenshots/nails.jpg" alt="NPC-Nägel im Nagelstudio"><br><sub>NPC-Nägel im Nagelstudio</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+    <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
   </tr>
 </table>
 
 <a name="bekannte-probleme"></a>
 
-<img src="docs/images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
+<img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
@@ -127,7 +127,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 
 <a name="fehler-gefunden"></a>
 
-<img src="docs/images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
+<img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 Im Menü des Mods schreibt **About → Report a problem** die Datei `ExtendedShops_report.txt` (es wird nichts gesendet).
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) und sie anhängen, mit Screenshot, wenn es um etwas
@@ -146,9 +146,9 @@ Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods, jeder ini-Schalter, Texte, Dateien |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
-| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](docs/modding-notes.md) (englisch), [alle Styles](docs/styles), selbst bauen |
+| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 
-<sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. [GPL-3.0](LICENSE) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
+<sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. [GPL-3.0](../LICENSE) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.
 Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt. GTA und Grand Theft Auto sind Marken von
 Take-Two Interactive.</sub>

@@ -1,10 +1,10 @@
 <a name="top"></a>
 # ExtendedShops: das ganze Handbuch
 
-<p><a href="../README.de.md">← Zurück zur kurzen README</a> · <a href="guide.md">English</a> · <b>Deutsch</b></p>
+<p><a href="README.de.md">← Zurück zur kurzen README</a> · <a href="guide.md">English</a> · <b>Deutsch</b></p>
 
 Alles über ExtendedShops an einem Ort: Installieren, jede Funktion, jede Einstellung, andere Mods, bekannte Probleme
-und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](../README.de.md). Im [Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Startseite) steht derselbe Text, eine Seite pro Kapitel.
+und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README.de.md). Im [Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Startseite) steht derselbe Text, eine Seite pro Kapitel.
 
 <details open>
 <summary><b>Inhalt</b></summary>
@@ -603,7 +603,7 @@ Artefakt hoch.
 <img src="images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
 
 Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und
-gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 Lizenziert unter der [GNU General Public License v3.0](../LICENSE) (die Style-Tabellen stammen aus GPL-3.0-Daten).
 

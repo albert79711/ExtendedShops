@@ -115,7 +115,7 @@ def home(src, other):
                 f"**Deutsch** · [English]({HOME[other]})\n\n"
                 "Hier steht alles, was nicht ins kurze README passt. Such dir aus, was du brauchst:\n\n"
                 f"| Seite | Was dort steht |\n|---|---|\n{rows}\n\n"
-                f"[Herunterladen]({WEB}/releases) · [Kurzes README]({WEB}/blob/{BRANCH}/README.de.md) · "
+                f"[Herunterladen]({WEB}/releases) · [Kurzes README]({WEB}/blob/{BRANCH}/docs/README.de.md) · "
                 f"[Fehler melden]({WEB}/issues/new)\n")
     return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=1" alt="ExtendedShops" width="100%"></p>\n\n'
             f"**English** · [Deutsch]({HOME[other]})\n\n"

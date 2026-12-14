@@ -30,7 +30,7 @@
   <a href="#known-issues">Known issues</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
-  <a href="README.de.md">Deutsch</a>
+  <a href="docs/README.de.md">Deutsch</a>
 </b></p>
 
 <a name="features"></a>
@@ -145,7 +145,7 @@ something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wik
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
-<sub>Made by iMex6K, built with the help of Claude. [GPL-3.0](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md).
+<sub>Made by iMex6K, built with the help of Claude. [GPL-3.0](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not
 affiliated with or endorsed by Rockstar Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two
 Interactive.</sub>

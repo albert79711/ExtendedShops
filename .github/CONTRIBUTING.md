@@ -1,14 +1,14 @@
 # Contributing to ExtendedShops
 
-Thanks for helping. This page is the short version; how the mod works is in [docs/guide.md](docs/guide.md) and what
-we learned about the game in [docs/modding-notes.md](docs/modding-notes.md).
+Thanks for helping. This page is the short version; how the mod works is in [docs/guide.md](../docs/guide.md) and what
+we learned about the game in [docs/modding-notes.md](../docs/modding-notes.md).
 
 ## Build
 
 - **The mod:** `./build.sh` (Linux, WSL or MSYS2 with MinGW-w64, posix threads) writes `build/ExtendedShops.asi`.
   It compiles only what changed; `./build.sh clean` starts over. The build must stay free of warnings.
 - **With CMake** (for editors, writes `compile_commands.json`):
-  `cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release`, then
+  `cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=tools/cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release`, then
   `cmake --build build/cmake -j`. `build.sh` stays the build the CI and the releases use.
 - **The style converter:** `cargo build --release` in `tools/esconvert`.
 - **The scripts in `tools/`:** `pip install -r tools/requirements.txt`.
@@ -42,6 +42,6 @@ say in the pull request what you tried there.
 ## Pull requests
 
 - One topic per pull request, with what changed and how it was checked.
-- Keep `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and add
-  a line to `CHANGELOG.md` for anything a player notices.
+- Keep `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and
+  add a line to `docs/CHANGELOG.md` for anything a player notices.
 - The version is `kVersion` in `src/plugin/plugin_main.cpp`. Releases are made by the maintainer only.
