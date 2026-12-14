@@ -6,7 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- A hairstyle of the game bought at the barber stays on after leaving the shop; the hairstyle worn before no
+  longer comes back a few seconds later (issue #146).
 
 ## 1.0.20 - 2026-12-14
 

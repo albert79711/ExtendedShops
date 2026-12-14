@@ -99,6 +99,31 @@ bool describe(uint32_t kit, AppearanceItem& out)
     return false;
 }
 
+// The hairstyles the game's barbers sell. The appearance table (Z-ROX data) holds the NPC hairstyles and the hair
+// colours, not these: before 1.0.21 a bought game hairstyle was no hairstyle to the mod, so the head counted as bare
+// and the own hairstyle worn before went back on outside the barber (issue #146, Vodka log 2026-12-14 15:42:53).
+// The kit list of character_kits_streamed.zmt marks them; a game hairstyle's item key is its kit key.
+bool is_game_hairstyle(uint32_t item)
+{
+    static const std::unordered_set<uint32_t> game_hair = [] {
+        std::unordered_set<uint32_t> set;
+        for (const HairDuplicate& h : kHairDuplicates)
+            if (h.shop_item)
+                set.insert(h.kit);
+        return set;
+    }();
+    return item && game_hair.count(item) != 0;
+}
+
+std::vector<uint32_t> game_hairstyles()
+{
+    std::vector<uint32_t> items;
+    for (const HairDuplicate& h : kHairDuplicates)
+        if (h.shop_item)
+            items.push_back(h.kit);
+    return items;
+}
+
 // Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
 // Tattoos and piercings go by their kit category (the exact body position), the rest by Z-ROX group and page.
 uint64_t slot_of(uint32_t kit)
@@ -300,6 +325,13 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     if (slot)
         kits.erase(std::remove_if(kits.begin(), kits.end(), [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
                    kits.end());
+    // A game hairstyle has no slot of the mod's (not in the appearance table), yet it takes the hair slot like any
+    // other: the kept NPC hairstyle goes, or the next dressing would put it back over the one just bought.
+    if (is_game_hairstyle(kit))
+        std::erase_if(kits, [](uint32_t k) {
+            AppearanceItem o{};
+            return describe(k, o) && o.group == StyleGroup::Hair && o.sub_page == 0;
+        });
     if (npc && std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter)
         kits.push_back(kit);
     if (kits.size() != before || npc) {
@@ -2467,13 +2499,13 @@ bool unmark_game_hair_beside_kept_hair(uint32_t model)
     }
     if (!kept_hair_worn)
         return false;
-    for (const AppearanceItem& a : kAppearanceItems)
-        if (a.group == StyleGroup::Hair && a.sub_page == 0 && inventory_item_worn(inventory, a.hash)) {
+    for (uint32_t item : game_hairstyles())
+        if (inventory_item_worn(inventory, item)) {
             int64_t answer = -1;
-            const TakeOff step = take_off_inventory_item(inventory, a.hash, &answer);
+            const TakeOff step = take_off_inventory_item(inventory, item, &answer);
             log("game hairstyle %08X was still marked worn beside the kept NPC hairstyle in inventory %08X: %s "
                 "(answer %llX)",
-                a.hash, inventory, step == TakeOff::Asked ? "taken off there" : "could not be taken off",
+                item, inventory, step == TakeOff::Asked ? "taken off there" : "could not be taken off",
                 static_cast<unsigned long long>(answer));
         }
     return false;

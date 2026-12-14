@@ -48,6 +48,11 @@ bool is_hair_kit(uint32_t kit)
                 for (uint32_t k : kits_of_item(a.hash))
                     g_hair_kit_set.insert(k);
             }
+        for (uint32_t item : game_hairstyles()) {
+            g_hair_kit_set.insert(item);
+            for (uint32_t k : kits_of_item(item))
+                g_hair_kit_set.insert(k);
+        }
         for (uint32_t h : kVirtualHairKits)
             g_hair_kit_set.insert(h);
         // The tied hairstyles of the ini always count as hair

@@ -106,6 +106,8 @@ void log(const char* fmt, A... a)
     g_log(line);
 }
 bool describe(uint32_t kit, AppearanceItem& out);
+bool is_game_hairstyle(uint32_t item);   // a hairstyle the game's barbers sell (not in the appearance table)
+std::vector<uint32_t> game_hairstyles(); // all of them
 uint64_t slot_of(uint32_t kit);
 
 // While a random look is on, the file keeps the look before it (0.32.22): what the random look gave never reaches

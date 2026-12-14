@@ -367,9 +367,7 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
 
 void remember_own_hair_item(uint32_t model, uint32_t item)
 {
-    AppearanceItem a{};
-    if (!model || !item || is_virtual_item(item) || !describe(item, a) || a.group != StyleGroup::Hair ||
-        a.sub_page != 0)
+    if (!model || !item || is_virtual_item(item) || !is_game_hairstyle(item))
         return;
     std::vector<uint32_t> kits = kits_of_item(item);
     if (kits.empty())
@@ -433,9 +431,7 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
     }
     if (!slot_taken && inventory && inventory_calls_ready())
         for (uint32_t item : own_styles_of_this_character(shop, who)) {
-            AppearanceItem a{};
-            if (!describe(item, a) || a.group != StyleGroup::Hair || a.sub_page != 0 ||
-                !inventory_item_count(inventory, item))
+            if (!is_game_hairstyle(item) || !inventory_item_count(inventory, item))
                 continue;
             int64_t answer = -1;
             const bool asked = put_on_inventory_item(inventory, item, &answer);
