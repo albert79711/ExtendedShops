@@ -6,6 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.27 - 2026-12-14
+
 ### Fixed
 
 - Bought styles go on again after loading a save, also when another mod (a VISE script or plugin) put a look on
