@@ -405,7 +405,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die rechte untere Ecke des Logos |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
-| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist |
+| `start_message` | 1 | Eine Meldung ein paar Sekunden nach dem Laden, dass der Mod geladen ist (nicht beim ersten Start, dann öffnet sich die Einrichtung) |
 | `ready_message` | 1 | Mit `preload_npc_outfits=1`: eine zweite Meldung, sobald alle NPC-Styles geladen sind |
 | `developer` | 0 | Für die Entwicklung: zusätzliche Log-Zeilen und eine Menü-Aktion, die Daten für die Generatoren in `tools/` schreibt |
 | `groups` | alle | Arten von Styles, die geöffnet werden: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |
