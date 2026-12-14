@@ -1432,6 +1432,20 @@ void book_one_style(BookJob& job, uint32_t item)
     job.asked.push_back(item);
 }
 
+// A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
+// player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
+// 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
+void mark_booked_styles_worn(const BookJob& job)
+{
+    for (uint32_t k : job.asked)
+        if (inventory_item_count(job.inventory, k) && !inventory_item_worn(job.inventory, k)) {
+            int64_t answer = -1;
+            const bool asked = put_on_inventory_item(job.inventory, k, &answer);
+            log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
+                asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
+        }
+}
+
 void book_next_style()
 {
     std::lock_guard<SafeMutex> g(g_book_mutex);
@@ -1439,6 +1453,7 @@ void book_next_style()
     const uint64_t now = GetTickCount64();
     if (job.check_at && now >= job.check_at) {
         job.check_at = 0;
+        mark_booked_styles_worn(job);
         log_booked_counts(job);
         job.asked.clear();
     }
