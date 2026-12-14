@@ -1,4 +1,6 @@
 #include "fit/body_fit.hpp"
+
+#include "fit/body_fit_guard.hpp"
 #include "game/state_file.hpp"
 #include "dev/dev_triggers.hpp"
 
@@ -503,6 +505,7 @@ bool repl_one(size_t idx, int rig)
         r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
     if (want && r.raw != 0xFFFF && h == r.raw) {
         // still ours from before a hot reload (the slot was in use when the old instance left)
+        body_fit_guard_note_switch();
         r.ours = true;
         r.own = saved_own(r.hash);
         if (g_log && !g_pass_quiet) {
@@ -528,7 +531,13 @@ bool repl_one(size_t idx, int rig)
             r.failed = true;
             snprintf(line, sizeof line, "body fit: converted file %s for model %016llX could not be opened",
                      r.path.c_str(), (unsigned long long)r.hash);
+        } else if (!body_fit_guard_game_opens(g_dir_utf8 + r.path)) {
+            // 1.0.25: the game ends in its own int3 when a slot points at a file it cannot open (Vodka 0.7.2 report)
+            r.failed = true;
+            snprintf(line, sizeof line, "body fit: the game cannot open the converted file %s for model %016llX",
+                     r.path.c_str(), (unsigned long long)r.hash);
         } else {
+            body_fit_guard_note_switch();
             r.own = h;
             save_own(r.hash, h);
             set_handle(str, r.raw);
@@ -1079,7 +1088,12 @@ void body_fit_reload_converted_later(const std::wstring& file)
     std::lock_guard<std::mutex> l(g_reload_mx);
     g_reload_file = file;
 }
-void body_fit_set(bool on) { g_on = on; }
+void body_fit_set(bool on)
+{
+    if (on && !g_on)
+        body_fit_guard_clear_pause();
+    g_on = on;
+}
 bool body_fit_list_skipped() { return g_list_skipped; }
 // Every part model of every kit in store 0, for esconvert (--kitmodels): styles whose models are not in
 // the shipped list (unnamed in the name list, NPC kits the mod found later) get converted too; esconvert reads the
@@ -1401,6 +1415,7 @@ void body_fit_shutdown()
     undo_all();
     g_repl_cursor = 0;
     repl_tick(0, 0); // slots that are not in use get their own files back (all at once, no time limit)
+    body_fit_guard_clean_end();
 }
 // After a character switch, slots the new character's own styles hold (both wore the same hair) keep
 // the file converted for the other body: Lucia showed Jason's raised hair tie / a box above her head (Nico 19:18).

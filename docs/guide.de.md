@@ -434,7 +434,6 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `notice_corner` | 0 | Ecke dieses Fensters: 0 oben rechts, 1 oben links, 2 unten rechts, 3 unten links |
 | `check_updates` | 1 | Fragt GitHub einmal pro Spielstart, ob es ein neueres Release gibt. Es wird nichts heruntergeladen |
 | `pause_icon` | 1 | Die ExtendedShops-Zeile im Pause-Menü zeigt das Logo des Mods |
-| `purchase_guard` | 1 | Ein Kauf im Shop ohne deinen Bestätigen-Druck wird abgelehnt |
 | `npc_guard` | 1 | Ein NPC mit dem anderen Körper zeigt nie eine für deine Figur angepasste Style-Datei: er bekommt einen passenden Style seines eigenen Körpers |
 | `body_fit` | 1 | Hat das Spiel denselben Style schon für deinen Körper, wird dieses Modell benutzt |
 | `tattoo_hair` | 1 | Die Vorschauen von Kopf & Hals können bei Tattoos und Piercings des Mods die Haare zurückbinden |

@@ -6,7 +6,14 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Picked-up cash, jewelry and other loot are booked again, and valuables can be sold to fences, also after a visit to
+  a style shop (issue 150). The mod's own purchase lock is gone (ini `purchase_guard` no longer exists).
+- A converted style file the game cannot open no longer crashes the game: the style keeps the game's own model and
+  `body_fit_files.log` names the file. If a game session still ends while converted styles are on, the next start
+  leaves them off (with a message) instead of crashing again; switching "Use the game's own model for this body
+  first" on in the mod's window tries again.
 
 ## 1.0.22 - 2026-12-14
 

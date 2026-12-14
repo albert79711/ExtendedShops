@@ -424,7 +424,6 @@ Changes in the ini are read at the next game start.
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
 | `check_updates` | 1 | Asks GitHub once per game start whether a newer release exists. Nothing is downloaded |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
-| `purchase_guard` | 1 | A shop purchase without your confirm press is refused |
 | `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body |
 | `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
@@ -597,14 +596,14 @@ scripts in `tools/`).
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
-| `convert.cpp`, `body_fit.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
-| `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp` | Finding the game image, calling native handlers directly, the game's window, text conversion |
+| `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |

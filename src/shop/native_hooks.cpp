@@ -149,7 +149,9 @@ void detour_lootable(NativeCallContext* c)
 bool purchase_check_fix(uint32_t error)
 {
     const RuleSettings& s = g_rules->settings();
-    if (!s.enabled || !s.unlock_locked_styles)
+    // Only while a style shop's menu is open: cash, loot and other items the game refuses elsewhere (issue 150)
+    // keep the game's answer.
+    if (!s.enabled || !s.unlock_locked_styles || !shop_menu_open())
         return false;
     const uint32_t item = last_previewed_kit();
     const bool npc = item && is_virtual_item(item);
