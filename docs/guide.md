@@ -490,7 +490,7 @@ All in `bin\plugins\ExtendedShops\`:
 | `esconvert.exe`, `convert_models.txt` | The converter and the list of models it converts |
 | `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
 | `reported_styles.txt` | Styles you reported as looking wrong |
-| `ExtendedShops_report.txt`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
@@ -528,8 +528,8 @@ All in `bin\plugins\ExtendedShops\`:
 > [!TIP]
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new). The quickest way: in the mod's menu, **About** →
-**Report a problem** writes `ExtendedShops_report.txt` (version, runner, settings, worn styles, the end of the log;
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
+**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of the log;
 nothing is sent). Attach it, or add by hand:
 
 1. `ExtendedShops.log` from `bin\plugins\ExtendedShops\` (after a crash also `ExtendedShops.previous.log`, since the

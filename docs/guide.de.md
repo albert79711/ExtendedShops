@@ -502,7 +502,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `esconvert.exe`, `convert_models.txt` | Der Konverter und die Liste der Modelle, die er umwandelt |
 | `converted.txt`, `convert_*.txt`, Ordner `converted\` | Was der Konverter angepasst hat, sein Fortschritt und seine Fehler, und die angepassten Kopien |
 | `reported_styles.txt` | Styles, die du als falsch gemeldet hast |
-| `ExtendedShops_report.txt`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
+| `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
 
@@ -545,8 +545,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 > Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
 > bekannt und hängen vom Style ab.
 
-[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new). Am schnellsten: im Menü des Mods schreibt **About** →
-**Report a problem** die Datei `ExtendedShops_report.txt` (Version, Runner, Einstellungen, getragene Styles, das Ende
+[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods schreibt **About** →
+**Report a problem** eine Berichtsdatei nach `plugins\ExtendedShops\reports\` (Version, Runner, Einstellungen, getragene Styles, das Ende
 des Logs; es wird nichts gesendet). Häng sie an, oder leg von Hand dazu:
 
 1. `ExtendedShops.log` aus `bin\plugins\ExtendedShops\` (nach einem Absturz auch `ExtendedShops.previous.log`, weil

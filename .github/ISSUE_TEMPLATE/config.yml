@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Questions and help
+    url: https://github.com/iMex6K/ExtendedShops/wiki
+    about: Installing, settings, other mods and known issues are in the wiki.
   - name: What helps in a bug report
     url: https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug
-    about: Where the log is and what else to attach.
+    about: Where the log and the report file are and what else to attach.

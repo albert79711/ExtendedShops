@@ -130,8 +130,8 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
-In the mod's menu, **About → Report a problem** writes `ExtendedShops_report.txt` (nothing is sent).
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new) and attach it, with a screenshot if it is about
+In the mod's menu, **About → Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (nothing is sent).
+[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) and attach it, with a screenshot if it is about
 something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 
 ---

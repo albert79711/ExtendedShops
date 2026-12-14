@@ -131,8 +131,8 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 
 <img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
-Im Menü des Mods schreibt **About → Report a problem** die Datei `ExtendedShops_report.txt` (es wird nichts gesendet).
-[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) und sie anhängen, mit Screenshot, wenn es um etwas
+Im Menü des Mods schreibt **About → Report a problem** eine Berichtsdatei nach `plugins\ExtendedShops\reports\` (es wird nichts gesendet).
+[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) und sie anhängen, mit Screenshot, wenn es um etwas
 Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 
 ---

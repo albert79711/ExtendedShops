@@ -2,29 +2,83 @@ name: Bug report
 description: Something in ExtendedShops does not work as it should
 labels: [bug]
 body:
-  - type: textarea
-    id: what
+  - type: markdown
     attributes:
-      label: What happened?
-      description: What you did, what you expected, what you saw instead. A screenshot helps.
-    validations:
-      required: true
+      value: |
+        Look at [Known issues](https://github.com/iMex6K/ExtendedShops#known-issues) first.
+        Quickest way: in the mod's menu, **About → Report a problem** writes a report file into
+        `plugins\ExtendedShops\reports\` (nothing is sent). Attach it below.
   - type: input
     id: version
     attributes:
       label: ExtendedShops version
-      description: First line of ExtendedShops.log, or the About page of the mod's menu.
+      description: About page of the mod's menu, or the first line of ExtendedShops.log.
+      placeholder: "1.0.20"
+    validations:
+      required: true
+  - type: dropdown
+    id: runner
+    attributes:
+      label: Runner
+      options:
+        - LarpCity
+        - Vodka
+        - Other (write it below)
     validations:
       required: true
   - type: input
-    id: setup
+    id: runner_version
     attributes:
-      label: Game runner, VISE version and other mods
-      placeholder: "LarpCity, VISE 0.5.0, no other look mods"
+      label: Runner version, VISE version, other mods
+      placeholder: "LarpCity 1.2, VISE 0.5.0, no other look mods"
+  - type: dropdown
+    id: character
+    attributes:
+      label: Character
+      options:
+        - Lucia
+        - Jason
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: start
+    attributes:
+      label: When did it happen?
+      options:
+        - After a fresh game start
+        - After a hot reload (new .asi while the game ran)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw. Which shop, tab and style, if it is about one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to the barber
+        2. Open Creative Styles
+        3. ...
   - type: textarea
     id: files
     attributes:
-      label: Log and report file
+      label: Report, log and screenshots
       description: >
-        Drag in ExtendedShops.log from bin\plugins\ExtendedShops\ (after a crash also ExtendedShops.previous.log)
-        and, if you can, ExtendedShops_report.txt (menu, About, "Report a problem").
+        Drag files in here: the report file from plugins\ExtendedShops\reports\, ExtendedShops.log from
+        plugins\ExtendedShops\ (after a crash also ExtendedShops.previous.log), and a screenshot if it is about
+        something you see.
+    validations:
+      required: true
