@@ -1088,6 +1088,16 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             if (real != kit)
                 remove_collection_item(coll, real);
     }
+    // Without the mod's hairstyle the preview showed the character bald: the own hair the tile gives back is in it
+    if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair))) {
+        const auto hairstyle = [&](uint32_t k) {
+            AppearanceItem a{};
+            return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
+        };
+        if (std::any_of(kits.begin(), kits.end(), hairstyle) || std::any_of(held.begin(), held.end(), hairstyle))
+            for (uint32_t k : own_hair_to_put_back(g_player_model.load(std::memory_order_relaxed)))
+                insert_kit(coll, k);
+    }
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     if (player.valid()) {

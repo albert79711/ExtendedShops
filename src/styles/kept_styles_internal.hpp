@@ -87,6 +87,7 @@ extern SafeMutex g_mutex;
 extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
+extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
@@ -308,6 +309,14 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
 extern std::atomic<uint32_t> g_help_remove_asked;
 uint32_t inventory_of_model(uint32_t model);
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
+// 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
+// (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
+// hairstyle a character wore last; when a remove tile takes the mod's hair off, that hair goes back into the look (or,
+// never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
+bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's
+void remember_own_hairstyle(EntityHandle ped, uint32_t model);
+std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where = nullptr);
+std::vector<uint32_t> owed_hair_kits(uint32_t model); // put into every look of the player for a while after a removal
 
 // ---- the random look ------------------------------------------------------------------------------------------
 

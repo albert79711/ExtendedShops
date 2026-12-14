@@ -312,6 +312,138 @@ void watch_removal(EntityHandle ped)
 
 namespace {
 
+struct OwedHair {
+    uint32_t model = 0;
+    std::vector<uint32_t> kits;
+    uint64_t until = 0;
+};
+OwedHair g_owed_hair; // script thread only
+
+// The kits of the game's own hairstyles on the ped (NPC hairstyles are the mod's, not the character's own).
+std::vector<uint32_t> own_hair_worn(const std::vector<uint32_t>& on)
+{
+    std::vector<uint32_t> out;
+    for (uint32_t k : on)
+        if (!is_virtual_item(k) && is_hair_kit(k))
+            out.push_back(k);
+    return out;
+}
+
+} // namespace
+
+void remember_own_hairstyle(EntityHandle ped, uint32_t model)
+{
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - checked < 5000 || g_state != Dress::Idle || !ped.valid() || !outfit_calls_ready())
+        return;
+    checked = now;
+    // Only the look the character really keeps: not a shop's preview, not the studio's tied-back hair, not a roll
+    if (in_style_shop() || ms_since_last_preview() < 30000 || tied_hair_in_use() || random_look_on())
+        return;
+    if (model != kLuciaModel && model != kJasonModel)
+        return;
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::vector<uint32_t> hair = own_hair_worn(on);
+    if (hair.empty())
+        return;
+    std::sort(hair.begin(), hair.end());
+    std::lock_guard<SafeMutex> g(g_mutex);
+    std::vector<uint32_t>& known = g_own_hair[model];
+    if (known == hair)
+        return;
+    known = hair;
+    g_dirty = true;
+    std::string words;
+    for (uint32_t k : hair) {
+        char w[12];
+        std::snprintf(w, sizeof w, " %08X", k);
+        words += w;
+    }
+    log("own hairstyle of model %08X remembered (the game's, put back by a remove tile):%s", model, words.c_str());
+}
+
+std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_own_hair.find(model); it != g_own_hair.end() && !it->second.empty()) {
+            if (where)
+                *where = "the own hairstyle worn last";
+            return it->second;
+        }
+    }
+    const uint32_t item = model == kLuciaModel   ? g_options.tattoo_hair_lucia
+                          : model == kJasonModel ? g_options.tattoo_hair_jason
+                                                 : 0;
+    if (!item)
+        return {};
+    std::vector<uint32_t> kits = kits_of_item(item);
+    if (kits.empty())
+        kits.push_back(item);
+    if (where)
+        *where = "the character's short hairstyle of the game (no own hairstyle seen yet)";
+    return kits;
+}
+
+std::vector<uint32_t> owed_hair_kits(uint32_t model)
+{
+    if (g_owed_hair.model != model || GetTickCount64() >= g_owed_hair.until)
+        return {};
+    return g_owed_hair.kits;
+}
+
+namespace {
+
+// A hairstyle of the mod's took the place of the character's own: without it the head stays bare. An own hairstyle
+// the inventory holds is put on (the game wears it again); without one, the own hair goes back into the look, the
+// way the character's hair was before any purchase. Into the character's stored outfit too: the shop puts that on.
+void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, ResetShop shop, int who)
+{
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts)) {
+        // Taken off a moment ago: the ped's list shows it for a little longer
+        std::erase_if(
+            on, [](uint32_t k) { return std::find(g_take_off.begin(), g_take_off.end(), k) != g_take_off.end(); });
+        if (!own_hair_worn(on).empty()) {
+            log("the mod's styles removed in a shop: own hairstyle: one of the game's is worn");
+            return;
+        }
+    }
+    if (inventory && inventory_calls_ready())
+        for (uint32_t item : own_styles_of_this_character(shop, who)) {
+            AppearanceItem a{};
+            if (!describe(item, a) || a.group != StyleGroup::Hair || a.sub_page != 0 ||
+                !inventory_item_count(inventory, item))
+                continue;
+            int64_t answer = -1;
+            const bool asked = put_on_inventory_item(inventory, item, &answer);
+            log("the mod's styles removed in a shop: no own hairstyle worn, own hairstyle %08X of the inventory: %s "
+                "(request %lld)",
+                item, asked ? "the game was asked to put it on" : "could not be put on",
+                static_cast<long long>(answer));
+            if (asked)
+                return;
+        }
+    const char* where = "";
+    const std::vector<uint32_t> kits = own_hair_to_put_back(model, &where);
+    if (kits.empty()) {
+        log("the mod's styles removed in a shop: no own hairstyle known for model %08X", model);
+        return;
+    }
+    if (const uint32_t stored = stored_outfit_of_player())
+        for (uint32_t k : kits)
+            insert_kit(stored, k);
+    g_owed_hair = {model, kits, GetTickCount64() + 60000};
+    g_put_on_extra.insert(g_put_on_extra.end(), kits.begin(), kits.end());
+    g_shop_ped_refresh = true;
+    log("the mod's styles removed in a shop: the inventory holds no own hairstyle, %s goes back into the look (%zu "
+        "kits, first %08X)",
+        where, kits.size(), kits[0]);
+}
+
 void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, const ResetAction& act,
                       const RemoveFilter& f, uint32_t tile, uint32_t inventory_in, bool quiet)
 {
@@ -448,45 +580,6 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 }
             }
         }
-        // A hairstyle of the mod's took the place of the character's own: without it one of the game's own must
-        // be worn again, or the head stays bare. The first own hairstyle the inventory holds is put on.
-        if (action->shop == ResetShop::Barber && removed && (tile || f.hairstyles())) {
-            uint32_t own_hair = 0;
-            bool wears_own = false;
-            for (uint32_t item : own_styles_of_this_character(action->shop, f.who)) {
-                const AppearanceItem* a = nullptr;
-                for (const AppearanceItem& known : kAppearanceItems)
-                    if (known.hash == item) {
-                        a = &known;
-                        break;
-                    }
-                const bool hairstyle = a && a->group == StyleGroup::Hair && a->sub_page == 0;
-                const uint32_t n = inventory_item_count(inventory, item);
-                const bool worn = n && inventory_item_worn(inventory, item);
-                if (n && g_options.developer)
-                    log("dev: remove tile: own style %08X (%s): held, %s", item,
-                        hairstyle ? "hairstyle"
-                        : a       ? "other kind"
-                                  : "kind unknown",
-                        worn ? "WORN" : "not worn");
-                if (!n || !hairstyle)
-                    continue;
-                if (worn)
-                    wears_own = true;
-                else if (!own_hair)
-                    own_hair = item;
-            }
-            if (!wears_own && own_hair) {
-                int64_t answer = -1;
-                const bool asked = put_on_inventory_item(inventory, own_hair, &answer);
-                log("the mod's styles removed in a shop: no own hairstyle worn, own hairstyle %08X: %s (request %lld)",
-                    own_hair, asked ? "the game was asked to put it on" : "could not be put on",
-                    static_cast<long long>(answer));
-            } else {
-                log("the mod's styles removed in a shop: own hairstyle: %s",
-                    wears_own ? "one is worn" : "the inventory holds none");
-            }
-        }
     }
     if (!g_removal_check.empty() && !g_removal_check_at)
         g_removal_check_at = GetTickCount64() + 2000;
@@ -579,7 +672,17 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (!quiet)
         trace_item_natives(45000);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
+    const bool hair_taken = std::any_of(g_take_off.begin(), g_take_off.end(), [](uint32_t k) {
+        AppearanceItem a{};
+        return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
+    });
+    const bool put_hair = action->shop == ResetShop::Barber && hair_taken;
+    if (put_hair)
+        put_own_hair_back(ped, model, inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed),
+                          action->shop, f.who);
     g_take_off.clear();
+    if (put_hair && !g_put_on_extra.empty())
+        start_dressing(ped, model, true);
     if (quiet)
         return;
     if (!g_options.removed_text.empty() &&
@@ -588,7 +691,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         !show_shop_hint(host, g_options.mod_name, g_options.removed_text, 6.0f))
         show_message(host, g_options.mod_name, g_options.removed_text, 7.0f, g_log);
     else if (!g_options.removed_text.empty() && !g_options.removed_alert)
-        log("the mod's styles removed in a shop: message shown in the hint box");
+        log("the mod's styles removed in a shop: message shown %s",
+            overlay_ready() ? "in the mod's small window" : "in the game's hint box (the small window is not there)");
 }
 
 } // namespace

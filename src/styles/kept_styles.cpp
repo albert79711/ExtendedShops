@@ -51,6 +51,10 @@ std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_k
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_off;
 
+// ped model -> the kits of the game's own hairstyle the character wore last (seen on the ped outside the shops), so
+// a remove tile can give the character its own hair back. Guarded by g_mutex.
+std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
+
 uint32_t g_pending_kit = 0; // passed the purchase check, waiting for the apply
 
 uint64_t g_pending_ms = 0;
@@ -140,6 +144,14 @@ void save_locked()
             std::snprintf(line, sizeof line, "off %08X %08X\n", model, k);
             text += line;
         }
+    if (!g_own_hair.empty())
+        text += "; \"hair\": the game's own hairstyle the character wore last (put back when a remove tile takes "
+                "the mod's hair off).\n";
+    for (const auto& [model, kits] : g_own_hair)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "hair %08X %08X\n", model, k);
+            text += line;
+        }
     const std::wstring tmp = g_file + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
@@ -156,6 +168,7 @@ void load_locked()
     g_kept.clear();
     g_off.clear();
     g_free.clear();
+    g_own_hair.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
@@ -165,6 +178,12 @@ void load_locked()
         if (std::sscanf(line, "free %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_free[model];
             if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
+        if (std::sscanf(line, "hair %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_own_hair[model];
+            if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
             continue;
         }
@@ -808,8 +827,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         return;
     const std::vector<uint32_t> take_off = std::move(g_take_off);
     g_take_off.clear();
-    const std::vector<uint32_t> put_extra = std::move(g_put_on_extra);
+    std::vector<uint32_t> put_extra = std::move(g_put_on_extra);
     g_put_on_extra.clear();
+    // The own hair a remove tile gave back goes into every look of the player for a while (the shop's own ped too)
+    for (uint32_t k : owed_hair_kits(model))
+        if (std::find(put_extra.begin(), put_extra.end(), k) == put_extra.end())
+            put_extra.push_back(k);
     size_t taken_off = 0;
     g_dressing = true;
     struct OtherChar {
@@ -2207,6 +2230,88 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
     }
 }
 
+// The NPC make-ups and nails a shop showed in this visit that were not bought, and are not among the styles it shows
+// right now. `latest`: when the shop last put anything into a preview.
+std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_showing)
+{
+    constexpr uint64_t kVisitMs = 10 * 60 * 1000;
+    constexpr uint64_t kBurstMs = 600; // the styles of one highlight reach the previews within this
+    std::vector<uint32_t> out;
+    const uint64_t now = GetTickCount64();
+    std::vector<std::pair<uint32_t, uint64_t>> shown;
+    uint64_t latest = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_mutex);
+        for (const auto& [kit, at] : g_previewed_ms) {
+            AppearanceItem a{};
+            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || !describe(kit, a) ||
+                (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
+                continue;
+            shown.emplace_back(kit, at);
+        }
+        for (const auto& [kit, at] : g_previewed_ms)
+            latest = std::max(latest, at);
+    }
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto kept = g_kept.find(model);
+    for (const auto& [kit, at] : shown) {
+        if (shop_still_showing && at + kBurstMs >= latest)
+            continue; // the tile the player is on
+        if (kit == g_bought_makeup.load(std::memory_order_relaxed) ||
+            kit == g_bought_nails.load(std::memory_order_relaxed))
+            continue;
+        if (kept != g_kept.end() && std::find(kept->second.begin(), kept->second.end(), kit) != kept->second.end())
+            continue;
+        out.push_back(kit);
+    }
+    return out;
+}
+
+// 0.32.374 (Nico 2026-12-14: an NPC make-up looked at in the barber's list stayed on without a purchase, back in the
+// barber's main menu and after leaving). The game takes the make-up shown before off its ped by kit category; NPC
+// make-ups and nails have categories of their own, so nothing of the game's ever took them off again. Like the
+// game's own preview, a style that was shown but not bought leaves the player and the shop's ped as soon as the shop
+// shows something else, and it is not kept in the character's stored outfit.
+void take_off_unbought_previews(EntityHandle ped, uint32_t model)
+{
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    if (g_state != Dress::Idle || now - checked < 300 || !model || !ped.valid())
+        return;
+    checked = now;
+    const bool showing = !shop_closed_since_preview() && ms_since_last_preview() < kShopQuietMs;
+    const std::vector<uint32_t> unbought = unbought_npc_previews(model, showing);
+    if (unbought.empty())
+        return;
+    const EntityHandle other = shop_ped();
+    std::vector<EntityHandle> peds{ped};
+    if (other.valid() && !(other == ped))
+        peds.push_back(other);
+    std::vector<uint32_t> off;
+    const bool was = g_dressing.exchange(true);
+    for (const EntityHandle& who : peds) {
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(who, on, parts))
+            continue;
+        for (uint32_t kit : unbought)
+            if (wears(on, parts, kit)) {
+                take_style_off_ped(who, kit);
+                if (std::find(off.begin(), off.end(), kit) == off.end())
+                    off.push_back(kit);
+            }
+    }
+    if (!off.empty())
+        if (const uint32_t stored = stored_outfit_of_player())
+            for (uint32_t kit : off)
+                remove_collection_item(stored, kit);
+    g_dressing = was;
+    static int lines = 0;
+    for (uint32_t kit : off)
+        if (lines < 60 && ++lines)
+            log("NPC style %08X was shown by the shop but not bought: taken off%s", kit,
+                showing ? " (the shop shows something else now)" : " (the shop is closed)");
+}
+
 // In passes 0.7 s apart (the game works its inventory requests off between frames): first the older ones
 // of the kind are marked not worn, then, once none of them is, the one bought last is marked worn.
 void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
@@ -2699,6 +2804,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     note_other_characters_ped(host, model);
     take_off_replaced_makeup_and_nails(ped, model);
     clear_styles_the_shop_used_up(ped);
+    take_off_unbought_previews(ped, model);
+    remember_own_hairstyle(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;

@@ -17,6 +17,8 @@ uint32_t g_real_hair_model = 0;
 
 std::atomic<uint64_t> g_tied_ms{0}; // when the tied hair last went into a preview
 
+} // namespace
+
 // Script thread: kits_of_item reads the game's outfit records (cached there).
 bool is_hair_kit(uint32_t kit)
 {
@@ -42,8 +44,6 @@ bool is_hair_kit(uint32_t kit)
     }
     return g_hair_kit_set.count(kit) != 0;
 }
-
-} // namespace
 
 // 0.32.154 (Nico 17:13): switched in the studio panel (T / R3); -1 = the ini's tattoo_hair
 std::atomic<int> g_tie_hair_switch{-1};
