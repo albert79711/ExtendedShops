@@ -313,14 +313,14 @@ void step(const vise::Host& host, int direction)
         name = "zone view";
         break;
     }
-    char body[160];
-    if (g_refresh)
-        std::snprintf(body, sizeof body, "Camera %d of %d (%s).", index + 1, n, name);
-    else
+    // No message for a camera change that shows at once (Nico 2026-12-14 13:30: not needed); only where the view
+    // does not follow by itself the player is told what to do.
+    if (!g_refresh) {
+        char body[160];
         std::snprintf(body, sizeof body, "Camera %d of %d (%s). Move off the tile and back to see it.", index + 1, n,
                       name);
-    if (!g_refresh || !g_panel_shown)
-        show_shop_hint(host, g_title, body, 2.0f); // The panel shows the camera
+        show_shop_hint(host, g_title, body, 2.0f);
+    }
     // The blackboard write alone moved no camera (Nico 15:36, log: key written, view unchanged): the
     // anim script reads the key only when the studio focuses a tile. Mode 1 now writes the key AND hops the tile,
     // mode 3 = blackboard only (research).
@@ -384,24 +384,6 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
 // random look's side panel, left middle; random mode has it while on, the camera keys only work with it off): the
 // current camera and the keys. A tile has the focus from the moment the studio reads its kit properties until it
 // reads another kit's (debounced, the shop also reads worn kits now and then).
-const char* camera_name(uint32_t pick)
-{
-    switch (pick) {
-    case 0x1CFB2342u:
-        return "face, front right";
-    case 0xC92FF404u:
-        return "face, left cheek";
-    case 0x1A6C4856u:
-        return "face, right cheek";
-    case 0x81A63180u:
-        return "face, mouth";
-    case 0x2BED3F5Au:
-        return "face, nose";
-    default:
-        return "";
-    }
-}
-
 void panel_tick()
 {
     static uint64_t tried = 0;
@@ -451,9 +433,6 @@ void panel_tick()
                 it == candidates.end() ? 0 : static_cast<int>((it - candidates.begin() + 1) * 1000 / candidates.size());
             head += "~+" + count + "\n%" + std::to_string(frac) + "\n";
             // 0.32.130 (Nico 15:36): no "like a game tattoo" name, a short line on what the panel does
-            const std::string name = it == candidates.end() ? std::string() : camera_name(cur);
-            if (!name.empty())
-                body += "=Camera\n^" + name + "\n";
             body += "Chooses how the studio shows this NPC tattoo.\nYour choice is kept for this tattoo.\n";
             keys += pad ? ">D-pad \xE2\x86\x91|Next camera\n>D-pad \xE2\x86\x93|Previous camera\n"
                         : ">Page Up|Next camera\n>Page Down|Previous camera\n";
@@ -557,6 +536,7 @@ void tattoo_camera_tick(const vise::Host& host)
     if (g_panel_shown && g_focus_own && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
         ((t && !t_was) || (pad & 8u))) {
         set_tie_hair(!tie_hair_on());
+        tie_hair_switched_by_player();
         save();
         if (g_log)
             g_log(std::string("tattoo studio: tied-back hair ") + (tie_hair_on() ? "on" : "off") + " (T / L3)");

@@ -243,8 +243,9 @@ bool take_report_style(); // R3 + down / Ctrl+Shift+C in a shop (once per press)
 // The studio's tied-back hair, switched from the studio panel (T / L3).
 bool tie_hair_on();
 void set_tie_hair(bool on);
-bool tie_hair_possible();        // the player's model has a tied hairstyle set
-void set_tie_hair_keys(bool on); // L3 goes to the panel, not the game
+void tie_hair_switched_by_player(); // T / L3 pressed: the switch acts at once, for the played character
+bool tie_hair_possible();           // the player's model has a tied hairstyle set
+void set_tie_hair_keys(bool on);    // L3 goes to the panel, not the game
 
 // Whether random mode is on (any thread).
 bool random_look_on();

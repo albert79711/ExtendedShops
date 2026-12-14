@@ -137,6 +137,9 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group)
 
 } // namespace
 
+// For the other units: the kits of the game beard the player wears (the studio takes it off with the hair).
+std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(StyleGroup::FacialHair); }
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (coll && kit && in_style_shop())

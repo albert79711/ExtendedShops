@@ -18,6 +18,22 @@ uint32_t g_real_hair_model = 0;
 std::atomic<uint64_t> g_tied_ms{0};    // when the tied hair last went into a preview
 std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
 
+// The beard taken off together with the hair while it is tied back (it hides chin and neck tattoos alike), and whose
+// it is: back on with the own hair.
+std::vector<uint32_t> g_beard_off;
+uint32_t g_beard_off_model = 0;
+
+// The beard kits taken off for `model`, to go back on; the note is emptied.
+std::vector<uint32_t> take_beard_note(uint32_t model)
+{
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    std::vector<uint32_t> beard;
+    if (g_beard_off_model == model)
+        beard.swap(g_beard_off);
+    g_beard_off.clear();
+    return beard;
+}
+
 } // namespace
 
 // Script thread: kits_of_item reads the game's outfit records (cached there).
@@ -240,6 +256,25 @@ void hair_ensure(EntityHandle ped, uint32_t model)
     }
     if (!own.empty())
         last_own = own;
+    // The beard goes the way of the hair: off while the hair is tied back, back on with the own hairstyle.
+    const std::vector<uint32_t> game_beard = worn_game_beard_kits();
+    auto is_beard = [&](uint32_t k) {
+        if (std::find(game_beard.begin(), game_beard.end(), k) != game_beard.end())
+            return true;
+        AppearanceItem a{};
+        return is_virtual_item(k) && describe(k, a) && a.group == StyleGroup::FacialHair;
+    };
+    std::vector<uint32_t> beard_off;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_beard_off_model != model) {
+            g_beard_off.clear();
+            g_beard_off_model = model;
+        }
+        beard_off = g_beard_off;
+    }
+    if (!tied)
+        own.insert(own.end(), beard_off.begin(), beard_off.end());
     const EntityHandle other = shop_ped();
     const bool own_ped = other.valid() && !(other == ped);
     struct Target {
@@ -277,6 +312,14 @@ void hair_ensure(EntityHandle ped, uint32_t model)
                 if ((is_hair_kit(k) || is_tied(k)) && std::find(t.want->begin(), t.want->end(), k) == t.want->end() &&
                     std::find(off.begin(), off.end(), k) == off.end())
                     off.push_back(k);
+            if (tied)
+                for (uint32_t k : on)
+                    if (is_beard(k) && std::find(off.begin(), off.end(), k) == off.end()) {
+                        off.push_back(k);
+                        std::lock_guard<SafeMutex> g(g_tied_mutex);
+                        if (std::find(g_beard_off.begin(), g_beard_off.end(), k) == g_beard_off.end())
+                            g_beard_off.push_back(k);
+                    }
             if (!missing && off.empty())
                 continue;
         } else {
@@ -286,6 +329,8 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             blind_at[i] = now;
             const std::vector<uint32_t>& other_kits = t.want == &tied_kits ? own : tied_kits;
             off = other_kits;
+            if (tied)
+                off.insert(off.end(), beard_off.begin(), beard_off.end());
             missing = true;
         }
         static uint64_t last_swap[2] = {0, 0};
@@ -348,8 +393,11 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             if (g_real_hair_model == model)
                 real = g_real_hair;
         }
+        const std::vector<uint32_t> beard = take_beard_note(model);
+        real.insert(real.end(), beard.begin(), beard.end());
         g_put_on_extra = real;
-        log("tied-back hair: own hair (%zu kits) back on the player", real.size());
+        log("tied-back hair: own hair and beard (%zu kits, %zu of the beard) back on the player", real.size(),
+            beard.size());
         start_dressing(ped, model, true);
         return;
     }
@@ -370,8 +418,21 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     checked = now;
     const std::vector<uint32_t> worn = tied_hair_worn_any(ped, model);
     if (worn.empty()) {
-        if (!tied_hair_in_use() && !shop_menu_open())
+        if (!tied_hair_in_use() && !shop_menu_open()) {
             g_tied_ms = 0; // visit over, nothing left on the player
+            // ... but a beard taken off with the hair may still be missing
+            const std::vector<uint32_t> beard = take_beard_note(model);
+            std::vector<uint32_t> on, parts;
+            if (!beard.empty() && ped_worn_kits(ped, on, parts)) {
+                on.insert(on.end(), parts.begin(), parts.end());
+                if (std::any_of(beard.begin(), beard.end(),
+                                [&](uint32_t k) { return std::find(on.begin(), on.end(), k) == on.end(); })) {
+                    g_put_on_extra = beard;
+                    log("tied-back hair: the beard taken off with it (%zu kits) back on the player", beard.size());
+                    start_dressing(ped, model, true);
+                }
+            }
+        }
         return;
     }
     std::vector<uint32_t> real;
@@ -416,6 +477,8 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         remove_kit_from_ped(ped, k);
     g_dressing = was;
     g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
+    const std::vector<uint32_t> beard = take_beard_note(model);
+    real.insert(real.end(), beard.begin(), beard.end());
     g_put_on_extra = real;
     log("tied-back hair of Head & Neck was on the player (%zu kits): taken off, %zu kits of the own hair put back on",
         worn.size(), real.size());
@@ -732,6 +795,15 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_dressing = was;
+}
+
+// The player pressed the switch (T / L3). The tick only cares for the character whose previews got the tied hair,
+// and a preview only notes that while the switch is on: switched on during a visit that began with it off, nothing
+// happened until the next tile (Nico 2026-12-14 13:29). The switch itself names the character now.
+void tie_hair_switched_by_player()
+{
+    g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
+    g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
 } // namespace extshops
