@@ -361,6 +361,18 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         if (g_real_hair_model == model)
             real = g_real_hair;
     }
+    // No other hair known = the tied-back hairstyle IS what the character wears (Lucia's own bun BF6FF707 after
+    // the mod's hair was removed): taken off with nothing to put back, she stood there bald (Nico 2026-12-14 12:16,
+    // log 12:15:58 "taken off, 0 kits of the own hair put back on"). It stays on.
+    if (real.empty()) {
+        static uint64_t told = 0;
+        if (now - told > 60000) {
+            told = now;
+            log("tied-back hair of Head & Neck is on the player and no other hair is known: it is the own hair, left "
+                "on");
+        }
+        return;
+    }
     static int tries = 0;
     static uint64_t first_try = 0;
     if (!first_try || now - first_try > 120000) {
