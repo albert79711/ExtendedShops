@@ -367,9 +367,16 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         for (uint32_t kept : kits) {
             if (kept == kit)
                 continue;
-            const bool by_kind = same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
+            // What this look already left out stays out: the worn style of the kind looked at (worn_out) or of the
+            // game item / remove tile in it (kind_tile). Every later kit the game put into the look (brows, lashes,
+            // clothes) came through here with a kind of its own and put the worn NPC make-up back in: it lay over
+            // every make-up looked at (Nico 2026-12-14 11:09, after his first NPC make-up purchase).
+            const bool left_out =
+                std::find(filled.worn_out.begin(), filled.worn_out.end(), kept) != filled.worn_out.end() ||
+                (filled.kind_tile && style_of_kind(kept, filled.kind_groups, filled.kind_sub));
+            const bool by_kind = left_out || same_kind(kept) || ((preview_face & 1) && is_base_lash_kit(kept)) ||
                                  ((preview_face & 2) && is_base_brow_kit(kept));
-            kind_out += by_kind ? 1 : 0;
+            kind_out += by_kind && !left_out ? 1 : 0;
             const bool replaced =
                 by_kind || (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
             const bool was_on = remove_collection_item(coll, kept);

@@ -6,7 +6,9 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- A bought NPC make-up no longer lies over every other make-up looked at in the barber's preview.
 
 ## 1.0.8 - 2026-12-14
 
