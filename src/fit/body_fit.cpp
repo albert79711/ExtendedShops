@@ -947,6 +947,15 @@ bool converted_folder_missing(const std::wstring& list_file)
 }
 } // namespace
 
+namespace {
+// The folder of the list read last (body_fit_load_converted) has no "converted" folder in it now
+std::wstring g_list_dir;
+bool converted_folder_gone()
+{
+    return !g_list_dir.empty() && GetFileAttributesW((g_list_dir + L"converted").c_str()) == INVALID_FILE_ATTRIBUTES;
+}
+} // namespace
+
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
 {
     g_base = image_base;
@@ -976,6 +985,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         char buf[600] = {};
         WideCharToMultiByte(CP_UTF8, 0, dir.c_str(), -1, buf, sizeof buf, nullptr, nullptr);
         g_dir_utf8 = buf;
+        g_list_dir = dir;
     }
     {
         // A conversion was cut off (game closed while esconvert wrote): a file may be half written, so the
@@ -2181,6 +2191,13 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         {
             std::lock_guard<std::mutex> l(g_reload_mx);
             add.swap(g_add_lines);
+        }
+        if (!add.empty() && converted_folder_gone()) {
+            // 1.0.28: files of a folder that is not there would be streamed (crash 2026-12-14 20:26 local)
+            if (g_log)
+                g_log("body fit: " + std::to_string(add.size()) +
+                      " fitted files not used: the folder \"converted\" is missing");
+            add.clear();
         }
         if (!add.empty()) {
             std::lock_guard<std::mutex> l(g_mx);

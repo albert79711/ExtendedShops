@@ -6,7 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- No crash after the start when the folder `converted` is missing while the last conversion was cut off: the mod
+  no longer uses that run's files, it converts everything anew.
 
 ## 1.0.28 - 2026-12-14
 
