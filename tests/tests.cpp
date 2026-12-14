@@ -28,7 +28,7 @@ bool exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) 
 std::string read_all(const std::wstring& path)
 {
     std::string text;
-    if (std::FILE* f = _wfopen(path.c_str(), L"rb")) {
+    if (std::FILE* f = _wfopen(path.c_str(), L"r")) { // text mode, as the state files are written
         char buf[256];
         for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
             text.append(buf, n);
