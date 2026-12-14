@@ -596,14 +596,14 @@ scripts in `tools/`).
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
-| `convert.cpp`, `body_fit.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
-| `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp` | Finding the game image, calling native handlers directly, the game's window, text conversion |
+| `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |

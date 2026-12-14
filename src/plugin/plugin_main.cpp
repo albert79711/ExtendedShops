@@ -6,6 +6,8 @@
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "plugin/plugin_internal.hpp"
 
+#include "fit/body_fit_guard.hpp"
+
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
@@ -877,6 +879,30 @@ void configure_layout_research(const extshops::RuleSettings& s)
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
 // game has one (grills, some piercings and hairstyles)
+// 1.0.24: a session that ended while converted slots were on (a crash, outside report 2026-12-14) leaves body fit
+// off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
+void pause_body_fit_after_a_crash()
+{
+    const std::wstring dir = g_ini.substr(0, g_ini.find_last_of(L'\\') + 1);
+    if (g_hot_reloaded) {
+        extshops::body_fit_guard_configure(dir, g_image_base, &log_line);
+        return;
+    }
+    const auto last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_line);
+    if (last == extshops::LastBodyFitSession::Fine || g_body_fit == 0)
+        return;
+    g_body_fit = 0;
+    extshops::body_fit_set(false);
+    log_line(last == extshops::LastBodyFitSession::EndedInCrash
+                 ? "body fit: off for now: the last session ended while converted styles were on (see "
+                   "body_fit_files.log)"
+                 : "body fit: still off after a session that ended while converted styles were on (see "
+                   "body_fit_files.log)");
+    extshops::notify(extshops::Notice::Problem, "body_fit_paused",
+                     "Converted styles are off for now: the last game session ended while they were on. To try "
+                     "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
+}
+
 void configure_body_fit_and_converter()
 {
     g_body_fit = GetPrivateProfileIntW(L"ExtendedShops", L"body_fit", -1, g_ini.c_str());
@@ -885,6 +911,7 @@ void configure_body_fit_and_converter()
         WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
     }
     extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+    pause_body_fit_after_a_crash();
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
     extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
