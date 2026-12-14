@@ -673,7 +673,7 @@ with `developer=1`. Neither is part of this repository; a normal build doesn't n
 <img src="images/readme/section-credits.jpg" alt="Credits and license" width="100%">
 
 Made by iMex6K, built with the help of Claude. Thanks to the authors of VISE, MinHook, the Z-ROX trainer data and
-gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+gta6-runtime-hashes. See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 Licensed under the [GNU General Public License v3.0](../LICENSE) (the style tables are derived from GPL-3.0 data).
 

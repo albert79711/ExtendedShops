@@ -5,7 +5,7 @@
 // mod's own in the hooks of the asset lookup, the "is it loaded" test and the size query (native_hooks.cpp).
 //
 // How a texture gets into the store follows VISE's picture_load, the hooked lookups its asset override
-// (https://github.com/letilav0/VISE, MIT, core/src/game_ui.cpp and docs/ui/pictures.md); see THIRD_PARTY_NOTICES.
+// (https://github.com/letilav0/VISE, MIT, core/src/game_ui.cpp and docs/ui/pictures.md); see docs/THIRD_PARTY_NOTICES.
 #pragma once
 
 #include <cstdint>

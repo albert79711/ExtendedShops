@@ -83,7 +83,7 @@ jobs:
           [[ -f "$exe" ]] && cp "$exe" "$d/bin/plugins/ExtendedShops/"
           # VISE scripts (pause-menu icon): bin/scripts/ExtendedShops_pause_icon.luau + bin/scripts/ExtendedShops/
           if [[ -d assets/vise-scripts ]]; then mkdir -p "$d/bin/scripts"; cp -r assets/vise-scripts/. "$d/bin/scripts/"; fi
-          cp README.md LICENSE THIRD_PARTY_NOTICES.md "$d/"
+          cp README.md LICENSE docs/THIRD_PARTY_NOTICES.md "$d/"
           # Installer (when the source has one): packs exactly the zip's bin folder; the Setup exe goes to the
           # zip's top level and is also attached to the release on its own.
           if [[ -f tools/installer/build.sh ]]; then

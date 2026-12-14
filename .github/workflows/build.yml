@@ -27,7 +27,7 @@ jobs:
           cp build/ExtendedShops.asi dist/bin/plugins/
           cp assets/logo/logo_256.png dist/bin/plugins/ExtendedShops/logo.png
           cp assets/symbol/symbol.png dist/bin/plugins/ExtendedShops/symbol.png
-          cp README.md LICENSE THIRD_PARTY_NOTICES.md dist/
+          cp README.md LICENSE docs/THIRD_PARTY_NOTICES.md dist/
 
       - name: Build installer
         run: |

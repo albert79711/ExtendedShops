@@ -27,6 +27,8 @@
 - Includes name the module: `#include "game/game_calls.hpp"`. A unit's own header comes first.
 - `tests/` tests, `tools/` generators and the installer, `docs/` the guide (source of the wiki) and pictures,
   `assets/` what ships beside the .asi, `third_party/` other people's code with its licence.
+- The repository's first page stays short: only what a tool looks for there lies beside `README.md` (`build.sh`,
+  `CMakeLists.txt`, `LICENSE`, the dot files). Anything else goes into a folder.
 - A picture, script or file nothing uses any more is deleted in the same change that stops using it.
 
 ## Finding your way
@@ -74,6 +76,6 @@
 - Whatever changes behaviour is said plainly in the pull request, with what was tested in the game and what was not.
 
 ## Keeping the rest in step
-- `README.md` / `README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
-  `docs/guide.md` follows the files; `CHANGELOG.md` gets a line for anything a player notices; `CONTRIBUTING.md`
-  repeats the rules above for people.
+- `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
+  `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
+  `.github/CONTRIBUTING.md` repeats the rules above for people.

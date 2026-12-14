@@ -1,6 +1,6 @@
 # ExtendedShops with CMake: the same sources, flags and libraries as ./build.sh (which stays the build the CI and the
 # release use). CMake is here for editors and tools: it writes build/cmake/compile_commands.json.
-#   cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release
+#   cmake -B build/cmake -DCMAKE_TOOLCHAIN_FILE=tools/cmake/mingw-w64.cmake -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build/cmake -j            -> build/cmake/ExtendedShops.asi
 #   ctest --test-dir build/cmake            -> the tests (Windows, or Linux with Wine)
 cmake_minimum_required(VERSION 3.20)

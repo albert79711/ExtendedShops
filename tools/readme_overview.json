@@ -1,5 +1,5 @@
 {
-  "_help": "Pictures for the short README, made by tools/gen_readme_overview.py. shot = [file in docs/screenshots, x, y, zoom].",
+  "_help": "Pictures for the short README, made by tools/gen_readme_overview.py. shot = [file in docs/screenshots, x, y, zoom]. rows = how many cards each row of the feature picture holds (the first row is the wide hero card with the big number \"big\").",
   "download": {
     "title_en": "Download",
     "text_en": "Setup program for Windows, free",
@@ -9,10 +9,24 @@
   "cards": [
     {
       "shot": [
+        "npc-look",
+        0.5,
+        0.36,
+        0.62
+      ],
+      "title_en": "NPC styles, unlocked",
+      "text_en": "Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs could wear. Now in the shops.",
+      "title_de": "NPC-Styles, freigeschaltet",
+      "text_de": "Frisuren, Bärte, Tattoos, Piercings, Make-up, Nägel und Grillz, die bisher nur NPCs tragen konnten. Jetzt in den Shops.",
+      "big_en": "5,000+",
+      "big_de": "Über 5.000"
+    },
+    {
+      "shot": [
         "hair-variants",
         0.62,
-        0.38,
-        0.6
+        0.46,
+        0.66
       ],
       "title_en": "Every style, every shop",
       "text_en": "Barbers, tattoo studios and nail salons sell it all. Locked styles are unlocked.",
@@ -23,8 +37,8 @@
       "shot": [
         "partner-tab",
         0.6,
-        0.4,
-        0.62
+        0.48,
+        0.68
       ],
       "title_en": "Jason and Lucia",
       "text_en": "Each character can buy the other's styles, in a tab of their own.",
@@ -33,22 +47,10 @@
     },
     {
       "shot": [
-        "npc-look",
-        0.5,
-        0.4,
-        0.62
-      ],
-      "title_en": "5,000+ NPC styles",
-      "text_en": "Hair, beards, tattoos, piercings, nails and grillz that only NPCs wore.",
-      "title_de": "Über 5.000 NPC-Styles",
-      "text_de": "Haare, Bärte, Tattoos, Piercings, Nägel und Grillz, die nur NPCs trugen."
-    },
-    {
-      "shot": [
         "fit-before-after",
         0.5,
-        0.5,
-        1.0
+        0.52,
+        0.9
       ],
       "title_en": "Fitted to your body",
       "text_en": "Converted from your own game files, so everything sits right.",
@@ -58,9 +60,9 @@
     {
       "shot": [
         "random-panel",
-        0.3,
-        0.48,
-        0.62
+        0.36,
+        0.5,
+        0.7
       ],
       "title_en": "Random look",
       "text_en": "A whole new look at the press of a button, free. Yours comes back after.",
@@ -71,8 +73,8 @@
       "shot": [
         "menu",
         0.5,
-        0.42,
-        0.75
+        0.4,
+        0.72
       ],
       "title_en": "Your rules",
       "text_en": "Four presets, prices on or off, every setting in the pause menu.",
@@ -82,9 +84,9 @@
     {
       "shot": [
         "barber-npc-tab",
-        0.55,
-        0.5,
-        0.9
+        0.6,
+        0.42,
+        0.6
       ],
       "title_en": "Feels like the original",
       "text_en": "Bought, ticked and saved like the game's own styles. No trainer menu.",
@@ -94,14 +96,26 @@
     {
       "shot": [
         "remove-tiles",
-        0.45,
+        0.42,
         0.5,
-        0.9
+        0.8
       ],
       "title_en": "Off again any time",
       "text_en": "One tile in the shop or the Help page takes the mod's styles off.",
       "title_de": "Jederzeit wieder weg",
       "text_de": "Eine Kachel im Shop oder die Help-Seite nimmt die Styles des Mods wieder ab."
     }
-  ]
+  ],
+  "rows": [
+    1,
+    2,
+    3,
+    2
+  ],
+  "header": {
+    "title_en": "What you get",
+    "title_de": "Das bekommst du",
+    "text_en": "Eight reasons to walk into a shop again.",
+    "text_de": "Acht Gründe, wieder in einen Shop zu gehen."
+  }
 }
