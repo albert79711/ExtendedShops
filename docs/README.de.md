@@ -59,8 +59,8 @@
 > [!NOTE]
 > **Virenscanner-Warnung?** Einzelne Scanner melden das Setup mit heuristischen Treffern (keine bekannte
 > Schadsoftware), weil es Programme in sich mitbringt, in deinen Runner-Ordner schreibt und nicht signiert ist. Quellcode
-> und Build sind öffentlich, jedes Release hat `.sha256`-Dateien, und mit der Zip-Datei installierst du dieselben
-> Dateien von Hand. [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
+> und Build sind öffentlich, jedes Release hat `.sha256`-Dateien und nennt in seinen Release-Notes die
+> VirusTotal-Ergebnisse mit Links, und mit der Zip-Datei installierst du dieselben Dateien von Hand. [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
 
 <details>
 <summary><b>Von Hand installieren, aktualisieren, deinstallieren</b></summary>

@@ -59,7 +59,8 @@ or newer. On other game builds the mod does nothing.
 > [!NOTE]
 > **Virus scanner warning?** A few scanners flag the setup with heuristic hits (no known malware), because it carries
 > programs inside, writes into your runner folder and is not code-signed. The source and the build are public, every
-> release has `.sha256` files, and the zip installs the same files by hand.
+> release has `.sha256` files and lists its VirusTotal results with links in its release notes, and the zip installs
+> the same files by hand.
 > [Details](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install).
 
 <details>

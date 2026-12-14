@@ -55,7 +55,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > Du musst uns das nicht einfach glauben. Der Quellcode liegt in diesem Repository
 > ([tools/installer](../tools/installer)), die Release-Dateien werden daraus von
 > [GitHub Actions](../.github/workflows/release.yml) gebaut, und zu jedem Release gibt es `.sha256`-Dateien, mit denen
-> du deinen Download vergleichen kannst. Wenn du das Setup lieber nicht starten willst, nimm die Zip-Datei und
+> du deinen Download vergleichen kannst, dazu die VirusTotal-Ergebnisse mit Links in den Release-Notes. Wenn du das Setup lieber nicht starten willst, nimm die Zip-Datei und
 > installiere von Hand nach den Schritten unten: du bekommst dieselben Dateien.
 
 <details>
