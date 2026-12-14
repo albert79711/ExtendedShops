@@ -274,7 +274,7 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 | **Underwear** | Shows the look in underwear: a studio set or a set of your own |
 | **Camera** | Free (the game's camera) or a fixed view for screenshots: Auto, Face, Upper body, Full body, Back, Left side, Right side |
 | **Only ES styles** | Only the styles ExtendedShops brings, none of the game's own |
-| **Style** | 15 style presets: Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, 80s, Hip-hop, Rockabilly, Raver, Biker, Max ink. Opened, it shows what the preset sets, and you can change each: Tattoos, Face tattoos, Piercings, Makeup, Grillz, Hair length (Any, Short, Medium, Long) and Dreads (Allowed, None, Only dreads) |
+| **Style** | **Random** (the default: every new look takes another preset) or one of 15 style presets: Clean, Natural, Balanced, Glam, Bold, Inked, Punk, Wild, Gang, 80s, Hip-hop, Rockabilly, Raver, Biker, Max ink. Opened, it shows what the preset sets, and you can change each: Tattoos, Face tattoos, Piercings, Makeup, Grillz, Hair length (Any, Short, Medium, Long) and Dreads (Allowed, None, Only dreads) |
 | **Categories** | Which kinds "Everything" changes: hair, beard, make-up, every tattoo zone, piercings, grillz. <kbd>X</kbd> / <kbd>Delete</kbd> on a category takes it off right now |
 | **More** | Better randomness (a style just worn sits out the next 10 to 20 looks) and saving the bikini you wear as a set |
 
@@ -395,7 +395,7 @@ Changes in the ini are read at the next game start.
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
-| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded |
+| `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
 | `developer` | 0 | For development: extra log lines and a menu action that writes data for the generators in `tools/` |
 | `groups` | all | Kinds of styles to open: `Hair,FacialHair,Brows,Makeup,Nails,Tattoos,Grills,Piercings` |

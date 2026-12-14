@@ -575,11 +575,11 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     }
 
     if (setup) {
-        GuiPage fin{"Done", "You can change all of this later: VISE menu > ExtendedShops.", {}};
+        GuiPage fin{"Done", "You can change all of this later: pause menu > ExtendedShops.", {}};
         fin.rows.push_back(
             action_row("finish", "Save and start playing",
                        "Keeps the settings as they are now and closes this window. It opens again any time "
-                       "from the VISE menu (F4) > ExtendedShops."));
+                       "from the pause menu > ExtendedShops (or the VISE menu, F4)."));
         fin.rows.push_back(action_row("reset_all", "Reset everything to the recommended settings",
                                       "Every setting on every page goes back to its recommended value."));
         pages.push_back(std::move(fin));
@@ -790,8 +790,6 @@ void finish_setup()
     if (g_convert_on_finish && matching_preset() >= 0 && kPresets[matching_preset()].convert)
         start_fitting_if_needed();
     g_convert_on_finish = false;
-    // the setup showed the body fit page: no extra hint about it later
-    ini_write(L"Convert", L"asked", L"1");
 }
 
 void gui_do(const extshops::GuiInput& in)
@@ -800,10 +798,9 @@ void gui_do(const extshops::GuiInput& in)
     const int dir = in.dir;
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
     if (id == "__closed") {
-        if (dir == 1 || !g_setup_done) {
+        // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
+        if (dir == 1 || !g_setup_done)
             finish_setup();
-            menu_message("Settings saved. Change them any time: VISE menu > ExtendedShops", "gui-setup");
-        }
         return;
     }
     for (const GuiSwitch& w : kGuiSwitches)
