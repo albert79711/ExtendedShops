@@ -219,153 +219,128 @@ bool npc_outfits_loaded(size_t* styles)
     return g_loaded.load(std::memory_order_relaxed);
 }
 
-void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
+namespace {
+
+constexpr size_t kModels = std::size(kNpcKitModels);
+
+// The steps of npc_outfits_tick, in the order it takes them.
+
+// The kept styles first: the game builds the character wheel's portraits while a save loads, and a style whose
+// kit is not in the store by then is missing in the portrait (2026-12-11: Jason bald in the wheel after every
+// game start). Their models are asked for at once and again every 2 s until the kits are there, outside the
+// slow round below.
+void ask_for_kept_styles_first(uintptr_t base, double dt, double clock, uint64_t now_ms, const NpcOutfitWishes& wishes,
+                               void (*log)(const std::string&))
 {
-    constexpr size_t kModels = std::size(kNpcKitModels);
-    static int code_ok = -1;
-    static double since_check = kCheckSeconds, clock = 0.0;
-    static double asked_at[kModels];
-    static int asks[kModels];
-    static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
-    if ((!wishes.all && !wishes.face_tattoos) || !base || code_ok == 0)
-        return;
-    if (code_ok < 0) {
-        code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
-                  code_matches(base, kOutfitIdRva, kOutfitIdCode, sizeof kOutfitIdCode) &&
-                  code_matches(base, kRequestLoadRva, kRequestLoadCode, sizeof kRequestLoadCode);
-        if (!code_ok) {
-            if (log)
-                log("NPC outfits: code does not match this game build, left alone");
-            return;
-        }
-        if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
-            g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
-        else if (log)
-            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
-                "session");
-    }
-    const uint64_t now_ms = GetTickCount64();
-    clock += dt;
-    since_check += dt;
-    // The kept styles first: the game builds the character wheel's portraits while a save loads, and a style whose
-    // kit is not in the store by then is missing in the portrait (2026-12-11: Jason bald in the wheel after every
-    // game start). Their models are asked for at once and again every 2 s until the kits are there, outside the
-    // slow round below.
-    {
-        static double since_fast = 1.0, fast_asked_at[kModels];
-        static bool fast_told[kModels];
-        static bool all_there = true;
-        since_fast += dt;
-        if (wishes.all && since_fast >= 0.25) {
-            since_fast = 0.0;
-            size_t missing = 0, asked_now = 0;
-            // Pinned (never given back): the models of the kept styles, and without tiles_always the face tattoo
-            // models (their tiles need their kits when the lists are made).
-            for (size_t i = 0; i < kModels; ++i)
-                g_pinned[i] = !npc_tiles_always() && wishes.face_tattoos && kNpcKitModels[i].face_tattoos;
-            // Kept kits seen missing, to tell kept_styles when one is back (a ped that wore it meanwhile
-            // shows nothing for it until its look is loaded again)
-            static std::vector<uint32_t> was_missing;
-            static bool told_held[kModels];
-            for (const uint32_t kit : kept_style_kits()) {
-                npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
-                const size_t mi = model_of_kit(kit);
-                const bool in_store = kit_in_store_now(kit);
-                if (const auto w = std::find(was_missing.begin(), was_missing.end(), kit);
-                    in_store && w != was_missing.end()) {
-                    was_missing.erase(w);
-                    kept_style_kit_back(kit);
-                } else if (!in_store && w == was_missing.end()) {
-                    was_missing.push_back(kit);
-                }
-                if (mi != SIZE_MAX && let_go(mi, now_ms))
-                    continue;
-                if (mi != SIZE_MAX)
-                    g_pinned[mi] = 1;
-                if (in_store) {
-                    // In the store through an outfit that is not the mod's (an NPC nearby, a tile's
-                    // model): the kept style's own model is held as well, else the kit leaves with that outfit
-                    // and the ped wearing it shows nothing for it
-                    if (mi != SIZE_MAX && g_held[mi].empty() &&
-                        (fast_asked_at[mi] == 0.0 || clock - fast_asked_at[mi] >= 2.0)) {
-                        Request taken{};
-                        fast_asked_at[mi] = clock;
-                        if (request_outfit(base, kNpcKitModels[mi].model, &taken)) {
-                            g_held[mi].push_back(taken);
-                            if (log && !told_held[mi]) {
-                                told_held[mi] = true;
-                                char text[200];
-                                std::snprintf(text, sizeof text,
-                                              "NPC outfits: kept style %08X was in the kit store through another "
-                                              "outfit, its model %s is now held by the mod as well",
-                                              kit, kNpcKitModels[mi].name ? kNpcKitModels[mi].name : "?");
-                                log(text);
-                            }
-                        }
-                    }
-                    continue;
-                }
-                ++missing;
-                for (size_t i = 0; i < kModels && asked_now < 8; ++i) {
-                    const NpcKitModel& m = kNpcKitModels[i];
-                    bool holds = false;
-                    for (size_t k = 0; k < m.kit_count && !holds; ++k)
-                        holds = kNpcModelKits[m.first_kit + k] == kit;
-                    if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0) || g_held[i].size() >= 8)
-                        continue;
+    static double since_fast = 1.0, fast_asked_at[kModels];
+    static bool fast_told[kModels];
+    static bool all_there = true;
+    since_fast += dt;
+    if (wishes.all && since_fast >= 0.25) {
+        since_fast = 0.0;
+        size_t missing = 0, asked_now = 0;
+        // Pinned (never given back): the models of the kept styles, and without tiles_always the face tattoo
+        // models (their tiles need their kits when the lists are made).
+        for (size_t i = 0; i < kModels; ++i)
+            g_pinned[i] = !npc_tiles_always() && wishes.face_tattoos && kNpcKitModels[i].face_tattoos;
+        // Kept kits seen missing, to tell kept_styles when one is back (a ped that wore it meanwhile
+        // shows nothing for it until its look is loaded again)
+        static std::vector<uint32_t> was_missing;
+        static bool told_held[kModels];
+        for (const uint32_t kit : kept_style_kits()) {
+            npc_outfit_wanted(kit); // kept for the session: the slow round below asks again should it leave
+            const size_t mi = model_of_kit(kit);
+            const bool in_store = kit_in_store_now(kit);
+            if (const auto w = std::find(was_missing.begin(), was_missing.end(), kit);
+                in_store && w != was_missing.end()) {
+                was_missing.erase(w);
+                kept_style_kit_back(kit);
+            } else if (!in_store && w == was_missing.end()) {
+                was_missing.push_back(kit);
+            }
+            if (mi != SIZE_MAX && let_go(mi, now_ms))
+                continue;
+            if (mi != SIZE_MAX)
+                g_pinned[mi] = 1;
+            if (in_store) {
+                // In the store through an outfit that is not the mod's (an NPC nearby, a tile's
+                // model): the kept style's own model is held as well, else the kit leaves with that outfit
+                // and the ped wearing it shows nothing for it
+                if (mi != SIZE_MAX && g_held[mi].empty() &&
+                    (fast_asked_at[mi] == 0.0 || clock - fast_asked_at[mi] >= 2.0)) {
                     Request taken{};
-                    if (request_outfit(base, m.model, &taken)) {
-                        g_held[i].push_back(taken);
-                        fast_asked_at[i] = clock;
-                        ++asked_now;
-                        if (log && !fast_told[i]) {
-                            fast_told[i] = true;
-                            char text[160];
-                            std::snprintf(
-                                text, sizeof text,
-                                "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
-                                kit, m.name ? m.name : "?");
+                    fast_asked_at[mi] = clock;
+                    if (request_outfit(base, kNpcKitModels[mi].model, &taken)) {
+                        g_held[mi].push_back(taken);
+                        if (log && !told_held[mi]) {
+                            told_held[mi] = true;
+                            char text[200];
+                            std::snprintf(text, sizeof text,
+                                          "NPC outfits: kept style %08X was in the kit store through another "
+                                          "outfit, its model %s is now held by the mod as well",
+                                          kit, kNpcKitModels[mi].name ? kNpcKitModels[mi].name : "?");
                             log(text);
                         }
                     }
-                    break;
                 }
+                continue;
             }
-            if (log && (missing == 0) != all_there) {
-                all_there = missing == 0;
-                log(all_there ? "NPC outfits: every kept style is in the kit store"
-                              : "NPC outfits: kept styles are missing in the kit store (a load?), asked for first");
+            ++missing;
+            for (size_t i = 0; i < kModels && asked_now < 8; ++i) {
+                const NpcKitModel& m = kNpcKitModels[i];
+                bool holds = false;
+                for (size_t k = 0; k < m.kit_count && !holds; ++k)
+                    holds = kNpcModelKits[m.first_kit + k] == kit;
+                if (!holds || (fast_asked_at[i] != 0.0 && clock - fast_asked_at[i] < 2.0) || g_held[i].size() >= 8)
+                    continue;
+                Request taken{};
+                if (request_outfit(base, m.model, &taken)) {
+                    g_held[i].push_back(taken);
+                    fast_asked_at[i] = clock;
+                    ++asked_now;
+                    if (log && !fast_told[i]) {
+                        fast_told[i] = true;
+                        char text[160];
+                        std::snprintf(
+                            text, sizeof text,
+                            "NPC outfits: kept style %08X is not in the kit store, its model %s is asked for first",
+                            kit, m.name ? m.name : "?");
+                        log(text);
+                    }
+                }
+                break;
             }
         }
+        if (log && (missing == 0) != all_there) {
+            all_there = missing == 0;
+            log(all_there ? "NPC outfits: every kept style is in the kit store"
+                          : "NPC outfits: kept styles are missing in the kit store (a load?), asked for first");
+        }
     }
-    static uint32_t wanted_seen = 0;
-    const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
-    const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
-    const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
-    const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
-    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2) &&
-        !g_round_now.exchange(false, std::memory_order_relaxed))
-        return;
-    wanted_seen = wanted_now;
-    since_check = 0.0;
+}
 
-    // At most max_models outfits held on demand: those wanted longest ago go first (never the pinned ones, never a
-    // model wanted within the last 5 s).
-    {
-        std::vector<std::pair<uint64_t, size_t>> lately;
-        for (size_t i = 0; i < kModels; ++i) {
-            g_evicted[i] = 0;
-            if (wishes.all && !wishes.preload && !g_pinned[i] && wanted_lately(i, wishes, now_ms))
-                lately.emplace_back(g_wanted_ms[i].load(std::memory_order_relaxed), i);
-        }
-        if (wishes.max_models > 0 && lately.size() > static_cast<size_t>(wishes.max_models)) {
-            std::sort(lately.begin(), lately.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-            for (size_t k = static_cast<size_t>(wishes.max_models); k < lately.size(); ++k)
-                if (now_ms - lately[k].first >= 5000)
-                    g_evicted[lately[k].second] = 1;
-        }
+// At most max_models outfits held on demand: those wanted longest ago go first (never the pinned ones, never a
+// model wanted within the last 5 s).
+void hold_at_most_the_wished_outfits(const NpcOutfitWishes& wishes, uint64_t now_ms)
+{
+    std::vector<std::pair<uint64_t, size_t>> lately;
+    for (size_t i = 0; i < kModels; ++i) {
+        g_evicted[i] = 0;
+        if (wishes.all && !wishes.preload && !g_pinned[i] && wanted_lately(i, wishes, now_ms))
+            lately.emplace_back(g_wanted_ms[i].load(std::memory_order_relaxed), i);
     }
-    // Outfits no longer needed are given back to the game (their memory with them).
+    if (wishes.max_models > 0 && lately.size() > static_cast<size_t>(wishes.max_models)) {
+        std::sort(lately.begin(), lately.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+        for (size_t k = static_cast<size_t>(wishes.max_models); k < lately.size(); ++k)
+            if (now_ms - lately[k].first >= 5000)
+                g_evicted[lately[k].second] = 1;
+    }
+}
+
+// Outfits no longer needed are given back to the game (their memory with them).
+void give_back_outfits_no_longer_needed(const NpcOutfitWishes& wishes, uint64_t now_ms, int* asks, double* asked_at,
+                                        void (*log)(const std::string&))
+{
     if (g_release_handler) {
         size_t models_given = 0, requests_given = 0, held = 0;
         for (size_t i = 0; i < kModels; ++i) {
@@ -393,56 +368,24 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             log(line);
         }
     }
+}
 
-    size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
-    for (size_t i = 0; i < kModels; ++i) {
+// Loaded: every model has its kits, or was asked for twice without all of them coming (a few never do).
+void tell_whether_every_outfit_is_loaded(const NpcOutfitWishes& wishes, uint64_t now_ms, const int* asks)
+{
+    bool waiting = false;
+    for (size_t i = 0; i < kModels && !waiting; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
-        if (!needed(i, wishes, now_ms))
-            continue;
-        const size_t there = kits_in_store(m);
-        count += there;
-        all += m.kit_count;
-        if (m.face_tattoos) {
-            for (size_t k = 0; k < m.kit_count; ++k)
-                if (const size_t v = virtual_style_index(kNpcModelKits[m.first_kit + k]);
-                    v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Tattoos &&
-                    kVirtualStyleKits[v].sub_page == 20) {
-                    ++face_all;
-                    face += kit_in_store_now(kVirtualStyleKits[v].hash) ? 1 : 0;
-                }
-        }
-        if (there == m.kit_count)
-            continue;
-        if (asks[i] >= kMostAsksPerModel) {
-            ++given_up;
-            continue;
-        }
-        if (asked >= most_asks || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
-            continue;
-        Request taken{};
-        if (request_outfit(base, m.model, &taken)) {
-            g_held[i].push_back(taken);
-            asked_at[i] = clock;
-            ++asks[i];
-            ++asked;
-        }
+        if (needed(i, wishes, now_ms) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
+            waiting = true;
     }
-    // Loaded: every model has its kits, or was asked for twice without all of them coming (a few never do).
-    {
-        bool waiting = false;
-        for (size_t i = 0; i < kModels && !waiting; ++i) {
-            const NpcKitModel& m = kNpcKitModels[i];
-            if (needed(i, wishes, now_ms) && asks[i] < 2 && kits_in_store(m) != m.kit_count)
-                waiting = true;
-        }
-        g_loaded.store(!waiting, std::memory_order_relaxed);
-    }
-    // A bought style could not be dressed before its kit was there.
-    if (face == face_all && last_face != SIZE_MAX && last_face != face)
-        kept_styles_redress_now();
-    last_face = face;
-    // All NPC styles the mod knows, also those no kit file names: a line whenever the number in the store changes
-    // (they come with NPCs the game loads and may leave with them).
+    g_loaded.store(!waiting, std::memory_order_relaxed);
+}
+
+// All NPC styles the mod knows, also those no kit file names: a line whenever the number in the store changes
+// (they come with NPCs the game loads and may leave with them).
+void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, void (*log)(const std::string&))
+{
     if (log && wishes.all) {
         static size_t last_total = SIZE_MAX;
         static std::vector<uint8_t> was;
@@ -489,6 +432,91 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
             lines("that left", left);
         }
     }
+}
+
+} // namespace
+
+void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&))
+{
+    static int code_ok = -1;
+    static double since_check = kCheckSeconds, clock = 0.0;
+    static double asked_at[kModels];
+    static int asks[kModels];
+    static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
+    if ((!wishes.all && !wishes.face_tattoos) || !base || code_ok == 0)
+        return;
+    if (code_ok < 0) {
+        code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
+                  code_matches(base, kOutfitIdRva, kOutfitIdCode, sizeof kOutfitIdCode) &&
+                  code_matches(base, kRequestLoadRva, kRequestLoadCode, sizeof kRequestLoadCode);
+        if (!code_ok) {
+            if (log)
+                log("NPC outfits: code does not match this game build, left alone");
+            return;
+        }
+        if (is_native_handler(base + kReleaseRequestRva, kReleaseRequestHash))
+            g_release_handler = reinterpret_cast<Handler>(base + kReleaseRequestRva);
+        else if (log)
+            log("NPC outfits: MISC::_RELEASE_OUTFIT_REQUEST does not match this game build: outfits are kept for the "
+                "session");
+    }
+    const uint64_t now_ms = GetTickCount64();
+    clock += dt;
+    since_check += dt;
+    ask_for_kept_styles_first(base, dt, clock, now_ms, wishes, log);
+    static uint32_t wanted_seen = 0;
+    const uint32_t wanted_now = g_wanted_count.load(std::memory_order_relaxed);
+    const bool preloading = wishes.all && wishes.preload && !g_loaded.load(std::memory_order_relaxed);
+    const double check_every = preloading ? kPreloadCheckSeconds : kCheckSeconds;
+    const size_t most_asks = preloading ? kMostAsksPerPreloadCheck : kMostAsksPerCheck;
+    if (since_check < check_every && !(wanted_now != wanted_seen && since_check >= 0.2) &&
+        !g_round_now.exchange(false, std::memory_order_relaxed))
+        return;
+    wanted_seen = wanted_now;
+    since_check = 0.0;
+
+    hold_at_most_the_wished_outfits(wishes, now_ms);
+    give_back_outfits_no_longer_needed(wishes, now_ms, asks, asked_at, log);
+
+    size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0;
+    for (size_t i = 0; i < kModels; ++i) {
+        const NpcKitModel& m = kNpcKitModels[i];
+        if (!needed(i, wishes, now_ms))
+            continue;
+        const size_t there = kits_in_store(m);
+        count += there;
+        all += m.kit_count;
+        if (m.face_tattoos) {
+            for (size_t k = 0; k < m.kit_count; ++k)
+                if (const size_t v = virtual_style_index(kNpcModelKits[m.first_kit + k]);
+                    v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Tattoos &&
+                    kVirtualStyleKits[v].sub_page == 20) {
+                    ++face_all;
+                    face += kit_in_store_now(kVirtualStyleKits[v].hash) ? 1 : 0;
+                }
+        }
+        if (there == m.kit_count)
+            continue;
+        if (asks[i] >= kMostAsksPerModel) {
+            ++given_up;
+            continue;
+        }
+        if (asked >= most_asks || (asks[i] && clock - asked_at[i] < kAskAgainSeconds))
+            continue;
+        Request taken{};
+        if (request_outfit(base, m.model, &taken)) {
+            g_held[i].push_back(taken);
+            asked_at[i] = clock;
+            ++asks[i];
+            ++asked;
+        }
+    }
+    tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
+    // A bought style could not be dressed before its kit was there.
+    if (face == face_all && last_face != SIZE_MAX && last_face != face)
+        kept_styles_redress_now();
+    last_face = face;
+    log_styles_in_the_kit_store(wishes, log);
     if (!log || (count == last_count && !asked))
         return;
     last_count = count;
