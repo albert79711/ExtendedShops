@@ -577,6 +577,23 @@ static void report_style()
 // Files converted by an older esconvert (head move only, before the face-surface fit) are converted
 // again once, in the background, 90 s after the game start. 0.32.204: so is a conversion that was cut off
 // (convert_running.txt left behind); a run of an earlier mod instance (hot reload) is waited for.
+// converted.txt lists files but the folder they are in is gone (outside report 2026-12-14, 1.0.26): esconvert's
+// resume converts every part whose file is missing again.
+static bool any_listed_but_folder_gone()
+{
+    if (exists(g_dir + L"converted"))
+        return false;
+    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return false;
+    char line[512];
+    bool any = false;
+    while (!any && fgets(line, sizeof line, f))
+        any = !strncmp(line, "replace", 7);
+    fclose(f);
+    return any;
+}
+
 static void refresh_old_conversion()
 {
     static bool checked = false, redone = false, reloaded = false;
@@ -623,6 +640,13 @@ static void refresh_old_conversion()
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
+    if (any_listed_but_folder_gone() && !esconvert_running_elsewhere()) {
+        log("converted styles are listed but the folder \"converted\" is missing: converting them again");
+        notify(Notice::Problem, "convert",
+               "The fitted styles' files are missing: fitting them again (in the background)");
+        convert_start();
+        return;
+    }
     if (fit2 || !any || esconvert_running_elsewhere())
         return;
     log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "

@@ -931,6 +931,22 @@ void body_fit_stream_test(const std::wstring& dir)
         stream_test_line(x.c_str());
 }
 
+namespace {
+// The "converted" folder beside converted.txt is gone (outside report 2026-12-14: the whole folder was missing while
+// converted.txt still listed 13557 files): nothing of the list is used.
+bool converted_folder_missing(const std::wstring& list_file)
+{
+    const size_t slash = list_file.find_last_of(L"\\/");
+    const std::wstring dir = slash == std::wstring::npos ? std::wstring() : list_file.substr(0, slash + 1);
+    if (GetFileAttributesW((dir + L"converted").c_str()) != INVALID_FILE_ATTRIBUTES)
+        return false;
+    if (g_log)
+        g_log("body fit: converted.txt lists files but the folder \"converted\" is missing: the game's own models "
+              "are used until the styles are converted again");
+    return true;
+}
+} // namespace
+
 void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
 {
     g_base = image_base;
@@ -973,6 +989,8 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         if (g_list_skipped && g_log)
             g_log("body fit: the last conversion did not finish (convert_running.txt): it goes on where it stopped");
     }
+    if (converted_folder_missing(file))
+        return; // 1.0.26: listed files with no folder crashed the game at load; convert.cpp converts again
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
         return;

@@ -14,6 +14,8 @@ Every released version gets a section here and a matching entry under
   `body_fit_files.log` names the file. If a game session still ends while converted styles are on, the next start
   leaves them off (with a message) instead of crashing again; switching "Use the game's own model for this body
   first" on in the mod's window tries again.
+- If the folder with the fitted styles' files goes missing while `converted.txt` still lists them, the game's own
+  models are used and the styles are fitted again in the background, instead of a crash at load.
 
 ## 1.0.22 - 2026-12-14
 
