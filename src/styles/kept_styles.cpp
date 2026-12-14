@@ -2226,11 +2226,17 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
 {
     static std::vector<uint32_t> parked;
+    static std::vector<uint32_t> stand_in; // the own hairstyle worn while a parked hairstyle is off
     static uint64_t parked_at = 0, looked = 0;
     static uint32_t parked_model = 0;
     static std::unordered_map<uint32_t, int> park_tries;
     const uint64_t now = GetTickCount64();
+    auto take_stand_in_off = [&] {
+        g_take_off.insert(g_take_off.end(), stand_in.begin(), stand_in.end());
+        stand_in.clear();
+    };
     if (!parked.empty() && (parked_model != model || g_in_loading || shop_menu_open())) {
+        take_stand_in_off();
         // a switch, a load or a shop meanwhile: the look check puts the style back like any missing kept style
         log("body fit: parking of %zu styles ended early (%s)", parked.size(),
             parked_model != model ? "character switch"
@@ -2261,14 +2267,21 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                     npc_outfit_let_go(kit, 12000); // The mod's own outfit request held the slot loaded
                 }
                 g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
+                // Nico 2026-12-14 09:33: a parked hairstyle left Lucia bald for up to 15 s (in the random look every
+                // few rolls). Her own hairstyle stands in until the parked one goes on again.
+                if (std::any_of(parked.begin(), parked.end(), [](uint32_t k) { return is_hair_kit(k); }))
+                    stand_in = own_hair_to_put_back(model);
+                g_put_on_extra.insert(g_put_on_extra.end(), stand_in.begin(), stand_in.end());
                 log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of "
-                    "their models (%s)",
-                    parked.size(), parked[0], body_fit_stuck_text().c_str());
+                    "their models (%s)%s",
+                    parked.size(), parked[0], body_fit_stuck_text().c_str(),
+                    stand_in.empty() ? "" : "; the own hairstyle stands in meanwhile");
                 start_dressing(ped, model, true);
                 return true;
             }
         } else if (!parked.empty() && now - parked_at > 2500 && (!body_fit_any_stuck() || now - parked_at > 15000)) {
             const bool stuck = body_fit_any_stuck();
+            take_stand_in_off();
             g_put_on_extra.insert(g_put_on_extra.end(), parked.begin(), parked.end());
             log("body fit: %zu styles put on again after %.1f s (%s)", parked.size(), double(now - parked_at) / 1000.0,
                 stuck ? ("some slots still busy: " + body_fit_stuck_text()).c_str() : "fitted files in");
