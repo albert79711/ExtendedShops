@@ -109,8 +109,6 @@ void VISE_CALL on_dump(void*);
 void VISE_CALL on_body_fit(void*, int32_t on);
 void VISE_CALL on_body_fit_material(void*);
 void VISE_CALL on_worn_styles(void*, int32_t on);
-extern std::string g_gui_note;
-extern ULONGLONG g_gui_note_at;
 void VISE_CALL on_mod_info(void*);
 extern bool g_vise_pages;
 void VISE_CALL on_open_gui(void*);

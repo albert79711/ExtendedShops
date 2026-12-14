@@ -9,7 +9,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "0.32.402";
+constexpr const char* kVersion = "0.32.403";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -200,11 +200,6 @@ int g_outfits_max = 60;
 void menu_message(const std::string& line, const std::string& key)
 {
     extshops::overlay_show(g_start_title, line, 3.0f, key); // the same setting again replaces its message at once
-    if (extshops::gui_is_open()) { // messages do not show over the menu (0.32.351): the About page shows the last one
-        g_gui_note = line;
-        g_gui_note_at = GetTickCount64();
-        g_gui_build_wait = 0.0;
-    }
 }
 
 namespace {
