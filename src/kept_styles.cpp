@@ -6298,7 +6298,8 @@ void random_panel_tick()
             // 0.32.151 (Nico): groups stand out: how many are on, the arrow. 0.32.238: no capitals; the panel draws a
             // group row (right mark, no indent) semibold instead
             const std::string title = g.title;
-            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + title + "|" +
+            // 0.32.363 (Nico): the key that opens / closes the group, like on Style and the sections
+            menu += "[" + sel + (on_n ? "c" : "o") + "|" + (open ? "\xE2\x96\xBE " : "\xE2\x96\xB8 ") + open_key_cap(r == cur) + title + "|" +
                     std::to_string(on_n) + "/" + std::to_string(n) + "\n";
             break;
         }

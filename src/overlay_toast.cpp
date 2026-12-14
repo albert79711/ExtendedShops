@@ -723,7 +723,8 @@ void side_build()
                 // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
                 // draws <key> as a small key cap inside the row (same row height)
                 std::wstring cap_pre, cap_key;
-                if (type == L'v') {
+                // 0.32.363 (Nico: the open key was missing on the category groups): tick rows (groups) too
+                if (type == L'v' || type == L'c' || type == L'o') {
                     const size_t k1 = label.find(L'\x01'), k2 = label.find(L'\x02');
                     if (k1 != std::wstring::npos && k2 != std::wstring::npos && k2 > k1) {
                         cap_pre = label.substr(0, k1);
@@ -785,7 +786,17 @@ void side_build()
                             SelectObject(mem, ot);
                             DeleteObject(tick);
                         }
-                        text_at(lf, sel || on ? kText : kText2, bx + box + u, cy - ls.cy / 2, label);
+                        int tx = bx + box + u;
+                        if (!cap_key.empty()) {
+                            if (!cap_pre.empty())
+                                text_at(lf, sel || on ? kText : kText2, tx, cy - ls.cy / 2, cap_pre);
+                            tx += pre_w;
+                            const SIZE ks = measure(f_chip, cap_key);
+                            round_box(tx, cy - ks.cy / 2, cap_w, ks.cy, kCard, kChipLine);
+                            text_at(f_chip, kText, tx + (cap_w - ks.cx) / 2, cy - ks.cy / 2, cap_key);
+                            tx += cap_w + u / 2;
+                        }
+                        text_at(lf, sel || on ? kText : kText2, tx, cy - ls.cy / 2, label);
                         // 0.32.143: a tick row may carry a small mark on the right (a group's open / closed arrow)
                         if (parts.size() > 2 && !parts[2].empty()) {
                             const SIZE ms = measure(f_chip, parts[2]);
