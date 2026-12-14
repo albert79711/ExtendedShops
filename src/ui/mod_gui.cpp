@@ -1066,7 +1066,11 @@ void push(bool show)
     SelectObject(mem, old);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
-    SetWindowPos(g_window, HWND_TOPMOST, g_place.x, g_place.y, g_size.cx, g_size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // Only the first showing puts the window in front: a redraw must not climb over the mod's messages, which show
+    // over the menu since 0.32.403.
+    const UINT keep_order = IsWindowVisible(g_window) ? SWP_NOZORDER : 0;
+    SetWindowPos(g_window, HWND_TOPMOST, g_place.x, g_place.y, g_size.cx, g_size.cy,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW | keep_order);
 }
 
 uint64_t g_drawn_serial = ~0ull;

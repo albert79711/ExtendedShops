@@ -48,17 +48,12 @@ std::deque<Text*> g_waiting;                    // UI thread only
 constexpr ULONGLONG kCooldownMs = 10000;        // The same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
-// While the mod's own menu is up, no messages are drawn over it. While the random look panel is up, only the
-// conversion's messages are held back (0.32.401, Nico: the other messages belong there, the progress of the
-// conversion disturbs while rolling looks). Held messages wait like behind another program, old ones are dropped.
+// While the mod's own menu or the random look panel is up, the conversion's messages are held back (Nico, 0.32.401
+// and 0.32.403: its progress disturbs there, every other message belongs there). Held messages wait like behind
+// another program, old ones are dropped. The note in the middle of the screen stays hidden behind both.
 std::atomic<bool> g_side_up{false};
 bool messages_quiet() { return gui_is_open() || g_side_up.load(); }
-bool held_back(const std::wstring& key)
-{
-    if (gui_is_open())
-        return true;
-    return g_side_up.load() && key == L"convert_progress";
-}
+bool held_back(const std::wstring& key) { return messages_quiet() && key == L"convert_progress"; }
 
 HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
@@ -314,6 +309,11 @@ void wait_tick()
     for (Slot& sl : g_slots)
         if (sl.visible && (!front || held_back(sl.key)))
             hide(sl);
+    // The menu covers the whole picture and may have opened after a message went up: messages stay in front of it.
+    if (front && gui_is_open())
+        for (Slot& sl : g_slots)
+            if (sl.visible)
+                SetWindowPos(sl.window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     const ULONGLONG now = GetTickCount64();
     static bool held = false;
     if (g_hold.load()) {

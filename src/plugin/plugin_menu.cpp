@@ -51,9 +51,6 @@ void VISE_CALL on_worn_styles(void*, int32_t on)
 
 // Version, where the mod runs, its state and every ini switch, in the small window (as list pages)
 // and in the log, for bug reports.
-std::string g_gui_note; // what the last menu action answered, shown on the About page for a while
-
-ULONGLONG g_gui_note_at = 0;
 
 namespace {
 
@@ -593,8 +590,6 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         size_t styles = 0;
         const bool all = extshops::npc_outfits_loaded(&styles);
         about.rows.push_back(info_row("NPC styles loaded", std::to_string(styles) + (all ? " (all)" : "")));
-        if (!g_gui_note.empty() && GetTickCount64() - g_gui_note_at < 20000)
-            about.rows.push_back(info_row("Last action", g_gui_note));
         about.rows.push_back(
             action_row("report", "Report a problem: write a report file",
                        "Writes a report into plugins\\ExtendedShops\\reports (one file per report, older ones "
