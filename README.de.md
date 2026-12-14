@@ -316,6 +316,21 @@ Bewegen mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, best�
 > selbst (oder du wählst einen aus), installiert auf Wunsch VISE, kopiert die Dateien und legt einen Uninstaller an. Siehe [tools/installer](tools/installer/README.md).
 > Die Schritte unten sind dasselbe von Hand.
 
+> [!NOTE]
+> **Virenscanner-Warnungen beim Setup-Programm.** Einzelne Scanner schlagen bei `ExtendedShops-Setup-<version>.exe`
+> und beim Uninstaller an. Bei unserer letzten Prüfung waren das Microsoft Defender (ein Machine-Learning-Treffer,
+> der Name endet auf `!ml`), SecureAge und Skyhigh. Alle waren heuristische Treffer: der Scanner bewertet, wie sich
+> das Programm verhält, er hat keine bekannte Schadsoftware erkannt. Das Setup tut Dinge, bei denen solche Scanner
+> misstrauisch werden: es bringt andere Programme in sich mit, schreibt sie in deinen Runner-Ordner, kann VISE von
+> GitHub herunterladen, und der Uninstaller löscht sich am Ende selbst. Außerdem ist es nicht signiert, deshalb
+> kann Windows SmartScreen vor dem Start nachfragen.
+>
+> Du musst uns das nicht einfach glauben. Der Quellcode liegt in diesem Repository
+> ([tools/installer](tools/installer)), die Release-Dateien werden daraus von
+> [GitHub Actions](.github/workflows/release.yml) gebaut, und zu jedem Release gibt es `.sha256`-Dateien, mit denen
+> du deinen Download vergleichen kannst. Wenn du das Setup lieber nicht starten willst, nimm die Zip-Datei und
+> installiere von Hand nach den Schritten unten: du bekommst dieselben Dateien.
+
 1. Das neueste [Release](https://github.com/iMex6K/ExtendedShops/releases/latest) herunterladen (oder selbst bauen,
    siehe [Selbst bauen](#selbst-bauen)).
 2. Den Inhalt des `bin`-Ordners in den `bin`-Ordner des Emulators kopieren, dort, wo `vise.ini` liegt (bei Vodka der

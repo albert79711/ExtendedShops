@@ -312,6 +312,20 @@ Move with the D-pad or the arrow keys, change a value with left / right, confirm
 > itself (or lets you pick one), installs VISE if you want, copies the files and adds an uninstaller. See [tools/installer](tools/installer/README.md).
 > The steps below are the same thing by hand.
 
+> [!NOTE]
+> **Virus scanner warnings on the setup program.** A few scanners flag `ExtendedShops-Setup-<version>.exe` and the
+> uninstaller. When we last checked, these were Microsoft Defender (a machine-learning hit, the name ends in `!ml`),
+> SecureAge and Skyhigh. All of them were heuristic hits: the scanner judges how the program behaves, it has not
+> recognised a known piece of malware. The setup does things such scanners are wary of: it carries other programs
+> inside it, writes them into your runner folder, can download VISE from GitHub, and the uninstaller deletes itself
+> when it is done. It is also not code-signed, so Windows SmartScreen may ask before it starts.
+>
+> You don't have to take our word for it. The source is in this repository
+> ([tools/installer](tools/installer)), the release files are built from it by
+> [GitHub Actions](.github/workflows/release.yml), and every release comes with `.sha256` files to compare your
+> download against. If you would rather not run the setup, take the zip and install by hand with the steps below:
+> you get the same files.
+
 1. Download the latest [release](https://github.com/iMex6K/ExtendedShops/releases/latest) (or build it yourself,
    see [Building](#building)).
 2. Copy the contents of the `bin` folder into your emulator's `bin` folder, the folder with `vise.ini` (on Vodka the
