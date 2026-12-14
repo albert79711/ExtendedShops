@@ -6,6 +6,10 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+Nothing yet.
+
+## 1.0.19 - 2026-12-14
+
 ### Fixed
 
 - A kept random look keeps its hairstyle after saving and loading, also when no barber was visited yet (both
@@ -14,11 +18,6 @@ Every released version gets a section here and a matching entry under
 - A character is never left bald: when no hairstyle is worn outside shops and the random look, the own hairstyle
   goes on.
 - A random look kept right after a roll keeps the hairstyle that is on, also when the rolled one was not on yet.
-
-## 1.0.13 - 2026-12-14
-
-### Fixed
-
 - A bought NPC make-up no longer lies over every other make-up looked at in the barber's preview.
 - The notice "New underwear set found" no longer comes again and again for pieces that are in a set already.
 - The tattoo studio no longer leaves the character bald when the tied-back hairstyle is the only hair they have.
