@@ -535,6 +535,40 @@ bool answered_as_unworn(const NativeCallContext* c)
     return false;
 }
 
+// The scripts' add record (shared.cs func_219DB1: +8 reason E4DF46D5, +0x24 item, +0x28 count) is checked with
+// _INVENTORY_VALIDATE_ITEM_LIST before it is handed to _INVENTORY_ADD_ITEM_BY_GUID: its type is learnt from the
+// first one seen, so that the mod's own add record carries the same (game_calls book_inventory_item).
+void learn_add_record_type(uint64_t list)
+{
+    static std::atomic<bool> learnt{false};
+    if (learnt.load(std::memory_order_relaxed) || list < 0x10000 ||
+        !readable(reinterpret_cast<const void*>(list), 10 * sizeof(uint64_t)))
+        return;
+    const auto* head = reinterpret_cast<const uint64_t*>(list);
+    for (int i = 0; i < 10; ++i) {
+        const uint64_t q = head[i];
+        if (q < 0x10000 || (q >> 47) || !readable(reinterpret_cast<const void*>(q), 0x30))
+            continue;
+        const auto* r = reinterpret_cast<const uint8_t*>(q);
+        uint64_t type = 0;
+        uint32_t reason = 0, count = 0;
+        std::memcpy(&type, r, 8);
+        std::memcpy(&reason, r + 0x08, 4);
+        std::memcpy(&count, r + 0x28, 4);
+        if (reason != 0xE4DF46D5u || count == 0 || count > 1000 || type < 0x10000)
+            continue;
+        note_add_record_type(type);
+        learnt = true;
+        if (g_dev_log) {
+            char line[120];
+            std::snprintf(line, sizeof line, "add record type %llX learnt from the game's check of item %08X",
+                          static_cast<unsigned long long>(type), *reinterpret_cast<const uint32_t*>(r + 0x24));
+            g_dev_log(line);
+        }
+        return;
+    }
+}
+
 // After a removal in a shop: every inventory and outfit native the shop's script calls for a while, with its first
 // arguments. Shows what the menu does when it goes back to its main list.
 std::atomic<uint64_t> g_trace_until{0};
@@ -923,8 +957,10 @@ void detour(NativeCallContext* c)
             }
         }
     }
-    if (I == g_validate_item_list && c->arg_count >= 2 && c->args)
+    if (I == g_validate_item_list && c->arg_count >= 2 && c->args) {
         on_inventory_seen(low(c->args[0]));
+        learn_add_record_type(c->args[1]);
+    }
     // The menu validates the highlighted item's list the moment it is highlighted, the tile's too, so a validated
     // list alone says nothing about a purchase. A purchase's check goes through the game's transaction unlock
     // check, which notes the tile (native_hooks.cpp): then the mod does the work and the purchase is refused.
