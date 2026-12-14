@@ -533,6 +533,18 @@ int g_look_strikes = 0;
 
 bool g_look_check_off = false;
 
+// Kept styles the game left off the player although it took a look that held them, several times in a row. The look
+// check passes over them (until the next loading screen or keep) instead of dressing the player again and again:
+// in Nico's logs of 2026-12-14 the same 8-17 tattoos went in four times after every start or load, and then the
+// whole check went off for the session.
+std::vector<uint32_t> g_refused_kits;
+
+void forget_refused_styles()
+{
+    g_refused_kits.clear();
+    g_look_strikes = 0;
+}
+
 } // namespace
 
 // Styles the next dressing takes out of the look (the shops' "remove the mod's styles" tile). Script thread only.
@@ -967,7 +979,8 @@ uint32_t missing_kept_style(EntityHandle ped, uint32_t model)
         return 0;
     uint32_t missing = 0;
     for (uint32_t kit : kits) {
-        if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end())
+        if (std::find(g_not_streamed.begin(), g_not_streamed.end(), kit) != g_not_streamed.end() ||
+            std::find(g_refused_kits.begin(), g_refused_kits.end(), kit) != g_refused_kits.end())
             continue;
         if (std::find(on.begin(), on.end(), kit) == on.end() &&
             std::find(parts.begin(), parts.end(), kit) == parts.end()) {
@@ -1893,6 +1906,7 @@ void note_loading_change(bool loading)
         // A loaded save brings the scripts' types anew: the add record type is searched for again afterwards.
         note_add_record_type(0);
         g_type_search = TypeSearch{};
+        forget_refused_styles();
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
@@ -2909,6 +2923,30 @@ void take_off_removed_styles_again(EntityHandle ped, uint32_t model)
     }
 }
 
+// Every kept style still missing after the last strikes is passed over from now on; what the game knows of it goes
+// into the log, so the next log tells why the game leaves it off.
+void set_refused_styles_aside(EntityHandle ped, uint32_t model)
+{
+    std::string line;
+    for (uint32_t kit = missing_kept_style(ped, model); kit && g_refused_kits.size() < 200;
+         kit = missing_kept_style(ped, model)) {
+        g_refused_kits.push_back(kit);
+        char word[64];
+        std::snprintf(word, sizeof word, " %08X(cat %08X, store %d, template %08X)", kit, kit_category(kit),
+                      int(kit_in_store_now(kit)), virtual_template(kit));
+        line += word;
+    }
+    g_look_strikes = 0;
+    if (g_refused_kits.size() >= 200) {
+        g_look_check_off = true;
+        log("kept NPC styles: the game leaves too many off: look check off for this session");
+    }
+    log("kept NPC styles the game leaves off the player after %d dressings, passed over until the next load:",
+        kLookCheckStrikes);
+    for (size_t at = 0; at < line.size(); at += 250)
+        log("  refused:%s", line.substr(at, 250).c_str());
+}
+
 void put_back_missing_kept_style(EntityHandle ped, uint32_t model)
 {
     if (g_state != Dress::Idle || g_retry_at > 0.0 || g_look_check_off || g_kit_probe_running ||
@@ -2940,9 +2978,7 @@ void put_back_missing_kept_style(EntityHandle ped, uint32_t model)
     if (note_look_fight(missing))
         return;
     if (just_dressed && ++g_look_strikes >= kLookCheckStrikes) {
-        g_look_check_off = true;
-        log("kept NPC style %08X still reads as missing right after dressing: look check off for this session",
-            missing);
+        set_refused_styles_aside(ped, model);
         return;
     }
     log("kept NPC style %08X is no longer on the player", missing);
@@ -3312,6 +3348,7 @@ void kept_styles_keep_random_look()
 {
     if (!g_random_on.load())
         return;
+    forget_refused_styles(); // the kept look is a new one: every style of it is looked after again
     uint32_t model = 0;
     {
         std::lock_guard<SafeMutex> g(g_backup_mutex);
