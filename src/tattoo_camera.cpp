@@ -1,4 +1,5 @@
 #include "tattoo_camera.hpp"
+#include "state_file.hpp"
 #include "dev_triggers.hpp"
 
 #include "input_device.hpp"
@@ -109,7 +110,7 @@ void refresh_tick()
 
 void save()
 {
-    FILE* f = _wfopen(g_file.c_str(), L"w");
+    FILE* f = open_new_version(g_file);
     if (!f)
         return;
     std::fprintf(f, "# studio NPC-tattoo camera-item (Page Up / Page Down on an NPC tattoo in the studio)\n");
@@ -119,7 +120,7 @@ void save()
     std::fprintf(f, "# zone studio first-camera-of-zone camera (stays for every NPC tattoo of the zone)\n");
     for (const auto& [key, item] : g_zone_pick)
         std::fprintf(f, "zone %08X %08X %08X\n", static_cast<uint32_t>(key >> 32), static_cast<uint32_t>(key), item);
-    std::fclose(f);
+    put_new_version(f, g_file);
 }
 
 

@@ -1,5 +1,6 @@
 #include <filesystem>
 #include "convert.hpp"
+#include "state_file.hpp"
 #include "text.hpp"
 #include "dev_triggers.hpp"
 
@@ -359,13 +360,19 @@ void convert_start(bool fresh)
         notify(Notice::Problem, "convert", "Fitting styles could not start (see the log)");
 }
 
+// The list of converted models with nothing in it: the game's own models are used again.
+static void empty_converted_list()
+{
+    if (FILE* f = open_new_version(g_dir + L"converted.txt")) {
+        fputs("# converted models deleted\n", f);
+        put_new_version(f, g_dir + L"converted.txt");
+    }
+}
+
 void convert_delete()
 {
     convert_shutdown();
-    if (FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"w")) {
-        fputs("# converted models deleted\n", f);
-        fclose(f);
-    }
+    empty_converted_list();
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     // the files themselves stay until the next start (a slot may still stream one); they are overwritten by a new run
     notify(Notice::Action, "convert", "Fitted styles switched off: the game's own models are used again");
@@ -377,10 +384,7 @@ void convert_wipe(bool redo)
 {
     convert_shutdown();
     g_have_real = false; // the page shows the list and the estimate again
-    if (FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"w")) {
-        fputs("# converted models deleted\n", f);
-        fclose(f);
-    }
+    empty_converted_list();
     for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt", L"convert_live.txt",
                              L"convert_running.txt", L"convert_progress.txt"})
         DeleteFileW((g_dir + n).c_str());

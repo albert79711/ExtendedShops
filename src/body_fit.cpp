@@ -1069,13 +1069,13 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
                 e->second = {kit, true};
         }
     }
-    FILE* f = _wfopen(path.c_str(), L"w");
+    FILE* f = open_new_version(path);
     if (!f)
         return 0;
     fputs("# <part model> <kit> <m = one of the mod's styles> (ExtendedShops for esconvert --kitmodels)\n", f);
     for (const auto& [m, k] : models)
         fprintf(f, "%016llX %08X %s\n", (unsigned long long)m, k.first, k.second ? "m" : "-");
-    fclose(f);
+    put_new_version(f, path);
     return models.size();
 }
 // Which kits bring their own lashes (1) / brows (2): the model of the first record with parts (variants
