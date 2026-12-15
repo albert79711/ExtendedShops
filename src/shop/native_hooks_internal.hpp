@@ -32,7 +32,7 @@
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
 #include "generated/shop_item_kinds.hpp"
-#include "generated/beard_kinds.hpp"
+#include "generated/style_kinds.hpp"
 
 #include <MinHook.h>
 
@@ -118,7 +118,7 @@ extern std::atomic<bool> g_npc_nails_tab;
 // colours and NPC make-up, the studios' NPC tattoos (one tab per body zone) and NPC piercings. A tab's items are made
 // from the items of the row's own tabs (models of an entry), read from the shop's tree.
 // Which of the NPC styles of its group and pages a tab of one kind holds (1.1.0-dev.92: one tab per kind).
-enum class KindFilter : uint8_t { All, Beards, Moustaches, ColourFamily };
+enum class KindFilter : uint8_t { All, Beards, Moustaches, ColourFamily, PiercingKind };
 constexpr uint8_t kLastHairColourFamily = 7; // "other" (hair_colour_families.hpp)
 struct NpcKindTab {
     uint32_t node;  // the tab's own node
@@ -131,7 +131,9 @@ struct NpcKindTab {
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
     uint32_t after = 0;   // the tab goes behind this one (a tab of the same row listed before it), not by at_end
     KindFilter filter = KindFilter::All;
-    uint8_t family = 0; // KindFilter::ColourFamily: the family (hair_colour_families.hpp); the last takes unknown too
+    // ColourFamily: the family (hair_colour_families.hpp), the last takes unknown ones too; PiercingKind: the kind
+    // (generated/style_kinds.hpp), 0 the piercings of no known kind.
+    uint8_t value = 0;
 };
 constexpr uint64_t kAllPages = ~0ull;
 constexpr NpcKindTab kNpcKindTabs[] = {
@@ -150,7 +152,22 @@ constexpr NpcKindTab kNpcKindTabs[] = {
      "hair colours, red and fantasy", 0, kNpcHairColourFamilyTabNode + 1, KindFilter::ColourFamily, 6},
     {kNpcHairColourFamilyTabNode + 5, 0x692ECC91u, false, false, static_cast<int>(StyleGroup::Hair), 1ull << 1,
      "hair colours, other", 0, kNpcHairColourFamilyTabNode + 4, KindFilter::ColourFamily, 7},
-    {kNpcMakeupTabNode, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), kAllPages, "make-up"},
+    // Make-up by kind (1.1.0-dev.97): one tab per page of the appearance table, lipstick first.
+    {kNpcMakeupTabNode, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 11,
+     "make-up, lipstick"},
+    {kNpcMakeupPageTabNode + 0, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 12,
+     "make-up, eyeshadow", 0, kNpcMakeupTabNode},
+    {kNpcMakeupPageTabNode + 1, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 13,
+     "make-up, eyeliner", 0, kNpcMakeupPageTabNode + 0},
+    {kNpcMakeupPageTabNode + 2, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 14,
+     "make-up, blush", 0, kNpcMakeupPageTabNode + 1},
+    {kNpcMakeupPageTabNode + 3, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 15,
+     "make-up, brows", 0, kNpcMakeupPageTabNode + 2},
+    {kNpcMakeupPageTabNode + 4, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 16,
+     "make-up, lashes", 0, kNpcMakeupPageTabNode + 3},
+    {kNpcMakeupPageTabNode + 5, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup),
+     ~((1ull << 11) | (1ull << 12) | (1ull << 13) | (1ull << 14) | (1ull << 15) | (1ull << 16)), "make-up, other", 0,
+     kNpcMakeupPageTabNode + 4},
     // Beards and moustaches apart (Nico 2026-12-15), by 3D model (generated/beard_kinds.hpp) and page.
     {kNpcBeardTabNode, 0x509DE9C8u, false, false, static_cast<int>(StyleGroup::FacialHair), 1ull << 3 | 1ull << 5,
      "beards", 0, 0, KindFilter::Beards},
@@ -174,7 +191,17 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
     // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
     // studio rows have, so by category the tab held 52).
-    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages, "piercings"},
+    // By kind (1.1.0-dev.97, generated/style_kinds.hpp): sets first.
+    {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, sets", 0, 0, KindFilter::PiercingKind, 1},
+    {kNpcPiercingKindTabNode + 0, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, studs", 0, kNpcPiercingTabNode, KindFilter::PiercingKind, 2},
+    {kNpcPiercingKindTabNode + 1, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, hoops", 0, kNpcPiercingKindTabNode + 0, KindFilter::PiercingKind, 3},
+    {kNpcPiercingKindTabNode + 2, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, bars and drops", 0, kNpcPiercingKindTabNode + 1, KindFilter::PiercingKind, 4},
+    {kNpcPiercingKindTabNode + 3, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, other", 0, kNpcPiercingKindTabNode + 2, KindFilter::PiercingKind, 0},
 };
 bool node_has_npc_kind_tab(uint32_t type, uint32_t node);
 bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node);
@@ -189,7 +216,7 @@ void log_subsets(const NativeCallContext* c);
 extern std::recursive_mutex g_tree_mutex;
 void prepare_shop_trees();
 void detour_subsets(NativeCallContext* c);
-void answer_npc_nails(NativeCallContext* c);
+void answer_npc_nails(NativeCallContext* c, uint32_t node);
 bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node);
 void answer_hair_group(NativeCallContext* c, uint32_t type, uint32_t node);
 // Tells the list coverage check (list_coverage.hpp) which NPC styles entries[from..] of a list just put together hold.

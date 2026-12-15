@@ -48,7 +48,26 @@ constexpr KindTabTitle kKindTabTitles[] = {
     {kNpcTabNode, "Short"},
     {kNpcHairMediumTabNode, "Medium"},
     {kNpcHairLongTabNode, "Long"},
+    {kNpcHairBraidsTabNode, "Braids"},
+    {kNpcHairBunsTabNode, "Buns"},
+    {kNpcHairPonytailsTabNode, "Ponytails"},
     {kNpcHairDreadsTabNode, "Dreads"},
+    {kNpcHairAfroTabNode, "Afro"},
+    {kNpcHairMohawkTabNode, "Mohawk"},
+    {kNpcMakeupTabNode, "Lipstick"},
+    {kNpcMakeupPageTabNode + 0, "Eyeshadow"},
+    {kNpcMakeupPageTabNode + 1, "Eyeliner"},
+    {kNpcMakeupPageTabNode + 2, "Blush"},
+    {kNpcMakeupPageTabNode + 3, "Brow Makeup"},
+    {kNpcMakeupPageTabNode + 4, "Lashes"},
+    {kNpcMakeupPageTabNode + 5, "Other Makeup"},
+    {kNpcNailsTabNode, "Fingernails"},
+    {kNpcToenailsTabNode, "Toenails"},
+    {kNpcPiercingTabNode, "Piercing Sets"},
+    {kNpcPiercingKindTabNode + 0, "Studs"},
+    {kNpcPiercingKindTabNode + 1, "Hoops"},
+    {kNpcPiercingKindTabNode + 2, "Bars & Drops"},
+    {kNpcPiercingKindTabNode + 3, "Other Piercings"},
     {kNpcHairColorTabNode, "Blonde"},
     {kNpcHairColourFamilyTabNode + 3, "Bleach Blonde"},
     {kNpcHairColourFamilyTabNode + 2, "Platinum"},
@@ -164,11 +183,9 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     texts.push_back({kBadgeLabel, badge, {}});
     for (const auto& [tab, title] : kKindTabTitles)
         texts.push_back({tab, title, {}});
-    texts.push_back({kNpcNailsTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
-    texts.push_back({kNpcMakeupTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+
     for (uint32_t zone = 0; zone < kNpcTattooZones; ++zone)
         texts.push_back({kNpcTattooTabNode + zone, npc_tab.empty() ? "NPCs" : npc_tab, {}});
-    texts.push_back({kNpcPiercingTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     texts.push_back({kNpcGrillzTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     const IdenticalGroups identical = identical_groups ? identical_groups_by_kit() : IdenticalGroups{};
     char name[96];

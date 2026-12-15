@@ -501,8 +501,8 @@ void answer_set_entries(NativeCallContext* c)
     // hairstyle stands in for the NPC hairstyles (they are added to the answer below).
     if (answer_reset_entry(c, type, node))
         return;
-    if (type == kNailSalon && node == kNpcNailsTabNode) {
-        answer_npc_nails(c);
+    if (type == kNailSalon && (node == kNpcNailsTabNode || node == kNpcToenailsTabNode)) {
+        answer_npc_nails(c, node);
         return;
     }
     if (answer_npc_kind_tab(c, type, node))

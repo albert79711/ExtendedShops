@@ -22,17 +22,26 @@ constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
 constexpr uint32_t kNpcHairMediumTabNode = 0xE57D5A60u;
 constexpr uint32_t kNpcHairLongTabNode = 0xE57D5A61u;
 constexpr uint32_t kNpcHairDreadsTabNode = 0xE57D5A62u;
-// The hair kind tabs in their order in the row.
-constexpr uint32_t kNpcHairKindTabs[] = {kNpcTabNode, kNpcHairMediumTabNode, kNpcHairLongTabNode,
-                                         kNpcHairDreadsTabNode};
+// 1.1.0-dev.97: hairstyles of a style with a tab of its own (generated/style_kinds.hpp), whatever their length.
+constexpr uint32_t kNpcHairBraidsTabNode = 0xE57D5A6Cu;
+constexpr uint32_t kNpcHairBunsTabNode = 0xE57D5A6Du;
+constexpr uint32_t kNpcHairPonytailsTabNode = 0xE57D5A6Eu;
+constexpr uint32_t kNpcHairAfroTabNode = 0xE57D5A6Fu;
+constexpr uint32_t kNpcHairMohawkTabNode = 0xE57D5A70u;
+// The hair kind tabs in their order in the row (the Variants tab follows the last).
+constexpr uint32_t kNpcHairKindTabs[] = {kNpcTabNode,           kNpcHairMediumTabNode, kNpcHairLongTabNode,
+                                         kNpcHairBraidsTabNode, kNpcHairBunsTabNode,   kNpcHairPonytailsTabNode,
+                                         kNpcHairDreadsTabNode, kNpcHairAfroTabNode,   kNpcHairMohawkTabNode};
 // The tab behind it for NPC hairstyles that use the 3D model of a hairstyle the game sells (variants; ini
 // hair_variants_tab). The NPC tab then keeps the hairstyles only the mod brings.
 constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
 // The variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
 constexpr uint32_t kHairGroupNodeBase = 0xE57E0000u;
 constexpr uint32_t kHairGroupNodeKind = 0x2587FED1u;
-// The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
+// The nail salon's tab that holds the NPC fingernails (behind the salon's first tab) and, behind it, the NPC toenails
+// (1.1.0-dev.97).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
+constexpr uint32_t kNpcToenailsTabNode = 0xE57D5A77u;
 
 // The tabs that hold one kind of NPC style each: the barbers' NPC hair colours and NPC make-up, the studios' NPC
 // tattoos (one tab per body zone) and NPC piercings.
@@ -47,6 +56,11 @@ constexpr uint32_t kNpcBeardTabNode = 0xE57D5A24u;
 constexpr uint32_t kNpcHairColourFamilyTabNode = 0xE57D5A63u; // + family - 2 (brown ... other)
 constexpr uint32_t kNpcMoustacheTabNode = 0xE57D5A6Au;
 constexpr uint32_t kNpcMoustacheColorTabNode = 0xE57D5A6Bu;
+// 1.1.0-dev.97: NPC make-up by kind, one tab per page of the appearance table: kNpcMakeupTabNode holds lipstick
+// (page 11), these the pages 12-17 (eyeshadow, eyeliner, blush, brow make-up, lashes, other).
+constexpr uint32_t kNpcMakeupPageTabNode = 0xE57D5A71u; // + page - 12
+// NPC piercings by kind: kNpcPiercingTabNode holds the sets, these studs, hoops, bars and drops, other.
+constexpr uint32_t kNpcPiercingKindTabNode = 0xE57D5A78u; // + kind - 2
 
 // Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind the last of them).
 constexpr bool is_mod_row_tab(uint32_t key)

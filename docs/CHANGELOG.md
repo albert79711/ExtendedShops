@@ -14,8 +14,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- About 860 more NPC styles in the shops, at the barber in tabs by kind (Short, Medium, Long, Dreads, beards,
-  moustaches, hair colours by colour family); NPC beards no longer reach into Lucia's neck, no hair plates float
+- About 860 more NPC styles in the shops, in tabs by kind (hair length and style, beards, moustaches, hair
+  colour families, make-up, nails, piercings); NPC beards no longer reach into Lucia's neck, no hair plates float
   over heads, 447 NPC moustache colours are back.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no stutter or bald moments after
   a start, and other look mods (Modmee) are no longer fought.
@@ -72,8 +72,11 @@ Restart needed: yes
 
 ### Changed
 
-- **Barber tabs by kind.** The NPC hairstyles are no longer in one NPCs tab: **Short**, **Medium**, **Long** and
-  **Dreads** stand behind Signature (by the measured hair length). NPC beards and **Moustaches** have a tab each, so do
+- **Tabs by kind.** The NPC hairstyles are no longer in one NPCs tab: **Short**, **Medium** and **Long** (by the
+  measured hair length), **Braids**, **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk** stand behind
+  Signature. NPC make-up is split into **Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**, **Brow Makeup**,
+  **Lashes** and **Other Makeup**, NPC nails into **Fingernails** and **Toenails**, NPC piercings into **Piercing
+  Sets**, **Studs**, **Hoops**, **Bars & Drops** and **Other Piercings**. NPC beards and **Moustaches** have a tab each, so do
   NPC beard colours and **Moustache Colors**, and the NPC hair colours are sorted by the game's colour families:
   **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**.
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.

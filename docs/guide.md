@@ -197,9 +197,9 @@ like the game's own.
 
 | Shop | What's new |
 |---|---|
-| **Barber / hair salon** | Every hairstyle, beard, colour and make-up of the game, the NPC hairstyles in **Short**, **Medium**, **Long** and **Dreads** and a **Variants** tab, NPC hair colours by colour family, NPC make-up, NPC beards and moustaches and their colours, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** in the main list |
+| **Barber / hair salon** | Every hairstyle, beard, colour and make-up of the game, the NPC hairstyles by length and style (Short ... Mohawk) and a **Variants** tab, NPC hair colours by colour family, NPC make-up, NPC beards and moustaches and their colours, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** in the main list |
 | **Tattoo studio** | Every tattoo, piercing and grillz, an NPC tab for every tattoo zone and for piercings, the gang face tattoos under Head & Neck, NPC grillz, the other character's tattoos, **Remove Mod Tattoos / Piercings / Grillz** beside Grillz |
-| **Nail salon** | Every nail style, plus an **NPCs** tab with the NPC nails |
+| **Nail salon** | Every nail style, plus **Fingernails** and **Toenails** tabs with the NPC nails |
 
 - **Whole shop lists:** every branch offers everything any shop of its kind sells. Or, if you prefer, shops with their
   own range like in the original game (`all_styles_everywhere=0`): each sells its own fixed part of the new styles, and
@@ -224,10 +224,13 @@ like the game's own.
 
 - **5,171 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
-- **NPC tabs for each kind:** the barber's NPC hairstyles are in **Short**, **Medium**, **Long** and **Dreads**, NPC
-  beards and moustaches (and their colours) have a tab each, NPC hair colours one per colour family (**Blonde**,
-  **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**). Make-up and nails, every
-  tattoo zone and the piercings get an **NPCs** tab of their own. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
+- **NPC tabs for each kind:** the barber's NPC hairstyles are in **Short**, **Medium**, **Long**, **Braids**,
+  **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk**, NPC beards and moustaches (and their colours) have a
+  tab each, NPC hair colours one per colour family (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
+  **Red & Fantasy**, **Other Colors**), NPC make-up one per kind (**Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**,
+  **Brow Makeup**, **Lashes**, **Other Makeup**). The nail salon has **Fingernails** and **Toenails**, the tattoo
+  studio **Piercing Sets**, **Studs**, **Hoops**, **Bars & Drops** and **Other Piercings**, and every tattoo zone an
+  **NPCs** tab. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
   own items and one for the NPC styles
 - **Variants tab:** NPC hairstyles that use the 3D model of a hairstyle the game sells are in a **Variants** tab
   behind the hair kind tabs, so those show the hairstyles only the mod brings
