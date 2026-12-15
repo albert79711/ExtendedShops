@@ -92,9 +92,9 @@ fn f32_to_f16(v: f32) -> u16 {
 /// Raise RULES_* when a change affects every unit of that kind, add a FIXES line when it affects some of them
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
-const RULES_M: u32 = 8; // 1.0.39: head normals oriented over the surface (beards were pushed into the neck); // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
-const RULES_H: u32 = 12; // 1.1.0-dev.137: 381 more part suffixes (topfill, fade3, base_back, ...); // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
-const RULES_A: u32 = 14; // 1.1.0-dev.137: an unnamed part is tied to the model whose known part covers it; // 1.1.0-dev.73: parts no head places take the body of the known parts they cover; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
+const RULES_M: u32 = 9; // 1.1.0-dev.188: strand points keep their clearance on the played head; 1.0.39: head normals oriented over the surface (beards were pushed into the neck); // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
+const RULES_H: u32 = 13; // 1.1.0-dev.188: strand points keep their clearance on the played head; 1.1.0-dev.137: 381 more part suffixes (topfill, fade3, base_back, ...); // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
+const RULES_A: u32 = 15; // 1.1.0-dev.188: strand points keep their clearance on the played head; 1.1.0-dev.137: an unnamed part is tied to the model whose known part covers it; // 1.1.0-dev.73: parts no head places take the body of the known parts they cover; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[
     ("teethaccsgrills", 9), // 1.1.0-dev.72: grills laid over the played character's teeth (teeth.rs)
     // 1.1.0-dev.73: styles with strand parts under names the suffix list did not know (nape2, base_bottom,
@@ -115,7 +115,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairmullet_mr1_020_wavy_l07_f01_sb_n", 12),
     ("u_m_m_clint_beardfull_mr1_000_straight_l06_m", 12),
 ];
-const CONVERTER_BUILD: u32 = 1237;
+const CONVERTER_BUILD: u32 = 1238;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -142,14 +142,29 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> R
     let mut before = Vec::with_capacity(n);
     let mut after = Vec::with_capacity(n);
     let mut root_move = [0.0f64; 3];
+    // 1.1.0-dev.188: a strand moved as a whole with its root keeps the shape of the head it was made for: on a
+    // smaller skull (male hair on Lucia) its middle stood up to 1.4 cm off the scalp, on a bigger one it sank in
+    // (convert_check.txt 12-15: 1025 parts with p90 over 4 mm, cornrows and short hair 13-14 mm). Each point near
+    // the head it was made for now keeps its own clearance on the played head (a move along that head's normal
+    // only, so a moustache does not take the nose's move as in 0.32.214), and the points after it along the
+    // strand carry the same move, so the free length keeps its shape. Full within 2 cm, none from 3.5 cm.
+    let mut hug = [0.0f64; 3];
     for i in 0..n {
         let o = virt + a + 8 * i;
         let mut p = [0.0f64; 3];
         for c in 0..3 { p[c] = f16_to_f32(u16::from_le_bytes([d[o + 2 * c], d[o + 2 * c + 1]])) as f64; }
         let q = match fit {
             Some(f) if per > 1 => {
-                if i % per == 0 { let r = f.map(&p); root_move = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]; }
-                [p[0] + root_move[0], p[1] + root_move[1], p[2] + root_move[2]]
+                if i % per == 0 { let r = f.map(&p); root_move = [r[0] - p[0], r[1] - p[1], r[2] - p[2]]; hug = [0.0; 3]; }
+                let moved = [p[0] + root_move[0], p[1] + root_move[1], p[2] + root_move[2]];
+                if let Some(own) = f.src_signed(&p) {
+                    let w = ((0.035 - own.abs()) / 0.015).clamp(0.0, 1.0);
+                    if w > 0.0 {
+                        let c = f.to_clearance(&moved, own.max(-0.002));
+                        for k in 0..3 { hug[k] = w * c[k] + (1.0 - w) * hug[k]; }
+                    }
+                }
+                [moved[0] + hug[0], moved[1] + hug[1], moved[2] + hug[2]]
             }
             Some(f) => f.map(&p),
             None => mv(p),
@@ -1125,14 +1140,19 @@ fn run() -> Result<()> {
         if body == 1 || body == 4 { teeth_f.as_ref() } else { teeth_m.as_ref() }
     };
     // self-check: every converted part, measured against the played character's head (see field::check)
-    let check = std::cell::RefCell::new(String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n"));
+    let check = std::cell::RefCell::new(String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> | sunk <% of all points over 5 mm inside the played head, more than inside its own> [OUTLIER = p90 over 4 mm or sunk over 2%]\n"));
     let check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
         let Some(f) = fit_for(body) else { return };
         let (n, p90, mx) = field::check(f, before, after);
         if n == 0 { return; }
         let old: Vec<V3> = before.iter().map(|p| [0, 1, 2].map(|c| p[0] * t[0][c] + p[1] * t[1][c] + p[2] * t[2][c] + t[3][c])).collect();
         let (_, op90, omx) = field::check(f, before, &old);
-        check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1}{}\n", if p90 > 4.0 { " OUTLIER" } else { "" }));
+        // 1.1.0-dev.188: the distances above only cover points within 2 cm of the head; a braid hanging beside a
+        // narrow face lies inside a wider one further down (Nico 12-15, NPC Hairstyle 245 on Jason): every point counts here
+        let step = (after.len() / 400).max(1);
+        let (sa, sb): (Vec<V3>, Vec<V3>) = (after.iter().step_by(step).cloned().collect(), before.iter().step_by(step).cloned().collect());
+        let sunk = (f.dst_inside(&sa, 0.005) - f.src_inside(&sb, 0.005)).max(0.0) * 100.0;
+        check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1} | sunk {sunk:.0}%{}\n", if p90 > 4.0 || sunk > 2.0 { " OUTLIER" } else { "" }));
     };
     let total = jobs.len() + hair.len();
     let mut lines = Vec::new();
@@ -1571,7 +1591,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover, {by_owner} tied to the model they belong to), {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 16): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 17): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
