@@ -161,6 +161,14 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
+// VISE's plugin watch is on: this copy runs from plugins\.vise-hot\ and a new .asi is swapped in while the game runs.
+bool runs_from_hot_copy()
+{
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    return wcsstr(path, L"\\.vise-hot\\") != nullptr || wcsstr(path, L"\\.VISE-HOT\\") != nullptr;
+}
+
 // ---- learned catalog: plugins\ExtendedShops\catalog.txt -----------------------------------------------------------
 
 double g_since_catalog_save = 0.0;
@@ -501,6 +509,29 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
     }
 }
 
+// A shop menu that was open during a hot reload keeps what it drew while neither copy's hooks were in: tiles
+// without ticks and badges until the player moved through the list or left the shop (Nico 2026-12-14). Once the
+// new copy runs, one hop right and back makes the menu bind the tile and its neighbours again (the same hop the
+// converter uses after a new file). Only when the handed-over visit says the shop's own ped is still there.
+bool g_redraw_shop_menu = false;
+
+void redraw_shop_menu_after_reload(double dt)
+{
+    if (!g_redraw_shop_menu)
+        return;
+    static double waited = 0.0;
+    waited += dt;
+    if (waited < 1.5 || !extshops::player_in_game(vise::Host(g_host)))
+        return;
+    g_redraw_shop_menu = false;
+    if (!extshops::shop_menu_open_for_guard()) {
+        log_reload("  shop menu: closed since the reload, nothing to redraw");
+        return;
+    }
+    extshops::menu_rehop(true);
+    log_reload("  shop menu: moved one tile right and back so that it draws its tiles again");
+}
+
 void say_reload_is_done(double dt)
 {
     if (g_hot_reloaded) {
@@ -651,6 +682,7 @@ void VISE_CALL on_tick(void*, double dt)
     watch_logo(s, dt);
     self_test_own_window(dt);
     self_test_message_cards(s, dt);
+    redraw_shop_menu_after_reload(dt);
     say_reload_is_done(dt);
     say_mod_is_loaded(s, dt);
     say_all_npc_styles_loaded(s, npc_styles, dt);
@@ -962,12 +994,22 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp); a newer one
+// can be downloaded and installed when the game closes (auto_update.cpp, [ExtendedShops] auto_update, off at first).
 void start_update_check()
 {
-    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
-        WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
-    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
+    const struct {
+        const wchar_t* key;
+        const wchar_t* value;
+    } defaults[] = {{L"check_updates", L"1"}, {L"auto_update", L"0"}, {L"update_check_minutes", L"30"}};
+    for (const auto& d : defaults)
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", d.key, -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", d.key, d.value, g_ini.c_str());
+    g_update_check_minutes = std::clamp(
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"update_check_minutes", 30, g_ini.c_str())), 0, 1440);
+    const bool download = GetPrivateProfileIntW(L"ExtendedShops", L"auto_update", 0, g_ini.c_str()) != 0;
+    extshops::auto_update_configure(g_dir, kVersion, download, runs_from_hot_copy());
+    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0 || download)
         extshops::update_check_start(kVersion, &log_update);
     else
         log_line("update check: off (check_updates=0)");
@@ -1021,6 +1063,7 @@ void take_over_from_copy_before()
         extshops::take_handed_out_labels(*marks);
     const std::string visit = extshops::take_shop_visit_state(h.values);
     log_reload(std::string(kVersion) + " took over: " + visit);
+    g_redraw_shop_menu = extshops::shop_menu_open_for_guard();
     log_reload("  labels of the other character's styles: " +
                std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
@@ -1183,6 +1226,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_tick = {};
     }
     extshops::update_check_stop();
+    extshops::auto_update_stop(); // a Setup that waits for the game to close goes on waiting
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
     if (vise_handle_valid(g_pause_entry)) {

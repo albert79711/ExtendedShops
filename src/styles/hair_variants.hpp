@@ -46,6 +46,8 @@ void hair_variants_tick(const vise::Host& host);
 // Read by the pad thread (kept_styles.cpp): an NPC hairstyle tile with variants has the focus.
 bool hair_variant_keys();
 void hair_variant_pad(int step); // +1 up (next), -1 down (previous)
-void menu_rehop();               // Right + left in the shop menu, the shop previews the tile again
+// Right + left in the shop menu, the shop previews the tile again. `menu_known_open`: the caller knows the menu is
+// open although nothing was previewed for a while (a hot reload, 1.0.48).
+void menu_rehop(bool menu_known_open = false);
 
 } // namespace extshops

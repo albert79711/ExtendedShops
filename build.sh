@@ -72,7 +72,7 @@ fi
 
 "$CXX" -shared -static -static-libgcc -static-libstdc++ \
     "${OBJ[@]}" "${MH_OBJ[@]}" \
-    -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid -lgdi32 -lwinhttp -lwinmm \
+    -o build/ExtendedShops.asi -lwindowscodecs -lole32 -luuid -lgdi32 -lwinhttp -lbcrypt -lwinmm \
     -Wl,--kill-at
 "$STRIP" build/ExtendedShops.asi
 echo "built build/ExtendedShops.asi"

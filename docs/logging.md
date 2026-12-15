@@ -72,6 +72,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
 | `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
+| `SHOP-W04` | NPC styles were left out of a shop row: their kind does not match the game's items of their kit category | a style filed under the wrong group, or a kit category the mod reads wrong | `src/shop/native_hooks_lists.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |
@@ -95,6 +96,14 @@ The same table is in `src/game/log_codes.hpp`.
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |
 | `UPD-W02` | GitHub's answer had no release tag | GitHub changed its answer or limited the requests | `src/plugin/update_check.cpp` |
 | `UPD-W03` | the update check's thread could not start | Windows refused a new thread | `src/plugin/update_check.cpp` |
+| `UPD-W04` | the update's Setup was not downloaded | offline, GitHub busy, or the update folder not writable | `src/plugin/auto_update.cpp` |
+| `UPD-W05` | the update was not downloaded: the release gives no SHA-256 or is not the mod's own | the release was made without GitHub's file hashes | `src/plugin/auto_update.cpp` |
+| `UPD-W06` | the present files could not be backed up: the update was not started | a file is locked or the disk is full | `src/plugin/auto_update.cpp` |
+| `UPD-W07` | an update chosen in the menu was not installed | the Setup could not write the files or was ended (see `update\install.log`) | `src/plugin/auto_update.cpp` |
+| `UPD-W08` | the update could not be installed while the game runs: the old files were put back | a file was locked or the Setup failed (see `update\install.log`) | `src/plugin/auto_update.cpp` |
+| `UPD-W09` | the update was installed while the game runs but VISE did not swap it in: restart the game | VISE's plugin watch did not react | `src/plugin/auto_update.cpp` |
+| `UPD-E01` | the downloaded Setup does not match GitHub's SHA-256: deleted, nothing installed | a broken download, or the file was changed on the way or on disk | `src/plugin/auto_update.cpp` |
+| `UPD-E02` | the Setup could not be started | the antivirus or Windows blocked it | `src/plugin/auto_update.cpp` |
 | `INST-W01` | a mod known to clash with ExtendedShops is installed (the line names the file and why) | an old or second copy of the mod, or a loader that fights VISE (tools/installer/conflicts.ini) | `src/plugin/install_check.cpp` |
 | `INST-W02` | the install check found a problem: VISE missing or too old, or a file of the mod missing | an install by hand that left a file out, or an old VISE | `src/plugin/install_check.cpp` |
 | `INST-W03` | files of the fitted styles are missing | deleted or moved by hand, or a cut-off fitting | `src/plugin/install_check.cpp` |

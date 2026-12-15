@@ -101,6 +101,18 @@ uint8_t* find_in(const NodeList& l, uint32_t key)
     return nullptr;
 }
 
+uint32_t partner_tab_key(uint32_t shop_type, uint32_t row); // below
+uint32_t g_other_type = 0;                                  // the shop whose nodes share_missing_tabs copies
+
+// A node of the other shop that the mod made there (its NPC tabs, hair groups, the other character's tab): never
+// copied. A hot reload runs share_missing_tabs on trees the copy before already changed; the copies of such nodes
+// were tabs without a title and items of their own (1.0.48).
+bool made_by_mod(uint32_t key, uint32_t parent)
+{
+    const uint32_t high = key >> 16;
+    return high == 0xE57Du || high == 0xE57Eu || (parent && key == partner_tab_key(g_other_type, parent));
+}
+
 // A node like `model` (key, kind, flags) and its child nodes, all without items. Never freed.
 uint8_t* empty_copy(uint8_t* model, int depth)
 {
@@ -116,7 +128,7 @@ uint8_t* empty_copy(uint8_t* model, int depth)
         return node;
     uint16_t n = 0;
     for (uint16_t i = 0; i < *theirs.count; ++i)
-        if (uint8_t* child = node_at(theirs, i))
+        if (uint8_t* child = node_at(theirs, i); child && !made_by_mod(key_of(child), key_of(model)))
             if (uint8_t* copy = empty_copy(child, depth + 1))
                 nodes[n++] = copy;
     *reinterpret_cast<uint8_t***>(node + 0x18) = nodes;
@@ -244,7 +256,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     return added;
 }
 
-int add_missing(NodeList to, NodeList from, int depth)
+int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
 {
     if (depth > kDeepest || !list_ok(to) || !list_ok(from))
         return 0;
@@ -252,14 +264,14 @@ int add_missing(NodeList to, NodeList from, int depth)
     std::vector<uint8_t*> missing;
     for (uint16_t i = 0; i < *from.count; ++i) {
         uint8_t* theirs = node_at(from, i);
-        if (!theirs)
+        if (!theirs || made_by_mod(key_of(theirs), from_parent))
             continue;
         if (uint8_t* ours = find_in(to, key_of(theirs))) {
             // A row of tabs gets one tab for the other character's items, not single tabs of theirs.
             if (g_partner_tabs && is_tab_row(ours, depth + 1))
                 added += add_partner_tab(ours, theirs);
             else
-                added += add_missing(children_of(ours), children_of(theirs), depth + 1);
+                added += add_missing(children_of(ours), children_of(theirs), key_of(theirs), depth + 1);
         } else {
             missing.push_back(theirs);
         }
@@ -321,6 +333,7 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
     g_added_keys = added_keys;
     g_partner_tabs = partner_tabs;
     g_shop_type = shop_type;
+    g_other_type = other_type;
     struct Reset {
         ~Reset()
         {
@@ -337,8 +350,9 @@ int share_missing_tabs(uintptr_t image_base, uint32_t shop_type, uint32_t other_
     // The two barbers have one root node each, with different keys ("Barber", "Hair & Makeup"): the same place.
     if (*ours.count == 1 && *theirs.count == 1 && node_at(ours, 0) && node_at(theirs, 0) &&
         key_of(node_at(ours, 0)) != key_of(node_at(theirs, 0)))
-        return add_missing(children_of(node_at(ours, 0)), children_of(node_at(theirs, 0)), 1);
-    return add_missing(ours, theirs, 0);
+        return add_missing(children_of(node_at(ours, 0)), children_of(node_at(theirs, 0)), key_of(node_at(theirs, 0)),
+                           1);
+    return add_missing(ours, theirs, 0, 0);
 }
 
 TabResult add_tab_after(uintptr_t image_base, uint32_t shop_type, uint32_t sibling, uint32_t tab)

@@ -5,7 +5,7 @@
 #include "game/log.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
-#include "plugin/update_check.hpp"
+#include "plugin/release_info.hpp"
 
 #include <windows.h>
 

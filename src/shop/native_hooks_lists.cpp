@@ -3,6 +3,7 @@
 #include "shop/native_hooks_internal.hpp"
 
 #include "generated/identical_styles.hpp"
+#include "game/log.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -88,7 +89,7 @@ constexpr uint32_t kHeadNeckRow = 0x3F83FAF0u; // the tattoo studios' Head & Nec
 // GUARD against styles filed under the wrong kind (0.29.7: a creative hairstyle filed as a beard colour reached the
 // barber's beard colour row by its page, and the script there broke on it: crashes 01:43 and 01:49). A style that
 // only finds a row by its group and page must not have a kit category the game's own items of another kind use.
-// Such a style is left out of that row and written to the log once ("GUARD: ..."), to be sorted right later.
+// Such a style is left out of that row; the log gets one warning per kit category and row (SHOP-W04, "GUARD: ...").
 PriceKind expected_kind(const AppearanceItem& a)
 {
     switch (a.group) {
@@ -139,7 +140,12 @@ bool category_kind(uint32_t category, PriceKind& kind)
             ++g_category_kind_items;
             // The Z-ROX appearance table knows how the shops file an item (shop_items.csv calls the beard and
             // moustache colours of 435C1AA9 / 9B1A6338 "creative hair": 0.29.12's guard kept 906 good styles out).
+            // A creative hair item the table does not know says nothing about its category: the five game items
+            // of 9B1A6338 are such, and made it "hairstyle", so the guard kept all 447 NPC moustache colours
+            // out of the beard colour row (1.0.48).
             const AppearanceItem* filed = appearance_item(i.item);
+            if (!filed && i.by_shop_name_only)
+                continue;
             const PriceKind filed_kind =
                 filed && expected_kind(*filed) != PriceKind::Count ? expected_kind(*filed) : i.kind;
             const auto [it, fresh] = g_category_kind.emplace(cat, filed_kind);
@@ -163,20 +169,20 @@ bool fits_by_page(const AppearanceItem& style, uint32_t category, uint32_t node)
     const PriceKind ours = expected_kind(style);
     if (ours == PriceKind::Count || ours == theirs)
         return true;
+    // One warning per kit category and row, not per style (1.0.48: 447 lines for one wrong category).
     static SafeMutex mutex;
-    static std::unordered_set<uint32_t> told;
+    static std::unordered_set<uint64_t> told;
     std::lock_guard<SafeMutex> g(mutex);
-    if (told.insert(style.hash).second && g_log) {
+    if (told.insert(static_cast<uint64_t>(category) << 32 | node).second) {
         static const char* const kNames[] = {"hairstyle", "hair colour", "facial hair", "make-up",
                                              "nails",     "tattoo",      "piercing",    "grillz"};
-        char line[260];
-        std::snprintf(
-            line, sizeof line,
-            "GUARD: NPC style %08X is filed as group %d page %d (%s), but the game's items of its kit category "
-            "%08X are %s: left out of row %08X; its group needs fixing",
-            style.hash, static_cast<int>(style.group), static_cast<int>(style.sub_page),
-            kNames[static_cast<size_t>(ours)], category, kNames[static_cast<size_t>(theirs)], node);
-        g_log(line);
+        char line[300];
+        std::snprintf(line, sizeof line,
+                      "GUARD: NPC styles of kit category %08X filed as group %d page %d (%s, first %08X) are left out "
+                      "of row %08X: the game's items of that category are %s; their group needs fixing",
+                      category, static_cast<int>(style.group), static_cast<int>(style.sub_page),
+                      kNames[static_cast<size_t>(ours)], style.hash, node, kNames[static_cast<size_t>(theirs)]);
+        log_warn(LogArea::Shop, "SHOP-W04", line);
     }
     return false;
 }

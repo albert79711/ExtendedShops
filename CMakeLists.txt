@@ -29,7 +29,7 @@ target_include_directories(ExtendedShops PRIVATE src third_party/vise)
 target_compile_definitions(ExtendedShops PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 target_compile_options(ExtendedShops PRIVATE -Wall -Wextra -Wno-unused-parameter
     -Wa,-I${CMAKE_SOURCE_DIR}) # .incbin paths are relative to the repository (install_check_lists.cpp)
-target_link_libraries(ExtendedShops PRIVATE minhook windowscodecs ole32 uuid gdi32 winhttp winmm)
+target_link_libraries(ExtendedShops PRIVATE minhook windowscodecs ole32 uuid gdi32 winhttp bcrypt winmm)
 target_link_options(ExtendedShops PRIVATE -static -static-libgcc -static-libstdc++ -Wl,--kill-at)
 
 enable_testing()

@@ -1,14 +1,17 @@
 // Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over, the
-// recorder's filter, the install check's lists. Built by tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed
-// check prints its line; the exit code is the number of failures.
+// recorder's filter, the release answer and SHA-256 of the auto-update, the install check's lists. Built by
+// tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check prints its line; the
+// exit code is the number of failures.
 #include "check.hpp"
 
 #include "dev/recorder_filter.hpp"
 #include "plugin/config.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
+#include "plugin/release_info.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
+#include "game/sha256.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 
@@ -230,6 +233,72 @@ void log_files_split_rotate_and_summarise()
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
 }
 
+void release_answer_names_the_setup_and_its_hash()
+{
+    CHECK(compare_versions("v1.0.45", "1.0.44") > 0);
+    CHECK(compare_versions("v1.0.9", "1.0.10") < 0);
+    CHECK(compare_versions("1.0", "1.0.0") == 0);
+    CHECK(has_version_number("v1.0.3") && !has_version_number("latest"));
+    // GitHub's answer, cut down: a brace and a "name" inside the notes must not confuse the reader.
+    const std::string json =
+        R"({"tag_name":"v1.0.45","name":"ExtendedShops 1.0.45","assets":[)"
+        R"({"url":"https://api.github.com/x/1","name":"ExtendedShops-1.0.45.zip","uploader":{"login":"a"},)"
+        R"("size":12687470,"digest":"sha256:327e8f05276e6817bb55dd6aa2d617712de07e632529b3c1e36b9011cc1378b6",)"
+        R"("browser_download_url":"https://github.com/iMex6K/ExtendedShops/releases/download/v1.0.45/ExtendedShops-1.0.45.zip"},)"
+        R"({"url":"https://api.github.com/x/2","name":"ExtendedShops-Setup-1.0.45.exe","label":"a } \" { b",)"
+        R"("size":17517568,"digest":"sha256:39C9859EE2026D4704965AAF632B9F09F04218062A0C33E9AEE00B9561026446",)"
+        R"("browser_download_url":"https://github.com/iMex6K/ExtendedShops/releases/download/v1.0.45/ExtendedShops-Setup-1.0.45.exe"}],)"
+        R"("body":"notes { \"name\": \"ExtendedShops-Setup-9.9.9.exe\" }"})";
+    SetupAsset a;
+    CHECK(find_setup_asset(json, a));
+    CHECK(a.name == "ExtendedShops-Setup-1.0.45.exe");
+    CHECK(a.size == 17517568);
+    CHECK(a.sha256 == "39c9859ee2026d4704965aaf632b9f09f04218062a0c33e9aee00b9561026446");
+    CHECK(is_own_release_download(a.url));
+    CHECK(!is_own_release_download("http://github.com/iMex6K/ExtendedShops/releases/download/v1/x.exe"));
+    CHECK(!is_own_release_download("https://github.com/someone/ExtendedShops/releases/download/v1/x.exe"));
+    CHECK(!is_own_release_download("https://github.com/iMex6K/ExtendedShops/releases/download/../../x/y.exe"));
+    SetupAsset none;
+    CHECK(!find_setup_asset(R"({"tag_name":"v1","assets":[{"name":"ExtendedShops-1.zip"}]})", none));
+    const std::string no_digest = R"({"assets":[{"name":"ExtendedShops-Setup-1.0.45.exe","size":5}]})";
+    CHECK(find_setup_asset(no_digest, none) && none.sha256.empty());
+}
+
+void release_notes_become_plain_lines()
+{
+    const std::string json =
+        R"({"body":"## What's new\r\n\r\n- **Bold** and [a link](https://x) ä \"q\"\n| a | b |\n<!-- hidden -->\n"})";
+    const std::string notes = json_text(json, "body");
+    CHECK(notes.find("\xC3\xA4 \"q\"") != std::string::npos);
+    const std::vector<std::string> lines = release_notes_lines(notes, 20);
+    CHECK(!lines.empty() && lines[0] == "What's new");
+    CHECK(lines.size() >= 3 && lines[1].rfind("\t\xE2\x80\xA2 Bold and a", 0) == 0);
+    for (const std::string& l : lines) {
+        CHECK(l.find('|') == std::string::npos && l.find("hidden") == std::string::npos);
+        CHECK(l.size() <= 21 + 2); // the tab, the bullet's extra bytes
+    }
+}
+
+void sha256_matches_the_known_values()
+{
+    Sha256 empty;
+    CHECK(empty.hex() == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    Sha256 abc;
+    abc.add("a", 1);
+    abc.add("bc", 2);
+    CHECK(abc.hex() == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    const std::wstring path = temp_folder() + L"hash.txt";
+    if (std::FILE* f = _wfopen(path.c_str(), L"wb")) {
+        std::fwrite("abc", 1, 3, f);
+        std::fclose(f);
+    }
+    CHECK(sha256_of_file(path) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(sha256_of_file(temp_folder() + L"missing.bin").empty());
+    CHECK(sha256_from_text("sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") ==
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(sha256_from_text("sha1:abc").empty());
+}
+
 void recorder_keeps_events_and_mutes_chatty_natives()
 {
     RecorderFilter f(4);
@@ -312,6 +381,9 @@ int main()
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
     log_files_split_rotate_and_summarise();
+    release_answer_names_the_setup_and_its_hash();
+    sha256_matches_the_known_values();
+    release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
