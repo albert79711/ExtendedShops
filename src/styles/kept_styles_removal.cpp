@@ -809,6 +809,8 @@ void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 
 
 } // namespace extshops
 
+namespace extshops {
+
 // 1.1.0-dev.113 (Nico 2026-12-15): a barber's remove tile is only shown when the player owns a mod style of its
 // kinds. Asked of the inventory at most every 1.5 s per kind, not at every redraw of the list.
 bool player_has_mod_style_of(uint32_t groups)
@@ -844,3 +846,5 @@ bool player_has_mod_style_of(uint32_t groups)
     answers[groups] = {model, has, now};
     return has;
 }
+
+} // namespace extshops
