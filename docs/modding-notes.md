@@ -193,6 +193,19 @@ twice at `+8` / `+0xC`, kit category at `+0x18`. A second kind of record is a **
 bytes, ...}` with no category of its own (it takes the base kit's). Loading a model's first outfit (see above) brings
 all of its kits into the kit store. `tools/gen_npc_styles.py` turns a scan of these files into the mod's tables.
 
+## Hair strand parts (type 88)
+
+A hairstyle's strands are type 88 resources named `<model name without _full><suffix>` (`_base`, `_nape`, ...,
+each with `_lod1`..`_lod3`); nothing in the kits or the model points at them, so the converter tries the suffixes in
+`tools/esconvert/src/hair_suffixes.txt`. A part under an unknown suffix is placed by its points alone ("all88"), and
+a part that lies near both base heads or far from both stays as it is (`convert_unplaced.txt`). Most of those were
+male parts at the neck and lower edge (male neck height is where the female head sits): on Lucia they floated 9 cm
+too high. Names were found by hashing known model names with suffixes built from the words of hair names in
+`names.txt` (MurmurHash3 x64 h1, seed 0, lower case): `_nape2`, `_base_bottom`, `_bottom_transition`,
+`_dreads_bottom`, `_shortlocks`, `_pony_ends`, `_backextra`, `_base_burnt`, `_fringe_braids`, `_stubble2`,
+`_moustache`, `_mustache_base`, `_beard_hairline`, `_dreads_ponytail` (47 of 217 unplaced parts, 46 of them male).
+The rest take the body of a known part they lie on (LOD siblings share their points), checked first on named parts.
+
 ## Menu colours and layout (research, unfinished)
 
 - **Colour table:** `platform:/data/ui/loose/main_colortable` (in `data.rpf`), loaded by `0x01B19640`. Store object

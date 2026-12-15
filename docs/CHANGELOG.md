@@ -70,6 +70,10 @@ Restart needed: yes
 
 ### Fixed
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
+- Some hairstyles and beards made for the other body no longer leave hair plates floating over the head (most often
+  male NPC hair on Lucia: neck parts, lower edges, dread ends). The converter knows more parts of a style by name
+  and places parts it cannot name by the parts of the style they lie on. One short refit runs by itself after the
+  update.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
