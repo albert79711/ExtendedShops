@@ -73,9 +73,8 @@ constexpr Switch kSwitches[] = {
      ";    docs/styles/hair_duplicates.md. Needs a game restart."},
     {L"compare_identical", nullptr, &RuleSettings::compare_identical,
      "1 (for sorting out copies): NPC styles whose kit data is identical to another style's stand together at the\n"
-     ";    front of their NPC tab, every tile named with its group (NPC Nails 104 \xc2\xb7 D12 = Cherry Red Gel when "
-     "a\n"
-     ";    style the game sells has the same data). List: docs/styles/identical_styles.md. Needs a game restart."},
+     ";    front of their NPC tab, every tile named with its group (NPC Nails 104 \xc2\xb7 D12, plus = Cherry Red\n"
+     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md. Restart."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
      ";    studios) are in a tab of their own beside the game's tabs; 0: they are mixed into the game's tabs."},
