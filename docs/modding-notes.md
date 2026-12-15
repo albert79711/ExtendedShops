@@ -330,8 +330,12 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent*, slot)` / `_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory,
   parent*, slot, index, out)`: 64-byte record, +0 the instance, +0x10 the item, +0x14 the parent, +0x24 the slot,
   +0x28 equipped (1/0).
-- `_REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*)` answers 0 for a booked NPC style and leaves it (count 1): a
-  removal has to go through a transaction's out record like a replaced tattoo.
+- `_REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*)` answers 0 for a booked NPC style and leaves it (count 1).
+- The use record (the barber's remove, `_INVENTORY_USE_STACKABLE_ITEM(inventory, record)`, record type
+  `type_5C1D1191FBC36CF7`) takes a booked NPC tattoo out: 4C03AF9A count 1 -> 0 within 1.5 s (dev.88, no stall). Its
+  type object holds the hash at +0x10 like the add record's and lies in the same allocation, 0xABE0 into a 64 KB
+  block (1D5B5CABE0 beside add type 1D5B608228); a purchase's out record (second cell = bare slot 05A6C39D) has the
+  same type.
 - `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
   inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
 
