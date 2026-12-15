@@ -702,7 +702,9 @@ bool repl_one(size_t idx, int rig)
         snprintf(line, sizeof line, "%sbody fit: model %016llX streams from its own file again",
                  r.failed ? "" : "dev: ", (unsigned long long)r.hash);
     }
-    if (g_log && (!g_pass_quiet || r.failed))
+    // A slot going back to its own file is counted for the pass's summary line (dev.157: one line per slot and pass
+    // was ~3300 lines a session); a failure is still written on its own.
+    if (g_log && (r.failed || (!g_pass_quiet && on_now)))
         g_log(line);
     return on_now;
 }
@@ -732,6 +734,12 @@ bool repl_tick(int rig, double budget_ms = 15.0)
         return false;
     }
     g_repl_cursor = 0;
+    if (!g_pass_quiet && g_log && g_pass.back) {
+        char line[160];
+        snprintf(line, sizeof line, "dev: body fit: pass for body %d done: %d slots stream their own file again", rig,
+                 g_pass.back);
+        g_log(line);
+    }
     if (g_pass_quiet) {
         g_pass_quiet = false;
         if (g_log && (g_pass.on || g_pass.back || g_pass.busy)) {
