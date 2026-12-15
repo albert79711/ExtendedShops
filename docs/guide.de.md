@@ -601,6 +601,9 @@ Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Sei
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
+- **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
+  einem Make-up einen Haken. Direkt nach einem Kauf kann der Haken noch bei einem Make-up einer anderen Kategorie
+  stehen, bis du auf eine andere Kachel wechselst.
 
 <a name="fehler-gefunden"></a>
 
