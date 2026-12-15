@@ -321,7 +321,17 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - The item's slot is what `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventory, item, pathset, 1, &array)` lists (shared.cs
   func_03747A reads it for the put-in record): array object count at +8, entry size 0x20 at +0x10, entries from
   +0x28 (parent instance, item at +0x10, slot at +0x14, quantity at +0x18), also for an item not held yet.
-  Purchases seen: tattoo slot `68146FBF`, hair `D1845892`. dev.79 books into that place.
+  dev.79 books into that place: the count then survives save and load.
+- A slot holds one equipped item at a time. Every tattoo, the game's and the NPC ones, sits in the same slot
+  `1E13E02C` (173 in Lucia's test inventory); equipping one takes the mark from the one before, also on a purchase.
+  The game keeps tattoos on through the character's stored look: two game tattoos, only one marked, both were back
+  after a load (2026-12-15 13:08). NPC tattoos are not put back by the game because their kits leave the kit store
+  during the loading screen; the mod puts them on once at the load.
+- `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent*, slot)` / `_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory,
+  parent*, slot, index, out)`: 64-byte record, +0 the instance, +0x10 the item, +0x14 the parent, +0x24 the slot,
+  +0x28 equipped (1/0).
+- `_REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*)` answers 0 for a booked NPC style and leaves it (count 1): a
+  removal has to go through a transaction's out record like a replaced tattoo.
 - `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
   inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
 
