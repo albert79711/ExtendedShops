@@ -1,0 +1,56 @@
+// ExtendedShops - downloads a newer release's Setup and installs it when the game closes (1.0.44, Nico 2026-12-15).
+//
+// The update check (update_check.cpp) finds a newer release on GitHub and hands its answer here. Then:
+//   1. Download: with [ExtendedShops] auto_update=1 at once in the background, else when the player picks
+//      "Download version X" in the mod window (About > Updates). Only from this mod's own GitHub releases, HTTPS only,
+//      into plugins\ExtendedShops\update\. The file must have the size and the SHA-256 that GitHub lists for it
+//      (the asset's "digest"); a release without that hash or any difference deletes the file (UPD-E01, UPD-W05).
+//   2. Install: only when the player picks "Install version X when the game closes" in the mod window. The hash is
+//      checked again, the mod's present files are copied to update\backup-<this version>\, and the Setup starts with
+//      "--update-after <game pid>": it waits without a window until the game has closed, then installs into this
+//      runner folder (as the Setup's own --install: saves backed up, settings kept) and writes update\install.log.
+//      "Cancel the update" ends the waiting Setup.
+//   3. The next game start reads update\install.log and says whether the update worked.
+// Nothing ever runs without the player's pick in the menu. Everything logs to the "update" area (logs\update.log).
+#pragma once
+
+#include <string>
+
+namespace extshops {
+
+enum class UpdateStage {
+    None,        // no newer release known
+    Offered,     // a newer release with a Setup is known, nothing downloaded
+    Downloading, // in the background
+    Downloaded,  // checked against GitHub's SHA-256, waits for "Install when the game closes"
+    Armed,       // the Setup waits for the game to close
+    Failed,      // the last download or install step did not work (problem says why); a new try is possible
+};
+
+struct UpdateState {
+    UpdateStage stage = UpdateStage::None;
+    std::string version;        // "1.0.45"
+    unsigned long long got = 0; // Downloading: bytes so far
+    unsigned long long total = 0;
+    std::string problem; // Failed: one line for the menu
+};
+
+// Plugin start: `folder` is plugins\ExtendedShops\ (with the slash). Picks up a downloaded or waiting update from an
+// earlier copy (hot reload) and reports the result of an update installed while the game was closed.
+void auto_update_configure(const std::wstring& folder, const std::string& version, bool download_at_start);
+void auto_update_set_download_at_start(bool on);
+bool auto_update_downloads_at_start();
+
+// The update check's thread: the latest release (its JSON) is newer than this build.
+void auto_update_offer(const std::string& release_json);
+
+// The mod window's actions; each answers in the small window.
+void auto_update_download();
+void auto_update_install_when_game_closes();
+void auto_update_cancel();
+
+UpdateState auto_update_state();
+// Plugin shutdown: stops a running download and waits for its thread. A waiting Setup goes on waiting.
+void auto_update_stop();
+
+} // namespace extshops

@@ -2,8 +2,9 @@
 //
 // Once per game start a background thread asks api.github.com for the latest release of iMex6K/ExtendedShops and
 // compares its tag (v1.2.3) with the built-in version. Newer: one small message (notify.cpp). Offline, timeout or
-// any error: only a log line. Never blocks the game; nothing is downloaded; no player data is sent (generic
-// User-Agent "ExtendedShops/<version>"). Pre-releases and drafts are not "latest" on GitHub, so they are ignored.
+// any error: only a log line. Never blocks the game; no player data is sent (generic User-Agent
+// "ExtendedShops/<version>"). A newer release goes on to auto_update.cpp, which downloads and installs it only as the
+// player chooses. Pre-releases and drafts are not "latest" on GitHub, so they are ignored.
 // ini [ExtendedShops] check_updates=1 (0 = off). A hot reload in the same game does not ask again.
 #pragma once
 

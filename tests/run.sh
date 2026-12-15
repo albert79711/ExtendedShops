@@ -10,8 +10,8 @@ command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
 mkdir -p build
 "$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc \
     tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/game/log.cpp src/plugin/config.cpp \
-    src/plugin/hot_reload.cpp src/game/game_image.cpp \
-    -static -o build/tests.exe
+    src/plugin/hot_reload.cpp src/game/game_image.cpp src/game/sha256.cpp src/plugin/release_info.cpp \
+    -static -o build/tests.exe -lbcrypt
 
 if [[ "$(uname -s)" == Linux ]]; then
     WINE="$(command -v wine64 || command -v wine || echo /usr/lib/wine/wine64)"

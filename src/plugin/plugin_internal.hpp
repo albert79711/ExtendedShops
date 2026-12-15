@@ -31,6 +31,7 @@
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
 #include "plugin/start_message.hpp"
+#include "plugin/auto_update.hpp"
 #include "plugin/update_check.hpp"
 #include "dev/ui_research.hpp"
 #include "dev/style_dump.hpp"

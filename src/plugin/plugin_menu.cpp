@@ -377,6 +377,67 @@ std::string random_pad_text()
     return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first;
 }
 
+// The Updates rows: the two switches, then what can be done with a newer release right now (auto_update.hpp).
+void add_update_rows(extshops::GuiPage& page, bool setup)
+{
+    page.rows.push_back(section_row("Updates"));
+    page.rows.push_back(toggle_row("updates", "Look for updates at game start",
+                                   "Asks GitHub once per game start whether a newer ExtendedShops release exists and "
+                                   "says so in a message.",
+                                   g_check_updates, true));
+    page.rows.push_back(toggle_row(
+        "auto_update", "Download new versions at game start",
+        "A newer release's Setup is downloaded in the background and checked against the SHA-256 that GitHub lists for "
+        "it. It is only installed when you pick \"Install when the game closes\" on the About page.",
+        extshops::auto_update_downloads_at_start(), false));
+    if (setup)
+        return;
+    page.rows.push_back(action_row("update_now", "Check for updates now",
+                                   "Asks GitHub right now whether a newer ExtendedShops release exists; the answer "
+                                   "shows in the small window."));
+    const extshops::UpdateState u = extshops::auto_update_state();
+    switch (u.stage) {
+    case extshops::UpdateStage::None:
+        break;
+    case extshops::UpdateStage::Failed:
+        page.rows.push_back(info_row("Update " + u.version, "did not work"));
+        page.rows.back().focus = true;
+        page.rows.back().help = "Why: " + u.problem + ". Details in logs\\update.log.";
+        [[fallthrough]];
+    case extshops::UpdateStage::Offered:
+        page.rows.push_back(action_row("update_get", "Download version " + u.version,
+                                       "Downloads the Setup of version " + u.version +
+                                           " from this mod's GitHub releases into plugins\\ExtendedShops\\update "
+                                           "and checks it against GitHub's SHA-256. Nothing is installed yet."));
+        break;
+    case extshops::UpdateStage::Downloading: {
+        extshops::GuiRow r;
+        r.kind = extshops::GuiKind::Progress;
+        r.label = "Downloading version " + u.version;
+        char sizes[64];
+        std::snprintf(sizes, sizeof sizes, "%.1f of %.1f MB", u.got / 1048576.0, u.total / 1048576.0);
+        r.value = sizes;
+        r.progress = u.total ? static_cast<int>(u.got * 1000 / u.total) : 0;
+        page.rows.push_back(r);
+        break;
+    }
+    case extshops::UpdateStage::Downloaded:
+        page.rows.push_back(action_row(
+            "update_install", "Install version " + u.version + " when the game closes",
+            "Checks the downloaded Setup again, copies the present files to plugins\\ExtendedShops\\update\\backup-" +
+                std::string(kVersion) +
+                ", then the Setup waits in the background and installs as soon as you close the game. Settings, kept "
+                "styles and saves stay; saves are backed up first."));
+        break;
+    case extshops::UpdateStage::Armed:
+        page.rows.push_back(info_row("Version " + u.version, "installs when the game closes"));
+        page.rows.push_back(action_row("update_cancel", "Cancel the update",
+                                       "The waiting Setup is ended; version " + u.version +
+                                           " stays downloaded and can be installed later."));
+        break;
+    }
+}
+
 std::vector<extshops::GuiPage> build_gui_pages(bool setup)
 {
     using extshops::GuiPage;
@@ -556,6 +617,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                    "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
                    "symbols when a PlayStation controller is plugged in.",
                    kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
+    if (setup)
+        add_update_rows(msg, true); // the switches only; the rest is on the About page later
     pages.push_back(std::move(msg));
 
     // A Help page that takes the mod's styles off the current character at once, should something
@@ -615,16 +678,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         about.rows.back().changed = false;
         about.rows.push_back(action_row("reset_all", "Reset everything to the recommended settings",
                                         "Every setting on every page goes back to its recommended value."));
-        about.rows.push_back(section_row("Updates"));
-        about.rows.push_back(
-            toggle_row("updates", "Look for updates at game start",
-                       "Asks GitHub once per game start whether a newer ExtendedShops release exists and says "
-                       "so in a message. Nothing is downloaded.",
-                       g_check_updates, true));
-        about.rows.push_back(
-            action_row("update_now", "Check for updates now",
-                       "Asks GitHub right now whether a newer ExtendedShops release exists; the answer shows in "
-                       "the small window. Nothing is downloaded."));
+        add_update_rows(about, false);
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data",
@@ -691,6 +745,8 @@ void reset_to_recommended()
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
     g_check_updates = true;
     ini_write(L"ExtendedShops", L"check_updates", L"1");
+    extshops::auto_update_set_download_at_start(false);
+    ini_write(L"ExtendedShops", L"auto_update", L"0");
     log_line("menu window: everything reset to the recommended settings");
 }
 
@@ -952,6 +1008,16 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "updates") {
         g_check_updates = flip(g_check_updates);
         ini_write(L"ExtendedShops", L"check_updates", g_check_updates ? L"1" : L"0");
+    } else if (id == "auto_update") {
+        const bool on = flip(extshops::auto_update_downloads_at_start());
+        extshops::auto_update_set_download_at_start(on);
+        ini_write(L"ExtendedShops", L"auto_update", on ? L"1" : L"0");
+    } else if (id == "update_get") {
+        extshops::auto_update_download();
+    } else if (id == "update_install") {
+        extshops::auto_update_install_when_game_closes();
+    } else if (id == "update_cancel") {
+        extshops::auto_update_cancel();
     } else if (id == "finish") {
         extshops::gui_close();
     } else if (id == "reset_all") {

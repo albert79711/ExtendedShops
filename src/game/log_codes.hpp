@@ -86,6 +86,17 @@ inline constexpr LogCode kLogCodes[] = {
     {"UPD-W02", "GitHub's answer had no release tag", "GitHub changed its answer or limited the requests",
      "plugin/update_check.cpp"},
     {"UPD-W03", "the update check's thread could not start", "Windows refused a new thread", "plugin/update_check.cpp"},
+    {"UPD-W04", "the update's Setup was not downloaded", "offline, GitHub busy, or the update folder not writable",
+     "plugin/auto_update.cpp"},
+    {"UPD-W05", "the update was not downloaded: the release gives no SHA-256 or is not the mod's own",
+     "the release was made without GitHub's file hashes", "plugin/auto_update.cpp"},
+    {"UPD-W06", "the present files could not be backed up: the update was not started",
+     "a file is locked or the disk is full", "plugin/auto_update.cpp"},
+    {"UPD-W07", "an update chosen in the menu was not installed when the game closed",
+     "the Setup could not write the files or was ended (see update\\install.log)", "plugin/auto_update.cpp"},
+    {"UPD-E01", "the downloaded Setup does not match GitHub's SHA-256: deleted, nothing installed",
+     "a broken download, or the file was changed on the way or on disk", "plugin/auto_update.cpp"},
+    {"UPD-E02", "the Setup could not be started", "the antivirus or Windows blocked it", "plugin/auto_update.cpp"},
 };
 
 // The table's entry for a code, nullptr for "-" or an unknown one.

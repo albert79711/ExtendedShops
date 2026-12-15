@@ -8,6 +8,11 @@ Every released version gets a section here and a matching entry under
 
 ### Added
 
+- **Updates from the mod's menu.** About > Updates can download a newer release's setup and install it when you
+  close the game: the file is checked against the SHA-256 GitHub lists for it (a mismatch deletes it), your present
+  files are copied to `plugins\ExtendedShops\update\backup-<version>` first, and the next start says whether the
+  update worked. **Download new versions at game start** (off at first, also in the first-start setup) fetches it on
+  its own; installing always waits for your pick.
 - Two new pages in the mod's menu. **Status** shows what runs right now (shops, NPC style loader, kept styles,
   random look, conversion, messages ...), the errors and warnings of this session and the newest log lines.
   **Logs** lists the log files with their sizes and can open the log folder, remove old logs or clear them all.

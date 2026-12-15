@@ -15,7 +15,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.39";
+constexpr const char* kVersion = "1.0.44";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -945,12 +945,16 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp); a newer one
+// can be downloaded and installed when the game closes (auto_update.cpp, [ExtendedShops] auto_update, off at first).
 void start_update_check()
 {
-    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
-        WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
-    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
+    for (const wchar_t* key : {L"check_updates", L"auto_update"})
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", key, -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", key, key[0] == L'c' ? L"1" : L"0", g_ini.c_str());
+    const bool download = GetPrivateProfileIntW(L"ExtendedShops", L"auto_update", 0, g_ini.c_str()) != 0;
+    extshops::auto_update_configure(g_dir, kVersion, download);
+    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0 || download)
         extshops::update_check_start(kVersion, &log_update);
     else
         log_line("update check: off (check_updates=0)");
@@ -1146,6 +1150,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_tick = {};
     }
     extshops::update_check_stop();
+    extshops::auto_update_stop(); // a Setup that waits for the game to close goes on waiting
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
     if (vise_handle_valid(g_pause_entry)) {
