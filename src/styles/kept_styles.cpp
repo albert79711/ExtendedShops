@@ -1472,20 +1472,34 @@ bool take_remembered_add_record_type()
     return true;
 }
 
-// A walk through the game's committed read-write memory, a few MB per tick, read with ReadProcessMemory (a region
-// the game frees meanwhile gives an error, not a crash).
+// A walk through the game's committed read-write memory, read with ReadProcessMemory (a region the game frees
+// meanwhile gives an error, not a crash).
 struct TypeSearch {
     uintptr_t next = 0x10000;
     bool done = false;
     uint64_t started_ms = 0;
-    size_t scanned_mb = 0;
+    size_t scanned_bytes = 0;
     int rounds = 0;
     uint64_t done_ms = 0;
 };
 
 TypeSearch g_type_search;
 
-void search_add_record_type_step()
+// Time the walk may take from one tick. 1.0.40: it read 16 MB in every tick, ~4 GB within ~10 s after each load
+// even with nothing to book, felt as stutter while the world came up (report of an outside contributor). With
+// nothing queued it runs in the background so a look kept later is booked at once (a player saves right after
+// keeping, 2026-12-14 08:20); with styles waiting it may take more of the tick.
+constexpr double kSearchMsIdle = 1.0, kSearchMsQueued = 4.0;
+
+double ms_since(const LARGE_INTEGER& from)
+{
+    LARGE_INTEGER now, frequency;
+    QueryPerformanceCounter(&now);
+    QueryPerformanceFrequency(&frequency);
+    return 1000.0 * static_cast<double>(now.QuadPart - from.QuadPart) / static_cast<double>(frequency.QuadPart);
+}
+
+void search_add_record_type_step(bool styles_waiting)
 {
     TypeSearch& search = g_type_search;
     // The scripts' types exist once the game runs a save: before the player is there a walk may miss it, so a walk
@@ -1506,15 +1520,24 @@ void search_add_record_type_step()
             return;
         }
     }
-    constexpr size_t kChunk = 1 << 20, kPerTick = 16;
+    // Small reads so the time check comes often; the byte cap (2 MB idle, 16 MB as before with styles waiting) holds
+    // if the clock is late.
+    constexpr size_t kChunk = 256 * 1024;
+    // The hash sits 16 bytes into the type: the last two words of a read are read again at the start of the next
+    // one of the same region, so a type cut by the chunk border is found too.
+    constexpr size_t kOverlap = 2 * sizeof(uint64_t);
+    const double budget_ms = styles_waiting ? kSearchMsQueued : kSearchMsIdle;
+    const size_t most_chunks = styles_waiting ? 64 : 8;
+    LARGE_INTEGER started;
+    QueryPerformanceCounter(&started);
     static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
-    for (size_t chunks = 0; chunks < kPerTick;) {
+    for (size_t chunks = 0; chunks < most_chunks && ms_since(started) < budget_ms;) {
         MEMORY_BASIC_INFORMATION mbi{};
         if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi)) {
             search.done = true;
             search.done_ms = GetTickCount64();
             log("booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
-                search.scanned_mb, search.rounds);
+                search.scanned_bytes >> 20, search.rounds);
             return;
         }
         const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
@@ -1534,14 +1557,14 @@ void search_add_record_type_step()
                         search.done = true;
                         log("booking: add record type %llX found by its hash in the game's memory (%zu MB, %llu "
                             "ms)",
-                            static_cast<unsigned long long>(candidate), search.scanned_mb,
+                            static_cast<unsigned long long>(candidate), search.scanned_bytes >> 20,
                             static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
                         return;
                     }
                 }
         }
-        search.next += bytes;
-        ++search.scanned_mb;
+        search.scanned_bytes += bytes;
+        search.next += bytes == kChunk ? bytes - kOverlap : bytes;
         ++chunks;
     }
 }
@@ -1598,7 +1621,7 @@ void book_next_style()
         g_type_search = TypeSearch{};
     }
     remember_add_record_type();
-    search_add_record_type_step();
+    search_add_record_type_step(!job.items.empty());
     if (job.items.empty() || now < job.next_at)
         return;
     // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until

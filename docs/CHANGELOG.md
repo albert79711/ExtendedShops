@@ -19,6 +19,9 @@ Every released version gets a section here and a matching entry under
   game at the start.
 - A hot reload of the mod no longer leaves the outfits it had loaded in memory.
 - Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
+- Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
+  search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
+  of each frame, more only while styles wait to be booked. Reported by an outside contributor.
 
 ## 1.0.31 - 2026-12-14
 
