@@ -65,6 +65,18 @@ bool readable_remembered(const void* p, size_t n, bool writable)
     return true;
 }
 
+bool write_game_memory(void* at, const void* src, size_t n)
+{
+    if (!at || !src || !n)
+        return false;
+    if (readable_remembered(at, n, true)) {
+        std::memcpy(at, src, n);
+        return true;
+    }
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), at, src, n, &done) && done == n;
+}
+
 namespace {
 
 template <typename T>

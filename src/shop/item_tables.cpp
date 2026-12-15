@@ -1063,9 +1063,7 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         ++walk_found;
         if (*reinterpret_cast<const uint32_t*>(rec + 0x24) != 0)
             return;
-        SIZE_T wrote = 0;
-        if (readable_remembered(at + 0x24, 4, true) &&
-            WriteProcessMemory(GetCurrentProcess(), at + 0x24, &material, sizeof material, &wrote) && wrote == 4)
+        if (readable_remembered(at + 0x24, 4, true) && write_game_memory(at + 0x24, &material, sizeof material))
             ++walk_changed;
     });
     if (!done)
