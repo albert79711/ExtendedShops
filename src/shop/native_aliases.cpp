@@ -239,7 +239,7 @@ bool is_purchase_check(const NativeCallContext* c)
     return (c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u);
 }
 
-// 1.1.0-dev.126 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
+// 1.1.0-dev.127 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
 // started purchases with its menu's confirm but no press of the player, each time shortly after the mod's own
 // arrow-key hop or the click that only brought the window back (input_device_unasked_confirm). Such a purchase is
 // refused with the game's own "not unlocked for purchase" answer: nothing is paid or booked, the player presses again.
