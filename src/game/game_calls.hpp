@@ -107,8 +107,6 @@ struct BookPlace {
 // Every entry _GET_ALL_INVENTORY_ITEMS_FOR_SLOT lists for the item (several slots or other items may come).
 std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like);
 bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place); // the first own one
-// Research (dev.87): takes the item's instance out of the inventory; false when it is not held or the call is missing.
-bool remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 // Research: the 64-byte records of what a slot under a parent holds.
 std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const uint64_t (&parent)[2], uint32_t slot);
 // `place`: book into that place (the shops' way, the item can be worn); nullptr: by the pathset.
@@ -119,6 +117,7 @@ void note_add_record_type(uint64_t type); // the type of the scripts' add record
 uint64_t add_record_type();               // 0 while not learnt
 // The type of the game's own item records (learnt from one it made); the use-up call needs it.
 void note_item_record_type(uint64_t type);
+uint64_t use_record_type(); // the type of the scripts' use / out record, 0 while not learnt
 void set_use_up_enabled(bool on);
 bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance

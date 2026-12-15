@@ -110,6 +110,26 @@ namespace {
 
 std::vector<TakeOffWatch> g_removal_check;
 
+// Styles a removal took out of the inventory with the use record: their count is read 1.5 s later (dev.88).
+struct UseUpCheck {
+    uint32_t inventory, item;
+    uint64_t at;
+};
+std::vector<UseUpCheck> g_use_up_checks;
+
+void log_used_up_styles()
+{
+    const uint64_t now = GetTickCount64();
+    std::erase_if(g_use_up_checks, [&](const UseUpCheck& c) {
+        if (now < c.at)
+            return false;
+        const uint32_t held = inventory_item_count(c.inventory, c.item);
+        log("the mod's styles removed in a shop: %08X in inventory %08X after the use record: count %u%s", c.item,
+            c.inventory, held, held ? " (STILL HELD)" : " (out of this save)");
+        return true;
+    });
+}
+
 } // namespace
 
 bool g_take_off_now = false; // g_take_off holds styles to take off the player's look at the next tick
@@ -122,6 +142,8 @@ uint64_t g_removal_check_at = 0;
 
 void check_removals()
 {
+    if (!g_use_up_checks.empty())
+        log_used_up_styles();
     if (!g_removal_check_at || GetTickCount64() < g_removal_check_at)
         return;
     const uint64_t now = GetTickCount64();
@@ -420,6 +442,23 @@ void put_own_hair_back(EntityHandle ped, uint32_t model, uint32_t inventory, Res
         where, kits.size(), kits[0]);
 }
 
+// Takes a removed NPC style out of the inventory with the game's use record (the barber's remove): count 0 in this
+// save. False when the record's type is not known yet; the style then stays owned and goes on the "off" list.
+bool use_up_removed_style(uint32_t inventory, uint32_t item)
+{
+    const uint32_t before = inventory_item_count(inventory, item);
+    const bool asked = use_up_inventory_item(inventory, item);
+    log("the mod's styles removed in a shop: booked NPC style %08X (count %u) %s", item, before,
+        asked ? "taken out of the inventory with the game's use record"
+              : "could not be taken out of the inventory (use record type not known yet)");
+    if (!asked)
+        warn(LogArea::Styles, "STYL-W10", "removed style %08X could not be taken out of inventory %08X", item,
+             inventory);
+    else
+        g_use_up_checks.push_back({inventory, item, GetTickCount64() + 1500});
+    return asked;
+}
+
 void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, const ResetAction& act,
                       const RemoveFilter& f, uint32_t tile, uint32_t inventory_in, bool quiet)
 {
@@ -547,6 +586,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                     g_removal_check.push_back({item, now, now, 1});
             }
             g_take_off.push_back(item); // an item's kit has the item's key
+            // dev.88: a booked NPC style leaves this save's inventory as the game's own remove does it (the use
+            // record, count 0), so the save itself says it is gone and no list of the mod's has to: another save
+            // that still holds it keeps wearing it.
+            const bool npc_style = i >= others && item != tile && !own_styles.count(item) && is_virtual_item(item);
+            if (npc_style && use_up_removed_style(inventory, item))
+                continue;
             if (item != tile && !own_styles.count(item)) {
                 std::lock_guard<SafeMutex> g(g_mutex);
                 auto& off = g_off[model];

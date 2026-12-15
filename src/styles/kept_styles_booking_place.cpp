@@ -205,8 +205,9 @@ void tattoo_alone_tick()
 }
 
 // Developer: plugins\ExtendedShops\remove_item.request with item keys (hex): each is taken out of the played
-// character's inventory (_REMOVE_INVENTORY_ITEM_BY_GUID), 1.5 s later the log says what the inventory holds. Answers
-// whether a removed style can leave the inventory like a tattoo the game replaces (dev.87).
+// character's inventory, 1.5 s later the log says what the inventory holds. dev.87 tried
+// _REMOVE_INVENTORY_ITEM_BY_GUID (answer 0, count stayed 1); dev.88 the game's use record (the barber's remove), the
+// way the mod's removal now does it.
 void remove_item_probe_tick()
 {
     static uint64_t last = 0, check_at = 0;
@@ -228,12 +229,11 @@ void remove_item_probe_tick()
         return;
     inventory = inventory_of_model(g_player_model.load());
     for (const uint32_t item : asked) {
-        int64_t answer = -1;
         const uint32_t before = inventory_item_count(inventory, item);
-        const bool sent = remove_inventory_item(inventory, item, &answer);
-        log("remove probe: %08X in inventory %08X (count %u): %s (answer %llX)", item, inventory, before,
-            sent ? "the game was asked to remove it" : "not held or call missing",
-            static_cast<unsigned long long>(answer));
+        const bool sent = use_up_inventory_item(inventory, item);
+        log("remove probe: %08X in inventory %08X (count %u): %s (use record type %llX)", item, inventory, before,
+            sent ? "the game was asked to use it up" : "not held or use record type not known",
+            static_cast<unsigned long long>(use_record_type()));
     }
     items = asked;
     check_at = now + 1500;

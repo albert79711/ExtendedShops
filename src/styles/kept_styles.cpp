@@ -1538,12 +1538,19 @@ void log_booked_counts(const BookJob& job)
 // look is booked without a shop visit. The address moves between game sessions (1D12A08228, then 1D0E608228).
 constexpr uint64_t kAddRecordTypeHash = 0xD21B3990DF027728ull;
 
-bool is_add_record_type(uint64_t p)
+// The use / out record (type_5C1D1191FBC36CF7: the shops' remove and a purchase's "take the old one out") has a type
+// object of the same build. Learnt from the game's own records (native_aliases), else found by its hash like the add
+// record's type (dev.88), so a removal can take a style out of the inventory like the game's own remove.
+constexpr uint64_t kUseRecordTypeHash = 0x5C1D1191FBC36CF7ull;
+
+bool is_script_type(uint64_t p, uint64_t hash)
 {
     const auto* cell = reinterpret_cast<const uint64_t*>(p);
-    return p > 0x10000 && (p & 7) == 0 && readable(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 &&
-           cell[2] == kAddRecordTypeHash && (cell[4] >> 32) == (p >> 32) && (cell[5] >> 32) == (p >> 32);
+    return p > 0x10000 && (p & 7) == 0 && readable(cell, 6 * sizeof(uint64_t)) && cell[0] == 0 && cell[2] == hash &&
+           (cell[4] >> 32) == (p >> 32) && (cell[5] >> 32) == (p >> 32);
 }
+
+bool is_add_record_type(uint64_t p) { return is_script_type(p, kAddRecordTypeHash); }
 
 std::wstring add_record_type_path()
 {
@@ -1606,6 +1613,7 @@ struct TypeSearch {
     // after every start (~0.8 s of every second in the tick, Vodka 2026-12-15 07:46).
     uintptr_t region_end = 0;
     bool region_wanted = false;
+    uint64_t found = 0; // what walk_memory_for_type found
 };
 
 // Moves the walk into the region `search.next` lies in, asking Windows only when it left the last one. False once
@@ -1624,14 +1632,16 @@ bool enter_region(TypeSearch& search)
 
 // The type test of is_add_record_type on a copy read with ReadProcessMemory: no VirtualQuery per place, and memory
 // the game frees meanwhile gives an error, not a crash.
-bool add_record_type_at(uintptr_t p)
+bool script_type_at(uintptr_t p, uint64_t hash)
 {
     uint64_t cell[6];
     SIZE_T got = 0;
     return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(p), cell, sizeof cell, &got) &&
-           got == sizeof cell && cell[0] == 0 && cell[2] == kAddRecordTypeHash && (cell[4] >> 32) == (p >> 32) &&
+           got == sizeof cell && cell[0] == 0 && cell[2] == hash && (cell[4] >> 32) == (p >> 32) &&
            (cell[5] >> 32) == (p >> 32);
 }
+
+bool add_record_type_at(uintptr_t p) { return script_type_at(p, kAddRecordTypeHash); }
 
 TypeSearch g_type_search;
 
@@ -1729,6 +1739,47 @@ bool look_at_usual_place(TypeSearch& search, const LARGE_INTEGER& started, doubl
     return true;
 }
 
+enum class Walk { Going, Found, End };
+
+// One step of the walk through all of the game's private read-write memory for a script type of the given hash
+// (its hash sits 16 bytes into the type). Found: search.found holds it; End: nothing found (search.done is set).
+Walk walk_memory_for_type(TypeSearch& search, uint64_t hash, const LARGE_INTEGER& started, double budget_ms,
+                          size_t most_chunks)
+{
+    // Small reads so the time check comes often. The last two words of a read are read again at the start of the
+    // next one of the same region, so a type cut by the chunk border is found too.
+    constexpr size_t kChunk = 256 * 1024;
+    constexpr size_t kOverlap = 2 * sizeof(uint64_t);
+    static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
+    for (size_t chunks = 0; chunks < most_chunks && ms_since(started) < budget_ms;) {
+        if (!enter_region(search)) {
+            search.done = true;
+            search.done_ms = GetTickCount64();
+            return Walk::End;
+        }
+        if (!search.region_wanted) {
+            search.next = search.region_end;
+            continue;
+        }
+        const size_t bytes = std::min<size_t>(kChunk, search.region_end - search.next);
+        SIZE_T got = 0;
+        if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(search.next), buffer.data(), bytes, &got))
+            for (size_t i = 2; i < got / sizeof(uint64_t); ++i)
+                if (buffer[i] == hash) {
+                    const uint64_t candidate = search.next + (i - 2) * sizeof(uint64_t);
+                    if (is_script_type(candidate, hash)) {
+                        search.found = candidate;
+                        search.done = true;
+                        return Walk::Found;
+                    }
+                }
+        search.scanned_bytes += bytes;
+        search.next += bytes == kChunk ? bytes - kOverlap : bytes;
+        ++chunks;
+    }
+    return Walk::Going;
+}
+
 void search_add_record_type_step(bool styles_waiting)
 {
     TypeSearch& search = g_type_search;
@@ -1752,12 +1803,7 @@ void search_add_record_type_step(bool styles_waiting)
             return;
         }
     }
-    // Small reads so the time check comes often; the byte cap (2 MB idle, 16 MB as before with styles waiting) holds
-    // if the clock is late.
-    constexpr size_t kChunk = 256 * 1024;
-    // The hash sits 16 bytes into the type: the last two words of a read are read again at the start of the next
-    // one of the same region, so a type cut by the chunk border is found too.
-    constexpr size_t kOverlap = 2 * sizeof(uint64_t);
+    // The byte cap (2 MB idle, 16 MB as before with styles waiting) holds if the clock is late.
     const double budget_ms = styles_waiting ? kSearchMsQueued : kSearchMsIdle;
     const size_t most_chunks = styles_waiting ? 64 : 8;
     LARGE_INTEGER started;
@@ -1778,40 +1824,68 @@ void search_add_record_type_step(bool styles_waiting)
         log("booking: add record type not at its usual place: reading the game's memory");
         return;
     }
-    static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
-    for (size_t chunks = 0; chunks < most_chunks && ms_since(started) < budget_ms;) {
-        if (!enter_region(search)) {
-            search.done = true;
-            search.done_ms = GetTickCount64();
-            warn(LogArea::Styles, "STYL-W02",
-                 "booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
-                 search.scanned_bytes >> 20, search.rounds);
+    switch (walk_memory_for_type(search, kAddRecordTypeHash, started, budget_ms, most_chunks)) {
+    case Walk::Found:
+        note_add_record_type(search.found);
+        log("booking: add record type %llX found by its hash in the game's memory (%zu MB, %llu ms)",
+            static_cast<unsigned long long>(search.found), search.scanned_bytes >> 20,
+            static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+        return;
+    case Walk::End:
+        warn(LogArea::Styles, "STYL-W02",
+             "booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
+             search.scanned_bytes >> 20, search.rounds);
+        return;
+    case Walk::Going:
+        return;
+    }
+}
+
+TypeSearch g_use_type_search;
+
+// The use record's type: checked by its hash when the game's own record taught it, dropped when a load moved it, else
+// searched for in the game's memory (the whole walk, a little per tick; nothing waits on it but a removal).
+void search_use_record_type_step()
+{
+    if (const uint64_t type = use_record_type(); type) {
+        if (is_script_type(type, kUseRecordTypeHash))
             return;
-        }
-        if (!search.region_wanted) {
-            search.next = search.region_end;
-            continue;
-        }
-        const size_t bytes = std::min<size_t>(kChunk, search.region_end - search.next);
-        SIZE_T got = 0;
-        if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(search.next), buffer.data(), bytes, &got)) {
-            for (size_t i = 2; i < got / sizeof(uint64_t); ++i)
-                if (buffer[i] == kAddRecordTypeHash) {
-                    const uint64_t candidate = search.next + (i - 2) * sizeof(uint64_t);
-                    if (is_add_record_type(candidate)) {
-                        note_add_record_type(candidate);
-                        search.done = true;
-                        log("booking: add record type %llX found by its hash in the game's memory (%zu MB, %llu "
-                            "ms)",
-                            static_cast<unsigned long long>(candidate), search.scanned_bytes >> 20,
-                            static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
-                        return;
-                    }
-                }
-        }
-        search.scanned_bytes += bytes;
-        search.next += bytes == kChunk ? bytes - kOverlap : bytes;
-        ++chunks;
+        log("removal: use record type %llX is not (or no longer) the scripts' use record: searching for it",
+            static_cast<unsigned long long>(type));
+        note_item_record_type(0);
+        g_use_type_search = TypeSearch{};
+    }
+    TypeSearch& search = g_use_type_search;
+    if (!g_player_model.load(std::memory_order_relaxed) || g_loading_now.load(std::memory_order_relaxed))
+        return;
+    if (search.done) {
+        if (search.rounds >= 3 || GetTickCount64() - search.done_ms < 60000)
+            return;
+        const int rounds = search.rounds;
+        search = TypeSearch{};
+        search.rounds = rounds;
+    }
+    if (!search.started_ms) {
+        ++search.rounds;
+        search.started_ms = GetTickCount64();
+    }
+    LARGE_INTEGER started;
+    QueryPerformanceCounter(&started);
+    switch (walk_memory_for_type(search, kUseRecordTypeHash, started, kSearchMsIdle, 8)) {
+    case Walk::Found:
+        note_item_record_type(search.found);
+        log("removal: use record type %llX found by its hash in the game's memory (%zu MB, %llu ms)",
+            static_cast<unsigned long long>(search.found), search.scanned_bytes >> 20,
+            static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+        return;
+    case Walk::End:
+        warn(LogArea::Styles, "STYL-W09",
+             "removal: use record type not found in %zu MB of the game's memory (walk %d): a removed style stays in "
+             "the inventory until the game shows its own record",
+             search.scanned_bytes >> 20, search.rounds);
+        return;
+    case Walk::Going:
+        return;
     }
 }
 
@@ -2011,6 +2085,7 @@ void book_next_style()
     }
     remember_add_record_type();
     search_add_record_type_step(!job.items.empty());
+    search_use_record_type_step();
     if (job.items.empty() || now < job.next_at)
         return;
     // The add record's type is learnt from the game's own check of one (in a shop) and lost with a reload: until
@@ -2418,6 +2493,8 @@ void note_loading_change(bool loading)
         // A loaded save brings the scripts' types anew: the add record type is searched for again afterwards.
         note_add_record_type(0);
         g_type_search = TypeSearch{};
+        note_item_record_type(0);
+        g_use_type_search = TypeSearch{};
         forget_styles_left_off();
     }
     if (!loading && was_loading)

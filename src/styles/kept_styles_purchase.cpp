@@ -931,15 +931,13 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
     const uint32_t model = inventory == 0xC0000003u ? 0x1545B75Du : inventory == 0xC0000002u ? 0x3F959856u : 0;
     if (!model || !is_virtual_item(item) || is_reset_item(item))
         return;
+    // dev.88: the style stays on the kept list. Used up, this save holds it at count 0, so it is not put on here
+    // (filter_by_save); another save that still holds it keeps it. Taking it off the list dropped it for every save.
     bool kept = false;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        auto& kits = g_kept[model];
-        const auto at = std::find(kits.begin(), kits.end(), item);
-        if ((kept = at != kits.end())) {
-            kits.erase(at);
-            g_dirty = true;
-        }
+        const auto& kits = g_kept[model];
+        kept = std::find(kits.begin(), kits.end(), item) != kits.end();
         if (g_mark_kit == item)
             g_mark_kit = 0;
         g_used_up.push_back(item);
@@ -953,7 +951,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
     if (g_bought_nails.load() == item)
         g_bought_nails = 0;
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
-        kept ? "taken off the kept list, it is not put on again" : "it was not on the kept list");
+        kept ? "count 0 in this save, it is not put on here" : "it was not on the kept list");
 }
 
 bool makeup_bought_just_now()
