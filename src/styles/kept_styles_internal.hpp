@@ -697,6 +697,9 @@ struct GuardJob {
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
     const char* why = nullptr;        // set for a job of the barber's priority (its own log line)
+    // dev.189 (Nico 2026-12-15: a topless NPC in the barber): the kits the NPC wore before, the rivals of the
+    // stand-in taken out of the copy on purpose, and for a job that puts lost kits back, those kits
+    std::vector<uint32_t> before, taken_on_purpose, put_back;
 };
 // kept_styles.cpp: the NPC guard's parts the barber's priority uses (kept_styles_shop_priority.cpp)
 bool npc_guard_on();
