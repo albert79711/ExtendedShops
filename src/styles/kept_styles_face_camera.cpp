@@ -74,7 +74,9 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             log_random("random look: face camera of the instance before the reload switched off");
         }
     }
-    const auto what = static_cast<RandomWhat>(g_random_what.load());
+    // The copy check (developer tool) turns the camera to what it shows: the face for all but tattoos and nails.
+    const int check_what = copy_check_what();
+    const auto what = static_cast<RandomWhat>(check_what >= 0 ? check_what : g_random_what.load());
     const int preset = std::clamp(g_cam_preset.load(), 0, 7);
     static int last_preset = -1;
     if (preset != last_preset && g_face_cam) {
@@ -82,8 +84,8 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
     last_preset = preset;
     const bool base = g_random_on.load() && in_game && ped.valid() && !shop_menu_open();
-    const bool want = base && (preset >= 2 || (preset == 1 && g_random.face_camera && what != RandomWhat::All &&
-                                               what != RandomWhat::Tattoos));
+    const bool want = base && (preset >= 2 || ((check_what >= 0 || (preset == 1 && g_random.face_camera)) &&
+                                               what != RandomWhat::All && what != RandomWhat::Tattoos));
     if (!want) {
         if (g_face_cam) {
             face_cam_off(host, true);
@@ -222,7 +224,8 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         return invoke_marked(host, "styles", play, c) == VISE_OK;
     };
     const bool want = g_random.grill_mouth && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
-                      static_cast<RandomWhat>(g_random_what.load()) == RandomWhat::Grillz;
+                      static_cast<RandomWhat>(copy_check_what() >= 0 ? copy_check_what() : g_random_what.load()) ==
+                          RandomWhat::Grillz;
     if (!want) {
         if (open) {
             open = false;

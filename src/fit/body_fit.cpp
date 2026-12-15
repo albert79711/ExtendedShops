@@ -614,8 +614,8 @@ bool repl_one(size_t idx, int rig)
             set_handle(str, r.own);
         r.ours = false;
         ++g_pass.back;
-        snprintf(line, sizeof line, "body fit: model %016llX streams from its own file again",
-                 (unsigned long long)r.hash);
+        snprintf(line, sizeof line, "%sbody fit: model %016llX streams from its own file again",
+                 r.failed ? "" : "dev: ", (unsigned long long)r.hash);
     }
     if (g_log && (!g_pass_quiet || r.failed))
         g_log(line);
@@ -743,10 +743,11 @@ int fit_kit(uint32_t kit, int rig)
                 static std::unordered_set<uint64_t> told;
                 if (g_log && dev_triggers() && told.size() < 600 && told.insert((uint64_t(k) << 8) | i).second) {
                     char line[220];
-                    std::snprintf(line, sizeof line,
-                                  "body fit: kit %08X (record of %08X) part %u words %016llX %016llX %016llX %016llX",
-                                  kit, k, i, (unsigned long long)v[0], (unsigned long long)v[1],
-                                  (unsigned long long)v[2], (unsigned long long)v[3]);
+                    std::snprintf(
+                        line, sizeof line,
+                        "dev: body fit: kit %08X (record of %08X) part %u words %016llX %016llX %016llX %016llX", kit,
+                        k, i, (unsigned long long)v[0], (unsigned long long)v[1], (unsigned long long)v[2],
+                        (unsigned long long)v[3]);
                     g_log(line);
                 }
             }
@@ -759,8 +760,8 @@ int fit_kit(uint32_t kit, int rig)
                 static std::unordered_set<uint64_t> seen;
                 if (g_log && dev_triggers() && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
                     char line[160];
-                    std::snprintf(line, sizeof line, "body fit: kit %08X part %u model %016llX left as it is%s", kit, i,
-                                  static_cast<unsigned long long>(v[0]),
+                    std::snprintf(line, sizeof line, "dev: body fit: kit %08X part %u model %016llX left as it is%s",
+                                  kit, i, static_cast<unsigned long long>(v[0]),
                                   replaced_now(v[0], rig) ? " (streams a converted file)" : "");
                     g_log(line);
                 }
@@ -2323,8 +2324,8 @@ void body_fit_swap_tick()
             g_pass_redo = true;
         return;
     }
-    // file entries of the converted files looked up ahead (both bodies), 1.5 ms per frame: a pass after a switch
-    // then only sets handles
+    // file entries of the converted files looked up ahead (both bodies): a pass after a switch then only sets
+    // handles. 0.5 ms per frame (dev.67): 1.5 ms cost ~70 ms a second for the first two minutes in game (dev.65 log)
     static size_t warm = 0;
     if (warm >= g_repl.size())
         return;
@@ -2336,7 +2337,7 @@ void body_fit_swap_tick()
         if (r.raw == 0xFFFF && !r.failed && !r.never && converted_file_there(r))
             r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
         QueryPerformanceCounter(&t1);
-        if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > 1.5) {
+        if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > 0.5) {
             ++warm;
             break;
         }

@@ -70,6 +70,9 @@
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request` files), `dev/` tools and Debug/Trace logs only work with `developer=1`
   (`dev/dev_triggers.hpp`). The `developer` default in `shop/style_rules.hpp` stays `false`: `release.yml` checks it.
+- A developer tool that lives beside the feature it checks (the copy check in `styles/`) is switched off in
+  `plugin/config.cpp` unless `developer=1`, is described in its own page under `docs/` (`docs/copy-check.md`) and
+  never in the player's guide or the changelog: it is not part of a release.
 - A game function is tried in the running game first (call it, read the result from the ped or the log); only then
   does it go into a menu or a step. New shop tabs or menu entries need a fresh game start (the tree is read once).
 - Messages to the player go through `ui/notify.hpp` (the mod's own small window), never a full-screen box. A new

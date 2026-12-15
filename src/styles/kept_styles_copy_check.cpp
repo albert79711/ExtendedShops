@@ -6,9 +6,13 @@
 // what it does goes to the random look's log (logs\random.log).
 #include "styles/kept_styles_internal.hpp"
 
+#include "generated/appearance_items.hpp"
+#include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/virtual_items.hpp"
+#include "styles/worn_styles.hpp"
 
 #include <algorithm>
 #include <cstdarg>
@@ -29,11 +33,15 @@ namespace {
 // beard colours stood out (Nico: "das ist auch ein Abweicher").
 constexpr uint16_t kMoustacheBundle = 0, kBeardBundle = 0xFFFF;
 constexpr uint8_t kMoustacheColourPage = 6;
+// Hair variants (Nico 2026-12-15: "die bereits als Varianten eingeordneten Haare gegen das vanilla Model pruefen"):
+// one group per 3D model a hairstyle the game sells shares with NPC hairstyles (generated/hair_duplicates.hpp),
+// the game's hairstyle first. Numbered H<model group>, kept apart from the D numbers by this offset.
+constexpr uint16_t kHairGroupBase = 0x4000;
 
 struct CopyGroup {
     uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical); or a list U1 / U2
     uint32_t game_item = 0; // the game's style with the same data, first in the group
-    const char* game_name = nullptr;
+    std::string game_name;
     std::vector<uint32_t> styles; // the NPC styles
 };
 
@@ -49,6 +57,14 @@ std::string g_note;               // a line under the members (why a style is no
 uint32_t g_expected = 0; // the style put on last (0: nothing to check)
 uint64_t g_check_at = 0; // GetTickCount64 when to read the kits
 std::string g_worn_line; // what the read found, shown in the panel
+// What is checked now, for the camera and the open mouth (kept_styles_face_camera.cpp; -1: no check running).
+std::atomic<int> g_copy_what{-1};
+// Tattoos are seen in underwear (Nico 2026-12-15: "bei Tattoos die Kleidung ausblenden"); only what the check
+// switched on it switches off again.
+bool g_underwear_by_check = false;
+// Beard and moustache colours colour nothing on a bare face (Nico 2026-12-15: "automatisch einen passenden Bart /
+// Schnurrbart anlegen"): the beard (page 3) or moustache (page 5) the check put on for them, per page.
+uint32_t g_base_beard[2] = {0, 0};
 // Play (Nico 2026-12-15: "starten, es geht automatisch durch im Loop, Pause wenn sich einer ändert"): the styles of
 // the group shown go on one after the other, round and round, each for kPlayStepMs once it is worn.
 bool g_playing = false;
@@ -77,11 +93,14 @@ void copy_log(const char* fmt, ...)
 
 bool is_bundle_number(uint16_t number) { return number == kMoustacheBundle || number == kBeardBundle; }
 bool is_bundle(const CopyGroup& g) { return is_bundle_number(g.number); }
+bool is_hair_number(uint16_t number) { return number >= kHairGroupBase && number < kBeardBundle; }
 
 std::string group_label(const CopyGroup& g)
 {
     if (is_bundle(g))
         return g.number == kMoustacheBundle ? "U1" : "U2";
+    if (is_hair_number(g.number))
+        return "H" + std::to_string(g.number - kHairGroupBase);
     return "D" + std::to_string(g.number);
 }
 
@@ -89,6 +108,30 @@ bool is_moustache_colour(uint32_t kit)
 {
     AppearanceItem d{};
     return describe_style(kit, d) && d.sub_page == kMoustacheColourPage;
+}
+
+// The game's hairstyle a group is shown with: one the character owns (only those can be worn), else the first.
+uint32_t reference_game_hair(const std::vector<uint32_t>& game)
+{
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    for (const uint32_t k : game)
+        if (inventory && inventory_item_count(inventory, k) > 0)
+            return k;
+    return game.front();
+}
+
+// After the groups of identical data: per 3D model, the game's hairstyle and the NPC hairstyles that use it.
+void add_hair_variant_groups(std::vector<CopyGroup>& out)
+{
+    std::map<uint16_t, std::pair<std::vector<uint32_t>, std::vector<uint32_t>>> models; // game, NPC
+    for (const HairDuplicate& h : kHairDuplicates)
+        (h.shop_item ? models[h.group].first : models[h.group].second).push_back(h.kit);
+    for (const auto& [model, kits] : models) {
+        if (kits.first.empty() || kits.second.empty())
+            continue;
+        const uint32_t game = reference_game_hair(kits.first);
+        out.push_back({static_cast<uint16_t>(kHairGroupBase + model), game, style_name_of(game, false), kits.second});
+    }
 }
 
 // U1 and U2 first: one style of every beard colour group whose preset the game never sells, then every group.
@@ -109,6 +152,7 @@ std::vector<CopyGroup> copy_groups()
     for (int i = 1; i >= 0; --i)
         if (out[static_cast<size_t>(i)].styles.empty())
             out.erase(out.begin() + i);
+    add_hair_variant_groups(out);
     return out;
 }
 
@@ -143,7 +187,7 @@ uint16_t group_of(uint32_t kit)
 std::string member_name(const CopyGroup& g, size_t i)
 {
     if (g.game_item && i == 0)
-        return std::string("Game: ") + (g.game_name ? g.game_name : "");
+        return "Game: " + g.game_name;
     const uint32_t kit = member_key(g, i);
     if (const TextEntry* t = own_text_entry(name_label_of(kit)); t && t->words) {
         std::string name = t->words; // without the " · D12 = ..." the tiles carry with compare_identical
@@ -163,9 +207,13 @@ std::string member_name(const CopyGroup& g, size_t i)
 bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 {
     AppearanceItem d{};
-    if (!describe_style(key, d))
-        return false;
     beard = false;
+    if (!describe_style(key, d)) {
+        if (!is_virtual_hair(key))
+            return false;
+        what = RandomWhat::Hair; // NPC hairstyles found later are not in the appearance table
+        return true;
+    }
     switch (d.group) {
     case StyleGroup::Hair:
         what = d.sub_page == 1 ? RandomWhat::HairColour : RandomWhat::Hair;
@@ -196,6 +244,8 @@ const char* kind_of(const CopyGroup& g)
 {
     if (is_bundle(g))
         return g.number == kMoustacheBundle ? "Moustache colours, not sold" : "Beard colours, not sold";
+    if (is_hair_number(g.number))
+        return "Hairstyle model";
     AppearanceItem d{};
     if (g.styles.empty() || !describe_style(g.styles[0], d))
         return "Style";
@@ -278,6 +328,27 @@ void take_off_other_check_styles(uint32_t key)
     }
 }
 
+// The beard (page 3) or moustache (page 5) a beard colour (page 4) or moustache colour (page 6) needs to be seen:
+// 0 when the player wears one of that page, else the one to put on with the colour (the first NPC style of it).
+uint32_t base_for_colour(uint32_t key)
+{
+    AppearanceItem d{};
+    if (!describe_style(key, d) || d.group != StyleGroup::FacialHair || (d.sub_page != 4 && d.sub_page != 6))
+        return 0;
+    const uint8_t page = d.sub_page == 6 ? 5 : 3;
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> on, parts;
+    if (ped.valid() && ped_worn_kits(ped, on, parts))
+        for (const uint32_t k : on)
+            if (AppearanceItem w{}; describe_style(k, w) && w.group == StyleGroup::FacialHair && w.sub_page == page)
+                return 0;
+    uint32_t& base = g_base_beard[page == 5 ? 1 : 0];
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (!base && a.group == StyleGroup::FacialHair && a.sub_page == page && is_virtual_item(a.hash))
+            base = a.hash;
+    return base;
+}
+
 // Puts the style shown now on the player (random look's forced roll); a game style only when the character owns it.
 void put_on_shown_style()
 {
@@ -299,13 +370,20 @@ void put_on_shown_style()
     }
     g_expected = 0;
     g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
+    g_copy_what = static_cast<int>(what);
+    uint32_t base = 0;
     if (g_note.empty()) {
         take_off_other_check_styles(key);
-        g_forced = RolledLook{what, beard, {key}};
+        // A colour alone shows nothing on a bare face: a beard or moustache goes on with it (the whole facial hair
+        // is rolled then), and stays for the next colours.
+        base = what == RandomWhat::BeardColour ? base_for_colour(key) : 0;
+        g_forced = base ? RolledLook{RandomWhat::Beard, true, {base, key}} : RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
         g_check_at = GetTickCount64() + 1000;
     }
+    if (base)
+        copy_log("%08X goes on with it: a colour needs a beard / moustache to be seen", base);
     copy_log("%s %u/%zu: %08X %s%s%s", group_label(g).c_str(), static_cast<unsigned>(g_member + 1), member_count(g),
              key, member_name(g, g_member).c_str(), g_note.empty() ? "" : " - ", g_note.c_str());
     g_copy_gen.fetch_add(1);
@@ -369,7 +447,13 @@ void read_summary()
                 g_verdicts[bundle] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
                 g_verdicts[bundle] = Verdict::Different;
-        } else if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < 65536) {
+        } else if (std::sscanf(line, "H%u %15s", &n, word) == 2 && n && n < kBeardBundle - kHairGroupBase) {
+            const uint16_t number = static_cast<uint16_t>(kHairGroupBase + n);
+            if (!std::strcmp(word, "same"))
+                g_verdicts[number] = Verdict::Same;
+            else if (!std::strcmp(word, "different"))
+                g_verdicts[number] = Verdict::Different;
+        } else if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < kHairGroupBase) {
             if (!std::strcmp(word, "same"))
                 g_verdicts[static_cast<uint16_t>(n)] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
@@ -462,6 +546,8 @@ void copy_check_stop()
 {
     if (!g_copy_check.exchange(false))
         return;
+    g_copy_what = -1;
+    g_playing = false;
     write_summary();
     copy_log("ended");
 }
@@ -556,8 +642,29 @@ void play_tick()
 
 } // namespace
 
+int copy_check_what() { return g_copy_what.load(); }
+
+namespace {
+
+void underwear_for_tattoos()
+{
+    const bool want = g_copy_check.load() && g_copy_what.load() == static_cast<int>(RandomWhat::Tattoos);
+    if (want && !g_underwear_by_check && !kept_styles_underwear_on()) {
+        kept_styles_underwear(true);
+        g_underwear_by_check = true;
+        copy_log("underwear on for the tattoos");
+    } else if (!want && g_underwear_by_check) {
+        kept_styles_underwear(false);
+        g_underwear_by_check = false;
+        copy_log("underwear off again");
+    }
+}
+
+} // namespace
+
 void copy_check_tick()
 {
+    underwear_for_tattoos();
     if (g_copy_check.load())
         play_tick();
     if (!g_copy_check.load() || !g_expected || g_random_asked.load() || GetTickCount64() < g_check_at)

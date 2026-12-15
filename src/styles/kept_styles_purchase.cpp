@@ -287,9 +287,10 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         for (uint32_t theirs : filled.taken)
             insert_kit(coll, theirs);
         g_dressing = false;
-        log("the game fills collection %08X with a whole look (clothes too), not a shop preview: left as it is, %zu "
+        static int told = 0; // the game does this hundreds of times a session: the first few as Info
+        log("%sthe game fills collection %08X with a whole look (clothes too), not a shop preview: left as it is, %zu "
             "kept styles taken out again, %zu of its kits put back",
-            coll, filled.put_in.size(), filled.taken.size());
+            ++told <= 5 ? "" : "dev: ", coll, filled.put_in.size(), filled.taken.size());
         filled.put_in.clear();
         filled.taken.clear();
         untie_hair(coll, filled, g_player_model.load(std::memory_order_relaxed));

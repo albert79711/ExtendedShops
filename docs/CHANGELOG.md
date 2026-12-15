@@ -33,15 +33,6 @@ Restart needed: yes
 - For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
   (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
   searched with `tools/logq.py`. See `docs/logging.md`.
-- ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
-  together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
-  is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
-  on your character one after the other (left / right), up / down change the group, A says same and X different;
-  the verdicts are written to `copy_check.txt`. Your look comes back when random mode ends. The first lists,
-  U1 (moustache colours) and U2 (beard colours), put the colours the game never sells side by side across their
-  groups; X there marks one that looks different. After each switch the panel shows whether the style is really worn;
-  the other styles of that kind (a moustache colour beside a beard colour) come off first, so colours no longer stack.
-  Y (Space) plays the styles of a group one after the other until you pause.
 - The setup program backs up your saves before it installs or updates the mod (into
   `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
 - After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
@@ -87,6 +78,11 @@ Restart needed: yes
   mod loads drops the hairstyle you wore, it goes on again right away.
 - Styles you wear switch to the shape for your character in the same load as the rest of the look, instead of
   being taken off and put on again about ten seconds later.
+- A character with no hairstyle in the save (the head stayed bare after every load until the mod put the own
+  hairstyle on) keeps that hairstyle now: it is marked worn in the inventory, so the save holds it.
+- Less stutter in the first minutes in game: the look-up of the converted files and of hairstyle types takes less
+  time per frame, and hairstyles whose type cannot be read are no longer tried again every 15 seconds.
+- Less noise in the logs: research lines (native call traces, kit words, shop look probe) are developer lines now.
 - Less stutter in the first minute in game: the mod's look-up of hairstyle types now stays within a small time budget
   per frame, and a developer probe that kept running in the background was removed.
 - Closing the game normally no longer switches converted styles off for the next start ("Converted styles are off

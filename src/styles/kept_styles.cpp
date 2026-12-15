@@ -2666,6 +2666,29 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
     return false;
 }
 
+// The own hairstyle put on a bare head was only in the look: the save still held no hairstyle and every load brought
+// the bare head back (Lucia, dev.65 logs 2026-12-15 09:13 and 09:44, 8 s bald each time). The game's own flow keeps it:
+// a hairstyle item the inventory holds is marked worn there; the stored outfit (what the wheel and the next dressing
+// use) gets the kits as well, as when a remove tile gives the own hair back.
+void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
+{
+    const uint32_t inventory = inventory_of_model(model);
+    if (inventory && inventory_calls_ready())
+        for (uint32_t item : own) {
+            if (!is_game_hairstyle(item) || !inventory_item_count(inventory, item) ||
+                inventory_item_worn(inventory, item))
+                continue;
+            int64_t answer = -1;
+            const bool asked = put_on_inventory_item(inventory, item, &answer);
+            log("own hairstyle %08X marked worn in inventory %08X, so the save keeps it: %s (answer %llX)", item,
+                inventory, asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
+            break;
+        }
+    if (const uint32_t stored = stored_outfit_of_player(); stored && model == g_player_model.load())
+        for (uint32_t k : own)
+            insert_kit(stored, k);
+}
+
 // Nico 2026-12-14 12:54 (1.0.15, fresh install): after keeping a random look and loading, the kept NPC hairstyle was
 // not in the save's inventory (count 0, left out) or still waited for its fitted files, and the character stood there
 // bald. Whatever the reason, the head is never left bare: when the player wears no hairstyle at all for a few seconds
@@ -2703,6 +2726,7 @@ bool never_leave_head_bare(EntityHandle ped, uint32_t model)
     bare_since = 0;
     log("model %08X wears no hairstyle: the own hairstyle goes on (%s, %zu kits, first %08X)", model, where, own.size(),
         own[0]);
+    keep_own_hair_in_the_save(model, own);
     g_put_on_extra.insert(g_put_on_extra.end(), own.begin(), own.end());
     start_dressing(ped, model, true);
     return true;

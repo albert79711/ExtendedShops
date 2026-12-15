@@ -595,7 +595,8 @@ void log_transaction_info(const uint64_t* info)
     char line[260];
     for (int i = 0; i < 12; ++i) {
         const uint64_t v = info[i];
-        int len = std::snprintf(line, sizeof line, "trace: transaction info cell %d: %llX", i, (unsigned long long)v);
+        int len =
+            std::snprintf(line, sizeof line, "dev: trace: transaction info cell %d: %llX", i, (unsigned long long)v);
         const auto* behind = reinterpret_cast<const uint64_t*>(v);
         if (v > 0x10000 && readable(behind, 8 * sizeof(uint64_t)))
             for (int j = 0; j < 8 && len > 0 && len < static_cast<int>(sizeof line) - 20; ++j)
@@ -614,7 +615,7 @@ void trace_call(size_t site, const NativeCallContext* c)
         return;
     char line[220];
     const int n = c->args ? static_cast<int>(c->arg_count) : 0;
-    std::snprintf(line, sizeof line, "trace: %s(%llX, %llX, %llX, %llX) %d arguments", name,
+    std::snprintf(line, sizeof line, "dev: trace: %s(%llX, %llX, %llX, %llX) %d arguments", name,
                   n > 0 ? static_cast<unsigned long long>(c->args[0]) : 0ull,
                   n > 1 ? static_cast<unsigned long long>(c->args[1]) : 0ull,
                   n > 2 ? static_cast<unsigned long long>(c->args[2]) : 0ull,
@@ -625,13 +626,13 @@ void trace_call(size_t site, const NativeCallContext* c)
     // their cells, to learn how they are filled before the mod ever builds one itself.
     if ((std::strstr(name, "USE_STACKABLE") || std::strstr(name, "COMPARE_GUIDS")) && n > 1 && c->args[1] > 0x10000) {
         const auto* r = reinterpret_cast<const uint64_t*>(c->args[1]);
-        std::snprintf(line, sizeof line, "trace: its record: %llX %llX %llX %llX %llX %llX %llX %llX",
+        std::snprintf(line, sizeof line, "dev: trace: its record: %llX %llX %llX %llX %llX %llX %llX %llX",
                       (unsigned long long)r[0], (unsigned long long)r[1], (unsigned long long)r[2],
                       (unsigned long long)r[3], (unsigned long long)r[4], (unsigned long long)r[5],
                       (unsigned long long)r[6], (unsigned long long)r[7]);
         g_dev_log(line);
         if (readable(r, 10 * sizeof(uint64_t))) {
-            std::snprintf(line, sizeof line, "trace: its record, cells 8-9: %llX %llX", (unsigned long long)r[8],
+            std::snprintf(line, sizeof line, "dev: trace: its record, cells 8-9: %llX %llX", (unsigned long long)r[8],
                           (unsigned long long)r[9]);
             g_dev_log(line);
         }
