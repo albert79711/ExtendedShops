@@ -257,7 +257,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             if (!kept_one && a.group != StyleGroup::Tattoos && a.group != StyleGroup::Piercings) {
                 filled.worn_out = worn_game_kits_of_kind(a.group);
                 // and the worn NPC style of its kind (log 07:51:30: the kept NPC beard stood in every NPC beard's look)
-                const bool by_sub = a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair;
+                const bool by_sub = a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair ||
+                                    a.group == StyleGroup::Makeup; // one make-up of each category
                 for (uint32_t k : kept) {
                     AppearanceItem b{};
                     if (k != kit && describe(k, b) && b.group == a.group && (!by_sub || b.sub_page == a.sub_page))
@@ -299,7 +300,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         return;
     // Scrolling through NPC make-up (or nails): the game takes the style shown before out of its preview by kit
     // category, but NPC make-ups have categories of their own, so they piled up on the preview ped (Nico
-    // 2026-12-12). Only one of a kind is worn: the one shown before goes out. Switch: [Developer] makeup_replace.
+    // 2026-12-12). Only one of a kind is worn (one make-up of each category): the one shown before goes out. Switch:
+    // [Developer] makeup_replace.
     if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
                                 describe(kit, shown) &&
                                 (shown.group == StyleGroup::Makeup || shown.group == StyleGroup::Nails)) {
@@ -307,7 +309,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         size_t out = 0;
         for (uint32_t before : filled.npc_one_of_a_kind) {
             AppearanceItem b{};
-            if (before != kit && describe(before, b) && b.group == shown.group && remove_collection_item(coll, before))
+            if (before != kit && describe(before, b) && replaces_style(shown, b) &&
+                remove_collection_item(coll, before))
                 ++out;
         }
         g_dressing = false;
@@ -498,7 +501,10 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
         if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
             groups = group_bit(a.group);
             sub = 3;
-        } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails || a.group == StyleGroup::Grills) {
+        } else if (a.group == StyleGroup::Makeup) {
+            groups = group_bit(a.group);
+            sub = a.sub_page; // make-ups of other categories stay (Nico 2026-12-15)
+        } else if (a.group == StyleGroup::Nails || a.group == StyleGroup::Grills) {
             groups = group_bit(a.group);
         }
     } else if (!game_item_kind(in, groups, sub)) {
@@ -947,8 +953,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         g_removed_in_shop.insert(item);
     }
-    if (g_bought_makeup.load() == item)
-        g_bought_makeup = 0;
+    forget_bought_makeup_of(item);
     if (g_bought_nails.load() == item)
         g_bought_nails = 0;
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
@@ -966,11 +971,15 @@ int npc_style_applied(uint32_t kit)
     if (!g_options.applied_fix)
         return -1;
     if (AppearanceItem a{}; (g_bought_makeup.load() || g_bought_nails.load()) && describe(kit, a)) {
-        const uint32_t last = a.group == StyleGroup::Makeup  ? g_bought_makeup.load()
-                              : a.group == StyleGroup::Nails ? g_bought_nails.load()
-                                                             : 0;
+        // One set of nails at a time, one make-up of each category (a game make-up is a whole look: FFFFFFFF, none
+        // of the NPC ones): the one bought last. A category nothing was bought of in this visit: the shop's look.
+        const uint32_t last =
+            a.group == StyleGroup::Makeup
+                ? (g_bought_makeup.load() == 0xFFFFFFFFu ? 0xFFFFFFFFu : bought_makeup_of_page(a.sub_page))
+            : a.group == StyleGroup::Nails ? g_bought_nails.load()
+                                           : 0;
         if (last)
-            return kit == last ? 1 : 0; // one make-up, one set of nails at a time: the one bought last
+            return kit == last ? 1 : 0;
     }
     // Asked for every tile a shop lists: the removed set is only looked into, not copied (it can hold hundreds after
     // a "Remove Mod Tattoos"; dev.97).

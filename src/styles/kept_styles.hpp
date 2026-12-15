@@ -37,7 +37,7 @@ struct KeptStylesOptions {
     bool applied_fix = true;    // [Developer] applied_fix: NPC styles not worn do not read "Applied"
     bool companion_look = true; // [Developer] companion_look: the other character's ped gets its own kept styles
     bool wheel_look = true;     // [Developer] wheel_look: kept styles go into the character's stored outfit
-    // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
+    // One make-up of each category at a time: a bought NPC make-up uses up the NPC make-ups of its category bought before it.
     bool makeup_replace = true;
     bool start_refresh =
         true; // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start

@@ -15,7 +15,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
 - About 860 more NPC styles in the shops, in tabs by kind (hair length and style, beards, moustaches, hair
-  colour families, make-up, nails, piercings); NPC beards no longer reach into Lucia's neck, no hair plates float
+  colour families, make-up, nails, piercings); NPC make-ups of different kinds can be worn together; NPC beards no longer reach into Lucia's neck, no hair plates float
   over heads, 447 NPC moustache colours are back.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no stutter or bald moments after
   a start, and other look mods (Modmee) are no longer fought.
@@ -79,6 +79,10 @@ Restart needed: yes
   Sets**, **Studs**, **Hoops**, **Bars & Drops** and **Other Piercings**. NPC beards and **Moustaches** have a tab each, so do
   NPC beard colours and **Moustache Colors**, and the NPC hair colours are sorted by the game's colour families:
   **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**.
+- **NPC make-ups of different kinds at once.** A lipstick, an eyeshadow, an eyeliner, a blush, a brow make-up, lashes
+  and one other make-up can be worn together, each with its tick. A new NPC make-up only replaces the one of its own
+  kind; a make-up of the game (a whole look) still replaces all of them, and **Remove Makeup** takes them off one at a
+  time.
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 - The barber's **Remove Mod Styles** has one tile per kind now: **Remove Mod Hairstyles** (was "Remove all mod

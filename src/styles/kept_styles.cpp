@@ -29,6 +29,58 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 // purchase, before the shop's ped wears the new style, so its tick would stay one purchase behind.
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 
+namespace {
+
+// NPC make-ups stack by category (dev.100): the one bought last of each appearance page 11-17.
+constexpr int kFirstMakeupPage = 11, kMakeupPages = 7;
+
+std::atomic<uint32_t> g_bought_makeup_of_page[kMakeupPages];
+
+} // namespace
+
+bool replaces_style(const AppearanceItem& bought, const AppearanceItem& other)
+{
+    return bought.group == other.group && (bought.group != StyleGroup::Makeup || bought.sub_page == other.sub_page);
+}
+
+void note_bought_makeup(uint32_t kit)
+{
+    AppearanceItem a{};
+    const bool npc = kit != 0xFFFFFFFFu && describe(kit, a) && a.group == StyleGroup::Makeup;
+    for (int i = 0; i < kMakeupPages; ++i)
+        if (!npc || a.sub_page == kFirstMakeupPage + i)
+            g_bought_makeup_of_page[i] = npc ? kit : 0; // a game make-up is a whole look: every category goes
+    g_bought_makeup = kit;
+}
+
+void forget_bought_makeup()
+{
+    for (auto& page : g_bought_makeup_of_page)
+        page = 0;
+    g_bought_makeup = 0;
+}
+
+uint32_t bought_makeup_of_page(int page)
+{
+    const int i = page - kFirstMakeupPage;
+    return i >= 0 && i < kMakeupPages ? g_bought_makeup_of_page[i].load() : 0;
+}
+
+void forget_bought_makeup_of(uint32_t kit)
+{
+    AppearanceItem a{};
+    if (kit && describe(kit, a) && a.group == StyleGroup::Makeup && bought_makeup_of_page(a.sub_page) == kit)
+        g_bought_makeup_of_page[a.sub_page - kFirstMakeupPage] = 0;
+    if (g_bought_makeup.load() == kit)
+        g_bought_makeup = 0;
+}
+
+bool is_bought_makeup(uint32_t kit)
+{
+    AppearanceItem a{};
+    return kit && describe(kit, a) && a.group == StyleGroup::Makeup && bought_makeup_of_page(a.sub_page) == kit;
+}
+
 std::atomic<uint64_t> g_bought_look_ms{0}; // when one of them was bought last (research: what the menu asks then)
 
 std::atomic<bool> g_dressing{false}; // our own collection calls are running (the preview observer ignores them)
@@ -298,7 +350,10 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
         // purchase - no tick passes, nothing owned is used up (log 12:53:32: the roll's 8C73BF94 had the game use
         // up his bought C1F078D6), only the kept list changes (the backup puts it back)
         if (!rolled) {
-            (a.group == StyleGroup::Makeup ? g_bought_makeup : g_bought_nails).store(npc ? kit : 0xFFFFFFFFu);
+            if (a.group == StyleGroup::Makeup)
+                note_bought_makeup(npc ? kit : 0xFFFFFFFFu);
+            else
+                g_bought_nails = npc ? kit : 0xFFFFFFFFu;
             g_bought_look_ms = GetTickCount64();
         }
         if (npc && !rolled) {
@@ -307,13 +362,12 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             g_mark_ms = GetTickCount64() + 1500;
             g_mark_pass = 0;
         }
-        // One make-up, one set of nails at a time (Nico, 2026-12-11): the kept ones of the KIND go, whatever slot
-        // their kits name. They stayed on the kept list before, so every look check put all of them back on
-        // (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
-        const StyleGroup kind = a.group;
+        // One set of nails, one make-up of each category at a time (Nico, 2026-12-11; categories 2026-12-15): the
+        // kept ones of the KIND go, whatever slot their kits name. They stayed on the kept list before, so every look
+        // check put all of them back on (log 22:17:41: four make-ups dressed again, and the shop's tick jumped back).
         for (uint32_t k : kits)
             if (AppearanceItem o{};
-                !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && o.group == kind))) {
+                !rolled && k != kit && (slot_of(k) == slot || (describe(k, o) && replaces_style(a, o)))) {
                 g_use_up.push_back(k);
                 g_use_up_model = model;
                 g_use_up_ms = GetTickCount64() + 1500;
@@ -321,7 +375,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
         kits.erase(std::remove_if(kits.begin(), kits.end(),
                                   [&](uint32_t k) {
                                       AppearanceItem o{};
-                                      return k != kit && describe(k, o) && o.group == kind;
+                                      return k != kit && describe(k, o) && replaces_style(a, o);
                                   }),
                    kits.end());
     }
@@ -2706,7 +2760,8 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model)
 }
 
 // Once per session, a while after the first load and outside shops: NPC make-ups and nails the character owns
-// but does not wear leave the inventory, as in the original only one of each is kept (Nico 2026-12-12: 5 or 6
+// but does not wear (and, for make-ups, does not keep) leave the inventory, as in the original only one of each is
+// kept (Nico 2026-12-12: 5 or 6
 // older NPC nail pairs still showed the owned tick from before the fix). [Developer] tidy_old_styles=0 off.
 bool tidy_old_makeup_and_nails(uint32_t model)
 {
@@ -2717,6 +2772,13 @@ bool tidy_old_makeup_and_nails(uint32_t model)
         if (g_tidy_wait >= 15.0 && inv) {
             g_tidied = true;
             int used = 0, failed = 0, worn = 0;
+            std::vector<uint32_t> kept;
+            {
+                std::lock_guard<SafeMutex> g(g_mutex);
+                if (const auto it = g_kept.find(model); it != g_kept.end())
+                    kept = it->second;
+            }
+            const auto is_kept = [&](uint32_t kit) { return std::find(kept.begin(), kept.end(), kit) != kept.end(); };
             for (const AppearanceItem& v : kVirtualStyleKits) {
                 if (v.group != StyleGroup::Nails && v.group != StyleGroup::Makeup)
                     continue;
@@ -2744,7 +2806,9 @@ bool tidy_old_makeup_and_nails(uint32_t model)
                         continue;
                     }
                 }
-                if (inventory_item_worn(inv, v.hash)) {
+                // Make-ups of the other categories are worn beside the one the inventory marks worn (dev.100): the
+                // kept list says which.
+                if (inventory_item_worn(inv, v.hash) || (v.group == StyleGroup::Makeup && is_kept(v.hash))) {
                     ++worn;
                     continue;
                 }
@@ -3489,7 +3553,7 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
     for (const auto& [kit, at] : shown) {
         if (shop_still_showing && at + kBurstMs >= latest)
             continue; // the tile the player is on
-        if (kit == g_bought_makeup.load(std::memory_order_relaxed) ||
+        if (is_bought_makeup(kit) || kit == g_bought_makeup.load(std::memory_order_relaxed) ||
             kit == g_bought_nails.load(std::memory_order_relaxed))
             continue;
         if (kept != g_kept.end() && std::find(kept->second.begin(), kept->second.end(), kit) != kept->second.end())
@@ -3568,13 +3632,14 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         // The older ones of the kind leave the inventory, as the game's own styles do at a purchase (they
         // stayed owned: small tick on the tile, not selectable; Nico's screenshot of 2026-12-11 23:16). Used
         // up with the game's own call. Since 0.29.4 every NPC nail pair sits in the salon's nail slot (one pair of
-        // all nails, as in the original), so pages 18 and 19 replace each other too.
+        // all nails, as in the original), so pages 18 and 19 replace each other too. NPC make-ups only replace one of
+        // their own category: the others stay owned and worn (Nico 2026-12-15: make-ups of all categories at once).
         if (use_up_ready() && pass == 1) {
             int gone = 0, kept_owned = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
                 // Count > 0 only - a style used up keeps its guid at count 0, and every purchase asked
                 // the game to use up all of them again (151 calls at 23:12:24, the tile's tick did not follow)
-                if (other.group == a.group && other.hash != mark && inventory_item_count(inv, other.hash) > 0) {
+                if (replaces_style(a, other) && other.hash != mark && inventory_item_count(inv, other.hash) > 0) {
                     log("NPC make-up or nails, pass 1: %08X is still owned, the game is asked to use it up (%08X was "
                         "bought after it)",
                         other.hash, mark);
@@ -3586,7 +3651,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                 warn(LogArea::Styles, "STYL-W03", "%d older NPC make-ups or nails could not be used up", kept_owned);
         }
         for (const AppearanceItem& other : kVirtualStyleKits)
-            if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {
+            if (replaces_style(a, other) && other.hash != mark && inventory_item_worn(inv, other.hash)) {
                 int64_t answer = 0;
                 const TakeOff t = take_off_inventory_item(inv, other.hash, &answer);
                 log("NPC make-up or nails, pass %d: %08X is marked worn in the inventory, asked to be not worn (%s, "
@@ -3600,7 +3665,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         if (std::vector<uint32_t> on, parts; pass == 1 && ped_worn_kits(ped, on, parts)) {
             int taken = 0;
             for (const AppearanceItem& other : kVirtualStyleKits)
-                if (other.group == a.group && other.hash != mark &&
+                if (replaces_style(a, other) && other.hash != mark &&
                     std::find(on.begin(), on.end(), other.hash) != on.end()) {
                     g_dressing = true;
                     take_style_off_ped(ped, other.hash);
@@ -3976,7 +4041,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     g_player_lo.store(ped.lo, std::memory_order_relaxed);
     g_player_hi.store(ped.hi, std::memory_order_relaxed);
     if (loading && g_shop_list_ms.exchange(0, std::memory_order_relaxed)) {
-        g_bought_makeup = 0;
+        forget_bought_makeup();
         g_bought_nails = 0;
         log("loading screen: the shop visited before it no longer counts, the looks the game builds now are left as "
             "they are");
@@ -4297,7 +4362,8 @@ void kept_styles_keep_random_look()
     DeleteFileW(backup_file().c_str());
     keep_the_hairstyle_that_is_worn(model);
     size_t n = 0;
-    uint32_t keep_makeup = 0, keep_nails = 0;
+    std::vector<uint32_t> keep_makeup;
+    uint32_t keep_nails = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_free.find(model); it != g_free.end()) {
@@ -4309,25 +4375,28 @@ void kept_styles_keep_random_look()
         // 0.32.302 (Nico: a make-up kept from the random look had no "Applied" in the shop): the shops' tick of
         // NPC make-up / nails follows the one BOUGHT last (npc_style_applied); after a kept random look that was
         // still the make-up from before. The kept one counts as the last one now (none kept: the shop's look decides).
-        uint32_t makeup = 0, nails = 0;
+        // Make-ups stack by category: each kept one counts as bought last of its category.
+        uint32_t nails = 0;
+        forget_bought_makeup();
         if (const auto it = g_kept.find(model); it != g_kept.end())
             for (uint32_t k : it->second)
                 if (AppearanceItem a{}; is_virtual_item(k) && describe(k, a)) {
-                    if (a.group == StyleGroup::Makeup)
-                        makeup = k;
-                    else if (a.group == StyleGroup::Nails)
+                    if (a.group == StyleGroup::Makeup) {
+                        note_bought_makeup(k);
+                        keep_makeup.push_back(k);
+                    } else if (a.group == StyleGroup::Nails) {
                         nails = k;
+                    }
                 }
-        g_bought_makeup = makeup;
         g_bought_nails = nails;
-        log("random look: kept make-up %08X / nails %08X count as bought last (shop tick)", makeup, nails);
-        keep_makeup = makeup;
+        log("random look: %zu kept make-ups (last %08X) / nails %08X count as bought last (shop tick)",
+            keep_makeup.size(), keep_makeup.empty() ? 0u : keep_makeup.back(), nails);
         keep_nails = nails;
     }
     // Keeping the look is the choice a purchase is: the same after-purchase passes as for a bought NPC make-up /
-    // nails (the kept one marked worn, the older ones of the kind not worn - one make-up at a time like the game).
-    if (keep_makeup)
-        note_bought(model, keep_makeup);
+    // nails (the kept one marked worn, the older ones of its kind not worn).
+    for (uint32_t k : keep_makeup)
+        note_bought(model, k);
     if (keep_nails)
         note_bought(model, keep_nails);
     book_kept_styles_not_held(model);
