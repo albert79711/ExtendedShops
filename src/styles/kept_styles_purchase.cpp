@@ -170,6 +170,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (g_filled.size() > 64)
         g_filled.clear();
     FilledCollection& filled = g_filled[coll];
+    filled.filled_ms = GetTickCount64();
     // 0.32.230 (Nico 07:37, log 07:34:38 / 07:35:23): a game beard bought over a worn NPC beard never stayed. The game
     // fills the shop's look with the item looked at, then the worn look; its own worn item of the same kind stays out
     // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went

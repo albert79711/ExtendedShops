@@ -260,6 +260,7 @@ struct FilledCollection {
     int inserts = 0;                // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out; // Kits of the worn game item an NPC style looked at replaces
     bool beard_off = false;         // The look of the Clean Shaven tile: no beard goes in
+    uint64_t filled_ms = 0;         // when the game last put a kit into it
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
