@@ -8,6 +8,9 @@ Every released version gets a section here and a matching entry under
 
 ### Added
 
+- For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
+  (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
+  searched with `tools/logq.py`. See `docs/logging.md`.
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
   is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go

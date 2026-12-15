@@ -1,7 +1,9 @@
-// Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over. Built by tests/run.sh with the same compiler as
-// the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
+// Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over, the
+// recorder's filter. Built by tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed
+// check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
+#include "dev/recorder_filter.hpp"
 #include "plugin/config.hpp"
 #include "plugin/hot_reload.hpp"
 #include "game/log.hpp"
@@ -227,6 +229,37 @@ void log_files_split_rotate_and_summarise()
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
 }
 
+void recorder_keeps_events_and_mutes_chatty_natives()
+{
+    RecorderFilter f(4);
+    // first call: an event; the same native every frame after it: not
+    CHECK(f.judge(0, 5000, true, 7, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(0, 5016, true, 7, 0) == RecorderVerdict::Skip);
+    // a small answer that changed: an event; a big one (a pointer) that changed: not
+    CHECK(f.judge(0, 5032, true, 8, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5000, true, 0x7FF600001000ull, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5016, true, 0x7FF600002000ull, 0) == RecorderVerdict::Skip);
+    // quiet for more than a second: an event again
+    CHECK(f.judge(1, 6100, true, 0x7FF600003000ull, 0) == RecorderVerdict::Event);
+    // in a scene the first call of every native is kept, once per scene
+    CHECK(f.judge(1, 6116, true, 0x7FF600004000ull, 3) == RecorderVerdict::FirstInScene);
+    CHECK(f.judge(1, 6132, true, 0x7FF600005000ull, 3) == RecorderVerdict::Skip);
+    CHECK(f.judge(1, 6148, true, 0x7FF600006000ull, 4) == RecorderVerdict::FirstInScene);
+    // a native whose answer flips every frame is muted once it passes the limit, then skipped
+    int events = 0, muted = 0;
+    for (uint64_t i = 0; i < 200; ++i) {
+        const RecorderVerdict v = f.judge(2, 20000 + i * 16, true, i % 2, 0);
+        events += v == RecorderVerdict::Event;
+        muted += v == RecorderVerdict::Muted;
+    }
+    CHECK(events == static_cast<int>(RecorderFilter::kMostEventsPerWindow));
+    CHECK(muted == 1);
+    CHECK(f.judge(2, 20000 + 200 * 16 + RecorderFilter::kMuteMs, true, 5, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(9, 1000, true, 0, 0) == RecorderVerdict::Skip); // no such slot
+    CHECK(RecorderFilter::is_math_native("MISC::_VECTOR_ADD"));
+    CHECK(!RecorderFilter::is_math_native("PED::GET_PED_DRAWABLE"));
+}
+
 } // namespace
 
 int main()
@@ -239,6 +272,7 @@ int main()
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
     log_files_split_rotate_and_summarise();
+    recorder_keeps_events_and_mutes_chatty_natives();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

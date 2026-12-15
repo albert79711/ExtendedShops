@@ -40,6 +40,8 @@ say in the pull request what you tried there.
 - Test triggers (`*.request` files) only work with `developer=1`.
 - Logging goes through `game/log.hpp`: a level, an area (one file each in `logs\`) and a fixed code from
   `game/log_codes.hpp` for every warning and error (also listed in `docs/logging.md`).
+- What the game does while you test (native calls, scenes, shop tile data) is recorded with `developer=1`
+  (`src/dev/recorder.hpp`); search it with `tools/logq.py`.
 
 ## Pull requests
 
