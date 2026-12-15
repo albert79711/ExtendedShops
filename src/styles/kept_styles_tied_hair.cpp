@@ -1,5 +1,6 @@
 // The hair tied back in the tattoo studios' Head & Neck previews, and the base face parts (brows, lashes).
 #include "styles/kept_styles_internal.hpp"
+#include "styles/tattoo_camera.hpp"
 
 namespace extshops {
 
@@ -74,6 +75,10 @@ std::atomic<bool> g_tie_hair_keys{false};
 
 namespace {
 
+// A tile of Head & Neck / Back / Piercings has the focus: the hair is tied back from the first tile on, not while the
+// zone rows are browsed (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened).
+bool tie_zone_open() { return studio_head_neck_open() && studio_tile_focused(); }
+
 bool g_hair_off_player = false; // The mod took the own hair off the player for a studio preview
 
 uint32_t tied_hair_item(uint32_t model)
@@ -99,7 +104,7 @@ std::vector<uint32_t> tied_hair_kits(uint32_t model)
 // previews got the tied-back hair.
 bool tied_visit_of(uint32_t model)
 {
-    return model && tied_hair_item(model) && studio_head_neck_open() && shop_menu_open() &&
+    return model && tied_hair_item(model) && tie_zone_open() && shop_menu_open() &&
            g_tied_model.load(std::memory_order_relaxed) == model;
 }
 
@@ -450,7 +455,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
     }
     if (g_hair_off_player && g_state == Dress::Idle &&
-        (!tied_hair_item(model) || !studio_head_neck_open() || !shop_menu_open())) {
+        (!tied_hair_item(model) || !tie_zone_open() || !shop_menu_open())) {
         // The visit is over (or the hair untied): the own hair back on the player
         g_hair_off_player = false;
         std::vector<uint32_t> real;
@@ -471,7 +476,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // for some seconds (any look the game builds counts as a preview): after a switch right behind a visit the
     // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
-    if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
+    if (tie_zone_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
         g_untie_tries = 0;
         g_untie_first_try = 0;
         hair_ensure(ped, model);
@@ -789,9 +794,9 @@ void own_hair_into_preview(uint32_t coll, uint32_t model)
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    if (!studio_head_neck_open() || !tied_hair_item(model)) {
+    if (!tie_zone_open() || !tied_hair_item(model)) {
         untie_hair(coll, filled, model);
-        if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model)
+        if (tie_zone_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model)
             own_hair_into_preview(coll, model);
         return;
     }
