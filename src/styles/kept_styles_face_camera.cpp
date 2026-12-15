@@ -278,4 +278,45 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         clip(ped, loop, dict);
 }
 
+// The copy check (Nico 2026-12-15: "der Char soll immer stur nach vorn schauen"): no head turning while it runs, so
+// every style is seen from the same side. Look-ats are cleared twice a second; head IK comes back when it ends.
+void head_still_tick(const vise::Host& host, EntityHandle ped)
+{
+    static bool held = false;
+    static uint64_t next = 0;
+    static EntityHandle held_ped{};
+    static const uint64_t clear = native_of(host, "TASK::TASK_CLEAR_LOOK_AT"),
+                          head_ik = native_of(host, "PED::SET_PED_CAN_HEAD_IK");
+    const auto set_head_ik = [&](EntityHandle p, bool on) {
+        if (!head_ik || !p.valid())
+            return;
+        vise::NativeCall c;
+        c.push_handle({p.lo, p.hi});
+        c.push_bool(on);
+        invoke_marked(host, "styles", head_ik, c);
+    };
+    const bool want = copy_check_what() >= 0 && ped.valid() && !shop_menu_open();
+    if (!want) {
+        if (held) {
+            set_head_ik(held_ped, true);
+            held = false;
+            log_random("copy check: head free again");
+        }
+        return;
+    }
+    if (!held) {
+        held = true;
+        held_ped = ped;
+        set_head_ik(ped, false);
+        log_random("copy check: head held straight (%s, %s)", head_ik ? "head IK off" : "no head IK call",
+                   clear ? "look-ats cleared" : "no clear call");
+    }
+    if (!clear || GetTickCount64() < next)
+        return;
+    next = GetTickCount64() + 500;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    invoke_marked(host, "styles", clear, c);
+}
+
 } // namespace extshops

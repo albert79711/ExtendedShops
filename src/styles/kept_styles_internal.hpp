@@ -97,6 +97,7 @@ extern std::atomic<uint32_t> g_player_model;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
 extern std::atomic<bool> g_player_dressed;
 extern bool g_dirty;
+extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
 template <typename... A>
 void log(const char* fmt, A... a)
 {
@@ -690,5 +691,6 @@ std::string copy_check_panel(bool keyboard); // the side panel's text while the 
 bool copy_check_event(uint32_t ev);          // a pad / key event (random panel bits); true: the check took it
 void copy_check_tick(); // script thread: about 1 s after a switch, reads whether the shown style is really worn
 int copy_check_what();  // the RandomWhat of the style the check shows (camera, mouth); -1 while no check runs
+void head_still_tick(const vise::Host& host, EntityHandle ped); // copy check: the head looks straight ahead
 
 } // namespace extshops
