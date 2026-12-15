@@ -72,9 +72,7 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
-- Hair of the other character lies on the scalp: short hair, cornrows and braids no longer stand off Lucia's
-  head or sink into Jason's, and a hairstyle bought at the barber no longer keeps the other character's shape
-  (braids in Jason's face).
+- **Hair of the other character** lies on the scalp, also right after buying it at the barber.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
