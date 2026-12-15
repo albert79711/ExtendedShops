@@ -194,6 +194,50 @@ const char* kind_of(const CopyGroup& g)
     }
 }
 
+// The kind (StyleGroup) of a style, or false when the mod does not know it.
+bool group_of_style(uint32_t key, StyleGroup& group)
+{
+    AppearanceItem d{};
+    if (describe_style(key, d)) {
+        group = d.group;
+        return true;
+    }
+    uint32_t item = 0;
+    return style_of_kit(key, item, group);
+}
+
+// The styles of the check of the same kind as `key` that the player wears now (another slot of the kind is not
+// replaced by a roll: a moustache colour stayed beside a beard colour, Nico 2026-12-15 "they stack").
+std::vector<uint32_t> other_check_styles_worn(uint32_t key, const std::vector<uint32_t>& on)
+{
+    std::vector<uint32_t> out;
+    StyleGroup group{}, other{};
+    if (!group_of_style(key, group))
+        return out;
+    for (const IdenticalStyle& s : kIdenticalStyles)
+        for (const uint32_t k : {s.kit, s.game_item})
+            if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
+                std::find(out.begin(), out.end(), k) == out.end() && group_of_style(k, other) && other == group)
+                out.push_back(k);
+    return out;
+}
+
+// Takes the other styles of the check of this kind off the player before the next one goes on.
+void take_off_other_check_styles(uint32_t key)
+{
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    for (const uint32_t k : other_check_styles_worn(key, on)) {
+        if (inventory && is_virtual_item(k))
+            take_off_inventory_item(inventory, k);
+        remove_kit_from_ped(ped, k);
+        copy_log("took %08X off before %08X", k, key);
+    }
+}
+
 // Puts the style shown now on the player (random look's forced roll); a game style only when the character owns it.
 void put_on_shown_style()
 {
@@ -216,6 +260,7 @@ void put_on_shown_style()
     g_expected = 0;
     g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
     if (g_note.empty()) {
+        take_off_other_check_styles(key);
         g_forced = RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
@@ -454,18 +499,14 @@ void copy_check_tick()
         return;
     }
     const bool worn = std::find(on.begin(), on.end(), key) != on.end();
+    const std::vector<uint32_t> other = other_check_styles_worn(key, on); // the same kind only
     std::string others;
-    size_t other_count = 0;
-    for (const IdenticalStyle& s : kIdenticalStyles)
-        for (const uint32_t k : {s.kit, s.game_item})
-            if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
-                others.find(hex8(k)) == std::string::npos) {
-                others += " " + hex8(k);
-                ++other_count;
-            }
+    for (const uint32_t k : other)
+        others += " " + hex8(k);
+    const size_t other_count = other.size();
     g_worn_line = std::string(worn ? "\xE2\x9C\x93 Worn" : "\xE2\x9A\xA0 Not worn") +
                   (other_count ? " \xC2\xB7 " + std::to_string(other_count) + " other on" : "");
-    copy_log("worn check %08X: %s, other styles of the check on:%s", key, worn ? "worn" : "NOT worn",
+    copy_log("worn check %08X: %s, other styles of its kind in the check on:%s", key, worn ? "worn" : "NOT worn",
              others.empty() ? " none" : others.c_str());
     g_copy_gen.fetch_add(1);
 }

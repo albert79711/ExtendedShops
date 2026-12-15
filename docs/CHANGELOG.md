@@ -39,7 +39,8 @@ Restart needed: yes
   on your character one after the other (left / right), up / down change the group, A says same and X different;
   the verdicts are written to `copy_check.txt`. Your look comes back when random mode ends. The first list,
   U1, puts the beard colours whose colour the game never sells side by side across their groups;
-  X there marks one that looks different. After each switch the panel shows whether the style is really worn.
+  X there marks one that looks different. After each switch the panel shows whether the style is really worn;
+  the other styles of that kind (a moustache colour beside a beard colour) come off first, so colours no longer stack.
 - The setup program backs up your saves before it installs or updates the mod (into
   `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
 - After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
