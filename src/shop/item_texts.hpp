@@ -5,6 +5,8 @@
 // (item_tables.cpp) put the labels into each NPC style's UI data.
 #pragma once
 
+#include "generated/appearance_items.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -15,6 +17,9 @@ struct TextEntry {
     const void* vtable;
     const char* words;
 };
+
+// The kind word of an NPC style's name ("NPC Beard Color" for FacialHair page 4).
+const char* style_kind_name(StyleGroup group, uint8_t sub_page);
 
 // Builds the texts. `mod_name` is the badge next to an NPC style's name (in capitals, where the game writes
 // "EXCLUSIVE" or a pack's name) and is named in the lines "Part of ..." and "Free with ...".

@@ -9,6 +9,7 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/process_end.hpp"
 #include "plugin/hot_reload.hpp"
+#include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
 
 #include <algorithm>
@@ -16,7 +17,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.93";
+constexpr const char* kVersion = "1.1.0-dev.95";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -294,26 +295,33 @@ void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt
 // 1.0.36 (Nico 2026-12-15: why repeat it at all): no rounds on a timer any more (was every 2 s, then 30 s).
 void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
-    if (npc_styles && s.piercing_metal) {
-        static double since = 0.0;
-        static size_t styles_walked = SIZE_MAX;
-        since += dt;
-        if (since >= 0.5) {
-            since = 0.0;
-            size_t styles = 0;
-            extshops::npc_outfits_loaded(&styles);
-            const bool due = extshops::take_npc_piercings_metal_due();
-            if (styles == styles_walked && !due)
-                return;
-            styles_walked = styles;
-            extshops::tick_step("piercing metal");
-            size_t in_store = 0;
-            const size_t changed = extshops::give_npc_piercings_material(g_image_base, 0x2CD39019u, &in_store);
-            if (changed)
-                log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
-                         std::to_string(in_store) + " NPC piercings in the kit store)");
-        }
+    if (!npc_styles || !s.piercing_metal)
+        return;
+    static double since = 0.0;
+    static size_t styles_walked = SIZE_MAX;
+    static bool walking = false;
+    since += dt;
+    if (!walking && since >= 0.5) {
+        since = 0.0;
+        size_t styles = 0;
+        extshops::npc_outfits_loaded(&styles);
+        const bool due = extshops::take_npc_piercings_metal_due();
+        if (styles == styles_walked && !due)
+            return;
+        styles_walked = styles;
+        walking = true;
     }
+    if (!walking)
+        return;
+    // dev.92: walked a little per tick (the whole store at once held the tick up to 18 ms while a tab's tiles came)
+    extshops::tick_step("piercing metal");
+    size_t changed = 0, in_store = 0;
+    if (!extshops::give_npc_piercings_material_step(g_image_base, 0x2CD39019u, changed, in_store))
+        return;
+    walking = false;
+    if (changed)
+        log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
+                 std::to_string(in_store) + " NPC piercings in the kit store)");
 }
 
 void log_whether_own_window_is_up(double dt)
@@ -346,10 +354,16 @@ void note_unlisted_hair_nearby(bool npc_styles, double dt)
         static double since = 0.0;
         static std::unordered_set<uint32_t> seen;
         since += dt;
-        if (since >= 15.0 && extshops::player_in_game(vise::Host(g_host))) {
+        static bool walking = false;
+        if (!walking && since >= 15.0 && extshops::player_in_game(vise::Host(g_host))) {
             since = 0.0;
+            walking = true;
+        }
+        std::vector<uint32_t> in_store;
+        if (walking && extshops::unlisted_hair_in_store_step(g_image_base, in_store)) { // ~1 ms per tick (dev.92)
+            walking = false;
             std::vector<uint32_t> fresh;
-            for (uint32_t kit : extshops::unlisted_hair_in_store(g_image_base))
+            for (uint32_t kit : in_store)
                 if (seen.insert(kit).second)
                     fresh.push_back(kit);
             if (!fresh.empty()) {
@@ -620,6 +634,16 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
 
 } // namespace
 
+// developer=1: shop_coverage.txt says which NPC styles the shop lists held this session (shop/list_coverage.hpp).
+void write_shop_list_coverage(const extshops::RuleSettings& s, double dt)
+{
+    extshops::list_coverage_enable(s.developer);
+    extshops::ListCoverageSwitches switches;
+    switches.brows = s.npc_brows;
+    switches.body_tattoos = s.npc_body_tattoos;
+    extshops::list_coverage_tick(g_dir, kVersion, switches, dt);
+}
+
 void VISE_CALL on_tick(void*, double dt)
 {
     const extshops::RuleSettings& s = g_rules.settings();
@@ -674,6 +698,7 @@ void VISE_CALL on_tick(void*, double dt)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
     note_unlisted_hair_nearby(npc_styles, dt);
+    write_shop_list_coverage(s, dt);
     check_load_paths(npc_styles, dt);
     if (s.developer && g_skeleton_probe) {
         extshops::tick_step("skeleton probe");

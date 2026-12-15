@@ -5,6 +5,7 @@
 #include "game/game_call_mark.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
+#include "shop/list_coverage.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -453,6 +454,15 @@ uint32_t face_pose_item(uint32_t studio)
 // Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and the
 // pose and camera of the real face tattoo 803DEA88. Also tried: the list's first item (neck from the left) and the
 // real nose ring 01C26B79 (from the front, but too close).
+void report_listed_styles(uint32_t type, uint32_t node, const std::vector<SetEntry>& entries, size_t from)
+{
+    std::vector<uint32_t> kits;
+    for (size_t i = from; i < entries.size(); ++i)
+        if (is_virtual_item(entries[i].item))
+            kits.push_back(entries[i].item);
+    note_listed_styles(type, node, kits.data(), kits.size());
+}
+
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
                         const std::vector<uint32_t>& faces)
 {
@@ -706,6 +716,8 @@ void answer_set_entries(NativeCallContext* c)
         if (face_list && !node_has_npc_kind_tab(type, node))
             style_count += add_face_tattoos(type, merged, have, faces);
         it = g_merged.emplace(key, std::move(merged)).first;
+        if (npc)
+            report_listed_styles(type, node, it->second, own);
         if (g_log) {
             char line[220];
             std::snprintf(line, sizeof line,

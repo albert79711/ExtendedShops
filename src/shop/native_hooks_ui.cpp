@@ -4,6 +4,7 @@
 
 #include "game/game_call_mark.hpp"
 #include "dev/recorder.hpp"
+#include <optional>
 
 namespace extshops::shop_hooks {
 
@@ -203,6 +204,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
     const GameCallMark mark("shop hook", "detour_bind_value");
     const HookTimer timer(Timed::MenuBinding);
     void* badge = nullptr;
+    std::optional<HookTimer> mod_part(Timed::MenuBindingMod);
     if (source) {
         const auto* vtable = *reinterpret_cast<const uintptr_t* const*>(source);
         const auto v = reinterpret_cast<uintptr_t>(vtable);
@@ -256,6 +258,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             }
         }
     }
+    mod_part.reset();
     const uint64_t result = g_orig_bind_value(binding, source, flags, a4, a5, a6);
     badge_bound(badge);
     return result;

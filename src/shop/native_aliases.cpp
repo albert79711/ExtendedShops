@@ -1020,8 +1020,11 @@ void detour(NativeCallContext* c)
         }
         // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003; the menu's own
         // checks at highlighting carry 1 or 2 in the high half): the purchase black box is written (developer).
-        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u))
+        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u)) {
             wide_trace_purchase_started("purchase started (presses: " + input_device_recent(5000) + ")");
+            if (g_dev_log)
+                trace_item_natives(20000); // what the purchase changes (research, developer)
+        }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
         const uint32_t error = low(c->result[0]);
