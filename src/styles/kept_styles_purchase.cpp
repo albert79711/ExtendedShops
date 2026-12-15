@@ -1047,6 +1047,44 @@ void kept_styles_remove_all(uint32_t tile)
     g_remove_asked = tile;
 }
 
+namespace {
+
+// What the preview of the remove tile looked at last took off the player (kits).
+SafeMutex g_preview_off_mutex;
+std::vector<uint32_t> g_preview_off;
+
+// 1.1.0-dev.104 (Nico 2026-12-15: looking at Remove Mod Beards showed the hair gone too): the hair tile, which the
+// entry opens on, took the hair off the player and it stayed off while the player looked at the other tiles. A look
+// at a tile changes only its own kinds: what the tile before took off and this one does not goes back into this look
+// (the shop puts the look on, which adds it again), then this tile's styles come off.
+void take_off_for_this_tile_only(uint32_t coll, EntityHandle player, const std::vector<uint32_t>& take)
+{
+    std::vector<uint32_t> back;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        for (uint32_t kit : g_preview_off)
+            if (std::find(take.begin(), take.end(), kit) == take.end())
+                back.push_back(kit);
+        g_preview_off = take;
+    }
+    for (uint32_t kit : back)
+        insert_kit(coll, kit);
+    if (player.valid())
+        for (uint32_t kit : take)
+            take_style_off_ped(player, kit);
+    if (g_options.developer)
+        log("dev: remove tile preview: %zu kits off the player, %zu of the tile before back in the look", take.size(),
+            back.size());
+}
+
+void forget_preview_off()
+{
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    g_preview_off.clear();
+}
+
+} // namespace
+
 void on_preview_without_kept(uint32_t coll, uint32_t tile)
 {
     const ResetAction* action = reset_action_of_item(tile);
@@ -1159,19 +1197,16 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             insert_kit(coll, k);
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    bool took = false;
-    if (player.valid()) {
-        for (uint32_t kit : kits)
-            if (style_is_of(kit, action->groups)) {
-                take_style_off_ped(player, kit);
-                took = true;
-            }
-        for (uint32_t kit : held)
-            take_style_off_ped(player, kit);
-        took = took || !held.empty();
-    }
+    std::vector<uint32_t> take;
+    for (uint32_t kit : kits)
+        if (style_is_of(kit, action->groups))
+            take.push_back(kit);
+    for (uint32_t item : held)
+        for (uint32_t kit : kits_of_item(item))
+            take.push_back(kit);
+    take_off_for_this_tile_only(coll, player, take);
     g_dressing = false;
-    if (took && !g_preview_took_off.exchange(true))
+    if (!take.empty() && !g_preview_took_off.exchange(true))
         log("remove tile %08X looked at: the mod's styles of its kinds are off the player until it is bought or the "
             "shop closes",
             tile);
@@ -1183,7 +1218,11 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
 // without the purchase, the player is dressed again in what the inventory still holds.
 std::atomic<bool> g_preview_took_off{false};
 
-void forget_remove_tile_preview() { g_preview_took_off = false; }
+void forget_remove_tile_preview()
+{
+    g_preview_took_off = false;
+    forget_preview_off();
+}
 
 bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
 {
@@ -1193,7 +1232,7 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
     const bool closed = shop_closed_since_preview() || ms_since_last_preview() >= kShopQuietMs;
     if (!closed || g_state != Dress::Idle)
         return false;
-    g_preview_took_off = false;
+    forget_remove_tile_preview();
     log("a remove tile was looked at but not bought: the shop has closed, the player's styles go back on");
     start_dressing(ped, model, true);
     return true;
