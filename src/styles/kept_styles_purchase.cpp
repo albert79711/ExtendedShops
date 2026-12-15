@@ -1229,11 +1229,31 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
     if (!g_preview_took_off.load(std::memory_order_relaxed) || !ped.valid() || !model ||
         g_remove_asked.load(std::memory_order_relaxed))
         return false;
-    const bool closed = shop_closed_since_preview() || ms_since_last_preview() >= kShopQuietMs;
+    // 1.1.0-dev.106 (Nico 2026-12-15: bald for a moment when standing up from the barber's chair): the game dresses
+    // the player again as the chair is left; dressing at the same moment read a head without hair and put the own
+    // hairstyle in. Now a moment later, and only when a style the preview took off is still owned and not worn.
+    const bool closed =
+        (shop_closed_since_preview() && ms_since_last_preview() >= 3000) || ms_since_last_preview() >= kShopQuietMs;
     if (!closed || g_state != Dress::Idle)
         return false;
+    std::vector<uint32_t> took;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        took = g_preview_off;
+    }
     forget_remove_tile_preview();
-    log("a remove tile was looked at but not bought: the shop has closed, the player's styles go back on");
+    std::vector<uint32_t> on, parts;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    size_t missing = 0;
+    if (ped_worn_kits(ped, on, parts) && inventory && inventory_calls_ready())
+        for (uint32_t kit : took)
+            if (inventory_item_count(inventory, kit) && !wears(on, parts, kit))
+                ++missing;
+    if (!missing) {
+        log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");
+        return false;
+    }
+    log("a remove tile was looked at but not bought: the shop has closed, %zu owned styles go back on", missing);
     start_dressing(ped, model, true);
     return true;
 }
