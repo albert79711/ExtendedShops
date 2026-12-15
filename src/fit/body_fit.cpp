@@ -30,13 +30,44 @@ namespace {
 
 constexpr uintptr_t kKitStoresRva = 0xAB566C0; // item_tables.cpp: 0x30 bytes per store
 constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
-// A material set the female grill model draws right with (kit 3B367C8F: fr1_001 with the male shop grill's set).
-constexpr uint64_t kGoodGrillMaterial[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
-
 uintptr_t g_base = 0;
 std::atomic<bool> g_on{true}, g_material{true};
-// Material sets (2nd hash of a part) each grill model is drawn with by the game's own kits. Another set (an NPC grill's,
-// made for a model of the other body) draws black: such a part gets kGoodGrillMaterial, which both models use.
+// Grill parts come in two kinds (character_kits_streamed.zmt, part words +0x10..+0x27 and +0x40):
+// - a real texture set of its model, drawn as it is;
+// - the game's palette set kGrillPaletteSet with a palette name at part +0x40 (kit_settings.zmt): such a part is
+//   coloured by the tint bytes of the kit record (+0x20). NPC Grillz 3B367C8F (fr1_001) and 9CB0EAB2 (mr1_001) are
+//   the game's templates of that kind with the tints unset (FF FF FF): worn as they are they draw nothing; the
+//   game's own grills are kits made from them that set f and the tints (2D949F89, 052BB0D0).
+constexpr uint64_t kGrillPaletteSet[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
+struct GrillLook {
+    uint64_t model;
+    uint64_t real_set[3]; // a set of this model the game's kits use (another body's set draws black)
+    uint32_t palette;     // the palette its palette parts name
+    uint32_t tint_field;  // record +0x1C and +0x20 of a game kit made from its template
+    uint32_t tints;
+};
+constexpr GrillLook kGrillLooks[] = {
+    {0x9B29D574E588E437ull, // teethaccsgrills_fr1_001, template 3B367C8F, game kit 2D949F89
+     {0xDB74B93326BEAF3Full, 0xA78AABBDB5A0E71Cull, 0x0DD801279524C8B5ull},
+     0xC31870EDu,
+     0x2071BB12u,
+     0x003B1D3Bu},
+    {0x2767914AD41EAA07ull, // teethaccsgrills_mr1_001, template 9CB0EAB2, game kit 052BB0D0
+     {0x010BEF701CBAF3B7ull, 0xA52955A3D3F2EC50ull, 0x9C4A156D17A1BE32ull},
+     0xD23C8F39u,
+     0x2071BB12u,
+     0x003F1D3Bu},
+};
+const GrillLook* grill_look(uint64_t model)
+{
+    for (const GrillLook& g : kGrillLooks)
+        if (g.model == model)
+            return &g;
+    return nullptr;
+}
+bool is_palette_set(const uint64_t* set) { return !std::memcmp(set, kGrillPaletteSet, sizeof kGrillPaletteSet); }
+// Material sets (2nd hash of a part) each grill model is drawn with by the game's own kits. Another body's set
+// draws black: such a part gets the model's real set.
 constexpr uint64_t kFemaleGrillSets[] = {0xDB74B93326BEAF3Full, 0x6EB9DCFFA44D73E3ull, 0xD2288F458AC8C7E2ull};
 constexpr uint64_t kMaleGrillSets[] = {0x010BEF701CBAF3B7ull, 0xD2288F458AC8C7E2ull};
 bool set_works(uint64_t model, uint64_t material)
@@ -69,7 +100,9 @@ bool write_mem(uintptr_t at, const void* src, size_t n)
 }
 
 struct Patch {
-    uintptr_t at; // the part's model field (+8); 32 bytes: model, material, two more
+    // 32 bytes from `at`: a part's model field (+8: model, material set), a grill part's palette field (+0x40) or a
+    // kit record's tint field (+0x18)
+    uintptr_t at;
     uint64_t old[4];
     uint64_t mine[4];
     uint32_t kit;
@@ -129,6 +162,14 @@ bool is_converted(uint64_t model)
         if (p.to == model)
             return true;
     return false;
+}
+// The game model a converted model was made from (0 when it is none).
+uint64_t converted_from(uint64_t model)
+{
+    for (const RigPair& p : g_converted)
+        if (p.to == model)
+            return p.from;
+    return 0;
 }
 // Whether the zdd streaming module has a slot for a model hash (a converted file vise-vfs registered).
 // GetStreamingModuleByTypeId 0x55AEC90; module vtable +0x10 FindSlotFromHashKey(module, &idx, {kind 4, hash64}).
@@ -769,6 +810,59 @@ const RigPair* pair_for(uint64_t model, int rig)
 }
 bool is_grill(uint64_t to) { return to == 0x9B29D574E588E437ull || to == 0x2767914AD41EAA07ull; }
 
+// g_mx held: writes 32 bytes at `at` and keeps the old ones for undo_all. Returns whether it wrote.
+bool patch_words(uintptr_t at, const uint64_t (&mine)[4], uint32_t kit)
+{
+    uint64_t old[4];
+    if (!copy(old, at, sizeof old) || !std::memcmp(old, mine, sizeof old) || !write_mem(at, mine, sizeof mine))
+        return false;
+    Patch pt{at, {}, {}, kit};
+    std::memcpy(pt.old, old, sizeof old);
+    std::memcpy(pt.mine, mine, sizeof mine);
+    g_patches.push_back(pt);
+    return true;
+}
+
+// A grill part about to be worn as `n` (model, material set): a set the model cannot draw becomes its real set; a
+// palette part names the palette of its model and gets the colour a game kit gives it when the worn kit leaves it
+// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, Nico 2026-12-15). Returns the patches it wrote.
+int fit_grill_look(uint32_t kit, uintptr_t at, uint64_t (&n)[4])
+{
+    const GrillLook* look = grill_look(n[0]); // null for a converted copy: it keeps its original's sets and palette
+    const GrillLook* source = look ? look : grill_look(converted_from(n[0]));
+    if (!source)
+        return 0;
+    if (!is_palette_set(n + 1)) {
+        if (look && !set_works(n[0], n[1]))
+            std::memcpy(n + 1, look->real_set, sizeof look->real_set);
+        return 0;
+    }
+    int wrote = 0;
+    uint64_t pal[4];
+    if (look && copy(pal, at + 0x38, sizeof pal) && uint32_t(pal[0]) != look->palette) {
+        pal[0] = (pal[0] & 0xFFFFFFFF00000000ull) | look->palette; // the other body's palette shows nothing
+        wrote += patch_words(at + 0x38, pal, kit);
+    }
+    const uintptr_t rec = kit_record(kit);
+    uint64_t r[4];
+    if (rec && copy(r, rec + 0x18, sizeof r) && (r[1] & 0xFFFFFFu) == 0xFFFFFFu) {
+        const GrillLook& tint = *source;
+        r[0] = (r[0] & 0xFFFFFFFFull) | (uint64_t(tint.tint_field) << 32);
+        r[1] = (r[1] & 0xFFFFFFFF00000000ull) | tint.tints;
+        if (patch_words(rec + 0x18, r, kit)) {
+            ++wrote;
+            if (g_log) {
+                char line[160];
+                std::snprintf(line, sizeof line,
+                              "body fit: kit %08X grill colour was unset: tints %06X (as the game's grills)", kit,
+                              tint.tints);
+                g_log(line);
+            }
+        }
+    }
+    return wrote;
+}
+
 // Points the kit's parts (and its base kits') at the body's models. Returns how many parts changed.
 int fit_kit(uint32_t kit, int rig)
 {
@@ -830,11 +924,10 @@ int fit_kit(uint32_t kit, int rig)
                     g_log(line);
                 }
             }
-            // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
-            // that model cannot draw (black)
-            const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
-            const bool recolour = !p && g_material && v[0] == own_grill && !set_works(v[0], v[1]);
-            if (!p && !recolour) {
+            // a grill: its material set and colour are checked even when the model stays
+            const bool grill = g_material && (is_grill(v[0]) || is_grill(converted_from(v[0])) ||
+                                              (p && is_grill(p->to)) || (p && is_grill(converted_from(p->to))));
+            if (!p && !grill) {
                 // What the previewed/worn kits carry (to find the parts that still float), once per model
                 static std::unordered_set<uint64_t> seen;
                 if (g_log && dev_triggers() && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
@@ -847,16 +940,10 @@ int fit_kit(uint32_t kit, int rig)
                 continue;
             }
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
-            if (g_material && is_grill(n[0]) && !is_converted(n[0]) && !set_works(n[0], n[1]))
-                std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
-            if (!std::memcmp(n, v, sizeof n))
+            if (grill)
+                changed += fit_grill_look(kit, at, n);
+            if (!patch_words(at, n, kit))
                 continue;
-            if (!write_mem(at, n, sizeof n))
-                continue;
-            Patch pt{at, {}, {}, kit};
-            std::memcpy(pt.old, v, sizeof v);
-            std::memcpy(pt.mine, n, sizeof n);
-            g_patches.push_back(pt);
             ++changed;
             if (g_log && changed == 1) {
                 char line[200];
