@@ -16,6 +16,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 - [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
 - [Andere Mods](#andere-mods)
 - [Bekannte Probleme](#bekannte-probleme)
+- [Styles sortieren helfen](#sortieren-helfen): [Sortieren](#styles-in-die-richtigen-tabs-sortieren) · [Kopien finden](#gleich-aussehende-styles-finden) · [Einschicken](#deine-sortierung-einschicken)
 - [Fehler gefunden?](#fehler-gefunden)
 - [Für Modder](#für-modder): [Wie es funktioniert](#wie-es-funktioniert) · [Alle Styles im Überblick](#alle-styles-im-überblick) · [Selbst bauen](#selbst-bauen)
 - [Credits, Lizenz und Urheberrecht](#credits-und-lizenz)
@@ -387,7 +388,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, falschen Style im Shop melden, die Tasten im Panel des Zufalls-Looks |
 | **Conversion** | Links: warum und was, welche Arten an deinen Körper angepasst werden. Rechts: starten, ausschalten, neu konvertieren oder löschen, und der Fortschritt |
 | **Remove styles** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
-| **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe unten) |
+| **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
 | **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |
 | **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
 | **About** | Version, **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
@@ -410,25 +411,10 @@ Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
 #### Sort & check
 
-Unter den tausenden NPC-Styles landen manche im falschen Tab (eine mittellange Frisur bei den kurzen, ein Ohrring bei
-den Nasenpiercings), und manche sehen aus wie ein anderer Style. Auf der Seite **Sort & check** korrigierst du das
-selbst. Jedes Werkzeug schließt das Menü und zieht deiner Figur die Styles nacheinander an; dein eigener Look kommt
-zurück, wenn du <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> drückst.
-
-- **Sort styles into the right tabs**: Frisuren, Haarfarben, Bärte, Piercings, Schnurrbart- und Bartfarben, ein Tab
-  nach dem anderen. Den richtigen Tab mit hoch / runter wählen und <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>
-  drücken: der nächste Style kommt von selbst. Sofort in `category_fixes.txt` gespeichert; die Shops zeigen es nach
-  einem Neustart des Spiels.
-- **Find styles that look the same**: Styles mit gleichen Spieldaten, eine Gruppe nach der anderen. Mit links / rechts
-  durchschalten, dann antworten: gleich oder verschieden. Gespeichert in `copy_check.txt`; es geht dort weiter, wo du
-  aufgehört hast. Ab dem nächsten Spielstart zeigen die Shops von einer Gruppe, die du gleich genannt hast, nur noch
-  den ersten Style, in allen Tabs (ist ein Style des Spiels dabei, bleibt der).
-- **Export my sorting**: beide Listen in einer Datei in `plugins\ExtendedShops\exports`. Schick sie dem Autor des Mods
-  (als Anhang an ein GitHub-Issue): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
-
-Der Mod bringt die Sortierungen, die Spieler eingeschickt haben, schon mit; ein Style, den du selbst verschiebst, folgt
-deiner Wahl. Styles, deren Spieldaten denselben Look wie ein anderer Style beweisen (336 Haar- und Bartfarben und
-Frisuren), sind schon herausgenommen. Alle Tasten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
+Manche der tausenden NPC-Styles landen im falschen Tab, und manche sehen aus wie ein anderer Style. Diese Seite
+korrigiert das im Spiel: **Sort styles into the right tabs**, **Find styles that look the same** und **Export my
+sorting**, um deine Sortierung einzuschicken, damit sie der Standard für alle Spieler wird. Schritt für Schritt:
+[Styles sortieren helfen](#sortieren-helfen).
 
 ### Schalter
 
@@ -626,21 +612,127 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Gleiche Frisur bei Jason und Lucia:** tragen beide gleichzeitig dieselbe Frisur (eine NPC-Frisur oder eine des
-  Spiels), sieht sie bei einer der beiden Figuren falsch aus, weil das Spiel nur eine angepasste Fassung einer Frisur
-  hält.
 - **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
   bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
-  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für die gleiche Frisur oben.
-- **Make-up-Haken nach dem Kauf:** kaufst du ein Make-up einer anderen Art, kann der Haken bei deinem alten Make-up
-  bleiben, bis das Menü neu zeichnet (zum Beispiel beim Weiterschalten), weil das Spiel nur ein getragenes Make-up
-  gleichzeitig kennt.
+  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
+- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
+  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
+  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
+- **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
+  einem Make-up einen Haken. Direkt nach einem Kauf kann der Haken noch bei einem Make-up einer anderen Kategorie
+  stehen, bis du auf eine andere Kachel wechselst.
+
+<a name="sortieren-helfen"></a>
+
+<img src="images/readme/section-sorting.de.jpg" alt="Styles sortieren helfen" width="100%">
+
+Der Mod ordnet tausende NPC-Styles selbst in die Tabs der Shops ein, nach den Daten des Spiels. Manche landen im
+falschen Tab (eine mittellange Frisur bei den kurzen, ein Ohrring bei den Nasenpiercings), und manche sehen genauso
+aus wie ein anderer Style. Beides korrigierst du im Spiel in ein paar Minuten, und wenn du deine Sortierung
+einschickst, wird sie der Standard für alle Spieler. Es wird nichts gekauft, und dein eigener Look kommt zurück,
+wenn du aufhörst.
+
+### Starten
+
+1. Das Menü des Mods öffnen (Pause-Menü → **ExtendedShops**, oder vise-menu).
+2. Mit <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd> auf die Seite
+   **Sort & check** gehen.
+3. Ein Werkzeug wählen und <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> drücken. Das Menü schließt sich, die Kamera
+   dreht sich zum Gesicht deiner Figur und das Feld des Werkzeugs geht auf. Deine Figur trägt einen Style nach dem
+   anderen.
+
+<!-- Bild: die Seite Sort & check im Menü des Mods (docs/screenshots/menu-sort-check.jpg) -->
+
+Das Feld zeigt unten immer seine Tasten, für den Controller oder die Tastatur, die du benutzt. Die Texte im Spiel
+sind Englisch; hier stehen sie so, wie du sie siehst.
+
+### Styles in die richtigen Tabs sortieren
+
+Das Feld heißt **Sort styles**. Es zeigt immer einen Tab einer Liste: oben die Liste (zum Beispiel *Hairstyles*),
+groß der Tab, der gerade offen ist (zum Beispiel *SHORT*), dann der Style, den deine Figur trägt ("Style 3 of 120"),
+und alle Tabs der Liste. Der Cursor steht auf dem Tab, in dem der Style jetzt ist (`filed here`).
+
+1. Den Style ansehen. Mit <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Entf</kbd> dreht sich die Kamera (vorn, links, hinten,
+   rechts), zum Beispiel für einen Zopf oder einen Dutt.
+2. Richtiger Tab? <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> drücken: der nächste Style kommt.
+3. Falscher Tab? Mit hoch / runter den richtigen wählen, dann <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. Die
+   Zeile unter der Liste sagt in einfachen Worten, was in den gewählten Tab gehört. Der Style wird verschoben und der
+   nächste kommt.
+4. Ist ein Tab fertig, mit <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Bild↑</kbd>
+   <kbd>Bild↓</kbd> den nächsten öffnen. Nach dem letzten Tab einer Liste kommt die nächste Liste.
+5. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es im zuletzt offenen Tab weiter.
+
+<!-- Bild: das Feld Sort styles mit einer Frisur an der Figur (docs/screenshots/sort-styles.jpg) -->
+
+Weitere Tasten: links / rechts zeigt einen anderen Style, ohne etwas zu verschieben; <kbd>Y</kbd> / <kbd>△</kbd> /
+<kbd>Leertaste</kbd> spielt den Tab von selbst durch (noch einmal: Pause). Wer einen Style zurück in den Tab mit
+`mod's own` schiebt, nimmt seine Änderung zurück.
+
+| Liste | Tabs und was hineingehört |
+|---|---|
+| **Hairstyles** (Frisuren) | **Short**: über den Ohren · **Medium**: bis zum Kinn oder zu den Schultern · **Long**: über die Schultern hinaus · **Braids**: geflochten: Cornrows, Box Braids, französische Zöpfe, Zöpfchen · **Buns**: zu einem Knoten auf dem Kopf gebunden (auch halber Dutt, Top Knot) · **Ponytails**: nach hinten zu einem Zopf gebunden · **Dreads**: Dreadlocks · **Afro**: große runde Naturlocken (auch Afro Puffs) · **Mohawk**: ein Streifen Haar in der Mitte, die Seiten rasiert oder kurz |
+| **Hair colours** (Haarfarben) | **Blonde**: golden oder gelb · **Brown**: hell- bis dunkelbraun · **Black**: schwarz · **Platinum**: sehr hell, silberweiß · **Bleach Blonde**: gebleicht, hell gelblich weiß · **Red & Fantasy**: rot, kupfer und unnatürliche Farben (blau, pink, grün ...) · **Other**: grau, gemischt, zweifarbig |
+| **Beards** (Bärte) | **Beard**: an Kinn und Wangen (auch Stoppeln, Ziegenbart) · **Moustache**: nur Haar über der Oberlippe |
+| **Piercings** | **Set**: mehrere Piercings in einem Style · **Earring**: Ohrläppchen oder oberes Ohr · **Nose**: Nase · **Lips**: in oder um die Lippen · **Brows**: in der Augenbraue · **Other**: nichts davon |
+| **Moustache colours**, **Beard colours** (Schnurrbart- und Bartfarben) | **Black**, **Brown**, **Blonde**, **Red** (auch kupfer), **Grey & White** (auch silber), **Green**, **Blue**, **Other** (pink, lila, gemischt). Sie stehen alle zuerst in **Not sorted**: in den Daten des Spiels haben sie keinen Farbnamen |
+
+So entscheidest du:
+- Nach dem sortieren, was du an deiner Figur siehst, nicht nach dem Namen des Styles.
+- Ein Style, der in zwei Tabs passt, kommt dahin, wo ein Spieler ihn zuerst sucht: lange Braids unter **Braids**,
+  ein langer Pferdeschwanz unter **Ponytails**.
+- Unsicher? <kbd>A</kbd> im Tab drücken, in dem er schon ist, und weiter. Falsch verschoben schadet mehr als gar nicht.
+
+Was du verschiebst, wird sofort in `category_fixes.txt` neben der ini gespeichert. Die Shops zeigen es **nach einem
+Neustart des Spiels**.
+
+### Gleich aussehende Styles finden
+
+Das Feld heißt **Find copies**. Manche NPC-Styles haben dieselben Spieldaten wie ein anderer Style; die meisten sehen
+gleich aus, ein paar nicht (der Look kann auch woanders herkommen). Styles, deren Daten denselben Look beweisen (336
+Haar- und Bartfarben und Frisuren), sind schon aus dem Mod heraus; hier stehen die Gruppen, die nur deine Augen
+entscheiden können. Das Werkzeug zeigt sie Gruppe für Gruppe: **D**-Gruppen (Styles mit denselben Daten),
+**H**-Gruppen (eine Frisur des Spiels und die NPC-Frisuren aus demselben 3D-Modell) und **U1** / **U2**
+(Schnurrbart- und Bartfarben, die kein Shop verkauft).
+
+1. Mit links / rechts durch die Styles der Gruppe schalten. <kbd>Y</kbd> / <kbd>△</kbd> / <kbd>Leertaste</kbd> spielt
+   die Gruppe immer wieder durch.
+2. Alle gleich? <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> drücken (**Yes, the same**).
+   Irgendein Unterschied, auch nur die Farbe oder ein Detail hinten? <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Entf</kbd>
+   (**No, they differ**).
+3. Hoch / runter geht zur nächsten oder vorigen Gruppe.
+4. Mit <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> aufhören. Beim nächsten Mal geht es dort weiter, wo du aufgehört hast.
+
+<!-- Bild: das Feld Find copies mit einer Gruppe Frisuren (docs/screenshots/find-copies.jpg) -->
+
+In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht als der Rest, mit <kbd>X</kbd> /
+<kbd>□</kbd> / <kbd>Entf</kbd> markieren (**Outlier**, noch einmal: zurück), dann <kbd>A</kbd> / <kbd>✕</kbd> /
+<kbd>Enter</kbd> (**All others same**). <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Bild↑</kbd>
+<kbd>Bild↓</kbd> schiebt den gezeigten Style einen Platz nach oben oder unten, damit ähnliche nebeneinander stehen.
+
+Deine Antworten werden in `copy_check.txt` neben der ini gespeichert. Von einer Gruppe, die du gleich genannt hast,
+zeigen die Shops **ab dem nächsten Spielstart** nur noch den ersten Style, in allen Tabs (ein Style des Spiels bleibt
+immer). Die Seite Sort & check zeigt, wie weit du bist ("12 of 485 groups checked").
+
+### Deine Sortierung einschicken
+
+1. Auf der Seite Sort & check **Export my sorting** drücken. Das schreibt beide Listen in eine Datei,
+   `plugins\ExtendedShops\exports\ExtendedShops_sorting_<Datum>_<Uhrzeit>.txt`, und öffnet den Ordner mit der Datei
+   markiert. In der Datei stehen nur die Schlüssel und Namen der Styles, deine Antworten und die Version des Mods,
+   nichts über dich oder deinen PC.
+2. [Ein neues Issue auf GitHub öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) (ein kostenloses
+   GitHub-Konto ist nötig), als Titel *Sorting export*, die Datei ins Textfeld ziehen und absenden. Schreib gern eine
+   Zeile dazu, wenn dir ein Style aufgefallen ist (einer, der kaputt aussieht, gehört in einen
+   [Fehlerbericht](#fehler-gefunden)).
+3. Mit dem nächsten Update ist deine Sortierung für alle im Mod. Ein Style, den du selbst verschoben hast, behält
+   deine Wahl, auch nach Updates.
+
+Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
 
 <a name="fehler-gefunden"></a>
 

@@ -2373,6 +2373,8 @@ uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped, const std::vec
     return 0;
 }
 
+bool start_guard_dressing(GuardJob& j, uint32_t take_off); // below, beside the guard's tick
+
 void guard_act(bool applied)
 {
     GuardJob& j = *g_guard_job;
@@ -2391,11 +2393,72 @@ void guard_act(bool applied)
     j.check_at = GetTickCount64() + 1500;
 }
 
+// Kits the NPC wore before the job and lacks now, other than the old style and the stand-in's rivals: applying the
+// copy of its look must not take anything else off (Nico 2026-12-15 21:16 local: a topless NPC in the barber).
+std::vector<uint32_t> kits_lost_by_job(const GuardJob& j, const std::vector<uint32_t>& now_worn)
+{
+    std::vector<uint32_t> lost;
+    // a kit of the stand-in's own category made room for it (the game keeps one per category)
+    const uint32_t stand_in_category = j.stand_in ? kit_category(j.stand_in) : 0;
+    for (uint32_t kit : j.before) {
+        if (stand_in_category && kit_category(kit) == stand_in_category)
+            continue;
+        const bool meant =
+            kit == j.bad || kit == j.stand_in ||
+            std::find(j.taken_on_purpose.begin(), j.taken_on_purpose.end(), kit) != j.taken_on_purpose.end();
+        if (!meant && std::find(now_worn.begin(), now_worn.end(), kit) == now_worn.end())
+            lost.push_back(kit);
+    }
+    return lost;
+}
+
+// The kits a dressing lost go back on through one more job of the guard (once: a job that puts kits back is not
+// checked again for losses, it only says what came back).
+void put_back_kits_lost_by_job(const GuardJob& j, const std::vector<uint32_t>& now_worn)
+{
+    if (!j.applied)
+        return;
+    if (!j.put_back.empty()) {
+        size_t on = 0;
+        for (uint32_t kit : j.put_back)
+            on += std::find(now_worn.begin(), now_worn.end(), kit) != now_worn.end() ? 1 : 0;
+        log("NPC guard: %zu of %zu lost kits are back on the NPC", on, j.put_back.size());
+        return;
+    }
+    const std::vector<uint32_t> lost = kits_lost_by_job(j, now_worn);
+    if (lost.empty())
+        return;
+    std::string names;
+    for (uint32_t kit : lost) {
+        char one[16];
+        std::snprintf(one, sizeof one, "%s%08X", names.empty() ? "" : " ", kit);
+        names += one;
+    }
+    warn(LogArea::Styles, "STYL-W12",
+         "NPC guard: the NPC lost %zu kits besides kit %08X when stand-in %08X went on (%zu worn before, %zu now): %s; "
+         "they go back on",
+         lost.size(), j.bad, j.stand_in, j.before.size(), now_worn.size(), names.c_str());
+    GuardJob back;
+    back.ped = j.ped;
+    back.put_back = lost;
+    back.since = GetTickCount64();
+    back.why = j.why;
+    if (start_guard_dressing(back, 0))
+        g_guard_job = back;
+    else
+        log("NPC guard: the lost kits could not be loaded for the NPC");
+}
+
 void guard_report()
 {
     GuardJob& j = *g_guard_job;
     std::vector<uint32_t> kits, parts;
     const bool read = ped_worn_kits(j.ped, kits, parts);
+    if (read && !j.put_back.empty()) {
+        put_back_kits_lost_by_job(j, kits);
+        g_guard_job.reset();
+        return;
+    }
     const bool off = read && std::find(kits.begin(), kits.end(), j.bad) == kits.end();
     const bool on = read && j.stand_in && std::find(kits.begin(), kits.end(), j.stand_in) != kits.end();
     if (j.why) {
@@ -2408,7 +2471,10 @@ void guard_report()
             on          ? "is on"
             : j.applied ? "did not go on"
                         : "not loaded in time");
+        const GuardJob done = j;
         g_guard_job.reset();
+        if (read)
+            put_back_kits_lost_by_job(done, kits);
         return;
     }
     g_guard_fixed += off ? 1 : 0;
@@ -2422,7 +2488,10 @@ void guard_report()
         : j.applied ? "did not go on"
                     : "not loaded in time",
         g_guard_fixed);
+    const GuardJob done = j;
     g_guard_job.reset();
+    if (read)
+        put_back_kits_lost_by_job(done, kits);
 }
 
 } // namespace
@@ -2521,13 +2590,20 @@ bool start_guard_dressing(GuardJob& j, uint32_t take_off)
 {
     const bool was = g_dressing.exchange(true);
     g_npc_guard_dressing = true;
+    std::vector<uint32_t> parts;
+    j.before.clear();
+    ped_worn_kits(j.ped, j.before, parts);
     j.coll = request_outfit_collection();
     bool taken = false;
     if (j.coll && copy_ped_to_collection(j.ped, j.coll)) {
         if (take_off)
             remove_collection_item(j.coll, take_off);
-        remove_slot_rivals(j.coll, j.stand_in);
-        taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
+        if (j.stand_in)
+            remove_slot_rivals(j.coll, j.stand_in, &j.taken_on_purpose);
+        taken = j.stand_in ? insert_kit(j.coll, j.stand_in) : !j.put_back.empty();
+        for (uint32_t kit : j.put_back)
+            taken = insert_kit(j.coll, kit) && taken;
+        taken = taken && load_outfit_collection(j.coll);
     }
     g_npc_guard_dressing = false;
     g_dressing = was;

@@ -16,6 +16,7 @@ how it works inside. For the short version, see the [README](../README.md).
 - [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Other mods](#other-mods)
 - [Known issues](#known-issues)
+- [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Found a bug?](#found-a-bug)
 - [For modders](#for-modders): [How it works](#how-it-works) · [Notes for other modders](#notes-for-other-modders) · [All styles at a glance](#all-styles-at-a-glance) · [Building](#building)
 - [Credits, license and copyright](#credits-and-license)
@@ -376,7 +377,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
 | **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
 | **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
-| **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see below) |
+| **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
 | **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
 | **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
@@ -399,24 +400,10 @@ The bottom row shows the keys for the device you use:
 
 #### Sort & check
 
-Some of the thousands of NPC styles land in the wrong tab (a medium hairstyle among the short ones, an earring
-among the nose piercings), and some look the same as another style. The **Sort & check** page lets you fix that
-yourself. Each tool closes the menu and puts the styles on your character one after the other; your own look comes
-back when you press <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>.
-
-- **Sort styles into the right tabs**: hairstyles, hair colours, beards, piercings, moustache and beard colours, one
-  tab at a time. Pick the right tab with up / down and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>: the next
-  style goes on by itself. Saved at once in `category_fixes.txt`; the shops show it after a game restart.
-- **Find styles that look the same**: styles with the same game data, one group at a time. Switch through them with
-  left / right, then answer: the same, or different. Saved in `copy_check.txt`; it picks up where you stopped. From
-  the next game start the shops list only the first style of a group you called the same, in every tab (the game's
-  own style stays when it is one of them).
-- **Export my sorting**: both lists in one file in `plugins\ExtendedShops\exports`. Send it to the mod's author
-  (attach it to a GitHub issue): your sorting can become the default for every player. The mod sends nothing itself.
-
-The mod already ships the sorting players sent in; a style you move yourself follows your choice. Styles whose game
-data proves the same look as another style (336 hair and beard colours and hairstyles) are already left out. All buttons of
-both tools: [copy-check.md](copy-check.md).
+Some of the thousands of NPC styles land in the wrong tab, and some look the same as another style. This page
+fixes that in game: **Sort styles into the right tabs**, **Find styles that look the same** and **Export my
+sorting**, to send your sorting in so it becomes the default for every player. How it works, step by step:
+[Help sort the styles](#help-sorting).
 
 ### Switches
 
@@ -607,17 +594,113 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
-  game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
 - **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
   can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-hairstyle fix above.
-- **Make-up tick after buying:** when you buy a make-up of another kind, the tick can stay on your old make-up until
-  the menu is drawn again (for example when you move on), because the game knows only one worn make-up at a time.
+  everyone. A fix is planned for a coming update, together with the same-style fix below.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
+- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
+  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
+  NPCs that wear it get a different style for that moment. A copy per character is planned.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+
+<a name="help-sorting"></a>
+
+<img src="images/readme/section-sorting.jpg" alt="Help sort the styles" width="100%">
+
+The mod files thousands of NPC styles into the shop tabs by itself, from the game's data. Some land in the wrong tab
+(a medium hairstyle among the short ones, an earring among the nose piercings), and some look exactly like another
+style. You can fix both in game in a few minutes, and when you send in your sorting, it becomes the default for every
+player. Nothing is bought, and your own look comes back when you stop.
+
+### Start
+
+1. Open the mod's menu (pause menu → **ExtendedShops**, or vise-menu).
+2. Go to the page **Sort & check** with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd>.
+3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
+   character's face and the tool's panel opens. Every style is put on your character in turn.
+
+<!-- Picture: the Sort & check page of the mod's menu (docs/screenshots/menu-sort-check.jpg) -->
+
+The panel always lists its buttons at the bottom, for the controller or keyboard you use.
+
+### Sort styles into the right tabs
+
+The panel is called **Sort styles**. It shows one tab of one list at a time: the list on top (for example
+*Hairstyles*), the tab open now in capitals (for example *SHORT*), then the style your character wears ("Style 3 of
+120") and every tab of the list. The cursor starts on the tab the style is in now (`filed here`).
+
+1. Look at the style. Turn the camera with <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Del</kbd> (front, left, back, right),
+   for example to see a ponytail or a bun.
+2. Is it in the right tab? Press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>: the next style goes on.
+3. Wrong tab? Pick the right one with up / down, then <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The line under
+   the list says in plain words what belongs in the tab you picked. The style is moved and the next one goes on.
+4. When a tab is done, open the next one with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> /
+   <kbd>PgUp</kbd> <kbd>PgDn</kbd>. After the last tab of a list comes the next list.
+5. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it opens on the tab you left.
+
+<!-- Picture: the Sort styles panel with a hairstyle on the character (docs/screenshots/sort-styles.jpg) -->
+
+Other buttons: left / right shows another style without moving anything; <kbd>Y</kbd> / <kbd>△</kbd> /
+<kbd>Space</kbd> plays through the tab by itself (again to pause). Moving a style back to the tab marked `mod's own`
+undoes your change.
+
+| List | Tabs and what belongs in them |
+|---|---|
+| **Hairstyles** | **Short**: above the ears · **Medium**: down to the chin or shoulders · **Long**: past the shoulders · **Braids**: cornrows, box braids, French braids, pigtails · **Buns**: tied up into a knot on the head (also half bun, top knot) · **Ponytails**: tied back into one tail · **Dreads**: dreadlocks · **Afro**: big round natural curls (also afro puffs) · **Mohawk**: a strip of hair in the middle, the sides shaved or short |
+| **Hair colours** | **Blonde**: golden or yellow · **Brown**: light to dark · **Black** · **Platinum**: very light, silver-white · **Bleach Blonde**: bleached, light yellowish white · **Red & Fantasy**: red, ginger and unnatural colours (blue, pink, green ...) · **Other**: grey, mixed, two-tone |
+| **Beards** | **Beard**: on chin and cheeks (also stubble, goatee) · **Moustache**: hair above the upper lip only |
+| **Piercings** | **Set**: several piercings in one style · **Earring**: lobe or upper ear · **Nose** · **Lips**: in or around the lips · **Brows**: in the eyebrow · **Other**: none of these |
+| **Moustache colours**, **Beard colours** | **Black**, **Brown**, **Blonde**, **Red** (also ginger), **Grey & White** (also silver), **Green**, **Blue**, **Other** (pink, purple, mixed). They all start in **Not sorted**: the game's data has no colour name for them |
+
+How to decide:
+- Sort by what you see on your character, not by the style's name.
+- A style that fits two tabs goes where a player would look for it first: long braids under **Braids**, a long
+  ponytail under **Ponytails**.
+- Not sure? Press <kbd>A</kbd> on the tab it is in and go on. A wrong move does more harm than none.
+
+Your moves are saved at once in `category_fixes.txt` beside the ini. The shops show them **after a game restart**.
+
+### Find styles that look the same
+
+The panel is called **Find copies**. Some NPC styles have the same game data as another style; most look the same,
+a few do not (the look can come from somewhere else). Styles whose data proves the same look (336 hair and beard
+colours and hairstyles) are already out of the mod; the groups here are the ones only your eyes can decide. The tool shows them group by group: **D** groups (styles with
+the same data), **H** groups (a hairstyle of the game and the NPC hairstyles made from the same 3D model) and **U1**
+/ **U2** (moustache and beard colours that no shop sells).
+
+1. Switch through the styles of the group with left / right. <kbd>Y</kbd> / <kbd>△</kbd> / <kbd>Space</kbd> plays the
+   group round and round.
+2. All the same? Press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> (**Yes, the same**).
+   Any difference, even only the colour or a detail at the back? Press <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Del</kbd>
+   (**No, they differ**).
+3. Up / down goes to the next or previous group.
+4. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it goes on where you stopped.
+
+<!-- Picture: the Find copies panel with a group of hairstyles (docs/screenshots/find-copies.jpg) -->
+
+In **U1** and **U2** each row is one colour: mark every colour that looks different from the rest with <kbd>X</kbd> /
+<kbd>□</kbd> / <kbd>Del</kbd> (**Outlier**, again to undo), then press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>
+(**All others same**). <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd>
+moves the style shown one place up or down, so that similar styles stand side by side.
+
+Your answers are saved in `copy_check.txt` beside the ini. Of a group you called the same, the shops list only the
+first style **from the next game start**, in every tab (a style of the game always stays). The Sort & check page
+shows how far you got ("12 of 485 groups checked").
+
+### Send in your sorting
+
+1. On the Sort & check page press **Export my sorting**. It writes both lists into one file,
+   `plugins\ExtendedShops\exports\ExtendedShops_sorting_<date>_<time>.txt`, and opens the folder with the file marked.
+   The file holds only the styles' keys and names, your answers and the mod's version, nothing about you or your PC.
+2. [Open a new issue on GitHub](https://github.com/iMex6K/ExtendedShops/issues/new) (a free GitHub account is
+   needed), title it *Sorting export*, drag the file into the text box and submit. Add a line if a style caught your
+   eye (one that looks broken goes into a [bug report](#found-a-bug) instead).
+3. With the next update, your sorting is in the mod for everyone. A style you moved yourself keeps your choice, also
+   after updates.
+
+The mod sends nothing by itself. All buttons and details of both tools: [copy-check.md](copy-check.md).
 
 <a name="found-a-bug"></a>
 

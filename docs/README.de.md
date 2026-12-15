@@ -126,21 +126,21 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Gleiche Frisur bei Jason und Lucia:** tragen beide gleichzeitig dieselbe Frisur (eine NPC-Frisur oder eine des
-  Spiels), sieht sie bei einer der beiden Figuren falsch aus, weil das Spiel nur eine angepasste Fassung einer Frisur
-  hält.
 - **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
   bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
-  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für die gleiche Frisur oben.
-- **Make-up-Haken nach dem Kauf:** kaufst du ein Make-up einer anderen Art, kann der Haken bei deinem alten Make-up
-  bleiben, bis das Menü neu zeichnet (zum Beispiel beim Weiterschalten), weil das Spiel nur ein getragenes Make-up
-  gleichzeitig kennt.
+  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
+- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
+  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
+  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
+- **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
+  einem Make-up einen Haken. Direkt nach einem Kauf kann der Haken noch bei einem Make-up einer anderen Kategorie
+  stehen, bis du auf eine andere Kachel wechselst.
 
 <a name="fehler-gefunden"></a>
 
@@ -165,6 +165,7 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 

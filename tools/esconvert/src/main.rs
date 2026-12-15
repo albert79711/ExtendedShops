@@ -612,6 +612,25 @@ fn progress(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur
     }
 }
 
+/// The kit record blocks (type F795E8BA, records of 0x58 bytes) of a per-model character kit file: the resource's
+/// block table (16 bytes per block: type, size, address 0x5xxxxxxx) is at the address in +0x38, its count is the
+/// 16-bit word at +0x4C (tools/psin_reader.py ResourceDoc reads the same). Returns (start, end) byte ranges.
+fn kit_record_blocks(b: &[u8]) -> Vec<(usize, usize)> {
+    let mut out = Vec::new();
+    if b.len() < 0x50 { return out; }
+    let table = (u64::from_le_bytes(b[0x38..0x40].try_into().unwrap()) & 0x0FFF_FFFF) as usize;
+    let count = u16::from_le_bytes(b[0x4C..0x4E].try_into().unwrap()) as usize;
+    for i in 0..count {
+        let e = table + 16 * i;
+        if e + 16 > b.len() { break; }
+        let ty = u32::from_le_bytes(b[e..e + 4].try_into().unwrap());
+        let size = u32::from_le_bytes(b[e + 4..e + 8].try_into().unwrap()) as usize;
+        let at = (u64::from_le_bytes(b[e + 8..e + 16].try_into().unwrap()) & 0x0FFF_FFFF) as usize;
+        if ty == 0xF795_E8BA && at + size <= b.len() { out.push((at, at + size)); }
+    }
+    out
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("esconvert: {e:#}");
@@ -903,6 +922,46 @@ fn run() -> Result<()> {
         rep.push_str(&format!("# {} of {} kits found in {} files searched\n", found_kits.len(), want.len(), done));
         std::fs::write(out.join("findkits_report.txt"), rep)?;
         progress(&out.join("findkits_progress.txt"), done, total, 0, "done", "kits");
+        return Ok(());
+    }
+    if let Some(kf) = arg(&args, "--kitfiles") {
+        // developer (1.1.0-dev.188, kit compare): copies out the per-model character kit files (type 113) that hold
+        // the full record of a wanted kit, so its parts and properties can be compared offline. The records are
+        // the block of type F795E8BA (0x58 bytes each) in the file's block table (kit_record_blocks); a file is
+        // written only when it brings a wanted kit not written before. kitfiles/<entry hash>.bin + kitfiles.txt
+        let want: std::collections::HashSet<u32> = std::fs::read_to_string(&kf)?.lines()
+            .filter_map(|l| u32::from_str_radix(l.trim().trim_start_matches("0x"), 16).ok()).collect();
+        let dd = out.join("kitfiles");
+        std::fs::create_dir_all(&dd)?;
+        let mut have: std::collections::HashSet<u32> = std::collections::HashSet::new();
+        let mut rep = String::new();
+        let (mut done, mut written) = (0usize, 0usize);
+        for a in &arcs {
+            for e in &a.entries {
+                if e.ty != Some(113) || e.size >= 16 << 20 { continue; }
+                done += 1;
+                if done % 200 == 0 { progress(&out.join("kitfiles_progress.txt"), done, 0, 0, "searching", "kit files"); }
+                let Ok(b) = a.read(&exe, e) else { continue };
+                let w = |o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+                let mut new: Vec<u32> = Vec::new();
+                for (start, end) in kit_record_blocks(&b) {
+                    let mut o = start;
+                    while o + 0x58 <= end {
+                        let k = w(o);
+                        if want.contains(&k) && !have.contains(&k) && !new.contains(&k) { new.push(k); }
+                        o += 0x58;
+                    }
+                }
+                if new.is_empty() { continue; }
+                std::fs::write(dd.join(format!("{:016X}.bin", e.name)), &b)?;
+                written += 1;
+                rep.push_str(&format!("@ {:016X} size={} in {}\n", e.name, b.len(), a.label));
+                for k in new { have.insert(k); rep.push_str(&format!("{k:08X}\n")); }
+            }
+        }
+        rep.push_str(&format!("# {} of {} kits in {} files written ({} searched)\n", have.len(), want.len(), written, done));
+        std::fs::write(out.join("kitfiles.txt"), rep)?;
+        progress(&out.join("kitfiles_progress.txt"), done, done, 0, "done", "kit files");
         return Ok(());
     }
     if let Some(fl) = arg(&args, "--find") {
