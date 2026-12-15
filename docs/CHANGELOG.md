@@ -11,8 +11,8 @@ matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases
 
 - New Status and Logs pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- NPC beards no longer reach into Lucia's neck and chin.
-- Hot reload keeps the shop's ticks, Remove Makeup and badges.
+- NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
+- Hot reload keeps the shop's ticks, Remove Makeup and badges, and redraws a shop menu that is open.
 - Less stutter in NPC tabs and after loading a save.
 
 ### Added
@@ -49,6 +49,11 @@ matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases
 
 ### Fixed
 
+- 447 NPC moustache colours were missing from the barber's Facial Hair Color list. The mod took their kind from the
+  five game items that share their category, which the shops file as "creative hair styles", and kept them out as
+  hairstyles. They are listed again; the log now writes one warning per category instead of one line per style.
+- A shop menu that is open while the mod is hot reloaded moves one tile right and back once the new copy runs, so
+  its tiles show their ticks and badges again without leaving the shop.
 - Full beards and chin beards of NPC styles no longer reach into Lucia's neck and chin. The style converter took the
   throat and the underside of the jaw for the inside of the head and pushed beard hair in there instead of out (up
   to a seventh of a full beard, 2.5 cm deep). The fitted styles are converted again once, in the background.

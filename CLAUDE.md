@@ -75,6 +75,10 @@
   setting goes into the mod's menu (`ui/mod_gui.cpp`) and the ini table "Switches" in `docs/guide.md`.
 - Hot reload: VISE shuts the old copy down, then loads the new one. Hooks come back by themselves, memory does not:
   state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
+  The game's data the old copy changed stays changed (the shop trees): a step that edits it must find its own nodes
+  there and never copy them (`made_by_mod` in `shop/shop_tabs.cpp`). An open shop menu is redrawn by one tile hop.
+- The kind of a kit category comes from the game's items in it as the appearance table files them; an item only the
+  shops' kind names ("creative hair styles", `by_shop_name_only`) says nothing about its category.
 - The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
   scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
   (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)

@@ -36,6 +36,10 @@ inline constexpr LogCode kLogCodes[] = {
      "plugin/plugin_main.cpp"},
     {"SHOP-W03", "the shop menu could not be moved off a tile", "end of the list both ways",
      "styles/hair_variants.cpp"},
+    {"SHOP-W04",
+     "NPC styles were left out of a shop row: their kind does not match the game's items of their kit "
+     "category",
+     "a style filed under the wrong group, or a kit category the mod reads wrong", "shop/native_hooks_lists.cpp"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",
      "the character was not ready or the kits were "
      "not loaded in time",

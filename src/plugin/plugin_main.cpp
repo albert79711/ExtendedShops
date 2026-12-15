@@ -15,7 +15,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.45";
+constexpr const char* kVersion = "1.0.48";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -501,6 +501,29 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
     }
 }
 
+// A shop menu that was open during a hot reload keeps what it drew while neither copy's hooks were in: tiles
+// without ticks and badges until the player moved through the list or left the shop (Nico 2026-12-14). Once the
+// new copy runs, one hop right and back makes the menu bind the tile and its neighbours again (the same hop the
+// converter uses after a new file). Only when the handed-over visit says the shop's own ped is still there.
+bool g_redraw_shop_menu = false;
+
+void redraw_shop_menu_after_reload(double dt)
+{
+    if (!g_redraw_shop_menu)
+        return;
+    static double waited = 0.0;
+    waited += dt;
+    if (waited < 1.5 || !extshops::player_in_game(vise::Host(g_host)))
+        return;
+    g_redraw_shop_menu = false;
+    if (!extshops::shop_menu_open_for_guard()) {
+        log_reload("  shop menu: closed since the reload, nothing to redraw");
+        return;
+    }
+    extshops::menu_rehop(true);
+    log_reload("  shop menu: moved one tile right and back so that it draws its tiles again");
+}
+
 void say_reload_is_done(double dt)
 {
     if (g_hot_reloaded) {
@@ -649,6 +672,7 @@ void VISE_CALL on_tick(void*, double dt)
     watch_logo(s, dt);
     self_test_own_window(dt);
     self_test_message_cards(s, dt);
+    redraw_shop_menu_after_reload(dt);
     say_reload_is_done(dt);
     say_mod_is_loaded(s, dt);
     say_all_npc_styles_loaded(s, npc_styles, dt);
@@ -1001,6 +1025,7 @@ void take_over_from_copy_before()
         extshops::take_handed_out_labels(*marks);
     const std::string visit = extshops::take_shop_visit_state(h.values);
     log_reload(std::string(kVersion) + " took over: " + visit);
+    g_redraw_shop_menu = extshops::shop_menu_open_for_guard();
     log_reload("  labels of the other character's styles: " +
                std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
