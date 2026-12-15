@@ -242,13 +242,16 @@ void call_as(size_t site, NativeCallContext* c, uint32_t key)
 // The cells a kit property's answer points at (argument 2 holds a pointer to them); how many could be read.
 int read_property_cells(const NativeCallContext* c, uint64_t (&cells)[8])
 {
-    const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
-    if (!out || !readable(out, 8))
+    // Read with ReadProcessMemory: two memory queries here cost ~1.5 ms per call, 140+ calls a second while a tab
+    // switches (dev.104 log: 470 ms a second with developer=1).
+    const void* out = reinterpret_cast<const void*>(c->args[2]);
+    uint64_t at = 0;
+    SIZE_T got = 0;
+    if (!out || !ReadProcessMemory(GetCurrentProcess(), out, &at, sizeof at, &got) || got != sizeof at || !at)
         return 0;
-    const auto* at = reinterpret_cast<const uint64_t*>(*out);
-    if (!at || !readable(at, sizeof cells))
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), cells, sizeof cells, &got) ||
+        got != sizeof cells)
         return 0;
-    std::memcpy(cells, at, sizeof cells);
     return 8;
 }
 
@@ -789,6 +792,25 @@ std::string costliest_item_natives()
     return text;
 }
 
+// Whether code at `address` is the mod's own (its module's image). Asked for every preview insert: the module's
+// range is looked up once, not GetModuleHandleExW (which takes the loader lock) per call.
+bool is_own_code(const void* address)
+{
+    static const std::pair<uintptr_t, uintptr_t> range = [] {
+        HMODULE m = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&other_caller), &m);
+        const auto base = reinterpret_cast<uintptr_t>(m);
+        if (!base)
+            return std::pair<uintptr_t, uintptr_t>{0, 0};
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        return std::pair<uintptr_t, uintptr_t>{base, base + nt->OptionalHeader.SizeOfImage};
+    }();
+    const auto at = reinterpret_cast<uintptr_t>(address);
+    return at >= range.first && at < range.second;
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
@@ -818,16 +840,7 @@ void detour(NativeCallContext* c)
         // game's own calls only; the mod's own dressing puts in exactly what it names).
         // LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
         // are left out (the 0.32.159 test "caller in the game's image" never matched: no variant ever showed).
-        static HMODULE self = [] {
-            HMODULE m = nullptr;
-            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               reinterpret_cast<LPCWSTR>(&other_caller), &m);
-            return m;
-        }();
-        HMODULE from = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           static_cast<LPCWSTR>(caller), &from);
-        if (from != self) {
+        if (!is_own_code(caller)) {
             const uint32_t asked = low(c->args[1]);
             const uint32_t put = hair_variant_on_insert(asked);
             if (put != asked)

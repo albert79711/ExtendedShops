@@ -4057,6 +4057,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("inventory watch");
         developer_watch_inventory(host, ped, model, loading);
     }
+    tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
     if (only_by_hand_beside_other_look_mod(host, ped, model, loading))
         return;
     if (settle_after_load_or_new_ped(ped, loading))
@@ -4079,31 +4080,37 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (put_back_what_a_remove_preview_took(ped, model))
         return;
+    tick_step("look: refit");
     if (convert_probe_step(ped, model, dt))
         return;
     if (refit_worn_styles(ped, model, dt))
         return;
     if (park_styles_with_old_shape(ped, model))
         return;
+    tick_step("look: game hair, companion shape");
     unmark_game_hair_beside_kept_hair(model);
     if (park_companions_styles_with_old_shape(host, model))
         return;
+    tick_step("look: body fit lists, shop ped");
     tell_body_fit_both_characters_styles(model);
     show_refitted_style_in_shop_preview(ped);
     watch_shop_ped();
     tied_hair_tick(ped, model);
+    tick_step("look: face, NPC guard");
     if (!g_in_loading)
         base_face_tick(ped, model);
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
     if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
+    tick_step("look: other character, previews");
     note_other_characters_ped(host, model);
     take_off_replaced_styles(ped, model);
     clear_styles_the_shop_used_up(ped);
     take_off_unbought_previews(ped, model);
     remember_own_hairstyle(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
+    tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;
         store_players_look(ped, model);
