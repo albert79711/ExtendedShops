@@ -62,7 +62,7 @@ say in the pull request what you tried there.
 - Network only over HTTPS (`plugin/web_get.hpp`); a download is checked against GitHub's SHA-256 for it, and nothing
   is installed or started without the player's pick in the mod window. Each changelog version says
   `Restart needed: yes` or `no` under its Highlights; the in-game update reads it. Every changelog entry is one short line
-  (bold topic, what changed): the game shows the notes full screen. To test an update without a
+  in keywords, short and factual, no slogans: the game shows the notes full screen. To test an update without a
   public release, see `docs/update-test.md` (developer=1 only).
 - A search through game memory is spread over ticks under a time budget and tries a known place (checked by a
   hash) first; it asks `VirtualQuery` once per region, not per step (that made the game stutter). Research probes
@@ -84,8 +84,8 @@ say in the pull request what you tried there.
   `src/plugin/plugin_main.cpp`: between releases it is a test build, the coming release plus `-dev.N`
   (`1.1.0-dev.51`). Raise N by one for a change that ships (not for docs, CI or tools only); merge the newest `main`
   first, numbers only go up (in SemVer order: `1.1.0-dev.51` < `1.1.0`). Only a release sets `MAJOR.MINOR.PATCH`. Player-visible changes go under
-  `[Unreleased]` in `docs/CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) groups, a short
-  Highlights list on top).
+  `[Unreleased]` in `docs/CHANGELOG.md` as patch notes: a short Highlights list on top, then groups by area and
+  `Bug Fixes` (see the 1.1.0 section).
   Releases are made by the maintainer only.
 - Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
   `docs/guide*.md`; don't edit it by hand.

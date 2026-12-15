@@ -157,12 +157,13 @@
 - Several branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one
   with a higher number (compare by that order, not as text). On a `kVersion` merge conflict keep one line with the
   new, higher build number.
-- What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
-  [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
-  `Fixed`, `Security` in that order, one entry per change, written for players. An entry is one short line (a bold
-  topic and what changed, no causes, numbers only where they matter): the game shows the notes full screen and a
-  player skims them (Nico 2026-12-15); details belong in the guide. Each section opens with
-  `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
+- What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, written like game patch notes
+  (Nico 2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
+  `### Updates and Setup` (a new area only when none fits), then `### Bug Fixes` with bold area bullets and the fixes
+  indented under them ("Fixed ..."). One short, factual line per change, no catchy names or slogans, no causes,
+  numbers only where they matter: the game shows the notes full screen and a player skims them; details belong in the
+  guide. A fix of a bug that only a test build ever had is not listed. Each section opens with
+  `### Highlights`, three to six short lines of what matters most; keep it current with each entry. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.
