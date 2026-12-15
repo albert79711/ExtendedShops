@@ -18,6 +18,8 @@ Identical data is **not** proof of an identical look: the game picks some looks 
 | Gang face tattoos | 32 | 0 | 0 | 0 | 0 |  |
 | Grillz | 17 | 4 | 0 | 0 | 0 |  |
 
+Beard colour groups differ from each other only in the colour preset they name. 165 of them name a preset no item the game sells uses: the copy check shows those as one list (U1) to compare across groups.
+
 | Group | Kind | Kit | Same data as the game's |
 |---|---|---|---|
 | D1 | Beard colours | 0025EDAB |  |

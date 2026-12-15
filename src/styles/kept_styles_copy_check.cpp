@@ -21,8 +21,12 @@ std::atomic<bool> g_copy_check{false};
 
 namespace {
 
+// The number of the one list across groups (shown and written as U1): beard colour groups differ only in the
+// colour preset they name, and those naming a preset the game never sells may all look the same (Nico 2026-12-15).
+constexpr uint16_t kBundleNumber = 0;
+
 struct CopyGroup {
-    uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical)
+    uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical); kBundleNumber: U1
     uint32_t game_item = 0; // the game's style with the same data, first in the group
     const char* game_name = nullptr;
     std::vector<uint32_t> styles; // the NPC styles
@@ -48,15 +52,35 @@ void copy_log(const char* fmt, ...)
     log_info(LogArea::Random, std::string("copy check: ") + text);
 }
 
+bool is_bundle(const CopyGroup& g) { return g.number == kBundleNumber; }
+
+std::string group_label(const CopyGroup& g)
+{
+    return is_bundle(g) ? std::string("U1") : "D" + std::to_string(g.number);
+}
+
+// U1 first: one style of every beard colour group whose preset the game never sells, then every group.
 std::vector<CopyGroup> copy_groups()
 {
-    std::vector<CopyGroup> out;
+    std::vector<CopyGroup> out(1);
     for (const IdenticalStyle& s : kIdenticalStyles) {
-        if (out.empty() || out.back().number != s.group)
+        if (out.size() == 1 || out.back().number != s.group) {
             out.push_back({s.group, s.game_item, s.game_name, {}});
+            for (const uint16_t unsold : kUnsoldColourBeardGroups)
+                if (unsold == s.group)
+                    out.front().styles.push_back(s.kit);
+        }
         out.back().styles.push_back(s.kit);
     }
+    if (out.front().styles.empty())
+        out.erase(out.begin());
     return out;
+}
+
+// The beard colour groups U1 took a style of (a "same" for U1 is a "same" for each of them not checked yet).
+std::vector<uint16_t> groups_in_bundle()
+{
+    return {std::begin(kUnsoldColourBeardGroups), std::end(kUnsoldColourBeardGroups)};
 }
 
 size_t member_count(const CopyGroup& g) { return g.styles.size() + (g.game_item ? 1 : 0); }
@@ -68,6 +92,14 @@ uint32_t member_key(const CopyGroup& g, size_t i)
     return g.styles[i];
 }
 
+uint16_t group_of(uint32_t kit)
+{
+    for (const IdenticalStyle& s : kIdenticalStyles)
+        if (s.kit == kit)
+            return s.group;
+    return 0;
+}
+
 std::string member_name(const CopyGroup& g, size_t i)
 {
     if (g.game_item && i == 0)
@@ -77,6 +109,8 @@ std::string member_name(const CopyGroup& g, size_t i)
         std::string name = t->words; // without the " · D12 = ..." the tiles carry with compare_identical
         if (const size_t dot = name.find(" \xC2\xB7 D"); dot != std::string::npos)
             name.resize(dot);
+        if (is_bundle(g))
+            name += " (D" + std::to_string(group_of(kit)) + ")";
         return name;
     }
     char key[16];
@@ -119,6 +153,8 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 
 const char* kind_of(const CopyGroup& g)
 {
+    if (is_bundle(g))
+        return "Beard colours the game never sells";
     AppearanceItem d{};
     if (g.styles.empty() || !describe_style(g.styles[0], d))
         return "Style";
@@ -165,8 +201,8 @@ void put_on_shown_style()
         g_forced = RolledLook{what, beard, {key}};
         g_random_asked = true;
     }
-    copy_log("D%u %u/%zu: %08X %s%s%s", static_cast<unsigned>(g.number), static_cast<unsigned>(g_member + 1),
-             member_count(g), key, member_name(g, g_member).c_str(), g_note.empty() ? "" : " - ", g_note.c_str());
+    copy_log("%s %u/%zu: %08X %s%s%s", group_label(g).c_str(), static_cast<unsigned>(g_member + 1), member_count(g),
+             key, member_name(g, g_member).c_str(), g_note.empty() ? "" : " - ", g_note.c_str());
     g_copy_gen.fetch_add(1);
 }
 
@@ -192,7 +228,7 @@ void write_summary()
     for (const CopyGroup& g : g_groups) {
         const auto it = g_verdicts.find(g.number);
         const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
-        std::fprintf(f, "D%u %s %s:", static_cast<unsigned>(g.number),
+        std::fprintf(f, "%s %s %s:", group_label(g).c_str(),
                      v == Verdict::Same        ? "same"
                      : v == Verdict::Different ? "different"
                                                : "open",
@@ -214,7 +250,12 @@ void read_summary()
     while (std::fgets(line, sizeof line, f)) {
         unsigned n = 0;
         char word[16] = {};
-        if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < 65536) {
+        if (!std::strncmp(line, "U1 ", 3)) {
+            if (std::sscanf(line + 3, "%15s", word) == 1 && !std::strcmp(word, "same"))
+                g_verdicts[kBundleNumber] = Verdict::Same;
+            else if (!std::strcmp(word, "different"))
+                g_verdicts[kBundleNumber] = Verdict::Different;
+        } else if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < 65536) {
             if (!std::strcmp(word, "same"))
                 g_verdicts[static_cast<uint16_t>(n)] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
@@ -235,8 +276,11 @@ void give_verdict(Verdict v)
 {
     const CopyGroup& g = g_groups[g_group];
     g_verdicts[g.number] = v;
+    if (is_bundle(g) && v == Verdict::Same)
+        for (const uint16_t number : groups_in_bundle())
+            g_verdicts.emplace(number, Verdict::Same); // a verdict given before stays
     write_summary();
-    copy_log("D%u: %s", static_cast<unsigned>(g.number), v == Verdict::Same ? "same" : "different");
+    copy_log("%s: %s", group_label(g).c_str(), v == Verdict::Same ? "same" : "different");
     play_sound_cue(v == Verdict::Same ? SoundCue::On : SoundCue::Off);
     // On to the next group not checked yet
     for (size_t step = 1; step <= g_groups.size(); ++step) {
@@ -294,7 +338,7 @@ std::string copy_check_panel(bool keyboard)
         done += v == Verdict::Open ? 0 : 1;
     const auto it = g_verdicts.find(g.number);
     const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
-    std::string text = "~+Group D" + std::to_string(g.number) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " +
+    std::string text = "~+Group " + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " +
                        std::to_string(g_group + 1) + " of " + std::to_string(g_groups.size()) + "\n";
     text += std::string("~") +
             (v == Verdict::Open   ? "-Not checked yet"
