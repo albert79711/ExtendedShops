@@ -37,9 +37,22 @@ namespace extshops {
 
 enum class LogLevel : unsigned char { Error, Warn, Info, Debug, Trace };
 
-enum class LogArea : unsigned char { Core, Shop, Styles, Random, Convert, Fit, Ui, Update, Dev, Reload, Record };
+enum class LogArea : unsigned char {
+    Core,
+    Shop,
+    Styles,
+    Random,
+    Convert,
+    Fit,
+    Ui,
+    Update,
+    Dev,
+    Reload,
+    Record,
+    Install
+};
 
-constexpr int kLogAreaCount = 11;
+constexpr int kLogAreaCount = 12;
 
 constexpr int kLogLevelCount = 5;
 

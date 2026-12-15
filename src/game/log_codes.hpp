@@ -105,6 +105,13 @@ inline constexpr LogCode kLogCodes[] = {
     {"UPD-E01", "the downloaded Setup does not match GitHub's SHA-256: deleted, nothing installed",
      "a broken download, or the file was changed on the way or on disk", "plugin/auto_update.cpp"},
     {"UPD-E02", "the Setup could not be started", "the antivirus or Windows blocked it", "plugin/auto_update.cpp"},
+    {"INST-W01", "a mod known to clash with ExtendedShops is installed (the line names the file and why)",
+     "an old or second copy of the mod, or a loader that fights VISE (tools/installer/conflicts.ini)",
+     "plugin/install_check.cpp"},
+    {"INST-W02", "the install check found a problem: VISE missing or too old, or a file of the mod missing",
+     "an install by hand that left a file out, or an old VISE", "plugin/install_check.cpp"},
+    {"INST-W03", "files of the fitted styles are missing", "deleted or moved by hand, or a cut-off fitting",
+     "plugin/install_check.cpp"},
 };
 
 // The table's entry for a code, nullptr for "-" or an unknown one.
