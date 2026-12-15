@@ -808,6 +808,13 @@ void render(const State& s)
                         y += list_h;
                         break;
                     }
+                    if (r.kind == GuiKind::Text && r.headline) {
+                        HFONT hf = p.font(28, FW_BOLD);
+                        const SIZE hs = p.measure(hf, label);
+                        p.text(hf, kAccent, rx + u, y + (row_h - hs.cy) / 2, label);
+                        y += row_h + row_gap;
+                        continue;
+                    }
                     if (r.kind == GuiKind::Text) {
                         HFONT tf2 = p.font(13, FW_NORMAL);
                         RECT tr2{rx + u, y + u / 4, rx + rw - u, y + row_h + row_gap};
@@ -1670,7 +1677,8 @@ void gui_set_content(const std::string& title, const std::string& version, std::
             const GuiRow& y = b.rows[j];
             same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
                    x.on == y.on && x.progress == y.progress && x.recommended == y.recommended &&
-                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus;
+                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus &&
+                   x.headline == y.headline;
         }
     }
     if (same)

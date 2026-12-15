@@ -389,10 +389,19 @@ extshops::GuiPage update_popup_page()
                            "Version " + u.version + " of ExtendedShops is available (you have " +
                                std::string(kVersion) + ").",
                            {}};
+    // Nico 2026-12-15: the popup needs a big line that says what it is about.
+    extshops::GuiRow headline;
+    headline.kind = extshops::GuiKind::Text;
+    headline.headline = true;
+    headline.label = "Update available!";
+    page.rows.push_back(headline);
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
-    t.label = "The update installs when you close the game: the Setup waits in the background. Your settings, kept "
-              "styles and saves stay; your present files and saves are backed up first.";
+    t.label = u.hot_reload && !u.needs_restart
+                  ? "The update installs while you play: the mod reloads by itself, no restart needed. Your settings, "
+                    "kept styles and saves stay; your present files are backed up first."
+                  : "The update installs when you close the game: the Setup waits in the background. Your settings, "
+                    "kept styles and saves stay; your present files and saves are backed up first.";
     page.rows.push_back(t);
     page.rows.push_back(section_row("Version " + u.version));
     page.rows.push_back(info_row("Restart needed", u.needs_restart ? "yes, installs when you close the game"

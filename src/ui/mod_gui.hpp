@@ -48,6 +48,7 @@ struct GuiRow {
     std::vector<GuiCard> cards; // Cards
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
     bool focus = false;         // Info: the cursor stops on it although there is nothing to change (its help shows)
+    bool headline = false;      // Text: one large line in the accent colour ("Update available!")
 };
 
 struct GuiPage {
