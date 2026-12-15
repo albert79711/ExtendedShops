@@ -6,7 +6,11 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to
+  keep it from the game whenever it was held, so the game often missed the press. Now the game gets it unless a combo
+  button is pressed with it. Focus mode (L3 + R3) works again, in the tattoo studio too.
 
 ## 1.0.31 - 2026-12-14
 
