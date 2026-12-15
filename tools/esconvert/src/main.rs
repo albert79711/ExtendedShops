@@ -684,11 +684,13 @@ fn run() -> Result<()> {
         let nose = t.pos.iter().cloned().fold([0.0, f64::MAX, 0.0], |a: V3, b| if b[1] < a[1] { b } else { a });
         let (zl, zh) = t.pos.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(p[2]), h.max(p[2])));
         println!("played head z {zl:.3}..{zh:.3}, nose tip {nose:.3?}");
+        if let Ok(dir) = std::env::var("SUNK_DUMP") { let txt: String = t.pos.iter().map(|q| format!("{} {} {}\n", q[0], q[1], q[2])).collect(); std::fs::write(format!("{dir}/head.xyz"), txt)?; }
         for path in &args[9..] {
             let file = std::fs::read(path)?;
             let virt = (u32::from_le_bytes(file[8..12].try_into()?) & 0x7FFF_FFF0) as usize;
             let mut d = file[16..].to_vec();
             let (p, _) = retarget_strands(&mut d, virt, &EYE, None)?;
+            if let Ok(dir) = std::env::var("SUNK_DUMP") { let name = std::path::Path::new(path).file_name().unwrap().to_string_lossy().to_string(); let txt: String = p.iter().map(|q| format!("{} {} {}\n", q[0], q[1], q[2])).collect(); std::fs::write(format!("{dir}/{name}.xyz"), txt)?; }
             let (mut in2, mut in5, mut lo, mut hi) = (0usize, 0usize, [f64::MAX; 3], [f64::MIN; 3]);
             for q in &p {
                 let inside = f.dst_inside(std::slice::from_ref(q), 0.002) > 0.0;
