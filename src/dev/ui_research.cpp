@@ -385,6 +385,12 @@ void pause_research_configure(const std::wstring& folder, void (*log)(const std:
     std::lock_guard<SafeMutex> g(g_pause_mutex);
     g_pause_folder = folder;
     g_pause_log = log;
+    // dev.191: the file is appended to at every start (10 MB seen on Vodka): over 2 MB it begins anew
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    const std::wstring path = folder + L"ExtendedShops_pause_layout.txt";
+    if (!folder.empty() && GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d) &&
+        ((uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow) > (2ull << 20))
+        DeleteFileW(path.c_str());
 }
 
 void pause_research(void* element, bool after)
