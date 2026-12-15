@@ -1337,6 +1337,10 @@ void parts_of_kit_record(uintptr_t rec, Lookup&& kit_rec, uint32_t& cnt, uintptr
     }
 }
 
+namespace {
+void build_model_repl();
+void kit_parts_learn(uint32_t kit, uintptr_t rec);
+} // namespace
 size_t body_fit_dump_kit_models(const std::wstring& path)
 {
     if (!g_base)
@@ -1366,6 +1370,15 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
             if (!fresh && mine && !e->second.second)
                 e->second = {kit, true};
         }
+    }
+    {
+        // every kit in the store now: its fitted part models are known for later looks (kit_parts_learn)
+        std::lock_guard<std::mutex> l(g_mx);
+        if (g_model_repl_size != g_repl.size())
+            build_model_repl();
+        if (!g_repl.empty())
+            for (const auto& [kit, rec] : index)
+                kit_parts_learn(kit, rec);
     }
     FILE* f = open_new_version(path);
     if (!f)
@@ -1960,6 +1973,122 @@ void each_repl_from(uintptr_t rec, Fn&& fn)
     }
 }
 
+// 1.1.0-dev.71: the part models of NPC styles, learned whenever a kit's record was read and kept in
+// kit_parts.txt ("<kit> <model> ..."). A shop shows an NPC style before the NPC outfit that brings its kit is
+// loaded: without the record the preview could not point the style's slots at the files fitted for the played
+// body, then the outfit came and the game loaded the game's own files into them. Those slots stayed "in use by the
+// game" while the shop showed the style, and every beard Lucia looked at after a switch sat 1-2 cm too high (log
+// 2026-12-15 09:13: 0 of 13 slots of NPC beard 9690EA0F swapped, all held, nobody wearing them). With the learned
+// list the slots are swapped at the first look, before the outfit's load reads them. kit_models.txt (written for
+// esconvert at each conversion run) seeds it.
+std::unordered_map<uint32_t, std::vector<uint64_t>> g_kit_parts;
+bool g_kit_parts_read = false;
+bool g_kit_parts_dirty = false;
+uint64_t g_kit_parts_saved_at = 0;
+void kit_parts_read()
+{
+    if (g_kit_parts_read || g_dir_utf8.empty())
+        return;
+    g_kit_parts_read = true;
+    char line[600];
+    if (FILE* f = fopen((g_dir_utf8 + "kit_models.txt").c_str(), "r")) {
+        while (fgets(line, sizeof line, f)) {
+            unsigned long long m = 0;
+            unsigned k = 0;
+            if (line[0] != '#' && sscanf(line, "%llx %x", &m, &k) == 2 && m && k) {
+                std::vector<uint64_t>& v = g_kit_parts[k];
+                if (std::find(v.begin(), v.end(), uint64_t(m)) == v.end() && v.size() < 32)
+                    v.push_back(m);
+            }
+        }
+        fclose(f);
+    }
+    if (FILE* f = fopen((g_dir_utf8 + "kit_parts.txt").c_str(), "r")) {
+        while (fgets(line, sizeof line, f)) {
+            unsigned k = 0;
+            int used = 0;
+            if (line[0] == '#' || sscanf(line, "%x%n", &k, &used) != 1 || !k)
+                continue;
+            std::vector<uint64_t> v;
+            const char* at = line + used;
+            unsigned long long m = 0;
+            while (v.size() < 32 && sscanf(at, " %llx%n", &m, &used) == 1) {
+                v.push_back(m);
+                at += used;
+            }
+            if (!v.empty())
+                g_kit_parts[k] = std::move(v); // the record read in game wins over the seed
+        }
+        fclose(f);
+    }
+}
+void kit_parts_save()
+{
+    if (!g_kit_parts_dirty || g_dir_utf8.empty() || GetTickCount64() - g_kit_parts_saved_at < 10000)
+        return;
+    g_kit_parts_dirty = false;
+    g_kit_parts_saved_at = GetTickCount64();
+    if (FILE* f = open_new_version(g_dir_utf8 + "kit_parts.txt")) {
+        fputs("# ExtendedShops: part models of styles with fitted files, learned in game (<kit> <model> ...)\n", f);
+        for (const auto& [kit, models] : g_kit_parts) {
+            fprintf(f, "%08X", kit);
+            for (uint64_t m : models)
+                fprintf(f, " %016llX", (unsigned long long)m);
+            fputc('\n', f);
+        }
+        put_new_version(f, g_dir_utf8 + "kit_parts.txt");
+    }
+}
+// g_mx held: the part models of a kit record and its base records that have fitted files, remembered for the kit
+void kit_parts_learn(uint32_t kit, uintptr_t rec)
+{
+    std::vector<uint64_t> models;
+    for (int depth = 0; depth < 4 && rec; ++depth) {
+        uint32_t base = 0, cnt = 0;
+        uintptr_t parts = 0;
+        if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+            break;
+        for (uint32_t i = 0; i < cnt && i < 16 && parts; ++i) {
+            uint64_t m = 0;
+            if (rd(parts + size_t(i) * 184 + 8, m) && m && g_model_repl.count(m) &&
+                std::find(models.begin(), models.end(), m) == models.end())
+                models.push_back(m);
+        }
+        rec = base ? kit_record(base) : 0;
+    }
+    if (models.empty())
+        return;
+    kit_parts_read();
+    std::vector<uint64_t>& known = g_kit_parts[kit];
+    if (known != models) {
+        known = std::move(models);
+        g_kit_parts_dirty = true;
+    }
+}
+// g_mx held: each_repl_from for a kit; a kit not in the kit store (its NPC outfit not loaded yet) through the part
+// models learned earlier
+template <typename Fn>
+void each_repl_of_kit(uint32_t kit, uintptr_t rec, Fn&& fn)
+{
+    if (rec) {
+        kit_parts_learn(kit, rec);
+        each_repl_from(rec, fn);
+        return;
+    }
+    kit_parts_read();
+    const auto known = g_kit_parts.find(kit);
+    if (known == g_kit_parts.end())
+        return;
+    for (uint64_t m : known->second) {
+        const auto it = g_model_repl.find(m);
+        if (it == g_model_repl.end())
+            continue;
+        for (uint32_t q : it->second)
+            if (q < g_repl.size() && fn(m, q))
+                return;
+    }
+}
+
 // g_mx held, game thread. Returns how many slots changed.
 int swap_kit_now(uint32_t kit)
 {
@@ -1981,7 +2110,7 @@ int swap_kit_now(uint32_t kit)
     g_pass_quiet = true;
     std::vector<size_t> busy_idx;
     g_busy_out = &busy_idx;
-    each_repl_from(rec, [&](uint64_t, uint32_t q) {
+    each_repl_of_kit(kit, rec, [&](uint64_t, uint32_t q) {
         repl_one(q, rig);
         return false;
     });
@@ -2029,7 +2158,7 @@ void need_add_kit(std::unordered_set<size_t>& out, uint32_t kit, int rig)
     if (g_model_repl_size != g_repl.size())
         build_model_repl();
     uintptr_t rec = kit_record(kit);
-    each_repl_from(rec, [&](uint64_t, uint32_t q) {
+    each_repl_of_kit(kit, rec, [&](uint64_t, uint32_t q) {
         if (g_repl[q].rig == rig)
             out.insert(q);
         return false;
@@ -2493,6 +2622,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             }
         }
         need_save();
+        kit_parts_save();
     }
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself.
