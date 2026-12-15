@@ -57,28 +57,39 @@ void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
 void log_slot_children(uint32_t inventory, const char* when)
 {
     // The appearance parent is the parent every place the game lists names; the slots are the ones seen so far
-    // (1E13E02C: every tattoo, 68146FBF / C428C925 / 5F8D7725: styles the game's dressing booked).
+    // (1E13E02C: every tattoo, game and NPC; 68146FBF / C428C925 / 5F8D7725: styles the game's dressing booked).
+    // Per item: its flag word after the slot (1 = equipped) and p when a kit of it is on the player (dev.86: are the
+    // game's own tattoos put back after a load while none of them is marked?).
     BookPlace any;
     if (!booking_place_of(inventory, 0x1828048Eu, 0x1828048Eu, any))
         return;
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> on, parts;
+    const bool read = ped.valid() && ped_worn_kits(ped, on, parts);
+    const auto is_on = [&](uint32_t item) {
+        if (std::find(on.begin(), on.end(), item) != on.end())
+            return true;
+        for (const uint32_t kit : kits_of_item(item))
+            if (std::find(on.begin(), on.end(), kit) != on.end())
+                return true;
+        return false;
+    };
     for (const uint32_t slot : {0x1E13E02Cu, 0x68146FBFu, 0xC428C925u, 0x5F8D7725u}) {
         const auto children = children_in_slot(inventory, any.parent, slot);
         std::string line;
         for (const auto& record : children) {
-            line += " [";
-            for (size_t i = 0; i < record.size(); i += 4) {
-                uint32_t v = 0;
-                std::memcpy(&v, record.data() + i, 4);
-                char b[12];
-                std::snprintf(b, sizeof b, i ? " %08X" : "%08X", v);
-                line += b;
-            }
-            line += "]";
+            uint32_t item = 0, flag = 0;
+            std::memcpy(&item, record.data() + 0x10, 4);
+            std::memcpy(&flag, record.data() + 0x28, 4);
+            char b[24];
+            std::snprintf(b, sizeof b, " %08X:%X%s", item, flag, read && is_on(item) ? "p" : "");
+            line += b;
         }
-        char head[120];
+        char head[160];
         std::snprintf(head, sizeof head,
-                      "inventory %08X %s: slot %08X under the appearance parent holds %zu:", inventory, when, slot,
-                      children.size());
+                      "inventory %08X %s: slot %08X under the appearance parent holds %zu (item:flag, p on the "
+                      "player%s):",
+                      inventory, when, slot, children.size(), read ? "" : ", player not read");
         if (g_log)
             g_log(head + line);
     }

@@ -447,7 +447,7 @@ std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const 
     uint64_t asked[2] = {parent[0], parent[1]}, res[4];
     if (!call_booking(kChildrenInSlotCount, {inventory, reinterpret_cast<uint64_t>(&asked[0]), slot}, res))
         return children;
-    const int count = std::min(static_cast<int>(static_cast<int32_t>(res[0])), 64);
+    const int count = std::min(static_cast<int>(static_cast<int32_t>(res[0])), 512);
     for (int i = 0; i < count; ++i) {
         alignas(8) std::array<uint8_t, 64> record{};
         asked[0] = parent[0];
