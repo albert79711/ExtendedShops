@@ -1,4 +1,5 @@
 #include "ui/mod_gui.hpp"
+#include "game/log.hpp"
 #include "ui_font.hpp"
 #include "game/text.hpp"
 
@@ -217,7 +218,7 @@ bool decode_banner(int w, int h)
     if (!ok) {
         static bool said = false;
         if (!said)
-            log("the banner could not be decoded (window without it)");
+            log_warn(LogArea::Ui, "UI-W02", "the banner could not be decoded (window without it)");
         said = true;
         g_banner.clear();
         g_banner_w = g_banner_h = 0;

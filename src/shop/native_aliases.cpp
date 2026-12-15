@@ -1,6 +1,7 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "game/log.hpp"
 #include "ui/input_device.hpp"
 #include "styles/hair_variants.hpp"
 #include "dev/wide_trace.hpp"
@@ -49,7 +50,6 @@ constexpr uint32_t kPricedItem = 0x52459A07u, kFreeItem = 0x8FFBF352u;
 constexpr uint32_t kCashPriceKind = 0xC96FEC6Bu, kCashItem = 0x7C407083u;
 
 void (*g_dev_log)(const std::string&) = nullptr;
-void (*g_problem_log)(const std::string&) = nullptr; // always on: styles that need fixing
 
 // The game's own styles with exactly one cash price, by kind: the price range of the original shops. An NPC style
 // costs what one of them costs, always the same one.
@@ -909,7 +909,7 @@ void detour(NativeCallContext* c)
                     t_loop_since = now;
                 }
                 looping = ++t_loop_count > 4;
-                if (t_loop_count == 5 && g_problem_log) {
+                if (t_loop_count == 5) {
                     static SafeMutex told_mutex;
                     static std::unordered_set<uint32_t> told;
                     std::lock_guard<SafeMutex> g(told_mutex);
@@ -920,7 +920,7 @@ void detour(NativeCallContext* c)
                             "PROBLEM STYLE %08X: a shop asks for its kits in a loop (it is part of the kits it "
                             "is answered with); left as the game answers, please check how it is sorted",
                             key);
-                        g_problem_log(line);
+                        log_warn(LogArea::Shop, "SHOP-W01", line);
                     }
                 }
             }
@@ -1197,7 +1197,6 @@ void trace_item_natives(uint64_t ms)
     g_trace_until = GetTickCount64() + ms;
 }
 void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
-void set_alias_problem_log(void (*log)(const std::string&)) { g_problem_log = log; }
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
 bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }

@@ -1136,7 +1136,10 @@ void poll_dressing(double dt)
             finish_dressing();
             return; // The hair swap, no kept-style checks
         }
-        log("kept NPC styles %s", ok ? "put back on" : "could not be put on");
+        if (ok)
+            log("kept NPC styles put back on");
+        else
+            warn(LogArea::Styles, "STYL-W01", "kept NPC styles could not be put on");
         // 1.0.28 (Nico): these are log lines only, no messages on screen
         if (g_dress_why && ok && g_dress_put_on) {
             const std::string n = std::to_string(g_dress_put_on);
@@ -1513,8 +1516,9 @@ void search_add_record_type_step()
         if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi)) {
             search.done = true;
             search.done_ms = GetTickCount64();
-            log("booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
-                search.scanned_mb, search.rounds);
+            warn(LogArea::Styles, "STYL-W02",
+                 "booking: add record type not found in %zu MB of the game's memory (walk %d; a shop visit shows it)",
+                 search.scanned_mb, search.rounds);
             return;
         }
         const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
@@ -2138,6 +2142,9 @@ bool tidy_old_makeup_and_nails(uint32_t model)
             }
             log("tidy: NPC make-ups and nails of inventory %08X: %d worn kept, %d older ones used up, %d could not be",
                 inv, worn, used, failed);
+            if (failed)
+                warn(LogArea::Styles, "STYL-W03",
+                     "%d older NPC make-ups or nails of inventory %08X could not be used up", failed, inv);
             return true;
         }
     }
@@ -2884,6 +2891,8 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
                     asked ? ++gone : ++kept_owned;
                 }
             log("NPC make-up or nails, pass 1: %d older ones of the kind used up, %d could not be", gone, kept_owned);
+            if (kept_owned)
+                warn(LogArea::Styles, "STYL-W03", "%d older NPC make-ups or nails could not be used up", kept_owned);
         }
         for (const AppearanceItem& other : kVirtualStyleKits)
             if (other.group == a.group && other.hash != mark && inventory_item_worn(inv, other.hash)) {

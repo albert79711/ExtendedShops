@@ -8,6 +8,7 @@ namespace es_plugin {
 void apply_settings(const extshops::RuleSettings& s)
 {
     g_rules.configure(s);
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
     extshops::g_dev_triggers = s.developer;
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
@@ -273,6 +274,8 @@ extshops::GuiRow choice_row(const char* id, const std::string& label, const std:
     return r;
 }
 
+} // namespace
+
 extshops::GuiRow action_row(const char* id, const std::string& label, const std::string& help)
 {
     extshops::GuiRow r;
@@ -299,6 +302,8 @@ extshops::GuiRow info_row(const std::string& label, const std::string& value)
     r.value = value;
     return r;
 }
+
+namespace {
 
 constexpr uint32_t help_bit(extshops::StyleGroup g) { return 1u << static_cast<unsigned>(g); }
 
@@ -572,6 +577,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         for (const GuiHelpKind& k : kGuiHelpKinds)
             help.rows.push_back(action_row(k.id, k.label, k.help));
         pages.push_back(std::move(help));
+        add_status_and_log_pages(pages);
     }
 
     if (setup) {
@@ -678,7 +684,7 @@ void reset_to_recommended()
         extshops::kept_styles_set_random_tag(i, true);
     write_tags_off();
     g_notify_level = 2;
-    extshops::notify_configure(g_rules.settings().enabled ? 2 : 0, g_start_title, &log_line);
+    extshops::notify_configure(g_rules.settings().enabled ? 2 : 0, g_start_title, &log_ui);
     ini_write(L"ExtendedShops", L"notifications", L"2");
     g_notice_corner = 0;
     extshops::overlay_set_corner(0);
@@ -760,7 +766,13 @@ void write_problem_report()
     r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) +
          "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
-    r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 400 * 1024) + "\n";
+    r += "== logs\\summary.txt ==\n" + file_tail(extshops::log_folder() + L"summary.txt", 16 * 1024) + "\n";
+    r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 200 * 1024) + "\n";
+    // every part's own log since 1.0.35 (game/log.hpp)
+    for (const extshops::LogFileInfo& f : extshops::log_files())
+        if (f.current && f.name.rfind("logs\\", 0) == 0 && f.name.size() > 4 &&
+            f.name.compare(f.name.size() - 4, 4, ".log") == 0)
+            r += "== " + f.name + " (end) ==\n" + file_tail(f.path, 64 * 1024) + "\n";
     // A folder of its own, one file per report, and the folder opens with the new file marked
     const std::wstring folder = g_dir + L"reports\\";
     CreateDirectoryW(folder.c_str(), nullptr);
@@ -794,6 +806,10 @@ void finish_setup()
 
 void gui_do(const extshops::GuiInput& in)
 {
+    if (log_pages_do(in)) {
+        g_gui_build_wait = 0.0; // show the change at once
+        return;
+    }
     const std::string& id = in.id;
     const int dir = in.dir;
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
@@ -893,7 +909,7 @@ void gui_do(const extshops::GuiInput& in)
         extshops::convert_wipe(false);
     } else if (id == "notify") {
         g_notify_level = std::clamp(g_notify_level + (dir < 0 ? -1 : 1), 0, 2);
-        extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_line);
+        extshops::notify_configure(g_rules.settings().enabled ? g_notify_level : 0, g_start_title, &log_ui);
         ini_write(L"ExtendedShops", L"notifications", std::to_wstring(g_notify_level));
     } else if (id == "key_mod") {
         g_random.key_mod = (g_random.key_mod + (dir < 0 ? 5 : 1)) % 6;
@@ -941,7 +957,7 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "reset_all") {
         reset_to_recommended();
     } else if (id == "update_now") {
-        extshops::update_check_now(kVersion, &log_line);
+        extshops::update_check_now(kVersion, &log_update);
         menu_message("Checking for updates ...", "update-now");
     } else if (id == "report") {
         write_problem_report();

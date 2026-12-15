@@ -282,8 +282,8 @@ void pad_thread_start()
             g_raw_state =
                 reinterpret_cast<RawStateFn>(reinterpret_cast<void*>(GetProcAddress(proxy, "XInputGetState")));
     }
-    log("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO",
-        g_set_mask ? "yes" : "no (the game sees the buttons)");
+    log_random("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO",
+               g_set_mask ? "yes" : "no (the game sees the buttons)");
     g_pad_stop = false; // Runs without a pad too (it reads the keys for the purchase guard)
     g_pad_thread = std::thread(pad_thread_main);
 }
@@ -843,7 +843,7 @@ void ev_next_kind(int dir)
     }
     g_random_what = w;
     play_sound_cue(dir < 0 ? SoundCue::Down : SoundCue::Up);
-    log("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
+    log_random("random look: now randomizes %s", random_what_name(static_cast<RandomWhat>(w)));
 }
 
 // Left / right on an option row of the panel menu; false when the row has no value.
@@ -918,7 +918,7 @@ bool menu_value_change(int dir)
         g_only_es_change = g_random.only_es ? 1 : 0;
         play_sound_cue(g_random.only_es ? SoundCue::On : SoundCue::Off);
         g_random_include_gen.fetch_add(1);
-        log("random look: only ES styles %s", g_random.only_es ? "on" : "off");
+        log_random("random look: only ES styles %s", g_random.only_es ? "on" : "off");
         return true;
     case MenuRow::Better:
         g_random.better_random = !g_random.better_random;
@@ -927,13 +927,13 @@ bool menu_value_change(int dir)
         g_better_change = g_random.better_random ? 1 : 0;
         play_sound_cue(g_random.better_random ? SoundCue::On : SoundCue::Off);
         g_random_include_gen.fetch_add(1);
-        log("random look: better randomness %s", g_random.better_random ? "on" : "off");
+        log_random("random look: better randomness %s", g_random.better_random ? "on" : "off");
         return true;
     case MenuRow::Camera:
         g_cam_preset = (g_cam_preset.load() + (dir > 0 ? 1 : 7)) % 8;
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
-        log("random look: camera %s", kCamPresets[g_cam_preset.load()]);
+        log_random("random look: camera %s", kCamPresets[g_cam_preset.load()]);
         return true;
     case MenuRow::Style: {
         const int n = static_cast<int>(RandomStyle::Count);
@@ -952,7 +952,8 @@ bool menu_value_change(int dir)
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
-        log("random look: style %s (%s)", random_style_title(g_random_style.load()), style_settings_text().c_str());
+        log_random("random look: style %s (%s)", random_style_title(g_random_style.load()),
+                   style_settings_text().c_str());
         return true;
     }
     case MenuRow::TattooDensity:
@@ -991,7 +992,7 @@ bool menu_value_change(int dir)
         g_style_set_change = 1;
         g_random_include_gen.fetch_add(1);
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
-        log("random look: style settings %s", style_settings_text().c_str());
+        log_random("random look: style settings %s", style_settings_text().c_str());
         return true;
     }
     case MenuRow::Loop: {
@@ -1024,7 +1025,7 @@ bool menu_value_change(int dir)
         g_uw_apply_at = GetTickCount64() + 400;
         play_sound_cue(dir > 0 ? SoundCue::Up : SoundCue::Down);
         g_random_include_gen.fetch_add(1);
-        log("random look: underwear %s", at < 0 ? "off" : underwear_set_name().c_str());
+        log_random("random look: underwear %s", at < 0 ? "off" : underwear_set_name().c_str());
         return true;
     }
     default:
@@ -1053,7 +1054,7 @@ void random_pad_tick(const vise::Host& host)
         return;
     if (ev & 1) {
         const bool on = !g_random_on.load(std::memory_order_relaxed);
-        log("random look switched %s on the controller", on ? "on" : "off");
+        log_random("random look switched %s on the controller", on ? "on" : "off");
         play_sound_cue(on ? SoundCue::On : SoundCue::Off);
         kept_styles_random_mode(on);
         random_message(host, on ? "Random look on" : "Random look off: your look is back");
@@ -1067,7 +1068,7 @@ void random_pad_tick(const vise::Host& host)
         if (!hide)
             g_menu_cursor = 0; // Shown again = first button
         play_sound_cue(SoundCue::Tick);
-        log("random look: panel %s", hide ? "hidden" : "shown");
+        log_random("random look: panel %s", hide ? "hidden" : "shown");
         return;
     }
     if (ev & 64) {
@@ -1076,7 +1077,7 @@ void random_pad_tick(const vise::Host& host)
             g_forced = g_history[g_history_pos];
             g_random_asked = true;
             play_sound_cue(SoundCue::Down);
-            log("random look: back to look %zu of %zu", g_history_pos + 1, g_history.size());
+            log_random("random look: back to look %zu of %zu", g_history_pos + 1, g_history.size());
             random_message(host, "Look before (" + std::to_string(g_history_pos + 1) + " of " +
                                      std::to_string(g_history.size()) + ")");
         } else {
@@ -1097,7 +1098,7 @@ void random_pad_tick(const vise::Host& host)
             g_clear_zone = zone;
             g_clear_asked.fetch_or(groups);
             play_sound_cue(SoundCue::Down);
-            log("random look: take off asked in the panel (groups %X, zone %08X)", groups, zone);
+            log_random("random look: take off asked in the panel (groups %X, zone %08X)", groups, zone);
         } else
             play_sound_cue(SoundCue::Tick);
         return;
@@ -1119,11 +1120,11 @@ void random_pad_tick(const vise::Host& host)
                 if (start)
                     g_random_asked = true;
                 play_sound_cue(start ? SoundCue::On : SoundCue::Off);
-                log("random look: loop %s with Randomize", start ? "started" : "stopped");
+                log_random("random look: loop %s with Randomize", start ? "started" : "stopped");
             } else {
                 g_random_asked = true;
                 play_sound_cue(SoundCue::Tick);
-                log("random look: new look asked in the panel menu");
+                log_random("random look: new look asked in the panel menu");
             }
             g_random_include_gen.fetch_add(1);
             break;
@@ -1199,7 +1200,7 @@ void random_pad_tick(const vise::Host& host)
             const bool on = !tag_on(it.tag);
             kept_styles_set_random_tag(it.tag, on);
             g_tag_change = it.tag | (on ? 256 : 0);
-            log("random look: tag %s %s (panel menu)", random_tag_title(it.tag), on ? "on" : "off");
+            log_random("random look: tag %s %s (panel menu)", random_tag_title(it.tag), on ? "on" : "off");
             break;
         }
         default:

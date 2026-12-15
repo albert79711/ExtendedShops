@@ -1,9 +1,11 @@
 #include "game/safe_lock.hpp"
+#include "game/log.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <iterator>
 #include <string>
 #include <thread>
@@ -30,13 +32,11 @@ void watch_loop()
         if (ms < 3000)
             continue;
         g_watch_reported.store(true, std::memory_order_relaxed);
-        if (auto* log = g_log.load(std::memory_order_relaxed)) {
-            char line[200];
-            std::snprintf(line, sizeof line,
-                          "HANG WATCH: the mod's tick has been running for %.1f s (step: %s); the game waits for it",
-                          ms / 1000.0, g_tick_step.load(std::memory_order_relaxed));
-            log(line);
-        }
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "HANG WATCH: the mod's tick has been running for %.1f s (step: %s); the game waits for it",
+                      ms / 1000.0, g_tick_step.load(std::memory_order_relaxed));
+        log_warn(LogArea::Core, "CORE-W04", line);
     }
 }
 
@@ -46,15 +46,13 @@ void set_safe_lock_log(void (*log)(const char* text)) { g_log.store(log, std::me
 
 void note_safe_lock_reentry(const char* what, const char* file, int line_no)
 {
-    if (auto* log = g_log.load(std::memory_order_relaxed)) {
-        char where[120] = "";
-        if (file)
-            std::snprintf(where, sizeof where, ", lock of %s:%d", file, line_no);
-        char line[360];
-        std::snprintf(line, sizeof line, "HANG GUARD: %s (tick step: %s%s); went on instead of waiting", what,
-                      g_tick_step.load(std::memory_order_relaxed), where);
-        log(line);
-    }
+    char where[120] = "";
+    if (file)
+        std::snprintf(where, sizeof where, ", lock of %s:%d", file, line_no);
+    char line[360];
+    std::snprintf(line, sizeof line, "HANG GUARD: %s (tick step: %s%s); went on instead of waiting", what,
+                  g_tick_step.load(std::memory_order_relaxed), where);
+    log_warn(LogArea::Core, "CORE-W05", line);
 }
 
 void tick_watch_start(void (*log)(const char* text))
@@ -125,6 +123,39 @@ void log_step_times()
 }
 } // namespace
 
+namespace {
+
+// When each step last ran (the mod window's Status tab). Script thread only, as tick_step.
+struct StepRan {
+    const char* name;
+    uint64_t ms;
+};
+
+StepRan g_ran[48];
+size_t g_ran_count = 0;
+
+void note_step_ran(const char* name)
+{
+    const uint64_t now = GetTickCount64();
+    for (size_t i = 0; i < g_ran_count; ++i)
+        if (g_ran[i].name == name || std::strcmp(g_ran[i].name, name) == 0) {
+            g_ran[i].ms = now;
+            return;
+        }
+    if (g_ran_count < std::size(g_ran))
+        g_ran[g_ran_count++] = {name, now};
+}
+
+} // namespace
+
+uint64_t tick_step_last_ran_ms(const char* step)
+{
+    for (size_t i = 0; i < g_ran_count; ++i)
+        if (std::strcmp(g_ran[i].name, step) == 0)
+            return g_ran[i].ms;
+    return 0;
+}
+
 void tick_step_times_enable(bool on) { g_step_times.store(on, std::memory_order_relaxed); }
 
 void tick_began()
@@ -136,6 +167,7 @@ void tick_began()
 
 void tick_step(const char* step)
 {
+    note_step_ran(step);
     const char* before = g_tick_step.exchange(step, std::memory_order_relaxed);
     if (g_step_from) {
         const long long now = qpc();

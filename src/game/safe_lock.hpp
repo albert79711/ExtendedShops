@@ -93,6 +93,8 @@ void tick_watch_start(void (*log)(const char* text));
 void tick_watch_stop();
 void tick_began();
 void tick_step(const char* step); // a string literal
+// GetTickCount64 when the step last ran, 0 = never (script thread: the mod window's Status tab)
+uint64_t tick_step_last_ran_ms(const char* step);
 void tick_ended();
 // [Developer] hook_times: every 10 s the log names how long each step of the tick took (script thread only).
 void tick_step_times_enable(bool on);

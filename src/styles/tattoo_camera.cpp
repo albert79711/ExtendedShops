@@ -1,4 +1,5 @@
 #include "styles/tattoo_camera.hpp"
+#include "game/log.hpp"
 #include "game/state_file.hpp"
 #include "dev/dev_triggers.hpp"
 
@@ -88,8 +89,8 @@ void refresh_tick()
         if (waited < kWaitMs)
             return;
         if (++g_r.dir >= 4) {
-            if (g_log)
-                g_log("tattoo camera: could not move the studio menu off the tile (no direction read another tile)");
+            log_warn(LogArea::Styles, "STYL-W07",
+                     "tattoo camera: could not move the studio menu off the tile (no direction read another tile)");
             g_r.stage = 0;
             return;
         }
