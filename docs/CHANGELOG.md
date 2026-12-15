@@ -99,7 +99,7 @@ Restart needed: yes
 - A style bought just before the game closed or the mod was swapped in by hot reload is no longer forgotten.
 - When both characters have the same hairstyle (or other style), the one you play no longer wears the version
   fitted to the other character's head: Jason's own French Crop after **Remove Mod Hairstyles** sat on him as if it
-  was made for Lucia while she kept the same cut.
+  was made for Lucia while she kept the same cut, also after an update swapped in while the game runs.
 - The NPC hair colour tabs (by colour family) hold the same colours every time a barber is opened; a colour
   stood in two tabs or none before, depending on what the game had loaded. 36 more colours have a fixed family.
 - 26 NPC body tattoos of two kinds no studio sells (Alligator, Cherub) were in no tab; they are under the torso now.
