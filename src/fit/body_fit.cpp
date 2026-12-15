@@ -1738,9 +1738,15 @@ size_t drop_models_the_played_character_needs(std::unordered_set<size_t>& comp)
 }
 // g_mx held: the played character just put on or looked at a kit; slots it shares with the other character's
 // styles go back to the played character's file at once (not only at the next 5 s companion update)
-void give_shared_slots_to_played_character(uint32_t kit)
+void give_shared_slots_to_played_character(uint32_t kit, const std::unordered_set<uint64_t>* models = nullptr)
 {
-    const size_t n = drop_models_the_played_character_needs(g_comp);
+    if (g_comp.empty())
+        return;
+    // 1.1.0-dev.125 (Nico 2026-12-15 16:26: the barber lagged going from tile to tile; dev.124 hook times: 2.2 ms per
+    // kit the shop puts into a look): at a preview only the looked-at kit's models are new. Working out the models of
+    // every kept, worn and previewed kit of the session ran at each of the ~65 kits of each look.
+    const size_t n = models ? std::erase_if(g_comp, [&](size_t q) { return models->count(g_repl[q].hash) != 0; })
+                            : drop_models_the_played_character_needs(g_comp);
     if (!n)
         return;
     g_pass_redo = true;
@@ -2385,7 +2391,15 @@ void body_fit_on_preview(uint32_t kit)
         need_add_kit(g_need, kit, g_rig);
         if (g_need.size() != before)
             g_need_dirty = true;
-        give_shared_slots_to_played_character(kit);
+        if (!g_comp.empty()) {
+            std::unordered_set<uint64_t> models;
+            each_repl_of_kit(kit, kit_record(kit), [&](uint64_t, uint32_t q) {
+                models.insert(g_repl[q].hash);
+                return false;
+            });
+            if (!models.empty())
+                give_shared_slots_to_played_character(kit, &models);
+        }
     }
     swap_kit_now(kit);
     if (g_preview_queue.size() < 64)
