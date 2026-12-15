@@ -17,6 +17,11 @@ uintptr_t find_game_image();
 // before the mod follows a pointer of the game. The range may span several regions.
 bool readable(const void* p, size_t n, bool writable = false);
 
+// As readable(), for code that checks many places in a few large regions (the menu's tile models, the kit stores):
+// the regions Windows reported are remembered on this thread for 2 s, so each region is asked about once. One query
+// inside a large region costs milliseconds (dev.96 log: up to 9.5 ms in one tile binding, 27 ms in a kit store walk).
+bool readable_remembered(const void* p, size_t n, bool writable = false);
+
 // True when the native handler at `handler` is the one for `native_hash`: every handler starts with
 // `cmp dword ptr [rcx+10h], 0; js <stub>`, and the stub stores the native's 64-bit hash with
 // `mov rcx, imm64`. This is how VISE itself verifies handlers.

@@ -3945,7 +3945,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_options.outfit_repair && ped.valid() && !loading && model)
         repair_other_characters_outfit(model);
     tell_player_map_cell(host, ped, loading);
-    if (g_options.developer) {
+    // Every 2 s, not every 0.5 s: one round held the tick up to 21 ms (dev.96), a hitch Nico felt as shop lag.
+    if (static uint64_t last = 0; g_options.developer && (loading || GetTickCount64() - last >= 2000)) {
+        last = GetTickCount64();
         SlowPart t("inventory watch");
         developer_watch_inventory(host, ped, model, loading);
     }
