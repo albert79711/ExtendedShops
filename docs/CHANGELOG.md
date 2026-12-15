@@ -42,6 +42,7 @@ Restart needed: yes
 
 ### Fixed
 
+- Browsing hairstyles in a shop no longer freezes the picture for a moment when a style needs its fitted shape, and an NPC style that was not loaded yet shows within a fraction of a second instead of several seconds of the game's own hair.
 - **Beards on Lucia** no longer sit too high, reach into her neck or show as a bar in front of the lip.
 - **Floating hair plates** and strands in the face on the other character are gone.
 - **Grillz** sit over the teeth again; three invisible NPC grillz show up.
