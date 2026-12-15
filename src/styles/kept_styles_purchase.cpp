@@ -2,6 +2,8 @@
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
 
+#include <utility>
+
 namespace extshops {
 
 // The tile the player is on in a style shop = the first style kit of a new preview collection (the shop
@@ -1200,13 +1202,27 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     // 1.1.0-dev.97 (Nico 2026-12-15: looking at Remove Mod Make-up took hair and beard off the preview, not the
     // make-up): the shop fills a look with the tile looked at first, then every tile of the list it counts as worn -
     // the other remove tiles too (they have no kit). Only the first one is the player's pick.
+    // 1.1.2-dev.198 (Nico 2026-12-16 00:04:42: Remove Mod Beards looked at, the hair went off): the booked Remove Mod
+    // Styles tile stays in the inventory as the worn hair item, so the shop puts it first into every look it builds
+    // of what the player wears ("+E57D5A31 0A10293E ..."), not only into its own preview. Such a look is a pick only
+    // when the other tiles of the list follow it, as they do in every tile's preview.
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const bool held = is_booked_reset_tile(tile) && inventory && inventory_item_count(inventory, tile) > 0;
     {
         std::lock_guard<SafeMutex> fg(g_filled_mutex);
         if (g_filled.size() > 64)
             g_filled.clear();
-        if (g_filled[coll].inserts++ > 0)
+        FilledCollection& filled = g_filled[coll];
+        if (filled.inserts++ > 0) {
+            if (!filled.held_tile)
+                return;
+            tile = std::exchange(filled.held_tile, 0u); // a tile's preview after all: the held tile was the pick
+        } else if (held) {
+            filled.held_tile = tile;
             return;
+        }
     }
+    action = reset_action_of_item(tile);
     // What the tile would take off: the same list its purchase and its Sold Out go by, of its own kinds only.
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     const std::vector<uint32_t> owned = owned_mod_styles_of(model, *action, reset_item_takes_all(tile));

@@ -22,6 +22,8 @@ Restart needed: no
   - Fixed purchases of locked styles and NPC styles failing, and the Remove tiles not working, when another mod was
     installed that hooks the same game function
   - Fixed Jason and Lucia losing their own eyebrows or lashes for good after a Remove tile in the make-up tabs
+  - Fixed the hairstyle going off while looking at another Remove tile at the barber after Remove Mod Styles was
+    bought once
 - **General**
   - The warning about failed hooks now says what does not work
 
