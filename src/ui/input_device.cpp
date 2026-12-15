@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <string>
 
@@ -119,6 +120,19 @@ std::mutex g_trail_mutex;
 Press g_trail[24];
 unsigned g_trail_n = 0;
 
+std::atomic<unsigned long long> g_mod_key_at{0};        // the mod's own synthetic menu key sent last
+std::atomic<unsigned long long> g_focus_click_at{0};    // the left click that brought the game window back
+std::atomic<unsigned long long> g_player_confirm_at{0}; // pad A, Enter, Space or a left click of the player
+
+bool is_player_confirm(const char* name)
+{
+    static const char* const kConfirms[] = {"pad A", "Enter", "Space", "mouse L"};
+    for (const char* c : kConfirms)
+        if (std::strncmp(name, c, std::strlen(c)) == 0)
+            return std::strstr(name, "focus click") == nullptr;
+    return false;
+}
+
 void note_press(const char* name)
 {
     std::lock_guard<std::mutex> g(g_trail_mutex);
@@ -126,6 +140,8 @@ void note_press(const char* name)
     p.at = GetTickCount64();
     std::snprintf(p.name, sizeof p.name, "%s", name);
     p.mod = GetTickCount64() < g_ignore_keys_until.load();
+    if (is_player_confirm(name)) // the mod only sends arrows and Insert: a confirm key is always the player's
+        g_player_confirm_at = p.at;
 }
 
 std::atomic<unsigned long long> g_trail_alive{0};
@@ -174,6 +190,7 @@ void trail_tick()
             if (clicked) {
                 // not counted as a confirm press: the click only brings the window back
                 note_press("mouse L (focus click)");
+                g_focus_click_at = GetTickCount64();
                 key_was[VK_LBUTTON] = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
                 if (g_focus_log)
                     g_focus_log("input: the focus came back with a left click");
@@ -354,7 +371,33 @@ InputDevice last_input_device()
     return g_device.load(std::memory_order_relaxed) ? InputDevice::Controller : InputDevice::Keyboard;
 }
 
-void input_device_ignore_keys(unsigned ms) { g_ignore_keys_until = GetTickCount64() + ms; }
+void input_device_ignore_keys(unsigned ms)
+{
+    g_mod_key_at = GetTickCount64();
+    g_ignore_keys_until = GetTickCount64() + ms;
+}
+
+std::string input_device_unasked_confirm()
+{
+    // 1.1.0-dev.126 (Nico 2026-12-15: tiles bought by themselves while he stayed on them; logs 14:57:08, 14:57:16,
+    // 15:24:26): the game's menu took a confirm ~1-2 s after the mod's own arrow-key hop (the redraw after a hot
+    // reload or a refit) or after the click that brought the window back, with no press of the player at all.
+    constexpr unsigned long long kAfterModKeyMs = 5000, kAfterFocusClickMs = 3000, kPlayerConfirmMs = 1500;
+    const unsigned long long now = GetTickCount64();
+    if (now - g_player_confirm_at.load() <= kPlayerConfirmMs)
+        return {};
+    char line[120];
+    if (const unsigned long long at = g_mod_key_at.load(); at && now - at <= kAfterModKeyMs) {
+        std::snprintf(line, sizeof line, "the mod's own menu keys %.1f s before", (now - at) / 1000.0);
+        return line;
+    }
+    if (const unsigned long long at = g_focus_click_at.load(); at && now - at <= kAfterFocusClickMs) {
+        std::snprintf(line, sizeof line, "the click that brought the game window back %.1f s before",
+                      (now - at) / 1000.0);
+        return line;
+    }
+    return {};
+}
 
 std::string input_device_recent(unsigned ms)
 {

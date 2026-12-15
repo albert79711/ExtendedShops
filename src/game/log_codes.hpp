@@ -42,6 +42,9 @@ inline constexpr LogCode kLogCodes[] = {
      "NPC styles were left out of a shop row: their kind does not match the game's items of their kit "
      "category",
      "a style filed under the wrong group, or a kit category the mod reads wrong", "shop/native_hooks_lists.cpp"},
+    {"SHOP-W05", "a purchase the shop started without a press of the player was refused",
+     "the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back",
+     "shop/native_aliases.cpp"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",
      "the character was not ready or the kits were "
      "not loaded in time",

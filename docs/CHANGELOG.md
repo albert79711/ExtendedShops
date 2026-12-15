@@ -92,6 +92,9 @@ Restart needed: yes
   barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+- A shop no longer buys the tile you are looking at by itself: a purchase the game starts without your button press,
+  right after the mod redrew the menu or after a click that only brought the game window back, is refused and costs
+  nothing.
 - Going from tile to tile at the barber no longer makes the game stutter.
 - The barber's **Remove Mod Hairstyles**, **Remove Mod Beards** and **Remove Mod Make-up** tiles each go by one list
   of what you own of their kind: a style bought in the same visit makes its tile buyable at once (no more "Sold
