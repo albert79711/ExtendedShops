@@ -470,6 +470,15 @@ struct PassCount {
 };
 PassCount g_pass;
 bool g_pass_quiet = true;
+std::vector<size_t>* g_busy_out = nullptr; // swap_kit_now: the slots the game would not let go
+// 1.1.0-dev.57 (Nico 08:13 local 12-15, NPC Beard 5 on Lucia: chin beard and moustache pulled up in the preview
+// although the fitted files are right): 4 of its 12 slots stayed "in use by the game" from the first look on, and
+// neither the NPC guard nor the parking saw a holder. Which slots and who wears them goes to the log.
+struct BusyReport {
+    uint32_t kit = 0;
+    std::vector<size_t> idx;
+};
+BusyReport g_busy_report;
 int g_pass_rig = 0;       // the body of the pass that is under way (g_repl_cursor != 0)
 bool g_pass_redo = false; // a pass that ended in the per-frame tick put replacements on: fitted kits are redone
 // ONLY the slots of styles the player wears, keeps or previews stream a converted file. Before, every
@@ -566,8 +575,11 @@ bool repl_one(size_t idx, int rig)
         return false;
     }
     if (slot_loaded(str) && !slot_evict(str)) {
-        if (want != r.ours)
+        if (want != r.ours) {
             ++g_pass.busy;
+            if (g_busy_out && g_busy_out->size() < 64)
+                g_busy_out->push_back(idx);
+        }
         return false; // held by the game (worn, by an NPC too): try again later
     }
     char line[400];
@@ -1966,10 +1978,13 @@ int swap_kit_now(uint32_t kit)
     const uint32_t evicted_before = g_evicted;
     const bool quiet = g_pass_quiet;
     g_pass_quiet = true;
+    std::vector<size_t> busy_idx;
+    g_busy_out = &busy_idx;
     each_repl_from(rec, [&](uint64_t, uint32_t q) {
         repl_one(q, rig);
         return false;
     });
+    g_busy_out = nullptr;
     g_pass_quiet = quiet;
     flush_slots();
     const int on = g_pass.on - before.on, back = g_pass.back - before.back, busy = g_pass.busy - before.busy;
@@ -1984,6 +1999,22 @@ int swap_kit_now(uint32_t kit)
                           "%d are in use by the game (old shape until it lets go), %u unloaded first",
                           kit, on, back, busy, g_evicted - evicted_before);
             g_log(line);
+            if (!busy_idx.empty()) {
+                char head[48];
+                std::snprintf(head, sizeof head, "body fit: kit %08X slots in use:", kit);
+                std::string list = head;
+                for (size_t q : busy_idx) {
+                    const Repl& r = g_repl[q];
+                    list += " " + stem_of(r.path).substr(0, 60) + (r.ours ? " (r" : " (want r") +
+                            std::to_string(r.rig) + ")";
+                    if (list.size() > 200) {
+                        g_log(list);
+                        list = "body fit:   ";
+                    }
+                }
+                g_log(list);
+                g_busy_report = {kit, busy_idx};
+            }
         }
     }
     return on + back;
@@ -2509,6 +2540,30 @@ uint64_t body_fit_kit_clash(uint32_t kit, int body)
             }
         }
         return false;
+    });
+    return hit;
+}
+
+bool body_fit_take_busy_report(uint32_t& kit, std::vector<size_t>& slots)
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_busy_report.kit)
+        return false;
+    kit = g_busy_report.kit;
+    slots = std::move(g_busy_report.idx);
+    g_busy_report = {};
+    return true;
+}
+
+bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots)
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base)
+        return false;
+    bool hit = false;
+    each_kit_repl(kit, [&](uint64_t, uint32_t q) {
+        hit = std::find(slots.begin(), slots.end(), size_t(q)) != slots.end();
+        return hit;
     });
     return hit;
 }

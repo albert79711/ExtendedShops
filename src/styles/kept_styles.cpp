@@ -1955,6 +1955,41 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 
 namespace {
 
+// 1.1.0-dev.57: who wears the slots a preview could not swap (the player, the shop's copy, the other character, an
+// NPC near): one line per report, so the next "pulled up beard" names its holder.
+void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
+{
+    uint32_t shown = 0;
+    std::vector<size_t> slots;
+    if (!player.valid() || !body_fit_take_busy_report(shown, slots) || slots.empty())
+        return;
+    std::vector<std::pair<const char*, EntityHandle>> peds{{"player", player}};
+    if (const EntityHandle copy = shop_ped(); copy.valid() && !(copy == player))
+        peds.emplace_back("shop ped", copy);
+    uint32_t comp_model = 0;
+    if (const EntityHandle comp = companion_ped(comp_model); comp.valid())
+        peds.emplace_back("other character", comp);
+    std::vector<EntityHandle> close_by;
+    if (nearby_peds(player, close_by))
+        for (const EntityHandle& p : close_by)
+            peds.emplace_back("NPC", p);
+    std::string who;
+    std::vector<uint32_t> kits, parts;
+    for (const auto& [kind, ped] : peds) {
+        if (!ped_worn_kits(ped, kits, parts))
+            continue;
+        for (uint32_t kit : kits)
+            if (body_fit_kit_uses_slots(kit, slots)) {
+                char one[64];
+                std::snprintf(one, sizeof one, " %s %08X kit %08X;", kind, entity_model(host, ped), kit);
+                who += one;
+            }
+    }
+    log("body fit: slots of kit %08X in use, worn by:%s (%zu peds read)", shown,
+        who.empty() ? " nobody near (an NPC farther away, a request or the game's own cache)" : who.c_str(),
+        peds.size());
+}
+
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 {
     if (!g_npc_guard.load(std::memory_order_relaxed) || !player.valid() || !outfit_calls_ready())
@@ -3558,6 +3593,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         base_face_tick(ped, model);
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
+    if (!g_in_loading)
+        report_who_holds_busy_slots(host, ped);
     note_other_characters_ped(host, model);
     take_off_replaced_makeup_and_nails(ped, model);
     clear_styles_the_shop_used_up(ped);
