@@ -5,6 +5,10 @@
 // hash is stored apart from the type itself (a table of types by hash) are followed the same way. Each new type
 // address (after every save load) is probed again, so chains that hold across loads and game starts show in
 // logs\dev.log ("type probe:" lines).
+// dev.55: three steps from the type alone found no way (0 pointers in the exe). The walk now also starts from the
+// starts of the memory the type lies in (its allocation, region, 2 MB and 64 KB block: the type was 0x8228 into a
+// 2 MB block at every start), goes five steps, looks into every module's data and mapped memory, and logs where each
+// place it found lies, so the log can be read for a pattern even when no way is found.
 #pragma once
 
 #include <cstdint>
