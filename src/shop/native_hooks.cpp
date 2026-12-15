@@ -182,19 +182,41 @@ bool purchase_check_fix(uint32_t error)
 SafeMutex g_seen_mutex;
 
 std::unordered_set<uint64_t> g_seen;
+std::unordered_set<uint64_t> g_found_seen;
+
+// dev.191: a key that was found is only counted: a shop visit looked up ~3,300 NPC styles in one second, one line
+// each. A summary is written at 1, 100 and every 1,000 found keys; a missing one is still written per caller.
+void count_found(const char* what, uint32_t key, uintptr_t rva)
+{
+    size_t found = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_seen_mutex);
+        if (g_found_seen.size() >= 50000 || !g_found_seen.insert((uint64_t(key) << 8) ^ uint64_t(what[0])).second)
+            return;
+        found = g_found_seen.size();
+    }
+    if (found != 1 && found != 100 && found % 1000 != 0)
+        return;
+    char line[200];
+    std::snprintf(line, sizeof line,
+                  "dev: NPC style lookups found so far: %zu different styles (this one: %s %08X from %08llX)", found,
+                  what, key, static_cast<unsigned long long>(rva));
+    g_log(line);
+}
 
 void log_once(const char* what, uint32_t key, uintptr_t caller, const char* result)
 {
     SafeMutex& m = g_seen_mutex;
     std::unordered_set<uint64_t>& seen = g_seen;
     const uintptr_t rva = caller - g_game_base;
-    // A key that was found is written once, from its first caller; only a missing one is written per caller
-    // (dev.157: one line per key and caller was ~3000 lines a shop visit).
-    const bool per_caller = std::strcmp(result, "found") != 0;
+    if (std::strcmp(result, "found") == 0) {
+        count_found(what, key, rva);
+        return;
+    }
+    // A missing key is written once per caller (dev.157: one line per key and caller was ~3000 lines a shop visit).
     {
         std::lock_guard<SafeMutex> g(m);
-        if (seen.size() >= 4000 ||
-            !seen.insert((uint64_t(key) << 32) ^ (per_caller ? rva : 0) ^ (uint64_t(what[0]) << 28)).second)
+        if (seen.size() >= 4000 || !seen.insert((uint64_t(key) << 32) ^ rva ^ (uint64_t(what[0]) << 28)).second)
             return;
     }
     char line[160];
@@ -406,6 +428,7 @@ void developer_log_again()
 {
     std::lock_guard<SafeMutex> g(g_seen_mutex);
     g_seen.clear();
+    g_found_seen.clear();
 }
 
 HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(const std::string&))

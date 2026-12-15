@@ -974,7 +974,11 @@ int fit_kit(uint32_t kit, int rig)
             if (!patch_words(at, n, kit))
                 continue;
             ++changed;
-            if (g_log && changed == 1) {
+            // dev.191: once per kit, part and new model: the patches are taken back and made anew at every refit
+            // (conversion batches, NPC guard), which wrote the same line up to 46 times in 20 minutes
+            static std::unordered_set<uint64_t> fitted_told;
+            const uint64_t told_key = (uint64_t(kit) << 32) ^ (uint64_t(i) << 24) ^ n[0];
+            if (g_log && changed == 1 && fitted_told.size() < 4000 && fitted_told.insert(told_key).second) {
                 char line[200];
                 std::snprintf(line, sizeof line,
                               "body fit: kit %08X (record of %08X) part %u model %016llX -> %016llX for the %s body "
@@ -1445,7 +1449,9 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
     for (size_t i = 0; i < g_repl.size(); ++i)
         at[key(g_repl[i].hash, g_repl[i].type, g_repl[i].rig)] = i;
     size_t added = 0, renewed = 0;
+    bool end_of_run = false;
     for (const auto& [x, renew] : lines) {
+        end_of_run = end_of_run || !renew;
         Repl r;
         if (!parse_repl(x.c_str(), r))
             continue;
@@ -1470,9 +1476,20 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
             ++renewed;
         }
     }
-    if (g_log && (added || renewed))
-        g_log("body fit: " + std::to_string(added) + " newly fitted files added, " + std::to_string(renewed) +
-              " renewed (conversion running)");
+    // dev.191: a running conversion hands over files every two seconds, which was a line every two seconds for
+    // hours: the counts are summed and written at most once a minute, and at the end of a run.
+    static size_t added_sum = 0, renewed_sum = 0;
+    static ULONGLONG last_line_ms = 0;
+    added_sum += added;
+    renewed_sum += renewed;
+    const ULONGLONG now = GetTickCount64();
+    if (g_log && (added_sum || renewed_sum) && (end_of_run || now - last_line_ms >= 60000)) {
+        g_log("body fit: " + std::to_string(added_sum) + " newly fitted files added, " + std::to_string(renewed_sum) +
+              " renewed (" + (end_of_run ? "end of a conversion run" : "conversion running, sum of the last minute") +
+              ")");
+        added_sum = renewed_sum = 0;
+        last_line_ms = now;
+    }
 }
 void body_fit_reload_converted_later(const std::wstring& file)
 {

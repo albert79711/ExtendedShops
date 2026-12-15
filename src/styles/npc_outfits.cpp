@@ -427,6 +427,8 @@ void tell_whether_every_outfit_is_loaded(const NpcOutfitWishes& wishes, uint64_t
 // All NPC styles the mod knows, also those no kit file names: a line whenever the number in the store changes
 // (they come with NPCs the game loads and may leave with them). Counted when the mod's outfits changed and every
 // kStoreLineSeconds; the styles that came, left or are missing are named with developer=1 only.
+constexpr double kStoreWriteSeconds = 20.0;
+
 void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, bool outfits_changed, double clock,
                                  void (*log)(const std::string&))
 {
@@ -446,12 +448,18 @@ void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, bool outfits_cha
         std::string came, left, missing;
         char word[12];
         size_t styles = 0;
+        // dev.191: in town the store changes with every NPC that comes or goes, which was up to 74 lines a minute:
+        // after a line the next one waits kStoreWriteSeconds and then names everything that changed in between.
+        static double written_at = -kStoreWriteSeconds;
+        const bool write_now = first || clock - written_at >= kStoreWriteSeconds;
         for (size_t i = 0; i < known; ++i) {
             if (is_reset_item(key_of(i)))
                 continue; // the remove tiles are no styles
             ++styles;
             const uint8_t there = kit_in_store_now(key_of(i)) ? 1 : 0;
             total += there;
+            if (!write_now)
+                continue;
             if (!wishes.developer || (!first && there == was[i])) {
                 was[i] = there;
                 continue;
@@ -464,7 +472,8 @@ void log_styles_in_the_kit_store(const NpcOutfitWishes& wishes, bool outfits_cha
             was[i] = there;
         }
         g_styles_there.store(total, std::memory_order_relaxed);
-        if (total != last_total || !came.empty() || !left.empty()) {
+        if (write_now && (total != last_total || !came.empty() || !left.empty())) {
+            written_at = clock;
             char all_line[200];
             PROCESS_MEMORY_COUNTERS_EX mem{};
             mem.cb = sizeof mem;
@@ -735,8 +744,15 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         kept_styles_redress_now();
     last_face = face;
     log_styles_in_the_kit_store(wishes, asked || given_back || count != last_count, clock, log);
-    if (!log || (count == last_count && !asked))
+    // dev.191: at most one line in kStoreWriteSeconds (up to 49 a minute in town); the requests in between are summed
+    static double outfits_written_at = -kStoreWriteSeconds;
+    static size_t asked_since_line = 0;
+    asked_since_line += asked;
+    if (!log || (count == last_count && !asked_since_line) || clock - outfits_written_at < kStoreWriteSeconds)
         return;
+    outfits_written_at = clock;
+    asked = asked_since_line;
+    asked_since_line = 0;
     last_count = count;
     char line[200];
     std::snprintf(line, sizeof line,
