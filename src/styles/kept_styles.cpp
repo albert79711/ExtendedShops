@@ -3489,6 +3489,8 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
     }
 }
 
+void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed);
+
 // A make-up the shop's remove used up: the shop's script takes its own styles out of its looks by their
 // outfit, which an NPC style has none of, so the style stayed in the look the menu compares a purchase
 // with (preview of 2026-12-11 22:31:47 still held it; buying it again was refused). The same steps as the
@@ -3520,7 +3522,21 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
                 stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
         }
         g_dressing = false;
+        put_own_brows_and_lashes_back(ped, used);
     }
+}
+
+// Nico 2026-12-15: removing a brow make-up or lashes gives back the character's own brows and lashes, as the
+// game does with its own make-up, instead of leaving none.
+void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>& removed)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const std::vector<uint32_t> face = base_face_kits_for(model, removed);
+    if (face.empty())
+        return;
+    g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
+    log("the shop's remove took a make-up with brows or lashes: %zu own base kits go back on", face.size());
+    start_dressing(ped, model, true);
 }
 
 // The NPC make-ups and nails a shop showed in this visit that were not bought, and are not among the styles it shows
@@ -3603,6 +3619,44 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
         if (lines < 60 && ++lines)
             log("NPC style %08X was shown by the shop but not bought: taken off%s", kit,
                 showing ? " (the shop shows something else now)" : " (the shop is closed)");
+}
+
+// Make-ups of several categories are worn at once, but the inventory marks one item of the make-up slot as worn (the
+// game knows one make-up at a time). The shop ticks the worn one, and its Remove Makeup and a purchase's out record
+// take the worn one. So the worn mark goes to the make-up of the category the player looks at in the shop: its tick
+// shows in that category, Remove Makeup takes that one and a new one of the category replaces it (Nico 2026-12-15).
+void mark_makeup_of_looked_at_category_worn(uint32_t model)
+{
+    static uint32_t s_marked = 0;
+    static uint64_t s_marked_ms = 0;
+    const uint32_t looked_at = last_previewed_kit();
+    AppearanceItem a{};
+    if (!shop_menu_open() || !is_virtual_item(looked_at) || is_reset_item(looked_at) || !describe(looked_at, a) ||
+        a.group != StyleGroup::Makeup || !use_up_ready())
+        return;
+    uint32_t worn_of_page = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_mark_kit)
+            return; // the purchase's own passes come first
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (AppearanceItem o{}; describe(k, o) && o.group == StyleGroup::Makeup && o.sub_page == a.sub_page)
+                    worn_of_page = k;
+    }
+    const uint32_t inv = inventory_of_model(model);
+    const uint64_t now = GetTickCount64();
+    if (!worn_of_page || !inv || (worn_of_page == s_marked && now - s_marked_ms < 1500))
+        return;
+    s_marked = worn_of_page;
+    s_marked_ms = now;
+    if (inventory_item_count(inv, worn_of_page) == 0 || inventory_item_worn(inv, worn_of_page))
+        return;
+    int64_t answer = -1;
+    const bool asked = put_on_inventory_item(inv, worn_of_page, &answer);
+    log("make-up category %u looked at in the shop: its worn make-up %08X gets the inventory's worn mark (%s, the "
+        "game answered %lld)",
+        a.sub_page, worn_of_page, asked ? "asked" : "not asked", static_cast<long long>(answer));
 }
 
 // In passes 0.7 s apart (the game works its inventory requests off between frames): first the older ones
@@ -4110,6 +4164,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     take_off_unbought_previews(ped, model);
     remember_own_hairstyle(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
+    mark_makeup_of_looked_at_category_worn(model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;

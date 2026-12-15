@@ -80,9 +80,10 @@ Restart needed: yes
   NPC beard colours and **Moustache Colors**, and the NPC hair colours are sorted by the game's colour families:
   **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**.
 - **NPC make-ups of different kinds at once.** A lipstick, an eyeshadow, an eyeliner, a blush, a brow make-up, lashes
-  and one other make-up can be worn together, each with its tick. A new NPC make-up only replaces the one of its own
-  kind; a make-up of the game (a whole look) still replaces all of them, and **Remove Makeup** takes them off one at a
-  time.
+  and one other make-up can be worn together. A new NPC make-up only replaces the one of its own kind; a make-up of
+  the game (a whole look) still replaces all of them. In each make-up tab the one worn of that kind has its tick and
+  **Remove Makeup** takes off that one; removing brow make-up or lashes gives the character's own brows and lashes
+  back.
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 - The barber's **Remove Mod Styles** has one tile per kind now: **Remove Mod Hairstyles** (was "Remove all mod
