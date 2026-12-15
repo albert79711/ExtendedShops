@@ -406,7 +406,7 @@ back when you press <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>.
   (GitHub issue or Discord): your sorting can become the default for every player. The mod sends nothing itself.
 
 The mod already ships the sorting players sent in; a style you move yourself follows your choice. Styles whose game
-data proves the same look as another style (384 hair and beard colours and hairstyles) are already left out. All buttons of
+data proves the same look as another style (336 hair and beard colours and hairstyles) are already left out. All buttons of
 both tools: [copy-check.md](copy-check.md).
 
 ### Switches

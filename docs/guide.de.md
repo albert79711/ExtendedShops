@@ -418,7 +418,7 @@ zurück, wenn du <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> drückst.
   (GitHub-Issue oder Discord): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
 
 Der Mod bringt die Sortierungen, die Spieler eingeschickt haben, schon mit; ein Style, den du selbst verschiebst, folgt
-deiner Wahl. Styles, deren Spieldaten denselben Look wie ein anderer Style beweisen (384 Haar- und Bartfarben und
+deiner Wahl. Styles, deren Spieldaten denselben Look wie ein anderer Style beweisen (336 Haar- und Bartfarben und
 Frisuren), sind schon herausgenommen. Alle Tasten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
 
 ### Schalter
