@@ -64,6 +64,11 @@ Restart needed: yes
   same list the setup uses), and the other mods VISE and the runner loaded. The same goes to `logs\install_check.txt`
   for bug reports. A mod known to get in the way is also told once in a message you click away.
 
+### Changed
+
+- Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
+  Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
+
 ### Fixed
 
 - 447 NPC moustache colours were missing from the barber's Facial Hair Color list. The mod took their kind from the
