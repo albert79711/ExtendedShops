@@ -70,6 +70,10 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
+  who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
+  lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are
+  fitted again once, in the background.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
 - Some hairstyles and beards made for the other body no longer leave hair plates floating over the head (most often
   male NPC hair on Lucia: neck parts, lower edges, dread ends). The converter knows more parts of a style by name
