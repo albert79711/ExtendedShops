@@ -981,6 +981,41 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
     });
 }
 
+// Hot reload (hot_reload.hpp): what this copy learnt by watching the game goes to the next copy.
+void hand_over_to_next_copy()
+{
+    extshops::Handover h;
+    extshops::shop_visit_state(h.values);
+    h.values["marks"] = extshops::handed_out_labels();
+    extshops::handover_leave(h);
+    extshops::hot_reload_log(
+        std::string(kVersion) + " shutting down, handed over: " + std::to_string(h.values["previewed"].size() / 2) +
+        " previewed styles, " + std::to_string(h.values["removed_in_shop"].size()) + " removed in the shop, " +
+        std::to_string(h.values["marks"].size()) + " labels of the other character's styles");
+}
+
+// ... and the next copy takes it back, before its tick runs.
+void take_over_from_copy_before()
+{
+    bool found = false;
+    const extshops::Handover h = extshops::handover_take(&found);
+    if (!found) {
+        if (g_hot_reloaded) {
+            extshops::hot_reload_log(std::string(kVersion) + " loaded again, but the copy before left nothing (an "
+                                                             "older version, or the reload took over a minute)");
+            log_line("hot reload: nothing handed over by the copy before (see hot_reload.log)");
+        }
+        return;
+    }
+    if (const auto* marks = h.find("marks"))
+        extshops::take_handed_out_labels(*marks);
+    const std::string visit = extshops::take_shop_visit_state(h.values);
+    extshops::hot_reload_log(std::string(kVersion) + " took over: " + visit);
+    extshops::hot_reload_log("  labels of the other character's styles: " +
+                             std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
+    log_line("hot reload: the copy before handed over its shop state (see hot_reload.log)");
+}
+
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
