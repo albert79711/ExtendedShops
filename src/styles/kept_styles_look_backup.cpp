@@ -31,8 +31,8 @@ void check_random_wait()
     const uint64_t waited = GetTickCount64() - g_random_wait_since;
     if (missing && waited < kRandomWaitMs)
         return;
-    log("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again",
-        g_random_wait_kits.size() - missing, g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
+    log_random("random look: %zu of %zu rolled NPC styles came after %llu ms, dressed again",
+               g_random_wait_kits.size() - missing, g_random_wait_kits.size(), static_cast<unsigned long long>(waited));
     g_random_wait_kits.clear();
     g_redress_asked = true;
 }
@@ -263,8 +263,8 @@ void load_backup_file()
     g_backup_from_file = true;
     g_restore_asked = true;
     g_restore_after_reload = g_hot_reload;
-    log("random look: a backup of the look before it was found (model %08X), it is put back once in game",
-        g_backup->model);
+    log_random("random look: a backup of the look before it was found (model %08X), it is put back once in game",
+               g_backup->model);
 }
 
 namespace {
@@ -318,7 +318,8 @@ void take_look_backup(EntityHandle ped, uint32_t model, uint32_t inventory)
         if (is_virtual_item(k) && !g_rolled.count(k))
             b.inv_npc.push_back(k);
     save_backup_file(b);
-    log("random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
+    log_random(
+        "random look: backup of the look of model %08X: %zu kept NPC styles, %zu free, %zu off, %zu own styles worn, "
         "%zu NPC styles on the ped, %zu worn in the inventory",
         model, b.kept.size(), b.free.size(), b.off.size(), b.own_worn.size(), b.ped_npc.size(), b.inv_npc.size());
     std::lock_guard<SafeMutex> g(g_backup_mutex);
@@ -381,7 +382,8 @@ void reset_style_groups(EntityHandle ped, uint32_t model, uint32_t inventory, ui
         ++ped_kits;
     }
     g_dressing = false;
-    log("random look: reset (groups %X): %zu kept NPC styles, %zu worn inventory items, %zu kits on the ped taken off",
+    log_random(
+        "random look: reset (groups %X): %zu kept NPC styles, %zu worn inventory items, %zu kits on the ped taken off",
         groups, off.size(), inv, ped_kits);
 }
 
@@ -402,7 +404,7 @@ void clear_style_groups(EntityHandle ped, uint32_t model, uint32_t groups)
     const uint32_t zone = g_clear_zone.exchange(0);
     reset_style_groups(ped, model, inventory, groups, {}, zone);
     g_redress_asked = true; // Dressed again at once (the change showed only ~5 s later before)
-    log("random look: groups %X taken off (panel, zone %08X)", groups, zone);
+    log_random("random look: groups %X taken off (panel, zone %08X)", groups, zone);
 }
 
 bool restore_look(EntityHandle ped, uint32_t model)
@@ -411,7 +413,7 @@ bool restore_look(EntityHandle ped, uint32_t model)
     {
         std::lock_guard<SafeMutex> g(g_backup_mutex);
         if (!g_backup) {
-            log("random look: switched off, no backup to put back");
+            log_random("random look: switched off, no backup to put back");
             return true;
         }
         if (g_backup->model != model) {
@@ -419,7 +421,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
             if (told == model)
                 return false;
             told = model;
-            log("random look: the backup is of model %08X, the player is %08X: kept until that character is played",
+            log_random(
+                "random look: the backup is of model %08X, the player is %08X: kept until that character is played",
                 g_backup->model, model);
             return false;
         }
@@ -539,7 +542,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
                 ++extra;
             }
     }
-    log("random look: put back: inventory %zu NPC styles worn again, %zu rolled ones taken off; ped %zu kits off, "
+    log_random(
+        "random look: put back: inventory %zu NPC styles worn again, %zu rolled ones taken off; ped %zu kits off, "
         "%zu kits on again",
         inv_on, inv_off, ped_off, extra);
     // Kept NPC styles whose outfit is not loaded: asked for, the ped is dressed again when they come.
@@ -570,7 +574,8 @@ bool restore_look(EntityHandle ped, uint32_t model)
         g_restore_after_reload = false;
         notify(Notice::Action, "random-reload", "Random look ended by the mod's reload: your look is back");
     }
-    log("random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
+    log_random(
+        "random look: look before it put back on model %08X: %zu rolled NPC styles off, %zu own styles off, %zu own "
         "styles on again, %zu kept NPC styles",
         model, npc_off, own_off, own_on, b.kept.size() + b.free.size());
     return true;
@@ -616,8 +621,8 @@ void random_look_end_at_loading()
     g_restore_asked = false;
     if (g_random_state_changed)
         g_random_state_changed(false, false);
-    log("random look: loading screen, random look ended and the kept lists of model %08X put back as before it",
-        b.model);
+    log_random("random look: loading screen, random look ended and the kept lists of model %08X put back as before it",
+               b.model);
 }
 
 double g_loop_since = 1e9; // script thread: seconds since the loop's last look
@@ -641,7 +646,7 @@ void restore_verify_tick(EntityHandle ped)
                 if (inventory_item_worn(g_restore_inv_inventory, k) &&
                     take_off_inventory_item(g_restore_inv_inventory, k) == TakeOff::Asked)
                     ++n;
-        log("random look: put back: %zu rolled NPC styles taken off the inventory after the load", n);
+        log_random("random look: put back: %zu rolled NPC styles taken off the inventory after the load", n);
         g_restore_inv_off.clear();
     }
     if (!g_restore_check_at || GetTickCount64() < g_restore_check_at || !g_verify_backup)
@@ -704,8 +709,8 @@ void restore_verify_tick(EntityHandle ped)
     }
     if (inv_on || extra)
         start_dressing(ped, b.model, true);
-    log("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again:%s", inv_on, extra,
-        line.substr(0, 120).c_str());
+    log_random("random look: put-back checked: %zu inventory styles and %zu kits were missing, put on again:%s", inv_on,
+               extra, line.substr(0, 120).c_str());
 }
 
 } // namespace extshops

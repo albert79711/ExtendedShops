@@ -124,8 +124,8 @@ void underwear_looks_load()
                 repaired = true;
                 if (m == 0x3F959856u)
                     l.cats = kLuciaCats;
-                log("underwear: %zu learned clothing categories for model %08X are body parts too, not used", v.size(),
-                    m);
+                log_random("underwear: %zu learned clothing categories for model %08X are body parts too, not used",
+                           v.size(), m);
             } else
                 l.cats = v;
         } else if (!std::strcmp(what, "set") && !v.empty())
@@ -215,7 +215,8 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
         static uint64_t said = 0;
         if (GetTickCount64() - said > 30000) {
             said = GetTickCount64();
-            log("underwear: shop copy differs in %zu categories (another body or outfit), not learned", cats.size());
+            log_random("underwear: shop copy differs in %zu categories (another body or outfit), not learned",
+                       cats.size());
         }
         return;
     }
@@ -243,8 +244,8 @@ void underwear_learn(const std::vector<uint32_t>& shop, const std::vector<uint32
         std::snprintf(w, sizeof w, " %08X", k);
         line += w;
     }
-    log("underwear: learned in the shop for model %08X: underwear kits%s, %zu clothing categories", model, line.c_str(),
-        l.cats.size());
+    log_random("underwear: learned in the shop for model %08X: underwear kits%s, %zu clothing categories", model,
+               line.c_str(), l.cats.size());
 }
 
 // 0.32.151 (Nico: find more bikinis yourself): in any shop, the player's copy trying on swimwear wears it in the
@@ -298,8 +299,8 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         std::snprintf(w, sizeof w, " %08X", k);
         line += w;
     }
-    log("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(),
-        l.studio.size());
+    log_random("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(),
+               l.studio.size());
     notify(Notice::Action, "underwear-set", "New underwear set found: \"Set " + std::to_string(l.studio.size()) + "\"");
 }
 
@@ -318,7 +319,7 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
         g_put_on_extra.insert(g_put_on_extra.end(), g_underwear_removed.begin(), g_underwear_removed.end());
         g_take_off.insert(g_take_off.end(), g_underwear_added.begin(), g_underwear_added.end());
         g_underwear_added.clear();
-        log("underwear: clothes put back (%s): %zu kits", why, g_underwear_removed.size());
+        log_random("underwear: clothes put back (%s): %zu kits", why, g_underwear_removed.size());
         g_underwear_removed.clear();
         if (const uint32_t model = g_player_model.load(); model && ped.valid())
             start_dressing(ped, model, true);
@@ -326,7 +327,8 @@ void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, 
             g_underwear_release = coll;
     } else if (coll) {
         const bool ok = load_outfit_collection(coll);
-        log("underwear: clothes put back (%s), outfit collection %u %s", why, coll, ok ? "loaded" : "NOT loaded");
+        log_random("underwear: clothes put back (%s), outfit collection %u %s", why, coll,
+                   ok ? "loaded" : "NOT loaded");
         g_underwear_release = coll;
     }
     g_underwear_redress_at = GetTickCount64() + 1200; // then checked against the file, missing kits again
@@ -431,8 +433,8 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
                     rebuilt.push_back(set);
             }
             if (!rebuilt.empty() && rebuilt != l.studio) {
-                log("underwear: studio sets of model %08X rebuilt: %zu sets from %zu categories (were %zu)", it->first,
-                    rebuilt.size(), base_cats.size(), l.studio.size());
+                log_random("underwear: studio sets of model %08X rebuilt: %zu sets from %zu categories (were %zu)",
+                           it->first, rebuilt.size(), base_cats.size(), l.studio.size());
                 l.studio = rebuilt;
                 changed = true;
             }
@@ -449,7 +451,8 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
     l.sets.erase(std::remove_if(l.sets.begin(), l.sets.end(), [](const std::vector<uint32_t>& v) { return v.empty(); }),
                  l.sets.end());
     underwear_looks_save();
-    log("underwear: hair kits / hair category taken out of the underwear look (studio's tied-back hair), %zu studio "
+    log_random(
+        "underwear: hair kits / hair category taken out of the underwear look (studio's tied-back hair), %zu studio "
         "sets, %zu clothing categories",
         l.studio.size(), l.cats.size());
 }
@@ -492,12 +495,12 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
                 std::snprintf(w, sizeof w, " %08X:t%d:c%08X", k, t, kit_category(k));
                 line += w;
                 if (line.size() > 120) {
-                    log("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
+                    log_random("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
                     line.clear();
                 }
             }
             if (!line.empty())
-                log("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
+                log_random("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
         }
         if (!seen[0].empty() && !seen[1].empty()) {
             // Only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
@@ -537,8 +540,8 @@ void log_whether_underwear_went_on(EntityHandle ped)
             for (uint32_t k : g_underwear_removed)
                 left += std::find(on.begin(), on.end(), k) != on.end() ? 1 : 0;
         }
-        log("underwear: on, checked: %zu of %zu underwear kits worn, %zu of %zu clothing kits still on", worn,
-            g_underwear_added.size(), left, g_underwear_removed.size());
+        log_random("underwear: on, checked: %zu of %zu underwear kits worn, %zu of %zu clothing kits still on", worn,
+                   g_underwear_added.size(), left, g_underwear_removed.size());
     }
 }
 
@@ -595,8 +598,8 @@ void put_back_clothes_still_missing(bool in_game, EntityHandle ped)
             std::snprintf(w, sizeof w, " %08X", k);
             line += w;
         }
-        log("underwear: look checked after putting back, %zu kits still missing put on again:%s", missing.size(),
-            line.substr(0, 150).c_str());
+        log_random("underwear: look checked after putting back, %zu kits still missing put on again:%s", missing.size(),
+                   line.substr(0, 150).c_str());
     }
 }
 
@@ -614,7 +617,7 @@ void repair_after_reload_or_game_start(bool in_game, const vise::Host& host, Ent
         } else if (GetFileAttributesW(underwear_file().c_str()) != INVALID_FILE_ATTRIBUTES) {
             // A game start with the file left: the kits it names that the player lacks come back.
             g_underwear_redress_at = GetTickCount64() + 15000;
-            log("underwear: a backup of the clothes was found, missing pieces are put back in 15 s");
+            log_random("underwear: a backup of the clothes was found, missing pieces are put back in 15 s");
         }
     }
 }
@@ -629,7 +632,7 @@ bool let_go_at_a_loading_screen(bool in_game)
         g_no_store = false;
         g_uw_choice = -1;
         g_uw_applied = -1;
-        log("underwear: loading screen, the game dresses the player");
+        log_random("underwear: loading screen, the game dresses the player");
         return true;
     }
     return false;
@@ -656,8 +659,8 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
             notify(Notice::Action, "underwear-set",
                    g_underwear_on ? "Switch underwear only off first, then wear the bikini and remember it"
                                   : "Nothing to remember: wear a bikini or underwear from the wardrobe first");
-            log("underwear: no set remembered (%zu categories, underwear %s)", cats.size(),
-                g_underwear_on ? "on" : "off");
+            log_random("underwear: no set remembered (%zu categories, underwear %s)", cats.size(),
+                       g_underwear_on ? "on" : "off");
             return true;
         }
         auto& sets = g_uw_looks[model].sets;
@@ -672,7 +675,7 @@ bool remember_worn_set_when_asked(int want, EntityHandle ped)
             std::snprintf(w, sizeof w, " %08X", k);
             line += w;
         }
-        log("underwear: set %d remembered for model %08X:%s", g_uw_set.load(), model, line.c_str());
+        log_random("underwear: set %d remembered for model %08X:%s", g_uw_set.load(), model, line.c_str());
         notify(Notice::Action, "underwear-set", "Underwear set saved as \"" + underwear_set_name() + "\"");
         return true;
     }
@@ -718,7 +721,7 @@ bool change_set_when_asked(int want, EntityHandle ped)
         start_dressing(ped, g_player_model.load(), true);
         g_underwear_check_at = GetTickCount64() + 1500;
         g_uw_applied = g_uw_set.load();
-        log("underwear: set %s put on (%zu kits)", underwear_set_name().c_str(), set.size());
+        log_random("underwear: set %s put on (%zu kits)", underwear_set_name().c_str(), set.size());
         return true;
     }
     return false;
@@ -750,7 +753,8 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
                "Underwear only is not ready for this character yet: open the tattoo studio's menu once, the mod learns "
                "the underwear there");
         g_uw_choice = -1;
-        log("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)", uw_model);
+        log_random("underwear: not done, no underwear look learned for model %08X (open a tattoo studio's menu)",
+                   uw_model);
         return;
     }
     UnderwearLook look = uw->second;
@@ -784,13 +788,13 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     static const uint64_t base_copy = native_of(host, "MISC::_COPY_PED_BASE_OUTFIT_TO_COLLECTION"),
                           kit_type = native_of(host, "MISC::_GET_KIT_TYPE");
     if (!base_copy || !outfit_calls_ready()) {
-        log("underwear: game calls missing, not done");
+        log_random("underwear: game calls missing, not done");
         return;
     }
     // The full look first (to put back), and the worn kits into a file (a crash or game start can still repair).
     const uint32_t saved = request_outfit_collection();
     if (!saved || !copy_ped_to_collection(ped, saved)) {
-        log("underwear: the clothes could not be saved, nothing taken off");
+        warn(LogArea::Random, "RAND-W02", "underwear: the clothes could not be saved, nothing taken off");
         if (saved)
             release_outfit_collection(saved);
         return;
@@ -819,7 +823,7 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
         std::snprintf(w, sizeof w, " %08X:t%d:c%08X", k, t, kit_category(k));
         line_all += w;
         if (line_all.size() > 120) {
-            log("underwear: worn kits (kit:type:category):%s", line_all.c_str());
+            log_random("underwear: worn kits (kit:type:category):%s", line_all.c_str());
             line_all.clear();
         }
         AppearanceItem d{};
@@ -845,9 +849,9 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     start_dressing(ped, uw_model, true);
     g_underwear_check_at = GetTickCount64() + 1500;
     if (!line_all.empty())
-        log("underwear: worn kits (kit:type:category):%s", line_all.c_str());
-    log("underwear: on, %zu clothing kits off, %zu underwear kits on:%s", off, g_underwear_added.size(),
-        line_off.substr(0, 150).c_str());
+        log_random("underwear: worn kits (kit:type:category):%s", line_all.c_str());
+    log_random("underwear: on, %zu clothing kits off, %zu underwear kits on:%s", off, g_underwear_added.size(),
+               line_off.substr(0, 150).c_str());
     (void)base_copy;
     g_no_store = true;
     g_underwear_on = true;

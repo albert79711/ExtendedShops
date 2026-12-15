@@ -1,4 +1,5 @@
 #include "fit/body_fit.hpp"
+#include "game/log.hpp"
 
 #include "fit/body_fit_guard.hpp"
 #include "game/state_file.hpp"
@@ -2147,6 +2148,7 @@ double g_since_fit = 0.0;
 // body_fit_tick is not reached): a switch starts the pass at once. True when the played character changed.
 bool body_fit_model_seen(uint32_t model)
 {
+    log_set_character(model == kLucia ? "Lucia" : model == kJason ? "Jason" : nullptr); // for the log's header
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
     if (!rig)

@@ -110,8 +110,8 @@ uint8_t hair_colour_family(uint32_t key)
         if (body_fit_kit_property(k, 0x7B0E292Du, v)) {
             const uint8_t f = hair_colour_family_of_value(v);
             cache[key] = f;
-            log("random look: hair color %08X: family %08X read from the kit store (%s)", key, v,
-                f ? kHairColourNames[f] : "unknown");
+            log_random("random look: hair color %08X: family %08X read from the kit store (%s)", key, v,
+                       f ? kHairColourNames[f] : "unknown");
             return f;
         }
     }
@@ -240,7 +240,8 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
             ++asked;
             g_hair_asked = true;
             npc_outfit_wanted(key);
-            log("hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model",
+            log_random(
+                "hair length: NPC hairstyle %08X was never in the kit store, its outfit is asked for to read its model",
                 key);
         }
     }
@@ -352,7 +353,8 @@ void log_hair_after_roll(EntityHandle ped)
         }
     const bool rolled_on = wears(on, parts, g_enforce_hair);
     if (hair.empty() || !rolled_on)
-        log("random look: 2 s after the roll the player wears %s (rolled hairstyle %08X %s, in the kit store %d)",
+        log_random(
+            "random look: 2 s after the roll the player wears %s (rolled hairstyle %08X %s, in the kit store %d)",
             hair.empty() ? "NO hairstyle" : ("the hair kits" + hair).c_str(), g_enforce_hair,
             rolled_on ? "on" : "not on", int(kit_in_store_now(g_enforce_hair)));
 }
@@ -410,8 +412,8 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         return;
     if (!g_random_on.load()) {
         if (g_enforce_removed)
-            log("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)",
-                g_enforce_removed);
+            log_random("random look: %zu leftover style kits taken off after the roll (game kits, older make-up ...)",
+                       g_enforce_removed);
         g_enforce_until = 0;
         return;
     }
@@ -438,7 +440,7 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         if (std::find(g_take_off.begin(), g_take_off.end(), kit) == g_take_off.end())
             g_take_off.push_back(kit);
         if (g_enforce_removed < 3)
-            log("random look: leftover %08X (group %d) taken off after the roll", kit, static_cast<int>(grp));
+            log_random("random look: leftover %08X (group %d) taken off after the roll", kit, static_cast<int>(grp));
         ++g_enforce_removed;
     }
 }
@@ -533,8 +535,8 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
         q = pick(false, true);
         relaxed = " (none with both: length given up)";
     }
-    log("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
-        g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
+    log_random("random look: hair preference (length %d, dreads %d): %zu of %zu hairstyles fit%s", g_random.hair_length,
+               g_random.dreads, q.npc.size() + q.game.size(), hair.npc.size() + hair.game.size(), relaxed);
     if (!q.npc.empty() || !q.game.empty())
         hair = std::move(q);
 }
@@ -551,8 +553,8 @@ void keep_hair_colours_of_preferred_family(RandomPools& hair_colour)
     for (uint32_t k : hair_colour.game)
         if (hair_colour_family(k) == g_random.hair_colour)
             q.game.push_back(k);
-    log("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour],
-        q.npc.size() + q.game.size(), hair_colour.npc.size() + hair_colour.game.size());
+    log_random("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour],
+               q.npc.size() + q.game.size(), hair_colour.npc.size() + hair_colour.game.size());
     if (!q.npc.empty() || !q.game.empty())
         hair_colour = std::move(q);
 }
@@ -593,8 +595,8 @@ void set_makeup_fading_back(const vise::Host& host, uint32_t model)
         static bool logged = false;
         if (!logged || rc != VISE_OK) {
             logged = true;
-            log("random look: make-up fading of character %08X set back (like the barber's purchase), answer %d",
-                character, rc);
+            log_random("random look: make-up fading of character %08X set back (like the barber's purchase), answer %d",
+                       character, rc);
         }
     }
 }
@@ -668,8 +670,8 @@ void ask_for_outfits_not_loaded(const std::vector<uint32_t>& picks)
         }
     g_random_wait_since = GetTickCount64();
     if (!g_random_wait_kits.empty())
-        log("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for",
-            g_random_wait_kits.size());
+        log_random("random look: %zu rolled NPC styles are not loaded yet, their outfits are asked for",
+                   g_random_wait_kits.size());
 }
 
 } // namespace
@@ -929,7 +931,7 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     tattoos_got += head_got + focus_got;
     tattoos_wanted += focus_want;
     if (focus_want)
-        log("random look: tattoos gathered on %s (%d of them)", focus_names.c_str(), focus_got);
+        log_random("random look: tattoos gathered on %s (%d of them)", focus_names.c_str(), focus_got);
     const auto [piercings_wanted, piercings_got] =
         do_piercings ? several(piercings, pie, all ? 0 : 1) : std::make_pair(0, 0);
     if (!forced && g_random.better_random) {
@@ -937,7 +939,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
             it = --it->second <= 0 ? g_sit_out.erase(it) : std::next(it);
         for (uint32_t k : picks)
             g_sit_out[sit_out_key(k)] = roll(10, 20);
-        log("random look: better randomness: %zu styles sat out this roll, %zu sit out now", sat_out, g_sit_out.size());
+        log_random("random look: better randomness: %zu styles sat out this roll, %zu sit out now", sat_out,
+                   g_sit_out.size());
     }
     if (forced)
         picks = forced->picks;
@@ -1032,9 +1035,10 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     ask_for_outfits_not_loaded(picks);
     start_dressing(ped, model, true);
     if (do_grillz)
-        log("random look: grillz pool NPC/own %zu/%zu, %s", grillz.npc.size(), grillz.game.size(),
-            grill_rolled ? "one rolled" : "none this time");
-    log("random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, "
+        log_random("random look: grillz pool NPC/own %zu/%zu, %s", grillz.npc.size(), grillz.game.size(),
+                   grill_rolled ? "one rolled" : "none this time");
+    log_random(
+        "random look (%s, %s%s) for model %08X (+ = NPC style):%s -- pools NPC/own: hair %zu/%zu, colours %zu/%zu, "
         "beards %zu/%zu "
         "(%s), beard colours %zu/%zu, tattoos %zu/%zu, piercings %zu/%zu, make-up %zu/%zu (%s); tattoos %d of %d "
         "wanted, piercings %d of %d; "

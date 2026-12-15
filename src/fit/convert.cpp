@@ -1,5 +1,6 @@
 #include <filesystem>
 #include "fit/convert.hpp"
+#include "game/log.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "dev/dev_triggers.hpp"
@@ -185,7 +186,8 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     if (err != INVALID_HANDLE_VALUE)
         CloseHandle(err);
     if (!ok) {
-        log("could not start esconvert.exe (error " + std::to_string(GetLastError()) + ")");
+        log_error(LogArea::Convert, "CONV-E01", "could not start esconvert.exe",
+                  {{"error", std::to_string(GetLastError())}});
         return nullptr;
     }
     // Esconvert ends with the game (it kept running after the game was closed and the game would not
@@ -200,8 +202,8 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
         return j;
     }();
     if (job && !AssignProcessToJobObject(job, pi.hProcess))
-        log("esconvert could not be tied to the game (error " + std::to_string(GetLastError()) +
-            "): it may outlive the game");
+        log_warn(LogArea::Convert, "CONV-W01", "esconvert could not be tied to the game: it may outlive the game",
+                 {{"error", std::to_string(GetLastError())}});
     ResumeThread(pi.hThread); // started suspended: it is in the job before its first instruction runs
     CloseHandle(pi.hThread);
     if (wait) {
@@ -253,7 +255,8 @@ void measure_all()
         for (int k = 0; k < kConvKinds; ++k) {
             DWORD code = 1;
             if (!launch(std::wstring(L"--measure --kinds ") + kKindKey[k], true, &code) || code != 0) {
-                log(std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
+                log_warn(LogArea::Convert, "CONV-W02",
+                         std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
                 continue;
             }
             unsigned done = 0, total = 0;
@@ -311,7 +314,8 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         std::to_string(g_count[1]) + ", grillz " + std::to_string(g_count[2]) + ", make-up/brows/nails/beards " +
         std::to_string(g_count[3]));
     if (g_game.empty())
-        log("game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
+        log_error(LogArea::Convert, "CONV-E02",
+                  "game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
     else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2] || !g_bytes[3])
         measure_all();
 }
@@ -515,7 +519,10 @@ static void start_priority_run()
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
     g_only = g_proc != nullptr;
-    log(g_proc ? "short run for reported styles started" : "short run for reported styles could not start");
+    if (g_proc)
+        log("short run for reported styles started");
+    else
+        log_warn(LogArea::Convert, "CONV-W03", "short run for reported styles could not start");
 }
 // 0.32.210 (Nico 22:24): a wrong style reported in a shop (R3 + D-pad down / Ctrl + Shift + C): its models go into
 // convert_priority.txt; esconvert fits them first, tries several ways and keeps the best (reported_styles.txt)
@@ -822,6 +829,8 @@ void convert_tick(double dt)
         log("fitting finished: the success message is shown");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
+        log_error(LogArea::Convert, "CONV-E03", "fitting styles stopped with an error (convert_errors.txt)",
+                  {{"state", state}});
     }
 }
 

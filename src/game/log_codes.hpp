@@ -1,0 +1,101 @@
+// ExtendedShops - the fixed codes of the log's warnings and errors (1.0.35). A code never changes its meaning; a new
+// problem gets a new number. docs/logging.md shows the same table for people: change both together.
+//
+// Code: <AREA>-<E|W><two digits>. E = error (a feature does not work), W = warning (something went wrong, the mod
+// went on). Info lines carry the code "-".
+#pragma once
+
+namespace extshops {
+
+struct LogCode {
+    const char* code;
+    const char* meaning;
+    const char* cause; // the likely cause
+    const char* where; // the unit that writes it
+};
+
+inline constexpr LogCode kLogCodes[] = {
+    {"CORE-E01", "the game is not the version the mod was made for: the mod stays off",
+     "a game update or a runner with another game build", "plugin/plugin_main.cpp"},
+    {"CORE-W01", "not every hook could be put in place: some features are off",
+     "another mod hooks the same game code, or a game update moved it", "shop/native_hooks.cpp"},
+    {"CORE-W02", "VISE refused the mod's tick: settings window and messages do not run", "VISE too old or failing",
+     "plugin/plugin_main.cpp"},
+    {"CORE-W03", "the last game session did not end normally", "the game crashed or was killed (Task Manager)",
+     "game/log.cpp"},
+    {"CORE-W04", "the mod's tick ran longer than 3 s: the game waited for it",
+     "a slow step (named in the line) or a lock held by another thread", "game/safe_lock.cpp"},
+    {"CORE-W05", "a lock was asked for again by the thread holding it: the mod went on instead of waiting",
+     "a hook called back into the mod while it held its lock", "game/safe_lock.cpp"},
+    {"SHOP-W01", "a style asks the shop for its own kits in a loop", "how that style is sorted in the game's tables",
+     "shop/native_aliases.cpp"},
+    {"SHOP-W02", "the mod's logo was dropped from the game's picture store", "memory pressure in the game",
+     "plugin/plugin_main.cpp"},
+    {"SHOP-W03", "the shop menu could not be moved off a tile", "end of the list both ways",
+     "styles/hair_variants.cpp"},
+    {"STYL-W01", "kept NPC styles could not be put back on after a load",
+     "the character was not ready or the kits were "
+     "not loaded in time",
+     "styles/kept_styles.cpp"},
+    {"STYL-W02", "the game's purchase record type was not found", "first start without a shop visit yet",
+     "styles/kept_styles.cpp"},
+    {"STYL-W03", "older NPC make-ups or nails could not be used up", "the inventory did not answer",
+     "styles/kept_styles.cpp"},
+    {"STYL-W04", "a style could not be removed", "the game kept the item worn", "styles/kept_styles_removal.cpp"},
+    {"STYL-W05", "tied-back hair could not go into a shop preview", "the hairstyle's kits were not loaded",
+     "styles/kept_styles_tied_hair.cpp"},
+    {"STYL-W06", "the player's look could not be read for the worn styles list", "loading screen or no player yet",
+     "styles/worn_styles.cpp"},
+    {"STYL-W07", "the tattoo studio menu could not be moved off a tile", "no direction reached another tile",
+     "styles/tattoo_camera.cpp"},
+    {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
+     "styles/kept_styles_face_camera.cpp"},
+    {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",
+     "styles/kept_styles_underwear.cpp"},
+    {"CONV-E01", "esconvert.exe could not be started", "file missing (assets\\esconvert.exe) or blocked by antivirus",
+     "fit/convert.cpp"},
+    {"CONV-E02", "the game folder was not found: nothing can be converted",
+     "an unusual install; set [Convert] "
+     "game_folder= in the ini",
+     "fit/convert.cpp"},
+    {"CONV-E03", "the conversion stopped with an error", "see convert_errors.txt beside the ini", "fit/convert.cpp"},
+    {"CONV-W01", "esconvert could not be tied to the game: it may outlive a game crash",
+     "Windows refused the job "
+     "object",
+     "fit/convert.cpp"},
+    {"CONV-W02", "measuring a kind of style failed", "see convert_measure_errors.txt", "fit/convert.cpp"},
+    {"CONV-W03", "the short run for reported styles could not start", "esconvert.exe missing or blocked",
+     "fit/convert.cpp"},
+    {"FIT-E01", "the game cannot open a converted file: the game's own model is used for it",
+     "the file is damaged or was deleted while the game ran", "fit/body_fit_guard.cpp"},
+    {"FIT-W01", "converted styles are off for this start: the last session ended while they were on",
+     "a crash in the last session", "plugin/plugin_main.cpp"},
+    {"FIT-W02", "the game's file opening was not found: converted files are not checked",
+     "a runner that loads the "
+     "game in another way",
+     "fit/body_fit_guard.cpp"},
+    {"UI-W01", "the game's alert could not be shown: the message went to another place", "a menu was open",
+     "ui/notify.cpp"},
+    {"UI-W02", "the banner picture could not be decoded: the window shows without it", "damaged mod file",
+     "ui/mod_gui.cpp"},
+    {"UPD-W01", "GitHub could not be reached: no update check this time", "offline, firewall or a timeout",
+     "plugin/update_check.cpp"},
+    {"UPD-W02", "GitHub's answer had no release tag", "GitHub changed its answer or limited the requests",
+     "plugin/update_check.cpp"},
+    {"UPD-W03", "the update check's thread could not start", "Windows refused a new thread", "plugin/update_check.cpp"},
+};
+
+// The table's entry for a code, nullptr for "-" or an unknown one.
+inline const LogCode* find_log_code(const char* code)
+{
+    for (const LogCode& c : kLogCodes) {
+        const char *a = c.code, *b = code;
+        while (*a && *a == *b)
+            ++a, ++b;
+        if (!*a && !*b)
+            return &c;
+    }
+    return nullptr;
+}
+
+} // namespace extshops

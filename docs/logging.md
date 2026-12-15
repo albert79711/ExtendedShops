@@ -1,0 +1,77 @@
+# Logs and log codes
+
+ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
+
+| File | What is in it |
+|---|---|
+| `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
+| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev` |
+| `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended |
+| `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
+| `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB |
+
+## A line
+
+```
+05:12:03.004 | WARN  | convert | CONV-W02 | measuring hair failed (see convert_measure_errors.txt) | kind=hair
+```
+
+time (with milliseconds) | level | area | code (`-` for info lines) | text | `key=value` details (left out when there
+are none). A text over several lines goes on indented by four spaces. The same line many times in a row is written
+once, then `same as above xN`.
+
+## Levels
+
+| Level | Written |
+|---|---|
+| `ERROR` | always: a feature does not work |
+| `WARN` | always: something went wrong, the mod went on |
+| `INFO` | always (ini `[Log] level=warn` or `error` leaves them out) |
+| `DEBUG` | only with `developer=1`, for the parts in `[Log] debug_areas` (default `all`) |
+| `TRACE` | only with `developer=1`, for the parts in `[Log] trace_areas` (default none) |
+
+Ini section `[Log]`: `level`, `debug_areas`, `trace_areas` (`all` or a list such as `styles,convert`),
+`archive_days` (14), `archive_mb` (64).
+
+The mod's menu has a **Status** page (what runs, problems of this session, newest lines) and a **Logs** page (files,
+sizes, open the folder, remove old logs, clear all logs).
+
+## Codes
+
+A code never changes its meaning; a new problem gets a new number. `E` = error, `W` = warning.
+The same table is in `src/game/log_codes.hpp`.
+
+| Code | Meaning | Likely cause | Written in |
+|---|---|---|---|
+| `CORE-E01` | the game is not the version the mod was made for: the mod stays off | a game update or a runner with another game build | `src/plugin/plugin_main.cpp` |
+| `CORE-W01` | not every hook could be put in place: some features are off | another mod hooks the same game code, or a game update moved it | `src/shop/native_hooks.cpp` |
+| `CORE-W02` | VISE refused the mod's tick: settings window and messages do not run | VISE too old or failing | `src/plugin/plugin_main.cpp` |
+| `CORE-W03` | the last game session did not end normally | the game crashed or was killed (Task Manager) | `src/game/log.cpp` |
+| `CORE-W04` | the mod's tick ran longer than 3 s: the game waited for it | a slow step (named in the line) or a lock held by another thread | `src/game/safe_lock.cpp` |
+| `CORE-W05` | a lock was asked for again by the thread holding it: the mod went on instead of waiting | a hook called back into the mod while it held its lock | `src/game/safe_lock.cpp` |
+| `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
+| `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
+| `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
+| `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
+| `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
+| `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |
+| `STYL-W04` | a style could not be removed | the game kept the item worn | `src/styles/kept_styles_removal.cpp` |
+| `STYL-W05` | tied-back hair could not go into a shop preview | the hairstyle's kits were not loaded | `src/styles/kept_styles_tied_hair.cpp` |
+| `STYL-W06` | the player's look could not be read for the worn styles list | loading screen or no player yet | `src/styles/worn_styles.cpp` |
+| `STYL-W07` | the tattoo studio menu could not be moved off a tile | no direction reached another tile | `src/styles/tattoo_camera.cpp` |
+| `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
+| `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
+| `CONV-E01` | esconvert.exe could not be started | file missing (assets\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
+| `CONV-E02` | the game folder was not found: nothing can be converted | an unusual install; set [Convert] game_folder= in the ini | `src/fit/convert.cpp` |
+| `CONV-E03` | the conversion stopped with an error | see convert_errors.txt beside the ini | `src/fit/convert.cpp` |
+| `CONV-W01` | esconvert could not be tied to the game: it may outlive a game crash | Windows refused the job object | `src/fit/convert.cpp` |
+| `CONV-W02` | measuring a kind of style failed | see convert_measure_errors.txt | `src/fit/convert.cpp` |
+| `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
+| `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
+| `FIT-W01` | converted styles are off for this start: the last session ended while they were on | a crash in the last session | `src/plugin/plugin_main.cpp` |
+| `FIT-W02` | the game's file opening was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
+| `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
+| `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
+| `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |
+| `UPD-W02` | GitHub's answer had no release tag | GitHub changed its answer or limited the requests | `src/plugin/update_check.cpp` |
+| `UPD-W03` | the update check's thread could not start | Windows refused a new thread | `src/plugin/update_check.cpp` |

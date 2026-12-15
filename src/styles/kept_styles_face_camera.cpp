@@ -70,7 +70,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         checked = true;
         if (GetEnvironmentVariableW(kFaceCamMark, nullptr, 0)) {
             face_cam_off(host, false);
-            log("random look: face camera of the instance before the reload switched off");
+            log_random("random look: face camera of the instance before the reload switched off");
         }
     }
     const auto what = static_cast<RandomWhat>(g_random_what.load());
@@ -86,7 +86,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     if (!want) {
         if (g_face_cam) {
             face_cam_off(host, true);
-            log("random look: face camera off");
+            log_random("random look: face camera off");
         } else if (g_face_cam_recheck && GetTickCount64() >= g_face_cam_recheck) {
             g_face_cam_recheck = 0;
             if (!shop_menu_open()) {
@@ -100,7 +100,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                 c.push_i32(0);
                 if (render)
                     host.invoke_native(render, c);
-                log("random look: script cameras switched off once more");
+                log_random("random look: script cameras switched off once more");
             }
         }
         return;
@@ -155,7 +155,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         if (host.invoke_native(create, c) != VISE_OK || !(g_face_cam = c.return_i32())) {
             static bool told = false;
             if (!told)
-                log("random look: the face camera could not be made");
+                warn(LogArea::Random, "RAND-W01", "random look: the face camera could not be made");
             told = true;
             return;
         }
@@ -193,7 +193,8 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         r.push_bool(false);
         r.push_i32(0);
         host.invoke_native(render, r);
-        log("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y, face.z);
+        log_random("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y,
+                   face.z);
     }
 }
 
@@ -226,7 +227,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             open = false;
             if (open_ped.valid() && in_game)
                 clip(open_ped, open_outro, open_dict);
-            log("random look: grillz mouth closed again");
+            log_random("random look: grillz mouth closed again");
         }
         return;
     }
@@ -247,7 +248,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             static uint32_t told = 0;
             if (told != dict) {
                 told = dict;
-                log("random look: grillz mouth: clip dictionary %08X asked for", dict);
+                log_random("random look: grillz mouth: clip dictionary %08X asked for", dict);
             }
             return;
         }
@@ -266,7 +267,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         open_ped = ped;
         open_dict = dict;
         open_outro = outro;
-        log("random look: grillz mouth open (clip %08X of %08X %s)", intro, dict, ok ? "played" : "NOT played");
+        log_random("random look: grillz mouth open (clip %08X of %08X %s)", intro, dict, ok ? "played" : "NOT played");
         return;
     }
     if (!is_playing(loop) && !is_playing(intro))
