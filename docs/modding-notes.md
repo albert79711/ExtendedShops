@@ -310,6 +310,21 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - The search asks `VirtualQuery` once per region: a query inside a large committed region looks through it to its
   end (several ms), which made the game stutter for minutes when it was asked per 64 KB step (dev.52).
 
+## Where a booked item goes (2026-12-15)
+
+- The add record (`type_D21B3990DF027728`, shared.cs func_219DB1): +8 reason, +0x24 item, +0x28 count, +0x2C parent
+  instance (16 bytes), +0x3C slot under that parent, +0x40 pathset (FFFFFFFF when a parent is given). The shops' own
+  add record of beard `078C943A` names parent `80000000:459582302BBD3F` and slot `1EEEB258`.
+- Booked by the pathset alone (parent empty), a style is held (count 1, the save keeps it) but never gets a worn mark:
+  the game does not dress it after a load. Booked with the parent and slot `05A6C39D` (the purchase transaction's own
+  slot, a separate argument of the put-in, not the item's slot) the game answers and adds nothing (count 0).
+- The item's slot is what `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventory, item, pathset, 1, &array)` lists (shared.cs
+  func_03747A reads it for the put-in record): array object count at +8, entry size 0x20 at +0x10, entries from
+  +0x28 (parent instance, item at +0x10, slot at +0x14, quantity at +0x18), also for an item not held yet.
+  Purchases seen: tattoo slot `68146FBF`, hair `D1845892`. dev.79 books into that place.
+- `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
+  inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
+
 ## Teeth and grillz
 
 - Every adult ped wears the same teeth: `teethmodular_fr1_000_regular_ws00_full` (female) and

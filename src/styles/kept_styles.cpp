@@ -1444,6 +1444,7 @@ struct BookJob {
     uint32_t inventory = 0;
     std::vector<uint32_t> items;
     std::vector<uint32_t> asked;
+    std::vector<uint32_t> placed; // booked into the place the game names (parent + slot), checked at check_at
     uint64_t next_at = 0;
     uint64_t check_at = 0;
     bool waiting = false;
@@ -1771,15 +1772,44 @@ void book_one_style(BookJob& job, uint32_t item)
     }
     int64_t answer = -1;
     const uint32_t place_like = virtual_template(item);
-    // The slot form under the appearance parent (dev.75-77) was answered but added nothing (log 2026-12-15
-    // 12:15:27, count 0 for every style): the pathset form stays until the shops' own add is understood.
-    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
-    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
+    // Into the place the game itself gives the item, like a shop's purchase: only there can it be worn (the pathset
+    // form held styles at count 1 that never got a worn mark, 2026-12-15). dev.77 named slot 05A6C39D there, which is
+    // the purchase's own slot and not the item's: count 0.
+    BookPlace place;
+    const bool placed = booking_place_of(job.inventory, item, place_like, place);
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer, placed ? &place : nullptr);
+    char where[80] = "by its pathset (the game names no place)";
+    if (placed)
+        std::snprintf(where, sizeof where, "into %llX:%llX slot %08X", static_cast<unsigned long long>(place.parent[0]),
+                      static_cast<unsigned long long>(place.parent[1]), place.slot);
+    log("booking: %08X (placed like %08X) into inventory %08X %s: %s (answer %llX)", item, place_like, job.inventory,
+        where,
         step == BookItem::Asked       ? "the game was asked to add it"
         : step == BookItem::NoPathset ? "the item database names no place for it"
                                       : "calls or record type missing",
         static_cast<unsigned long long>(answer));
     job.asked.push_back(item);
+    if (placed && step == BookItem::Asked)
+        job.placed.push_back(item);
+}
+
+// A style the game did not take into the place it named is booked by its pathset after all, so it is held at least
+// (the save keeps it). Logged as a warning: the place should always work. True when one was booked again.
+bool book_unplaced_styles_by_pathset(BookJob& job)
+{
+    bool again = false;
+    for (const uint32_t item : job.placed) {
+        if (inventory_item_count(job.inventory, item))
+            continue;
+        int64_t answer = -1;
+        const BookItem step = book_inventory_item(job.inventory, item, virtual_template(item), &answer);
+        warn(LogArea::Styles, "STYL-W08",
+             "booking: %08X not taken into the place the game named, booked by its pathset (%s, answer %llX)", item,
+             step == BookItem::Asked ? "asked" : "not possible", static_cast<unsigned long long>(answer));
+        again = true;
+    }
+    job.placed.clear();
+    return again;
 }
 
 // A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
@@ -1802,6 +1832,10 @@ void book_next_style()
     BookJob& job = g_book_job;
     const uint64_t now = GetTickCount64();
     if (job.check_at && now >= job.check_at) {
+        if (book_unplaced_styles_by_pathset(job)) {
+            job.check_at = now + 1500;
+            return;
+        }
         job.check_at = 0;
         mark_booked_styles_worn(job);
         log_booked_counts(job);

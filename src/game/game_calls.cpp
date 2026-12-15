@@ -100,7 +100,6 @@ enum InventoryCall : size_t {
     kBuyableAward,
     kAwardValid,
     kUseStackable,
-    kFindGuidAtSlot,
     kInventoryCallCount
 };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
@@ -117,7 +116,6 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::ITEMDATABASE_IS_BUYABLE_AWARD_VALID", 0xC05BDDEBB318ACDFull, 0x03E8DF10u},
     {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
     {"INVENTORY::_INVENTORY_USE_STACKABLE_ITEM", 0x57630A15EAAA0AC4ull, 0x03E8B8B0u},
-    {"INVENTORY::_INVENTORY_FIND_GUID_AT_SLOT", 0x1CBF7518D855D957ull, 0x03E89E30u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 // The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
@@ -256,16 +254,6 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
-// The appearance wrapper's parent: what the shops' scripts ask before they address an appearance item
-// (_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out), shared.cs type_0A72FDD31C2E680C).
-bool appearance_parent_of(uint32_t inventory, uint64_t (&parent)[2])
-{
-    uint64_t res[4];
-    parent[0] = parent[1] = 0;
-    return call_inventory(kFindGuidAtSlot, {inventory, 4, reinterpret_cast<uint64_t>(&parent[0])}, res) &&
-           (res[0] & 0xFF) != 0 && (parent[0] != 0 || parent[1] != 0);
-}
-
 // The item's guid when it sits in this slot under this parent (INVENTORY_GET_GUID_FROM_ITEMID with the parent given).
 bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint32_t item, uint32_t slot,
                           uint64_t (&guid)[2])
@@ -333,10 +321,11 @@ bool use_up_inventory_item(uint32_t inventory, uint32_t item)
 // handlers nothing else stops working.
 namespace {
 
-enum BookingCall : size_t { kAddItemByGuid, kItemPathset, kBookingCallCount };
+enum BookingCall : size_t { kAddItemByGuid, kItemPathset, kItemsForSlot, kBookingCallCount };
 constexpr NativeSite kBookingSites[kBookingCallCount] = {
     {"INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID", 0x89A26B655BE4EE2Cull, 0x03E89270u},
     {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_PATHSET", 0xCEE738C70BBAD317ull, 0x03E8D6A0u},
+    {"INVENTORY::_GET_ALL_INVENTORY_ITEMS_FOR_SLOT", 0x700BF7CCD29D042Bull, 0x03E849D0u},
 };
 Handler g_booking_handlers[kBookingCallCount] = {};
 
@@ -374,37 +363,86 @@ bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4])
 // The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt from the game's own
 // check of one, native_aliases learn_add_record_type; other records have other types),
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
-// count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
-// (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer)
+// count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C the slot under that parent,
+// +0x40 the item's pathset (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5); FFFFFFFF when a parent is given).
+namespace {
+
+constexpr uint32_t kBookReason = 0xE4DF46D5u;
+
+// The item's pathset, or that of the item it copies (place_like) when an NPC style's copied entries name none.
+// A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
+// signed test took for "none" in 0.32.377). 0: none, or the call is missing.
+uint32_t booking_pathset(uint32_t item, uint32_t place_like)
 {
-    constexpr uint32_t kReason = 0xE4DF46D5u;
+    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
+    uint64_t res[4];
+    for (const uint32_t asked : {item, place_like})
+        if (asked && call_booking(kItemPathset, {asked, kBookReason, 0}, res) &&
+            is_pathset(static_cast<uint32_t>(res[0])))
+            return static_cast<uint32_t>(res[0]);
+    return 0;
+}
+
+} // namespace
+
+// Where the game itself puts the item: _GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventory, item, pathset, 1, &array), the
+// call the shops' scripts read their put-in record's slot from (shared.cs func_0101D7 via func_03747A). The array
+// object keeps its count at +8, its entry size (0x20) at +0x10 and its entries from +0x28; an entry holds the parent
+// instance (+0), the item (+0x10), the slot (+0x14) and the quantity (+0x18), also for an item the inventory does not
+// hold yet (watch lines 2026-12-12 23:30: beard D34B1C10 -> parent 80000000:459582302BBD3F, slot 1EEEB258; the
+// shop's own add record of beard 078C943A names that same parent and slot).
+bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place)
+{
+    place = BookPlace{};
+    const uint32_t pathset = booking_pathset(item, place_like);
+    uint64_t array = 0, res[4];
+    if (!pathset ||
+        !call_booking(kItemsForSlot, {inventory, item, pathset, 1, reinterpret_cast<uint64_t>(&array)}, res))
+        return false;
+    const auto* head = reinterpret_cast<const uint64_t*>(array);
+    if (array < 0x10000 || (array & 7) || !readable(head, 0x28) || static_cast<uint32_t>(head[2]) != 0x20)
+        return false;
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(head[1]), 16);
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto* entry = reinterpret_cast<const uint8_t*>(array + 0x28 + i * 0x20);
+        if (!readable(entry, 0x20))
+            return false;
+        uint32_t entry_item = 0, slot = 0;
+        std::memcpy(&entry_item, entry + 0x10, 4);
+        std::memcpy(&slot, entry + 0x14, 4);
+        if (entry_item != item || !slot || slot == 0xFFFFFFFFu)
+            continue;
+        std::memcpy(place.parent, entry, 16);
+        place.slot = slot;
+        return place.parent[0] != 0 || place.parent[1] != 0;
+    }
+    return false;
+}
+
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer,
+                             const BookPlace* place)
+{
     if (game_answer)
         *game_answer = -1;
     if (!booking_ready() || !inventory_calls_ready())
         return BookItem::CallsMissing;
     uint64_t res[4];
-    // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
-    // A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
-    // signed test took for "none" in 0.32.377).
-    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
-    uint32_t pathset = 0;
-    for (const uint32_t asked : {item, place_like}) {
-        if (!asked || is_pathset(pathset))
-            continue;
-        if (!call_booking(kItemPathset, {asked, kReason, 0}, res))
-            return BookItem::CallsMissing;
-        pathset = static_cast<uint32_t>(res[0]);
-    }
-    if (!is_pathset(pathset))
+    // With a place the record names it like the shop's own (parent + slot, pathset FFFFFFFF); without one the game
+    // places the item by its pathset, where it is held but cannot be worn (count 1, never a worn mark, 2026-12-15).
+    const uint32_t pathset = place ? 0xFFFFFFFFu : booking_pathset(item, place_like);
+    if (!pathset)
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
     const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);
     std::memcpy(record + 0x00, &type, 8);
-    std::memcpy(record + 0x08, &kReason, 4);
+    std::memcpy(record + 0x08, &kBookReason, 4);
     std::memcpy(record + 0x24, &item, 4);
     const int32_t count = 1;
     std::memcpy(record + 0x28, &count, 4);
+    if (place) {
+        std::memcpy(record + 0x2C, place->parent, 16);
+        std::memcpy(record + 0x3C, &place->slot, 4);
+    }
     std::memcpy(record + 0x40, &pathset, 4);
     if (!call_booking(kAddItemByGuid, {inventory, reinterpret_cast<uint64_t>(record)}, res))
         return BookItem::CallsMissing;

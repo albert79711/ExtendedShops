@@ -10,8 +10,6 @@ namespace extshops {
 
 namespace {
 
-constexpr uint32_t kAppearanceSlot = 0x05A6C39Du; // the slot every purchase record of the shops names
-
 std::string guid_text(const uint64_t (&g)[2])
 {
     char b[48];
@@ -24,14 +22,15 @@ std::string guid_text(const uint64_t (&g)[2])
 
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
 {
-    uint64_t parent[2];
-    const bool has_parent = appearance_parent_of(inventory, parent);
     for (const uint32_t item : items) {
+        BookPlace place;
+        const bool placed = booking_place_of(inventory, item, virtual_template(item), place);
         uint64_t guid[2];
-        const bool in_slot = has_parent && inventory_guid_under(inventory, parent, item, kAppearanceSlot, guid);
-        log("booking: place of %08X in inventory %08X: count %u, equipped %d, under the appearance parent %s: %s", item,
-            inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
-            has_parent ? guid_text(parent).c_str() : "(not found)", in_slot ? guid_text(guid).c_str() : "not there");
+        const bool there = placed && inventory_guid_under(inventory, place.parent, item, place.slot, guid);
+        log("booking: place of %08X in inventory %08X: count %u, equipped %d, place the game names %s slot %08X: %s",
+            item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
+            placed ? guid_text(place.parent).c_str() : "(none)", place.slot,
+            there ? guid_text(guid).c_str() : "not there");
     }
 }
 
