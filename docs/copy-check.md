@@ -1,7 +1,7 @@
 # Sort styles and Find copies
 
 Both tools start from the mod window's **Sort & check** page (since 1.1.0-dev.150, for every player; before that
-they were developer tools in the random look panel). The guide's [Sort & check](guide.md#sort--check) says what they
+they were developer tools in the random look panel). The guide's [Sort & check](guide.md#help-sorting) says what they
 are for; this page lists what they compare and every button. Each tool runs inside random mode: the menu turns it on,
 and <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> ends the tool and random mode together, so the look of before comes
 back. **Export my sorting** writes `category_fixes.txt` and `copy_check.txt` into one file in
