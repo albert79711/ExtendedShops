@@ -38,7 +38,9 @@ bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 // Hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
-std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base);
+// Walks the kit stores for hairstyles the mod does not list, about 1 ms per call. True once the walk is through:
+// `found` then holds them. Script thread.
+bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& found);
 
 void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: an item's UI data as hex
 
@@ -49,9 +51,10 @@ bool kit_store_code_matches(uintptr_t image_base);
 
 // NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
 // studios sell has one (2CD39019 = Silver), and the shop shows them black. Gives the NPC piercings in the game's kit
-// stores `material` where theirs is 0. Returns how many records were changed now; `in_store` gets how many NPC
-// piercing records the stores hold. Script thread.
-size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store = nullptr);
+// stores `material` where theirs is 0. Walks about 1 ms per call and goes on where it stopped; true once the walk is
+// through: `changed` then holds how many records it changed, `in_store` how many NPC piercing records the stores
+// hold. Script thread.
+bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, size_t& changed, size_t& in_store);
 // A piercing is about to be seen (a shop preview, a kept style back in the kit store): the next tick gives the NPC
 // piercings their metal. Any thread.
 void npc_piercings_need_metal();

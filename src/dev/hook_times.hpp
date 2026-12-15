@@ -18,6 +18,7 @@ enum class Timed {
     TextLookup,
     UiData,
     MenuBinding,
+    MenuBindingMod, // the mod's own part of MenuBinding, without the game's binding
     Pictures,
     Count
 };

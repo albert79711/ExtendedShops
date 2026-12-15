@@ -426,10 +426,11 @@ uint64_t ms_since_last_preview()
 
 void on_purchase_checked(uint32_t error)
 {
-    // Research (NPC make-up, 2026-12-11: a second purchase stacks on the first, no tick): what the shop's script
-    // changes in the inventory at a purchase, and every item call about a make-up being bought.
+    // Research (NPC make-up, 2026-12-11: a second purchase stacks on the first, no tick): every item call about a
+    // make-up being bought. The menu checks the list at every highlight, so the trace of all item calls starts only
+    // at a purchase's own check (native_aliases.cpp; dev.92: a trace at every highlight wrote ~1200 lines a second
+    // while a tab's tiles came in).
     if (g_options.developer) {
-        trace_item_natives(20000);
         const uint32_t kit = last_previewed_kit();
         if (const size_t v = virtual_style_index(kit);
             v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Makeup) {
