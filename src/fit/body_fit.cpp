@@ -662,6 +662,36 @@ bool repl_tick(int rig, double budget_ms = 15.0)
     g_repl_pass_on = false;
     return any;
 }
+// Brows and lashes made for the other body (a brow or lash make-up, an NPC Brows style, Lucia's own brows inside
+// the game's make-ups) stand in on the played character with that character's own brows / lashes. Their converted
+// files rarely get the slot: browsflat_fr1_000 (Lucia's brows, in most brow make-ups) and the common lash models
+// are worn by Lucia and by nearly every woman nearby, so the slot keeps the female file and Jason showed brow and
+// lash strands 9 cm low across nose and cheek (Nico 2026-12-15 15:08, log "kit 2E50B2E8 slots in use ... want
+// r2"). A slot that already streams the converted file keeps it (pair_for asks replaced_now first).
+const RigPair* own_face_piece_for(uint64_t model, int rig)
+{
+    if (rig != 1 && rig != 2)
+        return nullptr;
+    static std::unordered_map<uint64_t, uint8_t> other_body_piece; // model -> flag, for the body it is NOT made for
+    static std::once_flag built;
+    std::call_once(built, [] {
+        for (const FacePartModel& f : kFacePartModels)
+            if (f.body)
+                other_body_piece[(f.model << 2) ^ uint64_t(f.body == 1 ? 2 : 1)] = f.flag;
+    });
+    const auto it = other_body_piece.find((model << 2) ^ uint64_t(rig));
+    if (it == other_body_piece.end())
+        return nullptr;
+    // player_story000_01 = Jason's own pieces, _00 = Lucia's (the pairs of 0.32.184 in rig_pairs.hpp)
+    static const RigPair kOwn[] = {
+        {0, 0xBF639A8546D0B208ull, 2}, // lashes -> player_story000_01_lashesnatural_mr1_000_full
+        {0, 0x349A49614E216AB8ull, 2}, // brows -> player_story000_01_browsflat_mr1_000_medium_m_full
+        {0, 0x8EDB7A29D80DED8Dull, 1}, // lashes -> player_story000_00_lashesnatural_fr1_000_full
+        {0, 0x45F1A7AE9D081E38ull, 1}, // brows -> player_story000_00_browsangle_fr1_000_medium_n_full
+    };
+    const int i = (rig == 2 ? 0 : 2) + (it->second == 2 ? 1 : 0);
+    return &kOwn[i];
+}
 const RigPair* pair_for(uint64_t model, int rig)
 {
     if (replaced_now(model, rig))
@@ -686,7 +716,7 @@ const RigPair* pair_for(uint64_t model, int rig)
     for (const RigPair& p : kRigPairs)
         if (p.from == model && p.rig == rig)
             return &p;
-    return nullptr;
+    return own_face_piece_for(model, rig);
 }
 bool is_grill(uint64_t to) { return to == 0x9B29D574E588E437ull || to == 0x2767914AD41EAA07ull; }
 

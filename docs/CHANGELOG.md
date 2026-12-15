@@ -92,6 +92,9 @@ Restart needed: yes
   barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+- The NPC hair colour tabs (by colour family) hold the same colours every time a barber is opened; a colour
+  stood in two tabs or none before, depending on what the game had loaded. 36 more colours have a fixed family.
+- 26 NPC body tattoos of two kinds no studio sells (Alligator, Cherub) were in no tab; they are under the torso now.
 - Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the
   preview took off goes back on when you leave the shop. The preview of each tile shows only its own kind taken off
   (your own hairstyle in place of the mod's), and removing make-up or brows gives back the character's own brows.

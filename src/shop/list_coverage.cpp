@@ -169,7 +169,14 @@ void list_coverage_tick(const std::wstring& dir, const char* version, const List
     if (g_quiet_seconds < 3.0)
         return;
     g_changed = false;
-    write_coverage(dir + L"shop_coverage.txt", version, switches);
+    const std::wstring file = dir + L"shop_coverage.txt";
+    // The first write of a session keeps the last session's file (a studio opened only then was lost, dev.112).
+    static bool kept_last = false;
+    if (!kept_last) {
+        kept_last = true;
+        MoveFileExW(file.c_str(), (dir + L"shop_coverage.previous.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+    write_coverage(file, version, switches);
 }
 
 } // namespace extshops
