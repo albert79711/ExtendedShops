@@ -111,6 +111,7 @@ std::atomic<int> g_start_asked{0};
 std::atomic<uint64_t> g_start_asked_at{0};
 constexpr uint64_t kStartSettleMs = 1500, kStartGiveUpMs = 15000;
 bool g_from_menu = false; // the check running now came from the mod window: leaving it ends random mode too
+std::atomic<void (*)()> g_menu_check_closed{nullptr}; // the plugin's way back to the window
 
 // The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
 std::string hex8(uint32_t k)
@@ -1234,6 +1235,8 @@ void start_asked_tick()
 
 } // namespace
 
+void kept_styles_on_menu_check_closed(void (*fn)()) { g_menu_check_closed = fn; }
+
 void kept_styles_start_check(bool sort)
 {
     if (g_copy_check.load()) {
@@ -1338,8 +1341,11 @@ bool copy_check_event(uint32_t ev)
         g_random_include_gen.fetch_add(1);
         // Started from the mod window: random mode was only the way in, so the look before comes back at once
         // (before dev.150 the random look's panel stayed, a second step nobody expected there).
-        if (from_menu)
+        if (from_menu) {
             kept_styles_random_mode(false);
+            if (void (*back)() = g_menu_check_closed.load())
+                back();
+        }
         return true;
     }
     if (g_groups[g_group].sort && sort_event(ev))

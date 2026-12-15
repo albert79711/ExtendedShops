@@ -1611,6 +1611,12 @@ bool gui_in_setup()
     return g_state.open && g_state.setup;
 }
 
+int gui_page()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.page;
+}
+
 void gui_set_page(int page)
 {
     std::lock_guard<std::mutex> lock(g_mutex);

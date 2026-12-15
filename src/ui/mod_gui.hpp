@@ -80,6 +80,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages);
 // The page shown (index), e.g. to jump to the last page.
 void gui_set_page(int page);
+int gui_page(); // the page shown now (the cursor of each page is kept while the window is closed)
 // A window over the menu with text only ("name: value" lines in two columns, a line that starts with a tab as plain
 // text, other lines as headings);
 // it scrolls and can only be closed (back / select), the menu stays open under it
