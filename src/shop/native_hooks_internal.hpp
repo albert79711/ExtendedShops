@@ -33,6 +33,7 @@
 #include "generated/virtual_styles.hpp"
 #include "generated/shop_item_kinds.hpp"
 #include "generated/style_kinds.hpp"
+#include "shop/category_fixes.hpp"
 
 #include <MinHook.h>
 
@@ -191,17 +192,20 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcTattooTabNode + 10, 0x04E63643u, true, false, -1, kAllPages, "tattoos, right leg back"},
     // Piercings: every NPC piercing (235 of 293 have kit category 1B2AE76C, which only story piercings outside the
     // studio rows have, so by category the tab held 52).
-    // By kind (1.1.0-dev.97, generated/style_kinds.hpp): sets first.
+    // By where they sit (generated/style_kinds.hpp; 1.1.0-dev.99, Nico 2026-12-15: earrings apart from the face's
+    // piercings): sets first.
     {kNpcPiercingTabNode, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
      "piercings, sets", 0, 0, KindFilter::PiercingKind, 1},
     {kNpcPiercingKindTabNode + 0, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
-     "piercings, studs", 0, kNpcPiercingTabNode, KindFilter::PiercingKind, 2},
+     "piercings, earrings", 0, kNpcPiercingTabNode, KindFilter::PiercingKind, 2},
     {kNpcPiercingKindTabNode + 1, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
-     "piercings, hoops", 0, kNpcPiercingKindTabNode + 0, KindFilter::PiercingKind, 3},
+     "piercings, nose", 0, kNpcPiercingKindTabNode + 0, KindFilter::PiercingKind, 3},
     {kNpcPiercingKindTabNode + 2, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
-     "piercings, bars and drops", 0, kNpcPiercingKindTabNode + 1, KindFilter::PiercingKind, 4},
+     "piercings, lips", 0, kNpcPiercingKindTabNode + 1, KindFilter::PiercingKind, 4},
     {kNpcPiercingKindTabNode + 3, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
-     "piercings, other", 0, kNpcPiercingKindTabNode + 2, KindFilter::PiercingKind, 0},
+     "piercings, brows", 0, kNpcPiercingKindTabNode + 2, KindFilter::PiercingKind, 5},
+    {kNpcPiercingKindTabNode + 4, 0x9AB9D8BEu, true, false, static_cast<int>(StyleGroup::Piercings), kAllPages,
+     "piercings, other", 0, kNpcPiercingKindTabNode + 3, KindFilter::PiercingKind, 0},
 };
 bool node_has_npc_kind_tab(uint32_t type, uint32_t node);
 bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node);

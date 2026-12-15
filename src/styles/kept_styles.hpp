@@ -196,7 +196,9 @@ void before_look_kits_fetched(uint32_t collection);                             
 void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
 // The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
 // the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).
+// hair_colour_family_of takes a correction made by hand (shop/category_fixes.hpp) first; _unfixed does not.
 uint8_t hair_colour_family_of(uint32_t kit);
+uint8_t hair_colour_family_unfixed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).

@@ -59,7 +59,7 @@ constexpr uint32_t kNpcMoustacheColorTabNode = 0xE57D5A6Bu;
 // 1.1.0-dev.97: NPC make-up by kind, one tab per page of the appearance table: kNpcMakeupTabNode holds lipstick
 // (page 11), these the pages 12-17 (eyeshadow, eyeliner, blush, brow make-up, lashes, other).
 constexpr uint32_t kNpcMakeupPageTabNode = 0xE57D5A71u; // + page - 12
-// NPC piercings by kind: kNpcPiercingTabNode holds the sets, these studs, hoops, bars and drops, other.
+// NPC piercings by where they sit: kNpcPiercingTabNode holds the sets, these earrings, nose, lips, brows, other.
 constexpr uint32_t kNpcPiercingKindTabNode = 0xE57D5A78u; // + kind - 2
 
 // Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind the last of them).

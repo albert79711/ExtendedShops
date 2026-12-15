@@ -1,0 +1,40 @@
+// ExtendedShops - corrections of the kind a style is filed under (which tab of a shop row lists it), made by hand.
+//
+// The mod files NPC styles by kind from what the game's data says (3D model names, colour family property); some
+// land in the wrong tab (Nico 2026-12-15: hair colours, hairstyles, earrings among the piercings). The copy check's
+// "Fix categories" (developer=1) walks the styles of a kind and moves one to another kind; the corrections are kept
+// in category_fixes.txt beside the ini, read at start and used by the shop tabs and the random look. The shop rows
+// are put together once per game, so a correction shows in the shop after a restart.
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+
+namespace extshops {
+
+// The lists a style can be moved in, and what a value means in each:
+// Hairstyle: the index in kNpcHairKindTabs (Short, Medium, Long, Braids, Buns, Ponytails, Dreads, Afro, Mohawk).
+// HairColour: the colour family (1 blonde ... 7 other, generated/hair_colour_families.hpp).
+// Beard: 0 beard, 1 moustache. Piercing: the kind of generated/style_kinds.hpp (0 other, 1 set, 2 earring ...).
+enum class FixList : uint8_t { Hairstyle, HairColour, Beard, Piercing };
+constexpr int kFixListCount = 4;
+
+const char* fix_list_name(FixList list);                          // "Hairstyles", ...
+uint8_t category_value_count(FixList list);                       // values are 0 .. count - 1 (some may have no name)
+const char* category_name(FixList list, uint8_t value);           // nullptr: no category of that value
+uint8_t next_category(FixList list, uint8_t value, bool forward); // the next value with a name, round
+
+// The corrected kind of `kit` in `list`; false when it was not corrected. Any thread.
+bool category_fix(FixList list, uint32_t kit, uint8_t& value);
+// Files `kit` under `value`; `own` is the kind the mod gives it without a correction (a move back to it removes
+// the correction). Writes the file.
+void set_category_fix(FixList list, uint32_t kit, uint8_t value, uint8_t own);
+size_t category_fix_count();
+// The kind `kit` is filed under in `list`: the mod's own (generated/style_kinds.hpp, hair_types.hpp, the colour
+// family) or, with `with_fix`, the corrected one when there is a correction.
+uint8_t category_of(FixList list, uint32_t kit, bool with_fix);
+// Reads the corrections (at start). The path is kept for set_category_fix.
+void category_fixes_load(const std::wstring& path, void (*log)(const std::string&));
+
+} // namespace extshops

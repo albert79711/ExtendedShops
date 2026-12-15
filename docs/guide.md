@@ -229,7 +229,7 @@ like the game's own.
   tab each, NPC hair colours one per colour family (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
   **Red & Fantasy**, **Other Colors**), NPC make-up one per kind (**Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**,
   **Brow Makeup**, **Lashes**, **Other Makeup**). The nail salon has **Fingernails** and **Toenails**, the tattoo
-  studio **Piercing Sets**, **Studs**, **Hoops**, **Bars & Drops** and **Other Piercings**, and every tattoo zone an
+  studio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** and **Other Piercings**, and every tattoo zone an
   **NPCs** tab. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
   own items and one for the NPC styles
 - **Variants tab:** NPC hairstyles that use the 3D model of a hairstyle the game sells are in a **Variants** tab
@@ -648,11 +648,12 @@ scripts in `tools/`).
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
+| `category_fixes.cpp` | Kinds corrected by hand (`category_fixes.txt`, made with Fix categories, [copy-check.md](copy-check.md)): which tab of a row lists an NPC style |
 | `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
-| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data |
+| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |

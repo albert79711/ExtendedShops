@@ -10,7 +10,7 @@ Writes src/generated/style_kinds.hpp:
 - kMoustacheKits: NPC beards that are moustaches (beardstache_, mustache_, page 5).
 - kHairStyleKinds: NPC hairstyles of a style with a tab of its own (1 braids, 2 buns, 3 ponytails, 4 afro,
   5 mohawk); dreads come from generated/hair_types.hpp, all others go by length.
-- kPiercingKinds: NPC piercings by kind (1 sets, 2 studs, 3 hoops, 4 bars, drops and dangles).
+- kPiercingKinds: NPC piercings by where they sit (1 sets, 2 earrings, 3 nose, 4 lips, 5 brows).
 usage: gen_style_kinds.py <repo folder>
 """
 import collections
@@ -68,16 +68,25 @@ def hair_kind(names):
 hair = {k: hair_kind(v) for k, v in hair_names.items()}
 hair = {k: v for k, v in hair.items() if v}
 
-PIERCING = (("multi", 1), ("stud", 2), ("hoop", 3), ("bar", 4), ("drop", 4), ("dangle", 4))
+# By where they sit (Nico 2026-12-15: "alle Ohrringe zaehlen als Piercings anstatt als Ohrringe"): the model names
+# say it, "piercingsmulti_..._combo_" is a set, "..._ear_..." and "piercinginv(earlobes|upear)..." sit in the ear.
+def piercing_kind(name):
+    if "_combo_" in name:
+        return 1  # sets
+    if "_ear_" in name or re.match(r"piercinginv(earlobes|upear)", name):
+        return 2  # earrings
+    for word, kind in (("nose", 3), ("lip", 4), ("brow", 5)):
+        if name.startswith("piercinginv" + word):
+            return kind
+    return 0
+
+
 piercings = {}
 for r in rigs:
-    if r["kind"] != "Piercings" or not r["model name"]:
-        continue
-    head = r["model name"].lower().split("_")[0]
-    for word, kind in PIERCING:
-        if head.endswith(word):
+    if r["kind"] == "Piercings" and r["model name"]:
+        kind = piercing_kind(r["model name"].lower())
+        if kind:
             piercings[int(r["kit"], 16)] = kind
-            break
 
 
 def table(f, name, rows):
@@ -97,7 +106,7 @@ with open(os.path.join(repo, "src/generated/style_kinds.hpp"), "w") as f:
         f.write(f"    0x{k:08X}u,\n")
     f.write("};\n// NPC hairstyles: 1 braids, 2 buns, 3 ponytails, 4 afro, 5 mohawk (others: by length).\n")
     table(f, "kHairStyleKinds", hair)
-    f.write("// NPC piercings: 1 sets, 2 studs, 3 hoops, 4 bars, drops and dangles (not listed: other).\n")
+    f.write("// NPC piercings by where they sit: 1 sets, 2 earrings, 3 nose, 4 lips, 5 brows (not listed: other).\n")
     table(f, "kPiercingKinds", piercings)
     f.write("} // namespace extshops\n")
 print(len(moustaches), "moustaches,", collections.Counter(hair.values()), "hair,", collections.Counter(piercings.values()), "piercings")

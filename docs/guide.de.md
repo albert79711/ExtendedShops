@@ -236,7 +236,7 @@ Kacheln sehen aus wie die des Spiels.
   einen Tab, NPC-Haarfarben einen pro Farbfamilie (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
   **Red & Fantasy**, **Other Colors**), NPC-Make-up einen pro Art (**Lipstick**, **Eyeshadow**, **Eyeliner**,
   **Blush**, **Brow Makeup**, **Lashes**, **Other Makeup**). Das Nagelstudio hat **Fingernails** und **Toenails**, das
-  Tattoostudio **Piercing Sets**, **Studs**, **Hoops**, **Bars & Drops** und **Other Piercings**, jede Tattoo-Zone
+  Tattoostudio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** und **Other Piercings**, jede Tattoo-Zone
   einen Tab **NPCs**. Facial Hair Color und Grillz, im Spiel Listen ohne Tabs, bekommen einen Tab für die Artikel des
   Spiels und einen für die NPC-Styles
 - **Tab für Varianten:** NPC-Frisuren, die das 3D-Modell einer Frisur aus dem Shop nutzen, stehen in einem Tab

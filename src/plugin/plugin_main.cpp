@@ -9,6 +9,7 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/process_end.hpp"
 #include "plugin/hot_reload.hpp"
+#include "shop/category_fixes.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
 
@@ -17,7 +18,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.98";
+constexpr const char* kVersion = "1.1.0-dev.99";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1203,6 +1204,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_styles);
     load_random_options(s);
     load_catalog();
+    // Kinds corrected by hand (Fix categories, developer=1): the shop tabs and the random look file styles by them.
+    extshops::category_fixes_load(g_dir + L"category_fixes.txt", &log_shop);
     configure_developer_dumps(s);
 
     configure_layout_research(s);

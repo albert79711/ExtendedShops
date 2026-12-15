@@ -597,6 +597,7 @@ int underwear_set_count();
 // An own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t {
     CopyCheck,
+    FixCategories,
     Randomize,
     Save,
     Previous,
@@ -688,7 +689,10 @@ void kept_styles_set_random_tag(int i, bool on);
 // Inside random mode: the groups of NPC styles with identical kit data one by one, each style put on in turn
 // (left / right), groups up / down, verdicts same / different into copy_check.txt. Nothing of it is kept.
 extern std::atomic<bool> g_copy_check;
-void copy_check_start(); // random mode must be on
+// Inside random mode too, with `sort`: Fix categories, the NPC styles of one kind at a time, each can be filed under
+// another kind (shop/category_fixes.hpp).
+void copy_check_start(bool sort); // random mode must be on
+const char* copy_check_title();   // the side panel's title: "Copy check" or "Fix categories"
 void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs

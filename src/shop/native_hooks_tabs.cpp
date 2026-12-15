@@ -16,39 +16,14 @@ bool is_hair_variant(uint32_t kit)
     return std::binary_search(std::begin(kHairVariantKits), std::end(kHairVariantKits), kit);
 }
 
-namespace {
-
-// The kind of an NPC style in one of the tables of generated/style_kinds.hpp, 0 when it is not listed.
-template <size_t N>
-uint8_t style_kind(const StyleKind (&table)[N], uint32_t kit)
-{
-    const StyleKind* const it =
-        std::lower_bound(table, table + N, kit, [](const StyleKind& k, uint32_t key) { return k.kit < key; });
-    return it != table + N && it->kit == kit ? it->kind : 0;
-}
-
-} // namespace
-
 // The hair kind tab an NPC hairstyle goes into: dreads, else its style's tab (braids, buns ...), else by length
-// (unknown: the short ones' tab). Every NPC hairstyle is in generated/hair_types.hpp and style_kinds.hpp (from the
-// model names), so a hairstyle stays in its tab whether its kit is in the kit store or not.
+// (unknown: the short ones' tab), unless a correction (shop/category_fixes.hpp) files it elsewhere. Every NPC
+// hairstyle is in generated/hair_types.hpp and style_kinds.hpp (from the model names), so a hairstyle stays in its
+// tab whether its kit is in the kit store or not.
 uint32_t hair_kind_tab_of(uint32_t kit)
 {
-    const HairKitType* const end = std::end(kHairKitTypes);
-    const HairKitType* const it = std::lower_bound(std::begin(kHairKitTypes), end, kit,
-                                                   [](const HairKitType& h, uint32_t k) { return h.kit < k; });
-    const uint8_t type = it != end && it->kit == kit ? it->type : 0;
-    if (type & 4)
-        return kNpcHairDreadsTabNode;
-    constexpr uint32_t kStyleTabs[] = {0,
-                                       kNpcHairBraidsTabNode,
-                                       kNpcHairBunsTabNode,
-                                       kNpcHairPonytailsTabNode,
-                                       kNpcHairAfroTabNode,
-                                       kNpcHairMohawkTabNode};
-    if (const uint8_t style = style_kind(kHairStyleKinds, kit); style && style < std::size(kStyleTabs))
-        return kStyleTabs[style];
-    return (type & 3) == 3 ? kNpcHairLongTabNode : (type & 3) == 2 ? kNpcHairMediumTabNode : kNpcTabNode;
+    const uint8_t kind = category_of(FixList::Hairstyle, kit, true);
+    return kind < std::size(kNpcHairKindTabs) ? kNpcHairKindTabs[kind] : kNpcTabNode;
 }
 
 bool is_npc_hair_kind_tab(uint32_t node)
@@ -611,10 +586,7 @@ void answer_npc_nails(NativeCallContext* c, uint32_t node)
 
 namespace {
 
-bool is_moustache(uint32_t kit)
-{
-    return std::binary_search(std::begin(kMoustacheKits), std::end(kMoustacheKits), kit);
-}
+bool is_moustache(uint32_t kit) { return category_of(FixList::Beard, kit, true) == 1; }
 
 // Whether an NPC style of the tab's group and pages belongs in this tab of its row. `unknown` is set for a hair colour
 // whose family is not known yet: it waits in the last family's tab until the list is made again.
@@ -632,7 +604,7 @@ bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
         return family == t.value || (!family && t.value == kLastHairColourFamily);
     }
     case KindFilter::PiercingKind:
-        return style_kind(kPiercingKinds, kit) == t.value;
+        return category_of(FixList::Piercing, kit, true) == t.value;
     case KindFilter::All:
         break;
     }

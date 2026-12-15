@@ -41,6 +41,28 @@ random look's own roll, so the look of before comes back when random mode ends a
 - The camera turns to the face for everything but tattoos and nails; grillz open the mouth; tattoos are shown in
   underwear (switched off again when the check leaves tattoos, unless it was on before).
 
+## Fix categories
+Random look panel -> **Fix categories** (random mode on; only `developer=1` is needed, not `compare_identical`).
+The NPC styles are shown one kind at a time, as the shop tabs file them: **Hairstyles** (Short, Medium, Long,
+Braids, Buns, Ponytails, Dreads, Afro, Mohawk), **Hair colours** (the colour families), **Beards** (beard or
+moustache) and **Piercings** (set, earring, nose, lips, brows, other). Up / down goes to the next kind, left / right
+puts the next style of it on (same way as above, nothing is kept). A style filed under the wrong kind is moved:
+
+| Pad | Keys | |
+|---|---|---|
+| A / Cross | Enter | file the style shown under the next kind of its list |
+| X / Square | Del | file it under the kind before |
+
+- The panel says where the style is filed now and, when that is a correction, the mod's own kind. A moved style
+  stays in the kind shown until the next start, marked `-> Long`; a corrected one is marked `(fixed)`. Moving it back
+  to the mod's own kind removes the correction.
+- The corrections go to `category_fixes.txt` beside the ini at once (`<list> <kit> <kind>`, e.g.
+  `piercing 1A2B3C4D Earring`). It is read at every game start, also with `developer=0`: the barbers' and studios'
+  tabs and the random look's hair colour row file the styles by it. The shop rows are put together once per game,
+  so a correction shows in the shop after a restart.
+- `sort_check.request` beside the ini runs it without the pad: started, one step, the style moved to the next kind
+  and back (no correction left), ended (lines `copy check: self test` in `logs\random.log`).
+
 ## Files
 - `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of
   U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.

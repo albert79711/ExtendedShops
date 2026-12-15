@@ -76,7 +76,7 @@ Restart needed: yes
   measured hair length), **Braids**, **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk** stand behind
   Signature. NPC make-up is split into **Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**, **Brow Makeup**,
   **Lashes** and **Other Makeup**, NPC nails into **Fingernails** and **Toenails**, NPC piercings into **Piercing
-  Sets**, **Studs**, **Hoops**, **Bars & Drops** and **Other Piercings**. NPC beards and **Moustaches** have a tab each, so do
+  Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** and **Other Piercings**. NPC beards and **Moustaches** have a tab each, so do
   NPC beard colours and **Moustache Colors**, and the NPC hair colours are sorted by the game's colour families:
   **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**.
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
