@@ -571,6 +571,11 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
+- **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
+  game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
+- **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
+  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
+  everyone. A fix is planned for a coming update, together with the same-hairstyle fix above.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
