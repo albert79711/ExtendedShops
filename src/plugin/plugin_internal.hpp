@@ -4,6 +4,7 @@
 
 #include "shop/catalog_file.hpp"
 #include "game/text.hpp"
+#include "game/log.hpp"
 #include "game/safe_lock.hpp"
 #include "dev/character_kit_scan.hpp"
 #include "plugin/config.hpp"
@@ -74,7 +75,23 @@ extern std::string g_start_title, g_start_text, g_ready_text;
 extern extshops::StyleRules g_rules;
 extern int g_body_fit;
 extern bool g_body_fit_material;
-void log_line(const std::string& text);
+void log_line(const std::string& text); // area core (ExtendedShops.log)
+// Rows of the mod window (plugin_menu.cpp)
+extshops::GuiRow action_row(const char* id, const std::string& label, const std::string& help);
+extshops::GuiRow section_row(const std::string& label);
+extshops::GuiRow info_row(const std::string& label, const std::string& value);
+// The Status and Logs tabs (plugin_log_pages.cpp): the pages, and what their actions do (true = handled)
+void add_status_and_log_pages(std::vector<extshops::GuiPage>& pages);
+bool log_pages_do(const extshops::GuiInput& in);
+extern int g_hooks_installed, g_hooks_wanted;
+// The text logs of the units, by area (game/log.hpp): each goes to plugins\ExtendedShops\logs\<area>.log
+inline void log_shop(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shop, t); }
+inline void log_styles(const std::string& t) { extshops::log_text_line(extshops::LogArea::Styles, t); }
+inline void log_convert(const std::string& t) { extshops::log_text_line(extshops::LogArea::Convert, t); }
+inline void log_fit(const std::string& t) { extshops::log_text_line(extshops::LogArea::Fit, t); }
+inline void log_ui(const std::string& t) { extshops::log_text_line(extshops::LogArea::Ui, t); }
+inline void log_update(const std::string& t) { extshops::log_text_line(extshops::LogArea::Update, t); }
+inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
 void load_random_options(const extshops::RuleSettings& s);

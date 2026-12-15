@@ -1,4 +1,5 @@
 #include "ui/notify.hpp"
+#include "game/log.hpp"
 
 #include "game/game_image.hpp"
 #include "plugin/start_message.hpp"
@@ -130,7 +131,8 @@ bool alert_tick(const vise::Host& host, double dt, bool in_shop)
     }
     const char* how = "";
     show_small(host, g_title, p.text, kAlertFallbackSeconds, false, &how);
-    log(std::string("the game's alert could not be shown, notice shown as ") + how + ": " + p.text);
+    log_warn(LogArea::Ui, "UI-W01", std::string("the game's alert could not be shown, notice shown as ") + how,
+             {{"text", p.text}});
     return true;
 }
 

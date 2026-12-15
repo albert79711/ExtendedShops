@@ -1,4 +1,5 @@
 #include "plugin/update_check.hpp"
+#include "game/log.hpp"
 
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
@@ -144,7 +145,8 @@ DWORD WINAPI worker(void*)
     const DWORD t0 = GetTickCount();
     if (!fetch(body, status)) {
         if (!g_stop)
-            log("GitHub not reachable (offline or timeout, error " + std::to_string(GetLastError()) + "), skipped");
+            log_warn(LogArea::Update, "UPD-W01", "update check: GitHub not reachable (offline or timeout), skipped",
+                     {{"error", std::to_string(GetLastError())}});
         if (!g_stop)
             tell("Update check: GitHub could not be reached");
         return 0;
@@ -162,7 +164,7 @@ DWORD WINAPI worker(void*)
     }
     const std::string tag = json_string(body, "tag_name");
     if (tag.empty() || parts(tag).empty()) {
-        log("could not read the release tag, skipped");
+        log_warn(LogArea::Update, "UPD-W02", "update check: could not read the release tag, skipped");
         tell("Update check: the answer could not be read");
         return 0;
     }
@@ -205,7 +207,7 @@ void update_check_start(const std::string& version, void (*log_fn)(const std::st
     g_stop = false;
     g_thread = CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr);
     if (!g_thread)
-        log("could not start the thread");
+        log_warn(LogArea::Update, "UPD-W03", "update check: could not start the thread");
 }
 
 void update_check_now(const std::string& version, void (*log_fn)(const std::string&))

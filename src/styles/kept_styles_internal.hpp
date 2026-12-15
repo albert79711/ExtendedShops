@@ -2,6 +2,8 @@
 // them uses. Everything else stays private to its unit.
 #pragma once
 
+#include "game/log.hpp"
+
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 #include "styles/kept_styles.hpp"
@@ -104,6 +106,22 @@ void log(const char* fmt, A... a)
     char line[200];
     std::snprintf(line, sizeof line, fmt, a...);
     g_log(line);
+}
+// A warning with its fixed code (game/log_codes.hpp), into the area's file and ExtendedShops.log.
+template <typename... A>
+void warn(LogArea area, const char* code, const char* fmt, A... a)
+{
+    char line[240];
+    std::snprintf(line, sizeof line, fmt, a...);
+    log_warn(area, code, line);
+}
+// The random look's units (random, its panel, underwear, look backup, face camera) write to logs\random.log.
+template <typename... A>
+void log_random(const char* fmt, A... a)
+{
+    char line[200];
+    std::snprintf(line, sizeof line, fmt, a...);
+    log_text_line(LogArea::Random, line);
 }
 bool describe(uint32_t kit, AppearanceItem& out);
 bool is_game_hairstyle(uint32_t item);   // a hairstyle the game's barbers sell (not in the appearance table)

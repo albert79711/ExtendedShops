@@ -8,6 +8,8 @@
 
 #include "fit/body_fit_guard.hpp"
 
+#include <algorithm>
+
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
@@ -102,57 +104,44 @@ uintptr_t g_image_base = 0;
 
 int g_body_fit = 1; // [ExtendedShops] body_fit
 
+int g_hooks_installed = 0, g_hooks_wanted = 0; // the Status tab
+
 bool g_body_fit_material = true; // grills get a material set their new model draws (developer switch)
 
 namespace {
 
 bool g_hooked = false;
 
-// ---- log file: plugins\ExtendedShops\ExtendedShops.log -----------------------------------------------------------
-
-CRITICAL_SECTION g_log_lock;
-
-HANDLE g_log = INVALID_HANDLE_VALUE;
-
 } // namespace
 
-void log_line(const std::string& text)
-{
-    EnterCriticalSection(&g_log_lock);
-    if (g_log != INVALID_HANDLE_VALUE) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        char stamp[32];
-        std::snprintf(stamp, sizeof stamp, "%02u:%02u:%02u ", t.wHour, t.wMinute, t.wSecond);
-        const std::string line = stamp + text + "\r\n";
-        DWORD written = 0;
-        WriteFile(g_log, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
-    }
-    LeaveCriticalSection(&g_log_lock);
-}
+// The core area's text lines (game/log.hpp): ExtendedShops.log
+void log_line(const std::string& text) { extshops::log_text_line(extshops::LogArea::Core, text); }
 
 namespace {
 
-void host_log(vise_log_level_t level, const std::string& text)
+// A line for VISE's own log too, with the mod's level and code in ours
+void host_log(vise_log_level_t level, const char* code, const std::string& text)
 {
     vise::Host(g_host).log(level, std::string("[ExtendedShops] ") + text);
-    log_line(text);
+    extshops::log_write(level == VISE_LOG_ERROR  ? extshops::LogLevel::Error
+                        : level == VISE_LOG_WARN ? extshops::LogLevel::Warn
+                                                 : extshops::LogLevel::Info,
+                        extshops::LogArea::Core, code, text);
 }
 
-// A new log per game session; a version VISE swaps in while the game runs (enable_plugin_watch) appends to it.
-// The mark is an environment variable: it lives as long as the game's process and is seen by every copy of the mod.
+// A new set of logs per game session; a version VISE swaps in while the game runs (enable_plugin_watch) goes on
+// writing them. The mark is an environment variable: it lives as long as the game's process and is seen by every
+// copy of the mod. Levels come from the ini once the settings are read (configure_log).
 void open_log()
 {
     static constexpr wchar_t kLoadedMark[] = L"EXTENDEDSHOPS_LOADED";
     const bool reloaded = GetEnvironmentVariableW(kLoadedMark, nullptr, 0) > 0;
     SetEnvironmentVariableW(kLoadedMark, L"1");
-    const std::wstring path = g_dir + L"ExtendedShops.log";
-    if (!reloaded) // keep the last session's log
-        MoveFileExW(path.c_str(), (g_dir + L"ExtendedShops.previous.log").c_str(), MOVEFILE_REPLACE_EXISTING);
-    g_log = CreateFileW(path.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, reloaded ? OPEN_ALWAYS : CREATE_ALWAYS,
-                        FILE_ATTRIBUTE_NORMAL, nullptr);
-    if (reloaded && g_log != INVALID_HANDLE_VALUE)
-        SetFilePointer(g_log, 0, nullptr, FILE_END);
+    extshops::LogSettings ls;
+    ls.folder = g_dir;
+    ls.version = kVersion;
+    ls.hot_reload = reloaded;
+    extshops::log_open(ls);
 }
 
 // The data folder, plugins\ExtendedShops\. With enable_plugin_watch VISE runs a copy of the .asi from
@@ -284,7 +273,7 @@ void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt
     wishes.keep_seconds = g_outfit_keep_seconds;
     wishes.max_models = g_outfits_max;
     wishes.developer = s.developer;
-    extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_line);
+    extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_styles);
 }
 
 // NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits). 1.0.34 (audit item
@@ -446,7 +435,8 @@ void watch_logo(const extshops::RuleSettings& s, double dt)
             bool there = true;
             const int holders = extshops::mod_picture_watch(&there);
             if (!there && last_there) {
-                log_line("logo: no longer in the game's texture store, tiles and messages go without it");
+                extshops::log_warn(extshops::LogArea::Shop, "SHOP-W02",
+                                   "logo: no longer in the game's texture store, tiles and messages go without it");
                 extshops::notify(
                     extshops::Notice::Problem, "logo",
                     "The mod's logo was dropped by the game. If the game gets unstable, save and restart.");
@@ -502,7 +492,7 @@ void self_test_message_cards(const extshops::RuleSettings& s, double dt)
             ++shown;
             log_line("self-test 7: card " + std::to_string(shown));
             extshops::show_message(vise::Host(g_host), g_start_title, "Self-test card " + std::to_string(shown), 4.0f,
-                                   &log_line);
+                                   &log_ui);
         }
     }
 }
@@ -536,7 +526,7 @@ void say_mod_is_loaded(const extshops::RuleSettings& s, double dt)
     if (!wanted)
         extshops::overlay_hold(false); // no start message: nothing waits for it
     else
-        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_line);
+        extshops::start_message_tick(vise::Host(g_host), g_image_base, dt, g_start_title, g_start_text, &log_ui);
 }
 
 // Once per game session: every NPC style is loaded. Not before the start message has had its time.
@@ -557,7 +547,7 @@ void say_all_npc_styles_loaded(const extshops::RuleSettings& s, bool npc_styles,
                 if (const size_t at = text.find("{count}"); at != std::string::npos)
                     text.replace(at, 7, std::to_string(styles));
                 log_line("all NPC styles loaded: " + std::to_string(styles));
-                extshops::show_message(vise::Host(g_host), g_start_title, text, 6.0f, &log_line);
+                extshops::show_message(vise::Host(g_host), g_start_title, text, 6.0f, &log_ui);
             }
         }
     }
@@ -597,7 +587,8 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
 void VISE_CALL on_tick(void*, double dt)
 {
     const extshops::RuleSettings& s = g_rules.settings();
-    extshops::hook_times_tick(dt, &log_line); // before the timer below: this tick is in the next second's line
+    extshops::log_tick(dt);
+    extshops::hook_times_tick(dt, &log_dev); // before the timer below: this tick is in the next second's line
     const extshops::HookTimer timer(extshops::Timed::Tick);
     extshops::tick_began();
     struct TickEnd {
@@ -646,7 +637,7 @@ void VISE_CALL on_tick(void*, double dt)
     check_load_paths(npc_styles, dt);
     if (s.developer && g_skeleton_probe) {
         extshops::tick_step("skeleton probe");
-        extshops::skeleton_probe_tick(g_image_base, dt, &log_line);
+        extshops::skeleton_probe_tick(g_image_base, dt, &log_dev);
     }
     load_logo_once_in_game(s, dt);
     watch_logo(s, dt);
@@ -686,31 +677,6 @@ void VISE_CALL on_tick(void*, double dt)
 
 using namespace es_plugin;
 
-namespace {
-
-// The last line of a session whose game was closed normally: a log that ends without it (or without the
-// shutdown line of a hot reload) ended in a crash or a killed process. Runs in DllMain while the process ends:
-// the other threads are already gone, one of them may have died holding the log's lock, so it is only tried.
-void log_that_the_game_ends()
-{
-    const bool locked = TryEnterCriticalSection(&g_log_lock) != 0;
-    if (g_log != INVALID_HANDLE_VALUE) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        char line[96];
-        const int n = std::snprintf(line, sizeof line, "%02u:%02u:%02u the game is closing: ExtendedShops ends\r\n",
-                                    t.wHour, t.wMinute, t.wSecond);
-        DWORD written = 0;
-        if (n > 0)
-            WriteFile(g_log, line, static_cast<DWORD>(n), &written, nullptr);
-        FlushFileBuffers(g_log);
-    }
-    if (locked)
-        LeaveCriticalSection(&g_log_lock);
-}
-
-} // namespace
-
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID process_ends)
 {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -721,10 +687,11 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID process_ends)
         HMODULE pinned = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
                            reinterpret_cast<LPCWSTR>(&DllMain), &pinned);
-        InitializeCriticalSection(&g_log_lock);
     }
+    // The last line of a session whose game was closed normally: a log that ends without it (or without the
+    // unload line of a hot reload) ended in a crash or a killed process (the next start says so, CORE-W03).
     if (reason == DLL_PROCESS_DETACH && process_ends)
-        log_that_the_game_ends();
+        extshops::log_game_ends();
     return TRUE;
 }
 
@@ -777,7 +744,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
-    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_line);
+    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_shop);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
                                    extshops::load_text(g_ini, L"hair_variant", L"Variant"));
@@ -834,7 +801,7 @@ void read_developer_switches()
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
                              extshops::wide_trace_focus_requested(g_dir) || purchase_box);
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
-                                         &log_line);
+                                         &log_styles);
     g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) !=
                        0; // 0.32.189+: off by default (research done)
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
@@ -855,7 +822,7 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
         // Once per game session: a reload of the mod does not read the files again.
         if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", nullptr, 0) == 0) {
             SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", L"1");
-            extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_line);
+            extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_dev);
         }
         if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", nullptr, 0) == 0) {
             SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", L"1");
@@ -863,7 +830,7 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
             for (const extshops::AppearanceItem& a : extshops::kVirtualStyleKits)
                 keys.push_back(a.hash);
             extshops::search_character_kits(folder, g_dir + L"ExtendedShops_character_kit_places.txt", std::move(keys),
-                                            &log_line);
+                                            &log_dev);
         }
     }
 }
@@ -872,18 +839,18 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
 void configure_layout_research(const extshops::RuleSettings& s)
 {
     const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
-    extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_line);
+    extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_dev);
     extshops::set_layout_research(research);
     // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
     const bool pause =
         !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
-    extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_line);
+    extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_dev);
     extshops::set_pause_research(pause);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
     const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
-    extshops::pause_icon_configure(icon, &log_line, rename);
+    extshops::pause_icon_configure(icon, &log_ui, rename);
     extshops::set_pause_research(icon || rename); // the same parser detour carries it
 }
 
@@ -895,19 +862,20 @@ void pause_body_fit_after_a_crash()
 {
     const std::wstring dir = g_ini.substr(0, g_ini.find_last_of(L'\\') + 1);
     if (g_hot_reloaded) {
-        extshops::body_fit_guard_configure(dir, g_image_base, &log_line);
+        extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
         return;
     }
-    const auto last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_line);
+    const auto last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
     if (last == extshops::LastBodyFitSession::Fine || g_body_fit == 0)
         return;
     g_body_fit = 0;
     extshops::body_fit_set(false);
-    log_line(last == extshops::LastBodyFitSession::EndedInCrash
-                 ? "body fit: off for now: the last session ended while converted styles were on (see "
-                   "body_fit_files.log)"
-                 : "body fit: still off after a session that ended while converted styles were on (see "
-                   "body_fit_files.log)");
+    extshops::log_warn(extshops::LogArea::Fit, "FIT-W01",
+                       last == extshops::LastBodyFitSession::EndedInCrash
+                           ? "body fit: off for now: the last session ended while converted styles were on (see "
+                             "body_fit_files.log)"
+                           : "body fit: still off after a session that ended while converted styles were on (see "
+                             "body_fit_files.log)");
     extshops::notify_alert("body_fit_paused",
                            "Converted styles are off for now: the last game session ended while they were on. To try "
                            "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
@@ -920,7 +888,7 @@ void configure_body_fit_and_converter()
         g_body_fit = 1;
         WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
     }
-    if (!extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line) && g_image_base && g_body_fit) {
+    if (!extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_fit) && g_image_base && g_body_fit) {
         // 1.0.34 (audit item 1): another game build; the reason is in the log line before
         g_body_fit = 0;
         extshops::notify_alert("body_fit_game_code",
@@ -929,12 +897,12 @@ void configure_body_fit_and_converter()
     }
     pause_body_fit_after_a_crash();
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
-        extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
+        extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_convert);
     extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
-    extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
-    extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_line);
+    extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_dev);
+    extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_convert);
 }
 
 // Messages when the mod does something notable or hits a problem (notify.cpp); written with their
@@ -944,7 +912,7 @@ void configure_notices(const extshops::RuleSettings& s)
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"notifications", L"2", g_ini.c_str());
     const int level = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notifications", 2, g_ini.c_str()));
-    extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_line);
+    extshops::notify_configure(s.enabled ? level : 0, g_start_title, &log_ui);
     // Inside shop menus the game shows no message cards: the mod's own small window instead (overlay_toast.cpp).
     // shop_notices: 1 own window (default), 0 the game's hint box. notice_corner: 0 top right, 1 top left,
     // 2 bottom right, 3 bottom left.
@@ -972,7 +940,7 @@ void configure_own_menu()
     g_pad_symbols = _wcsicmp(text, L"xbox") == 0                                          ? 1
                     : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2
                                                                                           : 0;
-    extshops::gui_start(&log_line);
+    extshops::gui_start(&log_ui);
 }
 
 // Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
@@ -981,9 +949,32 @@ void start_update_check()
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
     if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
-        extshops::update_check_start(kVersion, &log_line);
+        extshops::update_check_start(kVersion, &log_update);
     else
         log_line("update check: off (check_updates=0)");
+}
+
+// The session's header in ExtendedShops.log: what a bug report needs to know first.
+void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
+{
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::string switches = extshops::describe_switches(s);
+    for (size_t at = 0; (at = switches.find(" = ", at)) != std::string::npos;)
+        switches.replace(at, 3, "=");
+    std::replace(switches.begin(), switches.end(), '\n', ' ');
+    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer);
+    extshops::log_header({
+        {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
+        {"runner", extshops::narrow(exe)},
+        {"VISE ABI", std::to_string(host->abi_major) + "." + std::to_string(host->abi_minor)},
+        {"game", g_image_base ? "1.0.2.1 (the build the mod is made for)" : "NOT 1.0.2.1: the mod stays off"},
+        {"character", "written as soon as the game says (line \"played character\")"},
+        {"log", std::string("level ") + extshops::log_level_name(ls.level) + (s.developer ? ", developer=1" : "") +
+                    "; areas in plugins\\ExtendedShops\\logs, codes in docs/logging.md"},
+        {"switches", switches},
+        {"ini", "body_fit=" + std::to_string(g_body_fit) + " self_test=" + std::to_string(g_self_test)},
+    });
 }
 
 } // namespace
@@ -1003,21 +994,22 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_dir = plugin_directory();
     CreateDirectoryW(g_dir.c_str(), nullptr);
     open_log();
-    log_line(std::string("ExtendedShops ") + kVersion);
-    extshops::tick_watch_start([](const char* text) { log_line(text); });
+    extshops::log_watch_crashes();
+    extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
 
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
     g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
-    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_line);
-    extshops::wheel_probe_configure(g_dir, &log_line);
+    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_styles);
+    extshops::wheel_probe_configure(g_dir, &log_dev);
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
+    extshops::log_set_levels(extshops::log_settings_from_ini(g_ini, s.developer));
     extshops::g_dev_triggers = s.developer;
-    g_rules.set_logger(&log_line);
-    extshops::input_device_set_log(&log_line);
+    g_rules.set_logger(&log_shop);
+    extshops::input_device_set_log(&log_ui);
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
@@ -1035,7 +1027,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_npc_style_prices(s.prices, s.price_range);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
-    extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_line);
+    extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_styles);
     load_random_options(s);
     load_catalog();
     configure_developer_dumps(s);
@@ -1052,11 +1044,12 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_game_calls_host(host);
     g_image_base = extshops::find_game_image();
     configure_body_fit_and_converter();
+    write_log_header(host, s);
     if (!g_image_base) {
-        host_log(VISE_LOG_ERROR, "game image 1.0.2.1 not found - plugin disabled");
+        host_log(VISE_LOG_ERROR, "CORE-E01", "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
     }
-    extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_line);
+    extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_styles);
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"tattoo_camera_refresh", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"tattoo_camera_refresh", L"1", g_ini.c_str());
     extshops::tattoo_camera_set_refresh(
@@ -1078,26 +1071,30 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_notices(s);
     configure_own_menu();
     start_update_check();
-    const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_line);
+    const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_shop);
     extshops::wide_trace_arm_focus(g_dir);
     log_line(r.details);
     g_hooked = r.installed > 0;
+    g_hooks_installed = r.installed;
+    g_hooks_wanted = r.wanted;
     if (g_hooked && s.enabled && s.npc_styles && s.book_npc_styles)
-        extshops::start_item_tables(g_image_base, &log_line);
+        extshops::start_item_tables(g_image_base, &log_shop);
     if (r.installed != r.wanted)
         extshops::notify(extshops::Notice::Problem, "hooks",
                          std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) +
                              " hooks failed: some features are off (see ExtendedShops.log)");
     if (r.installed != r.wanted)
-        host_log(VISE_LOG_WARN, std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
-                                    " hooks installed, see ExtendedShops.log");
+        host_log(VISE_LOG_WARN, "CORE-W01",
+                 std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
+                     " hooks installed, see ExtendedShops.log");
 
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
     if (st != VISE_OK)
-        host_log(VISE_LOG_WARN, std::string("register_tick failed (no menu page): ") + vise_status_name(st));
-    host_log(VISE_LOG_INFO, std::string(kVersion) + " loaded");
+        host_log(VISE_LOG_WARN, "CORE-W02",
+                 std::string("register_tick failed (no menu page): ") + vise_status_name(st));
+    host_log(VISE_LOG_INFO, "-", std::string(kVersion) + " loaded");
     return VISE_OK;
 }
 
@@ -1130,10 +1127,5 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         extshops::remove_hooks();
     }
     g_hooked = false;
-    // Under the log's lock: a background thread may be in the middle of a line.
-    EnterCriticalSection(&g_log_lock);
-    if (g_log != INVALID_HANDLE_VALUE)
-        CloseHandle(g_log);
-    g_log = INVALID_HANDLE_VALUE;
-    LeaveCriticalSection(&g_log_lock);
+    extshops::log_close(true);
 }

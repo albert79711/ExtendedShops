@@ -1,8 +1,10 @@
-// Tests of the units that need no game: text, state files, the ini. Built by tests/run.sh with the same compiler as
+// Tests of the units that need no game: text, state files, the ini, the logger. Built by tests/run.sh with the same compiler as
 // the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
 #include "plugin/config.hpp"
+#include "game/log.hpp"
+#include "game/log_codes.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 
@@ -112,6 +114,97 @@ void ini_is_written_with_defaults_and_keeps_changes()
     DeleteFileW(ini.c_str());
 }
 
+void log_line_has_fixed_columns()
+{
+    const std::string line = log_format_line("05:12:03.004", LogLevel::Warn, LogArea::Convert, "CONV-W02",
+                                             "measuring | hair failed", {{"kind", "hair"}, {"note", "two words"}});
+    CHECK(line == "05:12:03.004 | WARN  | convert | CONV-W02 | measuring / hair failed | kind=hair note=\"two words\"");
+    const std::string plain = log_format_line("05:12:03.004", LogLevel::Info, LogArea::Core, "-", "a\nb", {});
+    CHECK(plain == "05:12:03.004 | INFO  | core    | -        | a\r\n    b");
+    LogArea a;
+    CHECK(log_area_from_name("styles", a) && a == LogArea::Styles);
+    CHECK(!log_area_from_name("nothing", a));
+}
+
+void log_repeats_are_counted_not_written()
+{
+    LogRepeat r;
+    CHECK(r.start_new("x").empty());
+    CHECK(r.same_again("x"));
+    CHECK(r.same_again("x"));
+    CHECK(!r.same_again("y"));
+    CHECK(r.start_new("y") == "same as above x2");
+    CHECK(r.take_note().empty());
+    CHECK(r.same_again("y"));
+    CHECK(r.take_note() == "same as above x1");
+    CHECK(r.same_again("y")); // still the last line after a note
+}
+
+void log_codes_are_unique_and_named_for_their_area()
+{
+    CHECK(log_archive_name(L"styles.log", 2026, 12, 15, 5, 12, 3) == L"styles-20261215-051203.log");
+    static const char* prefixes[] = {"CORE-", "SHOP-", "STYL-", "RAND-", "CONV-", "FIT-", "UI-", "UPD-"};
+    for (size_t i = 0; i < std::size(kLogCodes); ++i) {
+        const std::string code = kLogCodes[i].code;
+        bool known = false;
+        for (const char* p : prefixes)
+            known = known || code.rfind(p, 0) == 0;
+        CHECK(known);
+        const char kind = code[code.find('-') + 1];
+        CHECK(kind == 'E' || kind == 'W');
+        CHECK(find_log_code(kLogCodes[i].code) == &kLogCodes[i]);
+        for (size_t j = i + 1; j < std::size(kLogCodes); ++j)
+            CHECK(code != kLogCodes[j].code);
+    }
+    CHECK(find_log_code("-") == nullptr);
+}
+
+void log_files_split_rotate_and_summarise()
+{
+    const std::wstring dir = temp_folder() + L"log\\";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    for (const wchar_t* f : {L"ExtendedShops.log", L"ExtendedShops.previous.log", L"logs\\styles.log",
+                             L"logs\\styles.previous.log", L"logs\\summary.txt", L"logs\\summary.previous.txt"})
+        DeleteFileW((dir + f).c_str());
+    LogSettings s;
+    s.folder = dir;
+    s.version = "9.9.9";
+    s.area_bytes = 600; // a few lines, then the file goes to the archive
+    log_open(s);
+    log_info(LogArea::Core, "core line");
+    for (int i = 0; i < 5; ++i)
+        log_info(LogArea::Styles, "the same styles line");
+    log_warn(LogArea::Styles, "STYL-W01", "kept NPC styles could not be put on");
+    log_debug(LogArea::Styles, "not written: developer is off");
+    log_close(false); // as a crash: the summary does not say "clean"
+    const std::string main_log = read_all(dir + L"ExtendedShops.log");
+    const std::string styles = read_all(dir + L"logs\\styles.log");
+    CHECK(main_log.find("core line") != std::string::npos);
+    CHECK(main_log.find("the same styles line") == std::string::npos); // an area's info stays in its own file
+    CHECK(main_log.find("STYL-W01") != std::string::npos);             // its warnings are in the main log too
+    CHECK(styles.find("same as above x4") != std::string::npos);
+    CHECK(styles.find("not written") == std::string::npos);
+    const std::string summary = read_all(dir + L"logs\\summary.txt");
+    CHECK(summary.find("STYL-W01 x1") != std::string::npos);
+    CHECK(summary.find("ended: unloaded") != std::string::npos);
+
+    // The next game start: last session's files become .previous, the crash is named
+    log_open(s);
+    for (int i = 0; i < 20; ++i)
+        log_info(LogArea::Styles, "line " + std::to_string(i) + " fills the small file quickly ..........");
+    log_close(true);
+    CHECK(exists(dir + L"ExtendedShops.previous.log"));
+    CHECK(exists(dir + L"logs\\summary.previous.txt"));
+    CHECK(read_all(dir + L"ExtendedShops.log").find("CORE-W03") != std::string::npos);
+    CHECK(read_all(dir + L"logs\\summary.txt").find("ended: clean") != std::string::npos);
+    bool archived = false;
+    for (const LogFileInfo& f : log_files())
+        archived = archived || f.name.rfind("logs\\archive", 0) == 0;
+    CHECK(archived);
+    CHECK(log_remove_old() > 0);
+    CHECK(!exists(dir + L"ExtendedShops.previous.log"));
+}
+
 } // namespace
 
 int main()
@@ -119,6 +212,10 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     ini_is_written_with_defaults_and_keeps_changes();
+    log_line_has_fixed_columns();
+    log_repeats_are_counted_not_written();
+    log_codes_are_unique_and_named_for_their_area();
+    log_files_split_rotate_and_summarise();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }
