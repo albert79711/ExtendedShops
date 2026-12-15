@@ -2392,7 +2392,7 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 
 namespace {
 
-// 1.1.0-dev.99: a previewed style whose parts the game still held with the old shape while only the preview (the
+// 1.1.0-dev.101: a previewed style whose parts the game still held with the old shape while only the preview (the
 // player or the shop's ped) wore it. show_refitted_style_in_shop_preview takes it off, waits for the fitted files and
 // shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
 // body_fit_stuck_kits, and only while the dressing was idle.
@@ -3357,7 +3357,7 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         tries_of_switch = g_switches.load(std::memory_order_relaxed);
         tries.clear(); // Per switch, not per session
     }
-    static std::vector<size_t> held_slots; // 1.1.0-dev.99: the busy slots of a held preview (empty: stuck kits)
+    static std::vector<size_t> held_slots; // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
     if (!shop_menu_open() || g_in_loading) {
         held.clear();
         held_slots.clear();
