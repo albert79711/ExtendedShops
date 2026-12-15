@@ -6,6 +6,20 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+In short (`+` added, `-` removed, `~` changed or fixed; details below):
+
+```
++ Status and Logs pages in the mod's menu; logs split per part, cleaned up by themselves
++ Setup: save backup, folder check after install, finds more larp forks, runners.ini button
++ ini compare_identical: identical NPC styles side by side, "Check copies" in the random panel
++ Developer recorder (developer=1 only, not for players)
+~ NPC beards no longer reach into Lucia's neck and chin
+~ Controller hold button of the combos no longer swallowed
+~ Less stutter: NPC tabs, after loading, background work
+~ No crash from a missing converted file or after a game update
+~ Hot reload keeps the shop and frees its outfits
+```
+
 ### Added
 
 - For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
