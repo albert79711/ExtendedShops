@@ -3672,6 +3672,13 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
     static uint64_t s_marked_ms = 0;
     // The tile the player is on (the first kit of the shop's newest preview); the kit put into a preview last can be
     // a kept make-up of another category the look holds (log 15:04:57: the eyeshadow just bought lost its tick).
+    // Only a tile the player moved to after the last purchase: right after one the shop builds its looks anew, the
+    // worn look first, and a kept make-up of another category came first there (log 16:54:32: the eyeshadow just
+    // bought lost the worn mark, and its tick, to the lipstick).
+    static uint64_t s_focus_done = 0;
+    const uint64_t focus_ms = g_focus_ms.load(std::memory_order_relaxed);
+    if (focus_ms == s_focus_done || focus_ms < g_bought_look_ms.load(std::memory_order_relaxed) + 3000)
+        return;
     const uint32_t looked_at = g_focus_kit.load(std::memory_order_relaxed);
     AppearanceItem a{};
     if (!shop_menu_open() || !is_virtual_item(looked_at) || is_reset_item(looked_at) || !describe(looked_at, a) ||
@@ -3693,6 +3700,7 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
         return;
     s_marked = worn_of_page;
     s_marked_ms = now;
+    s_focus_done = focus_ms;
     if (inventory_item_count(inv, worn_of_page) == 0 || inventory_item_worn(inv, worn_of_page))
         return;
     int64_t answer = -1;
