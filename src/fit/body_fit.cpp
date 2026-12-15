@@ -2162,6 +2162,41 @@ void body_fit_on_preview(uint32_t kit)
         g_preview_queue.push_back(kit);
 }
 
+// The worn kits are fitted here, in the dressing that is about to load the look, instead of in the tick after it:
+// the kits whose parts changed come back so the same load puts them on with the new models. Without it they
+// were found a second after the load, waited six more seconds for quiet and were taken off and put on again
+// in a second load (dev.57, 2026-12-15 08:25: load at :08, fitted at :09, dressed again at :18).
+std::vector<uint32_t> body_fit_fit_worn_now(const std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> changed;
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_rig || !g_base || kits.empty())
+        return changed;
+    bool indexed = false;
+    for (uint32_t kit : kits) {
+        if (!kit || g_done.count(kit))
+            continue;
+        if (!indexed) {
+            build_index();
+            indexed = true;
+        }
+        g_done.insert(kit);
+        g_fit_before.erase(kit); // dressed in this load: nothing to compare with later
+        if (fit_kit(kit, g_rig) > 0)
+            changed.push_back(kit);
+    }
+    if (!changed.empty() && g_log) {
+        std::string line = "body fit: worn kits fitted before the look loads:";
+        char b[12];
+        for (uint32_t k : changed) {
+            snprintf(b, sizeof b, " %08X", k);
+            line += b;
+        }
+        g_log(line);
+    }
+    return changed;
+}
+
 namespace {
 int& last_body_rig()
 {

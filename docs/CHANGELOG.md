@@ -80,6 +80,12 @@ Restart needed: yes
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
   block of memory now and is done within a few seconds.
+- Your hairstyle no longer goes missing for a quarter of a minute after a game start or save load: when the look the
+  mod loads drops the hairstyle you wore, it goes on again right away.
+- Styles you wear switch to the shape for your character in the same load as the rest of the look, instead of
+  being taken off and put on again about ten seconds later.
+- Less stutter in the first minute in game: the mod's look-up of hairstyle types now stays within a small time budget
+  per frame, and a developer probe that kept running in the background was removed.
 - Closing the game normally no longer switches converted styles off for the next start ("Converted styles are off
   for now"). The mod now sees how the game ends; only a real crash leaves them off.
 - The log and the Status page are no longer filled with "kit ... is not in the kit store" lines (developer mode): each

@@ -4,7 +4,6 @@
 
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
-#include "dev/type_probe.hpp"
 
 namespace extshops {
 
@@ -867,6 +866,28 @@ uint8_t style_face_parts(const std::vector<uint32_t>& kits)
     return f;
 }
 
+std::vector<uint32_t> g_hair_before_load; // hairstyle kits the player wore when the mod last loaded a look
+
+// Worn kits whose parts body fit changed just now go off the ped and into this same load again, so the look shows
+// the models for this body at once (a kit that stays on keeps its old drawable). Only kits the game has loaded:
+// one it has not could not go back in and would be missing.
+void take_off_worn_kits_fitted_now(EntityHandle ped, const std::vector<uint32_t>& on_ped,
+                                   const std::vector<uint32_t>& kits, std::vector<uint32_t>& put_extra)
+{
+    std::vector<uint32_t> look = on_ped;
+    look.insert(look.end(), kits.begin(), kits.end());
+    look.insert(look.end(), put_extra.begin(), put_extra.end());
+    for (uint32_t kit : body_fit_fit_worn_now(look)) {
+        if (std::find(on_ped.begin(), on_ped.end(), kit) == on_ped.end() || !kit_in_store_now(kit))
+            continue;
+        take_style_off_ped(ped, kit);
+        // a kept style goes in again with the others; any other kit here
+        if (std::find(kits.begin(), kits.end(), kit) == kits.end() &&
+            std::find(put_extra.begin(), put_extra.end(), kit) == put_extra.end())
+            put_extra.push_back(kit);
+    }
+}
+
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
 {
     const char* why = g_dress_why; // only for this dressing, and only once it really runs
@@ -922,6 +943,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::vector<uint32_t> on_ped, ped_parts;
     const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
     step("ped read (%d)", int(ped_read));
+    if (coll && ped_read && !other_char.on)
+        take_off_worn_kits_fitted_now(ped, on_ped, kits, put_extra);
     if (coll && copy_ped_to_collection(ped, coll)) {
         copied = true;
         step("ped copied");
@@ -994,6 +1017,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 kits.size() - worn, g_not_streamed.size(), put_on ? ", the game did not take the look" : "");
         return;
     }
+    g_hair_before_load.clear();
+    if (ped_read && !other_char.on)
+        for (uint32_t k : on_ped)
+            if (is_hair_kit(k) && std::find(take_off.begin(), take_off.end(), k) == take_off.end())
+                g_hair_before_load.push_back(k);
     g_coll = coll;
     g_dress_ped = ped;
     g_waited = 0.0;
@@ -1741,16 +1769,6 @@ void mark_booked_styles_worn(const BookJob& job)
             log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
                 asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
         }
-}
-
-// Developer: looks for a fixed way from the exe to the add record type, so the search could go (dev/type_probe.hpp).
-void probe_add_record_type_ways()
-{
-    if (!g_options.developer)
-        return;
-    const size_t slash = g_file.find_last_of(L"\\/");
-    type_probe_tick(add_record_type(), kAddRecordTypeHash,
-                    slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1));
 }
 
 void book_next_style()
@@ -2690,6 +2708,28 @@ bool never_leave_head_bare(EntityHandle ped, uint32_t model)
     return true;
 }
 
+// The look the mod loads is a copy of the ped: a kit the game had not streamed in yet when it was copied is not in
+// it, and the load takes it off. At a game start the hairstyle went that way (dev.57, 2026-12-15 08:25:08) and the
+// head stayed bare until never_leave_head_bare put the own hairstyle on 15 s later. The hairstyle worn before the
+// load goes on again right away.
+bool put_back_hair_lost_in_load(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> before = std::move(g_hair_before_load);
+    g_hair_before_load.clear();
+    std::vector<uint32_t> on, parts;
+    if (before.empty() || shop_menu_open() || g_random_on.load() || !ped_worn_kits(ped, on, parts) ||
+        std::any_of(on.begin(), on.end(), is_hair_kit))
+        return false;
+    std::erase_if(before, [](uint32_t k) { return !kit_in_store_now(k); });
+    if (before.empty())
+        return false;
+    log("dressing: the hairstyle %08X the player wore went missing in the look the mod loaded: put on again",
+        before[0]);
+    g_put_on_extra.insert(g_put_on_extra.end(), before.begin(), before.end());
+    start_dressing(ped, model, true);
+    return true;
+}
+
 // The save keeps one hairstyle per character: with a hairstyle of the game still marked worn in the inventory beside
 // the kept NPC hairstyle, the game's came back after loading (CNF log 2026-12-14 13:13:28: Jason's 1DB87671, put on
 // as own hair earlier, back instead of the kept 119F64E5; Lucia, with no game hairstyle item, kept hers). Like the
@@ -3451,7 +3491,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     inv_probe_tick();
     book_probe_tick();
     book_next_style();
-    probe_add_record_type_ways();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");
@@ -3461,7 +3500,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     mouth_tick(host,
                EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                !g_in_loading);
+    tick_step("hair types");
     warm_hair_types_after_start();
+    tick_step("random look");
     roll_enforce_tick(
         EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
         !g_in_loading);
@@ -3472,7 +3513,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     count_down_random_loop(dt);
     watch_price_range_research();
-    tick_step("kept styles");
+    tick_step("look");
     if (g_state != Dress::Loading)
         shop_ped_off_check();
     if (g_state == Dress::Loading) {
@@ -3491,10 +3532,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
             EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
             purchase_model());
     watch_out_item_tick();
+    tick_step("body fit swap");
     body_fit_swap_tick();
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;
+    tick_step("look checks");
     {
         SlowPart t("booked purchase");
         note_booked_purchase();
@@ -3620,6 +3663,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_verify_at && GetTickCount64() >= g_verify_at) {
         g_verify_at = 0;
         missing_kept_style(ped, model);
+        if (put_back_hair_lost_in_load(ped, model))
+            return;
     }
     if (g_options.developer && g_options.self_test) {
         run_self_test(host, ped, model);

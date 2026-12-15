@@ -285,8 +285,8 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   object lives in the scripts' memory and moves with every game start and save load (seen: `1D0E608228`,
   `1D12A08228`, `1D13208228`). Fixed are only the hash and the place inside its block: always `0x8228` past a 64 KB
   border. The mod looks there first and reads the whole memory only when that fails (1.0.43).
-- Whether a pointer in the exe leads to it: developer probe `dev/type_probe.cpp` (`type probe:` lines in
-  `logs\dev.log`, ways found in `type_probe_chains.txt`). First result (2026-12-15, type at `1D13208228`): three
+- Whether a pointer in the exe leads to it: developer probe `dev/type_probe.cpp` (dev.53-58, removed in dev.60: no
+  fixed way exists and the probe cost 150-270 ms per second after the type was found). First result (2026-12-15, type at `1D13208228`): three
   steps back from the type itself found 2, then 5, then 0 places pointing at it and no pointer in the exe. All three
   addresses seen are `0x8228` past a 2 MB border too, so from dev.55 the probe also follows pointers to the starts
   of the type's memory (allocation, region, 2 MB and 64 KB block), goes five steps, reads every module's data and
