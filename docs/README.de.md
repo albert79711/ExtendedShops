@@ -47,12 +47,14 @@
 <img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 > [!WARNING]
-> **Sichere zuerst deine Speicherstände.** Ich empfehle, deine Spielstände vor der Installation an einen sicheren Ort
-> zu kopieren. Der Mod sollte ihnen nicht schaden, aber man weiß ja nie.
+> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
+> nächsten Releases (nach 1.0.31) macht das für dich: Es kopiert deine Spielstände vor der Installation nach
+> `%LOCALAPPDATA%\ExtendedShops\Save backups`. Mit einem älteren Setup oder der Zip-Datei kopier sie selbst an einen
+> sicheren Ort.
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
-2. **Starten.** Es findet deinen Runner (LarpCity oder Vodka), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
-   und legt einen Uninstaller an.
+2. **Starten.** Es findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
+   und legt einen Uninstaller an. Ab dem nächsten Release sichert es auch deine Spielstände und prüft danach den Ordner.
 3. **Spiel starten** und eine Voreinstellung wählen. Dann zu einem Friseur, Tattoostudio oder Nagelstudio gehen.
 
 **Voraussetzungen:** GTA VI Build 1.0.2.1 auf einem larp-basierten Runner (getestet: LarpCity v1.2.6 / CNF, Vodka
@@ -131,7 +133,8 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 
 <img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
-Im Menü des Mods schreibt **About → Report a problem** eine Berichtsdatei nach `plugins\ExtendedShops\reports\` (es wird nichts gesendet).
+Im Menü des Mods schreibt **About → Report a problem** eine Berichtsdatei mit deinen Einstellungen und den Logs nach
+`plugins\ExtendedShops\reports\` (es wird nichts gesendet).
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) und sie anhängen, mit Screenshot, wenn es um etwas
 Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 
@@ -146,7 +149,7 @@ Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/
 | **[Voreinstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Voreinstellungen)** | Die vier Voreinstellungen im Vergleich |
 | **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
-| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods, jeder ini-Schalter, Texte, Dateien |
+| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods, jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 

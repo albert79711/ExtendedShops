@@ -13,7 +13,7 @@ how it works inside. For the short version, see the [README](../README.md).
 - [Your choice](#your-choice): the four presets
 - [Screenshots](#screenshots)
 - [Features](#features): [In the shops](#in-the-shops) · [NPC styles](#npc-styles) · [Fitted to your body](#fitted-to-your-body) · [Random look](#random-look) · [Removing the mod's styles](#removing-the-mods-styles-again)
-- [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files)
+- [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Other mods](#other-mods)
 - [Known issues](#known-issues)
 - [Found a bug?](#found-a-bug)
@@ -35,15 +35,16 @@ how it works inside. For the short version, see the [README](../README.md).
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
 > [!WARNING]
-> **Back up your saves first.** I recommend copying your save games somewhere safe before you install the mod. It
-> should not harm them, but you never know.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup of the next release
+> (after 1.0.31) does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
+> your save games somewhere safe yourself.
 
 ### Requirements
 
 | | |
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. Only this build: the mod checks every address it touches and switches the affected feature off when the code does not match, so on other builds it does nothing useful |
-| **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14) |
+| **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
 | **[VISE](https://github.com/letilav0/VISE)** | **0.5.0** or newer recommended: it brings the ExtendedShops row in the game's pause menu. 0.4.0 still loads the mod, the menu then opens through vise-menu only. The setup program can install VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
 | **Disk space** | For the conversion: room for the fitted copies (the menu shows the size per kind before you start) |
@@ -55,6 +56,12 @@ how it works inside. For the short version, see the [README](../README.md).
 > itself (or lets you pick one), backs up your saves first, installs VISE if you want, copies the files, adds an
 > uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
+>
+> The save backup, the check afterwards and the wider runner search comes with the next release after 1.0.31. Saves go to
+> `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
+> opens the folder). If the setup finds no saves, it says so and installs anyway. Runner missing, or saves somewhere
+> else? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
+> runner, a folder to search or its save folder, save, then **Search again**. [How runners.ini reads](../tools/installer/README.md#finding-runners-runnersini)
 
 > [!NOTE]
 > **Virus scanner warnings on the setup program.** A few scanners flag `ExtendedShops-Setup-<version>.exe` and the
@@ -108,7 +115,10 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
 one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in.
+in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From the
+next release after 1.0.31 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
+tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
+badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
 > [!IMPORTANT]
 > The game's item tables are only extended once per session, so new styles and new menu entries from an update need a
@@ -275,6 +285,9 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   menu. <kbd>B</kbd> / <kbd>Esc</kbd> ends it
 - **Move** with the D-pad or the arrow keys, change a value with left / right, confirm with <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots
+- **The hold button stays the game's:** <kbd>R3</kbd> (or whichever hold button you set) only belongs to the mod
+  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual (fixed after
+  1.0.31)
 
 <details>
 <summary><b>Every row of the panel</b></summary>
@@ -349,6 +362,8 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, the newest log lines |
 | **Logs** | The log files with their sizes, open the log folder, remove old logs, clear all logs |
 | **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
+
+**Status** and **Logs** comes with the next release after 1.0.31.
 
 The bottom row shows the keys for the device you use:
 
@@ -485,7 +500,7 @@ All in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
-| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`), `summary.txt` (counts and codes of the session), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`), `summary.txt` (counts and codes of the session), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
@@ -503,6 +518,14 @@ All in `bin\plugins\ExtendedShops\`:
 <a name="logs"></a>
 
 ### Logs
+
+This way of logging comes with the next release after 1.0.31; 1.0.31 writes everything into `ExtendedShops.log`.
+
+`ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
+error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
+`update`, `dev` and `reload` (hot reloads). `logs\summary.txt` counts the lines and codes of each session and says how
+it ended; it is written when the game closes, a second after any warning or error, and at a crash, with the place
+where it crashed. A crash it could not see is named at the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
@@ -545,8 +568,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
-**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of the log;
-nothing is sent). Attach it, or add by hand:
+**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of
+`vise.log`, `summary.txt`, the end of `ExtendedShops.log` and of every part's log; nothing is sent). Attach it, or add by hand:
 
 1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
    `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.

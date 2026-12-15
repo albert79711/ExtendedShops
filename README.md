@@ -47,12 +47,13 @@
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 > [!WARNING]
-> **Back up your saves first.** I recommend copying your save games somewhere safe before you install the mod. It
-> should not harm them, but you never know.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup of the next release
+> (after 1.0.31) does it for you: it copies your saves into `%LOCALAPPDATA%\ExtendedShops\Save backups` before it
+> installs. With an older setup or the zip, copy them somewhere safe yourself.
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).
-2. **Run it.** It finds your runner (LarpCity or Vodka), installs [VISE](https://github.com/letilav0/VISE) if you want
-   and adds an uninstaller.
+2. **Run it.** It finds your runner (LarpCity, Vodka or another larp fork), installs [VISE](https://github.com/letilav0/VISE) if you want
+   and adds an uninstaller. From the next release on it also backs up your saves and checks the folder afterwards.
 3. **Start the game** and pick a preset. Then walk into any barber, tattoo studio or nail salon.
 
 **Needs:** GTA VI build 1.0.2.1 on a larp-based runner (tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14) and VISE 0.5.0
@@ -130,7 +131,8 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
-In the mod's menu, **About → Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (nothing is sent).
+In the mod's menu, **About → Report a problem** writes a report file into `plugins\ExtendedShops\reports\` with
+your settings and the logs (nothing is sent).
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) and attach it, with a screenshot if it is about
 something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 
@@ -145,7 +147,7 @@ something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wik
 | **[Presets](https://github.com/iMex6K/ExtendedShops/wiki/Presets)** | The four presets compared |
 | **[Features](https://github.com/iMex6K/ExtendedShops/wiki/Features)** | Shops, NPC styles, conversion, random look, removing styles |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
-| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu, every ini switch, texts, files |
+| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu, every ini switch, texts, files, logs |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
