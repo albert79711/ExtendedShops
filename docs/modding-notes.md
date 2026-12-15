@@ -193,6 +193,19 @@ twice at `+8` / `+0xC`, kit category at `+0x18`. A second kind of record is a **
 bytes, ...}` with no category of its own (it takes the base kit's). Loading a model's first outfit (see above) brings
 all of its kits into the kit store. `tools/gen_npc_styles.py` turns a scan of these files into the mod's tables.
 
+## Hair strand parts (type 88)
+
+A hairstyle's strands are type 88 resources named `<model name without _full><suffix>` (`_base`, `_nape`, ...,
+each with `_lod1`..`_lod3`); nothing in the kits or the model points at them, so the converter tries the suffixes in
+`tools/esconvert/src/hair_suffixes.txt`. A part under an unknown suffix is placed by its points alone ("all88"), and
+a part that lies near both base heads or far from both stays as it is (`convert_unplaced.txt`). Most of those were
+male parts at the neck and lower edge (male neck height is where the female head sits): on Lucia they floated 9 cm
+too high. Names were found by hashing known model names with suffixes built from the words of hair names in
+`names.txt` (MurmurHash3 x64 h1, seed 0, lower case): `_nape2`, `_base_bottom`, `_bottom_transition`,
+`_dreads_bottom`, `_shortlocks`, `_pony_ends`, `_backextra`, `_base_burnt`, `_fringe_braids`, `_stubble2`,
+`_moustache`, `_mustache_base`, `_beard_hairline`, `_dreads_ponytail` (47 of 217 unplaced parts, 46 of them male).
+The rest take the body of a known part they lie on (LOD siblings share their points), checked first on named parts.
+
 ## Menu colours and layout (research, unfinished)
 
 - **Colour table:** `platform:/data/ui/loose/main_colortable` (in `data.rpf`), loaded by `0x01B19640`. Store object
@@ -296,6 +309,20 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   then every 64 KB block, then the whole memory.
 - The search asks `VirtualQuery` once per region: a query inside a large committed region looks through it to its
   end (several ms), which made the game stutter for minutes when it was asked per 64 KB step (dev.52).
+
+## Teeth and grillz
+
+- Every adult ped wears the same teeth: `teethmodular_fr1_000_regular_ws00_full` (female) and
+  `teethmodular_mr1_000_regular_ws00_full` (male), with `+hi` (about 3,600 vertices) and `+lo`; Jason and Lucia have no
+  teeth or mouth model of their own. The female teeth sit 2.2 mm farther back and 1.9 mm lower than the male ones moved
+  by the male-to-female head move.
+- Upper teeth hang on bone `B724BD57`, the lower ones on the jaw `B995B182`; single teeth have bones of their own. The
+  grillz use the same bones (`fr1_001` / `mr1_001` upper row only, `mr1_004` both rows), so a fit in the bind pose holds
+  when the mouth opens.
+- The four grill models (`teethaccsgrills_fr1_001`, `mr1_001`, `mr1_002`, `mr1_004`, `_regular_ws00_full`) lie on the
+  tooth surface itself: `mr1_002` and `mr1_004` are behind the tooth front in 20 and 30 of 100 places (up to 6 mm),
+  `fr1_001` and `mr1_001` up to 0.7 mm. The converter lays them over the wearer's teeth
+  (`tools/esconvert/src/teeth.rs`).
 
 ## Things that did not work
 

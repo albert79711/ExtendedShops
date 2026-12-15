@@ -51,7 +51,11 @@ std::vector<CopyGroup> g_groups; // script thread only
 std::map<uint16_t, Verdict> g_verdicts;
 std::set<uint16_t> g_outliers;    // groups in U1 that look different from the rest of it (X there, Nico 2026-12-15)
 size_t g_group = 0, g_member = 0; // the group and the style of it shown now
-std::string g_note;               // a line under the members (why a style is not shown)
+// Nico 2026-12-15: "eine Funktion, um bestimmte Varianten in der Reihenfolge nach oben/unten zu verschieben". LB / RB
+// move the NPC style shown one place; the order is kept in copy_check.txt (each group's line lists its styles in
+// order) for a later display order of the variants. The groups whose order was moved by hand:
+std::set<uint16_t> g_moved;
+std::string g_note; // a line under the members (why a style is not shown)
 // Nico 2026-12-15: colours seemed not to change at once. About 1 s after a switch the player's kits are read:
 // is the style shown really worn, and is another style of the check still on?
 uint32_t g_expected = 0; // the style put on last (0: nothing to check)
@@ -448,7 +452,50 @@ void write_summary()
     for (const uint16_t number : g_outliers)
         std::fprintf(f, " D%u", static_cast<unsigned>(number));
     std::fprintf(f, "\n");
+    std::fprintf(f, "Order moved (LB/RB):");
+    for (const CopyGroup& g : g_groups)
+        if (g_moved.count(g.number))
+            std::fprintf(f, " %s", group_label(g).c_str());
+    std::fprintf(f, "\n");
     put_new_version(f, g_folder + L"copy_check.txt");
+}
+
+// The styles of a group in the order a line of copy_check.txt lists them ("D12 same hair: KEY name | KEY name").
+// Styles the line does not name stay behind them in their order; the game's style stays first.
+void take_order_from_line(uint16_t number, const char* line)
+{
+    const auto group =
+        std::find_if(g_groups.begin(), g_groups.end(), [&](const CopyGroup& g) { return g.number == number; });
+    const char* at = std::strchr(line, ':');
+    if (group == g_groups.end() || !at)
+        return;
+    std::vector<uint32_t> order;
+    for (; at; at = std::strchr(at + 1, '|')) {
+        unsigned key = 0;
+        if (std::sscanf(at + 1, " %8X", &key) == 1)
+            order.push_back(key);
+    }
+    std::vector<uint32_t>& styles = group->styles;
+    std::stable_partition(styles.begin(), styles.end(),
+                          [&](uint32_t k) { return std::find(order.begin(), order.end(), k) != order.end(); });
+    const auto named = std::find_if(styles.begin(), styles.end(), [&](uint32_t k) {
+        return std::find(order.begin(), order.end(), k) == order.end();
+    });
+    std::stable_sort(styles.begin(), named, [&](uint32_t a, uint32_t b) {
+        return std::find(order.begin(), order.end(), a) < std::find(order.begin(), order.end(), b);
+    });
+}
+
+// Moved by hand: "Order moved (LB/RB): H12 D40".
+void read_moved(const char* line)
+{
+    unsigned n = 0;
+    for (const char* at = std::strchr(line, ':'); at; at = std::strchr(at + 1, ' ')) {
+        if (std::sscanf(at + 1, "H%u", &n) == 1 && n && n < kBeardBundle - kHairGroupBase)
+            g_moved.insert(static_cast<uint16_t>(kHairGroupBase + n));
+        else if (std::sscanf(at + 1, "D%u", &n) == 1 && n && n < kHairGroupBase)
+            g_moved.insert(static_cast<uint16_t>(n));
+    }
 }
 
 // Verdicts of an earlier check (a crash or a restart in the middle loses none of them).
@@ -461,7 +508,9 @@ void read_summary()
     while (std::fgets(line, sizeof line, f)) {
         unsigned n = 0;
         char word[16] = {};
-        if (!std::strncmp(line, "U1 outliers:", 12) || !std::strncmp(line, "Outliers", 8)) {
+        if (!std::strncmp(line, "Order moved", 11)) {
+            read_moved(line);
+        } else if (!std::strncmp(line, "U1 outliers:", 12) || !std::strncmp(line, "Outliers", 8)) {
             for (const char* at = std::strchr(line, 'D'); at; at = std::strchr(at + 1, 'D'))
                 if (std::sscanf(at, "D%u", &n) == 1 && n && n < 65536)
                     g_outliers.insert(static_cast<uint16_t>(n));
@@ -473,11 +522,13 @@ void read_summary()
                 g_verdicts[bundle] = Verdict::Different;
         } else if (std::sscanf(line, "H%u %15s", &n, word) == 2 && n && n < kBeardBundle - kHairGroupBase) {
             const uint16_t number = static_cast<uint16_t>(kHairGroupBase + n);
+            take_order_from_line(number, line);
             if (!std::strcmp(word, "same"))
                 g_verdicts[number] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
                 g_verdicts[number] = Verdict::Different;
         } else if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < kHairGroupBase) {
+            take_order_from_line(static_cast<uint16_t>(n), line);
             if (!std::strcmp(word, "same"))
                 g_verdicts[static_cast<uint16_t>(n)] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
@@ -518,6 +569,35 @@ void toggle_outlier()
     g_copy_gen.fetch_add(1);
 }
 
+// The NPC style shown in a group (not a list U1 / U2) moves one place up or down; the game's style stays first.
+bool can_move_shown_style()
+{
+    const CopyGroup& g = g_groups[g_group];
+    return !is_bundle(g) && g.styles.size() > 1 && (!g.game_item || g_member > 0);
+}
+
+void move_shown_style(bool up)
+{
+    if (!can_move_shown_style())
+        return;
+    CopyGroup& g = g_groups[g_group];
+    const size_t first = g.game_item ? 1 : 0; // the place of styles[0] in the members
+    const size_t at = g_member - first;
+    if (up ? at == 0 : at + 1 == g.styles.size()) {
+        play_sound_cue(SoundCue::Off); // already at the end
+        return;
+    }
+    const size_t to = up ? at - 1 : at + 1;
+    std::swap(g.styles[at], g.styles[to]);
+    g_member = to + first;
+    g_moved.insert(g.number);
+    write_summary();
+    copy_log("%s: %08X moved %s to place %zu of %zu", group_label(g).c_str(), g.styles[to], up ? "up" : "down", to + 1,
+             g.styles.size());
+    play_sound_cue(up ? SoundCue::Up : SoundCue::Down);
+    g_copy_gen.fetch_add(1);
+}
+
 void give_verdict(Verdict v)
 {
     const CopyGroup& g = g_groups[g_group];
@@ -555,6 +635,7 @@ void copy_check_start()
         return;
     g_verdicts.clear();
     g_outliers.clear();
+    g_moved.clear();
     read_summary();
     set_random_loop(false, true);
     g_copy_check = true;
@@ -642,6 +723,12 @@ std::string copy_check_panel(bool keyboard)
              : ps     ? "Triangle"
                       : "Y") +
             (g_playing ? "|Pause\n" : "|Play through the group\n");
+    if (can_move_shown_style())
+        text += std::string(">") +
+                (keyboard ? "PgUp PgDn"
+                 : ps     ? "L1 R1"
+                          : "LB RB") +
+                "|Move up / down" + (g_moved.count(g.number) ? " (order moved)" : "") + "\n";
     return text;
 }
 
@@ -737,6 +824,8 @@ bool copy_check_event(uint32_t ev)
     else if (ev & (8 | 16)) {
         go_to_group(g_group + ((ev & 8) ? g_groups.size() - 1 : 1));
         play_sound_cue(SoundCue::Tick);
+    } else if (ev & (8192 | 16384)) {
+        move_shown_style((ev & 8192) != 0);
     } else if (ev & 4096) {
         g_playing = !g_playing;
         g_play_next = g_playing ? GetTickCount64() + 300 : 0;

@@ -2938,7 +2938,18 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
     } else if (held.empty()) {
         if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
             looked = now;
-            for (uint32_t kit : body_fit_stuck_kits(ped))
+            // 1.1.0-dev.71: a barber shows the preview on a ped of its own, not on the player: the styles held
+            // with the old shape there were never seen (log 2026-12-15 09:14, "worn by: shop ped", beards on
+            // Lucia 1-2 cm too high for the whole visit)
+            const EntityHandle copy = shop_ped();
+            const bool on_copy = copy.valid() && !(copy == ped);
+            std::vector<uint32_t> stuck = body_fit_stuck_kits(ped);
+            EntityHandle wearer = ped;
+            if (stuck.empty() && on_copy) {
+                stuck = body_fit_stuck_kits(copy);
+                wearer = copy;
+            }
+            for (uint32_t kit : stuck)
                 if (tries[kit] < 2) {
                     ++tries[kit];
                     held.push_back(kit);
@@ -2946,7 +2957,7 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
             if (!held.empty()) {
                 held_at = now;
                 for (uint32_t kit : held) {
-                    take_style_off_ped(ped, kit);
+                    take_style_off_ped(wearer, kit);
                     npc_outfit_let_go(kit, 6000);
                 }
                 log("body fit: the shop preview holds %zu styles whose file was fitted anew (first %08X): taken off "
@@ -2954,7 +2965,11 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
                     held.size(), held[0]);
             }
         }
-    } else if (now - held_at > 1200 && (!body_fit_any_stuck() || now - held_at > 8000)) {
+    } else if (now - held_at > 1200 &&
+               ((!body_fit_any_stuck() && std::all_of(held.begin(), held.end(), kit_in_store_now)) ||
+                now - held_at > 10000)) {
+        // 1.1.0-dev.71: also once the let-go NPC outfits brought the kits back (asked again after 6 s): a hop
+        // before that showed a tile whose kit was not in the store
         log("body fit: shop preview shown again (%s)", body_fit_any_stuck() ? "some slots still busy" : "new files in");
         held.clear();
         looked = now;

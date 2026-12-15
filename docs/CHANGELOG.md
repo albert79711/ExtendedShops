@@ -14,7 +14,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
+- NPC beards no longer reach into Lucia's neck or sit too high on her face, and no hair plates float over heads; 447
+  NPC moustache colours are back in the barber.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
 
 Restart needed: yes
@@ -69,7 +70,20 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
+  who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
+  lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are
+  fitted again once, in the background.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
+- Some hairstyles and beards made for the other body no longer leave hair plates floating over the head (most often
+  male NPC hair on Lucia: neck parts, lower edges, dread ends). The converter knows more parts of a style by name
+  and places parts it cannot name by the parts of the style they lie on. One short refit runs by itself after the
+  update.
+- Beards and moustaches on Lucia no longer sit 1-2 cm too high in the barber (moustache in the nose, chin and lip
+  beard too high). The shop showed a beard before the game had loaded its data, the game then loaded the unfitted
+  shape, and the shop kept it for the whole visit. The mod now remembers which files each beard uses and switches
+  them to the fitted shape at the first look; a beard that still shows the old shape is taken off the barber's
+  preview and shown again once the fitted shape is in.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
