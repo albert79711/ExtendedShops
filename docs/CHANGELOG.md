@@ -33,6 +33,7 @@ Restart needed: yes
 
 - **Report a problem** packs all logs into one zip and opens the GitHub bug form.
 - **Tabs by kind:** NPC hair by length and style, make-up, nails, piercings, beards and colours each in their own tab.
+- **Barber hair tabs:** NPC hairstyles are sorted by their main hair and the game's own length, so far fewer land in the wrong tab.
 - **Several NPC make-ups at once:** lipstick, eyeshadow, eyeliner, blush and more can be worn together.
 - **One of each look:** 336 NPC styles that were exact copies of another style are gone, checked in game.
 - **Mod menu:** fewer tabs, two columns, buttons at the top.

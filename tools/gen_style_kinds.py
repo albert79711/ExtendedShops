@@ -3,6 +3,8 @@
 
 From the 3D model names of the styles:
 - docs/styles/style_rigs.csv: kit -> model name (beards, piercings, hairstyles).
+- docs/styles/hair_kit_main_models.txt (tools/gen_hair_main_models.py): the main hair model of each NPC hairstyle
+  from the kit data; where it is known, only it decides.
 - docs/styles/hair_length_list.csv and docs/styles/hair_kit_models.txt with the names in docs/styles/hair_lengths.txt:
   the model names of every NPC hairstyle.
 - src/generated/virtual_styles.hpp: NPC facial hair on the appearance table's moustache page (5).
@@ -31,7 +33,8 @@ moustaches = {int(r["kit"], 16) for r in rigs
 styles = open(os.path.join(repo, "src/generated/virtual_styles.hpp")).read()
 moustaches |= {int(k, 16) for k in re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::FacialHair, 5\}", styles)}
 
-HAIR = {"cornrows": 1, "dutchbraid": 1, "frenchbraid": 1, "boxbraid": 1, "pigtails": 1,
+HAIR = {"cornrows": 1, "dutchbraid": 1, "frenchbraid": 1, "boxbraid": 1, "pigtails": 1, "headbandbraid": 1,
+        "fingerwave": 1,
         "bun": 2, "halfbun": 2, "topknot": 2, "knot": 2,
         "ponytail": 3,
         "afro": 4, "afropuff": 4,
@@ -52,6 +55,12 @@ for r in csv.DictReader(open(doc("hair_length_list.csv"))):
 for r in rigs:
     if r["kind"] == "Hairstyles" and r["model name"]:
         hair_names[int(r["kit"], 16)].add(r["model name"].lower())
+# The main hair model from the kit data wins (1.1.0-dev.190): the lists above also hold a kit's second models (a bun
+# kit's loose lob, a bob's small ponytail), and the first name of the set decided before.
+for line in open(doc("hair_kit_main_models.txt")):
+    p = line.split()
+    if len(p) == 2 and not line.startswith("#") and int(p[1], 16) in measured:
+        hair_names[int(p[0], 16)] = {measured[int(p[1], 16)]}
 
 
 def hair_kind(names):
