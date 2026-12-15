@@ -76,7 +76,7 @@ Restart needed: yes
   own hairstyle goes on with the rest of the look instead of 4 to 8 seconds later.
 - Other mods that change your look (for example the Modmee Character Editor) are no longer fought: ExtendedShops no
   longer checks every few seconds whether its styles are still on and puts them back; it dresses only when a save is
-  loaded, the character is switched or the game or a shop dresses you.
+  loaded, the character is switched or you buy a style. A look the game or another mod gives you afterwards stays.
 - Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
   who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are

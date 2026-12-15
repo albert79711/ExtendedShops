@@ -565,9 +565,9 @@ Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Sei
 <img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
 
 - **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. ExtendedShops
-  zieht seine Styles nur zu festen Zeitpunkten an (Spielstand laden, Figur wechseln, ein Shop ändert dein Aussehen) und
-  prüft nie in Abständen, ob sie noch an sind. Ändert ein anderer Mod dein Aussehen, bleiben die NPC-Styles, die er
-  abnimmt, einfach weg. Zieht der andere Mod dich über die Umzieh-Natives des Spiels um, zieht ExtendedShops seine
+  zieht seine Styles nur zu festen Zeitpunkten an (Spielstand laden, Figur wechseln, einen Style kaufen) und prüft nie
+  in Abständen, ob sie noch an sind. Ändert danach ein anderer Mod oder das Spiel dein Aussehen, bleibt es so: Die
+  NPC-Styles, die dabei abgenommen werden, bleiben einfach weg. Zieht der andere Mod dich über die Umzieh-Natives des Spiels um, zieht ExtendedShops seine
   Styles für den Rest der Sitzung auch zu diesen Zeitpunkten nicht mehr an und zeigt einen kurzen Hinweis. Mit
   `other_look_mods=0` zieht ExtendedShops zu diesen Zeitpunkten trotzdem an.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
