@@ -731,14 +731,75 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
     return;
 }
 
+// Developer (hook_times): the time of the item natives per native, so the costliest ones can be named.
+std::atomic<long long> g_site_ticks[kSites + 1]; // the last one: the recorder's line about the call (before the call)
+std::atomic<unsigned> g_site_calls[kSites + 1];
+
+class SiteTimer {
+public:
+    explicit SiteTimer(size_t site) : site_(site)
+    {
+        if (hook_times_on()) {
+            LARGE_INTEGER t;
+            QueryPerformanceCounter(&t);
+            start_ = t.QuadPart;
+        }
+    }
+    ~SiteTimer()
+    {
+        if (!start_)
+            return;
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        g_site_ticks[site_].fetch_add(t.QuadPart - start_, std::memory_order_relaxed);
+        g_site_calls[site_].fetch_add(1, std::memory_order_relaxed);
+    }
+    SiteTimer(const SiteTimer&) = delete;
+    SiteTimer& operator=(const SiteTimer&) = delete;
+
+private:
+    size_t site_;
+    long long start_ = 0;
+};
+
+// The five natives that took the most time since the last call, as " NAME x ms in n;".
+std::string costliest_item_natives()
+{
+    static const double per_ms = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart) / 1000.0;
+    }();
+    std::vector<std::pair<long long, size_t>> took;
+    unsigned calls[kSites + 1];
+    for (size_t i = 0; i <= kSites; ++i) {
+        calls[i] = g_site_calls[i].exchange(0, std::memory_order_relaxed);
+        if (const long long t = g_site_ticks[i].exchange(0, std::memory_order_relaxed))
+            took.emplace_back(t, i);
+    }
+    std::sort(took.begin(), took.end(), std::greater<>());
+    std::string text;
+    char part[160];
+    for (size_t k = 0; k < took.size() && k < 5; ++k) {
+        std::snprintf(part, sizeof part, " %s %.1f ms in %u;",
+                      took[k].second < kSites ? kAliasSites[took[k].second].name : "(recorder lines, not in the slot)",
+                      took[k].first / per_ms, calls[took[k].second]);
+        text += part;
+    }
+    return text;
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", kAliasSites[I].name);
     void* const caller = __builtin_return_address(0);
-    if (wide_trace_running() || wide_trace_purchase_box() || recorder_on())
+    if (wide_trace_running() || wide_trace_purchase_box() || recorder_on()) {
+        const SiteTimer recorder_timer(kSites);
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
+    }
     const HookTimer timer(Timed::ItemNatives);
+    const SiteTimer site_timer(I);
     if (g_trace_until.load(std::memory_order_relaxed) &&
         GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
@@ -1209,7 +1270,11 @@ void trace_item_natives(uint64_t ms)
     g_trace_lines = 0;
     g_trace_until = GetTickCount64() + ms;
 }
-void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
+void set_alias_developer_log(void (*log)(const std::string&))
+{
+    g_dev_log = log;
+    hook_times_detail(Timed::ItemNatives, &costliest_item_natives);
+}
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
 bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }

@@ -227,17 +227,11 @@ bool kit_store_code_matches(uintptr_t image_base)
 
 namespace {
 
-// Where the records of a kit store lie: one memory query per region, not per record (tens of thousands of queries
-// held the game's thread for many seconds).
-struct RecordRegion {
-    const uint8_t* from = nullptr;
-    const uint8_t* to = nullptr;
-    bool writable = false;
-};
-
-// Calls fn(kit hash, record, writable) for the kits in one group of a kit store (0xD0 bytes, 16 slots).
+// Calls fn(kit hash, record) for the kits in one group of a kit store (0xD0 bytes, 16 slots). The records' regions
+// are remembered (readable_remembered): a memory query per record held the game's thread for seconds, and one per
+// region change still cost up to 27 ms a walk, the records lying in several large regions (dev.96).
 template <typename Fn>
-void visit_kit_group(const uint8_t* grp, const uint8_t* records, RecordRegion& region, Fn&& fn)
+void visit_kit_group(const uint8_t* grp, const uint8_t* records, Fn&& fn)
 {
     for (int i = 0; i < 16; ++i) {
         if (grp[i] & 0x80)
@@ -246,18 +240,8 @@ void visit_kit_group(const uint8_t* grp, const uint8_t* records, RecordRegion& r
         const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
         const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
         const uint8_t* rec = records + size_t(idx) * 0x58;
-        if (rec < region.from || rec + 0x58 > region.to) {
-            MEMORY_BASIC_INFORMATION mbi{};
-            region = RecordRegion{};
-            if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
-                region.from = static_cast<const uint8_t*>(mbi.BaseAddress);
-                region.to = region.from + mbi.RegionSize;
-                region.writable = (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) != 0;
-            }
-            if (!region.from)
-                continue;
-        }
-        fn(hash, rec, region.writable);
+        if (readable_remembered(rec, 0x58))
+            fn(hash, rec);
     }
 }
 
@@ -278,12 +262,10 @@ bool walk_kit_store(const uint8_t* store, Fn&& fn)
     const uint8_t* records;
     uint32_t groups;
     const uint8_t* ctrl;
-    if (!kit_store_fields(store, records, groups, ctrl) || !readable(ctrl, size_t(groups) * 0xD0))
+    if (!kit_store_fields(store, records, groups, ctrl) || !readable_remembered(ctrl, size_t(groups) * 0xD0))
         return false;
-    RecordRegion region;
     for (uint32_t g = 0; g < groups; ++g)
-        visit_kit_group(ctrl + size_t(g) * 0xD0, records, region,
-                        [&](uint32_t hash, const uint8_t* rec, bool) { fn(hash, rec); });
+        visit_kit_group(ctrl + size_t(g) * 0xD0, records, fn);
     return true;
 }
 
@@ -294,10 +276,9 @@ struct KitStoresWalk {
     uint32_t group = 0;
     const uint8_t* ctrl = nullptr; // of the store being walked; a new table (it grew) is walked from its start
     uint32_t groups = 0;
-    RecordRegion region;
 };
 
-// Walks on for about `budget_ms`, calling fn(kit hash, record, writable). True once every store was walked; `walk`
+// Walks on for about `budget_ms`, calling fn(kit hash, record). True once every store was walked; `walk`
 // is then ready for the next one.
 template <typename Fn>
 bool walk_kit_stores_for(uintptr_t image_base, KitStoresWalk& walk, double budget_ms, Fn&& fn)
@@ -306,7 +287,7 @@ bool walk_kit_stores_for(uintptr_t image_base, KitStoresWalk& walk, double budge
     const auto* stores = *reinterpret_cast<uint8_t* const*>(image_base + kKitStoresRva);
     for (; stores && walk.store < 32; ++walk.store, walk.group = 0, walk.ctrl = nullptr) {
         const uint8_t* store = stores + walk.store * 0x30;
-        if (!readable(store, 0x30) || store[0x28] != 1)
+        if (!readable_remembered(store, 0x30) || store[0x28] != 1)
             break;
         const uint8_t* records;
         uint32_t groups;
@@ -314,16 +295,20 @@ bool walk_kit_stores_for(uintptr_t image_base, KitStoresWalk& walk, double budge
         if (!kit_store_fields(store, records, groups, ctrl))
             break;
         if (ctrl != walk.ctrl || groups != walk.groups) {
-            if (!readable(ctrl, size_t(groups) * 0xD0))
+            if (!readable_remembered(ctrl, size_t(groups) * 0xD0))
                 break;
             walk.ctrl = ctrl;
             walk.groups = groups;
             walk.group = 0;
         }
         for (; walk.group < groups; ++walk.group) {
-            if ((walk.group & 15) == 0 && std::chrono::steady_clock::now() >= until)
+            if ((walk.group & 3) == 0 && std::chrono::steady_clock::now() >= until)
                 return false;
-            visit_kit_group(ctrl + size_t(walk.group) * 0xD0, records, walk.region, fn);
+            if (!readable_remembered(ctrl + size_t(walk.group) * 0xD0, 0xD0)) {
+                walk.ctrl = nullptr; // the table changed under the walk: the next call starts this store anew
+                return false;
+            }
+            visit_kit_group(ctrl + size_t(walk.group) * 0xD0, records, fn);
         }
     }
     walk = KitStoresWalk{};
@@ -406,7 +391,7 @@ bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& fo
     auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
     const uint8_t* arr = db ? *reinterpret_cast<uint8_t* const*>(db + t.ptr_off) : nullptr;
     const size_t n = db ? *reinterpret_cast<const uint16_t*>(db + t.count_off) : 0;
-    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec, bool) {
+    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec) {
         if (*reinterpret_cast<const uint32_t*>(rec + 0x18) != kHairCategory || is_virtual_item(hash))
             return;
         if (arr && find_entry(arr, n, t.stride, hash))
@@ -1059,9 +1044,10 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         for (const AppearanceItem& a : kVirtualStyleKits)
             if (a.group == StyleGroup::Piercings && !is_reset_item(a.hash))
                 piercings.insert(a.hash);
-    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec, bool writable) {
-        if (!writable || !piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash)
-            return; // not the record layout this was made for
+    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec) {
+        if (!piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash ||
+            !readable_remembered(rec + 0x24, 4, true))
+            return; // not the record layout this was made for, or not writable
         ++walk_found;
         auto* mat = reinterpret_cast<uint32_t*>(const_cast<uint8_t*>(rec) + 0x24);
         if (*mat == 0) {

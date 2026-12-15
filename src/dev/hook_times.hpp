@@ -24,6 +24,7 @@ enum class Timed {
 };
 
 void hook_times_enable(bool on);
+bool hook_times_on();
 
 // Times its own lifetime into `slot`; costs one load when the times are off.
 class HookTimer {
@@ -37,6 +38,10 @@ private:
     Timed slot_;
     long long start_;
 };
+
+// A hook with several kinds of calls in one slot names its costliest ones: `detail` is asked for a text (and to clear
+// its counts) whenever the slot's line is written with 20 ms or more in it.
+void hook_times_detail(Timed slot, std::string (*detail)());
 
 // Called from the tick with the seconds since the last call; logs and clears the slots once a second.
 void hook_times_tick(double dt, void (*log)(const std::string&));

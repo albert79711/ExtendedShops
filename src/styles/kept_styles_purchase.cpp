@@ -972,12 +972,13 @@ int npc_style_applied(uint32_t kit)
         if (last)
             return kit == last ? 1 : 0; // one make-up, one set of nails at a time: the one bought last
     }
-    std::unordered_set<uint32_t> removed;
-    {
+    // Asked for every tile a shop lists: the removed set is only looked into, not copied (it can hold hundreds after
+    // a "Remove Mod Tattoos"; dev.97).
+    const auto removed_in_shop = [](uint32_t k) {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
-        removed = g_removed_in_shop;
-    }
-    if (removed.count(kit))
+        return g_removed_in_shop.count(k) != 0;
+    };
+    if (removed_in_shop(kit))
         return 0; // Taken off by the shop's remove, not bought again since
     if (kit == kBeardOffTile) {
         // 0.32.240 (Nico 09:01: Clean Shaven gets no "Applied"): applied while no beard is worn, neither an NPC
@@ -989,7 +990,7 @@ int npc_style_applied(uint32_t kit)
         if (!g_shop_look_ok)
             return -1;
         for (uint32_t k : g_shop_look_kits)
-            if (!removed.count(k) && style_of_kind(k, group_bit(StyleGroup::FacialHair), 3))
+            if (!removed_in_shop(k) && style_of_kind(k, group_bit(StyleGroup::FacialHair), 3))
                 return 0;
         return 1;
     }

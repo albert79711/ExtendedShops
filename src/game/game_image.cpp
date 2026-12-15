@@ -1,5 +1,7 @@
 #include "game/game_image.hpp"
 
+#include <iterator>
+
 #include <windows.h>
 
 #include <atomic>
@@ -23,6 +25,43 @@ bool readable(const void* p, size_t n, bool writable)
             return false;
         at = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
     } while (at < end);
+    return true;
+}
+
+bool readable_remembered(const void* p, size_t n, bool writable)
+{
+    struct Region {
+        uintptr_t from, to;
+        bool writable;
+        uint64_t until;
+    };
+    thread_local Region known[16] = {};
+    thread_local unsigned next = 0;
+    auto at = reinterpret_cast<uintptr_t>(p);
+    const uintptr_t end = at + n;
+    if (!p || end < at)
+        return false;
+    const uint64_t now = GetTickCount64();
+    while (at < end) {
+        const Region* hit = nullptr;
+        for (const Region& r : known)
+            if (r.until > now && at >= r.from && at < r.to && (!writable || r.writable))
+                hit = &r;
+        if (!hit) {
+            MEMORY_BASIC_INFORMATION mbi{};
+            if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
+                !mbi.Protect || (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+                return false;
+            const bool w = (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY)) != 0;
+            if (writable && !w)
+                return false;
+            Region& r = known[next++ % std::size(known)];
+            r = {reinterpret_cast<uintptr_t>(mbi.BaseAddress),
+                 reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize, w, now + 2000};
+            hit = &r;
+        }
+        at = hit->to;
+    }
     return true;
 }
 

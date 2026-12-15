@@ -20,6 +20,7 @@ std::atomic<bool> g_on{false};
 std::atomic<long long> g_ticks[kSlots];
 std::atomic<long long> g_longest[kSlots];
 std::atomic<unsigned> g_calls[kSlots];
+std::atomic<std::string (*)()> g_detail[kSlots];
 
 long long now()
 {
@@ -41,6 +42,12 @@ double to_ms(long long ticks)
 } // namespace
 
 void hook_times_enable(bool on) { g_on.store(on, std::memory_order_relaxed); }
+bool hook_times_on() { return g_on.load(std::memory_order_relaxed); }
+
+void hook_times_detail(Timed slot, std::string (*detail)())
+{
+    g_detail[static_cast<size_t>(slot)].store(detail, std::memory_order_relaxed);
+}
 
 HookTimer::HookTimer(Timed slot) : slot_(slot), start_(g_on.load(std::memory_order_relaxed) ? now() : 0) {}
 
@@ -73,6 +80,10 @@ void hook_times_tick(double dt, void (*log)(const std::string&))
         calls[i] = g_calls[i].exchange(0, std::memory_order_relaxed);
         sum += ticks[i];
     }
+    std::string details[kSlots];
+    for (size_t i = 0; i < kSlots; ++i)
+        if (auto* detail = g_detail[i].load(std::memory_order_relaxed))
+            details[i] = detail(); // asked every second, so its counts start anew each time
     if (!log || to_ms(sum) < kWorthLoggingMs)
         return;
     std::string line = "dev: time in the mod's hooks in the last second (game's own functions included):";
@@ -84,6 +95,9 @@ void hook_times_tick(double dt, void (*log)(const std::string&))
                       calls[i], to_ms(longest[i]));
         line += part;
     }
+    for (size_t i = 0; i < kSlots; ++i)
+        if (to_ms(ticks[i]) >= 20.0 && !details[i].empty())
+            line += " " + std::string(kNames[i]) + " by kind:" + details[i];
     log(line);
 }
 
