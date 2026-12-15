@@ -153,7 +153,9 @@
   new, higher build number.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
-  `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
+  `Fixed`, `Security` in that order, one entry per change, written for players. An entry is one short line (a bold
+  topic and what changed, no causes, numbers only where they matter): the game shows the notes full screen and a
+  player skims them (Nico 2026-12-15); details belong in the guide. Each section opens with
   `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything

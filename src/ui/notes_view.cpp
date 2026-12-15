@@ -146,7 +146,7 @@ int flow(Ctx& c, const MarkdownLine& line, int x0, int x1, int y, int tenths, bo
     const std::vector<Piece> pieces = pieces_of(line);
     HFONT base = c.fonts.get(tenths, bold);
     const int fh = c.measure(base, L"Ag").cy;
-    const int lh = fh * 3 / 2; // GitHub's line height
+    const int lh = fh * 14 / 10; // the font height already holds some leading: 1.4 reads like GitHub
     const int space = c.measure(base, L" ").cx;
     int x = x0, row = 0;
     for (const Piece& p : pieces) {
@@ -179,21 +179,21 @@ int text_size_of_heading(int level)
 {
     switch (level) {
     case 1:
-        return 30;
+        return 36;
     case 2:
-        return 24;
+        return 29;
     case 3:
-        return 20;
+        return 24;
     case 4:
-        return 17;
+        return 21;
     case 5:
-        return 15;
+        return 19;
     default:
-        return 14;
+        return 17;
     }
 }
 
-constexpr int kBody = 16; // tenths of the unit: 16 px at 1080p, GitHub's size
+constexpr int kBody = 19; // tenths of the unit: 19 px at 1080p (Nico 2026-12-15: larger than GitHub's 16)
 
 void draw_heading(Ctx& c, const MarkdownBlock& b, int x0, int x1)
 {
@@ -242,7 +242,7 @@ void draw_list_item(Ctx& c, const MarkdownBlock& b, int x0, int x1)
 
 void draw_code(Ctx& c, const MarkdownBlock& b, int x0, int x1)
 {
-    HFONT f = c.fonts.get(14, false, false, false, true);
+    HFONT f = c.fonts.get(kBody * 85 / 100, false, false, false, true);
     const int lh = c.measure(f, L"Ag").cy * 145 / 100;
     const int pad = c.u * 16 / 10;
     const int h = pad * 2 + lh * static_cast<int>(b.code.size());

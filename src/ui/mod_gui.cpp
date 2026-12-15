@@ -1079,7 +1079,7 @@ void render(const State& s)
             // the changelog over the whole window: title, the notes as GitHub lays them out, a scroll bar
             p.fill(0, 0, W, H, kPanel);
             const int nw = std::min(W - 2 * edge, u * 100), nx = (W - nw) / 2;
-            HFONT tf = p.font(26, FW_SEMIBOLD);
+            HFONT tf = p.font(32, FW_SEMIBOLD);
             p.text(tf, kText, nx, top, wide(s.notes_title));
             const int head = top + p.measure(tf, L"X").cy + u * 2;
             p.fill(nx, head, nw, std::max(1, u / 10), kBorder);
