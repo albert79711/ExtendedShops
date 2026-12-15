@@ -43,7 +43,8 @@ say in the pull request what you tried there.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'
   "creative hair styles" name.
 - Network only over HTTPS (`plugin/web_get.hpp`); a download is checked against GitHub's SHA-256 for it, and nothing
-  is installed or started without the player's pick in the mod window.
+  is installed or started without the player's pick in the mod window. Each changelog version says
+  `Restart needed: yes` or `no` under its Highlights; the in-game update reads it.
 - A search through game memory is spread over ticks under a time budget and tries a known place (checked by a
   hash) first; research probes live in `src/dev/` and run only with `developer=1`.
 - Logging goes through `game/log.hpp`: a level, an area (one file each in `logs\`) and a fixed code from

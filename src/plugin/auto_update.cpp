@@ -46,12 +46,13 @@ struct Update {
     std::string version; // this build
     bool download_at_start = false;
     UpdateState state;
-    SetupAsset asset;                    // the newer release's Setup (Offered and later)
-    std::wstring setup_file;             // Downloaded / Armed: the checked file
-    std::string notes;                   // the release's notes (Markdown)
-    bool install_after_download = false; // "Start update" before the file was here
-    bool popup = false;                  // ask in the mod window once the player is in the game
-    std::string asked;                   // the version the popup asked about ("Later": not again this session)
+    SetupAsset asset;                           // the newer release's Setup (Offered and later)
+    std::wstring setup_file;                    // Downloaded / Armed: the checked file
+    std::string notes;                          // the release's notes (Markdown)
+    RestartNeed restart = RestartNeed::Unknown; // what the notes say; kept in downloaded.txt
+    bool install_after_download = false;        // "Start update" before the file was here
+    bool popup = false;                         // ask in the mod window once the player is in the game
+    std::string asked;                          // the version the popup asked about ("Later": not again this session)
     bool hot_reload = false;             // VISE swaps in a new .asi while the game runs (this copy runs from .vise-hot)
     HANDLE installer = nullptr;          // Installing: the Setup that writes the files now
     std::wstring backup;                 // Installing: where the old files are
@@ -186,9 +187,13 @@ bool download_and_check(const SetupAsset& asset, const std::wstring& file, const
 
 void remember_download(const std::string& version, const SetupAsset& asset)
 {
+    std::lock_guard<SafeMutex> g(g_lock);
     if (std::FILE* f = open_new_version(downloaded_list())) {
-        std::fprintf(f, "version %s\nfile %s\nsha256 %s\nurl %s\n", version.c_str(), asset.name.c_str(),
-                     asset.sha256.c_str(), asset.url.c_str());
+        std::fprintf(f, "version %s\nfile %s\nsha256 %s\nurl %s\nrestart %s\n", version.c_str(), asset.name.c_str(),
+                     asset.sha256.c_str(), asset.url.c_str(),
+                     g_update.restart == RestartNeed::Yes  ? "yes"
+                     : g_update.restart == RestartNeed::No ? "no"
+                                                           : "unknown");
         put_new_version(f, downloaded_list());
     }
 }
@@ -486,6 +491,8 @@ void pick_up_download()
     g_update.asset.name = value_in(downloaded_list(), "file");
     g_update.asset.sha256 = value_in(downloaded_list(), "sha256");
     g_update.asset.url = value_in(downloaded_list(), "url");
+    const std::string restart = value_in(downloaded_list(), "restart");
+    g_update.restart = restart == "yes" ? RestartNeed::Yes : restart == "no" ? RestartNeed::No : RestartNeed::Unknown;
     g_update.setup_file = file;
     g_update.state = {UpdateStage::Downloaded, version, 0, 0, {}};
     g_update.popup = true; // "Later" last time: asked again
@@ -568,6 +575,7 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
     {
         std::lock_guard<SafeMutex> g(g_lock);
         g_update.notes = json_text(release_json, "body");
+        g_update.restart = restart_need(g_update.notes);
         const UpdateStage stage = g_update.state.stage;
         if ((stage == UpdateStage::Downloaded || stage == UpdateStage::Armed || stage == UpdateStage::Installing) &&
             compare_versions(g_update.state.version, version) >= 0)
@@ -662,6 +670,11 @@ void auto_update_install_now()
         auto_update_install_when_game_closes();
         return;
     }
+    if (g_update.restart == RestartNeed::Yes) {
+        log("the release says \"Restart needed: yes\": installing when the game closes instead");
+        auto_update_install_when_game_closes();
+        return;
+    }
     std::wstring backup;
     if (!check_and_back_up(backup))
         return;
@@ -746,6 +759,7 @@ UpdateState auto_update_state()
     std::lock_guard<SafeMutex> g(g_lock);
     UpdateState s = g_update.state;
     s.hot_reload = g_update.hot_reload;
+    s.needs_restart = g_update.restart == RestartNeed::Yes;
     if (s.stage == UpdateStage::Downloading)
         s.got = g_got.load();
     return s;
