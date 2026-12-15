@@ -920,6 +920,18 @@ void render(const State& s)
                             d[1] = static_cast<uint8_t>((d[1] * 2 + GetGValue(kPanel) * 3) / 5);
                             d[2] = static_cast<uint8_t>((d[2] * 2 + GetRValue(kPanel) * 3) / 5);
                         }
+                    // dev.161 (Nico): over the faded column, which key brings the cursor there
+                    const Keys keys = keys_for(s.device, s.pad, s.setup);
+                    HFONT hf = p.font(15, FW_SEMIBOLD);
+                    const std::wstring what = L"Switch column";
+                    const SIZE ws = p.measure(hf, what);
+                    const int cap_h = u * 3;
+                    const int cap_w = p.keycap(0, 0, cap_h, keys.column, false);
+                    const int bw = ws.cx + u + cap_w + u * 4, bh = std::max<int>(ws.cy, cap_h) + u * 2;
+                    const int bx = rx + (rw - bw) / 2, by = list_y + (list_h - bh) / 2;
+                    p.box(bx, by, bw, bh, u * 8 / 10, kRaised, kControl);
+                    p.text(hf, kText, bx + u * 2, by + (bh - ws.cy) / 2, what);
+                    p.keycap(bx + u * 2 + ws.cx + u, by + (bh - cap_h) / 2, cap_h, keys.column);
                 }
             } // column
         }
