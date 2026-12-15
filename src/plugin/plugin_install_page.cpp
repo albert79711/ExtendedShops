@@ -1,5 +1,6 @@
-// The mod window's Install page (1.0.49): whether the mod is installed so that it runs, the mods known to clash with
-// it and the other mods in the game. The check itself is install_check.cpp.
+// The install check's rows in the mod window (1.0.49 its own Install page, dev.152 on the Status page): whether the
+// mod is installed so that it runs, the mods known to clash with it and the other mods in the game. The check itself
+// is install_check.cpp.
 #include "plugin/plugin_internal.hpp"
 
 namespace es_plugin {
@@ -16,16 +17,23 @@ extshops::GuiRow finding_row(const extshops::InstallFinding& f)
 
 } // namespace
 
-extshops::GuiPage install_page()
+void add_install_rows(extshops::GuiPage& page)
 {
-    extshops::GuiPage page{"Install", "Whether ExtendedShops is installed so that it runs, and the other mods.", {}};
+    page.rows.push_back(section_row("Install"));
     const extshops::InstallReport r = extshops::install_check_report();
-    extshops::GuiRow result = info_row("Result", !r.done ? "checking ..." : r.runs ? "Runs" : "Problem: " + r.reason);
+    extshops::GuiRow result = info_row("Install check", !r.done  ? "checking ..."
+                                                        : r.runs ? "Runs"
+                                                                 : "Problem: " + r.reason);
     result.focus = true;
     result.help = "Everything below in one word. The same is written to logs\\install_check.txt, for bug reports.";
     page.rows.push_back(result);
     if (!r.done)
-        return page;
+        return;
+    // the buttons first, before the lists that can be long
+    page.rows.push_back(action_row("install_check_again", "Check again",
+                                   "Looks at the folder again, for example after you removed a mod."));
+    page.rows.push_back(action_row("install_check_open", "Open install_check.txt",
+                                   "Opens the result as a text file, to attach it to a bug report."));
     page.rows.push_back(section_row("Checks"));
     for (const extshops::InstallFinding& f : r.checks)
         page.rows.push_back(finding_row(f));
@@ -39,12 +47,6 @@ extshops::GuiPage install_page()
         page.rows.push_back(info_row("None found", ""));
     for (const extshops::InstallFinding& f : r.mods)
         page.rows.push_back(finding_row(f));
-    page.rows.push_back(section_row("Tools"));
-    page.rows.push_back(action_row("install_check_again", "Check again",
-                                   "Looks at the folder again, for example after you removed a mod."));
-    page.rows.push_back(action_row("install_check_open", "Open install_check.txt",
-                                   "Opens the result as a text file, to attach it to a bug report."));
-    return page;
 }
 
 bool install_page_do(const extshops::GuiInput& in)

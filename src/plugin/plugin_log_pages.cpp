@@ -128,7 +128,9 @@ std::string shortened(const std::string& text, size_t at_most)
 
 extshops::GuiPage status_page()
 {
-    extshops::GuiPage page{"Status", "What the mod is doing right now and its newest log lines.", {}};
+    // dev.152: the install check (the old Install tab) under the services, the newest log lines on the right
+    extshops::GuiPage page{
+        "Status", "What the mod is doing right now, whether it is installed well, its newest log lines.", {}};
     page.rows.push_back(section_row("Services"));
     for (const Service& sv : kServices)
         page.rows.push_back(focus_row(sv.label, service_state(sv), sv.help));
@@ -140,7 +142,9 @@ extshops::GuiPage status_page()
         "means). logs\\summary.txt counts them per part of the mod."));
     const std::string character = extshops::log_character();
     page.rows.push_back(info_row("Played character", character.empty() ? "not known yet" : character));
+    add_install_rows(page);
     page.rows.push_back(section_row("Newest log lines"));
+    page.right_from = static_cast<int>(page.rows.size()) - 1;
     const std::vector<extshops::LogEntry> latest = extshops::log_latest(8);
     if (latest.empty())
         page.rows.push_back(info_row("No lines yet", ""));
@@ -148,7 +152,7 @@ extshops::GuiPage status_page()
         std::string label = e.time + "  " + extshops::log_level_name(e.level) + "  " + extshops::log_area_name(e.area);
         if (e.code != "-")
             label += "  " + e.code;
-        page.rows.push_back(focus_row(label, shortened(e.text, 56), e.text));
+        page.rows.push_back(focus_row(label, shortened(e.text, 40), e.text));
     }
     page.rows.push_back(action_row("log_show_latest", "Show the newest 60 lines",
                                    "Opens the newest lines of every part of the mod in a window over this menu."));
@@ -203,15 +207,6 @@ extshops::GuiPage logs_page()
                                   "All log files of the mod together, in plugins\\ExtendedShops and its logs folder."));
     if (!g_last_action.empty())
         page.rows.push_back(info_row("Done", g_last_action));
-    page.rows.push_back(section_row("Files"));
-    for (const extshops::LogFileInfo& f : files) {
-        const std::string help = f.current ? "Written in this game session."
-                                 : f.old
-                                     ? "From earlier game sessions. Deleted by itself after a few days, or now with "
-                                       "\"Remove old logs\"."
-                                     : "Not written in this session.";
-        page.rows.push_back(focus_row(f.name, bytes_text(f.bytes) + ", " + age_text(f.age_s), help));
-    }
     page.rows.push_back(section_row("Tools"));
     page.rows.push_back(
         action_row("log_open_folder", "Open the log folder",
@@ -223,6 +218,17 @@ extshops::GuiPage logs_page()
     page.rows.push_back(action_row("log_clear_all", "Clear all logs",
                                    "Empties this session's logs and deletes all older ones. Do it before you try "
                                    "something again for a bug report: the log then shows only that."));
+    // dev.152: the buttons on the left at the top, the file list (it can be long) on the right
+    page.right_from = static_cast<int>(page.rows.size());
+    page.rows.push_back(section_row("Files"));
+    for (const extshops::LogFileInfo& f : files) {
+        const std::string help = f.current ? "Written in this game session."
+                                 : f.old
+                                     ? "From earlier game sessions. Deleted by itself after a few days, or now with "
+                                       "\"Remove old logs\"."
+                                     : "Not written in this session.";
+        page.rows.push_back(focus_row(f.name, bytes_text(f.bytes) + ", " + age_text(f.age_s), help));
+    }
     return page;
 }
 

@@ -53,6 +53,9 @@ struct GuiPage {
     std::string name;  // tab
     std::string intro; // one line under the title
     std::vector<GuiRow> rows;
+    // dev.152: rows from this one on stand in a right column beside the others (-1: one column). Up / down go
+    // through the left column, then the right one; left / right on a button or a line without a value change column.
+    int right_from = -1;
 };
 
 struct GuiInput {

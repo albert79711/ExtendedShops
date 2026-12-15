@@ -18,7 +18,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.149";
+constexpr const char* kVersion = "1.1.0-dev.152";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1076,7 +1076,7 @@ void start_update_check()
         log_line("update check: off (check_updates=0)");
 }
 
-// 1.0.49: is the mod installed so that it runs? (install_check.cpp; the menu's Install page, logs\install_check.txt)
+// 1.0.49: is the mod installed so that it runs? (install_check.cpp; the menu's Status page, logs\install_check.txt)
 void start_install_check()
 {
     extshops::InstallCheckSetup setup;

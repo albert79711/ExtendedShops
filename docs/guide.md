@@ -131,7 +131,7 @@ counts as older than that release. The update check and the setup only ever offe
 
 ### Uninstalling
 
-1. **Recommended first:** in game, open the mod's menu, go to **Help** and use **Remove all styles of the mod** for
+1. **Recommended first:** in game, open the mod's menu, go to **Remove styles** and use **Remove all styles of the mod** for
    Jason and for Lucia, then save, so your saves don't keep NPC styles that the game can't show without the mod.
 2. Close the game and run **Uninstall ExtendedShops** (in Windows under *Installed apps*, or
    `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It keeps your settings unless you tell it otherwise.
@@ -319,11 +319,11 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
-  <sub>The Help page of the mod's menu takes the mod's styles off without a shop</sub>
+  <img src="screenshots/menu-help.jpg?v=2" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <sub>The Remove styles page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 
-The quickest way is the mod's menu: **Help** takes off all styles of the mod, or one kind, right away and without a
+The quickest way is the mod's menu: **Remove styles** takes off all styles of the mod, or one kind, right away and without a
 shop. The shops also get entries of the mod's own with tiles that take styles off (`remove_entry=0` switches them off from
 the next game start):
 
@@ -357,24 +357,25 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
   </tr>
 </table>
 
 | Page | What it holds |
 |---|---|
 | **Start** | The four presets: Immersive, Complete, Lite, Custom |
-| **Settings** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
-| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, the keys inside its panel, reporting a wrong style in a shop |
-| **NPC style conversion** | Which kinds are fitted to your body, start and progress, how to report a wrong style |
-| **Messages** | How many messages the mod shows and where (in a small window of the mod's own), button symbols, a check for new releases at game start |
-| **Help** | Take off all styles of the mod, or one kind, without a shop |
-| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, the newest log lines |
-| **Logs** | The log files with their sizes, open the log folder, remove old logs, clear all logs |
-| **Install** | Whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles), mods known to clash with it, the other mods VISE and the runner loaded, check again |
-| **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
+| **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols |
+| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
+| **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
+| **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
+| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
+| **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
+| **About** | Version, **Report a problem** (a report file for bug reports), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
-**Status**, **Logs** and **Install** come with release 1.1.0.
+Most pages have two columns: up / down go through the left column, then the right one; left / right on a button
+change the column (on a switch or a choice they change the value).
+
+**Status** and **Logs** come with release 1.1.0.
 
 The bottom row shows the keys for the device you use:
 
@@ -514,7 +515,7 @@ All in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
-| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Install page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | `install_check_seen.txt` | The clashing mods the install check has already told you about (each is told once) |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
@@ -665,7 +666,7 @@ scripts in `tools/`).
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup) |
-| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), the Install page and `logs\install_check.txt` |
+| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |

@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
-- New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
+- A tidier mod menu in two columns, new Status and Logs pages; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
 - About 860 more NPC styles in the shops, in tabs by kind (hair length and style, beards, moustaches, hair
   colour families, make-up, nails, piercings); NPC make-ups of different kinds can be worn together; NPC beards no longer reach into Lucia's neck, no hair plates float
@@ -72,6 +72,9 @@ Restart needed: yes
 
 ### Changed
 
+- **The mod's menu is tidier.** Fewer tabs and nothing hidden at the bottom: most pages now have two columns, with
+  the buttons at the top (left / right on a button changes the column). Messages moved to Settings, the install
+  check to Status; Help is now **Remove styles**, NPC style conversion is now **Conversion**.
 - **Tabs by kind.** The NPC hairstyles are no longer in one NPCs tab: **Short**, **Medium** and **Long** (by the
   measured hair length), **Braids**, **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk** stand behind
   Signature. NPC make-up is split into **Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**, **Brow Makeup**,

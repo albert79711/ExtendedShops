@@ -3,7 +3,7 @@
 // the other mods VISE and the runner loaded (bin\vise.log, plugins\, scripts\, mods\) and the mods known to clash.
 //
 // The clash list is the setup's own tools/installer/conflicts.ini, built into the .asi unchanged (one file for both).
-// The result goes to the mod window's "Install" page and to logs\install_check.txt. A clash found for the first time
+// The result goes to the mod window's Status page and to logs\install_check.txt. A clash found for the first time
 // is also told in a message the player clicks away (notify_alert).
 //
 // The check never runs whole in one tick: the fitted styles' files are looked at a few hundred per tick.
