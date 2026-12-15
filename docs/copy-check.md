@@ -27,6 +27,7 @@ random look's own roll, so the look of before comes back when random mode ends a
 | A / Cross | Enter | same (in U1/U2: every group of the list but the outliers same) |
 | X / Square | Del | different (in U1/U2: mark the style shown as an outlier, again to undo) |
 | Y / Triangle | Space | play the group round and round (2.5 s each once worn), again to pause |
+| LB / RB (L1 / R1) | Page up / down | move the NPC style shown one place up / down in its group (not in U1/U2; the game's style stays first) |
 | B / Circle | Esc | back to the random look |
 
 - About a second after each switch the panel says whether the style is really worn and whether another style of
@@ -43,4 +44,6 @@ random look's own roll, so the look of before comes back when random mode ends a
 ## Files
 - `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of
   U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.
+- Each group's line lists its styles in the order shown; a moved order is read back from it at the next start, and
+  the line `Order moved (LB/RB):` names the groups moved by hand (meant as the display order of the variants later).
 - What the check does goes to `logs\random.log`, lines starting with `copy check`.

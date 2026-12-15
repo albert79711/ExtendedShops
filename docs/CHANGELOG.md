@@ -14,7 +14,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
+- NPC beards no longer reach into Lucia's neck or sit too high on her face; 447 NPC moustache colours are back in the
+  barber.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
 
 Restart needed: yes
@@ -74,6 +75,11 @@ Restart needed: yes
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are
   fitted again once, in the background.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
+- Beards and moustaches on Lucia no longer sit 1-2 cm too high in the barber (moustache in the nose, chin and lip
+  beard too high). The shop showed a beard before the game had loaded its data, the game then loaded the unfitted
+  shape, and the shop kept it for the whole visit. The mod now remembers which files each beard uses and switches
+  them to the fitted shape at the first look; a beard that still shows the old shape is taken off the barber's
+  preview and shown again once the fitted shape is in.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
