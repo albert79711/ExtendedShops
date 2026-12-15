@@ -12,7 +12,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
-- A tidier mod menu in two columns, new Status and Logs pages; logs split per part, with codes and a summary.
+- A tidier mod menu in two columns, new Status, Logs and Sort & check pages; logs split per part, with codes and
+  a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
 - About 860 more NPC styles in the shops, in tabs by kind (hair length and style, beards, moustaches, hair
   colour families, make-up, nails, piercings); NPC make-ups of different kinds can be worn together; NPC beards no longer reach into Lucia's neck, no hair plates float
@@ -24,6 +25,11 @@ Restart needed: yes
 
 ### Added
 
+- **Sort & check in the mod's menu.** A new page lets you put NPC styles into the right tab yourself (hairstyles,
+  hair colours, beards, piercings, moustache and beard colours) and find styles that look the same: your character
+  wears each one in turn, you answer, your own look comes back when you are done. **Export my sorting** puts both
+  lists into one file you can send in, so your sorting can become the default for everyone. About 100 hairstyles and
+  hair colours that sat in the wrong tab are already sorted.
 - **About 860 more NPC styles.** The game keeps more styles in its own kit store than the mod knew, and some more
   come with NPC models the mod already loads: 163 beards, 11 moustaches, 62 beard colours, 77 hair colours, 129
   make-ups, 5 nails and 194 tattoos are now in the shops next to the other NPC styles of their kind (223 brows too,

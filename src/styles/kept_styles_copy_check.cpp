@@ -99,6 +99,12 @@ constexpr uint64_t kWornPollMs = 250;  // how often the worn check reads the ped
 constexpr uint64_t kWornWaitMs = 4000; // after this it says "not worn"
 std::atomic<int> g_copy_gen{0};        // the panel draws again when it changes
 std::wstring g_folder;                 // plugins\ExtendedShops\ (from the random look's backup file)
+// Started from the mod window (kept_styles_start_check): 1 copy check, 2 sort, asked at g_start_asked_at; the
+// script thread starts it once the window is closed and random mode's first roll is on.
+std::atomic<int> g_start_asked{0};
+std::atomic<uint64_t> g_start_asked_at{0};
+constexpr uint64_t kStartSettleMs = 1500, kStartGiveUpMs = 15000;
+bool g_from_menu = false; // the check running now came from the mod window: leaving it ends random mode too
 
 // The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
 std::string hex8(uint32_t k)
@@ -877,6 +883,7 @@ void copy_check_stop()
 {
     if (!g_copy_check.exchange(false))
         return;
+    g_from_menu = false;
     g_copy_what = -1;
     g_playing = false;
     overlay_center_hide();
@@ -892,7 +899,8 @@ void copy_check_stop()
 
 int copy_check_generation() { return g_copy_gen.load(); }
 
-const char* copy_check_title() { return g_sorting ? "Fix categories" : "Copy check"; }
+// The names of the Sort & check page (dev.150): what the player does, not what the tool is
+const char* copy_check_title() { return g_sorting ? "Sort styles" : "Find copies"; }
 
 namespace {
 
@@ -908,6 +916,9 @@ std::string upper(std::string text)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     return text;
 }
+
+// What B does: back to the random look, or (started from the mod window) the end, the look before comes back.
+std::string done_label() { return g_from_menu ? "Done (your look comes back)" : "Back to the random look"; }
 
 // Fix categories' panel: the kind open now in large letters, the style shown, then the kinds of the list to pick from.
 std::string sort_panel(const CopyGroup& g, bool keyboard)
@@ -943,7 +954,7 @@ std::string sort_panel(const CopyGroup& g, bool keyboard)
     text += ">" + key_name(keyboard, "Del", "X", "Square") +
             "|Turn the camera (now: " + kViews[g_camera_turn.load() & 3] + ")\n";
     text += ">" + key_name(keyboard, "Space", "Y", "Triangle") + (g_playing ? "|Pause\n" : "|Play through\n");
-    text += ">" + key_name(keyboard, "Esc", "B", "Circle") + "|Back to the random look\n";
+    text += ">" + key_name(keyboard, "Esc", "B", "Circle") + "|" + done_label() + "\n";
     text += "~-" + std::to_string(category_fix_count()) + " corrections \xC2\xB7 shops show them after a restart\n";
     return text;
 }
@@ -965,6 +976,7 @@ std::string copy_check_panel(bool keyboard)
     // Short lines and a window of the list (Nico 2026-12-15: with U1's 165 rows the lines under it were off screen)
     std::string text = "~+" + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " + std::to_string(g_group + 1) +
                        "/" + std::to_string(g_groups.size()) + "\n";
+    text += "~-Do these styles look the same? Switch through them, then answer.\n";
     text += std::string("~") +
             (v == Verdict::Open   ? "-Not checked yet"
              : v == Verdict::Same ? "+Same"
@@ -995,8 +1007,8 @@ std::string copy_check_panel(bool keyboard)
         text += "=\xE2\x80\xA6 " + std::to_string(count - last) + " more below\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
-    const char* same = bundle ? "All others same" : "Same";
-    const char* different = bundle ? "Outlier (again: undo)" : "Different";
+    const char* same = bundle ? "All others same" : "Yes, the same";
+    const char* different = bundle ? "Outlier (again: undo)" : "No, they differ";
     const bool ps = playstation_pad();
     text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
             std::string(keyboard ? "Enter"
@@ -1010,7 +1022,7 @@ std::string copy_check_panel(bool keyboard)
             (keyboard ? "Esc"
              : ps     ? "Circle"
                       : "B") +
-            "|Back to the random look\n>" +
+            "|" + done_label() + "\n>" +
             (keyboard ? "Space"
              : ps     ? "Triangle"
                       : "Y") +
@@ -1129,9 +1141,47 @@ void copy_check_self_test_tick()
     }
 }
 
+namespace {
+
+// The mod window asked for a check (kept_styles_start_check): it starts when the window is closed, random mode is on
+// and its first roll has been put on (a check started during that roll would be dressed over by it).
+void start_asked_tick()
+{
+    const int asked = g_start_asked.load();
+    if (!asked || gui_is_open())
+        return;
+    const uint64_t waited = GetTickCount64() - g_start_asked_at.load();
+    if (waited > kStartGiveUpMs) {
+        g_start_asked = 0;
+        copy_log("start from the menu given up: random mode %s after %llu ms", g_random_on.load() ? "on" : "off",
+                 static_cast<unsigned long long>(waited));
+        return;
+    }
+    if (!g_random_on.load() || g_random_asked.load() || waited < kStartSettleMs)
+        return;
+    g_start_asked = 0;
+    copy_check_start(asked == 2);
+    g_from_menu = g_copy_check.load();
+}
+
+} // namespace
+
+void kept_styles_start_check(bool sort)
+{
+    if (g_copy_check.load()) {
+        copy_log("start from the menu asked while a check runs");
+        return;
+    }
+    g_start_asked_at = GetTickCount64();
+    g_start_asked = sort ? 2 : 1;
+    copy_log("start from the menu asked: %s", sort ? "sort styles" : "find copies");
+    kept_styles_open_panel();
+}
+
 void copy_check_tick()
 {
     copy_check_self_test_tick();
+    start_asked_tick();
     underwear_for_tattoos();
     if (g_copy_check.load())
         play_tick();
@@ -1201,10 +1251,15 @@ bool copy_check_event(uint32_t ev)
 {
     if (!g_copy_check.load() || g_groups.empty())
         return false;
-    if (ev & 1) { // B / Esc: back to the random look's panel (random mode stays on)
+    if (ev & 1) { // B / Esc: done
+        const bool from_menu = g_from_menu;
         copy_check_stop();
         play_sound_cue(SoundCue::Down);
         g_random_include_gen.fetch_add(1);
+        // Started from the mod window: random mode was only the way in, so the look before comes back at once
+        // (before dev.150 the random look's panel stayed, a second step nobody expected there).
+        if (from_menu)
+            kept_styles_random_mode(false);
         return true;
     }
     if (g_groups[g_group].sort && sort_event(ev))

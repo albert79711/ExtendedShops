@@ -51,7 +51,6 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
-    bool copy_check = false;   // ini compare_identical: the random panel offers the copy check
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -141,6 +140,11 @@ void kept_styles_random_loop(
 void kept_styles_random_mode(bool on);
 // The menu window's "Open the random look panel": random mode on (if off) and its panel shown.
 void kept_styles_open_panel();
+// The menu window's Sort & check page (1.1.0-dev.150, Nico 2026-12-15: both tools in the main menu for every
+// player): random mode on and its panel shown, then, once the window is closed and the first roll is on, "Sort
+// styles" (`sort`, the copy check's sort mode) or "Find copies" starts. Leaving it then ends random mode too: the
+// look before comes back.
+void kept_styles_start_check(bool sort);
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)

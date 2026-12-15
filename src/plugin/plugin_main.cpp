@@ -76,8 +76,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             g_tattoo_hair,
             g_tattoo_hair_jason,
             g_tattoo_hair_lucia,
-            s.enabled && s.cross_character && s.missing_tabs,
-            s.compare_identical};
+            s.enabled && s.cross_character && s.missing_tabs};
 }
 
 namespace {

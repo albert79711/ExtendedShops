@@ -1,10 +1,12 @@
 // ExtendedShops - corrections of the kind a style is filed under (which tab of a shop row lists it), made by hand.
 //
 // The mod files NPC styles by kind from what the game's data says (3D model names, colour family property); some
-// land in the wrong tab (Nico 2026-12-15: hair colours, hairstyles, earrings among the piercings). The copy check's
-// "Fix categories" (developer=1) walks the styles of a kind and moves one to another kind; the corrections are kept
-// in category_fixes.txt beside the ini, read at start and used by the shop tabs and the random look. The shop rows
-// are put together once per game, so a correction shows in the shop after a restart.
+// land in the wrong tab (Nico 2026-12-15: hair colours, hairstyles, earrings among the piercings). "Sort styles"
+// (the mod window's Sort & check page, the copy check's sort mode) walks the styles of a kind and moves one to
+// another kind; the player's corrections are kept in category_fixes.txt beside the ini. The mod also ships
+// corrections players sent in (generated/default_category_fixes.hpp, tools/gen_default_category_fixes.py); a
+// player's own correction of the same style wins. Both are read at start and used by the shop tabs and the random
+// look. The shop rows are put together once per game, so a correction shows in the shop after a restart.
 #pragma once
 
 #include <cstddef>
@@ -29,16 +31,18 @@ const char* category_name(FixList list, uint8_t value);           // nullptr: no
 const char* category_meaning(FixList list, uint8_t value);        // what belongs there, in plain words ("" if none)
 uint8_t next_category(FixList list, uint8_t value, bool forward); // the next value with a name, round
 
-// The corrected kind of `kit` in `list`; false when it was not corrected. Any thread.
+// The corrected kind of `kit` in `list` (the player's, else a shipped one); false when it was not corrected. Any
+// thread.
 bool category_fix(FixList list, uint32_t kit, uint8_t& value);
-// Files `kit` under `value`; `own` is the kind the mod gives it without a correction (a move back to it removes
-// the correction). Writes the file.
+// Files `kit` under `value`; `own` is the kind the mod gives it without the player's correction (a move back to it
+// removes the correction). Writes the file.
 void set_category_fix(FixList list, uint32_t kit, uint8_t value, uint8_t own);
-size_t category_fix_count();
-// The kind `kit` is filed under in `list`: the mod's own (generated/style_kinds.hpp, hair_types.hpp, the colour
-// family) or, with `with_fix`, the corrected one when there is a correction.
+size_t category_fix_count();         // the player's own
+size_t default_category_fix_count(); // shipped with the mod
+// The kind `kit` is filed under in `list`: the mod's own (a shipped correction, else generated/style_kinds.hpp,
+// hair_types.hpp, the colour family) or, with `with_fix`, the player's correction when there is one.
 uint8_t category_of(FixList list, uint32_t kit, bool with_fix);
-// Reads the corrections (at start). The path is kept for set_category_fix.
+// Reads the shipped corrections (once) and the player's (at start). The path is kept for set_category_fix.
 void category_fixes_load(const std::wstring& path, void (*log)(const std::string&));
 
 } // namespace extshops
