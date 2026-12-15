@@ -8,6 +8,9 @@ Every released version gets a section here and a matching entry under
 
 ### Added
 
+- For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
+  (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
+  searched with `tools/logq.py`. See `docs/logging.md`.
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
   is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
@@ -58,7 +61,8 @@ Every released version gets a section here and a matching entry under
   tab's outfits loading) instead of on a timer.
 - Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
   search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
-  of each frame, more only while styles wait to be booked. Reported by an outside contributor.
+  of each frame, more only while styles wait to be booked, and it first looks only where the game usually keeps
+  it, so it is found within a second or two instead of ten. Reported by an outside contributor.
 
 ## 1.0.31 - 2026-12-14
 

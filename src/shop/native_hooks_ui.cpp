@@ -2,6 +2,8 @@
 // items (UI data copy and data binding), and the layout research.
 #include "shop/native_hooks_internal.hpp"
 
+#include "dev/recorder.hpp"
+
 namespace extshops::shop_hooks {
 
 namespace {
@@ -36,6 +38,8 @@ TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, 
     // when the script makes the prompt (right after a purchase, 23:36:25), not when the tile changes: it hid the
     // real prompt after a make-up purchase and never reached the leftover one on beards. Taken out again.
     const bool own = !e && is_own_text_label(label);
+    if (e && recorder_on())
+        recorder_text(label, e->words);
     if (developer()) {
         // The labels looked up around an NPC style's name, to see what the menu asks for and in which order.
         static std::atomic<int> after{0}, shown{0};

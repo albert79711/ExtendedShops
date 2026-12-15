@@ -76,48 +76,6 @@ void build_maps()
     }
 }
 
-std::string kind_text(const AppearanceItem& a)
-{
-    switch (a.group) {
-    case StyleGroup::Hair:
-        return a.sub_page == 1 ? "Hair color" : "Hairstyle";
-    case StyleGroup::FacialHair:
-        return a.sub_page == 4 || a.sub_page == 6 ? "Beard color" : a.sub_page == 5 ? "Moustache" : "Beard";
-    case StyleGroup::Brows:
-        return "Brows";
-    case StyleGroup::Makeup:
-        return "Makeup";
-    case StyleGroup::Nails:
-        return "Nails";
-    case StyleGroup::Tattoos:
-        return a.sub_page == 20 ? "Face/head tattoo" : "Tattoo";
-    case StyleGroup::Grills:
-        return "Grillz";
-    case StyleGroup::Piercings:
-        return "Piercing";
-    }
-    return "Style";
-}
-
-std::string name_of(uint32_t item, bool npc)
-{
-    std::string words;
-    if (npc) {
-        if (game_text(name_label_of(item), words))
-            return words;
-        return {};
-    }
-    uint32_t name = 0, title = 0;
-    if (!ui_text_labels(find_game_image(), item, name, title))
-        return {};
-    std::string t, n;
-    game_text(title, t);
-    game_text(name, n);
-    if (!t.empty() && !n.empty() && t != n)
-        return t + " (" + n + ")";
-    return !t.empty() ? t : n;
-}
-
 void write_line(FILE* f, const std::string& s)
 {
     if (f)
@@ -129,20 +87,9 @@ void write_line(FILE* f, const std::string& s)
 // Reads the player's look into g_title / g_lines; writes file + log when `write` or when the list changed.
 bool collect(const vise::Host& host, bool write)
 {
-    vise::NativeCall c;
-    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
-        return false;
-    const vise::NativeHandle h = c.return_handle();
-    const EntityHandle ped{h.lo, h.hi};
     uint32_t model = 0;
-    {
-        vise::NativeCall m;
-        m.push_handle(h);
-        if (host.invoke_native(kGetEntityModel, m) == VISE_OK)
-            model = static_cast<uint32_t>(m.return_u64());
-    }
     std::vector<uint32_t> kits, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
+    if (!player_worn_kits(host, kits, parts, &model))
         return false;
     build_maps();
     const std::vector<uint32_t> kept_list = kept_style_kits();
@@ -179,10 +126,10 @@ bool collect(const vise::Host& host, bool write)
         }
         Row r;
         r.order = static_cast<int>(a.group) * 100 + a.sub_page;
-        r.kind = kind_text(a);
+        r.kind = style_kind_text(a);
         r.kit = kit;
         r.item = item;
-        r.name = item ? name_of(item, npc) : std::string();
+        r.name = item ? style_name_of(item, npc) : std::string();
         if (r.name.empty())
             r.name = guessed ? "(no shop item)" : "(no name)";
         r.source = npc ? "NPC style (mod)" : guessed ? "game kit" : "game item";
@@ -257,6 +204,64 @@ bool collect(const vise::Host& host, bool write)
 }
 
 } // namespace
+
+std::string style_kind_text(const AppearanceItem& a)
+{
+    switch (a.group) {
+    case StyleGroup::Hair:
+        return a.sub_page == 1 ? "Hair color" : "Hairstyle";
+    case StyleGroup::FacialHair:
+        return a.sub_page == 4 || a.sub_page == 6 ? "Beard color" : a.sub_page == 5 ? "Moustache" : "Beard";
+    case StyleGroup::Brows:
+        return "Brows";
+    case StyleGroup::Makeup:
+        return "Makeup";
+    case StyleGroup::Nails:
+        return "Nails";
+    case StyleGroup::Tattoos:
+        return a.sub_page == 20 ? "Face/head tattoo" : "Tattoo";
+    case StyleGroup::Grills:
+        return "Grillz";
+    case StyleGroup::Piercings:
+        return "Piercing";
+    }
+    return "Style";
+}
+
+std::string style_name_of(uint32_t item, bool npc)
+{
+    std::string words;
+    if (npc) {
+        if (game_text(name_label_of(item), words))
+            return words;
+        return {};
+    }
+    uint32_t name = 0, title = 0;
+    if (!ui_text_labels(find_game_image(), item, name, title))
+        return {};
+    std::string t, n;
+    game_text(title, t);
+    game_text(name, n);
+    if (!t.empty() && !n.empty() && t != n)
+        return t + " (" + n + ")";
+    return !t.empty() ? t : n;
+}
+
+bool player_worn_kits(const vise::Host& host, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts,
+                      uint32_t* model)
+{
+    vise::NativeCall c;
+    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+        return false;
+    const vise::NativeHandle h = c.return_handle();
+    const EntityHandle ped{h.lo, h.hi};
+    if (model) {
+        vise::NativeCall m;
+        m.push_handle(h);
+        *model = host.invoke_native(kGetEntityModel, m) == VISE_OK ? static_cast<uint32_t>(m.return_u64()) : 0;
+    }
+    return ped.valid() && ped_worn_kits(ped, kits, parts);
+}
 
 void worn_styles_configure(const std::wstring& file, void (*log)(const std::string&))
 {

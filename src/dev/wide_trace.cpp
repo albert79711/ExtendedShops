@@ -1,6 +1,7 @@
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "dev/wide_trace.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/recorder.hpp"
 
 #include <windows.h>
 
@@ -155,33 +156,34 @@ void box_note(size_t slot, const uint64_t* args, int n, bool have_result, uint64
     g_box_mutex.unlock();
 }
 
+// Whether a call of native I from the game's code is wanted by any of the traces or the recorder.
+bool watched(size_t i)
+{
+    return g_box_on.load(std::memory_order_relaxed) || g_focus_armed.load(std::memory_order_relaxed) ||
+           (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
+           recorder_on();
+}
+
+void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
+{
+    recorder_call(i, kWideSites[i].name, a, n, true, result);
+    const bool focus = g_focus_armed.load(std::memory_order_relaxed);
+    const bool phase_on = g_phase.load(std::memory_order_relaxed) != kOff;
+    if (g_box_on.load(std::memory_order_relaxed) && !focus && !phase_on) {
+        box_note(i, a, n, true, result);
+        return;
+    }
+    if (focus)
+        focus_note(i, kWideSites[i].name, a, n, true, result);
+    if (phase_on && g_state[i].load(std::memory_order_relaxed) == 0)
+        note(i, kWideSites[i].name, a, n, true, result);
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    if (g_box_on.load(std::memory_order_relaxed) && from >= g_game_lo && from < g_game_hi &&
-        !g_focus_armed.load(std::memory_order_relaxed) && g_phase.load(std::memory_order_relaxed) == kOff) {
-        uint64_t a[6] = {};
-        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
-        for (int i = 0; i < n && i < 6; ++i)
-            a[i] = c->args[i];
-        g_orig[I](c);
-        box_note(I, a, n, true, c && c->result ? c->result[0] : 0);
-        return;
-    }
-    if (g_focus_armed.load(std::memory_order_relaxed) && from >= g_game_lo && from < g_game_hi) {
-        uint64_t a[6] = {};
-        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
-        for (int i = 0; i < n && i < 6; ++i)
-            a[i] = c->args[i];
-        g_orig[I](c);
-        focus_note(I, kWideSites[I].name, a, n, true, c && c->result ? c->result[0] : 0);
-        if (g_phase.load(std::memory_order_relaxed) != kOff && g_state[I].load(std::memory_order_relaxed) == 0)
-            note(I, kWideSites[I].name, a, n, true, c && c->result ? c->result[0] : 0);
-        return;
-    }
-    if (g_phase.load(std::memory_order_relaxed) == kOff || g_state[I].load(std::memory_order_relaxed) != 0 ||
-        from < g_game_lo || from >= g_game_hi) {
+    if (from < g_game_lo || from >= g_game_hi || !watched(I)) {
         g_orig[I](c);
         return;
     }
@@ -190,7 +192,7 @@ void detour(NativeCallContext* c)
     for (int i = 0; i < n && i < 6; ++i)
         a[i] = c->args[i];
     g_orig[I](c);
-    note(I, kWideSites[I].name, a, n, true, c && c->result ? c->result[0] : 0);
+    after_call(I, a, n, c && c->result ? c->result[0] : 0);
 }
 
 template <size_t... I>
@@ -249,6 +251,10 @@ bool wide_trace_running() { return g_phase.load(std::memory_order_relaxed) != kO
 
 void wide_trace_alias_call(size_t alias_index, const char* name, const NativeCallContext* c, uintptr_t caller)
 {
+    if (recorder_on() && alias_index < kAliases && caller >= g_game_lo && caller < g_game_hi) {
+        const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
+        recorder_call(kSites + alias_index, name, c && c->args ? c->args : nullptr, n, false, 0);
+    }
     if (g_box_on.load(std::memory_order_relaxed) && alias_index < kAliases && caller >= g_game_lo &&
         caller < g_game_hi) {
         uint64_t a[6] = {};
@@ -364,6 +370,7 @@ bool wide_trace_purchase_box() { return g_box_on.load(std::memory_order_relaxed)
 
 void wide_trace_purchase_started(const std::string& why)
 {
+    recorder_trigger("purchase", 0);
     if (!g_box_on.load() || !g_log)
         return;
     static std::atomic<int> dumps{0};

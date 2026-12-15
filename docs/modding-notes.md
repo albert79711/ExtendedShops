@@ -278,6 +278,16 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 }
 ```
 
+## The inventory's add record type
+
+- The record the scripts hand to `_INVENTORY_ADD_ITEM_BY_GUID` starts with a pointer to a type object; the type holds
+  0 at +0, the fixed hash `D21B3990DF027728` at +0x10 and two pointers into the same 4 GB area at +0x20 / +0x28. The
+  object lives in the scripts' memory and moves with every game start and save load (seen: `1D0E608228`,
+  `1D12A08228`, `1D13208228`). Fixed are only the hash and the place inside its block: always `0x8228` past a 64 KB
+  border. The mod looks there first and reads the whole memory only when that fails (1.0.43).
+- Whether a pointer in the exe leads to it: developer probe `dev/type_probe.cpp` (`type probe:` lines in
+  `logs\dev.log`, ways found in `type_probe_chains.txt`).
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).
