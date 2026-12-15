@@ -633,6 +633,7 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
         return;
+    want_makeup_worn_again_soon();
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
@@ -957,6 +958,8 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         g_removed_in_shop.insert(item);
     }
     forget_bought_makeup_of(item);
+    if (g_worn_makeup_wanted.load() == item)
+        g_worn_makeup_wanted = 0;
     if (g_bought_nails.load() == item)
         g_bought_nails = 0;
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,

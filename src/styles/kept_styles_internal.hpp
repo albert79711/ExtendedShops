@@ -80,6 +80,8 @@ extern void (*g_log)(const std::string&);
 extern std::atomic<uint32_t> g_last_kit;
 extern std::atomic<uint64_t> g_last_kit_ms;
 extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
+extern std::atomic<uint32_t> g_worn_makeup_wanted; // the make-up to carry the worn mark in an open shop
+void want_makeup_worn_again_soon();                // after a dressing of the player
 extern std::atomic<uint32_t> g_focus_kit;
 extern std::atomic<uint64_t>
     g_focus_ms; // when the player came onto that tile // the tile the player is on in a style shop (kept_styles_purchase.cpp)

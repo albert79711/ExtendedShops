@@ -29,6 +29,17 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 // purchase, before the shop's ped wears the new style, so its tick would stay one purchase behind.
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 
+// The make-up that should carry the inventory's worn mark while a shop menu is open (bought last, or the worn one of
+// the category the player looks at), and when to give it back after a dressing took it (0 = nothing due).
+std::atomic<uint32_t> g_worn_makeup_wanted{0};
+std::atomic<uint64_t> g_worn_makeup_due{0};
+
+void want_makeup_worn_again_soon()
+{
+    if (g_worn_makeup_wanted.load(std::memory_order_relaxed))
+        g_worn_makeup_due.store(GetTickCount64() + 400, std::memory_order_relaxed);
+}
+
 namespace {
 
 // NPC make-ups stack by category (dev.100): the one bought last of each appearance page 11-17.
@@ -350,9 +361,10 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
         // purchase - no tick passes, nothing owned is used up (log 12:53:32: the roll's 8C73BF94 had the game use
         // up his bought C1F078D6), only the kept list changes (the backup puts it back)
         if (!rolled) {
-            if (a.group == StyleGroup::Makeup)
+            if (a.group == StyleGroup::Makeup) {
                 note_bought_makeup(npc ? kit : 0xFFFFFFFFu);
-            else
+                g_worn_makeup_wanted = npc ? kit : 0;
+            } else
                 g_bought_nails = npc ? kit : 0xFFFFFFFFu;
             g_bought_look_ms = GetTickCount64();
         }
@@ -1338,6 +1350,7 @@ void poll_dressing(double dt)
             finish_dressing();
             return; // The hair swap, no kept-style checks
         }
+        want_makeup_worn_again_soon(); // the dressing marks the last make-up it put on as worn
         if (ok)
             log("kept NPC styles put back on");
         else
@@ -3715,13 +3728,39 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
     s_marked = worn_of_page;
     s_marked_ms = now;
     s_focus_done = focus_ms;
-    if (inventory_item_count(inv, worn_of_page) == 0 || inventory_item_worn(inv, worn_of_page))
+    if (g_worn_makeup_wanted.exchange(worn_of_page) != worn_of_page)
+        log("make-up category %u looked at in the shop: its worn make-up %08X is to carry the inventory's worn mark",
+            a.sub_page, worn_of_page);
+    g_worn_makeup_due = now;
+}
+
+// Every dressing of the player (the shop's after a purchase, the mod's own) marks the last make-up it puts on as worn,
+// and the inventory keeps one worn make-up: one of another category took the mark, and the tick, from the one bought
+// (log 18:04:01: brow make-up 8BC68198 over lipstick 061AD6FE). After such a dressing the wanted one gets it back.
+void give_wanted_makeup_its_worn_mark(uint32_t model)
+{
+    const uint64_t due = g_worn_makeup_due.load(std::memory_order_relaxed);
+    const uint32_t wanted = g_worn_makeup_wanted.load(std::memory_order_relaxed);
+    if (!due || GetTickCount64() < due || !wanted)
+        return;
+    if (!shop_menu_open()) {
+        g_worn_makeup_wanted = 0;
+        g_worn_makeup_due = 0;
+        return;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_mark_kit)
+            return; // the purchase's own passes first
+    }
+    g_worn_makeup_due = 0;
+    const uint32_t inv = inventory_of_model(model);
+    if (!inv || !use_up_ready() || inventory_item_count(inv, wanted) == 0 || inventory_item_worn(inv, wanted))
         return;
     int64_t answer = -1;
-    const bool asked = put_on_inventory_item(inv, worn_of_page, &answer);
-    log("make-up category %u looked at in the shop: its worn make-up %08X gets the inventory's worn mark (%s, the "
-        "game answered %lld)",
-        a.sub_page, worn_of_page, asked ? "asked" : "not asked", static_cast<long long>(answer));
+    const bool asked = put_on_inventory_item(inv, wanted, &answer);
+    log("make-up %08X gets the inventory's worn mark back after a dressing (%s, the game answered %lld)", wanted,
+        asked ? "asked" : "not asked", static_cast<long long>(answer));
 }
 
 // In passes 0.7 s apart (the game works its inventory requests off between frames): first the older ones
@@ -4232,6 +4271,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     remember_own_hairstyle(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
     mark_makeup_of_looked_at_category_worn(model);
+    give_wanted_makeup_its_worn_mark(model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;
