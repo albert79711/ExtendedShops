@@ -114,8 +114,12 @@ const FIXES: &[(&str, u32)] = &[
     ("hairmullet_mr1_002_straight_l06_non_sb_m", 12),
     ("hairmullet_mr1_020_wavy_l07_f01_sb_n", 12),
     ("u_m_m_clint_beardfull_mr1_000_straight_l06_m", 12),
+    // 1.1.0-dev.194: strand parts named "_braidshort" / "_braidsshort" were unnamed; the overlap test tied the one of
+    // NPC Hairstyle 245 to another style (hairhalfbun_fr1_005), so on Jason it kept Lucia's shape, 9 cm low in his face
+    ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
+    ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1238;
+const CONVERTER_BUILD: u32 = 1239;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -648,6 +652,42 @@ fn run() -> Result<()> {
         let old: Vec<V3> = b.iter().map(|p| [p[0] + f.rigid[0], p[1] + f.rigid[1], p[2] + f.rigid[2]]).collect();
         println!("fit {:?} head move {:?}", field::check(&f, &b, &a), field::check(&f, &b, &old));
         std::fs::write(&args[11], &d)?;
+        return Ok(());
+    }
+    if args.get(1).map(String::as_str) == Some("sunk") {
+        // developer check: sunk <head made for> <virt> <played head> <virt> <rigid x> <y> <z> <fitted .strands file>...:
+        // how many points of fitted files lie inside the played head (the self-check's "sunk"), and where
+        let n = |i: usize| -> Result<usize> { Ok(args.get(i).context("argument missing")?.parse()?) };
+        let fl = |i: usize| -> Result<f64> { Ok(args.get(i).context("argument missing")?.parse()?) };
+        let s = field::read_head(&std::fs::read(&args[2])?, n(3)?)?;
+        let t = field::read_head(&std::fs::read(&args[4])?, n(5)?)?;
+        let f = Field::new(&s, &t, [fl(6)?, fl(7)?, fl(8)?])?;
+        let nose = t.pos.iter().cloned().fold([0.0, f64::MAX, 0.0], |a: V3, b| if b[1] < a[1] { b } else { a });
+        let (zl, zh) = t.pos.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(p[2]), h.max(p[2])));
+        println!("played head z {zl:.3}..{zh:.3}, nose tip {nose:.3?}");
+        for path in &args[9..] {
+            let file = std::fs::read(path)?;
+            let virt = (u32::from_le_bytes(file[8..12].try_into()?) & 0x7FFF_FFF0) as usize;
+            let mut d = file[16..].to_vec();
+            let (p, _) = retarget_strands(&mut d, virt, &EYE, None)?;
+            let (mut in2, mut in5, mut lo, mut hi) = (0usize, 0usize, [f64::MAX; 3], [f64::MIN; 3]);
+            for q in &p {
+                let inside = f.dst_inside(std::slice::from_ref(q), 0.002) > 0.0;
+                if inside { in2 += 1; for k in 0..3 { lo[k] = lo[k].min(q[k]); hi[k] = hi[k].max(q[k]); } }
+                if f.dst_inside(std::slice::from_ref(q), 0.005) > 0.0 { in5 += 1; }
+            }
+            // in front of the face: nearest skin faces forward (-y), within 4 cm of it
+            let mut face = Vec::new();
+            for q in &p { if let Some((v, nn, sd)) = f.dst_nearest(q) { if nn[1] < -0.6 && sd > -0.002 && sd < 0.04 { face.push((v, sd)); } } }
+            if !face.is_empty() {
+                let zs: Vec<f64> = face.iter().map(|x| x.0[2]).collect();
+                println!("  {} points before the face (skin z {:.3}..{:.3}, distance {:.1}..{:.1} mm)", face.len(),
+                    zs.iter().cloned().fold(f64::MAX, f64::min), zs.iter().cloned().fold(f64::MIN, f64::max),
+                    face.iter().map(|x| x.1).fold(f64::MAX, f64::min) * 1000.0, face.iter().map(|x| x.1).fold(f64::MIN, f64::max) * 1000.0);
+            }
+            println!("{path}: {} points, {:.1}% over 2 mm inside, {:.1}% over 5 mm; inside box {lo:.3?} .. {hi:.3?}",
+                p.len(), in2 as f64 * 100.0 / p.len() as f64, in5 as f64 * 100.0 / p.len() as f64);
+        }
         return Ok(());
     }
     if args.get(1).map(String::as_str) == Some("strands") {
@@ -1532,7 +1572,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover, {by_owner} tied to the model they belong to), {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 17): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 18): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
