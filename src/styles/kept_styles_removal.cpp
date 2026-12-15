@@ -550,7 +550,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         {
             std::unordered_set<uint32_t> have(items.begin(), items.end());
             const auto add = [&](uint32_t kit) {
-                if (!is_reset_item(kit) && have.insert(kit).second)
+                if (!is_reset_item(kit) && !is_base_face_kit(kit) && have.insert(kit).second)
                     items.push_back(kit);
             };
             for (uint32_t kit : kept)

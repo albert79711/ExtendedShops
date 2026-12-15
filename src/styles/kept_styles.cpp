@@ -1001,11 +1001,17 @@ bool is_base_lash_kit(uint32_t k) { return k == 0x1C25D5E8 || k == 0x5D08BCE5 ||
 
 bool is_base_brow_kit(uint32_t k) { return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0; }
 
-// The characters' own brows and lashes. Lucia's base brows 2E50B2E8 are also a kit of the NPC make-up tables, so a
-// remove tile took them as "an NPC style worn without the mod's list" and put them on the "off" list: every later
-// dressing took her brows off again, also after the next load (player report 1.1.0, 2026-12-16). They are never a
-// style the mod removes or keeps off.
-bool is_base_face_kit(uint32_t k) { return is_base_brow_kit(k) || is_base_lash_kit(k); }
+// The characters' own face set: brows and lashes, and Lucia's brow colour 776B20B8 and brow texture 72C83830, which
+// her look and every game make-up carry with her brows (shop previews "+2E50B2E8 +776B20B8 5305781B +72C83830").
+// The base brows and both colour kits are also in the NPC brows tables, so a remove tile took them as "an NPC style
+// worn without the mod's list" and put them on the "off" list: every later dressing took her brows off again, also
+// after the next load (player report 1.1.0, 2026-12-16). A game make-up on the "off" list (EA0CE93C on Jason,
+// 2026-12-16) counted as worn through these kits and took the own brows off with it. They are never a style the
+// mod removes or keeps off.
+bool is_base_face_kit(uint32_t k)
+{
+    return is_base_brow_kit(k) || is_base_lash_kit(k) || k == 0x776B20B8 || k == 0x72C83830;
+}
 
 // 1 = some kit of the list other than a base kit brings lashes, 2 = brows
 uint8_t style_face_parts(const std::vector<uint32_t>& kits)
@@ -1320,7 +1326,7 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
             continue;
         bool is_on = wears(on, parts, kit);
         for (uint32_t real : kits_of_item(kit))
-            is_on = is_on || wears(on, parts, real);
+            is_on = is_on || (!is_base_face_kit(real) && wears(on, parts, real));
         if (is_on)
             worn.push_back(kit);
     }
@@ -4216,8 +4222,13 @@ void take_off_removed_styles_again(EntityHandle ped, uint32_t model)
     if (worn.empty())
         return;
     g_dressing = true;
-    for (uint32_t kit : worn)
-        take_style_off_ped(ped, kit);
+    for (uint32_t kit : worn) {
+        // not take_style_off_ped: a game make-up's kits include the character's own brows and lashes
+        remove_kit_from_ped(ped, kit);
+        for (uint32_t real : kits_of_item(kit))
+            if (real != kit && !is_base_face_kit(real))
+                remove_kit_from_ped(ped, real);
+    }
     g_dressing = false;
     log("%zu styles taken off by a remove tile were on the player again after a dressing (first %08X): taken off",
         worn.size(), worn[0]);
