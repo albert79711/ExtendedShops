@@ -39,6 +39,11 @@ bool g_only = false;         // g_proc is a short run for reported styles (--onl
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 std::atomic<bool> g_measuring{false};
+// The measuring runs (esconvert --measure, one per kind) wait on their own thread. Plugin shutdown (a hot reload)
+// sets the event: the running measure is ended and the thread joined, so it never writes the ini or the log of a
+// copy that is gone (audit item 11).
+std::thread g_measure_thread;
+HANDLE g_measure_stop = nullptr;
 // 0.32.356 (Nico 23:59 "do these numbers even match?"): the page showed the model count of convert_models.txt and
 // an old --measure estimate (only the listed models' own files for one body). After a run the real numbers come
 // from convert_done.txt: models fitted (per body), bytes of every written file incl. hair strands, unnamed strand
@@ -205,8 +210,11 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     ResumeThread(pi.hThread); // started suspended: it is in the job before its first instruction runs
     CloseHandle(pi.hThread);
     if (wait) {
-        if (WaitForSingleObject(pi.hProcess, 120000) != WAIT_OBJECT_0) {
-            log("esconvert did not end within 2 minutes: ended");
+        const HANDLE ends[] = {pi.hProcess, g_measure_stop};
+        const DWORD r = WaitForMultipleObjects(g_measure_stop ? 2 : 1, ends, FALSE, 120000);
+        if (r != WAIT_OBJECT_0) {
+            if (r != WAIT_OBJECT_0 + 1)
+                log("esconvert did not end within 2 minutes: ended");
             TerminateProcess(pi.hProcess, 1);
             WaitForSingleObject(pi.hProcess, 5000);
         }
@@ -249,8 +257,12 @@ void measure_all()
 {
     if (g_measuring.exchange(true))
         return;
-    std::thread([] {
-        for (int k = 0; k < kConvKinds; ++k) {
+    if (g_measure_thread.joinable())
+        g_measure_thread.join(); // the run before has ended (g_measuring was false)
+    if (!g_measure_stop)
+        g_measure_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    g_measure_thread = std::thread([] {
+        for (int k = 0; k < kConvKinds && WaitForSingleObject(g_measure_stop, 0) != WAIT_OBJECT_0; ++k) {
             DWORD code = 1;
             if (!launch(std::wstring(L"--measure --kinds ") + kKindKey[k], true, &code) || code != 0) {
                 log(std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
@@ -268,7 +280,7 @@ void measure_all()
         }
         DeleteFileW((g_dir + L"convert_progress.txt").c_str());
         g_measuring = false;
-    }).detach();
+    });
 }
 
 } // namespace
@@ -384,9 +396,34 @@ static void empty_converted_list()
     }
 }
 
+namespace {
+
+// Ends a running conversion (also before a delete or a fresh start of the converted files).
+void stop_conversion()
+{
+    if (g_proc) {
+        TerminateProcess(g_proc, 1);
+        CloseHandle(g_proc);
+        g_proc = nullptr;
+    }
+}
+
+// Ends a measuring run and waits for its thread (at most the 5 s the measure is given to end).
+void stop_measuring()
+{
+    if (g_measure_stop)
+        SetEvent(g_measure_stop);
+    if (g_measure_thread.joinable())
+        g_measure_thread.join();
+    if (g_measure_stop)
+        ResetEvent(g_measure_stop);
+}
+
+} // namespace
+
 void convert_delete()
 {
-    convert_shutdown();
+    stop_conversion();
     empty_converted_list();
     body_fit_reload_converted_later(g_dir + L"converted.txt");
     // the files themselves stay until the next start (a slot may still stream one); they are overwritten by a new run
@@ -397,7 +434,7 @@ void convert_delete()
 // game's own models come back); the files may still be streamed this session, so the folder goes at the next start.
 void convert_wipe(bool redo)
 {
-    convert_shutdown();
+    stop_conversion();
     g_have_real = false; // the page shows the list and the estimate again
     empty_converted_list();
     for (const wchar_t* n : {L"convert_done.txt", L"convert_journal.txt", L"convert_journal_priority.txt",
@@ -431,11 +468,8 @@ void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::stri
 
 void convert_shutdown()
 {
-    if (g_proc) {
-        TerminateProcess(g_proc, 1);
-        CloseHandle(g_proc);
-        g_proc = nullptr;
-    }
+    stop_conversion();
+    stop_measuring();
 }
 
 bool esconvert_running_elsewhere()

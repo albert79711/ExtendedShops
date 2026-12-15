@@ -582,6 +582,7 @@ scripts in `tools/`).
 | File | Purpose |
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
+| `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `hot_reload.log` |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
 | `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in) |
 | `config.cpp` | The ini |
@@ -595,6 +596,7 @@ scripts in `tools/`).
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera |
+| `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |

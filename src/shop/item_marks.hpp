@@ -28,6 +28,11 @@ uint32_t marked_item_count(); // styles of the other character that got labels o
 // The game's label behind one of the labels handed out by marked_ui_block, 0 for any other label.
 uint32_t game_label_of(uint32_t label);
 
+// Hot reload (plugin/hot_reload.hpp): the labels handed out so far, as (the mod's label << 32 | the game's label).
+// The game's menus keep them after the copy that handed them out is gone; the next copy must still read them.
+std::vector<uint64_t> handed_out_labels();
+void take_handed_out_labels(const std::vector<uint64_t>& labels);
+
 // Called before the menu's data binding copies the 32-bit value at `value` into a widget; `source` is the binding's
 // source object, which names the path of the value. Returns the cell when it is the badge's, else null.
 void* mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*));

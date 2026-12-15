@@ -26,6 +26,6 @@ void convert_wipe(bool redo); // Deletes every fitted style (files at the next s
 void convert_early_cleanup(const std::wstring& dir,
                            void (*log)(const std::string&)); // before converted.txt is read: a wipe asked last session
 void convert_delete();   // removes the converted files, the game's own models are used again
-void convert_shutdown(); // stops a running conversion
+void convert_shutdown(); // plugin shutdown: stops a running conversion and a measuring run (joins its thread)
 
 } // namespace extshops

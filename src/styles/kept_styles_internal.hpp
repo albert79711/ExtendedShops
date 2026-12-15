@@ -265,6 +265,7 @@ extern std::atomic<bool> g_shop_visited;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
+extern std::atomic<uint64_t> g_shop_ped_alive_ms;
 void watch_shop_ped();
 extern bool g_went_on;
 constexpr int kLookFights = 3;
