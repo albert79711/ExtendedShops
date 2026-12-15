@@ -20,6 +20,9 @@ enum class Timed {
     MenuBinding,
     MenuBindingMod, // the mod's own part of MenuBinding, without the game's binding
     Pictures,
+    PreviewLook,       // the mod's part of a shop look's insert: on_preview_collection (after the game's insert)
+    PreviewKit,        // the mod's part before the game's insert: on_preview_kit, hair variants
+    RemoveTilePreview, // a remove tile's look (on_preview_without_kept)
     Count
 };
 

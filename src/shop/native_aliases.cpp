@@ -837,6 +837,7 @@ void detour(NativeCallContext* c)
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
         recorder_trigger("preview", low(c->args[1]));
         // An NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
@@ -853,7 +854,10 @@ void detour(NativeCallContext* c)
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {
-        on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        {
+            const HookTimer remove_timer(Timed::RemoveTilePreview);
+            on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        }
         if (c->result)
             c->result[0] = 1;
         return;
@@ -1173,8 +1177,10 @@ void detour(NativeCallContext* c)
     call_with_alias(I, c);
     if (watched)
         log_watched_call(I, c, watched);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
+    }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
