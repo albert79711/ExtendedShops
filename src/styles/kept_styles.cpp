@@ -1843,6 +1843,49 @@ void search_add_record_type_step(bool styles_waiting)
 
 TypeSearch g_use_type_search;
 
+// The use record's type lies in the add record type's allocation, 0xABE0 into a 64 KB block (1D5B5CABE0 beside
+// add type 1D5B608228 on 2026-12-15; 1D0E1CABE0, 1A0E9CABE0 seen in records before): that place in every block of
+// the allocation is tried first, a few thousand reads instead of a walk through ~5 GB (58 s, dev.88). True while it
+// goes on or found the type; false when it is done without finding it (or the add type is not known yet).
+constexpr uintptr_t kUseTypeOffsetInBlock = 0xABE0;
+
+bool look_for_use_type_beside_add_type(TypeSearch& search, const LARGE_INTEGER& started)
+{
+    if (!search.block_next) {
+        const uint64_t add = add_record_type();
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (!add)
+            return true; // waits for the add type, found within a second after a load
+        if (!VirtualQuery(reinterpret_cast<void*>(add), &mbi, sizeof mbi) || !mbi.AllocationBase)
+            return false;
+        uintptr_t at = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+        for (int regions = 0; regions < 4096; ++regions) {
+            MEMORY_BASIC_INFORMATION r{};
+            if (!VirtualQuery(reinterpret_cast<void*>(at), &r, sizeof r) || r.AllocationBase != mbi.AllocationBase)
+                break;
+            at = reinterpret_cast<uintptr_t>(r.BaseAddress) + r.RegionSize;
+        }
+        search.block_next = reinterpret_cast<uintptr_t>(mbi.AllocationBase) + kUseTypeOffsetInBlock;
+        search.block_end = at;
+    }
+    while (ms_since(started) < kSearchMsIdle) {
+        if (search.block_next + 6 * sizeof(uint64_t) > search.block_end)
+            return false;
+        const uintptr_t candidate = search.block_next;
+        search.block_next += kTypeBlock;
+        if (script_type_at(candidate, kUseRecordTypeHash) && is_script_type(candidate, kUseRecordTypeHash)) {
+            search.found = candidate;
+            search.done = true;
+            note_item_record_type(candidate);
+            log("removal: use record type %llX found beside the add record type (%llu ms)",
+                static_cast<unsigned long long>(candidate),
+                static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+            return true;
+        }
+    }
+    return true;
+}
+
 // The use record's type: checked by its hash when the game's own record taught it, dropped when a load moved it, else
 // searched for in the game's memory (the whole walk, a little per tick; nothing waits on it but a removal).
 void search_use_record_type_step()
@@ -1871,6 +1914,13 @@ void search_use_record_type_step()
     }
     LARGE_INTEGER started;
     QueryPerformanceCounter(&started);
+    if (!search.past_blocks) {
+        if (look_for_use_type_beside_add_type(search, started))
+            return;
+        search.past_blocks = true;
+        log("removal: use record type not beside the add record type: reading the game's memory");
+        return;
+    }
     switch (walk_memory_for_type(search, kUseRecordTypeHash, started, kSearchMsIdle, 8)) {
     case Walk::Found:
         note_item_record_type(search.found);
