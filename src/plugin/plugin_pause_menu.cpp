@@ -38,7 +38,8 @@ std::atomic<int> g_pause_foreign{0};
 // so a closed tool brings back the mod's window alone, with its own pause look.
 constexpr uint64_t kPauseFlags = 0x720E1FEEB8C2F549ull;     // MISC::_GET_PAUSE_STATE_FLAGS() -> int, > 0 while paused
 constexpr uint64_t kCloseAllUiApps = 0xDCF3A5ED52848F08ull; // UIAPPS::_CLOSE_ALL_UIAPPS()
-constexpr uint64_t kCloseAfterMs = 450, kCloseAgainMs = 800, kLeaveGiveUpMs = 3000;
+// The close call needs no wait for the closing press (an Esc key did, dev.171): it goes out once the window is closed.
+constexpr uint64_t kCloseAgainMs = 800, kLeaveGiveUpMs = 3000;
 void (*g_after_leave)() = nullptr; // the tool waiting for the game to run again; plugin thread
 uint64_t g_leave_since = 0;        // window closed for the tool (0: nothing waits)
 int g_close_calls = 0;
@@ -79,8 +80,6 @@ void leave_pause_menu_tick(const vise::Host& host)
     if (!g_after_leave || extshops::gui_is_open())
         return;
     const uint64_t waited = GetTickCount64() - g_leave_since;
-    if (waited < kCloseAfterMs)
-        return; // the pause menu still has the press that closed the window
     const bool paused = game_paused(host);
     if (!paused || waited > kLeaveGiveUpMs) {
         log_line(std::string("pause menu: ") + (paused ? "still paused after 3 s, the tool starts anyway"
@@ -91,7 +90,7 @@ void leave_pause_menu_tick(const vise::Host& host)
         then();
         return;
     }
-    if (g_close_calls == 0 || (g_close_calls == 1 && waited > kCloseAfterMs + kCloseAgainMs)) {
+    if (g_close_calls == 0 || (g_close_calls == 1 && waited > kCloseAgainMs)) {
         vise::NativeCall call;
         const vise_status_t st = extshops::invoke_marked(host, "plugin", kCloseAllUiApps, call);
         ++g_close_calls;

@@ -109,7 +109,9 @@ std::wstring g_folder;                 // plugins\ExtendedShops\ (from the rando
 // script thread starts it once the window is closed and random mode's first roll is on.
 std::atomic<int> g_start_asked{0};
 std::atomic<uint64_t> g_start_asked_at{0};
-constexpr uint64_t kStartSettleMs = 1500, kStartGiveUpMs = 15000;
+// dev.178 (Nico: "ziemlich lange Wartezeit"): was 1500 ms from the ask; the roll is taken by then anyway (g_random_asked
+// clears when it is put on), so only a short moment after it.
+constexpr uint64_t kStartSettleMs = 300, kStartGiveUpMs = 15000;
 bool g_from_menu = false; // the check running now came from the mod window: leaving it ends random mode too
 std::atomic<void (*)()> g_menu_check_closed{nullptr}; // the plugin's way back to the window
 
