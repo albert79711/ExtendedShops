@@ -9,6 +9,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Highlights
 
 - Updates in game: a popup offers new versions, they install while you play.
@@ -48,7 +50,7 @@ Restart needed: yes
 - **Beards on Lucia** no longer sit too high, reach into her neck or show as a bar in front of the lip.
 - **Floating hair plates** and strands in the face on the other character are gone.
 - **Hair of the other character** lies on the scalp, also right after buying it at the barber.
-- **NPC Hairstyle 245 on Jason**: its short braids no longer hang in his face.
+- **NPC Hairstyle 245 on Jason:** its short braids no longer hang in his face.
 - **Grillz** sit over the teeth again; three invisible NPC grillz show up.
 - **Same style on Jason and Lucia:** each wears the version fitted to their own head.
 - **No more bald moments** after a game start, a save load or a long look at an NPC hairstyle.
@@ -161,7 +163,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...v1.1.0
 [1.0.31]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.22...v1.0.31
 [1.0.22]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.21...v1.0.22
 [1.0.21]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.20...v1.0.21
