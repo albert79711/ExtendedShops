@@ -14,8 +14,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- NPC beards no longer reach into Lucia's neck or sit too high on her face; 447 NPC moustache colours are back in the
-  barber.
+- NPC beards no longer reach into Lucia's neck or sit too high on her face, and no hair plates float over heads; 447
+  NPC moustache colours are back in the barber.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
 
 Restart needed: yes
