@@ -766,8 +766,9 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                 insert_kit(coll, k);
             static int lines = 0;
             if (lines < 10 && ++lines)
-                log("tied-back hair %08X could not go into preview %08X (kits %zu, not loaded?): the hair stays",
-                    tied_hair_item(model), coll, tied.size());
+                warn(LogArea::Styles, "STYL-W05",
+                     "tied-back hair %08X could not go into preview %08X (kits %zu, not loaded?): the hair stays",
+                     tied_hair_item(model), coll, tied.size());
             g_dressing = was;
             return;
         }
