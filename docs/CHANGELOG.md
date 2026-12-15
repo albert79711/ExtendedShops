@@ -85,7 +85,7 @@ Restart needed: yes
   style the same way, in every tab, from the next game start. 15 more hairstyles moved to the tab of their siblings
   (same 3D model), and 138 NPC beard and moustache colours are sorted by the game colour they use.
 - **The mod's menu is tidier.** Fewer tabs and nothing hidden at the bottom: most pages now have two columns, with
-  the buttons at the top (left / right on a button changes the column). Messages moved to Settings, the install
+  the buttons at the top (X / square or Tab changes the column, the other one is drawn faded). Messages moved to Settings, the install
   check to Status; Help is now **Remove styles**, NPC style conversion is now **Conversion**.
 - **Tabs by kind.** The NPC hairstyles are no longer in one NPCs tab: **Short**, **Medium** and **Long** (by the
   measured hair length), **Braids**, **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk** stand behind

@@ -4,7 +4,8 @@
 // the one entry the mod keeps in the VISE menu.
 //
 // Controller and keyboard, keys shown for the device in use: up / down move, left / right change a value, A / cross
-// or Enter selects, LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window is
+// or Enter selects, LB / RB (L1 / R1) or Q / E switch pages, X / square or Tab switch columns, B / circle, Esc or
+// Backspace close. While the window is
 // open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
 // are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
 //
@@ -53,8 +54,8 @@ struct GuiPage {
     std::string name;  // tab
     std::string intro; // one line under the title
     std::vector<GuiRow> rows;
-    // dev.152: rows from this one on stand in a right column beside the others (-1: one column). Up / down go
-    // through the left column, then the right one; left / right on a button or a line without a value change column.
+    // dev.152: rows from this one on stand in a right column beside the others (-1: one column). Up / down stay in
+    // the column, X / square or Tab changes it (dev.156); the other column is drawn faded.
     int right_from = -1;
 };
 
