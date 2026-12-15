@@ -37,6 +37,9 @@
 #include <vector>
 
 namespace extshops {
+
+std::atomic<uint64_t> g_reset_entry_listed_ms{0};
+
 namespace {
 
 constexpr size_t kSites = std::size(kAliasSites);
@@ -864,9 +867,21 @@ void detour(NativeCallContext* c)
             // Clean Shaven tile, it never read "Applied").
             t_kit_asked = low(c->args[1]);
             c->result[0] = 1;
+            // 1.1.0-dev.117 (Nico 2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
+            // the menu makes the entry's list the tile is there; asked later (the tile is looked at or bought) it
+            // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
+            const ResetAction* action = reset_action_of_item(low(c->args[1]));
+            const bool listing = GetTickCount64() - g_reset_entry_listed_ms.load(std::memory_order_relaxed) < 500;
+            if (action && action->shop == ResetShop::Barber && !listing && !player_has_mod_style_of(action->groups))
+                c->result[0] = 0;
             static std::atomic<int> lines{0};
-            if (g_dev_log && lines.fetch_add(1) < 10)
-                g_dev_log("dev: remove tile: its kit was asked for and answered as there");
+            if (g_dev_log && lines.fetch_add(1) < 60) {
+                char line[140];
+                std::snprintf(line, sizeof line, "dev: remove tile %08X: its kit was asked for%s -> %s",
+                              low(c->args[1]), listing ? " (list being made)" : "",
+                              c->result[0] ? "there" : "not there (Sold Out)");
+                g_dev_log(line);
+            }
             return;
         }
         if (c->arg_count >= 2 && c->args)

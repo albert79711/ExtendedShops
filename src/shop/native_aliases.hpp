@@ -8,11 +8,15 @@
 // The same hooks watch a shop's preview (_INSERT_OUTFIT_COLLECTION_ITEM), purchase check
 // (_INVENTORY_VALIDATE_ITEM_LIST) and purchase (_INVENTORY_APPLY_ITEM_COLLECTION) for kept_styles.cpp.
 #pragma once
+#include <atomic>
 
 #include <cstdint>
 #include <string>
 
 namespace extshops {
+
+// When the shop last asked for the tiles of a remove entry (GetTickCount64): the list is being made.
+extern std::atomic<uint64_t> g_reset_entry_listed_ms;
 
 // Queues a hook on every native of alias_sites.hpp (MinHook must be initialised; the caller applies the queue).
 // Returns how many were queued.

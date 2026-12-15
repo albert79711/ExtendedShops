@@ -1063,6 +1063,7 @@ struct PendingTileLook {
     uint64_t ms = 0;
 };
 std::vector<PendingTileLook> g_pending_tile_looks; // guarded by g_preview_off_mutex
+uint32_t g_preview_tile = 0; // the remove tile shown on the player last, guarded by g_preview_off_mutex
 
 // 1.1.0-dev.104/109 (Nico 2026-12-15: looking at Remove Mod Beards showed the hair gone too, Remove Mod Make-up a
 // beard he does not have): a look at a tile changes only its own kinds on the player, and only kits the player
@@ -1080,6 +1081,7 @@ void forget_preview_off()
     std::lock_guard<SafeMutex> g(g_preview_off_mutex);
     g_preview_off.clear();
     g_pending_tile_looks.clear();
+    g_preview_tile = 0;
 }
 
 bool is_whole_look(uint32_t coll)
@@ -1121,6 +1123,11 @@ bool show_remove_tile_look(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> back;
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        // The shop shows the tile again every half second: its styles are off already (they read as not worn
+        // now, and taking that as "nothing to take" put them back on and off in turn, dev.112 log 15:25)
+        if (look.tile == g_preview_tile)
+            return false;
+        g_preview_tile = look.tile;
         for (uint32_t kit : g_preview_off)
             if (std::find(look.take.begin(), look.take.end(), kit) == look.take.end())
                 back.push_back(kit);

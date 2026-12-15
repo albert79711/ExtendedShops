@@ -344,25 +344,12 @@ void add_reset_entry()
 // start) and, for the second one, with remove_all_tiles on.
 std::vector<uint32_t> tiles_of_entry(const ResetAction& action, bool shown)
 {
-    // A barber's tile only when the player has a mod style of its kinds to take off (Nico 2026-12-15). The menu
-    // keeps the list it got for the whole visit: with nothing owned at the start every tile is shown (an empty list
-    // stayed empty after a purchase in the same visit, dev.113).
-    bool any = !shown || action.shop != ResetShop::Barber || player_has_mod_style_of(action.groups);
-    for (const ResetAction& a : kResetActions)
-        if (!any && a.entry && a.entry == action.node && a.shop == action.shop)
-            any = player_has_mod_style_of(a.groups);
-    const auto has_something = [&](const ResetAction& a) {
-        return !any || !shown || a.shop != ResetShop::Barber || player_has_mod_style_of(a.groups);
-    };
-    std::vector<uint32_t> keys;
-    if (has_something(action))
-        keys.push_back(action.item);
+    std::vector<uint32_t> keys{action.item};
     if (action.all_item &&
         (!shown || (g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action.all_item))))
         keys.push_back(action.all_item);
     for (const ResetAction& a : kResetActions)
-        if (a.entry && a.entry == action.node && a.shop == action.shop &&
-            (!shown || (npc_style_has_own_ui_data(a.item) && has_something(a))))
+        if (a.entry && a.entry == action.node && a.shop == action.shop && (!shown || npc_style_has_own_ui_data(a.item)))
             keys.push_back(a.item);
     return keys;
 }
@@ -379,6 +366,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
             action = &a;
     if (!action)
         return false;
+    g_reset_entry_listed_ms = GetTickCount64();
     struct EntryTiles {
         std::vector<SetEntry> all;   // every tile the entry can hold
         std::vector<SetEntry> shown; // those shown now; room for all of them, so its address never changes
