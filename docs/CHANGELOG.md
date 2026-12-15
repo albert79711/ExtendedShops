@@ -87,6 +87,11 @@ Restart needed: yes
   mod loads drops the hairstyle you wore, it goes on again right away.
 - Styles you wear switch to the shape for your character in the same load as the rest of the look, instead of
   being taken off and put on again about ten seconds later.
+- A character with no hairstyle in the save (the head stayed bare after every load until the mod put the own
+  hairstyle on) keeps that hairstyle now: it is marked worn in the inventory, so the save holds it.
+- Less stutter in the first minutes in game: the look-up of the converted files and of hairstyle types takes less
+  time per frame, and hairstyles whose type cannot be read are no longer tried again every 15 seconds.
+- Less noise in the logs: research lines (native call traces, kit words, shop look probe) are developer lines now.
 - Less stutter in the first minute in game: the mod's look-up of hairstyle types now stays within a small time budget
   per frame, and a developer probe that kept running in the background was removed.
 - Closing the game normally no longer switches converted styles off for the next start ("Converted styles are off

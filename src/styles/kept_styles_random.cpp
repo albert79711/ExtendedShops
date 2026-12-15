@@ -228,6 +228,10 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
         cache[key] = 0;
     else if (!warm) // the background warm-up never blocks a key (the kit store may not be ready yet)
         unknown_until[key] = now + 600000;
+    else if (static std::unordered_map<uint32_t, int> warm_tries; ++warm_tries[key] > 3)
+        // dev.67: a key that three warm-up passes could not read kept the warm-up running for good (a pass every
+        // 15 s while outfits were asked for: ~25 ms a second all session, dev.65 log); now it rests half an hour
+        unknown_until[key] = now + 1800000, warm_tries[key] = 0;
     else if (is_virtual_hair(key) && npc_kit_has_model(key)) {
         // 0.32.294 (Nico: can the never-loaded hairstyles be forced?): an NPC hairstyle whose model was never seen
         // is asked for through its outfit (as a tile would); the next warm-up pass (15 s later) reads its models. At
