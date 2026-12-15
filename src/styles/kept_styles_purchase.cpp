@@ -1043,6 +1043,16 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     const ResetAction* action = reset_action_of_item(tile);
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !action || !outfit_calls_ready())
         return;
+    // 1.1.0-dev.97 (Nico 2026-12-15: looking at Remove Mod Make-up took hair and beard off the preview, not the
+    // make-up): the shop fills a look with the tile looked at first, then every tile of the list it counts as worn -
+    // the other remove tiles too (they have no kit). Only the first one is the player's pick.
+    {
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        if (g_filled.size() > 64)
+            g_filled.clear();
+        if (g_filled[coll].inserts++ > 0)
+            return;
+    }
     std::vector<uint32_t> kits;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -1084,6 +1094,21 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         if (g_options.developer)
             log("dev: remove tile: preview without %zu styles the inventory holds", held.size());
     }
+    // The worn styles of the tile's kinds the shop puts into this look after the tile stay out of it, as the game
+    // does with its own worn item of the kind looked at (the hair, make-up stayed in the preview).
+    std::vector<uint32_t> keep_out;
+    for (uint32_t kit : kits)
+        if (style_is_of(kit, action->groups))
+            keep_out.push_back(kit);
+    for (uint32_t kit : held)
+        for (uint32_t real : kits_of_item(kit))
+            keep_out.push_back(real);
+    keep_out.insert(keep_out.end(), held.begin(), held.end());
+    {
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        FilledCollection& filled = g_filled[coll];
+        filled.worn_out.insert(filled.worn_out.end(), keep_out.begin(), keep_out.end());
+    }
     std::vector<uint32_t> beard_kits;
     if (tile == kBeardOffTile) {
         beard_kits = worn_game_kits_of_kind(StyleGroup::FacialHair);
@@ -1093,7 +1118,7 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         std::lock_guard<SafeMutex> fg(g_filled_mutex);
         FilledCollection& filled = g_filled[coll];
         filled.beard_off = true;
-        filled.worn_out = beard_kits;
+        filled.worn_out.insert(filled.worn_out.end(), beard_kits.begin(), beard_kits.end());
     }
     g_dressing = true;
     for (uint32_t kit : beard_kits)
@@ -1119,6 +1144,10 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             for (uint32_t k : own_hair_to_put_back(g_player_model.load(std::memory_order_relaxed)))
                 insert_kit(coll, k);
     }
+    // Without NPC brows or a make-up that brought brows or lashes: the character's own ones, as the tile leaves them
+    if (action->groups & (group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup)))
+        for (uint32_t k : base_face_kits_for(g_player_model.load(std::memory_order_relaxed), keep_out))
+            insert_kit(coll, k);
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     bool took = false;

@@ -46,7 +46,7 @@ inline constexpr ResetAction kResetActions[] = {
     // no menu entry of its own (node 0), the tile stands first in the barbers' NPC beard tab.
     {0u, 0xE57D5A3Eu, group_bit(StyleGroup::FacialHair), ResetShop::Barber},
     {0u, 0xE57D5A3Fu, group_bit(StyleGroup::FacialHair), ResetShop::Barber, 0u, 0xE57D5A30u},
-    {0u, 0xE57D5A40u, group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows), ResetShop::Barber, 0u, 0xE57D5A30u},
+    {0u, 0xE57D5A60u, group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows), ResetShop::Barber, 0u, 0xE57D5A30u},
 };
 inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
 inline constexpr uint32_t kBarberOffTile = 0xE57D5A31u; // Remove Mod Styles in the barbers' main list
