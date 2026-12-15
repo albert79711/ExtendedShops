@@ -55,6 +55,8 @@ Restart needed: yes
 
 ### Bug Fixes
 
+- **Controls**
+  - Fixed R3 and L3 not working in game while the mod was running (Focus mode L3 + R3 works again).
 - **Hair and beards**
   - Fixed Lucia's beards sitting too high, reaching into her neck or showing as a bar over the lip.
   - Fixed floating hair plates and hair strands in the face of the other character.
@@ -71,10 +73,13 @@ Restart needed: yes
   - Fixed removing a style taking it out of every save instead of only the current one.
   - Fixed hairstyle previews freezing briefly or loading slowly.
   - Fixed hair and beard flickering between tattoo studio tiles.
+  - Fixed a Remove Mod Styles preview leaving your hairstyle off without buying.
+  - Fixed 26 NPC body tattoos (Alligator, Cherub) missing from every tab.
 - **Stability**
   - Fixed crashes when a converted file is missing or after a game update.
   - Fixed conflicts with other look mods such as Modmee.
-  - Fixed the controller hold button (R3, L3, View / Share) not reaching the game.
+  - Fixed converted styles switching off after a normal game close.
+  - Fixed a style bought just before closing the game being forgotten.
 
 ## [1.0.31] - 2026-12-14
 
