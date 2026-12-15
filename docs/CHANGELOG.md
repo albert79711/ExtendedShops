@@ -127,6 +127,8 @@ Restart needed: yes
 - Other mods that change your look (for example the Modmee Character Editor) are no longer fought: ExtendedShops no
   longer checks every few seconds whether its styles are still on and puts them back; it dresses only when a save is
   loaded, the character is switched or you buy a style. A look the game or another mod gives you afterwards stays.
+- Three NPC grillz that showed nothing in the tattoo studio are visible now: two of them get the colour of the
+  game's own grillz, and one lost its look on Jason when it was moved over from Lucia.
 - Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
   who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are

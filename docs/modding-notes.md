@@ -358,6 +358,14 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   tooth surface itself: `mr1_002` and `mr1_004` are behind the tooth front in 20 and 30 of 100 places (up to 6 mm),
   `fr1_001` and `mr1_001` up to 0.7 mm. The converter lays them over the wearer's teeth
   (`tools/esconvert/src/teeth.rs`).
+- Grill parts (184 bytes, kit file `character_kits_streamed.zmt`) carry either a real texture set of their model
+  (`fr1_001`: `DB74B933...` / `6EB9DCFF...`, `mr1_001`: `010BEF70...`; the set of the other body draws black) or the
+  palette set `D2288F45 13B3A5B9 8DC90D48` with a palette name at part +0x40 (`fr1_001` `C31870ED`, `mr1_001`
+  `D23C8F39`, lists in `kit_settings.zmt`). A palette part is coloured by the kit record's tint bytes (+0x20, three
+  bytes; +0x1C goes with them, `2071BB12` on the game's grills). NPC Grillz `3B367C8F` and `9CB0EAB2` are the
+  game's templates with tints `FF FF FF` (unset) and draw nothing when worn alone; the game's own grills are kits
+  made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
+  kit, base, part count twice, parts pointer, category, +0x1C, tints.
 
 ## Things that did not work
 
