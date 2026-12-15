@@ -97,7 +97,5 @@
 
 ## Keeping the rest in step
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
-  `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices
-  (each version's section opens with a short list, one line each: `+` added, `-` removed, `~` changed or fixed;
-  the details below it);
+  `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` repeats the rules above for people.
