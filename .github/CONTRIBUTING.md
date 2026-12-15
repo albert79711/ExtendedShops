@@ -50,7 +50,11 @@ say in the pull request what you tried there.
   is installed or started without the player's pick in the mod window. Each changelog version says
   `Restart needed: yes` or `no` under its Highlights; the in-game update reads it.
 - A search through game memory is spread over ticks under a time budget and tries a known place (checked by a
-  hash) first; research probes live in `src/dev/` and run only with `developer=1`.
+  hash) first; it asks `VirtualQuery` once per region, not per step (that made the game stutter). Research probes
+  live in `src/dev/` and run only with `developer=1`.
+- A close of the game is told from a crash by `game/process_end.hpp`; a guard kept for crashes (the body fit marker)
+  goes at a close and stays at a crash.
+- A log line that can come for every item of a list is written once per item or as a summary, never per call.
 - Logging goes through `game/log.hpp`: a level, an area (one file each in `logs\`) and a fixed code from
   `game/log_codes.hpp` for every warning and error (also listed in `docs/logging.md`).
 - What the game does while you test (native calls, scenes, shop tile data) is recorded with `developer=1`

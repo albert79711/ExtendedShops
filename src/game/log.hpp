@@ -91,8 +91,11 @@ void log_set_levels(const LogSettings& s);
 void log_header(const std::vector<std::pair<std::string, std::string>>& lines);
 // The mod is unloaded (hot reload or the game closing): the summary is written, files closed.
 void log_close(bool clean);
-// DllMain at process end: the last line, only if the lock is free (a dead thread may hold it).
-void log_game_ends();
+// At process end (DllMain, or the game ending its process: game/process_end.hpp): the last line, only if the lock is
+// free (a dead thread may hold it). `how` goes into the line; `clean` false writes the summary as an unclean end.
+void log_game_ends(const char* how = nullptr, bool clean = true);
+// The exception filter below saw a crash in this session.
+bool log_crash_seen();
 // A crash (an exception nobody handled) is written to ExtendedShops.log (CORE-E02, with the module and offset) and
 // summary.txt at once; the filter that was there before still runs. A crash this cannot see (another crash handler
 // in front, the process killed) is named at the next start (CORE-W03): the summary is at most 30 s old, and at most

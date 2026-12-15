@@ -60,6 +60,8 @@ struct Probe {
     std::vector<std::pair<uint64_t, int>> targets; // address, place index (-1 = the type), sorted
     int step = -1;                                 // -1: no walk running
     uintptr_t next = 0x10000;
+    uintptr_t region_end = 0; // end of the region `next` is in (asked of Windows once per region)
+    bool region_wanted = false;
     size_t found_this_step = 0, dropped_this_step = 0, image_hits = 0;
     uint64_t started_ms = 0;
 };
@@ -192,6 +194,7 @@ void set_targets(Probe& p)
             p.targets.push_back({p.places[i].at, i});
     std::sort(p.targets.begin(), p.targets.end());
     p.next = 0x10000;
+    p.region_end = 0;
     p.found_this_step = p.dropped_this_step = 0;
 }
 
@@ -316,17 +319,22 @@ void walk_a_little(Probe& p, const std::wstring& folder)
     LARGE_INTEGER started;
     QueryPerformanceCounter(&started);
     while (p.step >= 0 && ms_since(started) < kBudgetMs) {
-        MEMORY_BASIC_INFORMATION m{};
-        if (p.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(p.next), &m, sizeof m)) {
-            finish_step(p);
+        // Windows is asked once per region (dev.53): VirtualQuery inside a large region looks through it to its
+        // end, so a query per chunk cost several ms each.
+        if (p.next >= p.region_end) {
+            MEMORY_BASIC_INFORMATION m{};
+            if (p.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(p.next), &m, sizeof m)) {
+                finish_step(p);
+                continue;
+            }
+            p.region_end = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
+            p.region_wanted = region_wanted(m, p);
+        }
+        if (!p.region_wanted) {
+            p.next = p.region_end;
             continue;
         }
-        const uintptr_t region_end = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
-        if (!region_wanted(m, p)) {
-            p.next = region_end;
-            continue;
-        }
-        const size_t bytes = std::min<size_t>(kChunk, region_end - p.next);
+        const size_t bytes = std::min<size_t>(kChunk, p.region_end - p.next);
         SIZE_T got = 0;
         if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(p.next), buffer.data(), bytes, &got))
             for (size_t i = 0; i < got / sizeof(uint64_t); ++i) {

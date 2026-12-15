@@ -1433,10 +1433,19 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     };
     uintptr_t rec = kit_rec(kit);
     if (!rec) {
-        // asked for every style of a roll or a list, most of them unloaded on purpose: research only
-        if (g_log && dev_triggers()) {
+        // Asked for every style of a roll or a list, most of them unloaded on purpose (NPC styles come on demand):
+        // research only, once per kit and as a Debug line. dev.53: the hair warm-up after a start asks for ~1000
+        // hairstyles again every few minutes, ~25 lines a second that filled the Status tab (Nico 2026-12-15).
+        static std::mutex told_mx;
+        static std::unordered_set<uint32_t> told;
+        bool first = false;
+        {
+            std::lock_guard<std::mutex> l(told_mx);
+            first = told.size() < 20000 && told.insert(kit).second;
+        }
+        if (g_log && dev_triggers() && first) {
             char line[120];
-            snprintf(line, sizeof line, "body fit: kit %08X is not in the kit store (%zu kits there)", kit,
+            snprintf(line, sizeof line, "dev: body fit: kit %08X is not in the kit store (%zu kits there)", kit,
                      index.size());
             g_log(line);
         }

@@ -15,7 +15,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
 - NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
-- Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; less stutter in NPC tabs.
+- Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
 
 Restart needed: yes
 
@@ -75,6 +75,13 @@ Restart needed: yes
 
 ### Fixed
 
+- Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
+  to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
+  block of memory now and is done within a few seconds.
+- Closing the game normally no longer switches converted styles off for the next start ("Converted styles are off
+  for now"). The mod now sees how the game ends; only a real crash leaves them off.
+- The log and the Status page are no longer filled with "kit ... is not in the kit store" lines (developer mode): each
+  kit is written once, as a developer line.
 - 447 NPC moustache colours were missing from the barber's Facial Hair Color list. The mod took their kind from the
   five game items that share their category, which the shops file as "creative hair styles", and kept them out as
   hairstyles. They are listed again; the log now writes one warning per category instead of one line per style.

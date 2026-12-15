@@ -134,6 +134,16 @@ void body_fit_guard_clean_end()
     g_marker_written = false;
 }
 
+void body_fit_guard_game_closed()
+{
+    // The process is ending: another thread may hold the lock and never let go of it
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_marker_written)
+        return;
+    DeleteFileW(marker_path().c_str());
+    g_marker_written = false;
+}
+
 void body_fit_guard_clear_pause()
 {
     std::lock_guard<std::mutex> l(g_mx);

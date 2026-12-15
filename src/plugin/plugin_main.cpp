@@ -7,6 +7,7 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/body_fit_guard.hpp"
+#include "game/process_end.hpp"
 #include "plugin/hot_reload.hpp"
 #include "shop/item_marks.hpp"
 
@@ -15,7 +16,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.52";
+constexpr const char* kVersion = "1.1.0-dev.53";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -717,6 +718,24 @@ void VISE_CALL on_tick(void*, double dt)
 
 using namespace es_plugin;
 
+namespace {
+
+// The game ends its own process (game/process_end.hpp): a close takes the body fit guard's marker away, so converted
+// styles stay on at the next start; a crash (seen by the exception filter, or an exception code as exit code) keeps
+// it. dev.53: Vodka ends the game without the DLL detach, and every normal close switched converted styles off.
+void on_game_process_ends(uint32_t exit_code)
+{
+    char how[96];
+    const bool close = !extshops::log_crash_seen() && extshops::is_close_exit_code(exit_code);
+    std::snprintf(how, sizeof how, "the game ends its process, exit code %08X%s", exit_code,
+                  close ? "" : ": counted as a crash");
+    if (close)
+        extshops::body_fit_guard_game_closed();
+    extshops::log_game_ends(how, close);
+}
+
+} // namespace
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID process_ends)
 {
     if (reason == DLL_PROCESS_ATTACH) {
@@ -730,8 +749,11 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID process_ends)
     }
     // The last line of a session whose game was closed normally: a log that ends without it (or without the
     // unload line of a hot reload) ended in a crash or a killed process (the next start says so, CORE-W03).
-    if (reason == DLL_PROCESS_DETACH && process_ends)
+    if (reason == DLL_PROCESS_DETACH && process_ends) {
+        if (!extshops::log_crash_seen())
+            extshops::body_fit_guard_game_closed();
         extshops::log_game_ends();
+    }
     return TRUE;
 }
 
@@ -1110,6 +1132,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     CreateDirectoryW(g_dir.c_str(), nullptr);
     open_log();
     extshops::log_watch_crashes();
+    extshops::process_end_set_handler(&on_game_process_ends);
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
 
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
