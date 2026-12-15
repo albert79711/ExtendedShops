@@ -34,6 +34,36 @@ constexpr const char* kHairColourNames[] = {nullptr,    "Blonde",        "Brown"
                                             "Platinum", "Bleach Blonde", "Red & Fantasy", "Other"};
 constexpr const char* kBeardNames[] = {"Beard", "Moustache"};
 constexpr const char* kPiercingNames[] = {"Other", "Set", "Earring", "Nose", "Lips", "Brows"};
+// What belongs in each kind, shown under the list (Nico 2026-12-15: unclear what some names mean).
+constexpr const char* kHairstyleMeanings[] = {"Above the ears",
+                                              "Down to the chin or shoulders",
+                                              "Past the shoulders",
+                                              "Braided: cornrows, box braids, French braids, pigtails",
+                                              "Tied up into a knot on the head (also half bun, top knot)",
+                                              "Tied back into one tail",
+                                              "Dreadlocks",
+                                              "Big round natural curls (also afro puffs)",
+                                              "A strip of hair in the middle, the sides shaved or short"};
+constexpr const char* kHairColourMeanings[] = {"",
+                                               "Golden or yellow blonde",
+                                               "Light to dark brown",
+                                               "Black",
+                                               "Very light, silver-white blonde",
+                                               "Bleached: light, yellowish white",
+                                               "Red, ginger and unnatural colours (blue, pink, green ...)",
+                                               "Anything else: grey, mixed, two-tone"};
+constexpr const char* kBeardMeanings[] = {"Beard on chin and cheeks (also stubble, goatee)",
+                                          "Hair above the upper lip only"};
+constexpr const char* kPiercingMeanings[] = {
+    "None of the others", "Several piercings in one style", "In the ear: lobe or upper ear",
+    "In the nose",        "In or around the lips",          "In the eyebrow"};
+static_assert(std::size(kHairstyleMeanings) == std::size(kHairstyleNames));
+static_assert(std::size(kHairColourMeanings) == std::size(kHairColourNames));
+static_assert(std::size(kBeardMeanings) == std::size(kBeardNames));
+static_assert(std::size(kPiercingMeanings) == std::size(kPiercingNames));
+constexpr const char* const* kMeanings[kFixListCount] = {kHairstyleMeanings, kHairColourMeanings, kBeardMeanings,
+                                                         kPiercingMeanings};
+
 constexpr ListNames kLists[kFixListCount] = {
     {FixList::Hairstyle, "hairstyle", "Hairstyles", kHairstyleNames, std::size(kHairstyleNames)},
     {FixList::HairColour, "haircolour", "Hair colours", kHairColourNames, std::size(kHairColourNames)},
@@ -150,6 +180,11 @@ const char* category_name(FixList list, uint8_t value)
 {
     const ListNames& l = names_of(list);
     return value < l.count ? l.names[value] : nullptr;
+}
+
+const char* category_meaning(FixList list, uint8_t value)
+{
+    return value < names_of(list).count ? kMeanings[static_cast<size_t>(list)][value] : "";
 }
 
 uint8_t next_category(FixList list, uint8_t value, bool forward)

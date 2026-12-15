@@ -23,6 +23,7 @@ constexpr int kFixListCount = 4;
 const char* fix_list_name(FixList list);                          // "Hairstyles", ...
 uint8_t category_value_count(FixList list);                       // values are 0 .. count - 1 (some may have no name)
 const char* category_name(FixList list, uint8_t value);           // nullptr: no category of that value
+const char* category_meaning(FixList list, uint8_t value);        // what belongs there, in plain words ("" if none)
 uint8_t next_category(FixList list, uint8_t value, bool forward); // the next value with a name, round
 
 // The corrected kind of `kit` in `list`; false when it was not corrected. Any thread.

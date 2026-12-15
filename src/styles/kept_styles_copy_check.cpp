@@ -728,6 +728,9 @@ void move_shown_style(bool up)
 // the list stand in the panel, up / down picks one, A files the style shown under it and the next style comes on.
 // The cursor starts on the kind the style is filed under whenever another style is shown.
 uint32_t g_cursor_kit = 0; // the style the cursor was put on for
+// X turns the camera around the character a quarter at a time (Nico 2026-12-15: "kann die Kamera nicht drehen und
+// somit nicht sehen ob ich einen Pferdeschwanz habe"): 0 front, 1 left, 2 back, 3 right.
+std::atomic<int> g_camera_turn{0};
 uint8_t g_kind_cursor = 0;
 
 uint8_t kind_cursor(const CopyGroup& g)
@@ -898,11 +901,15 @@ std::string sort_panel(const CopyGroup& g, bool keyboard)
         text += "[" + std::string(v == cursor ? "1" : "0") + (v == now ? "c" : "o") + "|" + category_name(g.list, v) +
                 "|" + tag + "\n";
     }
+    text += "~-" + std::string(category_meaning(g.list, cursor)) + "\n";
     text += "-\n";
     text += ">" + key_name(keyboard, "Enter", "A", "Cross") + "|" +
             (cursor == now ? "Right kind, next style" : std::string("Move to ") + category_name(g.list, cursor)) + "\n";
     text += ">\xE2\x86\x91 \xE2\x86\x93|Pick the kind\n>\xE2\x86\x90 \xE2\x86\x92|Other style\n";
     text += ">" + key_name(keyboard, "PgUp PgDn", "LB RB", "L1 R1") + "|Open another kind\n";
+    constexpr const char* kViews[] = {"front", "left", "back", "right"};
+    text += ">" + key_name(keyboard, "Del", "X", "Square") +
+            "|Turn the camera (now: " + kViews[g_camera_turn.load() & 3] + ")\n";
     text += ">" + key_name(keyboard, "Space", "Y", "Triangle") + (g_playing ? "|Pause\n" : "|Play through\n");
     text += ">" + key_name(keyboard, "Esc", "B", "Circle") + "|Back to the random look\n";
     text += "~-" + std::to_string(category_fix_count()) + " corrections \xC2\xB7 shops show them after a restart\n";
@@ -1008,6 +1015,8 @@ void play_tick()
 } // namespace
 
 int copy_check_what() { return g_copy_what.load(); }
+
+int copy_check_camera_turn() { return g_copy_check.load() && g_sorting ? g_camera_turn.load() & 3 : 0; }
 
 namespace {
 
@@ -1139,13 +1148,17 @@ bool sort_event(uint32_t ev)
     if (ev & 1024) { // A: filed under the kind picked, then the next style
         file_shown_style(kind_cursor(g_groups[g_group]));
         step_member(true);
+    } else if (ev & 2048) {
+        g_camera_turn = (g_camera_turn.load() + 1) & 3;
+        play_sound_cue(SoundCue::Tick);
+        g_copy_gen.fetch_add(1);
     } else if (ev & (8 | 16)) {
         move_kind_cursor((ev & 16) != 0);
     } else if (ev & (8192 | 16384)) {
         go_to_group(g_group + ((ev & 8192) ? g_groups.size() - 1 : 1));
         play_sound_cue(SoundCue::Tick);
     } else {
-        return (ev & (2 | 4 | 4096)) == 0; // X and the rest: nothing
+        return (ev & (2 | 4 | 4096)) == 0; // the rest: nothing
     }
     return true;
 }
