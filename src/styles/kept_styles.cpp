@@ -3,6 +3,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "dev/dev_triggers.hpp"
+#include "dev/type_probe.hpp"
 
 namespace extshops {
 
@@ -1603,6 +1604,16 @@ void mark_booked_styles_worn(const BookJob& job)
             log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
                 asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
         }
+}
+
+// Developer: looks for a fixed way from the exe to the add record type, so the search could go (dev/type_probe.hpp).
+void probe_add_record_type_ways()
+{
+    if (!g_options.developer)
+        return;
+    const size_t slash = g_file.find_last_of(L"\\/");
+    type_probe_tick(add_record_type(), kAddRecordTypeHash,
+                    slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1));
 }
 
 void book_next_style()
@@ -3267,6 +3278,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     inv_probe_tick();
     book_probe_tick();
     book_next_style();
+    probe_add_record_type_ways();
     tick_step("random look panel");
     random_pad_tick(host);
     tick_step("random look");
