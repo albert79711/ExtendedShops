@@ -135,6 +135,9 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+- **Make-up tick:** you can wear make-ups of several categories at once, but the game ticks only one make-up at a
+  time. Right after you buy a make-up, the tick can still stand on one from another category until you move to
+  another tile.
 
 <a name="found-a-bug"></a>
 
