@@ -45,6 +45,7 @@ Restart needed: yes
 - Browsing hairstyles in a shop no longer freezes the picture for a moment when a style needs its fitted shape, and an NPC style that was not loaded yet shows within a fraction of a second instead of several seconds of the game's own hair.
 - **Beards on Lucia** no longer sit too high, reach into her neck or show as a bar in front of the lip.
 - **Floating hair plates** and strands in the face on the other character are gone.
+- **Hair of the other character** lies on the scalp: short hair, cornrows and braids no longer stand off Lucia's head or sink into Jason's, and a hairstyle bought at the barber no longer keeps the other character's shape (braids in Jason's face).
 - **Grillz** sit over the teeth again; three invisible NPC grillz show up.
 - **Same style on Jason and Lucia:** each wears the version fitted to their own head.
 - **No more bald moments** after a game start, a save load or a long look at an NPC hairstyle.

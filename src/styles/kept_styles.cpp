@@ -2458,6 +2458,11 @@ struct BusyPreview {
     uint32_t other_character_kit = 0;
 };
 BusyPreview g_busy_preview;
+// 1.1.0-dev.188: a style held off the shop preview (show_refitted_style_in_shop_preview). Meanwhile the refit and the
+// parking of worn styles wait: while nothing is previewed shop_menu_open() reads "closed" after a few seconds, and
+// the refit put the held style straight back on the player (log 2026-12-15 21:11:42, NPC Hairstyle 245 = 3B65629C,
+// 8 s into the hold), so the game never let go of its parts and Jason kept Lucia's braids in his face.
+bool g_preview_held = false;
 
 // 1.1.0-dev.57: who wears the slots a preview could not swap (the player, the shop's copy, the other character, an
 // NPC near): one line per report, so the next "pulled up beard" names its holder.
@@ -3078,7 +3083,8 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
     tick_step("look: refit: dress again, park");
-    if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
+    if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && !g_preview_held &&
+        ms_since_last_preview() >= 6000) {
         for (uint32_t kit : due)
             take_style_off_ped(ped, kit);
         g_put_on_extra.insert(g_put_on_extra.end(), due.begin(), due.end());
@@ -3156,7 +3162,8 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
         own_parked.clear();
         parked.clear();
     }
-    if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
+    if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && !g_preview_held &&
+        ms_since_last_preview() >= 6000) {
         if (parked.empty() && now - looked > 3000) {
             looked = now;
             // At most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
@@ -3527,7 +3534,19 @@ void note_old_parts_of_tile_looked_at(EntityHandle ped)
     g_busy_preview = {asked, std::move(slots), copy.valid() ? copy : ped, 0};
 }
 
-void show_refitted_style_in_shop_preview(EntityHandle ped)
+// The held style back on the player who wore it (bought, kept): out of the parked list, into the next dressing
+void put_held_style_back_on_player(EntityHandle ped, uint32_t model, std::vector<uint32_t>& off_player)
+{
+    if (off_player.empty())
+        return;
+    set_parked(model, {});
+    g_put_on_extra.insert(g_put_on_extra.end(), off_player.begin(), off_player.end());
+    off_player.clear();
+    if (g_state == Dress::Idle)
+        start_dressing(ped, model, true);
+}
+
+void show_refitted_style_in_shop_preview(EntityHandle ped, uint32_t model)
 {
     static std::vector<uint32_t> held;
     static uint64_t held_at = 0, looked = 0;
@@ -3538,7 +3557,9 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         tries_of_switch = g_switches.load(std::memory_order_relaxed);
         tries.clear(); // Per switch, not per session
     }
-    static std::vector<size_t> held_slots; // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
+    static std::vector<size_t> held_slots;   // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
+    static std::vector<uint32_t> off_player; // 1.1.0-dev.188: held styles the player wore too (bought in this visit)
+    g_preview_held = !held.empty();
     if (held.empty() && shop_menu_open() && !g_in_loading)
         note_old_parts_of_tile_looked_at(ped);
     // While a style is held off the preview, nothing is previewed: after 8 s of that shop_menu_open() said "closed"
@@ -3549,6 +3570,7 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         held.clear();
         held_slots.clear();
         g_busy_preview = {};
+        put_held_style_back_on_player(ped, model, off_player);
     } else if (held.empty() && g_busy_preview.kit && ms_since_last_preview() >= 1500) {
         // Not tied to an idle dressing: in a barber it was rarely idle while a tile was looked at
         BusyPreview busy = std::move(g_busy_preview);
@@ -3561,11 +3583,19 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
             held_slots = std::move(busy.slots);
             held_at = now;
             take_style_off_ped(busy.wearer, busy.kit);
+            // 1.1.0-dev.188: a style bought in this visit is worn by the player as well as by the barber's preview
+            // ped ("worn by: player ...; shop ped ..." 21:08:28): off one of them, the other still held its parts
+            std::vector<uint32_t> on, parts;
+            if (!(busy.wearer == ped) && ped_worn_kits(ped, on, parts) && wears(on, parts, busy.kit)) {
+                take_style_off_ped(ped, busy.kit);
+                off_player = {busy.kit};
+                set_parked(model, off_player); // the kept dressing leaves it out until it goes back
+            }
             npc_outfit_let_go(busy.kit, 6000);
             const bool off_other = take_shared_style_off_other_character(busy.other_character_kit);
             log("body fit: the shop preview shows %08X with %zu parts the game still held with the old shape: taken "
-                "off the preview%s, shown again once the fitted files are in",
-                busy.kit, held_slots.size(),
+                "off the preview%s%s, shown again once the fitted files are in",
+                busy.kit, held_slots.size(), off_player.empty() ? "" : " and off the player",
                 off_other ? " and off the other character's ped (same model, it gets the played character's file)"
                           : "");
         }
@@ -3613,6 +3643,8 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
                 tries[kit] = 2;
         held.clear();
         held_slots.clear();
+        g_preview_held = false;
+        put_held_style_back_on_player(ped, model, off_player);
         looked = now;
         menu_rehop(true); // the menu is open: nothing was previewed while the style was held
     }
@@ -4312,7 +4344,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     tick_step("look: body fit lists, shop ped");
     tell_body_fit_both_characters_styles(model);
-    show_refitted_style_in_shop_preview(ped);
+    show_refitted_style_in_shop_preview(ped, model);
     watch_shop_ped();
     tied_hair_tick(ped, model);
     tick_step("look: face, NPC guard");
