@@ -162,6 +162,12 @@ request that never loads.
 - The game's message card (HUD message type 12: picture, title, line) can be posted from a plugin, as VISE documents
   in `docs/ui/hud.md`; `src/ui/hud_card.cpp` has the functions for this build.
 
+- **Icons inside a text** (a tab title like "~BLIP_PICKER_LUCIA~ Lucia", label `06663381`: Lucia's face in front of
+  the word) are map blip pictures. The text parser (`0x05B6D2E0`) reads the word after `~BLIP_`: `BLIP_STYLE_...` and
+  `BLIP_MOD...` are named styles (kind 4); any other name is looked up in the blip name table (`0x012DA520`, kind 0,
+  a blip picture index) or kept as a string (kind 2). An own picture in a text (the mod's logo in front of its tab
+  titles) would have to stand in for one blip picture where it is drawn; that drawing path is not found yet.
+
 ## Own menu entries and action tiles
 
 - **Own tab:** allocate a node, copy the first 0x18 bytes of a sibling (key, kind, flags), set your key, and give the

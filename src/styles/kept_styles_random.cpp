@@ -123,6 +123,8 @@ uint8_t hair_colour_family(uint32_t key)
 
 } // namespace
 
+uint8_t hair_colour_family_of(uint32_t kit) { return hair_colour_family(kit); }
+
 std::atomic<int> g_lucia_beard_change{-1};
 
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.

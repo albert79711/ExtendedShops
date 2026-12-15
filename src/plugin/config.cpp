@@ -54,7 +54,7 @@ constexpr Switch kSwitches[] = {
      "1: with the logo on, symbol.png from this folder is laid over the logo's bottom right corner (a changed file\n"
      ";    is used from the next game start). The game's own yellow tag is drawn at the same place."},
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
-     "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
+     "1: the barbers get tabs of their own for the NPC hairstyles (Short, Medium, Long, Dreads); 0: they are in\n"
      ";    the Special tab."},
     {L"hair_variants_tab", nullptr, &RuleSettings::hair_variants_tab,
      "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"

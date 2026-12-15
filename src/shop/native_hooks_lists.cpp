@@ -503,7 +503,7 @@ void answer_set_entries(NativeCallContext* c)
     }
     // The mod's own hairstyle tabs: NPCs (hairstyles only the mod brings) and Variants (the game's models).
     const bool variant_tab = node == kNpcHairVariantTabNode && (type == kBarberJason || type == kBarberLucia);
-    const bool npc_tab = (node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
+    const bool npc_tab = (is_npc_hair_kind_tab(node) && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
     if (npc_tab) {
         const uint64_t asked = c->args[1];
         c->args[1] = kHairstyleSpecialNode;
@@ -669,7 +669,12 @@ void answer_set_entries(NativeCallContext* c)
                 // With the game's own variant groups the grouped hairstyles are in the group nodes only.
                 if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
                     return false;
-                return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
+                if (split && is_hair_variant(kit) != variant_tab)
+                    return false;
+                // 1.1.0-dev.92: the NPC hairstyles by kind, one tab each (the Variants tab and Special take all kinds).
+                if (!variant_tab && node != kHairstyleSpecialNode && hair_kind_tab_of(kit) != node)
+                    return false;
+                return hair_variant_tile(kit) == kit;
             };
             auto add_hair = [&](uint32_t kit) {
                 if (!wanted(kit) || !have.insert(kit).second)

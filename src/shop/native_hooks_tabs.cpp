@@ -16,6 +16,25 @@ bool is_hair_variant(uint32_t kit)
     return std::binary_search(std::begin(kHairVariantKits), std::end(kHairVariantKits), kit);
 }
 
+// The hair kind tab an NPC hairstyle goes into: dreads, else by length (unknown: the short ones' tab). Every NPC
+// hairstyle is in generated/hair_types.hpp (1.1.0-dev.92: also the kits whose model the mod saw in the game), so a
+// hairstyle stays in its tab whether its kit is in the kit store or not.
+uint32_t hair_kind_tab_of(uint32_t kit)
+{
+    const HairKitType* const end = std::end(kHairKitTypes);
+    const HairKitType* const it = std::lower_bound(std::begin(kHairKitTypes), end, kit,
+                                                   [](const HairKitType& h, uint32_t k) { return h.kit < k; });
+    const uint8_t type = it != end && it->kit == kit ? it->type : 0;
+    if (type & 4)
+        return kNpcHairDreadsTabNode;
+    return (type & 3) == 3 ? kNpcHairLongTabNode : (type & 3) == 2 ? kNpcHairMediumTabNode : kNpcTabNode;
+}
+
+bool is_npc_hair_kind_tab(uint32_t node)
+{
+    return std::find(std::begin(kNpcHairKindTabs), std::end(kNpcHairKindTabs), node) != std::end(kNpcHairKindTabs);
+}
+
 // 0.32.180 (Nico 17:39): the NPC hairstyles of one 3D model as the game's own variant group (a node of kind
 // 2587FED1 below the tab, holding the group's hairstyles; the tattoo studios' Standard tabs and Lucia's Signature tab
 // have them): the menu shows one tile per group and steps through its hairstyles with up / down itself.
@@ -34,20 +53,19 @@ void add_hair_group_nodes()
     if (!hair_variants_native() || !g_npc_tab.load())
         return;
     const bool split = g_variant_tab.load();
-    std::vector<uint32_t> keys[2]; // NPC tab, Variants tab
+    // A group's hairstyles share one 3D model, so its first one names the group's tab.
+    std::map<uint32_t, std::vector<uint32_t>> keys; // tab -> its group nodes
     for (size_t i = 0; i < hair_variant_group_count(); ++i) {
         const std::vector<uint32_t>* g = hair_variant_group(i);
         if (!g || g->empty())
             continue;
-        keys[split && is_hair_variant((*g)[0]) ? 1 : 0].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
+        const uint32_t tab = split && is_hair_variant((*g)[0]) ? kNpcHairVariantTabNode : hair_kind_tab_of((*g)[0]);
+        keys[tab].push_back(kHairGroupNodeBase + static_cast<uint32_t>(i));
     }
     bool any = false;
     for (uint32_t type : {kBarberJason, kBarberLucia})
-        for (int t = 0; t < (split ? 2 : 1); ++t) {
-            if (keys[t].empty())
-                continue;
-            const uint32_t tab = t ? kNpcHairVariantTabNode : kNpcTabNode;
-            const int n = add_child_nodes(g_game_base, type, tab, keys[t], kHairGroupNodeKind);
+        for (const auto& [tab, nodes] : keys) {
+            const int n = add_child_nodes(g_game_base, type, tab, nodes, kHairGroupNodeKind);
             any = any || n >= 0;
             if (g_log) {
                 char line[160];
@@ -58,11 +76,29 @@ void add_hair_group_nodes()
                               n > 0    ? "gave it"
                               : n == 0 ? "already has its"
                                        : "could not give it",
-                              keys[t].size());
+                              nodes.size());
                 g_log(line);
             }
         }
     g_hair_groups.store(any);
+}
+
+// The tabs for medium, long hair and dreads behind the NPC tab (the short ones), in that order.
+void add_hair_kind_tabs()
+{
+    for (uint32_t type : {kBarberJason, kBarberLucia})
+        for (size_t i = 1; i < std::size(kNpcHairKindTabs); ++i) {
+            const TabResult r = add_tab_after(g_game_base, type, kNpcHairKindTabs[i - 1], kNpcHairKindTabs[i]);
+            if (g_log) {
+                char line[120];
+                std::snprintf(line, sizeof line, "hair kind tab %08X of barber %08X: %s", kNpcHairKindTabs[i], type,
+                              r == TabResult::Added      ? "added"
+                              : r == TabResult::Moved    ? "moved to its place"
+                              : r == TabResult::NotFound ? "no place found"
+                                                         : "there already");
+                g_log(line);
+            }
+        }
 }
 
 void add_npc_tab()
@@ -94,13 +130,14 @@ void add_npc_tab()
     g_npc_tab.store(added);
     if (!added)
         return;
+    add_hair_kind_tabs();
     if (!s.hair_variants_tab) {
         add_hair_group_nodes();
         return;
     }
     bool variants = true;
     for (uint32_t type : {kBarberJason, kBarberLucia}) {
-        const TabResult r = add_tab_after(g_game_base, type, kNpcTabNode, kNpcHairVariantTabNode);
+        const TabResult r = add_tab_after(g_game_base, type, kNpcHairDreadsTabNode, kNpcHairVariantTabNode);
         variants = variants && r != TabResult::NotFound && r != TabResult::NotReady;
         if (g_log) {
             char line[120];
@@ -151,6 +188,17 @@ SafeMutex g_kind_rows_mutex;
 
 std::unordered_set<uint64_t> g_kind_row_nodes;
 
+// A tab in a row that only has tabs when the game's list is split into tabs (npc_list_tabs).
+bool needs_list_tabs(const NpcKindTab& t)
+{
+    if (t.own_tab)
+        return true;
+    for (const NpcKindTab& k : kNpcKindTabs)
+        if (k.node == t.after && k.own_tab)
+            return true;
+    return false;
+}
+
 void add_npc_kind_tabs()
 {
     static bool tried = false;
@@ -163,7 +211,7 @@ void add_npc_kind_tabs()
         join_list(g_game_base, type, 0x0AC93C74u, kGrillzOwnTabNode); // split by an earlier build in this session
     for (const NpcKindTab& t : kNpcKindTabs) {
         for (uint32_t type : {t.studio ? kTattooJason : kBarberJason, t.studio ? kTattooLucia : kBarberLucia}) {
-            if (!wanted || (t.own_tab && !s.npc_list_tabs)) {
+            if (!wanted || (needs_list_tabs(t) && !s.npc_list_tabs)) {
                 if (t.own_tab)
                     join_list(g_game_base, type, t.row, t.own_tab);
                 else
@@ -171,6 +219,7 @@ void add_npc_kind_tabs()
                 continue;
             }
             const TabResult r = t.own_tab ? split_list(g_game_base, type, t.row, t.own_tab, t.node)
+                                : t.after ? add_tab_after(g_game_base, type, t.after, t.node)
                                           : add_tab_in_row(g_game_base, type, t.row, t.node, t.at_end);
             if (r == TabResult::NotReady)
                 return; // the shop catalog is not loaded yet
@@ -496,6 +545,36 @@ void answer_npc_nails(NativeCallContext* c)
     span->stride = sizeof(SetEntry);
 }
 
+namespace {
+
+bool is_moustache(uint32_t kit)
+{
+    return std::binary_search(std::begin(kMoustacheKits), std::end(kMoustacheKits), kit);
+}
+
+// Whether an NPC style of the tab's group and pages belongs in this tab of its row. `unknown` is set for a hair colour
+// whose family is not known yet: it waits in the last family's tab until the list is made again.
+bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
+{
+    switch (t.filter) {
+    case KindFilter::Beards:
+        return !is_moustache(kit);
+    case KindFilter::Moustaches:
+        return is_moustache(kit);
+    case KindFilter::ColourFamily: {
+        const uint8_t family = hair_colour_family_of(kit);
+        if (!family)
+            unknown = true;
+        return family == t.family || (!family && t.family == kLastHairColourFamily);
+    }
+    case KindFilter::All:
+        break;
+    }
+    return true;
+}
+
+} // namespace
+
 bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     const bool barber = type == kBarberJason || type == kBarberLucia;
@@ -582,12 +661,20 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                            ? add_npc_styles(merged, have, own, t->row, studio ? type : 0, incomplete, t->group,
                                             t->pages, other_models.empty() ? nullptr : &other_models)
                            : 0;
+        if (t->filter != KindFilter::All) {
+            bool unknown = false;
+            merged.erase(std::remove_if(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end(),
+                                        [&](const SetEntry& e) { return !fits_kind_tab(*t, e.item, unknown); }),
+                         merged.end());
+            added = merged.size() - own;
+            incomplete = incomplete || unknown; // made again once the kit store names the colour's family
+        }
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
         // The beard tab starts with a tile that takes the mod's beards off (like the shop's own entry).
         // 0.32.234 (Nico 08:22): not in the beard colours tab (same group, pages 4 and 6).
         if (wanted && own && barber && t->group == static_cast<int>(StyleGroup::FacialHair) &&
-            (t->pages & (1ull << 3)) && g_rules->settings().remove_entry) {
+            (t->pages & (1ull << 3)) && t->filter != KindFilter::Moustaches && g_rules->settings().remove_entry) {
             static bool templated = false;
             if (!templated) {
                 templated = true;

@@ -214,7 +214,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: behind the mod's NPC tab where the row has one, else behind the row's first tab.
+    // Its place: behind the mod's last tab where the row has tabs of the mod's, else behind the row's first tab.
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -238,8 +238,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
             order.push_back(old[i]);
     size_t behind = 0;
     for (size_t i = 0; i < order.size(); ++i)
-        if (readable(order[i], kNodeBytes) &&
-            (key_of(order[i]) == kNpcTabNode || key_of(order[i]) == kNpcHairVariantTabNode))
+        if (readable(order[i], kNodeBytes) && is_mod_row_tab(key_of(order[i])))
             behind = i;
     order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {

@@ -194,7 +194,10 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
-void on_style_shop_visit();             // a style shop asked for a list (native_hooks.cpp)
+// The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
+// the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).
+uint8_t hair_colour_family_of(uint32_t kit);
+void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();

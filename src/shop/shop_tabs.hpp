@@ -16,6 +16,15 @@ namespace extshops {
 
 // The node of the tab that holds the NPC hairstyles (both barbers, next to Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
+// 1.1.0-dev.92 (Nico 2026-12-15: a tab per kind of hair, named after it): the NPC hairstyles by kind behind
+// Signature. kNpcTabNode holds the short ones, these the others; the kind is the hair length and dreads of
+// generated/hair_types.hpp (dreads have a tab of their own whatever their length).
+constexpr uint32_t kNpcHairMediumTabNode = 0xE57D5A60u;
+constexpr uint32_t kNpcHairLongTabNode = 0xE57D5A61u;
+constexpr uint32_t kNpcHairDreadsTabNode = 0xE57D5A62u;
+// The hair kind tabs in their order in the row.
+constexpr uint32_t kNpcHairKindTabs[] = {kNpcTabNode, kNpcHairMediumTabNode, kNpcHairLongTabNode,
+                                         kNpcHairDreadsTabNode};
 // The tab behind it for NPC hairstyles that use the 3D model of a hairstyle the game sells (variants; ini
 // hair_variants_tab). The NPC tab then keeps the hairstyles only the mod brings.
 constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
@@ -33,6 +42,17 @@ constexpr uint32_t kNpcTattooTabNode = 0xE57D5A40u; // + the zone's place, 11 zo
 constexpr uint32_t kNpcTattooZones = 11;
 constexpr uint32_t kNpcPiercingTabNode = 0xE57D5A4Eu;
 constexpr uint32_t kNpcBeardTabNode = 0xE57D5A24u;
+// 1.1.0-dev.92: the NPC hair colours by colour family (kNpcHairColorTabNode holds the blonde ones), the NPC
+// moustaches beside the NPC beards, the NPC moustache colours beside the NPC beard colours.
+constexpr uint32_t kNpcHairColourFamilyTabNode = 0xE57D5A63u; // + family - 2 (brown ... other)
+constexpr uint32_t kNpcMoustacheTabNode = 0xE57D5A6Au;
+constexpr uint32_t kNpcMoustacheColorTabNode = 0xE57D5A6Bu;
+
+// Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind the last of them).
+constexpr bool is_mod_row_tab(uint32_t key)
+{
+    return (key >= 0xE57D5A20u && key <= 0xE57D5A2Fu) || (key >= 0xE57D5A40u && key <= 0xE57D5A7Fu);
+}
 // Facial Hair Color and Grillz are lists without tabs in the game: each gets two tabs, one for its own items (its
 // title: [Texts] own_tab) and one for the NPC styles.
 constexpr uint32_t kBeardColorOwnTabNode = 0xE57D5A50u;

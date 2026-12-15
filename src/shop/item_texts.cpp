@@ -38,6 +38,29 @@ constexpr uint32_t mix(uint32_t key)
     return h ? h : 1;
 }
 
+// 1.1.0-dev.92 (Nico 2026-12-15): the mod's tabs of one kind of style are named after the kind.
+struct KindTabTitle {
+    uint32_t tab;
+    const char* title;
+};
+constexpr KindTabTitle kKindTabTitles[] = {
+    {kNpcTabNode, "Short"},
+    {kNpcHairMediumTabNode, "Medium"},
+    {kNpcHairLongTabNode, "Long"},
+    {kNpcHairDreadsTabNode, "Dreads"},
+    {kNpcHairColorTabNode, "Blonde"},
+    {kNpcHairColourFamilyTabNode + 3, "Bleach Blonde"},
+    {kNpcHairColourFamilyTabNode + 2, "Platinum"},
+    {kNpcHairColourFamilyTabNode + 0, "Brown"},
+    {kNpcHairColourFamilyTabNode + 1, "Black"},
+    {kNpcHairColourFamilyTabNode + 4, "Red & Fantasy"},
+    {kNpcHairColourFamilyTabNode + 5, "Other Colors"},
+    {kNpcBeardTabNode, "Beards"},
+    {kNpcMoustacheTabNode, "Moustaches"},
+    {kNpcBeardColorTabNode, "Beard Colors"},
+    {kNpcMoustacheColorTabNode, "Moustache Colors"},
+};
+
 struct OwnText {
     uint32_t label;
     std::string words;
@@ -138,15 +161,14 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     for (char& c : badge)
         c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     texts.push_back({kBadgeLabel, badge, {}});
-    texts.push_back({kNpcTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+    for (const auto& [tab, title] : kKindTabTitles)
+        texts.push_back({tab, title, {}});
     texts.push_back({kNpcNailsTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
-    texts.push_back({kNpcHairColorTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     texts.push_back({kNpcMakeupTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     for (uint32_t zone = 0; zone < kNpcTattooZones; ++zone)
         texts.push_back({kNpcTattooTabNode + zone, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     texts.push_back({kNpcPiercingTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
-    for (uint32_t tab : {kNpcBeardTabNode, kNpcBeardColorTabNode, kNpcGrillzTabNode})
-        texts.push_back({tab, npc_tab.empty() ? "NPCs" : npc_tab, {}});
+    texts.push_back({kNpcGrillzTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     const IdenticalGroups identical = identical_groups ? identical_groups_by_kit() : IdenticalGroups{};
     char name[96];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
