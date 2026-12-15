@@ -136,7 +136,7 @@ mehr geht. Ein Testbuild zwischen zwei Releases trägt die Nummer des kommenden 
 
 ### Deinstallieren
 
-1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Help** gehen, für Jason und für Lucia
+1. **Zuerst empfohlen:** im Spiel das Menü des Mods öffnen, auf **Remove styles** gehen, für Jason und für Lucia
    **Remove all styles of the mod** benutzen und speichern, damit deine Spielstände keine NPC-Styles behalten, die das
    Spiel ohne den Mod nicht zeigen kann.
 2. Spiel schließen und **Uninstall ExtendedShops** starten (in Windows unter *Installierte Apps* oder
@@ -329,11 +329,11 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
-  <sub>Die Help-Seite im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
+  <img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <sub>Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
 </p>
 
-Am schnellsten geht es im Menü des Mods: **Help** nimmt alle Styles des Mods oder eine Art sofort ab, ohne Shop. Die
+Am schnellsten geht es im Menü des Mods: **Remove styles** nimmt alle Styles des Mods oder eine Art sofort ab, ohne Shop. Die
 Shops haben außerdem eigene Menüpunkte des Mods mit Kacheln zum Abnehmen (`remove_entry=0` schaltet sie ab dem nächsten
 Spielstart ab):
 
@@ -368,24 +368,26 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="Die Seite NPC style conversion"><br><sub>Die Seite NPC style conversion</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="Die Seite Conversion"><br><sub>Die Seite Conversion</sub></td>
   </tr>
 </table>
 
 | Seite | Was dort steht |
 |---|---|
 | **Start** | Die vier Voreinstellungen: Immersive, Complete, Lite, Custom |
-| **Settings** | Was Friseure, Tattoostudios und Nagelstudios verkaufen: gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment |
-| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, die Tasten in seinem Panel, falschen Style im Shop melden |
-| **NPC style conversion** | Welche Arten an deinen Körper angepasst werden, Start und Fortschritt, falschen Style melden |
-| **Messages** | Wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole, Prüfung auf neue Releases beim Spielstart |
-| **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
-| **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, die neuesten Log-Zeilen |
-| **Logs** | Die Log-Dateien mit ihrer Größe, Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren |
-| **Install** | Ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles), Mods, die bekanntlich stören, die anderen Mods, die VISE und der Runner geladen haben, erneut prüfen |
-| **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
+| **Settings** | Links: was Friseure, Tattoostudios und Nagelstudios verkaufen (gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment). Rechts: wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole |
+| **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, falschen Style im Shop melden, die Tasten im Panel des Zufalls-Looks |
+| **Conversion** | Links: warum und was, welche Arten an deinen Körper angepasst werden. Rechts: starten, ausschalten, neu konvertieren oder löschen, und der Fortschritt |
+| **Remove styles** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
+| **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe unten) |
+| **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |
+| **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
+| **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
 
-**Status**, **Logs** und **Install** kommen mit Release 1.1.0.
+Die meisten Seiten haben zwei Spalten: hoch / runter gehen durch die linke Spalte, dann durch die rechte; links /
+rechts auf einem Knopf wechseln die Spalte (auf einem Schalter oder einer Auswahl ändern sie den Wert).
+
+**Status** und **Logs** kommen mit Release 1.1.0.
 
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
@@ -396,6 +398,26 @@ Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 | Bestätigen | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Tab wechseln | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
 | Zurück | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
+
+#### Sort & check
+
+Unter den tausenden NPC-Styles landen manche im falschen Tab (eine mittellange Frisur bei den kurzen, ein Ohrring bei
+den Nasenpiercings), und manche sehen aus wie ein anderer Style. Auf der Seite **Sort & check** korrigierst du das
+selbst. Jedes Werkzeug schließt das Menü und zieht deiner Figur die Styles nacheinander an; dein eigener Look kommt
+zurück, wenn du <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> drückst.
+
+- **Sort styles into the right tabs**: Frisuren, Haarfarben, Bärte, Piercings, Schnurrbart- und Bartfarben, ein Tab
+  nach dem anderen. Den richtigen Tab mit hoch / runter wählen und <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>
+  drücken: der nächste Style kommt von selbst. Sofort in `category_fixes.txt` gespeichert; die Shops zeigen es nach
+  einem Neustart des Spiels.
+- **Find styles that look the same**: Styles mit gleichen Spieldaten, eine Gruppe nach der anderen. Mit links / rechts
+  durchschalten, dann antworten: gleich oder verschieden. Gespeichert in `copy_check.txt`; es geht dort weiter, wo du
+  aufgehört hast.
+- **Export my sorting**: beide Listen in einer Datei in `plugins\ExtendedShops\exports`. Schick sie dem Autor des Mods
+  (GitHub-Issue oder Discord): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
+
+Der Mod bringt die Sortierungen, die Spieler eingeschickt haben, schon mit; ein Style, den du selbst verschiebst, folgt
+deiner Wahl. Alle Tasten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
 
 ### Schalter
 
@@ -431,7 +453,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
-| `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten nebeneinander und der Kopien-Check im Zufalls-Look-Panel, siehe [copy-check.md](copy-check.md) (Englisch). Braucht einen Neustart |
+| `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten vorne in ihrem Tab nebeneinander, jede Kachel mit ihrer Gruppe benannt (`· D12`). Braucht einen Neustart |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |
@@ -528,7 +550,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
-| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Install), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
+| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | `install_check_seen.txt` | Die störenden Mods, die dir die Installationsprüfung schon gemeldet hat (jeder wird einmal gemeldet) |
 | `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
 | `TattooCameras.txt` | Die Kameras, die du für NPC-Tattoos gewählt hast |
@@ -539,6 +561,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `converted.txt`, `convert_*.txt`, Ordner `converted\` | Was der Konverter angepasst hat, sein Fortschritt und seine Fehler, und die angepassten Kopien |
 | `reported_styles.txt` | Styles, die du als falsch gemeldet hast |
 | `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
+| `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Deine Sortierung von der Seite Sort & check: in andere Tabs verschobene Styles, auf Kopien geprüfte Styles, der Export von beidem |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
 

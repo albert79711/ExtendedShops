@@ -86,9 +86,12 @@ extshops::GuiRow info_row(const std::string& label, const std::string& value);
 // The Status and Logs tabs (plugin_log_pages.cpp): the pages, and what their actions do (true = handled)
 void add_status_and_log_pages(std::vector<extshops::GuiPage>& pages);
 bool log_pages_do(const extshops::GuiInput& in);
-// The Install page (plugin_install_page.cpp)
-extshops::GuiPage install_page();
+// The install check's rows, on the Status page (plugin_install_page.cpp)
+void add_install_rows(extshops::GuiPage& page);
 bool install_page_do(const extshops::GuiInput& in);
+// The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
+extshops::GuiPage style_tools_page();
+bool style_tools_page_do(const extshops::GuiInput& in);
 extern int g_hooks_installed, g_hooks_wanted;
 // The text logs of the units, by area (game/log.hpp): each goes to plugins\ExtendedShops\logs\<area>.log
 inline void log_shop(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shop, t); }
