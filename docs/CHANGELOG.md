@@ -37,6 +37,9 @@ Every released version gets a section here and a matching entry under
 
 ### Fixed
 
+- Full beards and chin beards of NPC styles no longer reach into Lucia's neck and chin. The style converter took the
+  throat and the underside of the jaw for the inside of the head and pushed beard hair in there instead of out (up
+  to a seventh of a full beard, 2.5 cm deep). The fitted styles are converted again once, in the background.
 - The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to
   keep it from the game whenever it was held, so the game often missed the press. Now the game gets it unless a combo
   button is pressed with it. Focus mode (L3 + R3) works again, in the tattoo studio too.
