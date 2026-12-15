@@ -345,6 +345,10 @@ void look_at_word(Probe& p, uint64_t at, uint64_t value, const std::wstring& fol
         return;
     auto it = std::lower_bound(p.targets.begin(), p.targets.end(), std::make_pair(value, -2));
     for (; it != p.targets.end() && it->first - value <= kWindow; ++it) {
+        // An anchor counts only when pointed at exactly: graphics DLLs hold hundreds of values just below
+        // 1D00000000 (2026-12-15 08:09), none of them a way.
+        if (it->second >= 0 && p.places[it->second].anchor && it->first != value)
+            continue;
         // The game's exe (whatever kind of memory the runner loaded it into) or another module
         const uintptr_t module = at >= p.image && at < p.image_end ? p.image : p.region_module;
         if (module) {

@@ -1462,15 +1462,22 @@ void remember_add_record_type()
     }
 }
 
-bool take_remembered_add_record_type()
+// The address written by remember_add_record_type (0: none yet).
+uint64_t remembered_add_record_type_address()
 {
     std::FILE* f = _wfopen(add_record_type_path().c_str(), L"r");
     if (!f)
-        return false;
+        return 0;
     unsigned long long type = 0;
     const bool read = std::fscanf(f, "%llx", &type) == 1;
     std::fclose(f);
-    if (!read || !is_add_record_type(type))
+    return read ? type : 0;
+}
+
+bool take_remembered_add_record_type()
+{
+    const uint64_t type = remembered_add_record_type_address();
+    if (!type || !is_add_record_type(type))
         return false;
     log("booking: add record type %llX of an earlier load found again by its hash", type);
     note_add_record_type(type);
@@ -1487,6 +1494,9 @@ struct TypeSearch {
     int rounds = 0;
     uint64_t done_ms = 0;
     bool past_usual_place = false; // the quick look below found nothing: the whole memory is read
+    // The first look: the 2 MB blocks of the allocation the type was in last time (dev.56). 0: not started yet.
+    uintptr_t block_next = 0, block_end = 0;
+    bool past_blocks = false;
     // The region `next` is in, asked of Windows once (dev.53): VirtualQuery inside a large committed region looks
     // through it to its end, so asking again for every step cost several ms each and the game stuttered for minutes
     // after every start (~0.8 s of every second in the tick, Vodka 2026-12-15 07:46).
@@ -1539,6 +1549,55 @@ double ms_since(const LARGE_INTEGER& from)
 // 2026-12-14) is 0x8228 into a block the game's script memory starts on a 64 KB border. A first walk only tries that
 // place in every block (~65,000 short checks instead of reading ~4 GB); the full read stays as the fallback.
 constexpr uintptr_t kTypeBlock = 0x10000, kTypeOffsetInBlock = 0x8228;
+
+// The type lies in one large allocation of the game's script memory that keeps its place: 1D00000000 on Vodka
+// (type probe 2026-12-15 08:08, type at 1D12A08228 = allocation +12A08228), and every address seen is 0x8228 into a
+// 2 MB block of it (1D0E608228, 1D12A08228, 1D13208228). So the first look tries that place in each 2 MB block of the
+// allocation the remembered address lies in: a few hundred reads instead of a walk through all memory. Moved types
+// (a save load, the next start) stay in the same allocation.
+constexpr uintptr_t kTypeBigBlock = 0x200000;
+
+bool start_block_look(TypeSearch& search)
+{
+    const uint64_t remembered = remembered_add_record_type_address();
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!remembered || !VirtualQuery(reinterpret_cast<void*>(remembered), &mbi, sizeof mbi) ||
+        mbi.State != MEM_COMMIT || !mbi.AllocationBase)
+        return false;
+    search.block_next = reinterpret_cast<uintptr_t>(mbi.AllocationBase) + kTypeOffsetInBlock;
+    // The allocation's end: its regions one after the other until one belongs to another allocation
+    uintptr_t at = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+    for (int regions = 0; regions < 4096; ++regions) {
+        MEMORY_BASIC_INFORMATION r{};
+        if (!VirtualQuery(reinterpret_cast<void*>(at), &r, sizeof r) || r.AllocationBase != mbi.AllocationBase)
+            break;
+        at = reinterpret_cast<uintptr_t>(r.BaseAddress) + r.RegionSize;
+    }
+    search.block_end = at;
+    return search.block_end > search.block_next;
+}
+
+// One step of the look into the remembered allocation; true while it goes on (or found the type).
+bool look_in_remembered_blocks(TypeSearch& search, const LARGE_INTEGER& started, double budget_ms)
+{
+    if (!search.block_next && !start_block_look(search))
+        return false;
+    while (ms_since(started) < budget_ms) {
+        if (search.block_next + 6 * sizeof(uint64_t) > search.block_end)
+            return false;
+        const uintptr_t candidate = search.block_next;
+        search.block_next += kTypeBigBlock;
+        if (add_record_type_at(candidate) && is_add_record_type(candidate)) {
+            note_add_record_type(candidate);
+            search.done = true;
+            log("booking: add record type %llX found in the allocation of the last one (%llu ms)",
+                static_cast<unsigned long long>(candidate),
+                static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+            return true;
+        }
+    }
+    return true;
+}
 
 // One step of the quick walk; true while it goes on (or found the type), false once it went through all memory.
 bool look_at_usual_place(TypeSearch& search, const LARGE_INTEGER& started, double budget_ms)
@@ -1599,6 +1658,13 @@ void search_add_record_type_step(bool styles_waiting)
     const size_t most_chunks = styles_waiting ? 64 : 8;
     LARGE_INTEGER started;
     QueryPerformanceCounter(&started);
+    if (!search.past_blocks) {
+        if (look_in_remembered_blocks(search, started, budget_ms))
+            return;
+        search.past_blocks = true;
+        log("booking: add record type not in the allocation of the last one: looking in every block");
+        return;
+    }
     if (!search.past_usual_place) {
         if (look_at_usual_place(search, started, budget_ms))
             return;

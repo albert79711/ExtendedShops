@@ -290,7 +290,10 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   steps back from the type itself found 2, then 5, then 0 places pointing at it and no pointer in the exe. All three
   addresses seen are `0x8228` past a 2 MB border too, so from dev.55 the probe also follows pointers to the starts
   of the type's memory (allocation, region, 2 MB and 64 KB block), goes five steps, reads every module's data and
-  mapped memory and logs where each place lies.
+  mapped memory and logs where each place lies. Result (08:08, type at `1D12A08228`): the type lies in one large
+  private allocation that starts at `1D00000000`, the same 4 GB area as every address seen. From dev.56 the search
+  first tries `+0x8228` in each 2 MB block of the allocation the remembered address lies in (a few hundred reads),
+  then every 64 KB block, then the whole memory.
 - The search asks `VirtualQuery` once per region: a query inside a large committed region looks through it to its
   end (several ms), which made the game stutter for minutes when it was asked per 64 KB step (dev.52).
 
