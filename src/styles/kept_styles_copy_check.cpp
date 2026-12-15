@@ -469,6 +469,8 @@ bool group_of_style(uint32_t key, StyleGroup& group)
     return style_of_kit(key, item, group);
 }
 
+bool is_hairstyle(uint32_t kit) { return is_virtual_hair(kit) || is_game_hairstyle(kit); }
+
 // The styles of the check of the same kind as `key` that the player wears now (another slot of the kind is not
 // replaced by a roll: a moustache colour stayed beside a beard colour, Nico 2026-12-15 "they stack").
 std::vector<uint32_t> other_check_styles_worn(uint32_t key, const std::vector<uint32_t>& on)
@@ -480,7 +482,8 @@ std::vector<uint32_t> other_check_styles_worn(uint32_t key, const std::vector<ui
     for (const IdenticalStyle& s : kIdenticalStyles)
         for (const uint32_t k : {s.kit, s.game_item})
             if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
-                std::find(out.begin(), out.end(), k) == out.end() && group_of_style(k, other) && other == group)
+                std::find(out.begin(), out.end(), k) == out.end() && group_of_style(k, other) && other == group &&
+                is_hairstyle(k) == is_hairstyle(key))
                 out.push_back(k);
     return out;
 }
@@ -540,6 +543,17 @@ uint32_t check_hair_colour()
     return colour;
 }
 
+// The hairstyle every hair colour of the check is shown on: the first long NPC hairstyle (no dreads) that is no copy
+// and can be put on now.
+uint32_t check_hairstyle()
+{
+    static uint32_t hairstyle = 0;
+    for (const HairKitType& h : kHairKitTypes)
+        if (!hairstyle && (h.type & 7) == 3 && is_virtual_hair(h.kit) && random_style_usable(h.kit))
+            hairstyle = h.kit;
+    return hairstyle;
+}
+
 // The beard (page 3) or moustache (page 5) a beard colour (page 4) or moustache colour (page 6) is shown on: the
 // first NPC style of that page.
 uint32_t base_for_colour(uint32_t key)
@@ -584,8 +598,6 @@ void put_on_shown_style()
     bool beard = false;
     if (!what_of(key, what, beard)) {
         g_note = "This style is not known to the mod";
-    } else if (beard && g_player_model.load() == kLuciaModel && !g_options.lucia_beards) {
-        g_note = "Beards: only as Jason";
     }
     take_off_unowned_game_style();
     if (g_note.empty() && !is_virtual_item(key)) {
@@ -610,9 +622,13 @@ void put_on_shown_style()
         // is rolled then), and stays for the next colours.
         base = what == RandomWhat::BeardColour ? base_for_colour(key) : 0;
         const uint32_t colour = what == RandomWhat::Hair ? check_hair_colour() : 0;
-        g_forced = base     ? RolledLook{RandomWhat::Beard, true, {base, key}}
-                   : colour ? RolledLook{RandomWhat::Hair, false, {key, colour}}
-                            : RolledLook{what, beard, {key}};
+        // dev.179 (Nico 2026-12-15: hair colours showed no hairstyle): a hair colour goes on with one fixed long
+        // hairstyle, so every colour of a group is seen on the same hair.
+        const uint32_t hairstyle = what == RandomWhat::HairColour ? check_hairstyle() : 0;
+        g_forced = base        ? RolledLook{RandomWhat::Beard, true, {base, key}}
+                   : colour    ? RolledLook{RandomWhat::Hair, false, {key, colour}}
+                   : hairstyle ? RolledLook{RandomWhat::Hair, false, {hairstyle, key}}
+                               : RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
         g_check_at = GetTickCount64() + kWornPollMs;

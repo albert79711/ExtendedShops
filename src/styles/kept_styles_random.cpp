@@ -854,9 +854,11 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted =
-        (model != kLuciaModel || g_options.lucia_beards) && (forced ? forced->beard
-                                                             : all  ? (tag_on(kTagBeard) || tag_on(kTagBeardColour))
-                                                                    : what == RandomWhat::Beard || beard_colour_only);
+        // The copy check shows beard and moustache colours on Lucia too (dev.179: else nothing was seen)
+        (model != kLuciaModel || g_options.lucia_beards || (forced && g_copy_check.load())) &&
+        (forced ? forced->beard
+         : all  ? (tag_on(kTagBeard) || tag_on(kTagBeardColour))
+                : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
             add(pick_themed(beard));
