@@ -165,6 +165,7 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 

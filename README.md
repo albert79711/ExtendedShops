@@ -161,6 +161,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Features](https://github.com/iMex6K/ExtendedShops/wiki/Features)** | Shops, NPC styles, conversion, random look, removing styles |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
 | **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu (Sort & check, Status, Logs), every ini switch, texts, files, logs |
+| **[Help sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
