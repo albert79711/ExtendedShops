@@ -13,8 +13,8 @@ branch for later).
 - **U1 / U2**: one style of every beard colour group whose colour preset the game never sells, U1 the moustache
   colours (page 6), U2 the beard colours (page 4), to compare across groups.
 - **H groups**: per 3D model, the game's hairstyle and the NPC hairstyles that use the same model (the hair
-  variants, `src/generated/hair_duplicates.hpp`). The game's hairstyle shown is one the character owns; one it does
-  not own cannot be worn and says so.
+  variants, `src/generated/hair_duplicates.hpp`). The game's hairstyle shown is one the character owns when there is
+  one, else the first.
 
 ## How to use it
 Random look panel -> **Check copies** (random mode on). Each style of the group goes on the character through the
@@ -31,9 +31,12 @@ random look's own roll, so the look of before comes back when random mode ends a
 
 - About a second after each switch the panel says whether the style is really worn and whether another style of
   the check of that kind is still on; the others of its kind come off before each switch.
-- Beard and moustache colours: when the character wears no beard (for a beard colour) or no moustache (for a
-  moustache colour), the first NPC beard / moustache goes on with the colour and stays for the next ones. Wear the
-  beard you want to compare on before starting and it is kept.
+- Game styles the character does not own are put on directly (their kits go into every dressing like a developer
+  test style) and come off with the next switch; nothing is bought or booked.
+- Styles the appearance table does not know get their kind from the kit tables.
+- Beard and moustache colours are always shown on the same beard (first NPC beard, page 3) or moustache (first NPC
+  moustache, page 5), whatever the character wore before.
+- The head stays straight ahead while the check runs (look-ats cleared, head IK off; back on when it ends).
 - The camera turns to the face for everything but tattoos and nails; grillz open the mouth; tattoos are shown in
   underwear (switched off again when the check leaves tattoos, unless it was on before).
 

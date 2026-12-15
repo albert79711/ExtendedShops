@@ -606,6 +606,8 @@ void set_parked(uint32_t model, const std::vector<uint32_t>& kits)
 // Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
 // hair of the studio's Head & Neck reached the player). Script thread only.
 std::vector<uint32_t> g_put_on_extra;
+// Developer: put on like kept styles while it runs (the self-test; the copy check's game styles not owned).
+std::vector<uint32_t> g_test_styles;
 
 // While underwear only (or the random look) is on, the look is not written into the game's stored outfit
 // (it went into the save stripped once).
@@ -633,8 +635,6 @@ void finish_dressing()
     g_have_request = false;
     g_state = Dress::Idle;
 }
-
-std::vector<uint32_t> g_test_styles; // developer self-test: put on like kept styles while it runs
 
 } // namespace
 
@@ -3524,6 +3524,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     mouth_tick(host,
                EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
                !g_in_loading);
+    head_still_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     tick_step("hair types");
     warm_hair_types_after_start();
     tick_step("random look");

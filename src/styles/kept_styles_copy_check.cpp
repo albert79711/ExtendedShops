@@ -65,6 +65,7 @@ bool g_underwear_by_check = false;
 // Beard and moustache colours colour nothing on a bare face (Nico 2026-12-15: "automatisch einen passenden Bart /
 // Schnurrbart anlegen"): the beard (page 3) or moustache (page 5) the check put on for them, per page.
 uint32_t g_base_beard[2] = {0, 0};
+std::vector<uint32_t> g_unowned_on; // kits of a game style not owned, put on through g_test_styles
 // Play (Nico 2026-12-15: "starten, es geht automatisch durch im Loop, Pause wenn sich einer ändert"): the styles of
 // the group shown go on one after the other, round and round, each for kPlayStepMs once it is worn.
 bool g_playing = false;
@@ -209,10 +210,16 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
     AppearanceItem d{};
     beard = false;
     if (!describe_style(key, d)) {
-        if (!is_virtual_hair(key))
+        // Styles found later are not in the appearance table (Nico 2026-12-15: "dass der Mod diese nicht kennt"):
+        // their kind comes from the kit tables.
+        uint32_t item = 0;
+        StyleGroup group{};
+        if (is_virtual_hair(key))
+            group = StyleGroup::Hair;
+        else if (!style_of_kit(key, item, group))
             return false;
-        what = RandomWhat::Hair; // NPC hairstyles found later are not in the appearance table
-        return true;
+        d.group = group;
+        d.sub_page = group == StyleGroup::FacialHair ? 3 : 0;
     }
     switch (d.group) {
     case StyleGroup::Hair:
@@ -328,20 +335,28 @@ void take_off_other_check_styles(uint32_t key)
     }
 }
 
-// The beard (page 3) or moustache (page 5) a beard colour (page 4) or moustache colour (page 6) needs to be seen:
-// 0 when the player wears one of that page, else the one to put on with the colour (the first NPC style of it).
+// The kits of a game style not owned that the check put on, off again.
+void take_off_unowned_game_style()
+{
+    if (g_unowned_on.empty())
+        return;
+    g_test_styles.clear();
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    if (ped.valid())
+        for (const uint32_t k : g_unowned_on)
+            remove_kit_from_ped(ped, k);
+    g_unowned_on.clear();
+}
+
+// The beard (page 3) or moustache (page 5) a beard colour (page 4) or moustache colour (page 6) is shown on: the
+// first NPC style of that page.
 uint32_t base_for_colour(uint32_t key)
 {
     AppearanceItem d{};
     if (!describe_style(key, d) || d.group != StyleGroup::FacialHair || (d.sub_page != 4 && d.sub_page != 6))
         return 0;
+    // Always the same one, whatever the player wore before (Nico 2026-12-15: "immer der gleiche ... zum Testen")
     const uint8_t page = d.sub_page == 6 ? 5 : 3;
-    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    std::vector<uint32_t> on, parts;
-    if (ped.valid() && ped_worn_kits(ped, on, parts))
-        for (const uint32_t k : on)
-            if (AppearanceItem w{}; describe_style(k, w) && w.group == StyleGroup::FacialHair && w.sub_page == page)
-                return 0;
     uint32_t& base = g_base_beard[page == 5 ? 1 : 0];
     for (const AppearanceItem& a : kAppearanceItems)
         if (!base && a.group == StyleGroup::FacialHair && a.sub_page == page && is_virtual_item(a.hash))
@@ -363,10 +378,19 @@ void put_on_shown_style()
         g_note = "This style is not known to the mod";
     } else if (beard && g_player_model.load() == kLuciaModel && !g_options.lucia_beards) {
         g_note = "Beards: only as Jason";
-    } else if (!is_virtual_item(key)) {
+    }
+    take_off_unowned_game_style();
+    if (g_note.empty() && !is_virtual_item(key)) {
+        // A game style the character does not own (Nico 2026-12-15: owning does not matter here): its kits go on
+        // with every dressing like a developer test style, and come off with the next switch.
         const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
-        if (!inventory || inventory_item_count(inventory, key) == 0)
-            g_note = "Not owned: see the shop";
+        if (!inventory || inventory_item_count(inventory, key) == 0) {
+            g_test_styles = kits_of_item(key);
+            if (g_test_styles.empty())
+                g_test_styles.push_back(key);
+            g_unowned_on = g_test_styles;
+            copy_log("%08X is not owned: its kits go on directly", key);
+        }
     }
     g_expected = 0;
     g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
@@ -548,6 +572,7 @@ void copy_check_stop()
         return;
     g_copy_what = -1;
     g_playing = false;
+    take_off_unowned_game_style();
     write_summary();
     copy_log("ended");
 }
