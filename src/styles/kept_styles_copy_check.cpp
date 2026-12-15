@@ -12,6 +12,7 @@
 #include "game/log.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/virtual_items.hpp"
+#include "dev/dev_triggers.hpp"
 #include "styles/worn_styles.hpp"
 
 #include <algorithm>
@@ -147,7 +148,9 @@ std::vector<CopyGroup> copy_groups()
     out[1].number = kBeardBundle;
     for (const IdenticalStyle& s : kIdenticalStyles) {
         if (out.size() == 2 || out.back().number != s.group) {
-            out.push_back({s.group, s.game_item, s.game_name, {}});
+            // dev.92: most groups have no game style (game_name nullptr); a std::string made from nullptr throws, and
+            // that throw ended the mod's whole tick (vise.log "plugin tick faulted ... 0xC00000FF") since dev.68
+            out.push_back({s.group, s.game_item, s.game_name ? s.game_name : "", {}});
             for (const uint16_t unsold : kUnsoldColourBeardGroups)
                 if (unsold == s.group)
                     out[is_moustache_colour(s.kit) ? 0 : 1].styles.push_back(s.kit);
@@ -625,14 +628,29 @@ void give_verdict(Verdict v)
 
 void copy_check_start()
 {
-    if (g_copy_check.load() || !g_random_on.load())
+    // dev.92 (Nico 2026-12-15: "Check copies" did nothing): every way out is logged, so a press that starts nothing
+    // says why.
+    if (g_copy_check.load()) {
+        copy_log("start asked while it runs already");
         return;
+    }
+    if (!g_random_on.load()) {
+        copy_log("start asked with random mode off: nothing started");
+        return;
+    }
+    copy_log("start asked");
     const std::wstring backup = backup_file();
     g_folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
-    if (g_groups.empty())
+    if (g_groups.empty()) {
+        const uint64_t since = GetTickCount64();
         g_groups = copy_groups();
-    if (g_groups.empty())
+        copy_log("%zu groups built in %llu ms", g_groups.size(),
+                 static_cast<unsigned long long>(GetTickCount64() - since));
+    }
+    if (g_groups.empty()) {
+        copy_log("no groups: nothing started");
         return;
+    }
     g_verdicts.clear();
     g_outliers.clear();
     g_moved.clear();
@@ -774,8 +792,56 @@ void underwear_for_tattoos()
 
 } // namespace
 
+// developer=1: a file "copy_check.request" beside the ini runs the check without the pad: random mode on (if it was
+// off), the check started, one step to the next style, then both ended again. What happened goes to random.log.
+void copy_check_self_test_tick()
+{
+    static uint64_t next_look = 0, step_at = 0;
+    static int step = 0;
+    static bool switched_random_on = false;
+    const uint64_t now = GetTickCount64();
+    if (step == 0) {
+        if (!dev_triggers() || now < next_look)
+            return;
+        next_look = now + 2000;
+        const std::wstring backup = backup_file();
+        const std::wstring request = backup.substr(0, backup.find_last_of(L"\\/") + 1) + L"copy_check.request";
+        if (GetFileAttributesW(request.c_str()) == INVALID_FILE_ATTRIBUTES)
+            return;
+        DeleteFileW(request.c_str());
+        switched_random_on = !g_random_on.load();
+        copy_log("self test: asked by copy_check.request (random mode %s)",
+                 switched_random_on ? "off, switched on" : "on");
+        if (switched_random_on)
+            kept_styles_random_mode(true);
+        step = 1;
+        step_at = now + 4000;
+        return;
+    }
+    if (now < step_at)
+        return;
+    if (step == 1) {
+        copy_check_start();
+        copy_log("self test: the check %s", g_copy_check.load() ? "runs" : "did NOT start");
+        step = g_copy_check.load() ? 2 : 3;
+        step_at = now + 6000;
+    } else if (step == 2) {
+        copy_check_event(2);
+        copy_log("self test: next style asked");
+        step = 3;
+        step_at = now + 6000;
+    } else {
+        copy_check_stop();
+        if (switched_random_on)
+            kept_styles_random_mode(false);
+        copy_log("self test: ended");
+        step = 0;
+    }
+}
+
 void copy_check_tick()
 {
+    copy_check_self_test_tick();
     underwear_for_tattoos();
     if (g_copy_check.load())
         play_tick();

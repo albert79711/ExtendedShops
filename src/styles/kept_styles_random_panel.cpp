@@ -17,6 +17,11 @@ GetMaskFn g_get_mask = nullptr;
 namespace {
 HANDLE g_pad_thread = nullptr;
 std::atomic<bool> g_pad_stop{false};
+// GetTickCount64 of the last random_pad_tick (the game's script thread). dev.92: when the tick stops (VISE ended the
+// mod's tick after a fault, or the game hangs) the pad thread gives every button back, so the controls never stay
+// hidden behind a panel nobody draws any more.
+std::atomic<uint64_t> g_pad_tick_ms{0};
+constexpr uint64_t kPadTickLostMs = 1500;
 } // namespace
 
 namespace {
@@ -157,6 +162,11 @@ void pad_thread_main()
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
+        if (const uint64_t ticked = g_pad_tick_ms.load(std::memory_order_relaxed);
+            ticked && GetTickCount64() - ticked > kPadTickLostMs) {
+            set_my_mask(0); // nobody reads the events any more: the game gets its buttons back
+            continue;
+        }
         if (gui_is_open()) {
             // The mod's own menu window reads the pad itself (mod_gui.cpp)
             set_my_mask(0);
@@ -1064,6 +1074,7 @@ int kept_styles_take_loop_change() { return g_loop_change.exchange(0); }
 
 void random_pad_tick(const vise::Host& host)
 {
+    g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
     random_panel_tick();
     {
