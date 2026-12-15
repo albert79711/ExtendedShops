@@ -587,8 +587,10 @@ Jede Zeile hat dieselben Spalten: `Zeit | Stufe | Bereich | Code | Text | Schlü
 `INFO` (immer geschrieben) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat einen festen
 Code wie `CONV-E01`; [logging.md](logging.md) listet sie mit Bedeutung und wahrscheinlicher Ursache. Dieselbe Zeile
 viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN`. Die Logs räumen sich selbst auf: eine
-volle Datei kommt nach `logs\archive\`, die Dateien der letzten Sitzung bleiben als `.previous.log`, und archivierte
-Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
+volle Datei (4 MB bei `ExtendedShops.log`, 2 MB bei einem Teil) kommt nach `logs\archive\`, die Dateien der letzten
+Sitzung bleiben als `.previous.log` und kommen beim nächsten Start ins Archiv, und archivierte Dateien werden nach 14
+Tagen gelöscht oder sobald das Archiv größer als 64 MB wird (die ältesten zuerst). Nach einem Update entfernt der erste
+Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
 `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (mit `developer=1`: `all` oder eine Liste wie
 `styles,convert`), `archive_days`, `archive_mb`.
 

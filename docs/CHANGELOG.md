@@ -78,6 +78,8 @@ Restart needed: yes
 
 ### Changed
 
+- **Old log files are cleaned up.** The first start after an update removes log files of earlier versions that
+  nothing writes any more (`copy_check.log`, `hot_reload.log`, the old AllStyles logs).
 - **Quiet logs while nothing happens.** The switch wheel portrait of the other character is no longer asked for
   twice a second when the game refuses it, the NPC guard writes its minute summary only for the first minute and
   minutes with a clash, and the developer timing lines appear only for a slow second. Shop visits write far fewer
@@ -112,6 +114,7 @@ Restart needed: yes
 
 ### Fixed
 
+- **Open the log folder** on the Logs page opens `logs\` instead of the mod's folder.
 - Barber: staying on an NPC hairstyle for a while no longer leaves you bald. When its fitted file could not come in,
   the hairstyle stayed off for good; now it comes back after at most 10 seconds and is not taken off again.
 - Barber: an NPC hairstyle you moved to another category (Fix categories) is now in that category's tab, also when it
