@@ -64,6 +64,20 @@ void face_cam_off(const vise::Host& host, bool blend)
 
 } // namespace
 
+namespace {
+
+// Fix categories turns the view round the character by quarters (the back of a hairdo: ponytail, bun).
+void turn_view_round_character(vise::Vec3& eye, const vise::Vec3& target, int quarters)
+{
+    for (int i = 0; i < quarters; ++i) {
+        const float x = eye.x - target.x, y = eye.y - target.y;
+        eye.x = target.x - y;
+        eye.y = target.y + x;
+    }
+}
+
+} // namespace
+
 void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
     static bool checked = false;
@@ -150,6 +164,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             !at(0.0f, 0.0f, g_random.face_height + lift, face))
             return;
     }
+    turn_view_round_character(eye, face, copy_check_camera_turn());
     const bool fresh = !g_face_cam;
     if (fresh) {
         vise::NativeCall c;
