@@ -92,11 +92,11 @@ fn f32_to_f16(v: f32) -> u16 {
 /// Raise RULES_* when a change affects every unit of that kind, add a FIXES line when it affects some of them
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
-const RULES_M: u32 = 7; // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
-const RULES_H: u32 = 10; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
-const RULES_A: u32 = 11; // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
+const RULES_M: u32 = 8; // 1.0.39: head normals oriented over the surface (beards were pushed into the neck); // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
+const RULES_H: u32 = 11; // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
+const RULES_A: u32 = 12; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[];
-const CONVERTER_BUILD: u32 = 348;
+const CONVERTER_BUILD: u32 = 1039;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -966,14 +966,26 @@ fn run() -> Result<()> {
         let mut it = old.lines();
         if it.next() == Some(jhead.as_str()) {
             let (mut seen_l, mut seen_c): (std::collections::HashSet<String>, std::collections::HashSet<String>) = Default::default();
+            // a unit's L and C lines come before its D line; they count only with a D line of the current rules
+            let (mut ul, mut uc): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
             for l in it {
-                if let Some(x) = l.strip_prefix("L ") { if seen_l.insert(x.to_string()) { lines.push(x.to_string()); } }
-                else if let Some(x) = l.strip_prefix("C ") { if seen_c.insert(x.to_string()) { let mut c = check.borrow_mut(); c.push_str(x); c.push('\n'); } }
+                if let Some(x) = l.strip_prefix("L ") { ul.push(x.to_string()); }
+                else if let Some(x) = l.strip_prefix("C ") { uc.push(x.to_string()); }
                 else if let Some(x) = l.strip_prefix("D ") {
                     let mut w = x.split(' ');
                     if let (Some(k), Some(b), Some(f)) = (w.next(), w.next(), w.next()) {
-                        if jdone.insert(k.to_string()) { bytes += b.parse::<u64>().unwrap_or(0); failed += f.parse::<usize>().unwrap_or(0); }
+                        // 1.0.39: a unit a cut-off run of an OLDER converter did is done again (its rules changed);
+                        // resumed as it was, it kept the old shape under the new header and was never redone
+                        let current = w.any(|t| t.strip_prefix('r').and_then(|v| v.parse::<u32>().ok()) == Some(rules_for(k)));
+                        if current && jdone.insert(k.to_string()) {
+                            bytes += b.parse::<u64>().unwrap_or(0);
+                            failed += f.parse::<usize>().unwrap_or(0);
+                            for x in ul.drain(..) { if seen_l.insert(x.clone()) { lines.push(x); } }
+                            for x in uc.drain(..) { if seen_c.insert(x.clone()) { let mut c = check.borrow_mut(); c.push_str(&x); c.push('\n'); } }
+                        }
                     }
+                    ul.clear();
+                    uc.clear();
                 }
             }
             eprintln!("resuming: {} parts already converted", jdone.len());
@@ -1276,7 +1288,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 12): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 13): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {

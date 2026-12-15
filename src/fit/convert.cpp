@@ -699,7 +699,7 @@ static void refresh_old_conversion()
     char line[512];
     bool fit2 = false, any = false;
     if (fgets(line, sizeof line, f))
-        fit2 = strstr(line, "esconvert fit 12") != nullptr;
+        fit2 = strstr(line, "esconvert fit 13") != nullptr;
     while (!fit2 && !any && fgets(line, sizeof line, f))
         any = !strncmp(line, "replace", 7);
     fclose(f);
