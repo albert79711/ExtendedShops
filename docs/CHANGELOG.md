@@ -48,6 +48,7 @@ Restart needed: yes
 - **Beards on Lucia** no longer sit too high, reach into her neck or show as a bar in front of the lip.
 - **Floating hair plates** and strands in the face on the other character are gone.
 - **Hair of the other character** lies on the scalp, also right after buying it at the barber.
+- **NPC Hairstyle 245 on Jason**: its short braids no longer hang in his face.
 - **Grillz** sit over the teeth again; three invisible NPC grillz show up.
 - **Same style on Jason and Lucia:** each wears the version fitted to their own head.
 - **No more bald moments** after a game start, a save load or a long look at an NPC hairstyle.

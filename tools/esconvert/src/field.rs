@@ -229,6 +229,12 @@ impl Field {
         let s = (q[0] - v[0]) * n[0] + (q[1] - v[1]) * n[1] + (q[2] - v[2]) * n[2];
         [(depth - s) * n[0], (depth - s) * n[1], (depth - s) * n[2]]
     }
+    /// Developer check: the nearest target head vertex, its normal and the signed distance of q to it.
+    pub fn dst_nearest(&self, q: &V3) -> Option<(V3, V3, f64)> {
+        let &(j, _) = knn(&self.dgrid, &self.dst, q, 1).first()?;
+        let (v, n) = (self.dst[j], self.dnorm[j]);
+        Some((v, n, (q[0] - v[0]) * n[0] + (q[1] - v[1]) * n[1] + (q[2] - v[2]) * n[2]))
+    }
     /// Same against the target head (after the fit).
     pub fn dst_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.dgrid, &self.dst, &self.dnorm, pts, depth) }
 }
