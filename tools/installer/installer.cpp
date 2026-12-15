@@ -309,6 +309,7 @@ struct RunnerKind {
     std::wstring name;
     std::vector<std::wstring> programs;  // lower case, may hold * and ?
     bool tested = false;
+    bool unsupported = false;  // "supported = no": known not to work with the mod
     std::vector<std::wstring> saves;
     std::vector<std::wstring> repos;   // "owner/name" on GitHub, lower case: BUILD.txt or the source's .git\config
     std::vector<std::wstring> titles;  // first words of BUILD.txt / README.txt ("LarpCity"), lower case
@@ -354,9 +355,10 @@ struct RunnerList {
             } else {
                 RunnerKind* k = kind_named(key);
                 if (!k && !sec.has(L"program") && !sec.has(L"repo") && !sec.has(L"title")) continue;  // a change for a runner nobody listed
-                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, {}, {}, {}});
+                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, false, {}, {}, {}});
                 for (auto& v : sec.all(L"program")) add_unique(k->programs, lower(v));
                 if (sec.has(L"tested")) k->tested = is_yes(sec.all(L"tested").back());
+                if (sec.has(L"supported")) k->unsupported = !is_yes(sec.all(L"supported").back());
                 for (auto& v : sec.all(L"saves")) add_unique(k->saves, v);
                 for (auto& v : sec.all(L"repo")) add_unique(k->repos, lower(v));
                 for (auto& v : sec.all(L"title")) add_unique(k->titles, lower(v));
@@ -402,6 +404,10 @@ struct RunnerList {
     bool is_tested(const std::wstring& exe_lower) const {
         const RunnerKind* k = kind_of(exe_lower);
         return k && k->tested;
+    }
+    bool is_unsupported(const std::wstring& exe_lower) const {
+        const RunnerKind* k = kind_of(exe_lower);
+        return k && k->unsupported;
     }
 
     // Where one runner may keep its saves: [Save folders], then the runner's own "saves" lines.
@@ -496,6 +502,7 @@ struct Runner {
     bool running = false;
     bool checked = false;
     bool tested = false;      // the mod is known to work with this runner (runners.ini "tested = yes")
+    bool unsupported = false; // known not to work (runners.ini "supported = no")
     bool no_saves = false;    // no saves in any "saves" place of runners.ini: the install can't back them up
 };
 
@@ -616,9 +623,11 @@ void identify_fork(const RunnerList& list, Runner& r) {
     if (const RunnerKind* k = list.kind_by_origin(o.repo, lower(o.title))) {
         r.name = k->name;
         r.tested = k->tested;
+        r.unsupported = k->unsupported;
     } else {
         r.name = o.repo.empty() ? o.title : o.repo.substr(o.repo.find(L'/') + 1);
         r.tested = false;
+        r.unsupported = false;
     }
 }
 
@@ -725,7 +734,7 @@ public:
         for (auto& r : found_) {
             identify_fork(list_, r);
             read_status(r);
-            r.checked = (r.vise || r.es_installed) && !r.es_newer;
+            r.checked = (r.vise || r.es_installed) && !r.es_newer && !r.unsupported;
         }
         return found_;
     }
@@ -765,6 +774,7 @@ private:
         r.source = source;
         r.running = running;
         r.tested = list_.is_tested(lower(exe));
+        r.unsupported = list_.is_unsupported(lower(exe));
         found_.push_back(r);
     }
 
@@ -1654,7 +1664,9 @@ void check_install(Runner r, const RunnerList& list, const BackupResult& backup,
     if (backup.none_found) report(InstallStep{false, L"No save backup: no saves were found in the usual places", true});
     else if (!backup.made.empty()) report(InstallStep{true, L"Save backup in " + backup.made.front()});
     else if (backup.error.empty()) report(InstallStep{true, L"Saves backed up together with another runner that uses the same save folder"});
-    if (!r.exe.empty() && !r.tested)
+    if (r.unsupported)
+        report(InstallStep{false, r.name + L" is not supported: the mod is known not to work with it", true});
+    else if (!r.exe.empty() && !r.tested)
         report(InstallStep{true, r.name + L" is untested (the mod is tested on LarpCity and Vodka). It should work; if something "
                                           L"is off, please report it with the runner's name"});
     if (r.running) report(InstallStep{false, L"The game is running from here: VISE loads the new build by itself, else restart the game", true});
@@ -1798,6 +1810,7 @@ enum HotId {
     HOT_OPEN,
     HOT_VISE,
     HOT_REPO,
+    HOT_ISSUE,
     HOT_VISE_TOGGLE,
     HOT_UNINSTALL_MODE,
     HOT_KEEP_TOGGLE,
@@ -1828,6 +1841,7 @@ const Color kAccent(255, 219, 39, 119);     // pink-600
 const Color kAccentHover(255, 236, 72, 153);// pink-500
 const Color kGood(255, 76, 195, 138);       // #4cc38a
 const Color kWarn(255, 245, 165, 36);       // amber, toned
+const Color kBad(255, 239, 83, 80);         // red, for what is known not to work
 
 struct Hot {
     RectF r;
@@ -1843,25 +1857,21 @@ struct InstallLine {
 };
 
 constexpr int kShopShotCount = 18;
-enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 12, PIC_COUNT = PIC_U0 + kShopShotCount };
+enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 8, PIC_COUNT = PIC_U0 + kShopShotCount };
 
 // The showcase on the right: one in-game picture (images/s01..s12, make_images.py) and a line about a feature each.
 struct Slide {
     const wchar_t* title;
     const wchar_t* text;
 };
-const Slide kSlides[12] = {
-    {L"Every style in every shop", L"Magazine, story and edition styles are for sale in the barber, the tattoo studio and the nail salon."},
+const Slide kSlides[8] = {
+    {L"NPC face tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
+    {L"Beards for Lucia too", L"Every beard in the barber, for Jason and for Lucia."},
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
+    {L"NPC grills", L"Grills the game never sold, reshaped to sit on Jason's and Lucia's teeth."},
     {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
-    {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
+    {L"Make-up and piercings", L"NPC make-up and piercings, ticked and saved like the game's own."},
     {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
-    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
-    {L"Beards and body tattoos", L"Beards and back, torso, arm and leg tattoos the game never sold."},
-    {L"Random look", L"One press puts together a new look from everything the shops sell."},
-    {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
-    {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
-    {L"Works next to other mods", L"No overlay. It sits in the game's own menus and works next to other mods."},
     {L"No trainer menu", L"Bought in the normal shops, ticked and saved like the game's own items."},
 };
 
@@ -2081,6 +2091,16 @@ float text(Graphics& gc, const std::wstring& t, const Font* f, const Color& c, c
     return bounds.Height;
 }
 
+float text_width(Graphics& gc, const std::wstring& t, const Font* f);
+
+// A small rounded label in `c` on a faint wash of it; returns its width.
+float pill(Graphics& gc, const std::wstring& label, const Color& c, float x, float y) {
+    float w = text_width(gc, label, g_fonts.small.get()) + g.s(16), h = g.s(20);
+    box(gc, RectF(x, y, w, h), h / 2, Color(46, c.GetR(), c.GetG(), c.GetB()));
+    text(gc, label, g_fonts.small.get(), c, RectF(x, y, w, h), StringAlignmentCenter, StringAlignmentCenter, true);
+    return w;
+}
+
 float text_width(Graphics& gc, const std::wstring& t, const Font* f) {
     RectF bounds;
     StringFormat fmt(StringFormat::GenericTypographic());
@@ -2278,8 +2298,9 @@ void draw_sidebar(Graphics& gc, float H) {
     // Quiet links at the bottom.
     float ly = H - g.s(24) - g.s(32);
     link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
+    link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Report a problem on GitHub", HOT_ISSUE);
     if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.ini: tested, save folders, names
-        link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
+        link(gc, RectF(x, ly - g.s(72), W - x * 2, g.s(32)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
 }
 
 // ---- pages ----
@@ -2466,7 +2487,6 @@ void draw_folder(Graphics& gc, float W, float H) {
             if (r.es_newer) add(L"Newer " + widen(r.es_version) + L" installed");
             else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
             else if (g.uninstall) add(L"Not installed");
-            if (!g.uninstall) add(r.tested ? L"Tested" : L"Untested");  // of no use when removing (Nico 2026-12-14)
             if (!g.uninstall && r.no_saves) add(L"No saves found");
             if (r.running) add(L"Running");
             // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
@@ -2478,8 +2498,15 @@ void draw_folder(Graphics& gc, float W, float H) {
                  RectF(tx, row.Y + g.s(10), right - tx - vw - g.s(16), g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
             text(gc, vise, g_fonts.small.get(), vc, RectF(right - vw, row.Y + g.s(12), vw, g.s(20)), StringAlignmentFar,
                  StringAlignmentNear, true);
+            // Tested green, untested orange, not supported red (Nico 2026-12-15); of no use when removing.
+            float mx = tx;
+            if (!g.uninstall) {
+                const wchar_t* label = r.unsupported ? L"Not supported" : r.tested ? L"Tested" : L"Untested";
+                const Color& pc = r.unsupported ? kBad : r.tested ? kGood : kWarn;
+                mx += pill(gc, label, pc, tx, row.Y + g.s(31)) + g.s(10);
+            }
             text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
-                 RectF(tx, row.Y + g.s(32), right - tx, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
+                 RectF(mx, row.Y + g.s(32), right - mx, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
             text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(52), right - tx, g.s(38)), StringAlignmentNear,
                  StringAlignmentNear);
             RectF hit = row;
@@ -2940,6 +2967,7 @@ const char* const kOwnRunnersTemplate =
     ";\r\n"
     ";   program = the runner's program (vodka.exe). * and ? are allowed: larp*.exe\r\n"
     ";   tested  = yes  -> shown as \"Tested\"     no -> \"Untested\"\r\n"
+    ";   supported = no -> shown as \"Not supported\" (known not to work), not ticked\r\n"
     ";   saves   = the folder with this runner's saves. The setup backs them up before each install.\r\n"
     ";             It holds <title id>\\saves, e.g. %LOCALAPPDATA%\\larp\\data\r\n"
     ";             <runner> = the runner's own folder, e.g. <runner>\\..\\data\r\n"
@@ -3238,6 +3266,7 @@ void on_click(int id) {
     case HOT_VISE_TOGGLE: g.install_vise = !g.install_vise; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
+    case HOT_ISSUE: open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str()); break;
     case HOT_OWN_RUNNERS: open_own_runner_list(g.hwnd); break;
     case HOT_BACKUPS: {
         std::wstring dir = backup_root();
@@ -3590,7 +3619,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_fonts.make(g.dpi);
 
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1200), (LONG)g.s(kIsUninstaller ? 700 : 840)};
+        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1400), (LONG)g.s(kIsUninstaller ? 700 : 920)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
