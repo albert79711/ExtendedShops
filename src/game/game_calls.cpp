@@ -376,8 +376,7 @@ bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4])
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
 // count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
 // (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer,
-                             const BookPlace* place)
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer)
 {
     constexpr uint32_t kReason = 0xE4DF46D5u;
     if (game_answer)
@@ -385,28 +384,6 @@ BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_l
     if (!booking_ready() || !inventory_calls_ready())
         return BookItem::CallsMissing;
     uint64_t res[4];
-    // The scripts' second form of the same record (shared.cs func_219DB1 called from func_69276D): the item goes
-    // into a slot under a parent instance, the way the appearance wrapper addresses the items it buys (parent from
-    // the inventory, slot 05A6C39D); the pathset is then FFFFFFFF. Records of the pathset form were added but never
-    // took a worn mark (log 2026-12-15 09:07: asked to wear, still "1" without w).
-    if (place && (place->parent[0] || place->parent[1]) && place->slot) {
-        alignas(8) uint8_t record[0x50] = {};
-        const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);
-        const int32_t count = 1;
-        const uint32_t no_pathset = 0xFFFFFFFFu;
-        std::memcpy(record + 0x00, &type, 8);
-        std::memcpy(record + 0x08, &kReason, 4);
-        std::memcpy(record + 0x24, &item, 4);
-        std::memcpy(record + 0x28, &count, 4);
-        std::memcpy(record + 0x2C, &place->parent[0], 16);
-        std::memcpy(record + 0x3C, &place->slot, 4);
-        std::memcpy(record + 0x40, &no_pathset, 4);
-        if (!call_booking(kAddItemByGuid, {inventory, reinterpret_cast<uint64_t>(record)}, res))
-            return BookItem::CallsMissing;
-        if (game_answer)
-            *game_answer = static_cast<int64_t>(res[0]);
-        return BookItem::Asked;
-    }
     // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
     // A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
     // signed test took for "none" in 0.32.377).

@@ -1,6 +1,5 @@
-// Where booked styles go in the inventory (dev.75): the shops' appearance slot under the inventory's parent instance,
-// like the game's own purchases, so the worn mark sticks and the save holds them as worn. Plus the developer's test
-// of a refused tattoo put on alone (tattoo_alone.request).
+// Developer research on booked styles (dev.75+): where each booked item sits in the inventory (under the shops'
+// appearance parent or not), and the test of refused tattoos put on alone (tattoo_alone.request).
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
@@ -13,14 +12,6 @@ namespace {
 
 constexpr uint32_t kAppearanceSlot = 0x05A6C39Du; // the slot every purchase record of the shops names
 
-struct KnownPlace {
-    uint32_t inventory = 0;
-    uint32_t from_item = 0;
-    BookPlace place;
-};
-
-KnownPlace g_place; // the parent found last (one per inventory: the appearance wrapper's parent)
-
 std::string guid_text(const uint64_t (&g)[2])
 {
     char b[48];
@@ -29,50 +20,7 @@ std::string guid_text(const uint64_t (&g)[2])
     return b;
 }
 
-// The parent the shops' scripts address appearance items under (FIND_GUID_AT_SLOT(inventory, 4)); the slot is the one
-// every purchase record names. A worn game item found under it shows the place is right (logged).
-bool find_appearance_place(uint32_t inventory, KnownPlace& found)
-{
-    uint64_t parent[2];
-    if (!appearance_parent_of(inventory, parent))
-        return false;
-    found.inventory = inventory;
-    found.place.parent[0] = parent[0];
-    found.place.parent[1] = parent[1];
-    found.place.slot = kAppearanceSlot;
-    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
-    std::vector<uint32_t> on, parts;
-    if (ped.valid() && ped_worn_kits(ped, on, parts))
-        for (const uint32_t kit : on) {
-            uint64_t guid[2];
-            if (!is_virtual_item(kit) && inventory_guid_under(inventory, parent, kit, kAppearanceSlot, guid)) {
-                found.from_item = kit;
-                break;
-            }
-        }
-    return true;
-}
-
 } // namespace
-
-const BookPlace* appearance_place(uint32_t inventory)
-{
-    if (!g_options.developer || !inventory)
-        return nullptr; // dev.75: the new place only with developer=1 until a test proved it
-    if (g_place.inventory != inventory) {
-        KnownPlace found;
-        if (!find_appearance_place(inventory, found)) {
-            log("booking: the appearance parent of inventory %08X is not found: booked by pathset", inventory);
-            return nullptr;
-        }
-        g_place = found;
-        log("booking: appearance parent of inventory %08X is %s, slot %08X (worn game item found there: %08X)",
-            inventory, guid_text(g_place.place.parent).c_str(), kAppearanceSlot, g_place.from_item);
-    }
-    return &g_place.place;
-}
-
-void forget_appearance_place() { g_place = KnownPlace{}; }
 
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
 {

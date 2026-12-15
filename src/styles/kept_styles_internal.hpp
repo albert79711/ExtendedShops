@@ -321,11 +321,7 @@ struct RemoveFilter {
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
 extern std::atomic<uint32_t> g_help_remove_asked;
 uint32_t inventory_of_model(uint32_t model);
-// kept_styles_booking_place.cpp: the place booked styles go to (the shops' appearance slot under the inventory's
-// parent; developer=1 only for now, nullptr = the pathset form), forgotten at a loading screen; the developer's log
-// of where booked items sit; the tattoo_alone.request test.
-const BookPlace* appearance_place(uint32_t inventory);
-void forget_appearance_place();
+// kept_styles_booking_place.cpp (developer): where booked items sit in the inventory; the tattoo_alone.request test.
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items);
 void tattoo_alone_tick();
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);

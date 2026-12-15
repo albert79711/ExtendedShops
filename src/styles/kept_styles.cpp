@@ -1771,10 +1771,10 @@ void book_one_style(BookJob& job, uint32_t item)
     }
     int64_t answer = -1;
     const uint32_t place_like = virtual_template(item);
-    const BookPlace* place = appearance_place(job.inventory);
-    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer, place);
-    log("booking: %08X (%s %08X) into inventory %08X: %s (answer %llX)", item,
-        place ? "in the appearance slot, else placed like" : "placed like", place_like, job.inventory,
+    // The slot form under the appearance parent (dev.75-77) was answered but added nothing (log 2026-12-15
+    // 12:15:27, count 0 for every style): the pathset form stays until the shops' own add is understood.
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
+    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
         step == BookItem::Asked       ? "the game was asked to add it"
         : step == BookItem::NoPathset ? "the item database names no place for it"
                                       : "calls or record type missing",
@@ -2225,7 +2225,6 @@ void note_loading_change(bool loading)
         note_add_record_type(0);
         g_type_search = TypeSearch{};
         forget_styles_left_off();
-        forget_appearance_place(); // the loaded save's inventory: its parent is read again
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
