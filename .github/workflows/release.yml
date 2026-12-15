@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without v, e.g. 0.33.0 (must match kVersion in src/plugin/plugin_main.cpp)"
+        description: "Release version without v, MAJOR.MINOR.PATCH by SemVer, e.g. 1.1.0 (kVersion must be exactly this, no -dev.N)"
         required: true
         type: string
       ref:
@@ -55,7 +55,15 @@ jobs:
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.2.3, got '$VERSION'"; exit 1; }
           src_version=$(sed -n 's/.*kVersion = "\([^"]*\)".*/\1/p' src/plugin/plugin_main.cpp | head -1)
+          if [[ "$src_version" == "$VERSION"-* ]]; then
+            echo "::error::kVersion is the test build '$src_version': set it to '$VERSION' (drop the -dev part) in a PR first"; exit 1
+          fi
           [[ "$src_version" == "$VERSION" ]] || { echo "::error::kVersion in src/plugin/plugin_main.cpp is '$src_version', not '$VERSION'"; exit 1; }
+          # SemVer: a release is always higher than every earlier one (release tags are vX.Y.Z only, so sort -V orders them).
+          newest=$(git ls-remote --tags origin 'refs/tags/v*' | sed -n 's|.*refs/tags/v\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p' | sort -V | tail -1)
+          if [[ -n "$newest" && "$(printf '%s\n%s\n' "$newest" "$VERSION" | sort -V | tail -1)" != "$VERSION" ]]; then
+            echo "::error::version $VERSION is not higher than the newest release $newest"; exit 1
+          fi
           if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
             echo "::error::tag $TAG already exists"; exit 1
           fi

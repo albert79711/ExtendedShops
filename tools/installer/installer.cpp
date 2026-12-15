@@ -48,6 +48,8 @@
 
 #include "resource.h"
 
+#include "game/semver.hpp"
+
 using namespace Gdiplus;
 
 #ifndef ES_VERSION
@@ -155,33 +157,8 @@ std::wstring exe_dir() {
     return parent_of(std::wstring(buf, n));
 }
 
-std::vector<int> version_parts(const std::string& v) {
-    std::vector<int> parts;
-    int cur = -1;
-    for (char c : v) {
-        if (c >= '0' && c <= '9') {
-            cur = (cur < 0 ? 0 : cur * 10) + (c - '0');
-        } else if (c == '.') {
-            parts.push_back(cur < 0 ? 0 : cur);
-            cur = -1;
-        } else {
-            break;
-        }
-    }
-    if (cur >= 0) parts.push_back(cur);
-    return parts;
-}
-
-// <0 if a < b, 0 if equal, >0 if a > b
-int compare_versions(const std::string& a, const std::string& b) {
-    auto pa = version_parts(a), pb = version_parts(b);
-    size_t n = std::max(pa.size(), pb.size());
-    for (size_t i = 0; i < n; ++i) {
-        int x = i < pa.size() ? pa[i] : 0, y = i < pb.size() ? pb[i] : 0;
-        if (x != y) return x < y ? -1 : 1;
-    }
-    return 0;
-}
+// Version order of the mod itself (SemVer: 1.1.0-dev.51 < 1.1.0), shared so both order versions alike.
+using extshops::compare_versions;
 
 // The value of "key": "..." in a small JSON file (good enough for vise-bundle.json).
 std::string json_string(const std::string& json, const std::string& key) {
@@ -502,8 +479,8 @@ struct Runner {
     bool no_saves = false;    // no saves in any "saves" place of runners.ini: the install can't back them up
 };
 
-// The mod's version as stored in its .asi: a lone "0.32.158"-style string (nothing else in the file looks like
-// that). Empty if none or more than one different candidate was found.
+// The mod's version as stored in its .asi: a lone "1.0.31" or "1.1.0-dev.51" string. The .asi also holds the oldest
+// VISE it works with ("0.5.0"), so the highest such string is the mod's own. Empty if none was found.
 std::string asi_version(const std::wstring& asi) {
     std::string data = read_file(asi, 32u << 20);
     std::string found;
@@ -514,17 +491,10 @@ std::string asi_version(const std::wstring& asi) {
             continue;
         }
         size_t j = i;
-        int dots = 0;
-        while (j < data.size() && ((data[j] >= '0' && data[j] <= '9') || data[j] == '.')) {
-            dots += data[j] == '.';
-            ++j;
-        }
-        if (j < data.size() && data[j] == '\0' && dots == 2 && j - i <= 14 && data[j - 1] != '.' && data[i] != '.') {
+        while (j < data.size() && j - i <= 32 && data[j] != '\0') ++j;
+        if (j < data.size() && data[j] == '\0' && extshops::is_whole_version(std::string_view(data).substr(i, j - i))) {
             std::string v = data.substr(i, j - i);
-            if (v.find("..") == std::string::npos) {
-                if (!found.empty() && found != v) return {};
-                found = v;
-            }
+            if (found.empty() || compare_versions(v, found) > 0) found = v;
         }
         i = j + 1;
     }
@@ -550,7 +520,7 @@ void read_status(Runner& r) {
             r.es_version = v;
         }
     }
-    // Builds copied in by hand have no installed.txt: the version is the only "x.y.z" text in the .asi.
+    // Builds copied in by hand have no installed.txt: the version is read from the .asi.
     if (r.es_installed && r.es_version.empty()) r.es_version = asi_version(join(r.dir, L"plugins\\ExtendedShops.asi"));
     r.es_newer = !r.es_version.empty() && compare_versions(r.es_version, narrow(kVersion)) > 0;
     r.allstyles = file_exists(join(r.dir, L"plugins\\AllStyles.asi"));

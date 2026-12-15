@@ -86,6 +86,12 @@ DWORD WINAPI worker(void*)
         tell("Update check: the answer could not be read");
         return 0;
     }
+    if (is_prerelease(tag)) {
+        // GitHub's "latest" is never a pre-release; should one be marked so by mistake, test builds stay off players.
+        log("latest release " + tag + " is a test build, not offered");
+        tell("ExtendedShops is up to date (" + g_version + ")");
+        return 0;
+    }
     const int cmp = compare_versions(tag, g_version);
     log("latest release " + tag + ", this build " + g_version + " (" + std::to_string(GetTickCount() - t0) + " ms)");
     if (cmp > 0) {

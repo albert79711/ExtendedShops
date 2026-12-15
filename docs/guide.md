@@ -35,8 +35,8 @@ how it works inside. For the short version, see the [README](../README.md).
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
 > [!WARNING]
-> **Back up your saves first.** The mod should not harm them, but you never know. The setup of the next release
-> (after 1.0.31) does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup of release 1.1.0
+> does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
 > your save games somewhere safe yourself.
 
 ### Requirements
@@ -57,7 +57,7 @@ how it works inside. For the short version, see the [README](../README.md).
 > uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
 >
-> The save backup, the check afterwards and the wider runner search comes with the next release after 1.0.31. Saves go to
+> The save backup, the check afterwards and the wider runner search comes with release 1.1.0. Saves go to
 > `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
 > opens the folder). If the setup finds no saves, it says so and installs anyway. Runner missing, or saves somewhere
 > else? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
@@ -115,10 +115,15 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
 one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From the
-next release after 1.0.31 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
+in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From
+release 1.1.0 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
 tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
+
+**Version numbers** follow [Semantic Versioning](https://semver.org): a release is `MAJOR.MINOR.PATCH` (1.1.0); the
+middle number goes up for new features, the last one for fixes only, the first one when something old stops working.
+A test build between two releases carries the coming release's number and a build number, such as `1.1.0-dev.51`, and
+counts as older than that release. The update check and the setup only ever offer releases, never test builds.
 
 > [!IMPORTANT]
 > The game's item tables are only extended once per session, so new styles and new menu entries from an update need a
@@ -286,8 +291,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 - **Move** with the D-pad or the arrow keys, change a value with left / right, confirm with <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots
 - **The hold button stays the game's:** <kbd>R3</kbd> (or whichever hold button you set) only belongs to the mod
-  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual (fixed after
-  1.0.31)
+  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual (fixed in
+  1.1.0)
 
 <details>
 <summary><b>Every row of the panel</b></summary>
@@ -364,7 +369,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Install** | Whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles), mods known to clash with it, the other mods VISE and the runner loaded, check again |
 | **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
 
-**Status** and **Logs** come with the next release after 1.0.31, **Install** with the one after 1.0.48.
+**Status**, **Logs** and **Install** come with release 1.1.0.
 
 The bottom row shows the keys for the device you use:
 
@@ -523,7 +528,7 @@ All in `bin\plugins\ExtendedShops\`:
 
 ### Logs
 
-This way of logging comes with the next release after 1.0.31; 1.0.31 writes everything into `ExtendedShops.log`.
+This way of logging comes with release 1.1.0; 1.0.31 writes everything into `ExtendedShops.log`.
 
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
 error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
@@ -645,7 +650,7 @@ scripts in `tools/`).
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
-| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request |
+| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup) |
 | `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), the Install page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |

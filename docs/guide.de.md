@@ -36,7 +36,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 
 > [!WARNING]
 > **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
-> nächsten Releases (nach 1.0.31) macht das vor der Installation für dich, siehe [Installieren](#installieren). Mit
+> Releases 1.1.0 macht das vor der Installation für dich, siehe [Installieren](#installieren). Mit
 > einem älteren Setup oder der Zip-Datei kopier deine Spielstände selbst an einen sicheren Ort.
 
 ### Voraussetzungen
@@ -57,7 +57,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > Dateien, legt einen Uninstaller an und prüft danach den Ordner (VISE, die Dateien der Mod, bekannte störende Mods).
 > Siehe [tools/installer](../tools/installer/README.md). Die Schritte unten sind dasselbe von Hand.
 >
-> Die Sicherung der Spielstände, die Prüfung danach und die breitere Runner-Suche kommt mit dem nächsten Release nach 1.0.31. Die
+> Die Sicherung der Spielstände, die Prüfung danach und die breitere Runner-Suche kommt mit Release 1.1.0. Die
 > Spielstände landen in `%LOCALAPPDATA%\ExtendedShops\Save backups` (pro Spielstand-Ordner bleiben die neuesten drei;
 > **Save backups** auf der letzten Seite öffnet den Ordner). Findet das Setup keine Spielstände, sagt es das und
 > installiert trotzdem. Runner fehlt oder Spielstände liegen woanders? **Runner settings (runners.ini)** auf der Seite
@@ -120,10 +120,15 @@ zeigt, ein neuer Tab kann also ein paar Sekunden zum Füllen brauchen; wirkt ein
 Das neue Setup-Programm starten; es behält deine Einstellungen und fragt nach, bevor es eine ältere Version über eine
 neuere installieren würde. Von Hand: Spiel schließen und den `bin`-Ordner des Releases über die alten Dateien kopieren.
 Mit `enable_plugin_watch = true` in der `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus.
-Ab dem nächsten Release nach 1.0.31 übernimmt die neue Kopie den Shop-Besuch der alten: gerade gekauftes Make-up behält
+Ab Release 1.1.0 übernimmt die neue Kopie den Shop-Besuch der alten: gerade gekauftes Make-up behält
 sein Häkchen und **Remove Makeup**, nicht gekaufte Vorschauen gehen trotzdem wieder ab, und die Styles der anderen Figur
 behalten Namen und Abzeichen. Ein Shop-Menü, das beim Austausch offen ist, zeichnet sich nicht selbst neu; verlass den
 Shop und geh wieder hinein.
+
+**Versionsnummern** folgen [Semantic Versioning](https://semver.org): ein Release heißt `MAJOR.MINOR.PATCH` (1.1.0);
+die mittlere Zahl steigt bei neuen Funktionen, die letzte nur bei Fehlerbehebungen, die erste, wenn etwas Altes nicht
+mehr geht. Ein Testbuild zwischen zwei Releases trägt die Nummer des kommenden Releases und eine Build-Nummer, etwa
+`1.1.0-dev.51`, und gilt als älter als dieses Release. Update-Prüfung und Setup bieten nur Releases an, nie Testbuilds.
 
 > [!IMPORTANT]
 > Die Item-Tabellen des Spiels werden nur einmal pro Sitzung erweitert, neue Styles und neue Menüpunkte aus einem
@@ -297,7 +302,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   <kbd>Enter</kbd>. <kbd>R3</kbd> + Steuerkreuz runter oder <kbd>H</kbd> blendet das Panel für Screenshots aus
 - **Die Halte-Taste bleibt beim Spiel:** <kbd>R3</kbd> (oder die Halte-Taste, die du eingestellt hast) gehört dem Mod
   nur zusammen mit einer Steuerkreuz-Taste einer Kombination, der Fokus-Modus (<kbd>L3</kbd> + <kbd>R3</kbd>) geht also
-  wie gewohnt (behoben nach 1.0.31)
+  wie gewohnt (behoben in 1.1.0)
 
 <details>
 <summary><b>Alle Zeilen des Panels</b></summary>
@@ -375,7 +380,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Install** | Ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles), Mods, die bekanntlich stören, die anderen Mods, die VISE und der Runner geladen haben, erneut prüfen |
 | **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
 
-**Status** und **Logs** kommen mit dem nächsten Release nach 1.0.31, **Install** mit dem nach 1.0.48.
+**Status**, **Logs** und **Install** kommen mit Release 1.1.0.
 
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
@@ -537,7 +542,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 
 ### Logs
 
-Diese Art zu loggen kommt mit dem nächsten Release nach 1.0.31; 1.0.31 schreibt alles in `ExtendedShops.log`.
+Diese Art zu loggen kommt mit Release 1.1.0; 1.0.31 schreibt alles in `ExtendedShops.log`.
 
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
 jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
