@@ -9,6 +9,7 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
+#include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -434,6 +435,32 @@ void install_check_reads_the_setups_lists()
     CHECK(v.errors.size() == 1);
 }
 
+// Proven copies point at the style they copy; a "same" group of copy_check.txt hides all but its first style, a
+// list across groups (U1) hides nothing.
+void copies_leave_one_style_of_each_look()
+{
+    CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
+    CHECK(extshops::is_proven_copy(0xD91BE0EEu) && extshops::original_of_copy(0xD91BE0EEu) == 0x0025EDABu);
+    CHECK(!extshops::is_left_out_copy(0x0025EDABu));
+    const std::wstring file = temp_folder() + L"copy_check.txt";
+    std::FILE* f = _wfopen(file.c_str(), L"w");
+    CHECK(f != nullptr);
+    if (!f)
+        return;
+    std::fputs("# ExtendedShops copy check\n"
+                    "U1 same Moustache colours, not sold: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20\n"
+                    "D340 same Nails: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20 | 331C43CE NPC Nails 35\n"
+                    "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
+               f);
+    std::fclose(f);
+    extshops::style_copies_load(file, nullptr);
+    CHECK(extshops::marked_copy_count() == 2);
+    CHECK(!extshops::is_left_out_copy(0x100FFEBAu));
+    CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
+    CHECK(extshops::original_of_copy(0x331C43CEu) == 0x100FFEBAu);
+    CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -451,6 +478,7 @@ int main()
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
+    copies_leave_one_style_of_each_look();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

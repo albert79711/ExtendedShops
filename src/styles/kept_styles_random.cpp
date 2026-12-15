@@ -2,6 +2,7 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/style_copies.hpp"
 
 #include <chrono>
 #include <array>

@@ -34,6 +34,7 @@
 #include "generated/shop_item_kinds.hpp"
 #include "generated/style_kinds.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/style_copies.hpp"
 
 #include <MinHook.h>
 

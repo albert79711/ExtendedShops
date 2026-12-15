@@ -6,15 +6,15 @@ Identical data is **not** proof of an identical look: the game picks some looks 
 
 | Kind | NPC styles | compared | in a group | extra copies | of them copy a game style | look named in data |
 |---|---:|---:|---:|---:|---:|---|
-| Tattoos | 1726 | 302 | 3 | 2 | 0 | no |
+| Tattoos | 1920 | 406 | 3 | 2 | 0 | no |
 | Hairstyles | 1289 | 385 | 6 | 4 | 0 | yes |
-| Beard colours | 907 | 830 | 467 | 239 | 11 | no |
-| Hair colours | 376 | 243 | 114 | 93 | 72 | no |
+| Beard colours | 969 | 830 | 467 | 239 | 11 | no |
+| Hair colours | 453 | 243 | 114 | 93 | 72 | no |
+| Brows | 381 | 354 | 0 | 0 | 0 |  |
+| Make-up | 348 | 111 | 18 | 13 | 0 | no |
 | Piercings | 293 | 173 | 85 | 79 | 0 | yes |
-| Make-up | 218 | 58 | 18 | 13 | 0 | no |
-| Nails | 199 | 41 | 23 | 21 | 3 | yes |
-| Brows | 158 | 152 | 0 | 0 | 0 |  |
-| Beards | 98 | 28 | 0 | 0 | 0 |  |
+| Beards | 273 | 140 | 0 | 0 | 0 |  |
+| Nails | 204 | 41 | 23 | 21 | 3 | yes |
 | Gang face tattoos | 32 | 0 | 0 | 0 | 0 |  |
 | Grillz | 17 | 4 | 0 | 0 | 0 |  |
 

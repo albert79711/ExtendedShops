@@ -8,6 +8,7 @@
 #include "styles/kept_styles.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -106,6 +107,10 @@ void hair_variants_configure(bool on, bool native, void (*log)(const std::string
                     g_model_first.emplace(h.kit, first.kit);
                     break;
                 }
+        // A copy keeps its place in the numbering above (every hairstyle keeps the number players know it by) but
+        // is in no group: the shops leave it out (shop/style_copies.hpp).
+        if (is_left_out_copy(h.kit))
+            continue;
         const uint32_t key = static_cast<uint32_t>(h.group) << 8 | category_of(FixList::Hairstyle, h.kit, true);
         Group*& g = by_key[key];
         if (!g) {

@@ -13,8 +13,21 @@ make-up name no texture), and the NPC piercings come in sets of 13 to 15 kits wi
 feeds the ini switch compare_identical, which puts each group side by side in the shops for a look in game. As a
 control, no two of the game's own shop items have the same data.
 
+Some copies are proven, and those leave the mod (src/generated/proven_copies.hpp, Nico 2026-12-15: "copies you
+are 100% sure of go out"): where the look is in the data, the same data is the same look.
+- Hair and beard colours with identical data: the colour is the preset the data names (COLOUR_PROPERTY; two game
+  colours of the same name differ in it), and Nico saw every group he checked in game as the same colour.
+- Hairstyles whose look is identical: the same parts after the base kits are applied (model, textures, every part
+  field), the same tint and the same values of the look properties (LOOK_PROPERTIES: colour, highlight, design).
+  They may differ in TAG_PROPERTIES only, the lists the game picks NPC outfits by: of the game's own hairstyles
+  with the same parts, every two differ in a look property, none in tags alone (checked below).
+The style kept is the game's own when one is in the group (it stays in its shop), else the first NPC style by key
+(the lowest number). Make-up, tattoos, nails and piercings stay: their look is picked outside the data (the
+piercing sets of 13 to 15 identical kits), so only a look in game can tell (the copy check).
+
 usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder>
-Writes src/generated/identical_styles.hpp and docs/styles/identical_styles.md.
+Writes src/generated/identical_styles.hpp, src/generated/proven_copies.hpp, docs/styles/identical_styles.md and
+docs/styles/proven_copies.md.
 """
 import csv
 import hashlib
@@ -30,6 +43,14 @@ from psin_reader import Doc  # noqa: E402
 KIT_RECORD = 0xF795E8BA
 LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
 COLOUR_PROPERTY = 0xB28C2B3F  # hair and beard colours: (slot type, colour preset); the preset is all a beard colour group differs in
+HAIR_CATEGORY = 0x864B03AE
+# Hairstyle properties that change the look: dye colour, second colour (highlights, ombre), shaved design. Every two
+# game hairstyles with the same parts differ in one of them (Rose High Twin Buns, Ear Web Buzz Cut ...).
+LOOK_PROPERTIES = (0x3938F375, 0x38A6A44C, 0x81E331B5)
+# Properties that only tag a hairstyle for the NPC outfit picker (3A57A0FC is a key of outfittagcatalogue.zmt;
+# A752F342 has one value in every kit that has it). Two hairstyles that differ only in these look the same.
+TAG_PROPERTIES = (0x3A57A0FC, 0xA752F342)
+PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
 
 zmt, repo = sys.argv[1], sys.argv[2]
 d = open(zmt, "rb").read()
@@ -248,3 +269,132 @@ with open(os.path.join(repo, "docs/styles/identical_styles.md"), "w") as f:
             f.write("| D%d | %s | %08X | %s |\n" % (gi, kd, k, shop[game] if game else ""))
 print("beard colour groups with an unsold colour", len(unsold))
 print("groups", len(groups), "styles", sum(in_group.values()), "extra copies", sum(copies.values()))
+
+
+# ---- proven copies -------------------------------------------------------------------------------------------------
+
+
+def chain(k):
+    """The kit and its base kits, the kit first."""
+    out = []
+    while k in records and k not in out and len(out) < 6:
+        out.append(k)
+        k = u32(records[k] + 4)
+    return out
+
+
+def own_parts(k):
+    o = records[k]
+    count, r = u32(o + 8), u64(o + 0x10)
+    if not (count and r):
+        return {}
+    _, p = target(r)
+    return {u32(p + i * 184): bytearray(d[p + i * 184:p + i * 184 + 184]) for i in range(count)}
+
+
+def worn_parts(k):
+    """The parts as worn: the base kit's, overridden by the kit's own (an asset hash of 0 keeps the base's)."""
+    out = {}
+    for kk in reversed(chain(k)):
+        for slot, b in own_parts(kk).items():
+            if slot in out:
+                for f in range(8, 40, 8):
+                    if b[f:f + 8] == bytes(8):
+                        b[f:f + 8] = out[slot][f:f + 8]
+            out[slot] = b
+    return tuple(sorted((slot, bytes(b)) for slot, b in out.items()))
+
+
+def worn_properties(k):
+    """key -> serialized property (values included), the kit's own over its base kits'."""
+    out = {}
+    for kk in reversed(chain(k)):
+        o = records[kk]
+        r = u64(o + 0x30)
+        if not r:
+            continue
+        t, p = target(r)
+        for i in range(u32(o + 0x38) & 0xFFFF):
+            e = p + i * size_of(t)
+            out[u32(e)] = serialize(e, t)
+    return out
+
+
+def first_set(k, at):
+    for kk in chain(k):
+        if u32(records[kk] + at):
+            return u32(records[kk] + at)
+    return 0
+
+
+def hair_look(k):
+    props = worn_properties(k)
+    o = records[k]
+    return (worn_parts(k), d[o + 0x20:o + 0x28], first_set(k, 0x1C), tuple(props.get(p) for p in LOOK_PROPERTIES))
+
+
+def hair_tags_only(members):
+    """Do the hairstyles differ in tag properties only (their look already being equal)?"""
+    props = [worn_properties(k) for k in members]
+    keys = set().union(*props)
+    return all(len({repr(p.get(x)) for p in props}) == 1 for x in keys if x not in TAG_PROPERTIES)
+
+
+shop_hair = [k for k in shop if k in records and first_set(k, 0x18) == HAIR_CATEGORY]
+npc_hair = [k for k in npc if kind(k) == "Hairstyles" and k in records]
+by_look = defaultdict(list)
+for k in shop_hair:
+    by_look[hair_look(k)].append(k)
+assert all(len(v) == 1 or not hair_tags_only(v) for v in by_look.values()), \
+    "two game hairstyles differ in tags alone: the hair compare is not sharp enough"
+for k in npc_hair:
+    by_look[hair_look(k)].append(k)
+
+copy_of = {}  # copy -> the style kept
+reason = {}
+
+
+def keep_one(members, why):
+    game = sorted(k for k in members if k in shop)
+    keeper = game[0] if game else min(members)
+    keeper = copy_of.get(keeper, keeper)
+    for k in members:
+        if k != keeper and k in npc and k not in copy_of:
+            copy_of[k] = keeper
+            reason[k] = why
+
+
+for kd, _, styles, game in groups:
+    if kd in PROVEN_KINDS:
+        keep_one(styles + ([game] if game else []), "same data")
+for members in by_look.values():
+    if len(members) > 1 and any(k in npc for k in members) and hair_tags_only(members):
+        keep_one(members, "same look, tags differ")
+
+with open(os.path.join(src, "proven_copies.hpp"), "w") as f:
+    f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")
+    f.write("// NPC styles proven to look exactly like another style (see the script): the mod leaves them out\n")
+    f.write("// everywhere and treats one bought or kept as the style it copies (shop/style_copies.hpp).\n")
+    f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
+    f.write("struct ProvenCopy {\n    uint32_t kit;\n    uint32_t original; // the style kept: the game's own or "
+            "the first NPC style of the group\n};\n\n")
+    f.write("// Sorted by kit.\ninline constexpr ProvenCopy kProvenCopies[] = {\n")
+    for k in sorted(copy_of):
+        f.write("    {0x%08Xu, 0x%08Xu},\n" % (k, copy_of[k]))
+    f.write("};\n\n} // namespace extshops\n")
+
+proven = Counter(kind(k) for k in copy_of)
+with open(os.path.join(repo, "docs/styles/proven_copies.md"), "w") as f:
+    f.write("# NPC styles left out as proven copies\n\n")
+    f.write("Generated by `tools/gen_identical_styles.py` from `character_kits_streamed.zmt` (the rules are in the "
+            "script's header). The mod does not offer these styles; one bought or kept before counts as the style "
+            "it copies. Copies that only a look in game can tell are marked by players with the copy check and "
+            "are hidden the same way.\n\n")
+    f.write("| Kind | NPC styles | left out |\n|---|---:|---:|\n")
+    for kd in sorted(proven, key=lambda x: -proven[x]):
+        f.write("| %s | %d | %d |\n" % (kd, total[kd], proven[kd]))
+    f.write("\n| Kit | Kind | Copy of | Game style | Proof |\n|---|---|---|---|---|\n")
+    for k in sorted(copy_of):
+        o = copy_of[k]
+        f.write("| %08X | %s | %08X | %s | %s |\n" % (k, kind(k), o, shop.get(o, ""), reason[k]))
+print("proven copies", dict(proven))
