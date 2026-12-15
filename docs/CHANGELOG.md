@@ -39,8 +39,9 @@ Restart needed: yes
   and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
 - The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), in every folder in AppData\Local (where launchers such as the one
   for CNF-Larp-AMD put them), by VISE's files in a folder, and by
-  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
-  Vodka show as untested.
+  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). It tells forks apart by their own
+  files (BUILD.txt, README.txt, the source's Git settings), so a larp.exe shows as LarpCity, Larp AMD ... with its
+  version, and the whole folder path is shown. Runners other than LarpCity and Vodka show as untested.
 - "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
   ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
   or a folder to search, without a new setup.

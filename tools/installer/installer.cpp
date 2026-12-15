@@ -310,6 +310,8 @@ struct RunnerKind {
     std::vector<std::wstring> programs;  // lower case, may hold * and ?
     bool tested = false;
     std::vector<std::wstring> saves;
+    std::vector<std::wstring> repos;   // "owner/name" on GitHub, lower case: BUILD.txt or the source's .git\config
+    std::vector<std::wstring> titles;  // first words of BUILD.txt / README.txt ("LarpCity"), lower case
 };
 
 // A problem from conflicts.ini: [Name] with its files and what the player reads.
@@ -351,11 +353,13 @@ struct RunnerList {
                 if (sec.has(L"why")) c->why = sec.all(L"why").back();
             } else {
                 RunnerKind* k = kind_named(key);
-                if (!k && !sec.has(L"program")) continue;  // a change for a runner nobody listed
-                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, {}});
+                if (!k && !sec.has(L"program") && !sec.has(L"repo") && !sec.has(L"title")) continue;  // a change for a runner nobody listed
+                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, {}, {}, {}});
                 for (auto& v : sec.all(L"program")) add_unique(k->programs, lower(v));
                 if (sec.has(L"tested")) k->tested = is_yes(sec.all(L"tested").back());
                 for (auto& v : sec.all(L"saves")) add_unique(k->saves, v);
+                for (auto& v : sec.all(L"repo")) add_unique(k->repos, lower(v));
+                for (auto& v : sec.all(L"title")) add_unique(k->titles, lower(v));
             }
         }
     }
@@ -384,15 +388,29 @@ struct RunnerList {
         return nullptr;
     }
 
+    // The runner a fork's own files name: its GitHub repository, else the first words of its BUILD.txt/README.txt.
+    const RunnerKind* kind_by_origin(const std::wstring& repo_lower, const std::wstring& title_lower) const {
+        for (auto& k : kinds)
+            for (auto& r : k.repos)
+                if (!repo_lower.empty() && r == repo_lower) return &k;
+        for (auto& k : kinds)
+            for (auto& t : k.titles)
+                if (!title_lower.empty() && title_lower.compare(0, t.size(), t) == 0) return &k;
+        return nullptr;
+    }
+
     bool is_tested(const std::wstring& exe_lower) const {
         const RunnerKind* k = kind_of(exe_lower);
         return k && k->tested;
     }
 
     // Where one runner may keep its saves: [Save folders], then the runner's own "saves" lines.
-    std::vector<std::wstring> saves_for(const std::wstring& exe_lower) const {
+    std::vector<std::wstring> saves_for(const std::wstring& exe_lower, const std::wstring& kind_name) const {
         std::vector<std::wstring> out = saves;
-        if (const RunnerKind* k = kind_of(exe_lower)) out.insert(out.end(), k->saves.begin(), k->saves.end());
+        const RunnerKind* by_exe = kind_of(exe_lower);
+        if (by_exe) out.insert(out.end(), by_exe->saves.begin(), by_exe->saves.end());
+        for (auto& k : kinds)
+            if (&k != by_exe && !kind_name.empty() && k.name == kind_name) out.insert(out.end(), k.saves.begin(), k.saves.end());
         return out;
     }
 
@@ -464,6 +482,8 @@ struct Runner {
     std::wstring dir;         // folder with the runner .exe (where plugins\ goes)
     std::wstring exe;         // runner .exe name, may be empty for a hand-picked folder
     std::wstring name;        // shown name
+    std::wstring version;     // the fork's version from its own files ("v1.4-rc.1", "amd-4.7.4"), may be empty
+    std::wstring origin;      // where that came from: "iceboerg00/larp-amd" or the BUILD.txt title, may be empty
     std::wstring source;      // why it is in the list
     bool vise = false;        // xinput1_4.dll + vise_core.dll there
     bool vise_off = false;    // VISE switched off (xinput1_4.dll.off)
@@ -499,6 +519,107 @@ std::string asi_version(const std::wstring& asi) {
         i = j + 1;
     }
     return found;
+}
+
+// What a fork's own files say about it. Release zips carry a BUILD.txt (LarpCity: "LarpCity v1.4-rc.1 - ...",
+// larp-amd: "larp.exe built from github.com/iceboerg00/larp-amd, tag amd-4.7.4, ...") or a README.txt with the
+// same first line; a runner built from source (Vodka through the Americas launcher) has the repository's
+// .git\config and the launcher's .launcher-source ("tag=v0.7.5") two folders up (target\release).
+struct ForkOrigin {
+    std::wstring repo;     // "owner/name", lower case
+    std::wstring title;    // first words of the first line ("LarpCity"), as written
+    std::wstring version;  // tag or version, as written
+};
+
+std::wstring first_line(const std::string& text) {
+    std::string l = text.substr(0, text.find('\n'));
+    while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+    if (l.size() >= 3 && (unsigned char)l[0] == 0xEF) l = l.substr(3);  // UTF-8 BOM
+    return widen(l);
+}
+
+// "github.com/owner/name" anywhere in `text`; empty if none.
+std::wstring github_repo_in(const std::wstring& text) {
+    size_t at = lower(text).find(L"github.com/");
+    if (at == std::wstring::npos) return {};
+    size_t b = at + 11, e = b;
+    int slashes = 0;
+    while (e < text.size() && (iswalnum(text[e]) || text[e] == L'-' || text[e] == L'_' || text[e] == L'.' || text[e] == L'/')) {
+        if (text[e] == L'/' && ++slashes > 1) break;
+        ++e;
+    }
+    std::wstring repo = lower(text.substr(b, e - b));
+    while (!repo.empty() && (repo.back() == L'.' || repo.back() == L'/')) repo.pop_back();
+    if (repo.size() > 4 && repo.compare(repo.size() - 4, 4, L".git") == 0) repo.resize(repo.size() - 4);
+    return repo.find(L'/') == std::wstring::npos ? std::wstring() : repo;
+}
+
+// The word after `key` ("tag " -> "amd-4.7.4"), up to a space, comma or line end.
+std::wstring word_after(const std::wstring& text, const std::wstring& key) {
+    size_t at = text.find(key);
+    if (at == std::wstring::npos) return {};
+    size_t b = at + key.size(), e = b;
+    while (e < text.size() && !wcschr(L" ,;\r\n\t)", text[e])) ++e;
+    return text.substr(b, e - b);
+}
+
+// "LarpCity v1.4-rc.1 - Windows NVIDIA" -> title "LarpCity", version "v1.4-rc.1".
+void read_title_line(const std::wstring& line, ForkOrigin& o) {
+    std::wstring head = line.substr(0, line.find(L" - "));
+    size_t v = head.find(L" v");
+    if (v != std::wstring::npos && v + 2 < head.size() && iswdigit(head[v + 2])) {
+        o.title = head.substr(0, v);
+        o.version = word_after(head + L" ", head.substr(0, v + 1));
+    } else if (head.find(L" ") == std::wstring::npos || head.find(L" (") != std::wstring::npos) {
+        o.title = head.substr(0, head.find(L" ("));  // "larp-amd (release build)"
+    }
+}
+
+ForkOrigin read_fork_origin(const std::wstring& runner_dir) {
+    ForkOrigin o;
+    std::wstring dirs[] = {runner_dir, parent_of(runner_dir), parent_of(parent_of(runner_dir))};
+    for (const auto& d : dirs) {
+        if (d.empty()) continue;
+        std::string build = read_file(join(d, L"BUILD.txt"), 4096);
+        if (!build.empty()) {
+            std::wstring line = first_line(build);
+            o.repo = github_repo_in(line);
+            if (!o.repo.empty()) o.version = word_after(line, L"tag ");
+            else read_title_line(line, o);
+            if (!o.repo.empty() || !o.title.empty()) return o;
+        }
+        std::string readme = read_file(join(d, L"README.txt"), 4096);
+        if (!readme.empty()) {
+            read_title_line(first_line(readme), o);
+            if (!o.title.empty()) return o;
+        }
+        std::wstring git = widen(read_file(join(d, L".git\\config"), 16384));
+        if (!git.empty()) {
+            size_t origin = git.find(L"[remote \"origin\"]");
+            o.repo = github_repo_in(origin == std::wstring::npos ? git : git.substr(origin));
+            std::wstring source = widen(read_file(join(d, L".launcher-source"), 4096));
+            o.version = word_after(source, L"tag=");
+            if (!o.repo.empty()) return o;
+        }
+    }
+    return {};
+}
+
+// Names a found runner by what its files say, when they say more than its program's name: "larp.exe" is
+// LarpCity, larp-amd, a CNF build ... A known repository or title takes that runner's [section] (name, tested,
+// saves); an unknown one shows the repository's name and counts as untested.
+void identify_fork(const RunnerList& list, Runner& r) {
+    ForkOrigin o = read_fork_origin(r.dir);
+    if (o.repo.empty() && o.title.empty()) return;
+    r.version = o.version;
+    r.origin = o.repo.empty() ? o.title : o.repo;
+    if (const RunnerKind* k = list.kind_by_origin(o.repo, lower(o.title))) {
+        r.name = k->name;
+        r.tested = k->tested;
+    } else {
+        r.name = o.repo.empty() ? o.title : o.repo.substr(o.repo.find(L'/') + 1);
+        r.tested = false;
+    }
 }
 
 void read_status(Runner& r) {
@@ -602,6 +723,7 @@ public:
             }
         }
         for (auto& r : found_) {
+            identify_fork(list_, r);
             read_status(r);
             r.checked = (r.vise || r.es_installed) && !r.es_newer;
         }
@@ -616,6 +738,7 @@ public:
         f.inspect(dir, L"picked by you");
         if (!f.found_.empty()) {
             out = f.found_.front();
+            identify_fork(list, out);
             read_status(out);
             out.checked = true;
             return true;
@@ -1195,7 +1318,7 @@ std::vector<std::wstring> save_titles(const std::wstring& data) {
 // The save folders (larp's "data" folders) this runner may use: every "saves" line that exists and holds saves.
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
-    for (std::wstring line : list.saves_for(lower(r.exe))) {
+    for (std::wstring line : list.saves_for(lower(r.exe), r.name)) {
         auto put = [&](const std::wstring& key, const std::wstring& value) {
             for (size_t at; (at = line.find(key)) != std::wstring::npos;) line.replace(at, key.size(), value);
         };
@@ -2306,7 +2429,7 @@ void draw_folder(Graphics& gc, float W, float H) {
                            L"runner's .exe (for CNF-Larp that is the bin folder).",
              g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
-        float row_h = g.s(64);
+        float row_h = g.s(96);  // room for the whole path on two lines
         float content = row_h * g.runners.size();
         float inner_h = g.list_rect.Height - g.s(8);
         g.scroll_max = std::max(0.0f, content - inner_h);
@@ -2328,13 +2451,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             if (over) box(gc, RectF(row.X, row.Y + g.s(2), row.Width, row.Height - g.s(4)), g.s(8), kRaised);
             float bs = g.s(18);
             if (usable) tick_box(gc, RectF(row.X + g.s(16), row.Y + (row_h - bs) / 2, bs, bs), r.checked, over);
-            float tx = row.X + g.s(50), sw = g.s(300);
-            float tw = row.Width - (tx - row.X) - sw - g.s(16);
-            text(gc, r.name, g_fonts.body_semi.get(), usable ? kText : kMuted, RectF(tx, row.Y + g.s(12), tw, g.s(20)),
-                 StringAlignmentNear, StringAlignmentNear, true);
-            text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(34), tw, g.s(18)), StringAlignmentNear,
-                 StringAlignmentNear, true, true);
-            // Status on the right: VISE first (it decides whether the mod runs), then the rest as quiet text.
+            // Status first: VISE (it decides whether the mod runs), then the rest as quiet text.
             std::wstring vise;
             Color vc = kText2;
             if (!r.vise) vise = L"No VISE", vc = kWarn;
@@ -2352,11 +2469,19 @@ void draw_folder(Graphics& gc, float W, float H) {
             if (!g.uninstall) add(r.tested ? L"Tested" : L"Untested");  // of no use when removing (Nico 2026-12-14)
             if (!g.uninstall && r.no_saves) add(L"No saves found");
             if (r.running) add(L"Running");
-            float sx = row.X + row.Width - sw - g.s(16);
-            text(gc, vise, g_fonts.small.get(), vc, RectF(sx, row.Y + g.s(12), sw, g.s(20)), StringAlignmentFar,
+            // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
+            // path, on two lines when it is long (Nico 2026-12-15: never cut it).
+            float tx = row.X + g.s(50), right = row.X + row.Width - g.s(16);
+            float vw = text_width(gc, vise, g_fonts.small.get()) + g.s(16);
+            std::wstring title = r.version.empty() ? r.name : r.name + L" " + r.version;
+            text(gc, title, g_fonts.body_semi.get(), usable ? kText : kMuted,
+                 RectF(tx, row.Y + g.s(10), right - tx - vw - g.s(16), g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
+            text(gc, vise, g_fonts.small.get(), vc, RectF(right - vw, row.Y + g.s(12), vw, g.s(20)), StringAlignmentFar,
                  StringAlignmentNear, true);
-            text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted, RectF(sx, row.Y + g.s(34), sw, g.s(18)),
-                 StringAlignmentFar, StringAlignmentNear, true);
+            text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
+                 RectF(tx, row.Y + g.s(32), right - tx, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
+            text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(52), right - tx, g.s(38)), StringAlignmentNear,
+                 StringAlignmentNear);
             RectF hit = row;
             hit.Intersect(g.list_rect);
             if (usable) hot(hit, id);
@@ -2811,13 +2936,15 @@ const char* const kOwnRunnersTemplate =
     "; The full built-in list: https://github.com/iMex6K/ExtendedShops/blob/main/tools/installer/runners.ini\r\n"
     ";\r\n"
     "; One [section] per runner. The [name] is shown in the setup. Use the same name as in the built-in\r\n"
-    "; list to change that runner (Larp, Vodka, Whiskey, VIctory ...).\r\n"
+    "; list to change that runner (Larp, LarpCity, Larp AMD, Vodka, Whiskey ...).\r\n"
     ";\r\n"
     ";   program = the runner's program (vodka.exe). * and ? are allowed: larp*.exe\r\n"
     ";   tested  = yes  -> shown as \"Tested\"     no -> \"Untested\"\r\n"
     ";   saves   = the folder with this runner's saves. The setup backs them up before each install.\r\n"
     ";             It holds <title id>\\saves, e.g. %LOCALAPPDATA%\\larp\\data\r\n"
     ";             <runner> = the runner's own folder, e.g. <runner>\\..\\data\r\n"
+    ";   repo    = the fork's GitHub repository (iceboerg00/larp-amd), read from its BUILD.txt\r\n"
+    ";   title   = or the first words of its BUILD.txt / README.txt (LarpCity)\r\n"
     "\r\n"
     "; Mark a built-in runner as tested:\r\n"
     ";[Whiskey]\r\n"
@@ -3347,7 +3474,8 @@ int run_cli(int argc, wchar_t** argv) {
                              std::to_wstring(list.looks.size()) + L", subs " + std::to_wstring(list.subs.size()));
         Finder f(list);
         for (const auto& r : f.run()) {
-            append_line(out, r.dir + L" | " + r.name + L" | " + r.source + L" | vise=" + (r.vise ? widen(r.vise_version.empty() ? "?" : r.vise_version) : L"no") +
+            append_line(out, r.dir + L" | " + r.name + (r.version.empty() ? L"" : L" " + r.version) +
+                                 (r.origin.empty() ? L"" : L" (" + r.origin + L")") + L" | " + r.source + L" | vise=" + (r.vise ? widen(r.vise_version.empty() ? "?" : r.vise_version) : L"no") +
                                  (r.vise_too_old ? L" (too old)" : L"") + L" | es=" +
                                  (r.es_installed ? widen(r.es_version.empty() ? "yes" : r.es_version) : L"no") +
                                  (r.running ? L" | running" : L"") + (r.tested ? L" | tested" : L" | untested"));
