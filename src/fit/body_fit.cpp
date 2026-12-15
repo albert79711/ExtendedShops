@@ -912,6 +912,27 @@ bool fit_needs_dressing(uint32_t kit, int changed)
     return before.parts != fit_of_kit(kit);
 }
 
+std::vector<uint32_t> kits_with_patches()
+{
+    std::vector<uint32_t> kits;
+    for (const Patch& pt : g_patches)
+        if (std::find(kits.begin(), kits.end(), pt.kit) == kits.end())
+            kits.push_back(pt.kit);
+    return kits;
+}
+// g_mx held: kits whose patches were just taken back, fitted anew (a stand-in stays while its slot is busy)
+void fit_again(const std::vector<uint32_t>& kits, int rig)
+{
+    bool indexed = false;
+    for (uint32_t kit : kits)
+        if (g_done.insert(kit).second) {
+            if (!indexed) {
+                build_index();
+                indexed = true;
+            }
+            fit_kit(kit, rig);
+        }
+}
 void undo_all()
 {
     {
@@ -2818,20 +2839,28 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         need_save();
         kit_parts_save();
     }
+    std::vector<uint32_t> patched_before;
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself.
         // All patches are taken back and made anew right below; only a worn kit that stands differently after
         // that is dressed again (fit_needs_dressing).
+        patched_before = kits_with_patches();
         undo_all();
     }
     std::vector<uint32_t> kits, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
+    if (!ped.valid() || !ped_worn_kits(ped, kits, parts)) {
+        fit_again(patched_before, rig);
         return reload;
+    }
     bool indexed = false;
     for (uint32_t kit : kits)
         if (g_done.insert(kit).second &&
             ((indexed || (build_index(), indexed = true)), fit_needs_dressing(kit, fit_kit(kit, rig))))
             reload.push_back(kit);
+    // The shop's preview kits were patched too and are not worn: fitted again in the same tick, or the preview
+    // drew the female brows/lashes until the shop showed the kit anew (dev.128 log 16:47:29: "13 of 13 parts back
+    // to the game's models" 0.4 s after every preview, Nico 16:51 "still takes a while")
+    fit_again(patched_before, rig);
     for (uint32_t kit : preview_changed)
         if (std::find(kits.begin(), kits.end(), kit) != kits.end() &&
             std::find(reload.begin(), reload.end(), kit) == reload.end())
