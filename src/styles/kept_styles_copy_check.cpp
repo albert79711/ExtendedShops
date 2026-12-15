@@ -2,10 +2,12 @@
 // if they are different or not"): inside random mode, the groups of NPC styles whose kit data is identical
 // (generated/identical_styles.hpp) one after the other. Each style of a group is put on in turn through the random
 // look's own path (a forced roll), so the look is the backup's again when random mode ends and nothing of it is
-// kept. The player's verdicts (same / different) go into copy_check.txt, a summary to send, and nowhere else.
+// kept. The player's verdicts (same / different) go into copy_check.txt, a summary to send, and nowhere else;
+// what it does goes to the random look's log (logs\random.log).
 #include "styles/kept_styles_internal.hpp"
 
 #include "generated/identical_styles.hpp"
+#include "game/log.hpp"
 #include "shop/item_texts.hpp"
 
 #include <cstdarg>
@@ -35,23 +37,15 @@ std::string g_note;               // a line under the members (why a style is no
 std::atomic<int> g_copy_gen{0};   // the panel draws again when it changes
 std::wstring g_folder;            // plugins\ExtendedShops\ (from the random look's backup file)
 
-// The copy check's own log (CLAUDE.md: a new system gets a log file of its own); the main log has one line each
-// time the check starts or ends.
+// The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
 void copy_log(const char* fmt, ...)
 {
-    std::FILE* f = _wfopen((g_folder + L"copy_check.log").c_str(), L"a");
-    if (!f)
-        return;
-    std::time_t now = std::time(nullptr);
-    char stamp[16];
-    std::strftime(stamp, sizeof stamp, "%H:%M:%S", std::localtime(&now));
-    std::fprintf(f, "%s ", stamp);
+    char text[400];
     va_list a;
     va_start(a, fmt);
-    std::vfprintf(f, fmt, a);
+    std::vsnprintf(text, sizeof text, fmt, a);
     va_end(a);
-    std::fprintf(f, "\n");
-    std::fclose(f);
+    log_info(LogArea::Random, std::string("copy check: ") + text);
 }
 
 std::vector<CopyGroup> copy_groups()
@@ -272,8 +266,7 @@ void copy_check_start()
     read_summary();
     set_random_loop(false, true);
     g_copy_check = true;
-    copy_log("copy check started: %zu groups, %zu checked before", g_groups.size(), g_verdicts.size());
-    log("copy check started (its own log: copy_check.log, summary: copy_check.txt)");
+    copy_log("started: %zu groups, %zu checked before", g_groups.size(), g_verdicts.size());
     // The first group not checked yet
     size_t first = 0;
     while (first < g_groups.size() && g_verdicts.count(g_groups[first].number))
@@ -286,8 +279,7 @@ void copy_check_stop()
     if (!g_copy_check.exchange(false))
         return;
     write_summary();
-    copy_log("copy check ended");
-    log("copy check ended");
+    copy_log("ended");
 }
 
 int copy_check_generation() { return g_copy_gen.load(); }
