@@ -496,12 +496,12 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
                 std::snprintf(w, sizeof w, " %08X:t%d:c%08X", k, t, kit_category(k));
                 line += w;
                 if (line.size() > 120) {
-                    log_random("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
+                    log_random("dev: shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
                     line.clear();
                 }
             }
             if (!line.empty())
-                log_random("shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
+                log_random("dev: shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
         }
         if (!seen[0].empty() && !seen[1].empty()) {
             // Only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
