@@ -437,29 +437,41 @@ void recorder_keeps_events_and_mutes_chatty_natives()
 {
     RecorderFilter f(4);
     // first call: an event; the same native every frame after it: not
-    CHECK(f.judge(0, 5000, true, 7, 0) == RecorderVerdict::Event);
-    CHECK(f.judge(0, 5016, true, 7, 0) == RecorderVerdict::Skip);
+    CHECK(f.judge(0, 5000, 0, true, 7, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(0, 5016, 0, true, 7, 0) == RecorderVerdict::Skip);
     // a small answer that changed: an event; a big one (a pointer) that changed: not
-    CHECK(f.judge(0, 5032, true, 8, 0) == RecorderVerdict::Event);
-    CHECK(f.judge(1, 5000, true, 0x7FF600001000ull, 0) == RecorderVerdict::Event);
-    CHECK(f.judge(1, 5016, true, 0x7FF600002000ull, 0) == RecorderVerdict::Skip);
-    // quiet for more than a second: an event again
-    CHECK(f.judge(1, 6100, true, 0x7FF600003000ull, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(0, 5032, 0, true, 8, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5000, 0, true, 0x7FF600001000ull, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5016, 0, true, 0x7FF600002000ull, 0) == RecorderVerdict::Skip);
+    // quiet for more than a second and asking something else: an event again
+    CHECK(f.judge(1, 6100, 11, true, 0x7FF600003000ull, 0) == RecorderVerdict::Event);
     // in a scene the first call of every native is kept, once per scene
-    CHECK(f.judge(1, 6116, true, 0x7FF600004000ull, 3) == RecorderVerdict::FirstInScene);
-    CHECK(f.judge(1, 6132, true, 0x7FF600005000ull, 3) == RecorderVerdict::Skip);
-    CHECK(f.judge(1, 6148, true, 0x7FF600006000ull, 4) == RecorderVerdict::FirstInScene);
+    CHECK(f.judge(1, 6116, 0, true, 0x7FF600004000ull, 3) == RecorderVerdict::FirstInScene);
+    CHECK(f.judge(1, 6132, 0, true, 0x7FF600005000ull, 3) == RecorderVerdict::Skip);
+    CHECK(f.judge(1, 6148, 0, true, 0x7FF600006000ull, 4) == RecorderVerdict::FirstInScene);
     // a native whose answer flips every frame is muted once it passes the limit, then skipped
     int events = 0, muted = 0;
     for (uint64_t i = 0; i < 200; ++i) {
-        const RecorderVerdict v = f.judge(2, 20000 + i * 16, true, i % 2, 0);
+        const RecorderVerdict v = f.judge(2, 20000 + i * 16, 0, true, i % 2, 0);
         events += v == RecorderVerdict::Event;
         muted += v == RecorderVerdict::Muted;
     }
     CHECK(events == static_cast<int>(RecorderFilter::kMostEventsPerWindow));
     CHECK(muted == 1);
-    CHECK(f.judge(2, 20000 + 200 * 16 + RecorderFilter::kMuteMs, true, 5, 0) == RecorderVerdict::Event);
-    CHECK(f.judge(9, 1000, true, 0, 0) == RecorderVerdict::Skip); // no such slot
+    CHECK(f.judge(2, 20000 + 200 * 16 + RecorderFilter::kMuteMs, 0, true, 5, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(9, 1000, 0, true, 0, 0) == RecorderVerdict::Skip); // no such slot
+    // a script asking the same with the same answer every 1.2 s: written once, then again only after a long quiet
+    RecorderFilter p(2);
+    int polls = 0;
+    for (uint64_t t = 1000; t < 1000 + RecorderFilter::kLongQuietMs; t += 1200)
+        polls += p.judge(0, t, 42, true, 1, 0) == RecorderVerdict::Event;
+    CHECK(polls == 1);
+    CHECK(p.judge(0, 2000 + RecorderFilter::kLongQuietMs, 42, true, 1, 0) == RecorderVerdict::Event);
+    // the same question with another small answer: an event at once
+    CHECK(p.judge(0, 2016 + RecorderFilter::kLongQuietMs, 42, true, 0, 0) == RecorderVerdict::Event);
+    // other arguments every frame (many peds): not events, however the answers differ
+    CHECK(p.judge(1, 5000, 1, true, 0, 0) == RecorderVerdict::Event);
+    CHECK(p.judge(1, 5016, 2, true, 1, 0) == RecorderVerdict::Skip);
     CHECK(RecorderFilter::is_math_native("MISC::_VECTOR_ADD"));
     CHECK(!RecorderFilter::is_math_native("PED::GET_PED_DRAWABLE"));
 }

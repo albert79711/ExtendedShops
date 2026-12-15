@@ -26,6 +26,7 @@ constexpr const char* kNames[kSlots] = {"tick",
 // Below these the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
 constexpr double kHitchMs = 16.0;      // one call as long as a frame at 60 fps
 constexpr double kBusySecondMs = 60.0; // a second in which the hooks took this long in all
+constexpr double kBusyLineEverySeconds = 30.0;
 
 std::atomic<bool> g_on{false};
 std::atomic<long long> g_ticks[kSlots];
@@ -100,9 +101,25 @@ void hook_times_tick(double dt, void (*log)(const std::string&))
         worst = std::max(worst, longest[i]);
     // dev.157: an idle game spends ~20-40 ms a second here in many short calls; only a second with a hitch (one call
     // as long as a frame) or a clearly busy second is written, so the log stays quiet while nothing happens.
-    if (!log || (to_ms(worst) < kHitchMs && to_ms(sum) < kBusySecondMs))
+    // dev.191: while a conversion runs every second is "busy" (60-85 ms), which was a line a second: a busy second
+    // without a hitch is written at most once in kBusyLineEverySeconds, with how many busy seconds came between.
+    static double since_busy_line = kBusyLineEverySeconds;
+    static unsigned busy_seconds = 0;
+    since_busy_line += 1.0;
+    const bool hitch = to_ms(worst) >= kHitchMs;
+    const bool busy = to_ms(sum) >= kBusySecondMs;
+    if (busy)
+        ++busy_seconds;
+    if (!log || (!hitch && !busy) || (!hitch && since_busy_line < kBusyLineEverySeconds))
         return;
     std::string line = "dev: time in the mod's hooks in the last second (game's own functions included):";
+    if (!hitch && busy_seconds > 1)
+        line = "dev: time in the mod's hooks in the last second (" + std::to_string(busy_seconds) +
+               " busy seconds since the last such line; game's own functions included):";
+    if (!hitch) {
+        since_busy_line = 0.0;
+        busy_seconds = 0;
+    }
     char part[96];
     for (size_t i = 0; i < kSlots; ++i) {
         if (to_ms(ticks[i]) < 0.5)

@@ -267,9 +267,11 @@ void watch_removal(EntityHandle ped)
                 ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), line.c_str());
     }
     static uint64_t told = 0;
+    static std::string last_told;
+    std::string line;
+    const char* where = ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu";
     if (now - told >= 5000 && !g_removed_styles.empty()) {
         told = now;
-        std::string line;
         char word[16];
         for (uint32_t style : g_removed_styles) {
             bool is_on = wears(on, parts, style);
@@ -278,9 +280,13 @@ void watch_removal(EntityHandle ped)
             std::snprintf(word, sizeof word, " %08X %s", style, is_on ? "ON" : "off");
             line += word;
         }
-        log("after the removal (%s, %zu kits, %zu parts): removed styles on the player:%s",
-            ms_since_last_preview() < kShopQuietMs ? "in a shop menu" : "outside a menu", on.size(), parts.size(),
-            line.c_str());
+    }
+    // dev.191: written only when what it says changed (it came every 5 s with the same text while watched)
+    if (!line.empty() && std::string(where) + line != last_told) {
+        last_told = std::string(where) + line;
+        log("after the removal (%s, %zu kits, %zu parts): removed styles on the player:%s", where, on.size(),
+            parts.size(), line.c_str());
+        char word[16];
         if (const EntityHandle other = shop_ped(); other.valid() && !(other == ped)) {
             std::vector<uint32_t> their, their_parts;
             const bool read = ped_worn_kits(other, their, their_parts);
