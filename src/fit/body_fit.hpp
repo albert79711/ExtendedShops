@@ -86,6 +86,8 @@ bool body_fit_kit_free(uint32_t kit);
 bool body_fit_take_busy_report(uint32_t& kit, std::vector<size_t>& slots);
 // A part model of the kit (or its base kits) or one of its strand parts is one of these slots
 bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots);
+// Every one of these slots streams the file converted for the played body now (or can never: failed, never swapped)
+bool body_fit_slots_swapped(const std::vector<size_t>& slots);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops
