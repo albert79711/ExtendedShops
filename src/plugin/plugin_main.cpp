@@ -20,7 +20,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.158";
+constexpr const char* kVersion = "1.1.0-dev.163";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1220,7 +1220,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::category_fixes_load(g_dir + L"category_fixes.txt", &log_shop);
     // Copies (proven, or marked "same" in the copy check): one of each look in the shops, before the lists, the hair
     // variant groups and the kept styles are made.
-    extshops::style_copies_load(g_dir + L"copy_check.txt", &log_shop);
+    extshops::style_copies_load(g_dir + L"copy_check.txt", s.compare_identical, &log_shop);
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     // The template is an item hash of the game, the same in every game and for both characters: the barber's first

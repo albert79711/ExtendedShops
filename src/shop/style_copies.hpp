@@ -24,6 +24,8 @@ inline bool is_left_out_copy(uint32_t kit) { return original_of_copy(kit) != 0; 
 bool is_proven_copy(uint32_t kit);
 size_t marked_copy_count();
 // Reads the player's marks from the copy check's summary (at start, before the shop lists are made).
-void style_copies_load(const std::wstring& copy_check_file, void (*log)(const std::string&));
+// `show_proven` (ini compare_identical, developer=1): the proven copies stay in the shops and the copy check, beside
+// their original and named with their group, so they can be compared in game (Nico 2026-12-15).
+void style_copies_load(const std::wstring& copy_check_file, bool show_proven, void (*log)(const std::string&));
 
 } // namespace extshops

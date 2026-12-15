@@ -159,9 +159,9 @@ void fix_cursor(State& s, int page, int dir)
     }
 }
 
-// Mutex held. Left / right on a row without a value (a button, a line of information) of a two-column page: to the
-// row of the other column at the same height, or the nearest one that can be picked.
-void jump_column(State& s, int dir)
+// Mutex held. X / square or Tab on a two-column page: to the row of the other column at the same height, or the
+// nearest one that can be picked.
+void switch_column(State& s)
 {
     if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.page >= static_cast<int>(s.cursor.size()))
         return;
@@ -169,9 +169,7 @@ void jump_column(State& s, int dir)
     const int c = s.cursor[s.page];
     if (right_column_start(pg) < 0 || c < 0)
         return;
-    const int from = column_of(pg, c), to = dir > 0 ? 1 : 0;
-    if (from == to)
-        return;
+    const int from = column_of(pg, c), to = 1 - from;
     const ColumnSpan span = column_span(pg, to);
     const int want = scroll_of(s, s.page, to) + (c - scroll_of(s, s.page, from));
     int best = -1;
@@ -185,21 +183,28 @@ void jump_column(State& s, int dir)
     ++s.serial;
 }
 
+// dev.156 (Nico): up / down stay inside the column the cursor is in; X / square or Tab changes the column
 void move_cursor(State& s, int dir)
 {
     if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()))
         return;
-    const auto& rows = s.pages[s.page].rows;
-    const int n = static_cast<int>(rows.size());
-    if (n == 0)
+    const GuiPage& pg = s.pages[s.page];
+    const auto& rows = pg.rows;
+    if (rows.empty())
         return;
     s.cursor.resize(s.pages.size(), -1);
     int i = s.cursor[s.page] < 0 ? 0 : s.cursor[s.page];
+    const ColumnSpan span = column_span(pg, column_of(pg, i));
+    const int n = span.hi - span.lo;
+    if (n <= 0)
+        return;
     for (int k = 0; k < n; ++k) {
-        i = (i + dir + n) % n;
+        i = span.lo + (i - span.lo + dir + n) % n;
         if (selectable(rows[i]))
             break;
     }
+    if (!selectable(rows[i]))
+        return;
     s.cursor[s.page] = i;
     fix_cursor(s, s.page, dir);
     ++s.serial;
@@ -309,7 +314,7 @@ bool game_in_front()
 }
 
 struct Keys {
-    std::wstring move, change, select, page_l, page_r, close;
+    std::wstring move, change, select, page_l, page_r, close, column;
 };
 Keys keys_for(InputDevice d, PadKind p, bool setup)
 {
@@ -321,16 +326,19 @@ Keys keys_for(InputDevice d, PadKind p, bool setup)
         k.page_l = L"Q";
         k.page_r = L"E";
         k.close = L"Esc";
+        k.column = L"Tab";
     } else if (p == PadKind::PlayStation) {
         k.select = L"\x2715";
         k.page_l = L"L1";
         k.page_r = L"R1";
         k.close = L"\x25CB";
+        k.column = L"\x25A1";
     } else {
         k.select = L"A";
         k.page_l = L"LB";
         k.page_r = L"RB";
         k.close = L"B";
+        k.column = L"X";
     }
     (void)setup;
     return k;
@@ -899,6 +907,32 @@ void render(const State& s)
                 if (first + kVisible < span.hi) {
                     p.text(mf, kDim, rx + rw - u * 6, list_y + list_h - u / 2, L"\x25BC more");
                 }
+                // dev.156 (Nico): the column without the cursor fades towards the page colour, so the one in use
+                // stands out; X / square or Tab changes it
+                if (columns == 2 && column != column_of(*page, std::max(cur, 0))) {
+                    GdiFlush();
+                    const int x0 = std::max(0, rx - u), x1 = std::min(W, rx + rw + u * 2);
+                    const int y0 = std::max(0, list_y - u * 2), y1 = std::min(H, list_y + list_h + u);
+                    for (int yy = y0; yy < y1; ++yy)
+                        for (int xx = x0; xx < x1; ++xx) {
+                            uint8_t* d = &px[(static_cast<size_t>(yy) * W + xx) * 4];
+                            d[0] = static_cast<uint8_t>((d[0] * 2 + GetBValue(kPanel) * 3) / 5);
+                            d[1] = static_cast<uint8_t>((d[1] * 2 + GetGValue(kPanel) * 3) / 5);
+                            d[2] = static_cast<uint8_t>((d[2] * 2 + GetRValue(kPanel) * 3) / 5);
+                        }
+                    // dev.161 (Nico): over the faded column, which key brings the cursor there
+                    const Keys keys = keys_for(s.device, s.pad, s.setup);
+                    HFONT hf = p.font(15, FW_SEMIBOLD);
+                    const std::wstring what = L"Switch column";
+                    const SIZE ws = p.measure(hf, what);
+                    const int cap_h = u * 3;
+                    const int cap_w = p.keycap(0, 0, cap_h, keys.column, false);
+                    const int bw = ws.cx + u + cap_w + u * 4, bh = std::max<int>(ws.cy, cap_h) + u * 2;
+                    const int bx = rx + (rw - bw) / 2, by = list_y + (list_h - bh) / 2;
+                    p.box(bx, by, bw, bh, u * 8 / 10, kRaised, kControl);
+                    p.text(hf, kText, bx + u * 2, by + (bh - ws.cy) / 2, what);
+                    p.keycap(bx + u * 2 + ws.cx + u, by + (bh - cap_h) / 2, cap_h, keys.column);
+                }
             } // column
         }
         // help box for the selected row, under the list
@@ -1034,11 +1068,12 @@ void render(const State& s)
             HFONT kf = p.font(13, FW_BOLD);
             const int cap_h = u * 34 / 10, o = std::max(2, u / 4);
             const int fy = y + (foot_h - cap_h) / 2;
-            const std::pair<std::wstring, std::wstring> items[] = {{k.move, L"MOVE"},
-                                                                   {k.change, L"CHANGE"},
-                                                                   {k.page_l + L" " + k.page_r, L"TAB"},
-                                                                   {k.select, L"SELECT"},
-                                                                   {k.close, s.setup ? L"DONE" : L"BACK"}};
+            std::vector<std::pair<std::wstring, std::wstring>> items = {
+                {k.move, L"MOVE"}, {k.change, L"CHANGE"}, {k.page_l + L" " + k.page_r, L"TAB"}};
+            if (page && right_column_start(*page) >= 0)
+                items.push_back({k.column, L"COLUMN"});
+            items.push_back({k.select, L"SELECT"});
+            items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
             auto key_w = [&](const std::wstring& cap) {
                 return std::max(cap_h, static_cast<int>(p.measure(kf, cap).cx) + u * 3 / 2);
             };
@@ -1317,7 +1352,8 @@ void set_mask(uint16_t want)
     g_my_mask = want;
 }
 
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128 };
+// kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
+enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128, kColumn = 256 };
 
 unsigned read_buttons(bool* any_pad)
 {
@@ -1341,6 +1377,8 @@ unsigned read_buttons(bool* any_pad)
             b |= kLB;
         if (w & 0x0200)
             b |= kRB;
+        if (w & 0x4000)
+            b |= kColumn;
         constexpr int kStick = 20000;
         if (st.ly > kStick)
             b |= kUp;
@@ -1372,7 +1410,7 @@ unsigned read_buttons(bool* any_pad)
         if (down('E'))
             b |= kRB;
         if (down(VK_TAB))
-            b |= down(VK_SHIFT) ? kLB : kRB;
+            b |= kColumn;
     }
     return b;
 }
@@ -1855,6 +1893,8 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         fix_cursor(s, s.page, 1);
         ++s.serial;
     }
+    if (fire & kColumn)
+        switch_column(s);
     if (fire & kUp)
         move_cursor(s, -1);
     else if (fire & kDown)
@@ -1878,8 +1918,6 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
                 out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
             else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
                 out.push_back({r.id, (fire & kRight) ? 1 : -1});
-            else if (fire & (kLeft | kRight))
-                jump_column(s, (fire & kRight) ? 1 : -1);
         }
     }
     poke();

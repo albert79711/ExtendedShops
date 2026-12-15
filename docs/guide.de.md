@@ -384,8 +384,8 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
 | **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
 
-Die meisten Seiten haben zwei Spalten: hoch / runter gehen durch die linke Spalte, dann durch die rechte; links /
-rechts auf einem Knopf wechseln die Spalte (auf einem Schalter oder einer Auswahl ändern sie den Wert).
+Die meisten Seiten haben zwei Spalten: hoch / runter bewegen innerhalb einer Spalte, <kbd>X</kbd> / <kbd>□</kbd> oder
+<kbd>Tab</kbd> wechselt in die andere. Die Spalte, die gerade nicht benutzt wird, ist blasser.
 
 **Status** und **Logs** kommen mit Release 1.1.0.
 
@@ -397,6 +397,7 @@ Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 | Wert ändern | Steuerkreuz links / rechts | <kbd>←</kbd> <kbd>→</kbd> |
 | Bestätigen | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Tab wechseln | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Spalte wechseln | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
 | Zurück | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
@@ -455,7 +456,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
-| `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten vorne in ihrem Tab nebeneinander, jede Kachel mit ihrer Gruppe benannt (`· D12`). Braucht einen Neustart |
+| `compare_identical` | 0 | Entwickler-Werkzeug, nur mit `developer=1`: NPC-Styles mit identischen Kit-Daten vorne in ihrem Tab nebeneinander, jede Kachel mit ihrer Gruppe benannt (`· D12`); die bewiesenen Kopien, die der Mod herausnimmt, sind dafür wieder da. Braucht einen Neustart |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |

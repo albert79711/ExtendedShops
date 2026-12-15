@@ -74,7 +74,8 @@ constexpr Switch kSwitches[] = {
     {L"compare_identical", nullptr, &RuleSettings::compare_identical,
      "1 (for sorting out copies): NPC styles whose kit data is identical to another style's stand together at the\n"
      ";    front of their NPC tab, every tile named with its group (NPC Nails 104 \xc2\xb7 D12, plus = Cherry Red\n"
-     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md. Restart.\n"
+     ";    Gel when a style the game sells has the same data). The proven copies the mod leaves out are shown\n"
+     ";    again for this (docs/styles/proven_copies.md). List: docs/styles/identical_styles.md. Restart.\n"
      ";    Developer tool: only with developer=1."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"

@@ -373,8 +373,8 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
 | **About** | Version, **Report a problem** (a report file for bug reports), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
-Most pages have two columns: up / down go through the left column, then the right one; left / right on a button
-change the column (on a switch or a choice they change the value).
+Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
+to the other one. The column not in use is drawn faded.
 
 **Status** and **Logs** come with release 1.1.0.
 
@@ -386,6 +386,7 @@ The bottom row shows the keys for the device you use:
 | Change value | D-pad left / right | <kbd>←</kbd> <kbd>→</kbd> |
 | Confirm | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Switch tab | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Switch column | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
@@ -442,7 +443,7 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
-| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`). Needs a game restart |
+| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`); the proven copies the mod leaves out are shown again for this. Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
