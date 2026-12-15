@@ -1479,7 +1479,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover), {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 14): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 15): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
