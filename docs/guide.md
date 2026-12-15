@@ -121,7 +121,7 @@ tick and **Remove Makeup**, unbought previews still come off, and the other char
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
 **Updates in game** (from release 1.1.0 on): when a newer release is out, a window of the mod asks at game start:
-**Start update**, **Later** (asks again at the next start) or **Open changelog**. **Start update** downloads the
+**Start update**, **Later** (asks again at the next start), **Open changelog on GitHub** or **Read the changelog here**. **Start update** downloads the
 setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
 `plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
 game if the release needs a restart or VISE's plugin watch is off. If the install fails, your old files are put back.
@@ -484,7 +484,7 @@ Changes in the ini are read at the next game start.
 | `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. A message that fitted styles are off is always a box to close with OK |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
-| `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, Open changelog), later in the game only a small message points to About > Updates |
+| `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, changelog on GitHub or in the game), later in the game only a small message points to About > Updates |
 | `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
