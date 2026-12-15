@@ -90,10 +90,12 @@
 - Every change that ships raises the last number of `kVersion`; a change to docs, CI or tools only does not. Several
   branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one with a
   higher number. On a `kVersion` merge conflict keep one line with the new, higher number.
-- What a player notices goes under "Unreleased" in `docs/CHANGELOG.md`; at a release that section gets the version.
-  Every section (and the release notes made from it) starts with a short `diff` block, one short line each: `+`
-  added (green), `-` removed (red), `!` changed or fixed (orange); the details follow below it. No emojis. Keep the
-  block current with each entry.
+- What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
+  [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
+  `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
+  `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
+  At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
+  the release notes are that section.
 - A release is made only when the maintainer says so: `release.yml` (manual, a draft by default), the maintainer
   publishes it, `virustotal.yml` adds the scan results to the notes on the tag.
 

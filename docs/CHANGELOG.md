@@ -1,24 +1,19 @@
 # Changelog
 
-What changed for players, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Every released version gets a section here and a matching entry under
-[Releases](https://github.com/iMex6K/ExtendedShops/releases).
+All notable changes for players are documented in this file.
 
-Each section starts with a short list in a `diff` block, one short line each: `+` added (green), `-` removed (red),
-`!` changed or fixed (orange). The details follow below it.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every released version has a
+matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases).
 
-## Unreleased
+## [Unreleased]
 
-```diff
-+ Status and Logs pages in the mod's menu; logs split per part, with codes and a summary
-+ Setup backs up your saves, checks the install and finds more larp forks
-+ Copy check for NPC styles with identical game data (ini compare_identical)
-! NPC beards no longer reach into Lucia's neck and chin
-! Controller hold button and Focus mode (L3 + R3) reach the game again
-! Hot reload keeps the shop's ticks, Remove Makeup and badges
-! Less stutter: NPC tabs, after loading a save, fewer background checks
-! No crash from a missing converted file or after a game update
-```
+### Highlights
+
+- New Status and Logs pages in the mod's menu; logs split per part, with codes and a summary.
+- The setup backs up your saves, checks the install and finds more larp forks.
+- NPC beards no longer reach into Lucia's neck and chin.
+- Hot reload keeps the shop's ticks, Remove Makeup and badges.
+- Less stutter in NPC tabs and after loading a save.
 
 ### Added
 
@@ -74,7 +69,7 @@ Each section starts with a short list in a `diff` block, one short line each: `+
   search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
   of each frame, more only while styles wait to be booked. Reported by an outside contributor.
 
-## 1.0.31 - 2026-12-14
+## [1.0.31] - 2026-12-14
 
 ### Changed
 
@@ -99,7 +94,7 @@ Each section starts with a short list in a `diff` block, one short line each: `+
 - If the folder with the fitted styles' files goes missing while `converted.txt` still lists them, the game's own
   models are used and the styles are fitted again in the background, instead of a crash at load.
 
-## 1.0.22 - 2026-12-14
+## [1.0.22] - 2026-12-14
 
 ### Fixed
 
@@ -109,14 +104,29 @@ Each section starts with a short list in a `diff` block, one short line each: `+
 - The style conversion finds a game installed straight on a drive (such as `D:\Grand Theft Auto VI`) without
   setting `game_folder` in the ini.
 
-## 1.0.21 - 2026-12-14
+## [1.0.21] - 2026-12-14
 
 ### Fixed
 
 - A hairstyle of the game bought at the barber stays on after leaving the shop; the hairstyle worn before no
   longer comes back a few seconds later (issue #146).
 
-## 1.0.20 - 2026-12-14
+## [1.0.20] - 2026-12-14
+
+### Changed
+
+- Tattoo studio, Head & Neck: tying the hair back also takes the beard off for the previews; it comes back with the
+  own hairstyle.
+- Tattoo studio: no message any more when the camera of an NPC tattoo is changed, and the panel no longer names the
+  camera.
+- **Fewer messages:** no "Version loaded" message on the first start (the setup window opens then), no message after
+  closing the setup, no hint about the style conversion 90 seconds after the start, no "fitting started" message (the
+  progress window says it), no message for each style that got fitted and none when a style goes back on after
+  fitting. The setup's last page names the pause menu row instead of the VISE menu.
+- Random look: the style is **Random** by default (every new look takes another preset).
+- Random look: no bald head and no wrong hairstyle after a rolled hairstyle had to wait for its fitted files.
+- A hairstyle bought at the barber that first had to be fitted to the body no longer turns back into the own
+  hairstyle once the fitted files are in.
 
 ### Fixed
 
@@ -141,22 +151,7 @@ Each section starts with a short list in a `diff` block, one short line each: `+
   styles of its kind costs.
 - A style looked at in a shop before the game had loaded it is fitted to the body right away, not only after buying.
 
-### Changed
-
-- Tattoo studio, Head & Neck: tying the hair back also takes the beard off for the previews; it comes back with the
-  own hairstyle.
-- Tattoo studio: no message any more when the camera of an NPC tattoo is changed, and the panel no longer names the
-  camera.
-- **Fewer messages:** no "Version loaded" message on the first start (the setup window opens then), no message after
-  closing the setup, no hint about the style conversion 90 seconds after the start, no "fitting started" message (the
-  progress window says it), no message for each style that got fitted and none when a style goes back on after
-  fitting. The setup's last page names the pause menu row instead of the VISE menu.
-- Random look: the style is **Random** by default (every new look takes another preset).
-- Random look: no bald head and no wrong hairstyle after a rolled hairstyle had to wait for its fitted files.
-- A hairstyle bought at the barber that first had to be fitted to the body no longer turns back into the own
-  hairstyle once the fitted files are in.
-
-## 1.0.0 - 2026-12-14
+## [1.0.0] - 2026-12-14
 
 The first public release.
 
@@ -170,3 +165,10 @@ The first public release.
   menu, for every setting.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
+
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...HEAD
+[1.0.31]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.22...v1.0.31
+[1.0.22]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.21...v1.0.22
+[1.0.21]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.20...v1.0.21
+[1.0.20]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.0...v1.0.20
+[1.0.0]: https://github.com/iMex6K/ExtendedShops/releases/tag/v1.0.0
