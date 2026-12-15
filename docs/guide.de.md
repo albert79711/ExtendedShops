@@ -632,9 +632,6 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
   bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
   Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für die gleiche Frisur oben.
-- **Make-up-Haken nach dem Kauf:** kaufst du ein Make-up einer anderen Art, kann der Haken bei deinem alten Make-up
-  bleiben, bis das Menü neu zeichnet (zum Beispiel beim Weiterschalten), weil das Spiel nur ein getragenes Make-up
-  gleichzeitig kennt.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
