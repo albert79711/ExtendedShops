@@ -14,8 +14,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- NPC beards no longer reach into Lucia's neck or sit too high on her face, and no hair plates float over heads; 447
-  NPC moustache colours are back in the barber.
+- About 860 more NPC styles in the shops (beards, moustaches, beard and hair colours, make-up, tattoos); NPC beards
+  no longer reach into Lucia's neck, no hair plates float over heads, 447 NPC moustache colours are back.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no stutter or bald moments after
   a start, and other look mods (Modmee) are no longer fought.
 
@@ -23,6 +23,10 @@ Restart needed: yes
 
 ### Added
 
+- **About 860 more NPC styles.** The game keeps more styles in its own kit store than the mod knew, and some more
+  come with NPC models the mod already loads: 163 beards, 11 moustaches, 62 beard colours, 77 hair colours, 129
+  make-ups, 5 nails and 194 tattoos are now in the shops next to the other NPC styles of their kind (223 brows too,
+  with `npc_brows=1`). Every NPC style keeps the number in its name it had before; the new ones count on after them.
 - **Updates in game.** When a newer release is out, at game start a popup in the mod's window asks: **Start update**,
   **Later** (asks again next start) or **Open changelog** (the release notes, inside the game). **Start update**
   downloads the setup, checks it against the SHA-256 GitHub lists for it (a mismatch deletes it), copies your present

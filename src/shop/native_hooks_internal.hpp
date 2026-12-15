@@ -163,6 +163,8 @@ void detour_subsets(NativeCallContext* c);
 void answer_npc_nails(NativeCallContext* c);
 bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node);
 void answer_hair_group(NativeCallContext* c, uint32_t type, uint32_t node);
+// Tells the list coverage check (list_coverage.hpp) which NPC styles entries[from..] of a list just put together hold.
+void report_listed_styles(uint32_t type, uint32_t node, const std::vector<SetEntry>& entries, size_t from);
 
 // ---- native_hooks_lists.cpp ------------------------------------------------------------------------------------------
 void detour_set_entries(NativeCallContext* c);

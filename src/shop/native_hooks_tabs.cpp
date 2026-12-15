@@ -481,6 +481,7 @@ void answer_npc_nails(NativeCallContext* c)
         complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(list)); // the game may still read the span it was given
         list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        report_listed_styles(kNailSalon, kNpcNailsTabNode, list, 0);
         if (g_log) {
             char line[160];
             std::snprintf(line, sizeof line, "NPC tab of the nail salon: %zu NPC nails (the salon's own lists: %zu)%s",
@@ -683,6 +684,7 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
         made.complete = own != 0 && !incomplete;
         g_retired_lists.push_back(std::move(made.list)); // the game may still read the span it was given
         made.list.assign(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end());
+        report_listed_styles(type, node, made.list, 0);
         // The menu leaves out tiles whose kit the game has not loaded, so such a tile is never bound and would never
         // ask for its NPC outfit: a barber's kind tab asks for all of its styles' outfits when it is made (make-up:
         // 218 styles in 47 models; with on-demand loading only the ~138 already loaded were shown, 0.32.1).
@@ -810,6 +812,7 @@ void answer_hair_group(NativeCallContext* c, uint32_t type, uint32_t node)
             list.push_back(e);
         }
         it = g_merged.emplace(key, std::move(list)).first;
+        report_listed_styles(type, node, it->second, 0);
         static int lines = 0;
         if (g_log && lines++ < 12) {
             char line[140];

@@ -9,6 +9,7 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/process_end.hpp"
 #include "plugin/hot_reload.hpp"
+#include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
 
 #include <algorithm>
@@ -16,7 +17,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.93";
+constexpr const char* kVersion = "1.1.0-dev.94";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -633,6 +634,16 @@ void dev_dump_ui_entries(const extshops::RuleSettings& s, double dt)
 
 } // namespace
 
+// developer=1: shop_coverage.txt says which NPC styles the shop lists held this session (shop/list_coverage.hpp).
+void write_shop_list_coverage(const extshops::RuleSettings& s, double dt)
+{
+    extshops::list_coverage_enable(s.developer);
+    extshops::ListCoverageSwitches switches;
+    switches.brows = s.npc_brows;
+    switches.body_tattoos = s.npc_body_tattoos;
+    extshops::list_coverage_tick(g_dir, kVersion, switches, dt);
+}
+
 void VISE_CALL on_tick(void*, double dt)
 {
     const extshops::RuleSettings& s = g_rules.settings();
@@ -687,6 +698,7 @@ void VISE_CALL on_tick(void*, double dt)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
     note_unlisted_hair_nearby(npc_styles, dt);
+    write_shop_list_coverage(s, dt);
     check_load_paths(npc_styles, dt);
     if (s.developer && g_skeleton_probe) {
         extshops::tick_step("skeleton probe");
