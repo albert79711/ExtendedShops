@@ -17,7 +17,4 @@ void update_check_start(const std::string& version, void (*log)(const std::strin
 void update_check_now(const std::string& version, void (*log)(const std::string&));
 void update_check_stop();
 
-// Compares "v0.32.35" style versions; < 0, 0, > 0. Exposed for the self-test.
-int compare_versions(const std::string& a, const std::string& b);
-
 } // namespace extshops
