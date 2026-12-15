@@ -1,4 +1,6 @@
 #include "styles/worn_styles.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "dev/dev_triggers.hpp"
@@ -280,7 +282,7 @@ void worn_styles_tick(const vise::Host& host, double dt)
     g_since_file_check += dt;
     if (g_since_file_check >= 2.0 && !g_file.empty() && dev_triggers()) {
         g_since_file_check = 0.0;
-        const std::wstring dir = g_file.substr(0, g_file.find_last_of(L'\\') + 1);
+        const std::wstring dir = mod_folder(); // developer request files stay at the top
         auto take = [&](const wchar_t* name) {
             const std::wstring path = dir + name;
             if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)

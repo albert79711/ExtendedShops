@@ -2,6 +2,8 @@
 // preview watch, the NPC guard, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
 
+#include "game/mod_files.hpp"
+
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "shop/style_copies.hpp"
@@ -1549,9 +1551,7 @@ void inv_probe_tick()
     if (now - last < 2000)
         return;
     last = now;
-    const size_t slash = g_file.find_last_of(L"\\/");
-    const std::wstring path =
-        (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"inv_probe.request";
+    const std::wstring path = mod_folder() + L"inv_probe.request";
     std::FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)
         return;
@@ -1675,11 +1675,7 @@ bool is_script_type(uint64_t p, uint64_t hash)
 
 bool is_add_record_type(uint64_t p) { return is_script_type(p, kAddRecordTypeHash); }
 
-std::wstring add_record_type_path()
-{
-    const size_t slash = g_file.find_last_of(L"\\/");
-    return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"AddRecordType.txt";
-}
+std::wstring add_record_type_path() { return mod_file(ModPlace::Cache, L"AddRecordType.txt"); }
 
 // The address, for a hot reload or a next session that has it at the same place.
 void remember_add_record_type()
@@ -2293,9 +2289,7 @@ void book_probe_tick()
     if (!dev_triggers() || now - last < 2000)
         return;
     last = now;
-    const size_t slash = g_file.find_last_of(L"\\/");
-    const std::wstring path =
-        (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"book_probe.request";
+    const std::wstring path = mod_folder() + L"book_probe.request";
     std::FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)
         return;
@@ -3124,10 +3118,8 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
     static double probe_t = 0.0, probe_check = 0.0;
     if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle) {
         probe_check = 0.0;
-        const size_t slash = g_file.find_last_of(L"\\/");
-        body_fit_stream_test(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1));
-        if (const uint32_t kit =
-                body_fit_probe_begin(slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1))) {
+        body_fit_stream_test(mod_folder());
+        if (const uint32_t kit = body_fit_probe_begin(mod_folder())) {
             std::vector<uint32_t> worn, parts;
             probe_was_worn = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), kit) != worn.end();
             if (probe_was_worn)

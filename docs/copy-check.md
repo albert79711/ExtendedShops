@@ -5,7 +5,7 @@ they were developer tools in the random look panel). The guide's [Sort & check](
 are for; this page lists what they compare and every button. Each tool runs inside random mode: the menu turns it on,
 and <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> ends the tool and random mode together, so the look of before comes
 back. **Export my sorting** writes `category_fixes.txt` and `copy_check.txt` into one file in
-`plugins\ExtendedShops\exports`; `tools/gen_default_category_fixes.py <repo> <export>` makes its category fixes the
+`plugins\ExtendedShops\reports\exports`; `tools/gen_default_category_fixes.py <repo> <export>` makes its category fixes the
 mod's default (`src/generated/default_category_fixes.hpp`).
 
 ## What it compares
@@ -69,7 +69,7 @@ and lists every kind of the list; the cursor starts on the kind the style shown 
 - The list marks where the style is filed (`filed here`, `(fixed)` when that is a correction) and the mod's own kind.
   A moved style stays in the kind open until the next start; filing it under the mod's own kind removes the
   correction.
-- The corrections go to `category_fixes.txt` beside the ini at once (`<list> <kit> <kind>`, e.g.
+- The corrections go to `data\category_fixes.txt` at once (`<list> <kit> <kind>`, e.g.
   `piercing 1A2B3C4D Earring`). It is read at every game start, also with `developer=0`: the barbers' and studios'
   tabs and the random look's hair colour row file the styles by it. The shop rows are put together once per game,
   so a correction shows in the shop after a restart.
@@ -77,7 +77,7 @@ and lists every kind of the list; the cursor starts on the kind the style shown 
   and back (no correction left), ended (lines `copy check: self test` in `logs\random.log`).
 
 ## Files
-- `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of
+- `data\copy_check.txt`: every group with its verdict (`same`, `different`, `open`) and the outliers of
   U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.
 - Each group's line lists its styles in the order shown; a moved order is read back from it at the next start, and
   the line `Order moved (LB/RB):` names the groups moved by hand (meant as the display order of the variants later).

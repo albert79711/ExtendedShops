@@ -7,7 +7,10 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/body_fit_guard.hpp"
+#include "fit/convert.hpp"
+#include "game/mod_files.hpp"
 #include "game/process_end.hpp"
+#include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
 #include "shop/category_fixes.hpp"
@@ -165,6 +168,28 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
+// 1.1.0 (Nico 2026-12-15: dozens of loose .txt files in the mod's folder): the files of earlier versions move into
+// data\, converter\, cache\, reports\ and dev\ (plugin/folder_migration.hpp) before anything reads them. The
+// converter's files stay where they are on a hot reload (the old copy's converted files are held by the game) and
+// while an esconvert runs. Before open_log: the log's own files are not touched. Returns the line for the log.
+std::string move_old_files_into_folders()
+{
+    extshops::mod_files_set_folder(g_dir);
+    const bool reloaded = GetEnvironmentVariableW(L"EXTENDEDSHOPS_LOADED", nullptr, 0) > 0;
+    const bool converter_may_move = !reloaded && !extshops::esconvert_running_elsewhere();
+    return extshops::folder_migration_summary(extshops::tidy_mod_folder(g_dir, converter_may_move));
+}
+
+void report_tidied_mod_folder(const std::string& line)
+{
+    if (line.empty())
+        return;
+    if (line.find("not moved") != std::string::npos)
+        extshops::log_warn(extshops::LogArea::Core, "CORE-W07", line);
+    else
+        log_line(line);
+}
+
 // VISE's plugin watch is on: this copy runs from plugins\.vise-hot\ and a new .asi is swapped in while the game runs.
 bool runs_from_hot_copy()
 {
@@ -185,7 +210,7 @@ void save_catalog_if_changed(double dt)
     g_since_catalog_save = 0.0;
     extshops::Catalog c;
     if (g_rules.take_catalog_if_changed(c.lists, c.items))
-        extshops::save_catalog_file(g_dir + L"catalog.txt", c);
+        extshops::save_catalog_file(extshops::mod_file(extshops::ModPlace::Cache, L"catalog.txt"), c);
 }
 
 // ---- tick ----------------------------------------------------------------------------------------------------------
@@ -383,7 +408,8 @@ void note_unlisted_hair_nearby(bool npc_styles, double dt)
                 log_line("hairstyles of NPCs nearby that the mod does not list: " + std::to_string(fresh.size()) +
                          " new (" + std::to_string(seen.size()) +
                          " this session), kit(model of the NPC wearing it):" + list.substr(0, 600));
-                if (FILE* f = _wfopen((g_dir + L"unlisted_hair.txt").c_str(), L"a")) {
+                if (FILE* f =
+                        _wfopen(extshops::mod_file(extshops::ModPlace::Cache, L"unlisted_hair.txt").c_str(), L"a")) {
                     for (size_t i = 0; i < fresh.size(); ++i)
                         std::fprintf(f, "%08X %04d-%02d-%02d %02d:%02d:%02d model %08X\n", fresh[i], t.wYear, t.wMonth,
                                      t.wDay, t.wHour, t.wMinute, t.wSecond, wearer[i]);
@@ -419,14 +445,15 @@ void check_load_paths(bool npc_styles, double dt)
             for (const extshops::AppearanceItem& v : extshops::kVirtualStyleKits)
                 check(v.hash);
             if (no_path.size() != before) {
-                if (FILE* f = _wfopen((g_dir + L"no_load_path.txt").c_str(), L"w")) {
+                if (FILE* f =
+                        _wfopen(extshops::mod_file(extshops::ModPlace::Reports, L"no_load_path.txt").c_str(), L"w")) {
                     for (uint32_t kit : no_path)
                         std::fprintf(f, "%08X%s\n", kit, extshops::is_virtual_hair(kit) ? " hair" : "");
                     std::fclose(f);
                 }
                 log_line("load path check: " + std::to_string(no_path.size()) +
                          " offered NPC styles were missing from "
-                         "the kit store with no model file the mod can load (no_load_path.txt); " +
+                         "the kit store with no model file the mod can load (reports\\no_load_path.txt); " +
                          std::to_string(without_model) + " styles have no model file of the mod");
             }
         }
@@ -643,7 +670,7 @@ void write_shop_list_coverage(const extshops::RuleSettings& s, double dt)
     extshops::ListCoverageSwitches switches;
     switches.brows = s.npc_brows;
     switches.body_tattoos = s.npc_body_tattoos;
-    extshops::list_coverage_tick(g_dir, kVersion, switches, dt);
+    extshops::list_coverage_tick(extshops::mod_place(extshops::ModPlace::Reports), kVersion, switches, dt);
 }
 
 void VISE_CALL on_tick(void*, double dt)
@@ -738,8 +765,9 @@ void VISE_CALL on_tick(void*, double dt)
     if (g_dump_requested) {
         g_dump_requested = false;
         log_line("writing style data ...");
-        extshops::dump_style_data(vise::Host(g_host), g_dir + L"ExtendedShops_dump.txt");
-        log_line("style data written to ExtendedShops_dump.txt");
+        extshops::dump_style_data(vise::Host(g_host),
+                                  extshops::mod_file(extshops::ModPlace::Dev, L"ExtendedShops_dump.txt"));
+        log_line("style data written to dev\\ExtendedShops_dump.txt");
     }
 }
 
@@ -922,28 +950,31 @@ void read_developer_switches()
 
 void load_catalog()
 {
-    const extshops::Catalog c = extshops::load_catalog_file(g_dir + L"catalog.txt");
+    const extshops::Catalog c =
+        extshops::load_catalog_file(extshops::mod_file(extshops::ModPlace::Cache, L"catalog.txt"));
     g_rules.load_catalog(c.lists, c.items);
 }
 
 void configure_developer_dumps(const extshops::RuleSettings& s)
 {
     if (s.developer) {
-        extshops::set_kit_dump_path(g_dir + L"ExtendedShops_kits.txt");
+        extshops::set_kit_dump_path(extshops::mod_file(extshops::ModPlace::Dev, L"ExtendedShops_kits.txt"));
         wchar_t folder[MAX_PATH] = {};
         GetPrivateProfileStringW(L"Developer", L"character_kits", L"", folder, MAX_PATH, g_ini.c_str());
         // Once per game session: a reload of the mod does not read the files again.
         if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", nullptr, 0) == 0) {
             SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_LISTED", L"1");
-            extshops::scan_character_kits(folder, g_dir + L"ExtendedShops_character_kits.txt", &log_dev);
+            extshops::scan_character_kits(
+                folder, extshops::mod_file(extshops::ModPlace::Dev, L"ExtendedShops_character_kits.txt"), &log_dev);
         }
         if (folder[0] && GetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", nullptr, 0) == 0) {
             SetEnvironmentVariableW(L"EXTENDEDSHOPS_KITS_SEARCHED", L"1");
             std::vector<uint32_t> keys(std::begin(extshops::kVirtualHairKits), std::end(extshops::kVirtualHairKits));
             for (const extshops::AppearanceItem& a : extshops::kVirtualStyleKits)
                 keys.push_back(a.hash);
-            extshops::search_character_kits(folder, g_dir + L"ExtendedShops_character_kit_places.txt", std::move(keys),
-                                            &log_dev);
+            extshops::search_character_kits(
+                folder, extshops::mod_file(extshops::ModPlace::Dev, L"ExtendedShops_character_kit_places.txt"),
+                std::move(keys), &log_dev);
         }
     }
 }
@@ -952,12 +983,12 @@ void configure_developer_dumps(const extshops::RuleSettings& s)
 void configure_layout_research(const extshops::RuleSettings& s)
 {
     const bool research = s.developer && GetPrivateProfileIntW(L"Developer", L"layout_dump", 0, g_ini.c_str()) != 0;
-    extshops::ui_research_configure(research ? g_dir : std::wstring(), &log_dev);
+    extshops::ui_research_configure(research ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_layout_research(research);
     // 0.32.240 (Nico: own icon on the pause row): the pause menu's list, read only
     const bool pause =
         !research && s.developer && GetPrivateProfileIntW(L"Developer", L"pause_dump", 1, g_ini.c_str()) != 0;
-    extshops::pause_research_configure(pause ? g_dir : std::wstring(), &log_dev);
+    extshops::pause_research_configure(pause ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring(), &log_dev);
     extshops::set_pause_research(pause);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
@@ -973,7 +1004,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
 void pause_body_fit_after_a_crash()
 {
-    const std::wstring dir = g_ini.substr(0, g_ini.find_last_of(L'\\') + 1);
+    const std::wstring dir = extshops::mod_place(extshops::ModPlace::Converter);
     if (g_hot_reloaded) {
         extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
         return;
@@ -1009,13 +1040,15 @@ void configure_body_fit_and_converter()
                                "Styles made for the other body sit at that body's height.");
     }
     pause_body_fit_after_a_crash();
+    // 1.1.0: the converter's files are in converter\ (at the top for a session they could not be moved)
+    const std::wstring converter = extshops::mod_place(extshops::ModPlace::Converter);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
-        extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_convert);
-    extshops::body_fit_load_converted(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1) + L"converted.txt");
+        extshops::convert_early_cleanup(converter, &log_convert);
+    extshops::body_fit_load_converted(converter + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
-    extshops::game_dump_configure(g_image_base, g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_dev);
-    extshops::convert_configure(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), g_ini, g_image_base, &log_convert);
+    extshops::game_dump_configure(g_image_base, g_dir, &log_dev);
+    extshops::convert_configure(converter, g_ini, g_image_base, &log_convert);
 }
 
 // Messages when the mod does something notable or hits a problem (notify.cpp); written with their
@@ -1191,7 +1224,9 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 
     g_dir = plugin_directory();
     CreateDirectoryW(g_dir.c_str(), nullptr);
+    const std::string tidied = move_old_files_into_folders();
     open_log();
+    report_tidied_mod_folder(tidied);
     extshops::log_watch_crashes();
     extshops::process_end_set_handler(&on_game_process_ends);
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
@@ -1200,7 +1235,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
     g_ini = g_dir + L"ExtendedShops.ini";
     g_fresh_ini = GetFileAttributesW(g_ini.c_str()) == INVALID_FILE_ATTRIBUTES;
-    extshops::worn_styles_configure(g_dir + L"ExtendedShops_worn_styles.txt", &log_styles);
+    extshops::worn_styles_configure(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"),
+                                    &log_styles);
     extshops::wheel_probe_configure(g_dir, &log_dev);
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
@@ -1217,10 +1253,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                                            L"back on until the game is restarted.");
     // Kinds corrected by hand (Fix categories, developer=1): the shop tabs, the hair variant groups (made in
     // read_texts_of_the_shop_entries) and the random look file styles by them.
-    extshops::category_fixes_load(g_dir + L"category_fixes.txt", &log_shop);
+    extshops::category_fixes_load(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"), &log_shop);
     // Copies (proven, or marked "same" in the copy check): one of each look in the shops, before the lists, the hair
     // variant groups and the kept styles are made.
-    extshops::style_copies_load(g_dir + L"copy_check.txt", &log_shop);
+    extshops::style_copies_load(extshops::mod_file(extshops::ModPlace::Data, L"copy_check.txt"), &log_shop);
     read_texts_of_the_shop_entries(s);
     g_saved_hair_template = extshops::load_hair_template(g_ini);
     // The template is an item hash of the game, the same in every game and for both characters: the barber's first
@@ -1233,7 +1269,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
-    extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_styles);
+    extshops::kept_styles_configure(kept_options(s), extshops::mod_file(extshops::ModPlace::Data, L"KeptStyles.txt"),
+                                    &log_styles);
     load_random_options(s);
     load_catalog();
     configure_developer_dumps(s);
@@ -1255,7 +1292,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         host_log(VISE_LOG_ERROR, "CORE-E01", "game image 1.0.2.1 not found - plugin disabled");
         return VISE_ERR_UNAVAILABLE;
     }
-    extshops::tattoo_camera_load(g_dir + L"TattooCameras.txt", &log_styles);
+    extshops::tattoo_camera_load(extshops::mod_file(extshops::ModPlace::Data, L"TattooCameras.txt"), &log_styles);
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"tattoo_camera_refresh", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"tattoo_camera_refresh", L"1", g_ini.c_str());
     extshops::tattoo_camera_set_refresh(
@@ -1273,7 +1310,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_outfit_keep_seconds =
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
-    extshops::npc_outfits_configure(g_dir);
+    extshops::npc_outfits_configure(extshops::mod_place(extshops::ModPlace::Cache));
     configure_notices(s);
     configure_own_menu();
     start_update_check();

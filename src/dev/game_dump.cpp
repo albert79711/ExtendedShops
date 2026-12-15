@@ -1,4 +1,5 @@
 #include "dev/game_dump.hpp"
+#include "game/mod_files.hpp"
 #include "dev/dev_triggers.hpp"
 #include "game/thread_stop.hpp"
 
@@ -95,13 +96,13 @@ void game_dump_tick(double dt)
         return;
     g_since = 0.0;
     if (take(L"image_dump.delete")) {
-        DeleteFileW((g_dir + L"image_dump.bin").c_str());
+        DeleteFileW(mod_file(ModPlace::Dev, L"image_dump.bin").c_str());
         log("image dump: deleted");
     }
     if (take(L"image_dump.request") && !g_busy.exchange(true)) {
-        log("image dump: writing image_dump.bin");
+        log("image dump: writing dev\\image_dump.bin");
         join_thread_within(g_thread, 1000, "image dump"); // the one before has ended (g_busy was false)
-        g_path = g_dir + L"image_dump.bin";
+        g_path = mod_file(ModPlace::Dev, L"image_dump.bin");
         g_stop = false;
         g_thread = CreateThread(nullptr, 0, &dump_thread, nullptr, 0, nullptr);
         if (!g_thread)

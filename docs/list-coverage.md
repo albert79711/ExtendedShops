@@ -6,7 +6,7 @@ is opened.
 
 ## How to use it
 Open the shops and tabs you want checked (barbers, both tattoo studios, the nail salon; every NPC tab). A few
-seconds after the last list was put together, `shop_coverage.txt` beside the ini is written anew; the first write
+seconds after the last list was put together, `reports\shop_coverage.txt` is written anew; the first write
 of a session moves the last session's file to `shop_coverage.previous.txt`. It holds:
 
 - per kind (NPC Beard, NPC Beard Color, NPC Tattoo (body) ...): how many styles the mod knows, how many a list held

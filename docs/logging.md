@@ -8,7 +8,7 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check) |
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
-| `install_check_seen.txt` (beside the ini) | The clashing files already told in a message; a new one is told once |
+| `data\install_check_seen.txt` | The clashing files already told in a message; a new one is told once |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before (at the next game start they go to the archive) |
 | `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB (oldest first), checked at every game start |
 | `logs\version.txt` | The version that last cleaned up: the first start of a new version removes log files nothing writes any more (`copy_check.log`, `hot_reload.log`, `AllStyles*.log`, area files of areas that are gone) |
@@ -67,8 +67,8 @@ does. Ini section `[Recorder]` (only read, never written): `record` (1), `max_mb
 |---|---|
 | Native calls of the game's code that are events (its first call, a small answer that changed for the same arguments, a call after a quiet second that asks something else or gets another answer, the same question and answer again only after 30 s, the first call of each native in a scene), with arguments, answer, the trigger before them (`trig=tile:<item>`, `preview:<kit>`, `purchase`, `shop-open:<studio>`, `shop-closed`, `switch-to-jason` / `-lucia`) and the time since it (`after_ms`). A native with more than 40 events in 10 s is muted for a minute | `logs\record.log` |
 | Scenes: <kbd>Ctrl</kbd>+<kbd>F9</kbd> or a file `scene.request` beside the ini (its first line: the scene's name) starts one, the next ends it. `scene start` / `scene end` lines carry game and mod version, character, worn and kept kits, and what was added and removed | `logs\record.log` (`scene=` on every line in between) |
-| Every shop tile highlighted, once per item and character: kind, source, template, kit, price, name, studio, NPC model, item database cells | `data\items.tsv` |
-| The kit properties and texts the shop read for those tiles | `data\kit_properties.tsv`, `data\texts.tsv` |
+| Every shop tile highlighted, once per item and character: kind, source, template, kit, price, name, studio, NPC model, item database cells | `dev\items.tsv` |
+| The kit properties and texts the shop read for those tiles | `dev\kit_properties.tsv`, `dev\texts.tsv` |
 
 Every data row ends with game version, mod version and time. Search it all with `tools/logq.py` (in the repository
 only): `python tools/logq.py --dir <...>\plugins\ExtendedShops scenes`, `calls -s "hair" -n INVENTORY`,
@@ -89,6 +89,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CORE-W04` | the mod's tick ran longer than 3 s: the game waited for it | a slow step (named in the line) or a lock held by another thread | `src/game/safe_lock.cpp` |
 | `CORE-W05` | a lock was asked for again by the thread holding it: the mod went on instead of waiting | a hook called back into the mod while it held its lock | `src/game/safe_lock.cpp` |
 | `CORE-W06` | a thread of the mod did not stop in time at the unload: the unload went on without it | the thread waits on the network, a file or the game (named in the line) | `src/game/thread_stop.cpp` |
+| `CORE-W07` | a file of an earlier version could not be moved into the mod's folders: it is used where it is | the file is open in another program, or no rights to write there | `src/plugin/folder_migration.cpp` |
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
 | `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
@@ -108,7 +109,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W12` | an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back | the copy of the NPC's look the stand-in went into lacked them (the line names the kits) | `src/styles/kept_styles.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
-| `CONV-E01` | esconvert.exe could not be started | file missing (assets\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
+| `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |
 | `CONV-E02` | the game folder was not found: nothing can be converted | an unusual install; set [Convert] game_folder= in the ini | `src/fit/convert.cpp` |
 | `CONV-E03` | the conversion stopped with an error | see convert_errors.txt beside the ini | `src/fit/convert.cpp` |
 | `CONV-W01` | esconvert could not be tied to the game: it may outlive a game crash | Windows refused the job object | `src/fit/convert.cpp` |

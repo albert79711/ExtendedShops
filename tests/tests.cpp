@@ -6,6 +6,7 @@
 
 #include "dev/recorder_filter.hpp"
 #include "plugin/config.hpp"
+#include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
@@ -15,6 +16,7 @@
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
+#include "game/mod_files.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "game/state_file.hpp"
@@ -563,6 +565,130 @@ void zip_holds_its_files()
     CHECK(zip.size() < log.size() / 3);
 }
 
+// The 1.1.0 tidy-up of plugins\ExtendedShops\ (plugin/folder_migration.cpp, game/mod_files.cpp): every file of an
+// earlier version reaches its folder, nothing is lost, a second start moves nothing, and a file that cannot move is
+// used where it is.
+void write_text(const std::wstring& path, const char* text)
+{
+    if (std::FILE* f = _wfopen(path.c_str(), L"wb")) {
+        std::fputs(text, f);
+        std::fclose(f);
+    }
+}
+std::string read_text_of(const std::wstring& path)
+{
+    std::string text;
+    if (std::FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char b[256];
+        size_t n = 0;
+        while ((n = std::fread(b, 1, sizeof b, f)) > 0)
+            text.append(b, n);
+        std::fclose(f);
+    }
+    return text;
+}
+bool file_there(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
+std::wstring fresh_folder(const wchar_t* name)
+{
+    const std::wstring folder = temp_folder() + name + std::to_wstring(GetTickCount64()) + L"\\";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    return folder;
+}
+
+void old_files_move_into_the_mod_folders()
+{
+    const std::wstring f = fresh_folder(L"tidy");
+    write_text(f + L"ExtendedShops.ini", "[ExtendedShops]\n");
+    write_text(f + L"KeptStyles.txt", "kept");
+    write_text(f + L"catalog.txt", "catalog");
+    write_text(f + L"ExtendedShops_worn_styles.txt", "worn");
+    write_text(f + L"converted.txt", "replace 0000000000000001 1 converted\\r1\\a.zdd\n");
+    CreateDirectoryW((f + L"converted").c_str(), nullptr);
+    CreateDirectoryW((f + L"converted\\r1").c_str(), nullptr);
+    write_text(f + L"converted\\r1\\a.zdd", "model");
+    write_text(f + L"esconvert.exe", "exe");
+    CreateDirectoryW((f + L"data").c_str(), nullptr);
+    write_text(f + L"data\\items.tsv", "items");
+    write_text(f + L"someone_elses.txt", "not ours");
+    write_text(f + L"wheel_probe1.request", "");
+
+    mod_files_set_folder(f);
+    FolderMigrationReport r = tidy_mod_folder(f, true);
+    CHECK(r.failed.empty());
+    CHECK(!r.converter_kept_at_top);
+    CHECK(r.moved == 7);
+    CHECK(read_text_of(f + L"data\\KeptStyles.txt") == "kept");
+    CHECK(!file_there(f + L"KeptStyles.txt"));
+    CHECK(read_text_of(f + L"cache\\catalog.txt") == "catalog");
+    CHECK(read_text_of(f + L"reports\\ExtendedShops_worn_styles.txt") == "worn");
+    CHECK(read_text_of(f + L"converter\\converted\\r1\\a.zdd") == "model"); // the list's path still fits its folder
+    CHECK(file_there(f + L"converter\\converted.txt"));
+    CHECK(file_there(f + L"converter\\esconvert.exe"));
+    CHECK(read_text_of(f + L"dev\\items.tsv") == "items");
+    CHECK(file_there(f + L"ExtendedShops.ini"));    // stays at the top
+    CHECK(file_there(f + L"someone_elses.txt"));    // not the mod's: left alone
+    CHECK(file_there(f + L"wheel_probe1.request")); // request files stay at the top
+    CHECK(mod_file(ModPlace::Data, L"KeptStyles.txt") == f + L"data\\KeptStyles.txt");
+    CHECK(mod_place(ModPlace::Converter) == f + L"converter\\");
+
+    // a second start: nothing to do
+    r = tidy_mod_folder(f, true);
+    CHECK(r.moved == 0 && r.set_aside == 0 && r.failed.empty());
+    CHECK(folder_migration_summary(r).empty());
+
+    // an older copy beside a newer one is put aside, never over it; an old copy of a shipped program file goes
+    write_text(f + L"KeptStyles.txt", "old");
+    write_text(f + L"esconvert.exe", "old exe");
+    r = tidy_mod_folder(f, true);
+    CHECK(r.set_aside == 1 && r.dropped_program_files == 1);
+    CHECK(read_text_of(f + L"data\\KeptStyles.txt") == "kept");
+    CHECK(read_text_of(f + L"data\\before-1.1.0\\KeptStyles.txt") == "old");
+    CHECK(!file_there(f + L"esconvert.exe"));
+    CHECK(read_text_of(f + L"converter\\esconvert.exe") == "exe");
+
+    // a file only at the top (not moved yet) is found there
+    write_text(f + L"TattooCameras.txt", "cams");
+    CHECK(mod_file(ModPlace::Data, L"TattooCameras.txt") == f + L"TattooCameras.txt");
+    CHECK(mod_file(ModPlace::Data, L"none.txt") == f + L"data\\none.txt");
+    CHECK(!folder_migration_summary(tidy_mod_folder(f, true)).empty());
+    CHECK(read_text_of(f + L"data\\TattooCameras.txt") == "cams");
+}
+
+void converter_files_move_together_or_stay()
+{
+    const std::wstring f = fresh_folder(L"tidyconv");
+    write_text(f + L"converted.txt", "list");
+    CreateDirectoryW((f + L"converted").c_str(), nullptr);
+    write_text(f + L"kit_parts.txt", "parts");
+    write_text(f + L"category_fixes.txt", "fixes");
+    mod_files_set_folder(f);
+
+    // on a hot reload (or while esconvert runs) the group stays at the top and is used there
+    FolderMigrationReport r = tidy_mod_folder(f, false);
+    CHECK(r.converter_kept_at_top);
+    CHECK(file_there(f + L"converted.txt"));
+    CHECK(mod_place(ModPlace::Converter) == f);
+    CHECK(read_text_of(f + L"data\\category_fixes.txt") == "fixes"); // the rest moves all the same
+
+    // one part that cannot move: everything of the group goes back to the top
+    mod_files_set_folder(f);
+    HANDLE held = CreateFileW((f + L"kit_parts.txt").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    r = tidy_mod_folder(f, true);
+    CloseHandle(held);
+    if (!r.failed.empty()) { // Wine moves open files; Windows does not
+        CHECK(r.converter_kept_at_top);
+        CHECK(r.moved == 0);
+        CHECK(file_there(f + L"converted.txt") && file_there(f + L"converted"));
+        CHECK(!file_there(f + L"converter\\converted.txt"));
+        CHECK(folder_migration_summary(r).find("not moved") != std::string::npos);
+    }
+    mod_files_set_folder(f);
+    r = tidy_mod_folder(f, true);
+    CHECK(!r.converter_kept_at_top && r.failed.empty());
+    CHECK(read_text_of(f + L"converter\\converted.txt") == "list");
+    CHECK(read_text_of(f + L"converter\\kit_parts.txt") == "parts");
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -584,6 +710,8 @@ int main()
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
     zip_holds_its_files();
+    old_files_move_into_the_mod_folders();
+    converter_files_move_together_or_stay();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

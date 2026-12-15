@@ -1,5 +1,7 @@
 // The random look itself: tags, style presets, hair types and colours, and rolling a new look.
 #include "styles/kept_styles_internal.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
@@ -204,8 +206,7 @@ uint8_t hair_type_of(uint32_t key, bool warm = false)
     // out of the hair length rows; the file also feeds the docs (tools/gen_hair_types.py).
     static std::unordered_map<uint32_t, std::vector<uint64_t>> saved;
     static bool saved_read = false;
-    std::wstring path = backup_file();
-    path = path.substr(0, path.find_last_of(L"\\/") + 1) + L"hair_kit_models.txt";
+    const std::wstring path = mod_file(ModPlace::Cache, L"hair_kit_models.txt");
     if (!saved_read) {
         saved_read = true;
         if (FILE* f = _wfopen(path.c_str(), L"r")) {

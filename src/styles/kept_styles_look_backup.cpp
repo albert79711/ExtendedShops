@@ -1,5 +1,7 @@
 // The look before random mode: which style a kit is, the backup file, taking and restoring the backup.
 #include "styles/kept_styles_internal.hpp"
+
+#include "game/mod_files.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -189,11 +191,7 @@ bool g_restore_after_reload = false;
 
 } // namespace
 
-std::wstring backup_file()
-{
-    const size_t slash = g_file.find_last_of(L"\\/");
-    return (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + L"RandomLookBackup.txt";
-}
+std::wstring backup_file() { return mod_file(ModPlace::Data, L"RandomLookBackup.txt"); }
 
 void write_list(std::FILE* f, const char* name, const std::vector<uint32_t>& list)
 {

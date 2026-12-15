@@ -4,6 +4,7 @@
 // is also on the clipboard). Nothing is sent by the mod: a web address cannot carry a file and GitHub takes
 // attachments only from the signed-in player's browser, so the player drags the zip into the form.
 #include "plugin/plugin_internal.hpp"
+#include "game/mod_files.hpp"
 
 #include "game/zip_file.hpp"
 #include "plugin/install_check.hpp"
@@ -211,8 +212,7 @@ void put_file_on_clipboard(const std::wstring& path)
 
 std::wstring write_zip(const PackedReport& pack, const SYSTEMTIME& now)
 {
-    const std::wstring folder = g_dir + L"reports\\";
-    CreateDirectoryW(folder.c_str(), nullptr);
+    const std::wstring folder = extshops::mod_place(extshops::ModPlace::Reports);
     wchar_t stamp[64];
     swprintf(stamp, 64, L"%04u-%02u-%02u_%02u%02u%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
              now.wSecond);
