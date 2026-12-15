@@ -9,6 +9,7 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/process_end.hpp"
 #include "plugin/hot_reload.hpp"
+#include "plugin/update_test_source.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
@@ -1055,6 +1056,26 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
+// developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the
+// whole update flow can be tested without a public release.
+void set_update_test_source()
+{
+    wchar_t folder[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"Developer", L"update_test_folder", L"", folder, MAX_PATH, g_ini.c_str());
+    std::wstring path(folder);
+    if (path.empty() || !g_rules.settings().developer) {
+        extshops::update_test_source_set({});
+        return;
+    }
+    if (path.find(L':') == std::wstring::npos && path.rfind(L"\\\\", 0) != 0)
+        path = g_dir + path; // relative to the mod folder
+    extshops::update_test_source_set(path);
+    log_line("update check: TEST SOURCE " + extshops::narrow(path) +
+             " instead of GitHub (developer=1, [Developer] update_test_folder)");
+    extshops::notify(extshops::Notice::Problem, "update-test",
+                     "Update test: releases are read from " + extshops::narrow(path));
+}
+
 // Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp); a newer one
 // can be downloaded and installed when the game closes (auto_update.cpp, [ExtendedShops] auto_update, off at first).
 void start_update_check()
@@ -1069,6 +1090,7 @@ void start_update_check()
     g_update_check_minutes = std::clamp(
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"update_check_minutes", 30, g_ini.c_str())), 0, 1440);
     const bool download = GetPrivateProfileIntW(L"ExtendedShops", L"auto_update", 0, g_ini.c_str()) != 0;
+    set_update_test_source();
     extshops::auto_update_configure(g_dir, kVersion, download, runs_from_hot_copy());
     if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0 || download)
         extshops::update_check_start(kVersion, &log_update);
