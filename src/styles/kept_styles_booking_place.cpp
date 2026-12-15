@@ -29,28 +29,28 @@ std::string guid_text(const uint64_t (&g)[2])
     return b;
 }
 
-// The parent instance of a game item the player wears that sits in the appearance slot: the game put it there with
-// its own purchase or dressing, so it is the place the shops use.
-bool find_place_from_worn_game_item(uint32_t inventory, KnownPlace& found)
+// The parent the shops' scripts address appearance items under (FIND_GUID_AT_SLOT(inventory, 4)); the slot is the one
+// every purchase record names. A worn game item found under it shows the place is right (logged).
+bool find_appearance_place(uint32_t inventory, KnownPlace& found)
 {
+    uint64_t parent[2];
+    if (!appearance_parent_of(inventory, parent))
+        return false;
+    found.inventory = inventory;
+    found.place.parent[0] = parent[0];
+    found.place.parent[1] = parent[1];
+    found.place.slot = kAppearanceSlot;
     const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     std::vector<uint32_t> on, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
-        return false;
-    for (const uint32_t kit : on) {
-        if (is_virtual_item(kit))
-            continue;
-        uint64_t guid[2], parent[2];
-        if (inventory_guid_and_parent(inventory, kit, kAppearanceSlot, guid, parent) && (parent[0] || parent[1])) {
-            found.inventory = inventory;
-            found.from_item = kit;
-            found.place.parent[0] = parent[0];
-            found.place.parent[1] = parent[1];
-            found.place.slot = kAppearanceSlot;
-            return true;
+    if (ped.valid() && ped_worn_kits(ped, on, parts))
+        for (const uint32_t kit : on) {
+            uint64_t guid[2];
+            if (!is_virtual_item(kit) && inventory_guid_under(inventory, parent, kit, kAppearanceSlot, guid)) {
+                found.from_item = kit;
+                break;
+            }
         }
-    }
-    return false;
+    return true;
 }
 
 } // namespace
@@ -61,14 +61,13 @@ const BookPlace* appearance_place(uint32_t inventory)
         return nullptr; // dev.75: the new place only with developer=1 until a test proved it
     if (g_place.inventory != inventory) {
         KnownPlace found;
-        if (!find_place_from_worn_game_item(inventory, found)) {
-            log("booking: no worn game item of inventory %08X sits in the appearance slot %08X: booked by pathset",
-                inventory, kAppearanceSlot);
+        if (!find_appearance_place(inventory, found)) {
+            log("booking: the appearance parent of inventory %08X is not found: booked by pathset", inventory);
             return nullptr;
         }
         g_place = found;
-        log("booking: appearance parent of inventory %08X is %s (read from the worn game item %08X, slot %08X)",
-            inventory, guid_text(g_place.place.parent).c_str(), g_place.from_item, kAppearanceSlot);
+        log("booking: appearance parent of inventory %08X is %s, slot %08X (worn game item found there: %08X)",
+            inventory, guid_text(g_place.place.parent).c_str(), kAppearanceSlot, g_place.from_item);
     }
     return &g_place.place;
 }
@@ -77,16 +76,14 @@ void forget_appearance_place() { g_place = KnownPlace{}; }
 
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
 {
+    uint64_t parent[2];
+    const bool has_parent = appearance_parent_of(inventory, parent);
     for (const uint32_t item : items) {
-        uint64_t guid[2], parent[2];
-        std::string where;
-        for (const uint32_t slot : {kAppearanceSlot, 0u}) {
-            const bool found = inventory_guid_and_parent(inventory, item, slot, guid, parent);
-            where += slot ? " | appearance slot: " : " | any slot: ";
-            where += found ? "guid " + guid_text(guid) + " parent " + guid_text(parent) : std::string("not found");
-        }
-        log("booking: place of %08X in inventory %08X: count %u, equipped %d%s", item, inventory,
-            inventory_item_count(inventory, item), inventory_item_equipped(inventory, item), where.c_str());
+        uint64_t guid[2];
+        const bool in_slot = has_parent && inventory_guid_under(inventory, parent, item, kAppearanceSlot, guid);
+        log("booking: place of %08X in inventory %08X: count %u, equipped %d, under the appearance parent %s: %s", item,
+            inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
+            has_parent ? guid_text(parent).c_str() : "(not found)", in_slot ? guid_text(guid).c_str() : "not there");
     }
 }
 
@@ -142,8 +139,10 @@ void start_tattoo_test(const std::vector<uint32_t>& kits)
             ++taken;
     std::string in;
     for (const uint32_t k : kits) {
-        char b[24];
-        std::snprintf(b, sizeof b, " %08X:%s", k, insert_kit(coll, k) ? "in" : "NOT in");
+        char b[64];
+        const bool stored = kit_in_store_now(k);
+        std::snprintf(b, sizeof b, " %08X:%s%s", k, insert_kit(coll, k) ? "in" : "NOT in",
+                      stored ? "" : " (not in the kit store)");
         in += b;
     }
     if (!load_outfit_collection(coll)) {

@@ -100,6 +100,7 @@ enum InventoryCall : size_t {
     kBuyableAward,
     kAwardValid,
     kUseStackable,
+    kFindGuidAtSlot,
     kInventoryCallCount
 };
 constexpr NativeSite kInventorySites[kInventoryCallCount] = {
@@ -116,6 +117,7 @@ constexpr NativeSite kInventorySites[kInventoryCallCount] = {
     {"ITEMDATABASE::ITEMDATABASE_IS_BUYABLE_AWARD_VALID", 0xC05BDDEBB318ACDFull, 0x03E8DF10u},
     {"ITEMDATABASE::_ITEMDATABASE_IS_AWARD_VALID", 0xB3F7481910DAB0E5ull, 0x03E8DE50u},
     {"INVENTORY::_INVENTORY_USE_STACKABLE_ITEM", 0x57630A15EAAA0AC4ull, 0x03E8B8B0u},
+    {"INVENTORY::_INVENTORY_FIND_GUID_AT_SLOT", 0x1CBF7518D855D957ull, 0x03E89E30u},
 };
 // "Any slot" for INVENTORY_GET_GUID_FROM_ITEMID; with an empty parent guid the whole inventory is searched.
 // The character's stored outfit (PERSCHAR): the shops' scripts keep the look they put back on after a purchase in
@@ -251,6 +253,30 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
                           {inventory, reinterpret_cast<uint64_t>(&parent[0]), item, slot ? slot : kAnySlot,
                            reinterpret_cast<uint64_t>(&guid[0])},
                           res) &&
+           (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
+}
+
+// The appearance wrapper's parent: what the shops' scripts ask before they address an appearance item
+// (_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out), shared.cs type_0A72FDD31C2E680C).
+bool appearance_parent_of(uint32_t inventory, uint64_t (&parent)[2])
+{
+    uint64_t res[4];
+    parent[0] = parent[1] = 0;
+    return call_inventory(kFindGuidAtSlot, {inventory, 4, reinterpret_cast<uint64_t>(&parent[0])}, res) &&
+           (res[0] & 0xFF) != 0 && (parent[0] != 0 || parent[1] != 0);
+}
+
+// The item's guid when it sits in this slot under this parent (INVENTORY_GET_GUID_FROM_ITEMID with the parent given).
+bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint32_t item, uint32_t slot,
+                          uint64_t (&guid)[2])
+{
+    uint64_t asked[2] = {parent[0], parent[1]};
+    uint64_t res[4];
+    guid[0] = guid[1] = 0;
+    return call_inventory(
+               kGuidOfItem,
+               {inventory, reinterpret_cast<uint64_t>(&asked[0]), item, slot, reinterpret_cast<uint64_t>(&guid[0])},
+               res) &&
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 

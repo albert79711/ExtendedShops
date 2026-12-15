@@ -114,6 +114,9 @@ bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2]);
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60]); // research
+bool appearance_parent_of(uint32_t inventory, uint64_t (&parent)[2]); // _INVENTORY_FIND_GUID_AT_SLOT(inv, 4)
+bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint32_t item, uint32_t slot,
+                          uint64_t (&guid)[2]);
 bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2],
                                uint64_t (&parent)[2]);
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
