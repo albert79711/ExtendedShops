@@ -4,7 +4,21 @@ What changed for players, newest first. The format follows [Keep a Changelog](ht
 Every released version gets a section here and a matching entry under
 [Releases](https://github.com/iMex6K/ExtendedShops/releases).
 
+Each section starts with a short list (`+` added, `-` removed, `~` changed or fixed, one short line each); the
+details follow below it.
+
 ## Unreleased
+
+```diff
++ Status and Logs pages in the mod's menu; logs split per part, with codes and a summary
++ Setup backs up your saves, checks the install and finds more larp forks
++ Copy check for NPC styles with identical game data (ini compare_identical)
+~ NPC beards no longer reach into Lucia's neck and chin
+~ Controller hold button and Focus mode (L3 + R3) reach the game again
+~ Hot reload keeps the shop's ticks, Remove Makeup and badges
+~ Less stutter: NPC tabs, after loading a save, fewer background checks
+~ No crash from a missing converted file or after a game update
+```
 
 ### Added
 

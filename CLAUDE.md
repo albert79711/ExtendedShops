@@ -91,6 +91,8 @@
   branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one with a
   higher number. On a `kVersion` merge conflict keep one line with the new, higher number.
 - What a player notices goes under "Unreleased" in `docs/CHANGELOG.md`; at a release that section gets the version.
+  Every section (and the release notes made from it) starts with a short `diff` block, one short line each: `+`
+  added, `-` removed, `~` changed or fixed; the details follow below it. Keep that block current with each entry.
 - A release is made only when the maintainer says so: `release.yml` (manual, a draft by default), the maintainer
   publishes it, `virustotal.yml` adds the scan results to the notes on the tag.
 
