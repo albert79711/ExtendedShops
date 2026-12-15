@@ -1,5 +1,6 @@
 #include "dev/style_dump.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "generated/appearance_items.hpp"
 #include "generated/catalog_seed.hpp"
 
@@ -22,7 +23,7 @@ struct Caller {
         vise::NativeCall c;
         for (uint64_t a : args)
             c.push_u64(a);
-        if (host.invoke_native(native, c) != VISE_OK)
+        if (invoke_marked(host, "dev", native, c) != VISE_OK)
             return false;
         ret = c.ctx.return_count ? c.ctx.returns[0] : 0;
         return true;

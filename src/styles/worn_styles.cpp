@@ -1,4 +1,5 @@
 #include "styles/worn_styles.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "dev/dev_triggers.hpp"
 
@@ -251,14 +252,15 @@ bool player_worn_kits(const vise::Host& host, std::vector<uint32_t>& kits, std::
                       uint32_t* model)
 {
     vise::NativeCall c;
-    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+    if (invoke_marked(host, "styles", kPlayerPedId, c) != VISE_OK)
         return false;
     const vise::NativeHandle h = c.return_handle();
     const EntityHandle ped{h.lo, h.hi};
     if (model) {
         vise::NativeCall m;
         m.push_handle(h);
-        *model = host.invoke_native(kGetEntityModel, m) == VISE_OK ? static_cast<uint32_t>(m.return_u64()) : 0;
+        *model =
+            invoke_marked(host, "styles", kGetEntityModel, m) == VISE_OK ? static_cast<uint32_t>(m.return_u64()) : 0;
     }
     return ped.valid() && ped_worn_kits(ped, kits, parts);
 }

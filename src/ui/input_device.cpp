@@ -1,4 +1,5 @@
 #include "ui/input_device.hpp"
+#include "game/game_call_mark.hpp"
 
 #include <windows.h>
 
@@ -322,7 +323,7 @@ void input_device_game_tick(const vise_host_api_v1* host)
             vise::NativeCall c;
             c.push_i32(group);
             c.push_u32(kAccept[i].hash);
-            if (h.invoke_native(pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0) {
+            if (invoke_marked(h, "ui", pressed_fn, c) == VISE_OK && (c.return_u64() & 0xFF) != 0) {
                 down = true;
                 break;
             }

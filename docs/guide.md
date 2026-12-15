@@ -655,6 +655,7 @@ scripts in `tools/`).
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
+| `game_call_mark.cpp`, `thread_stop.cpp` | The last game call (named at a crash, a hang and the unload); stopping the mod's threads at an unload with a time limit |
 | `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the Status and Logs pages |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |

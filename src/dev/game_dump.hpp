@@ -9,5 +9,6 @@ namespace extshops {
 
 void game_dump_configure(uintptr_t image_base, const std::wstring& dir, void (*log)(const std::string&));
 void game_dump_tick(double dt);
+void game_dump_stop(); // the unload: a running dump ends and its thread is waited for
 
 } // namespace extshops

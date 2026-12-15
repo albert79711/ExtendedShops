@@ -37,6 +37,10 @@ say in the pull request what you tried there.
 - Never drop a feature or content to get around a bug.
 - Game memory is only read after `readable()`; state files are written to `<name>.tmp` and then moved over the old
   file; shared state is guarded by `SafeMutex`.
+- No try/catch or SEH around game calls. Calls into the game go through the marking wrappers (`game_calls`,
+  `invoke_marked`), and a hook's detour starts with a `GameCallMark`, so a crash names the last game call.
+- Every thread of the mod can be told to stop and is waited for at the unload with a time limit
+  (`join_thread_within`); no detached threads.
 - Test triggers (`*.request` files) only work with `developer=1`.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.

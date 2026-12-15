@@ -1,4 +1,5 @@
 #include "game/log.hpp"
+#include "game/game_call_mark.hpp"
 
 #include "game/log_codes.hpp"
 #include "game/state_file.hpp"
@@ -60,7 +61,8 @@ std::vector<std::pair<int, std::string>> g_early; // lines before log_open: file
 
 std::string g_character;
 SYSTEMTIME g_started{};
-std::string g_previous_end; // how the last session ended, read from its summary at a fresh start
+std::string g_previous_end;       // how the last session ended, read from its summary at a fresh start
+std::string g_previous_last_call; // the last game call that summary names
 uint64_t g_counts[kLogLevelCount] = {};
 uint64_t g_area_counts[kLogAreaCount][kLogLevelCount] = {};
 uint64_t g_repeats_folded = 0;
@@ -195,7 +197,7 @@ void write_line(int index, const char* time, const std::string& rest)
 
 // ---- summary.txt ----------------------------------------------------------------------------------------------------
 
-std::string summary_text(const char* ended)
+std::string summary_text(const char* ended, const std::string& last_call)
 {
     std::string s = "ExtendedShops " + g_settings.version + " - session summary\n";
     s += "started: " + date_text(g_started) + (g_settings.hot_reload ? " (hot reload: counts since then)" : "") + "\n";
@@ -204,8 +206,11 @@ std::string summary_text(const char* ended)
     s += std::string("runner: ") + exe + "\n";
     s += "character: " + (g_character.empty() ? std::string("(not known yet)") : g_character) + "\n";
     s += std::string("ended: ") + ended + "\n";
+    s += "last game call: " + (last_call.empty() ? last_game_call_text() : last_call) + "\n";
     if (!g_previous_end.empty())
         s += "previous session ended: " + g_previous_end + "\n";
+    if (!g_previous_last_call.empty())
+        s += "previous session's last game call: " + g_previous_last_call + "\n";
     s += "\nlines:";
     for (int l = 0; l < kLogLevelCount; ++l)
         s += std::string(l ? "," : "") + " " + kLevelNames[l] + " " + std::to_string(g_counts[l]);
@@ -237,33 +242,37 @@ std::string summary_text(const char* ended)
     return s;
 }
 
-void write_summary(const char* ended)
+void write_summary(const char* ended, const std::string& last_call = {})
 {
     if (!g_open)
         return;
     CreateDirectoryW(logs_dir().c_str(), nullptr);
     const std::wstring path = logs_dir() + L"summary.txt";
     if (std::FILE* f = open_new_version(path)) {
-        const std::string text = summary_text(ended);
+        const std::string text = summary_text(ended, last_call);
         std::fwrite(text.data(), 1, text.size(), f);
         put_new_version(f, path);
     }
 }
 
-std::string read_previous_end(const std::wstring& path)
+// The "ended:" and "last game call:" lines of last session's summary.
+void read_previous_end(const std::wstring& path)
 {
-    std::string end;
+    std::string end, last_call;
     if (std::FILE* f = _wfopen(path.c_str(), L"r")) {
         char line[256];
         while (std::fgets(line, sizeof line, f))
-            if (std::strncmp(line, "ended: ", 7) == 0) {
+            if (std::strncmp(line, "ended: ", 7) == 0)
                 end = line + 7;
-                while (!end.empty() && (end.back() == '\n' || end.back() == '\r'))
-                    end.pop_back();
-            }
+            else if (std::strncmp(line, "last game call: ", 16) == 0)
+                last_call = line + 16;
         std::fclose(f);
     }
-    return end;
+    for (std::string* t : {&end, &last_call})
+        while (!t->empty() && (t->back() == '\n' || t->back() == '\r'))
+            t->pop_back();
+    g_previous_end = end;
+    g_previous_last_call = last_call;
 }
 
 // ---- fresh start: last session's files aside, old ones out ------------------------------------------------------
@@ -311,7 +320,7 @@ void put_last_session_aside()
     }
     const std::wstring summary = logs_dir() + L"summary.txt";
     if (exists(summary)) {
-        g_previous_end = read_previous_end(summary);
+        read_previous_end(summary);
         MoveFileExW(summary.c_str(), (logs_dir() + L"summary.previous.txt").c_str(), MOVEFILE_REPLACE_EXISTING);
     }
     delete_old_archives();
@@ -539,7 +548,7 @@ void log_open(const LogSettings& s)
     // The lock is a critical section: the same thread may take it again in log_warn
     if (!s.hot_reload && !g_previous_end.empty() && g_previous_end.rfind("clean", 0) != 0)
         log_warn(LogArea::Core, "CORE-W03", "the last game session did not end normally (crash or killed)",
-                 {{"last_summary", g_previous_end}});
+                 {{"last_summary", g_previous_end}, {"last_call", g_previous_last_call}});
 }
 
 void log_header(const std::vector<std::pair<std::string, std::string>>& lines)
@@ -553,7 +562,8 @@ void log_close(bool clean)
 {
     char t[16];
     time_now(t);
-    log_info(LogArea::Core, "the mod is unloaded (hot reload or the game is closing)");
+    log_info(LogArea::Core, "the mod is unloaded (hot reload or the game is closing)",
+             {{"last_call", last_game_call_text()}});
     Held held;
     for (LogFile& f : g_files) {
         flush_repeat(f);
@@ -615,7 +625,9 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
             time_now(t);
             LogFile& f = g_files[0];
             flush_repeat(f);
-            write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where);
+            const std::string last_call = last_game_call_text(GetCurrentThreadId());
+            write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where +
+                             " | last_call=\"" + last_call + "\"");
             ++g_counts[0];
             ++g_area_counts[0][0];
             CodeSeen& c = g_codes["CORE-E02"];
@@ -625,7 +637,7 @@ LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
             for (LogFile& file : g_files)
                 if (file.handle != INVALID_HANDLE_VALUE)
                     FlushFileBuffers(file.handle);
-            write_summary(("crash at " + std::string(t, 8) + ": " + where).c_str());
+            write_summary(("crash at " + std::string(t, 8) + ": " + where).c_str(), last_call);
         }
         LeaveCriticalSection(&g_lock.cs);
     }

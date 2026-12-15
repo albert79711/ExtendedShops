@@ -24,4 +24,7 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
 // Developer menu: 1 = move an NPC grill onto the player's own mouth (test), 2 = put it back, 3 = flatten it. Runs in the next tick.
 void fit_test_request(int what);
 
+// The unload: a running vertex search of the fit test ends and its thread is waited for.
+void skeleton_probe_stop();
+
 } // namespace extshops

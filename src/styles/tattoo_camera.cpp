@@ -1,4 +1,5 @@
 #include "styles/tattoo_camera.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/state_file.hpp"
 #include "dev/dev_triggers.hpp"
@@ -150,7 +151,7 @@ bool g_bb_works = true; // off after a refresh the anim script did not answer (t
 bool player_ped(const vise::Host& host, vise::NativeHandle& out)
 {
     vise::NativeCall c;
-    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+    if (invoke_marked(host, "styles", kPlayerPedId, c) != VISE_OK)
         return false;
     out = c.return_handle();
     return out.lo != 0 || out.hi != 0;
@@ -163,7 +164,7 @@ bool set_tile_key(const vise::Host& host, vise::NativeHandle ped, uint32_t value
     c.push_u32(kTileKey);
     c.push_u32(value);
     c.push_i32(-1);
-    return host.invoke_native(kSetBlackboardHash, c) == VISE_OK;
+    return invoke_marked(host, "styles", kSetBlackboardHash, c) == VISE_OK;
 }
 
 uint32_t get_tile_key(const vise::Host& host, vise::NativeHandle ped)
@@ -171,7 +172,7 @@ uint32_t get_tile_key(const vise::Host& host, vise::NativeHandle ped)
     vise::NativeCall c;
     c.push_handle(ped);
     c.push_u32(kTileKey);
-    return host.invoke_native(kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+    return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
 }
 
 bool bb_refresh_start(const vise::Host& host, uint32_t kit, uint32_t stand_in)

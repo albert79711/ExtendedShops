@@ -1,5 +1,6 @@
 // Underwear only while randomizing (so tattoos can be seen): the learned sets, their files and the tick.
 #include "styles/kept_styles_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops {
 
@@ -361,7 +362,7 @@ void underwear_drop_style_sets(const vise::Host& host, EntityHandle ped)
             // Underwear is clothing (kit type > 0); the studio's previewed tattoos are type 0
             vise::NativeCall c;
             c.push_u32(k);
-            if (host.invoke_native(kit_type, c) == VISE_OK && c.return_i32() == 0)
+            if (invoke_marked(host, "styles", kit_type, c) == VISE_OK && c.return_i32() == 0)
                 return true;
         }
         const uint32_t c = kit_category(k);
@@ -490,7 +491,7 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
             for (uint32_t k : on) {
                 vise::NativeCall c;
                 c.push_u32(k);
-                const int t = host.invoke_native(kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
+                const int t = invoke_marked(host, "styles", kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
                 char w[40];
                 std::snprintf(w, sizeof w, " %08X:t%d:c%08X", k, t, kit_category(k));
                 line += w;
@@ -509,7 +510,7 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
             for (uint32_t k : seen[0]) {
                 vise::NativeCall c;
                 c.push_u32(k);
-                const int t = host.invoke_native(kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
+                const int t = invoke_marked(host, "styles", kit_type_probe, c) == VISE_OK ? c.return_i32() : -1;
                 if (t > 0 && !npc_kit_has_model(k))
                     shop_clothes.push_back(k);
             }
@@ -818,7 +819,7 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
     for (uint32_t k : on) {
         vise::NativeCall c;
         c.push_u32(k);
-        const int t = kit_type && host.invoke_native(kit_type, c) == VISE_OK ? c.return_i32() : -1;
+        const int t = kit_type && invoke_marked(host, "styles", kit_type, c) == VISE_OK ? c.return_i32() : -1;
         char w[40];
         std::snprintf(w, sizeof w, " %08X:t%d:c%08X", k, t, kit_category(k));
         line_all += w;

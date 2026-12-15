@@ -1,5 +1,6 @@
 #include <filesystem>
 #include "fit/convert.hpp"
+#include "game/thread_stop.hpp"
 #include "game/log.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -16,7 +17,6 @@
 #include <atomic>
 #include <cstdio>
 #include <mutex>
-#include <thread>
 #include <unordered_map>
 #include <string>
 #include <vector>
@@ -43,7 +43,7 @@ std::atomic<bool> g_measuring{false};
 // The measuring runs (esconvert --measure, one per kind) wait on their own thread. Plugin shutdown (a hot reload)
 // sets the event: the running measure is ended and the thread joined, so it never writes the ini or the log of a
 // copy that is gone (audit item 11).
-std::thread g_measure_thread;
+HANDLE g_measure_thread = nullptr;
 HANDLE g_measure_stop = nullptr;
 // 0.32.356 (Nico 23:59 "do these numbers even match?"): the page showed the model count of convert_models.txt and
 // an old --measure estimate (only the listed models' own files for one body). After a run the real numbers come
@@ -254,36 +254,42 @@ std::string mb(uint64_t b)
     return s;
 }
 
+// The measuring runs, one kind after the other, on their own thread; the event ends them between two kinds.
+DWORD WINAPI measure_kinds(void*)
+{
+    for (int k = 0; k < kConvKinds && WaitForSingleObject(g_measure_stop, 0) != WAIT_OBJECT_0; ++k) {
+        DWORD code = 1;
+        if (!launch(std::wstring(L"--measure --kinds ") + kKindKey[k], true, &code) || code != 0) {
+            log_warn(LogArea::Convert, "CONV-W02",
+                     std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
+            continue;
+        }
+        unsigned done = 0, total = 0;
+        unsigned long long bytes = 0;
+        std::string st, cur;
+        if (read_progress(done, total, bytes, st, cur)) {
+            g_bytes[k] = bytes;
+            ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(bytes));
+            log(std::string(kKindName[k]) + ": " + std::to_string(done) + " of " + std::to_string(total) +
+                " models found, " + mb(bytes));
+        }
+    }
+    DeleteFileW((g_dir + L"convert_progress.txt").c_str());
+    g_measuring = false;
+    return 0;
+}
+
 // Sizes of each kind, once (cached in the ini): esconvert --measure reads only the archives' tables.
 void measure_all()
 {
     if (g_measuring.exchange(true))
         return;
-    if (g_measure_thread.joinable())
-        g_measure_thread.join(); // the run before has ended (g_measuring was false)
+    join_thread_within(g_measure_thread, 1000, "converter measure"); // the run before has ended (g_measuring was false)
     if (!g_measure_stop)
         g_measure_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    g_measure_thread = std::thread([] {
-        for (int k = 0; k < kConvKinds && WaitForSingleObject(g_measure_stop, 0) != WAIT_OBJECT_0; ++k) {
-            DWORD code = 1;
-            if (!launch(std::wstring(L"--measure --kinds ") + kKindKey[k], true, &code) || code != 0) {
-                log_warn(LogArea::Convert, "CONV-W02",
-                         std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
-                continue;
-            }
-            unsigned done = 0, total = 0;
-            unsigned long long bytes = 0;
-            std::string st, cur;
-            if (read_progress(done, total, bytes, st, cur)) {
-                g_bytes[k] = bytes;
-                ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(bytes));
-                log(std::string(kKindName[k]) + ": " + std::to_string(done) + " of " + std::to_string(total) +
-                    " models found, " + mb(bytes));
-            }
-        }
-        DeleteFileW((g_dir + L"convert_progress.txt").c_str());
+    g_measure_thread = CreateThread(nullptr, 0, &measure_kinds, nullptr, 0, nullptr);
+    if (!g_measure_thread)
         g_measuring = false;
-    });
 }
 
 } // namespace
@@ -417,8 +423,7 @@ void stop_measuring()
 {
     if (g_measure_stop)
         SetEvent(g_measure_stop);
-    if (g_measure_thread.joinable())
-        g_measure_thread.join();
+    join_thread_within(g_measure_thread, 7000, "converter measure");
     if (g_measure_stop)
         ResetEvent(g_measure_stop);
 }

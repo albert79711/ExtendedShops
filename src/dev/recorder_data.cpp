@@ -12,6 +12,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/text.hpp"
 #include "generated/appearance_items.hpp"
@@ -161,7 +162,7 @@ std::string item_row(const vise::Host& host, uint32_t item)
     c.push_u64(item);
     c.push_u64(reinterpret_cast<uint64_t>(cells));
     c.push_u64(0);
-    const bool filled = host.invoke_native(kFilloutItemInfo, c) == VISE_OK && (c.return_u64() & 0xFF) != 0;
+    const bool filled = invoke_marked(host, "dev", kFilloutItemInfo, c) == VISE_OK && (c.return_u64() & 0xFF) != 0;
     std::string info = filled ? std::string() : std::string("-");
     for (int i = 0; filled && i < 12; ++i)
         info += (i ? " " : "") + hex(cells[i]);

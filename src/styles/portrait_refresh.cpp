@@ -6,6 +6,7 @@
 #include <initializer_list>
 #include <vector>
 
+#include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "styles/kept_styles.hpp"
 
@@ -66,7 +67,7 @@ Ret call(const vise::Host& host, uint64_t native, std::initializer_list<uint64_t
     for (uint64_t a : args)
         c.push_u64(a);
     Ret r;
-    r.ok = host.invoke_native(native, c) == VISE_OK;
+    r.ok = invoke_marked(host, "styles", native, c) == VISE_OK;
     r.r0 = c.ctx.returns[0];
     r.r1 = c.ctx.returns[1];
     return r;
@@ -178,7 +179,7 @@ void portrait_refresh_tick(const vise::Host& host, double dt)
     const double step = g_since_check;
     g_since_check = 0.0;
     vise::NativeCall loading;
-    if (host.invoke_native(kLoadingScreen, loading) != VISE_OK || loading.return_bool()) {
+    if (invoke_marked(host, "styles", kLoadingScreen, loading) != VISE_OK || loading.return_bool()) {
         for (Watched& w : g_watch)
             w = {}; // after a load everything is drawn once more
         return;

@@ -94,6 +94,13 @@
   `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
+- No try/catch or SEH around game calls: it only hides a crash. A call into the game goes through a wrapper that
+  marks it (`game_calls`, VISE natives through `invoke_marked`, never `host.invoke_native` itself) and a new hook's
+  detour starts with a `GameCallMark` (`game/game_call_mark.hpp`): crash, hang and unload lines name the last mark.
+  Names are string literals; the mark costs a few stores, nothing more.
+- Every thread the mod starts has a stop signal (an event or a flag of its unit) and is waited for at the unload with
+  `join_thread_within` (`game/thread_stop.hpp`), which names a thread that does not end in time (CORE-W06) and goes
+  on. No `detach()`, no wait without a limit.
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
 - Everything logs through `game/log.hpp`: a level (Error, Warn, Info; Debug and Trace only with `developer=1`), an area
   (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error, a fixed

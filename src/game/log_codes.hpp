@@ -30,6 +30,8 @@ inline constexpr LogCode kLogCodes[] = {
      "a slow step (named in the line) or a lock held by another thread", "game/safe_lock.cpp"},
     {"CORE-W05", "a lock was asked for again by the thread holding it: the mod went on instead of waiting",
      "a hook called back into the mod while it held its lock", "game/safe_lock.cpp"},
+    {"CORE-W06", "a thread of the mod did not stop in time at the unload: the unload went on without it",
+     "the thread waits on the network, a file or the game (named in the line)", "game/thread_stop.cpp"},
     {"SHOP-W01", "a style asks the shop for its own kits in a loop", "how that style is sorted in the game's tables",
      "shop/native_aliases.cpp"},
     {"SHOP-W02", "the mod's logo was dropped from the game's picture store", "memory pressure in the game",

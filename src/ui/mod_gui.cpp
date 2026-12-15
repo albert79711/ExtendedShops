@@ -1,4 +1,6 @@
 #include "ui/mod_gui.hpp"
+#include "game/thread_stop.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "ui_font.hpp"
 #include "game/text.hpp"
@@ -1301,7 +1303,7 @@ void block_controls(const vise::Host& host)
         c.push_i32(0);
         c.push_u32(a);
         c.push_bool(false);
-        host.invoke_native(disable, c);
+        invoke_marked(host, "ui", disable, c);
     }
 }
 
@@ -1314,7 +1316,7 @@ void pause_look(const vise::Host& host, bool on)
         return;
     vise::NativeCall c;
     c.push_u32(kPauseLook);
-    const bool ok = host.invoke_native(fn, c) == VISE_OK;
+    const bool ok = invoke_marked(host, "ui", fn, c) == VISE_OK;
     SetEnvironmentVariableW(L"EXTSHOPS_GUI_LOOK", on && ok ? L"1" : nullptr);
 }
 
@@ -1449,11 +1451,7 @@ void gui_stop()
     const DWORD id = g_thread_id.exchange(0);
     if (id)
         PostThreadMessageW(id, WM_QUIT, 0, 0);
-    if (g_thread) {
-        WaitForSingleObject(g_thread, 1000);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-    }
+    join_thread_within(g_thread, 1000, "mod window");
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }

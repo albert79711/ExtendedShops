@@ -1,5 +1,6 @@
 // The random look itself: tags, style presets, hair types and colours, and rolling a new look.
 #include "styles/kept_styles_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 #include <array>
 
@@ -591,7 +592,8 @@ void set_makeup_fading_back(const vise::Host& host, uint32_t model)
         vise::NativeCall c;
         c.push_u32(character);
         c.push_i32(0);
-        const int rc = host.invoke_native(0xB21EAEECFFE1B337ull, c); // PERSCHAR::_TRIGGER_PERSCHAR_MAKEUP_DEGRADATION
+        const int rc =
+            invoke_marked(host, "styles", 0xB21EAEECFFE1B337ull, c); // PERSCHAR::_TRIGGER_PERSCHAR_MAKEUP_DEGRADATION
         static bool logged = false;
         if (!logged || rc != VISE_OK) {
             logged = true;

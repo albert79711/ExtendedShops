@@ -2,6 +2,7 @@
 // of the mod's styles over the shops, and which items a tattoo camera can borrow.
 #include "shop/native_hooks_internal.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
 
@@ -825,6 +826,7 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
 
 void detour_set_entries(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_set_entries");
     const HookTimer timer(Timed::ItemLists);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     answer_set_entries(c);

@@ -1,5 +1,6 @@
 // Random mode's controls: the pad thread, the keyboard, the side panel's rows and their value changes.
 #include "styles/kept_styles_internal.hpp"
+#include "game/thread_stop.hpp"
 
 namespace extshops {
 
@@ -13,9 +14,10 @@ SetMaskFn g_set_mask = nullptr;
 
 GetMaskFn g_get_mask = nullptr;
 
-std::thread g_pad_thread;
-
+namespace {
+HANDLE g_pad_thread = nullptr;
 std::atomic<bool> g_pad_stop{false};
+} // namespace
 
 namespace {
 
@@ -269,7 +271,7 @@ void pad_thread_main()
 
 void pad_thread_start()
 {
-    if (g_pad_thread.joinable())
+    if (g_pad_thread)
         return;
     if (HMODULE proxy = GetModuleHandleW(L"xinput1_4.dll")) {
         g_raw_state =
@@ -285,7 +287,13 @@ void pad_thread_start()
     log_random("random look controller: raw pad %s, button mask %s", g_raw_state ? "yes" : "NO",
                g_set_mask ? "yes" : "no (the game sees the buttons)");
     g_pad_stop = false; // Runs without a pad too (it reads the keys for the purchase guard)
-    g_pad_thread = std::thread(pad_thread_main);
+    g_pad_thread = CreateThread(
+        nullptr, 0,
+        [](void*) -> DWORD {
+            pad_thread_main();
+            return 0;
+        },
+        nullptr, 0, nullptr);
 }
 
 void random_message(const vise::Host& host, const std::string& line)
@@ -295,6 +303,12 @@ void random_message(const vise::Host& host, const std::string& line)
 }
 
 } // namespace
+
+void pad_thread_stop()
+{
+    g_pad_stop = true; // the loop looks at it every 4 ms
+    join_thread_within(g_pad_thread, 1000, "random look controller");
+}
 
 bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script thread)
 

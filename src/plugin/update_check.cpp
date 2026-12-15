@@ -1,4 +1,5 @@
 #include "plugin/update_check.hpp"
+#include "game/thread_stop.hpp"
 #include "game/log.hpp"
 #include "plugin/auto_update.hpp"
 #include "plugin/release_info.hpp"
@@ -172,10 +173,8 @@ void update_check_stop()
 {
     if (!g_thread)
         return;
-    g_abort.abort();
-    WaitForSingleObject(g_thread, kTimeoutMs * 2);
-    CloseHandle(g_thread);
-    g_thread = nullptr;
+    g_abort.abort(); // cuts the request short: the thread ends at once
+    join_thread_within(g_thread, kTimeoutMs, "update check");
 }
 
 } // namespace extshops

@@ -1,4 +1,5 @@
 #include "ui/overlay_toast.hpp"
+#include "game/thread_stop.hpp"
 #include "ui_font.hpp"
 #include "ui/game_window.hpp"
 #include "ui/input_device.hpp"
@@ -1230,11 +1231,7 @@ void overlay_stop()
     const DWORD id = g_thread_id.exchange(0);
     if (id)
         PostThreadMessageW(id, WM_QUIT, 0, 0);
-    if (g_thread) {
-        WaitForSingleObject(g_thread, 1000);
-        CloseHandle(g_thread);
-        g_thread = nullptr;
-    }
+    join_thread_within(g_thread, 1000, "message window");
 }
 
 bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
