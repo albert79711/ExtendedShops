@@ -13,7 +13,7 @@ how it works inside. For the short version, see the [README](../README.md).
 - [Your choice](#your-choice): the four presets
 - [Screenshots](#screenshots)
 - [Features](#features): [In the shops](#in-the-shops) · [NPC styles](#npc-styles) · [Fitted to your body](#fitted-to-your-body) · [Random look](#random-look) · [Removing the mod's styles](#removing-the-mods-styles-again)
-- [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files)
+- [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Other mods](#other-mods)
 - [Known issues](#known-issues)
 - [Found a bug?](#found-a-bug)
@@ -35,15 +35,16 @@ how it works inside. For the short version, see the [README](../README.md).
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
 > [!WARNING]
-> **Back up your saves first.** I recommend copying your save games somewhere safe before you install the mod. It
-> should not harm them, but you never know.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup of the next release
+> (after 1.0.31) does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
+> your save games somewhere safe yourself.
 
 ### Requirements
 
 | | |
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. Only this build: the mod checks every address it touches and switches the affected feature off when the code does not match, so on other builds it does nothing useful |
-| **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14) |
+| **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
 | **[VISE](https://github.com/letilav0/VISE)** | **0.5.0** or newer recommended: it brings the ExtendedShops row in the game's pause menu. 0.4.0 still loads the mod, the menu then opens through vise-menu only. The setup program can install VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
 | **Disk space** | For the conversion: room for the fitted copies (the menu shows the size per kind before you start) |
@@ -55,6 +56,12 @@ how it works inside. For the short version, see the [README](../README.md).
 > itself (or lets you pick one), backs up your saves first, installs VISE if you want, copies the files, adds an
 > uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
+>
+> The save backup, the check afterwards and the wider runner search comes with the next release after 1.0.31. Saves go to
+> `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
+> opens the folder). If the setup finds no saves, it says so and installs anyway. Runner missing, or saves somewhere
+> else? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
+> runner, a folder to search or its save folder, save, then **Search again**. [How runners.ini reads](../tools/installer/README.md#finding-runners-runnersini)
 
 > [!NOTE]
 > **Virus scanner warnings on the setup program.** A few scanners flag `ExtendedShops-Setup-<version>.exe` and the
@@ -108,7 +115,10 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
 one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in.
+in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From the
+next release after 1.0.31 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
+tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
+badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
 > [!IMPORTANT]
 > The game's item tables are only extended once per session, so new styles and new menu entries from an update need a
@@ -275,6 +285,9 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   menu. <kbd>B</kbd> / <kbd>Esc</kbd> ends it
 - **Move** with the D-pad or the arrow keys, change a value with left / right, confirm with <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + D-pad down or <kbd>H</kbd> hides the panel for screenshots
+- **The hold button stays the game's:** <kbd>R3</kbd> (or whichever hold button you set) only belongs to the mod
+  together with a D-pad button of a combo, so Focus mode (<kbd>L3</kbd> + <kbd>R3</kbd>) works as usual (fixed after
+  1.0.31)
 
 <details>
 <summary><b>Every row of the panel</b></summary>
@@ -350,6 +363,8 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Logs** | The log files with their sizes, open the log folder, remove old logs, clear all logs |
 | **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
 
+**Status** and **Logs** comes with the next release after 1.0.31.
+
 The bottom row shows the keys for the device you use:
 
 | | Controller | Keyboard |
@@ -393,6 +408,7 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
+| `compare_identical` | 0 | For sorting out copies: NPC styles whose kit data is identical to another style's stand together at the front of their tab, tiles named with the group (`· D12`, plus `= <name>` when a style the game sells has the same data). List: [identical_styles.md](styles/identical_styles.md). Also adds **Check copies** on top of the random look panel: each group's styles put on you in turn (left / right), groups up / down, A same, X different; verdicts go to `copy_check.txt`, the look comes back when random mode ends. Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
@@ -485,7 +501,7 @@ All in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
-| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`), `summary.txt` (counts and codes of the session), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`), `summary.txt` (counts and codes of the session), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
@@ -503,6 +519,14 @@ All in `bin\plugins\ExtendedShops\`:
 <a name="logs"></a>
 
 ### Logs
+
+This way of logging comes with the next release after 1.0.31; 1.0.31 writes everything into `ExtendedShops.log`.
+
+`ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
+error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
+`update`, `dev` and `reload` (hot reloads). `logs\summary.txt` counts the lines and codes of each session and says how
+it ended; it is written when the game closes, a second after any warning or error, and at a crash, with the place
+where it crashed. A crash it could not see is named at the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
@@ -545,8 +569,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
-**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of the log;
-nothing is sent). Attach it, or add by hand:
+**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of
+`vise.log`, `summary.txt`, the end of `ExtendedShops.log` and of every part's log; nothing is sent). Attach it, or add by hand:
 
 1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
    `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.
@@ -612,7 +636,7 @@ scripts in `tools/`).
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
-| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera |
+| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
@@ -627,7 +651,7 @@ scripts in `tools/`).
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
-| `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
+| `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
 
 </details>
 
@@ -677,7 +701,7 @@ The short version:
 [`docs/styles`](styles) lists everything the mod offers, generated from the game's files: the game's own style
 items (with the shops that sell them and the shops the mod adds them to), the NPC styles (kind, shop and which NPC
 models wear them), the [style check](styles/style_check.md) of all NPC styles (unique, variant or not comparable)
-and the [hairstyle groups](styles/hair_duplicates.md) by 3D model. GitHub shows the CSV files as searchable
+and the [hairstyle groups](styles/hair_duplicates.md) by 3D model and the [styles with identical kit data](styles/identical_styles.md). GitHub shows the CSV files as searchable
 tables.
 
 ### Building

@@ -13,7 +13,7 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 - [Deine Wahl](#deine-wahl): die vier Voreinstellungen
 - [Screenshots](#screenshots)
 - [Funktionen](#funktionen): [In den Shops](#in-den-shops) · [NPC-Styles](#npc-styles) · [Passend für deinen Körper](#passend-für-deinen-körper) · [Zufalls-Look](#zufalls-look) · [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
-- [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien)
+- [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
 - [Andere Mods](#andere-mods)
 - [Bekannte Probleme](#bekannte-probleme)
 - [Fehler gefunden?](#fehler-gefunden)
@@ -35,15 +35,16 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > alles für dich). Die `ExtendedShops-<version>.zip` ist nur für die Installation von Hand.
 
 > [!WARNING]
-> **Sichere zuerst deine Speicherstände.** Ich empfehle, deine Spielstände vor der Installation an einen sicheren Ort
-> zu kopieren. Der Mod sollte ihnen nicht schaden, aber man weiß ja nie.
+> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
+> nächsten Releases (nach 1.0.31) macht das vor der Installation für dich, siehe [Installieren](#installieren). Mit
+> einem älteren Setup oder der Zip-Datei kopier deine Spielstände selbst an einen sicheren Ort.
 
 ### Voraussetzungen
 
 | | |
 |---|---|
 | **Spiel** | GTA VI, Xbox-Series-Build **1.0.2.1**. Nur dieser Build: der Mod prüft jede Adresse, die er anfasst, und schaltet die betroffene Funktion ab, wenn der Code nicht passt, auf anderen Builds tut er also nichts Sinnvolles |
-| **Runner** | Ein larp-basierter Runner: LarpCity (getestet mit CNF / LarpCity v1.2.6) oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14) |
+| **Runner** | Ein larp-basierter Runner: LarpCity (getestet mit CNF / LarpCity v1.2.6) oder [Vodka](https://github.com/Viztay/vodka-Copia) (getestet mit 0.4.14). Das Setup findet auch andere larp-Forks und zeigt sie als ungetestet |
 | **[VISE](https://github.com/letilav0/VISE)** | Empfohlen **0.5.0** oder neuer: damit gibt es die ExtendedShops-Zeile im Pause-Menü des Spiels. Mit 0.4.0 lädt der Mod auch noch, das Menü öffnet sich dann nur über vise-menu. Das Setup-Programm kann VISE für dich installieren |
 | **Optional** | `vise-menu.asi` (gehört zu VISE): dessen <kbd>F4</kbd>-Menü hat ebenfalls einen Eintrag, der das Menü des Mods öffnet |
 | **Speicherplatz** | Für die Umwandlung: Platz für die angepassten Kopien (das Menü zeigt die Größe pro Art vor dem Start) |
@@ -55,6 +56,13 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > selbst (oder du wählst einen aus), sichert zuerst deine Spielstände, installiert auf Wunsch VISE, kopiert die
 > Dateien, legt einen Uninstaller an und prüft danach den Ordner (VISE, die Dateien der Mod, bekannte störende Mods).
 > Siehe [tools/installer](../tools/installer/README.md). Die Schritte unten sind dasselbe von Hand.
+>
+> Die Sicherung der Spielstände, die Prüfung danach und die breitere Runner-Suche kommt mit dem nächsten Release nach 1.0.31. Die
+> Spielstände landen in `%LOCALAPPDATA%\ExtendedShops\Save backups` (pro Spielstand-Ordner bleiben die neuesten drei;
+> **Save backups** auf der letzten Seite öffnet den Ordner). Findet das Setup keine Spielstände, sagt es das und
+> installiert trotzdem. Runner fehlt oder Spielstände liegen woanders? **Runner settings (runners.ini)** auf der Seite
+> Runner folders öffnet deine eigene Runner-Liste im Editor: Runner, Suchordner oder Spielstand-Ordner eintragen,
+> speichern, dann **Search again**. [So liest sich runners.ini](../tools/installer/README.md#finding-runners-runnersini)
 
 > [!NOTE]
 > **Virenscanner-Warnungen beim Setup-Programm.** Einzelne Scanner schlagen bei `ExtendedShops-Setup-<version>.exe`
@@ -112,6 +120,10 @@ zeigt, ein neuer Tab kann also ein paar Sekunden zum Füllen brauchen; wirkt ein
 Das neue Setup-Programm starten; es behält deine Einstellungen und fragt nach, bevor es eine ältere Version über eine
 neuere installieren würde. Von Hand: Spiel schließen und den `bin`-Ordner des Releases über die alten Dateien kopieren.
 Mit `enable_plugin_watch = true` in der `vise.ini` geht das auch bei laufendem Spiel; VISE tauscht die Version dann aus.
+Ab dem nächsten Release nach 1.0.31 übernimmt die neue Kopie den Shop-Besuch der alten: gerade gekauftes Make-up behält
+sein Häkchen und **Remove Makeup**, nicht gekaufte Vorschauen gehen trotzdem wieder ab, und die Styles der anderen Figur
+behalten Namen und Abzeichen. Ein Shop-Menü, das beim Austausch offen ist, zeichnet sich nicht selbst neu; verlass den
+Shop und geh wieder hinein.
 
 > [!IMPORTANT]
 > Die Item-Tabellen des Spiels werden nur einmal pro Sitzung erweitert, neue Styles und neue Menüpunkte aus einem
@@ -283,6 +295,9 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   Menü des Mods. <kbd>B</kbd> / <kbd>Esc</kbd> beendet ihn
 - **Bewegen** mit Steuerkreuz oder Pfeiltasten, Wert ändern mit links / rechts, bestätigen mit <kbd>A</kbd> /
   <kbd>Enter</kbd>. <kbd>R3</kbd> + Steuerkreuz runter oder <kbd>H</kbd> blendet das Panel für Screenshots aus
+- **Die Halte-Taste bleibt beim Spiel:** <kbd>R3</kbd> (oder die Halte-Taste, die du eingestellt hast) gehört dem Mod
+  nur zusammen mit einer Steuerkreuz-Taste einer Kombination, der Fokus-Modus (<kbd>L3</kbd> + <kbd>R3</kbd>) geht also
+  wie gewohnt (behoben nach 1.0.31)
 
 <details>
 <summary><b>Alle Zeilen des Panels</b></summary>
@@ -359,6 +374,8 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Logs** | Die Log-Dateien mit ihrer Größe, Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren |
 | **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
 
+**Status** und **Logs** kommt mit dem nächsten Release nach 1.0.31.
+
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
 | | Controller | Tastatur |
@@ -403,6 +420,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
+| `compare_identical` | 0 | Zum Aussortieren von Kopien: NPC-Styles, deren Kit-Daten mit einem anderen Style identisch sind, stehen vorne im Tab beieinander, Kacheln mit ihrer Gruppe benannt (`· D12`, dazu `= <Name>`, wenn ein Style des Spiels dieselben Daten hat). Liste: [identical_styles.md](styles/identical_styles.md). Dazu oben im Zufalls-Look-Panel **Check copies**: die Styles jeder Gruppe nacheinander an dir (links / rechts), Gruppen hoch / runter, A gleich, X verschieden; das Ergebnis steht in `copy_check.txt`, der Look kommt zurück, wenn der Zufallsmodus endet. Braucht einen Neustart |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |
@@ -497,7 +515,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
-| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`), `summary.txt` (Zählung und Codes der Sitzung), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Codes: [logging.md](logging.md) |
+| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`), `summary.txt` (Zählung und Codes der Sitzung), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
 | `TattooCameras.txt` | Die Kameras, die du für NPC-Tattoos gewählt hast |
 | `catalog.txt` | Shop-Listen und Artikel, die der Mod beim Spielen gelernt hat |
@@ -511,6 +529,28 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
 
 </details>
+
+<a name="logs"></a>
+
+### Logs
+
+Diese Art zu loggen kommt mit dem nächsten Release nach 1.0.31; 1.0.31 schreibt alles in `ExtendedShops.log`.
+
+`ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
+jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
+`fit`, `ui`, `update`, `dev` und `reload` (Hot Reloads). `logs\summary.txt` zählt die Zeilen und Codes jeder Sitzung und
+sagt, wie sie endete; sie wird beim Schließen des Spiels geschrieben, eine Sekunde nach jeder Warnung oder jedem Fehler
+und bei einem Absturz, mit der Stelle, an der er passierte. Einen Absturz, den sie nicht sehen konnte, nennt sie beim
+nächsten Start.
+
+Jede Zeile hat dieselben Spalten: `Zeit | Stufe | Bereich | Code | Text | Schlüssel=Wert`. Stufen sind `ERROR`, `WARN`,
+`INFO` (immer geschrieben) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat einen festen
+Code wie `CONV-E01`; [logging.md](logging.md) listet sie mit Bedeutung und wahrscheinlicher Ursache. Dieselbe Zeile
+viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN`. Die Logs räumen sich selbst auf: eine
+volle Datei kommt nach `logs\archive\`, die Dateien der letzten Sitzung bleiben als `.previous.log`, und archivierte
+Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
+`level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (mit `developer=1`: `all` oder eine Liste wie
+`styles,convert`), `archive_days`, `archive_mb`.
 
 <a name="andere-mods"></a>
 
@@ -551,7 +591,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods schreibt **About** →
 **Report a problem** eine Berichtsdatei nach `plugins\ExtendedShops\reports\` (Version, Runner, Einstellungen, getragene Styles, das Ende
-des Logs; es wird nichts gesendet). Häng sie an, oder leg von Hand dazu:
+der `vise.log`, `summary.txt`, das Ende von `ExtendedShops.log` und von jedem Teil-Log; es wird nichts gesendet). Häng sie an, oder leg von Hand dazu:
 
 1. `ExtendedShops.log` und den Ordner `logs` aus `bin\plugins\ExtendedShops\` (nach einem Absturz auch die
    `.previous.log`-Dateien, weil der nächste Start neue Logs beginnt) und `bin\vise.log`.
@@ -595,7 +635,7 @@ den Vergleich aller NPC-Styles mit denen des Spiels ([`style_check.csv`](styles/
 [`docs/styles`](styles) listet alles, was der Mod anbietet, erzeugt aus den Dateien des Spiels: die Style-Artikel
 des Spiels (mit den Shops, die sie verkaufen, und denen, die der Mod ergänzt), die NPC-Styles (Art, Shop und welche
 NPC-Modelle sie tragen), die [Style-Prüfung](styles/style_check.md) aller NPC-Styles (einzigartig, Variante oder
-nicht prüfbar) und die [Frisuren-Gruppen](styles/hair_duplicates.md) nach 3D-Modell. GitHub zeigt die
+nicht prüfbar) und die [Frisuren-Gruppen](styles/hair_duplicates.md) nach 3D-Modell und die [Styles mit identischen Kit-Daten](styles/identical_styles.md). GitHub zeigt die
 CSV-Dateien als durchsuchbare Tabellen.
 
 ### Selbst bauen

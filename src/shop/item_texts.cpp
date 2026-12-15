@@ -5,6 +5,7 @@
 #include "generated/appearance_items.hpp"
 #include "shop/shop_tabs.hpp"
 #include "generated/hair_duplicates.hpp"
+#include "generated/identical_styles.hpp"
 #include "styles/hair_variants.hpp"
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
@@ -52,6 +53,28 @@ struct VariantName {
 std::vector<VariantName> g_variant_names;
 constexpr size_t kVariantNameBytes = 96;
 std::atomic<bool> g_ready{false};
+
+using IdenticalGroups = std::unordered_map<uint32_t, const IdenticalStyle*>; // kit -> its entry
+
+IdenticalGroups identical_groups_by_kit()
+{
+    IdenticalGroups out;
+    for (const IdenticalStyle& s : kIdenticalStyles)
+        out.emplace(s.kit, &s);
+    return out;
+}
+
+// " · D<group>", with " = <name>" when a style the game sells has the same data; empty for any other style.
+std::string identical_suffix(const IdenticalGroups& groups, uint32_t kit)
+{
+    const auto it = groups.find(kit);
+    if (it == groups.end())
+        return {};
+    char text[64];
+    std::snprintf(text, sizeof text, " \xC2\xB7 D%u%s%s", static_cast<unsigned>(it->second->group),
+                  it->second->game_name ? " = " : "", it->second->game_name ? it->second->game_name : "");
+    return text;
+}
 
 // Texts added after the table above was built (tab titles that depend on the game's shop tree). A fixed block,
 // filled front to back: the game may hold a pointer to an entry.
@@ -101,7 +124,7 @@ uint32_t part_of_label() { return kPartOfLabel; }
 uint32_t free_with_label() { return kFreeWithLabel; }
 
 void item_texts_configure(const std::string& mod_name, const std::string& npc_tab, bool hair_groups,
-                          const std::string& variant_word)
+                          const std::string& variant_word, bool identical_groups)
 {
     if (g_ready.load())
         return; // the game may hold our entries: they stay as they are for the session
@@ -124,7 +147,8 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     texts.push_back({kNpcPiercingTabNode, npc_tab.empty() ? "NPCs" : npc_tab, {}});
     for (uint32_t tab : {kNpcBeardTabNode, kNpcBeardColorTabNode, kNpcGrillzTabNode})
         texts.push_back({tab, npc_tab.empty() ? "NPCs" : npc_tab, {}});
-    char name[48];
+    const IdenticalGroups identical = identical_groups ? identical_groups_by_kit() : IdenticalGroups{};
+    char name[96];
     // Numbered per kind in the order of the lists (sorted by key), so a style keeps its number.
     // Hairstyles of one 3D model are one tile with variants and count once (Nico 16:57): they share the
     // number, the tile's name shows the variant shown now (a text buffer of its own, rewritten on each step).
@@ -153,13 +177,14 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", kind_name(StyleGroup::Hair, 0), number,
                           static_cast<unsigned>(dup->group));
         else
-            std::snprintf(name, sizeof name, "%s %zu", kind_name(StyleGroup::Hair, 0), number);
+            std::snprintf(name, sizeof name, "%s %zu%s", kind_name(StyleGroup::Hair, 0), number,
+                          identical_suffix(identical, kit).c_str());
         const uint32_t count = hair_variant_count(kit);
         if (count > 1 && tile != kit) {
             uint32_t k = 0;
             while (k < count && hair_variant_at(tile, k) != kit)
                 ++k;
-            char full[96];
+            char full[kVariantNameBytes];
             std::snprintf(full, sizeof full, "%s \xC2\xB7 %s %u", name, variant_word.c_str(), k + 1);
             texts.push_back({mix(kit), full, {}});
         } else if (count > 1) {
@@ -181,7 +206,7 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
         if (it == counters.end())
             it = counters.insert(counters.end(), {kind, 0});
-        std::snprintf(name, sizeof name, "%s %zu", kind, ++it->n);
+        std::snprintf(name, sizeof name, "%s %zu%s", kind, ++it->n, identical_suffix(identical, v.hash).c_str());
         texts.push_back({mix(v.hash), name, {}});
     }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });

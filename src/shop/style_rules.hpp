@@ -42,6 +42,7 @@ struct RuleSettings {
     bool hair_variant_native = true;   // The game's own variant groups (menu tree) for those tiles
     bool hair_variant_tiles = true;    // NPC hairstyles of one 3D model = one tile, D-pad up / down = variant
     bool compare_hair = false;         // NPC hair tab sorted by 3D model, shop hairstyles of the same model beside them
+    bool compare_identical = false;    // NPC styles with identical kit data side by side, tiles named with the group
     bool npc_kind_tabs = true;         // NPC hair colours, make-up, tattoos and piercings in tabs of their own
     bool npc_list_tabs = true;         // Facial Hair Color and Grillz get tabs (own items, NPC styles)
     bool piercing_metal = true;        // NPC piercings without a metal get silver (else the shop shows them black)
