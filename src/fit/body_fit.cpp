@@ -2555,6 +2555,19 @@ void need_load_saved(int played_rig)
 }
 } // namespace
 
+// 1.1.0-dev.183: the shop is left. Its previews kept their slots on the played character's files for 180 s, so NPCs
+// that let go of a style for the barber's priority could not get it back (log 2026-12-15 21:00:54: three kits
+// "stay off ... fitted for the played character" though none was bought). A bought style is kept and worn: its slots
+// stay wanted through those lists.
+size_t body_fit_forget_shop_previews()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    const size_t n = g_need_prev.size();
+    g_need_prev.clear();
+    need_rebuild();
+    return n;
+}
+
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);

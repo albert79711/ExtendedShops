@@ -709,6 +709,7 @@ bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const
 // kept_styles_shop_priority.cpp
 void shop_priority_note_busy_slots(uint32_t kit, const std::vector<size_t>& slots);
 void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t model);
+void shop_priority_walk_tick(const vise::Host& host);            // every tick: the walk over the ped pool
 void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: the NPCs changed in this visit
 size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {

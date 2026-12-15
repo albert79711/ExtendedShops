@@ -61,6 +61,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 // In loading screens before a body is known: the last played body's converted files on before the look loads
 void body_fit_early_tick(double dt);
 void body_fit_on_preview(uint32_t kit);
+size_t body_fit_forget_shop_previews(); // the shop is left: previewed styles no longer hold slots (returns how many)
 // Fits the worn kits now (the dressing loading the look); returns those whose parts changed
 std::vector<uint32_t> body_fit_fit_worn_now(const std::vector<uint32_t>& kits);
 // Every frame (game thread): goes on with a pass over the converted files that is under way
