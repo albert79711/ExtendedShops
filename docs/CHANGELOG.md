@@ -2,8 +2,10 @@
 
 All notable changes for players are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Every released version has a
-matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases).
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every released version has a matching entry under
+[Releases](https://github.com/iMex6K/ExtendedShops/releases). Test builds between releases (`1.1.0-dev.N`) get no
+entry of their own: what they change waits under [Unreleased] for the next release.
 
 ## [Unreleased]
 
@@ -65,6 +67,11 @@ Restart needed: yes
   and new enough, the mod's files in place, the fitted styles' files all there, mods known to get in the way (the
   same list the setup uses), and the other mods VISE and the runner loaded. The same goes to `logs\install_check.txt`
   for bug reports. A mod known to get in the way is also told once in a message you click away.
+
+### Changed
+
+- Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
+  Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
 

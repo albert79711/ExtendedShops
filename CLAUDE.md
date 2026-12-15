@@ -112,9 +112,19 @@
   themselves; a log file written outside the logger goes beside the ini as `<name>.log` and the Logs tab lists it.
 
 ## Versions and releases
-- Every change that ships raises the last number of `kVersion`; a change to docs, CI or tools only does not. Several
-  branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one with a
-  higher number. On a `kVersion` merge conflict keep one line with the new, higher number.
+- Versions follow [Semantic Versioning 2.0.0](https://semver.org). A release is `MAJOR.MINOR.PATCH` and is only set
+  when the maintainer releases: MAJOR when something players relied on stops working (old saves, ini keys, files),
+  MINOR for new features, PATCH for fixes only. Between releases `kVersion` is a test build: the coming release with
+  `-dev.N` behind it (`1.1.0-dev.51`). N is one counter for all builds, never reset: every change that ships raises it
+  by one (`1.1.0-dev.51` -> `1.1.0-dev.52`); a change to docs, CI or tools only does not. After release X.Y.Z the next
+  build is `X.Y.(Z+1)-dev.N+1` (MINOR or MAJOR is raised at the release, when the maintainer picks the number). Test
+  builds get no changelog section of their own.
+- Order is SemVer's (`game/semver.hpp`, shared by the mod and the Setup, tested in `tests/tests.cpp`): 1.0.50 <
+  1.1.0-dev.51 < 1.1.0 < 1.1.1-dev.52 < 1.1.1. The update check and the auto-update never offer a test build; the
+  release workflow only takes `X.Y.Z` that equals `kVersion` and is higher than every earlier release tag.
+- Several branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one
+  with a higher number (compare by that order, not as text). On a `kVersion` merge conflict keep one line with the
+  new, higher build number.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
   `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
@@ -124,8 +134,10 @@
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.
   At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
   the release notes are that section.
-- A release is made only when the maintainer says so: `release.yml` (manual, a draft by default), the maintainer
-  publishes it, `virustotal.yml` adds the scan results to the notes on the tag.
+- A release is made only when the maintainer says so: a PR sets `kVersion` to the release number (`1.1.0-dev.N` ->
+  `1.1.0`, or a higher MINOR/MAJOR the maintainer picks) and turns `[Unreleased]` into its section, then `release.yml` (manual, a
+  draft by default), the maintainer publishes it, `virustotal.yml` adds the scan results to the notes on the tag. The
+  next shipped change sets `kVersion` to `X.Y.(Z+1)-dev.N+1`.
 
 ## Converter and installer
 - `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a

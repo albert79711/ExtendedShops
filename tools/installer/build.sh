@@ -47,9 +47,12 @@ im = Image.open(sys.argv[1]).convert("RGBA")
 im.save(sys.argv[2], sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
 PY
 
-IFS=. read -r v1 v2 v3 v4 <<<"$version.0.0.0"
-rcdefs=(-I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},0")
-cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -DES_VERSION="\"$version\"")
+# File version for Windows: X,Y,Z,N with N the dev build number of "X.Y.Z-dev.N" (0 for a release).
+IFS=. read -r v1 v2 v3 _ <<<"${version%%-*}.0.0.0"
+dev="${version##*-dev.}"
+[[ "$version" == *-dev.* && "$dev" =~ ^[0-9]+$ ]] || dev=0
+rcdefs=(-I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${v3:-0},$dev")
+cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -I"$root/src" -DES_VERSION="\"$version\"")
 libs=(-static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lmsimg32)
 # 1. the uninstaller (no mod files inside); the installer writes it next to the mod
 "$WINDRES" "${rcdefs[@]}" -DES_UNINSTALLER installer.rc -O coff -o build/installer/uninstall.res

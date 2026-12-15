@@ -573,6 +573,10 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         return false;
     }
     const std::string version = version_of_setup(asset.name);
+    if (is_prerelease(version)) {
+        log("the newest release's Setup " + asset.name + " is a test build, not offered");
+        return false;
+    }
     bool download = false;
     {
         std::lock_guard<SafeMutex> g(g_lock);
