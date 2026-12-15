@@ -1,5 +1,6 @@
 #include "plugin/start_message.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "ui/hud_card.hpp"
 #include "shop/mod_picture.hpp"
@@ -29,10 +30,10 @@ constexpr wchar_t kShownMark[] = L"EXTENDEDSHOPS_GREETED"; // outlives a hot rel
 bool player_in_game(const vise::Host& host)
 {
     vise::NativeCall loading;
-    if (host.invoke_native(kLoadingScreen, loading) != VISE_OK || loading.return_bool())
+    if (invoke_marked(host, "plugin", kLoadingScreen, loading) != VISE_OK || loading.return_bool())
         return false;
     vise::NativeCall ped;
-    if (host.invoke_native(kPlayerPedId, ped) != VISE_OK)
+    if (invoke_marked(host, "plugin", kPlayerPedId, ped) != VISE_OK)
         return false;
     const vise::NativeHandle h = ped.return_handle();
     return h.lo != 0 || h.hi != 0;
@@ -81,7 +82,7 @@ bool show_shop_hint(const vise::Host& host, const std::string& title, const std:
     c.push_f32(seconds);
     for (int i = 0; i < 4; ++i)
         c.push_u32(0);
-    if (host.invoke_native(show, c) != VISE_OK || c.return_i32() == 0)
+    if (invoke_marked(host, "plugin", show, c) != VISE_OK || c.return_i32() == 0)
         return false;
     g_shop_hint = c.return_i32();
     g_accept_released = false;
@@ -109,7 +110,7 @@ void shop_hint_tick(const vise::Host& host)
         vise::NativeCall c;
         c.push_u32(7); // the hint box's message type
         c.push_u32(static_cast<uint32_t>(g_shop_hint));
-        host.invoke_native(clear, c);
+        invoke_marked(host, "plugin", clear, c);
     }
     g_shop_hint = 0;
     g_hint_closed_at = GetTickCount64();
@@ -145,7 +146,7 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
         vise::NativeCall c;
         c.push_u64(reinterpret_cast<uint64_t>(line.c_str()));
         c.push_u32(static_cast<uint32_t>(seconds * 1000.0f));
-        if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0)
+        if (invoke_marked(host, "plugin", objective, c) == VISE_OK && c.return_i32() != 0)
             return true;
     }
     // Never the hint box here (Nico: no big messages); the mod's own small window instead.
@@ -176,7 +177,7 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
         vise::NativeCall c;
         c.push_u64(reinterpret_cast<uint64_t>(line.c_str()));
         c.push_u32(static_cast<uint32_t>(seconds * 1000.0f));
-        if (host.invoke_native(objective, c) == VISE_OK && c.return_i32() != 0) {
+        if (invoke_marked(host, "plugin", objective, c) == VISE_OK && c.return_i32() != 0) {
             *how = "objective line";
             return true;
         }

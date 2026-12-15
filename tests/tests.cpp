@@ -1,7 +1,7 @@
-// Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over, the
-// recorder's filter, the release answer and SHA-256 of the auto-update, the install check's lists. Built by
-// tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check prints its line; the
-// exit code is the number of failures.
+// Tests of the units that need no game: text, state files, the ini, the logger and the last game call, the hot
+// reload hand-over, the recorder's filter, the release answer and SHA-256 of the auto-update, the install check's
+// lists. Built by tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check
+// prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
 #include "dev/recorder_filter.hpp"
@@ -9,6 +9,7 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/sha256.hpp"
@@ -187,6 +188,28 @@ void log_codes_are_unique_and_named_for_their_area()
     CHECK(find_log_code("-") == nullptr);
 }
 
+void game_call_mark_names_the_last_call()
+{
+    struct FakeHost {
+        int invoke_native(uint64_t hash, int& call) const
+        {
+            call = last_game_call_text(GetCurrentThreadId()).find("(the crashing thread), still running") !=
+                   std::string::npos;
+            return static_cast<int>(hash);
+        }
+    };
+    int seen = 0;
+    CHECK(invoke_marked(FakeHost{}, "shop", 0x1234, seen) == 0x1234);
+    CHECK(seen == 1); // marked while it ran
+    const std::string after = last_game_call_text();
+    CHECK(after.find("shop: native 0x0000000000001234 on thread") == 0);
+    CHECK(after.find("came back") != std::string::npos);
+    {
+        const GameCallMark outer("shop", "detour_test", 0xAB);
+        CHECK(last_game_call_text().find("shop: detour_test native 0x00000000000000AB") == 0);
+    }
+}
+
 void log_files_split_rotate_and_summarise()
 {
     const std::wstring dir = temp_folder() + L"log\\";
@@ -204,7 +227,10 @@ void log_files_split_rotate_and_summarise()
         log_info(LogArea::Styles, "the same styles line");
     log_warn(LogArea::Styles, "STYL-W01", "kept NPC styles could not be put on");
     log_debug(LogArea::Styles, "not written: developer is off");
-    log_close(false); // as a crash: the summary does not say "clean"
+    {
+        const GameCallMark mark("styles", "MISC::_TEST_NATIVE");
+        log_close(false); // as a crash inside a game call: the summary does not say "clean" and names the call
+    }
     const std::string main_log = read_all(dir + L"ExtendedShops.log");
     const std::string styles = read_all(dir + L"logs\\styles.log");
     CHECK(main_log.find("core line") != std::string::npos);
@@ -215,6 +241,8 @@ void log_files_split_rotate_and_summarise()
     const std::string summary = read_all(dir + L"logs\\summary.txt");
     CHECK(summary.find("STYL-W01 x1") != std::string::npos);
     CHECK(summary.find("ended: unloaded") != std::string::npos);
+    CHECK(summary.find("last game call: styles: MISC::_TEST_NATIVE on thread") != std::string::npos);
+    CHECK(summary.find("still running") != std::string::npos);
 
     // The next game start: last session's files become .previous, the crash is named
     log_open(s);
@@ -224,6 +252,7 @@ void log_files_split_rotate_and_summarise()
     CHECK(exists(dir + L"ExtendedShops.previous.log"));
     CHECK(exists(dir + L"logs\\summary.previous.txt"));
     CHECK(read_all(dir + L"ExtendedShops.log").find("CORE-W03") != std::string::npos);
+    CHECK(read_all(dir + L"ExtendedShops.log").find("last_call=\"styles: MISC::_TEST_NATIVE") != std::string::npos);
     CHECK(read_all(dir + L"logs\\summary.txt").find("ended: clean") != std::string::npos);
     bool archived = false;
     for (const LogFileInfo& f : log_files())
@@ -383,6 +412,7 @@ int main()
     log_line_has_fixed_columns();
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
+    game_call_mark_names_the_last_call();
     log_files_split_rotate_and_summarise();
     release_answer_names_the_setup_and_its_hash();
     sha256_matches_the_known_values();

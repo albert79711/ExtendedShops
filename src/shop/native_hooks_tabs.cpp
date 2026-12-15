@@ -1,6 +1,7 @@
 // The shop menu's tree: the mod's own tabs and rows (NPC kinds, hair groups, nails, the other character, the reset
 // entry) and the answers for them.
 #include "shop/native_hooks_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -439,6 +440,7 @@ void prepare_shop_trees()
 
 void detour_subsets(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_subsets");
     const HookTimer timer(Timed::ItemLists);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.

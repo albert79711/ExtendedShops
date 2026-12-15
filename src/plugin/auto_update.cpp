@@ -1,5 +1,6 @@
 #include "plugin/auto_update.hpp"
 
+#include "game/thread_stop.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
 #include "game/sha256.hpp"
@@ -24,7 +25,8 @@ namespace extshops {
 namespace {
 
 constexpr unsigned long long kMaxSetupBytes = 256ull * 1024 * 1024;
-constexpr int kTimeoutMs = 30000; // per step: a slow line still gets a whole Setup through
+constexpr int kTimeoutMs = 30000;   // per step: a slow line still gets a whole Setup through
+constexpr DWORD kStopWaitMs = 5000; // an unload waits this long for the cut-short download
 
 // What the mod's present files are, relative to the runner folder: copied before an update.
 constexpr const wchar_t* kBackupFiles[] = {
@@ -775,9 +777,8 @@ void auto_update_stop()
     }
     if (!thread)
         return;
-    g_abort.abort();
-    WaitForSingleObject(thread, kTimeoutMs * 2);
-    CloseHandle(thread);
+    g_abort.abort(); // cuts the download short: the thread ends at once
+    join_thread_within(thread, kStopWaitMs, "update download");
 }
 
 } // namespace extshops

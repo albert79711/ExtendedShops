@@ -47,7 +47,6 @@
 #include <map>
 #include <optional>
 #include <random>
-#include <thread>
 #include <intrin.h>
 #include <mutex>
 #include <vector>
@@ -576,8 +575,8 @@ struct PadState {
     WORD buttons;
     BYTE rest[10];
 };
-extern std::thread g_pad_thread;
-extern std::atomic<bool> g_pad_stop;
+// The controller thread of the random look (and the purchase guard's keys): stopped and waited for at the unload.
+void pad_thread_stop();
 extern std::atomic<uint32_t> g_camera_pad;
 extern std::atomic<bool> g_report_style;
 extern std::atomic<bool> g_camera_keys;

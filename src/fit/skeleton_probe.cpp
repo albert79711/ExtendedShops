@@ -1,6 +1,7 @@
 #include "fit/skeleton_probe.hpp"
 
 #include "game/game_image.hpp"
+#include "game/thread_stop.hpp"
 
 #include <windows.h>
 
@@ -10,7 +11,6 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
-#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -499,10 +499,14 @@ struct WalkState {
     std::vector<Copy> copies;
 };
 WalkState g_walk;
+HANDLE g_walk_thread = nullptr;
+std::atomic<bool> g_walk_stop{false};         // the unload: the walk ends where it is
+uintptr_t g_walk_handler = 0, g_walk_app = 0; // where the walk starts, set before the thread
 Box g_walk_box; // the grill's model box: its blobs' base/step are searched for elsewhere (the GPU's copy?)
 
-void walk_thread(uintptr_t handler, uintptr_t app)
+DWORD WINAPI walk_thread(void*)
 {
+    const uintptr_t handler = g_walk_handler, app = g_walk_app;
     const DWORD t0 = GetTickCount();
     struct Reg {
         uintptr_t lo, hi;
@@ -567,7 +571,7 @@ void walk_thread(uintptr_t handler, uintptr_t app)
     std::vector<uint64_t> buf(NODE / 8);
     size_t res_nodes = 0;
     std::vector<Blob> hits;
-    for (size_t qi = 0; qi < nodes.size() && hits.size() < 20000; ++qi) {
+    for (size_t qi = 0; qi < nodes.size() && hits.size() < 20000 && !g_walk_stop.load(); ++qi) {
         const Node nd = nodes[qi];
         const size_t len = std::min<size_t>(NODE, room(nd.at)) & ~size_t(7);
         if (len < 8 || !copy(buf.data(), nd.at, len))
@@ -637,6 +641,7 @@ void walk_thread(uintptr_t handler, uintptr_t app)
     g_walk.nodes = nodes.size();
     g_walk.secs = (GetTickCount() - t0) / 1000.0;
     g_walk.state.store(2);
+    return 0;
 }
 
 void dump_meshes(const std::vector<Piece>& pieces, void (*log)(const std::string&))
@@ -999,7 +1004,13 @@ void fit_apply(const std::vector<Piece>& pieces, void (*log)(const std::string&)
     g_pending_dy = dy;
     g_walk_box = grill->b;
     g_walk.state.store(1);
-    std::thread(walk_thread, handler, app).detach();
+    join_thread_within(g_walk_thread, 1000, "fit test vertex search"); // the one before has ended (state was not 1)
+    g_walk_handler = handler;
+    g_walk_app = app;
+    g_walk_stop = false;
+    g_walk_thread = CreateThread(nullptr, 0, &walk_thread, nullptr, 0, nullptr);
+    if (!g_walk_thread)
+        g_walk.state.store(0);
     log("fit test: vertex search started (Modmee-style walk)");
 }
 
@@ -1124,6 +1135,12 @@ void skeleton_probe_tick(uintptr_t image_base, double dt, void (*log)(const std:
     g_logged = sig;
     dump(s, !g_body_done, log);
     g_body_done = true;
+}
+
+void skeleton_probe_stop()
+{
+    g_walk_stop = true;
+    join_thread_within(g_walk_thread, 2000, "fit test vertex search");
 }
 
 } // namespace extshops

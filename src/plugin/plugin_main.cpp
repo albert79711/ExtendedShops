@@ -15,7 +15,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.50";
+constexpr const char* kVersion = "1.0.51";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1237,6 +1237,9 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
+    extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
+    extshops::character_kit_scan_stop();
+    extshops::skeleton_probe_stop();
     extshops::
         body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::gui_stop();

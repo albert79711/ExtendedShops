@@ -1,11 +1,11 @@
 #include "dev/game_dump.hpp"
 #include "dev/dev_triggers.hpp"
+#include "game/thread_stop.hpp"
 
 #include <windows.h>
 
 #include <atomic>
 #include <cstdio>
-#include <thread>
 #include <vector>
 
 namespace extshops {
@@ -16,6 +16,9 @@ std::wstring g_dir;
 void (*g_log)(const std::string&) = nullptr;
 double g_since = 0.0;
 std::atomic<bool> g_busy{false};
+std::atomic<bool> g_stop{false}; // the unload: the dump ends where it is
+HANDLE g_thread = nullptr;
+std::wstring g_path; // the dump's file, set before the thread starts
 
 void log(const std::string& s)
 {
@@ -33,8 +36,10 @@ bool take(const wchar_t* name)
 }
 
 // Copies the image page range by range; pages that cannot be read are written as zeros, so a file offset is an RVA.
-void dump_thread(uintptr_t base, std::wstring path)
+DWORD WINAPI dump_thread(void*)
 {
+    const uintptr_t base = g_base;
+    const std::wstring path = g_path;
     const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
     const size_t size = nt->OptionalHeader.SizeOfImage;
@@ -42,12 +47,12 @@ void dump_thread(uintptr_t base, std::wstring path)
     if (!f) {
         log("image dump: cannot write the file");
         g_busy = false;
-        return;
+        return 0;
     }
     const DWORD t0 = GetTickCount();
     std::vector<unsigned char> buf(1 << 20);
     size_t done = 0, unread = 0;
-    while (done < size) {
+    while (done < size && !g_stop.load()) {
         const size_t n = (size - done < buf.size()) ? size - done : buf.size();
         for (size_t off = 0; off < n; off += 0x1000) {
             const size_t m = (n - off < 0x1000) ? n - off : 0x1000;
@@ -65,10 +70,11 @@ void dump_thread(uintptr_t base, std::wstring path)
     }
     fclose(f);
     char line[200];
-    snprintf(line, sizeof line, "image dump: %zu MB written (%zu MB unreadable, zero) in %lu ms", size >> 20,
-             unread >> 20, (unsigned long)(GetTickCount() - t0));
+    snprintf(line, sizeof line, "image dump: %zu MB written (%zu MB unreadable, zero) in %lu ms%s", done >> 20,
+             unread >> 20, (unsigned long)(GetTickCount() - t0), done < size ? ", stopped by the unload" : "");
     log(line);
     g_busy = false;
+    return 0;
 }
 
 } // namespace
@@ -94,8 +100,19 @@ void game_dump_tick(double dt)
     }
     if (take(L"image_dump.request") && !g_busy.exchange(true)) {
         log("image dump: writing image_dump.bin");
-        std::thread(dump_thread, g_base, g_dir + L"image_dump.bin").detach();
+        join_thread_within(g_thread, 1000, "image dump"); // the one before has ended (g_busy was false)
+        g_path = g_dir + L"image_dump.bin";
+        g_stop = false;
+        g_thread = CreateThread(nullptr, 0, &dump_thread, nullptr, 0, nullptr);
+        if (!g_thread)
+            g_busy = false;
     }
+}
+
+void game_dump_stop()
+{
+    g_stop = true;
+    join_thread_within(g_thread, 2000, "image dump");
 }
 
 } // namespace extshops

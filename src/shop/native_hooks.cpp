@@ -1,6 +1,7 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -71,6 +72,7 @@ namespace {
 // IS_SOURCE_LIST_ITEM(u32 item, u32 list, u32, u32, u32) -> bool
 void detour_source_list(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_source_list");
     const HookTimer timer(Timed::ItemLists);
     g_orig_source_list(c);
     if (c->arg_count < 2)
@@ -92,6 +94,7 @@ struct SourceListOut {
 // GET_ITEM_SOURCE_LIST(u32 list, SourceListOut* out, u32) -> bool
 void detour_get_list(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_get_list");
     const HookTimer timer(Timed::ItemLists);
     g_orig_get_list(c);
     if (c->arg_count < 2 || !answer(c) || !c->args[1])
@@ -115,6 +118,7 @@ void force_unlock(NativeCallContext* c)
 
 void detour_unlocked(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_unlocked");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_unlocked(c);
     force_unlock(c);
@@ -122,6 +126,7 @@ void detour_unlocked(NativeCallContext* c)
 
 void detour_visible(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_visible");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_visible(c);
     force_unlock(c);
@@ -131,6 +136,7 @@ void detour_visible(NativeCallContext* c)
 // shop checks (flags 8 and 16 of its lock test).
 void detour_flag_set(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_flag_set");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_flag_set(c);
     force_unlock(c);
@@ -138,6 +144,7 @@ void detour_flag_set(NativeCallContext* c)
 
 void detour_lootable(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", "detour_lootable");
     const HookTimer timer(Timed::UnlockTests);
     g_orig_lootable(c);
     force_unlock(c);
@@ -218,6 +225,7 @@ UnlockCheckFn g_orig_unlock_check = nullptr;
 
 bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
 {
+    const GameCallMark mark("shop hook", "detour_unlock_check");
     const HookTimer timer(Timed::UnlockTests);
     // A tile that takes the mod's styles off is checked here when it is bought (the menu's own checks at
     // highlighting do not come this way): the check that asked for this notes it and refuses the purchase
@@ -261,6 +269,7 @@ UnlockFlagTestFn g_orig_unlock_flag_test = nullptr;
 
 bool detour_unlock_flag_test(const void* set, uint32_t id, uint8_t flags)
 {
+    const GameCallMark mark("shop hook", "detour_unlock_flag_test");
     const HookTimer timer(Timed::UnlockTests);
     const bool ok = g_orig_unlock_flag_test(set, id, flags);
     if (ok || !g_rules || !is_virtual_item(id))
@@ -287,6 +296,7 @@ constexpr uintptr_t kPurchaseLookupCaller = 0x03EA879Eu; // return address insid
 
 const void* detour_item_lookup(const void* db, uint32_t key)
 {
+    const GameCallMark mark("shop hook", "detour_item_lookup");
     const HookTimer timer(Timed::ItemLookup);
     const void* record = g_orig_item_lookup(db, key);
     // 0.32.261 (log 10:05:25: the purchase of the Clean Shaven tile goes through the game's whole transaction, yet
@@ -327,6 +337,7 @@ ItemLookupFn g_orig_item_def_lookup = nullptr;
 
 const void* detour_item_def_lookup(const void* db, uint32_t key)
 {
+    const GameCallMark mark("shop hook", "detour_item_def_lookup");
     const HookTimer timer(Timed::ItemLookup);
     body_fit_early_hook(); // Converted files on while the save is read, before its look streams
     const void* entry = g_orig_item_def_lookup(db, key);

@@ -1,6 +1,7 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "ui/input_device.hpp"
 #include "styles/hair_variants.hpp"
@@ -732,6 +733,7 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
 template <size_t I>
 void detour(NativeCallContext* c)
 {
+    const GameCallMark mark("shop hook", kAliasSites[I].name);
     void* const caller = __builtin_return_address(0);
     if (wide_trace_running() || wide_trace_purchase_box() || recorder_on())
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));

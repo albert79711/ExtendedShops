@@ -1,5 +1,6 @@
 // ExtendedShops - research probe for the character wheel's portraits (see wheel_probe.hpp).
 #include "dev/wheel_probe.hpp"
+#include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 
 #include <windows.h>
@@ -61,7 +62,7 @@ Result call(const vise::Host& host, uint64_t native, std::initializer_list<uint6
     for (uint64_t a : args)
         c.push_u64(a);
     Result r;
-    r.ok = host.invoke_native(native, c) == VISE_OK;
+    r.ok = invoke_marked(host, "dev", native, c) == VISE_OK;
     r.r0 = c.ctx.returns[0];
     r.r1 = c.ctx.returns[1];
     r.count = c.ctx.return_count;

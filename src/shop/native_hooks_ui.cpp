@@ -2,6 +2,7 @@
 // items (UI data copy and data binding), and the layout research.
 #include "shop/native_hooks_internal.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "dev/recorder.hpp"
 
 namespace extshops::shop_hooks {
@@ -32,6 +33,7 @@ TextLookupFn g_orig_text_lookup = nullptr;
 
 TextEntry* detour_text_lookup(uint64_t* selector, uint32_t label, bool is_hash, void* unused)
 {
+    const GameCallMark mark("shop hook", "detour_text_lookup");
     const HookTimer timer(Timed::TextLookup);
     TextEntry* e = g_orig_text_lookup(selector, label, is_hash, unused);
     // 0.32.218 showed "Remove Makeup" empty on tiles of another kind. The label is looked up only once,
@@ -132,6 +134,7 @@ AlertButtonFn g_orig_alert_button = nullptr;
 
 void detour_alert_button(void* manager, void* event)
 {
+    const GameCallMark mark("shop hook", "detour_alert_button");
     g_orig_alert_button(manager, event);
     alert_button_pressed(g_game_base, manager, event);
 }
@@ -162,6 +165,7 @@ UiDataCopyFn g_orig_ui_data_copy = nullptr;
 
 void* detour_ui_data_copy(void* out, const void* block, void* a3, void* a4)
 {
+    const GameCallMark mark("shop hook", "detour_ui_data_copy");
     const HookTimer timer(Timed::UiData);
     const void* marked = marked_ui_block(block);
     if (developer() && marked != block) {
@@ -196,6 +200,7 @@ bool in_game_code(uintptr_t p) { return p > g_game_base + 0x1000u && p < g_game_
 
 uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4, void* a5, void* a6)
 {
+    const GameCallMark mark("shop hook", "detour_bind_value");
     const HookTimer timer(Timed::MenuBinding);
     void* badge = nullptr;
     if (source) {
@@ -286,6 +291,7 @@ bool g_layout_research = false;
 
 void detour_layout_parse(void* parser, void* element, void* destination)
 {
+    const GameCallMark mark("shop hook", "detour_layout_parse");
     ui_research_layout(element);
     g_orig_layout_parse(parser, element, destination);
 }
@@ -296,6 +302,7 @@ bool g_pause_research = false;
 
 void detour_layout_parse_pause(void* parser, void* element, void* destination)
 {
+    const GameCallMark mark("shop hook", "detour_layout_parse_pause");
     pause_icon_before_parse(element);
     pause_research(element, false);
     g_orig_layout_parse(parser, element, destination);

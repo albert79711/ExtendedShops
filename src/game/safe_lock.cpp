@@ -1,5 +1,7 @@
 #include "game/safe_lock.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/log.hpp"
+#include "game/thread_stop.hpp"
 
 #include <windows.h>
 
@@ -8,7 +10,6 @@
 #include <cstring>
 #include <iterator>
 #include <string>
-#include <thread>
 
 namespace extshops {
 
@@ -20,8 +21,9 @@ std::atomic<uint64_t> g_tick_began_ms{0}; // 0 = no tick running
 std::atomic<const char*> g_tick_step{""};
 std::atomic<bool> g_watch_on{false};
 std::atomic<bool> g_watch_reported{false};
+HANDLE g_watch_thread = nullptr;
 
-void watch_loop()
+DWORD WINAPI watch_loop(void*)
 {
     while (g_watch_on.load(std::memory_order_relaxed)) {
         Sleep(500);
@@ -36,8 +38,9 @@ void watch_loop()
         std::snprintf(line, sizeof line,
                       "HANG WATCH: the mod's tick has been running for %.1f s (step: %s); the game waits for it",
                       ms / 1000.0, g_tick_step.load(std::memory_order_relaxed));
-        log_warn(LogArea::Core, "CORE-W04", line);
+        log_warn(LogArea::Core, "CORE-W04", line, {{"last_call", last_game_call_text()}});
     }
+    return 0;
 }
 
 } // namespace
@@ -59,10 +62,14 @@ void tick_watch_start(void (*log)(const char* text))
 {
     set_safe_lock_log(log);
     if (!g_watch_on.exchange(true))
-        std::thread(watch_loop).detach(); // the module is pinned (DllMain), so the thread may outlive a reload
+        g_watch_thread = CreateThread(nullptr, 0, &watch_loop, nullptr, 0, nullptr);
 }
 
-void tick_watch_stop() { g_watch_on.store(false); }
+void tick_watch_stop()
+{
+    g_watch_on.store(false); // the loop looks at it every 500 ms
+    join_thread_within(g_watch_thread, 1500, "hang watch");
+}
 
 // Step times ([Developer] hook_times): the time between two tick_step calls goes to the step named first. Only the
 // script thread touches these. Once in 10 s the steps that took time are written to the log.

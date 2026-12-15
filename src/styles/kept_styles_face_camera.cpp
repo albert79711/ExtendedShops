@@ -1,5 +1,6 @@
 // The camera on the face while only make-up or piercings are randomized, and the open mouth for grillz.
 #include "styles/kept_styles_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops {
 
@@ -38,7 +39,7 @@ void face_cam_off(const vise::Host& host, bool blend)
         vise::NativeCall c;
         c.push_i32(cam);
         c.push_bool(false);
-        host.invoke_native(active, c);
+        invoke_marked(host, "styles", active, c);
     }
     if (render) {
         vise::NativeCall c;
@@ -48,13 +49,13 @@ void face_cam_off(const vise::Host& host, bool blend)
         c.push_bool(true);
         c.push_bool(false);
         c.push_i32(0);
-        host.invoke_native(render, c);
+        invoke_marked(host, "styles", render, c);
     }
     if (cam && destroy) {
         vise::NativeCall c;
         c.push_i32(cam);
         c.push_bool(false);
-        host.invoke_native(destroy, c);
+        invoke_marked(host, "styles", destroy, c);
     }
     g_face_cam = 0;
     g_face_cam_recheck = GetTickCount64() + 1000;
@@ -99,7 +100,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
                 c.push_bool(false);
                 c.push_i32(0);
                 if (render)
-                    host.invoke_native(render, c);
+                    invoke_marked(host, "styles", render, c);
                 log_random("random look: script cameras switched off once more");
             }
         }
@@ -118,7 +119,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         vise::NativeCall c;
         c.push_handle({ped.lo, ped.hi});
         c.push_vec3({x, y, z});
-        if (host.invoke_native(offset, c) != VISE_OK)
+        if (invoke_marked(host, "styles", offset, c) != VISE_OK)
             return false;
         out = c.return_vec3();
         return true;
@@ -152,7 +153,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         vise::NativeCall c;
         c.push_u32(0x019286A9u); // the scripts' default script camera
         c.push_bool(false);
-        if (host.invoke_native(create, c) != VISE_OK || !(g_face_cam = c.return_i32())) {
+        if (invoke_marked(host, "styles", create, c) != VISE_OK || !(g_face_cam = c.return_i32())) {
             static bool told = false;
             if (!told)
                 warn(LogArea::Random, "RAND-W01", "random look: the face camera could not be made");
@@ -166,25 +167,25 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         c.push_i32(g_face_cam);
         c.push_vec3(eye);
         c.push_bool(true);
-        host.invoke_native(coord, c);
+        invoke_marked(host, "styles", coord, c);
     }
     {
         vise::NativeCall c;
         c.push_i32(g_face_cam);
         c.push_vec3(face);
-        host.invoke_native(point, c);
+        invoke_marked(host, "styles", point, c);
     }
     if (fresh) {
         if (fov) {
             vise::NativeCall c;
             c.push_i32(g_face_cam);
             c.push_f32(cam_fov);
-            host.invoke_native(fov, c);
+            invoke_marked(host, "styles", fov, c);
         }
         vise::NativeCall a;
         a.push_i32(g_face_cam);
         a.push_bool(true);
-        host.invoke_native(active, a);
+        invoke_marked(host, "styles", active, a);
         vise::NativeCall r;
         r.push_bool(true);
         r.push_bool(true);
@@ -192,7 +193,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         r.push_bool(true);
         r.push_bool(false);
         r.push_i32(0);
-        host.invoke_native(render, r);
+        invoke_marked(host, "styles", render, r);
         log_random("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y,
                    face.z);
     }
@@ -218,7 +219,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         c.push_handle({p.lo, p.hi});
         c.push_u32(anim);
         c.push_u32(dict);
-        return host.invoke_native(play, c) == VISE_OK;
+        return invoke_marked(host, "styles", play, c) == VISE_OK;
     };
     const bool want = g_random.grill_mouth && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
                       static_cast<RandomWhat>(g_random_what.load()) == RandomWhat::Grillz;
@@ -241,10 +242,10 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     {
         vise::NativeCall c;
         c.push_u32(dict);
-        if (host.invoke_native(loaded, c) != VISE_OK || !c.return_u32()) {
+        if (invoke_marked(host, "styles", loaded, c) != VISE_OK || !c.return_u32()) {
             vise::NativeCall r;
             r.push_u32(dict);
-            host.invoke_native(request, r);
+            invoke_marked(host, "styles", request, r);
             static uint32_t told = 0;
             if (told != dict) {
                 told = dict;
@@ -259,7 +260,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         c.push_u32(dict);
         c.push_u32(anim);
         c.push_i32(1);
-        return host.invoke_native(playing, c) == VISE_OK && c.return_u32() != 0;
+        return invoke_marked(host, "styles", playing, c) == VISE_OK && c.return_u32() != 0;
     };
     if (!open) {
         const bool ok = clip(ped, intro, dict);

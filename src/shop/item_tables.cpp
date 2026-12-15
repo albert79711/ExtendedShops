@@ -1,4 +1,5 @@
 #include "game/safe_lock.hpp"
+#include "game/thread_stop.hpp"
 #include "game/game_image.hpp"
 #include <algorithm>
 #include <map>
@@ -757,9 +758,7 @@ void stop_item_tables()
     if (!g_early_thread)
         return;
     g_early_stop = true;
-    WaitForSingleObject(g_early_thread, 3000);
-    CloseHandle(g_early_thread);
-    g_early_thread = nullptr;
+    join_thread_within(g_early_thread, 3000, "early item tables");
 }
 
 bool npc_style_has_own_ui_data(uint32_t key)

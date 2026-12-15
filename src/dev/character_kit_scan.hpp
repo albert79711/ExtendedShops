@@ -19,4 +19,7 @@ void scan_character_kits(const std::wstring& folder, const std::wstring& report,
 void search_character_kits(const std::wstring& folder, const std::wstring& report, std::vector<uint32_t> keys,
                            void (*log)(const std::string&));
 
+// The unload: a running scan or search ends after the file it reads, and its thread is waited for.
+void character_kit_scan_stop();
+
 } // namespace extshops

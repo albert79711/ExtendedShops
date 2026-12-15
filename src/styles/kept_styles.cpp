@@ -2,6 +2,7 @@
 // preview watch, the NPC guard, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
 
+#include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/type_probe.hpp"
 
@@ -346,7 +347,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
 EntityHandle player_ped(const vise::Host& host)
 {
     vise::NativeCall c;
-    if (host.invoke_native(kPlayerPedId, c) != VISE_OK)
+    if (invoke_marked(host, "styles", kPlayerPedId, c) != VISE_OK)
         return {};
     const vise::NativeHandle h = c.return_handle();
     return {h.lo, h.hi};
@@ -358,13 +359,13 @@ uint32_t entity_model(const vise::Host& host, EntityHandle e)
 {
     vise::NativeCall c;
     c.push_handle({e.lo, e.hi});
-    return host.invoke_native(kGetEntityModel, c) == VISE_OK ? static_cast<uint32_t>(c.return_u64()) : 0;
+    return invoke_marked(host, "styles", kGetEntityModel, c) == VISE_OK ? static_cast<uint32_t>(c.return_u64()) : 0;
 }
 
 bool loading_screen_active(const vise::Host& host)
 {
     vise::NativeCall c;
-    return host.invoke_native(kLoadingScreen, c) == VISE_OK && c.return_bool();
+    return invoke_marked(host, "styles", kLoadingScreen, c) == VISE_OK && c.return_bool();
 }
 
 // Developer diagnostics: how many of each kept style the player's inventory holds, logged when it changes. Shows
@@ -406,7 +407,7 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
     }
     vise::NativeCall inv;
     inv.push_handle({ped.lo, ped.hi});
-    if (host.invoke_native(kInventoryOfPed, inv) != VISE_OK)
+    if (invoke_marked(host, "styles", kInventoryOfPed, inv) != VISE_OK)
         return;
     const int64_t inventory = inv.return_i32();
     if (inventory != last_inventory) {
@@ -432,7 +433,7 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
         q.push_i32(static_cast<int32_t>(inventory));
         q.push_u32(kit);
         q.push_bool(false);
-        if (host.invoke_native(kItemQuantity, q) != VISE_OK)
+        if (invoke_marked(host, "styles", kItemQuantity, q) != VISE_OK)
             continue;
         const int64_t n = q.return_i32();
         const auto it = last.find(kit);
@@ -1110,13 +1111,13 @@ void face_camera(const vise::Host& host, EntityHandle ped)
         return;
     vise::NativeCall r;
     r.push_i32(2);
-    if (host.invoke_native(rot, r) != VISE_OK)
+    if (invoke_marked(host, "styles", rot, r) != VISE_OK)
         return;
     const float yaw = r.return_vec3().z; // radians in this game
     vise::NativeCall h;
     h.push_handle(vise::NativeHandle{ped.lo, ped.hi});
     h.push_f32(yaw + 3.14159265f);
-    host.invoke_native(heading, h);
+    invoke_marked(host, "styles", heading, h);
 }
 
 namespace {
@@ -1912,11 +1913,12 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             continue; // the two characters (shop copies, companion) are the mod's own business
         vise::NativeCall human;
         human.push_handle({ped.lo, ped.hi});
-        if (host.invoke_native(0x566D8862467FF9E2ull, human) != VISE_OK || !human.return_bool()) // PED::IS_PED_HUMAN
+        if (invoke_marked(host, "styles", 0x566D8862467FF9E2ull, human) != VISE_OK ||
+            !human.return_bool()) // PED::IS_PED_HUMAN
             continue;
         vise::NativeCall male;
         male.push_handle({ped.lo, ped.hi});
-        if (host.invoke_native(0x8B7745B99260A055ull, male) != VISE_OK) // PED::IS_PED_MALE
+        if (invoke_marked(host, "styles", 0x8B7745B99260A055ull, male) != VISE_OK) // PED::IS_PED_MALE
             continue;
         const int body = male.return_bool() ? 2 : 1;
         std::vector<uint32_t> kits, parts;
@@ -2069,7 +2071,7 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
         where.push_handle({ped.lo, ped.hi});
         where.push_bool(true);
         SlowPart t("position");
-        if (host.invoke_native(kEntityCoords, where) == VISE_OK) {
+        if (invoke_marked(host, "styles", kEntityCoords, where) == VISE_OK) {
             const vise::Vec3 at = where.return_vec3();
             const auto cx = static_cast<int32_t>(std::floor(at.x / 150.0f)),
                        cy = static_cast<int32_t>(std::floor(at.y / 150.0f));
@@ -3840,12 +3842,7 @@ void kept_styles_set_loop_seconds(int seconds)
     log("random look: loop every %d s", g_random.loop_seconds);
 }
 
-void kept_styles_shutdown()
-{
-    g_pad_stop = true;
-    if (g_pad_thread.joinable())
-        g_pad_thread.join();
-}
+void kept_styles_shutdown() { pad_thread_stop(); }
 
 std::vector<uint32_t> kept_style_kits()
 {

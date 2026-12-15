@@ -1,6 +1,7 @@
 // The mod's logo on the tiles of its styles: the game's picture asset list and lookup, the lent picture
 // slots and the logo's own answers.
 #include "shop/native_hooks_internal.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -243,6 +244,7 @@ PictureRefFn g_orig_picture_ref = nullptr;
 
 void detour_picture_ref(void* reference)
 {
+    const GameCallMark mark("shop hook", "detour_picture_ref");
     auto* const r = static_cast<uint8_t*>(reference);
     if (g_logo_own_entry && r && mod_picture_key() && *reinterpret_cast<const uint64_t*>(r + 0x18) == kModPictureKey) {
         // What the game does for a picture it found (0x19699B0 with state 1): new state, then the reference's
@@ -267,6 +269,7 @@ HolderLoadedFn g_orig_holder_loaded = nullptr;
 
 bool detour_holder_loaded(void* holder)
 {
+    const GameCallMark mark("shop hook", "detour_holder_loaded");
     if (g_logo_own_entry && holder && mod_picture_key() &&
         *reinterpret_cast<const uint64_t*>(static_cast<uint8_t*>(holder) + 8) == kModPictureKey) {
         note_own_answer(1);
@@ -285,6 +288,7 @@ PictureSizeFn g_orig_picture_size = nullptr;
 
 void detour_picture_size(float* size, uint64_t key)
 {
+    const GameCallMark mark("shop hook", "detour_picture_size");
     if (g_logo_own_entry && size && key == kModPictureKey && mod_picture_key()) {
         uint32_t w = 0, h = 0;
         mod_picture_size(w, h);
@@ -329,6 +333,7 @@ void pause_icon_research(uint64_t key, void* entry)
 
 void* detour_asset_entry(uint64_t key)
 {
+    const GameCallMark mark("shop hook", "detour_asset_entry");
     const HookTimer timer(Timed::Pictures);
     if (key != kModPictureKey || !mod_picture_key()) {
         void* const entry = g_orig_asset_entry(key);
@@ -416,6 +421,7 @@ AssetLookupFn g_orig_asset_lookup = nullptr;
 
 void* detour_asset_lookup(void* context, void* data, uint64_t key, void* place)
 {
+    const GameCallMark mark("shop hook", "detour_asset_lookup");
     const HookTimer timer(Timed::Pictures);
     if (key == kModPictureKey && mod_picture_key()) {
         void* const answer = mod_picture_asset(context, data, place);

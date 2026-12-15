@@ -1,6 +1,7 @@
 #include "styles/npc_outfits.hpp"
 
 #include "generated/appearance_items.hpp"
+#include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
 #include "styles/kept_styles.hpp"
@@ -103,6 +104,7 @@ bool request_outfit(uintptr_t base, uint64_t model, Request* taken)
     alignas(32) const unsigned char on_loaded[32]{};
     alignas(32) const unsigned char on_failed[32]{};
     alignas(16) const unsigned char zero[16]{};
+    const GameCallMark mark("styles", "the game's NPC outfit load request");
     const ModelInfo* info = model_info(model);
     if (!info || !info->outfit_count || !info->outfits)
         return false;
@@ -125,6 +127,7 @@ bool release_request(const Request& r)
     uint64_t args[2] = {r.lo, r.hi};
     uint64_t res[4] = {};
     NativeCallContext c{args, res, 2, 0};
+    const GameCallMark mark("styles", "the game's outfit request release");
     g_release_handler(&c);
     return true;
 }

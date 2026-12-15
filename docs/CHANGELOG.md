@@ -57,6 +57,10 @@ Restart needed: yes
 - Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.
+- A crash report now says what the mod was doing: the crash line in `ExtendedShops.log` and `logs\summary.txt` name
+  the last game function the mod called (or the hook of the mod the game was in) and whether it had come back. The
+  same is named when the mod's work hangs, when it is unloaded, and at the next start after a crash the log could
+  not see. It costs no measurable time.
 - A new **Install** page in the mod's menu says whether the mod is installed so that it runs, or why not: VISE there
   and new enough, the mod's files in place, the fitted styles' files all there, mods known to get in the way (the
   same list the setup uses), and the other mods VISE and the runner loaded. The same goes to `logs\install_check.txt`
@@ -82,6 +86,9 @@ Restart needed: yes
 - After a game update the fitted (converted) styles switch themselves off with a message instead of crashing the
   game at the start.
 - A hot reload of the mod no longer leaves the outfits it had loaded in memory.
+- A hot reload or closing the game no longer waits on a stuck background job of the mod (update check, download,
+  messages, the controller, developer tools): each is told to stop and waited for a few seconds at most; one that
+  does not stop is named in the log (`CORE-W06`) and left behind.
 - After a hot reload of the mod (a new version dropped in while the game runs) the shop you are in keeps its
   state: the make-up you just bought keeps its tick and "Remove Makeup", unbought previews still come off, and the
   other character's styles keep their names and badges.

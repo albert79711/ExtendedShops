@@ -1,4 +1,5 @@
 #include "dev/character_kit_scan.hpp"
+#include "game/thread_stop.hpp"
 
 #include <windows.h>
 
@@ -7,13 +8,23 @@
 #include <cstring>
 #include <algorithm>
 #include <string>
-#include <thread>
+#include <atomic>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
 
 namespace extshops {
 namespace {
+
+// One reading of the files on a thread of its own; the unload stops it between two files.
+struct KitJob {
+    std::wstring folder, report;
+    std::vector<uint32_t> keys; // search only
+    void (*log)(const std::string&) = nullptr;
+    HANDLE thread = nullptr;
+};
+KitJob g_scan_job, g_search_job;
+std::atomic<bool> g_stop{false};
 
 // A kit record as the kit store holds it too: 0x58 bytes, kit hash first, category 0x18 bytes in.
 constexpr size_t kRecordSize = 0x58, kCategoryAt = 0x18;
@@ -54,7 +65,7 @@ bool read_file(const std::wstring& path, std::vector<uint8_t>& bytes)
     return read;
 }
 
-void scan(std::wstring folder, std::wstring report, void (*log)(const std::string&))
+void scan(std::wstring folder, const std::wstring& report, void (*log)(const std::string&))
 {
     if (folder.empty())
         return;
@@ -95,7 +106,7 @@ void scan(std::wstring folder, std::wstring report, void (*log)(const std::strin
                 continue;
             ++kits;
         }
-    } while (FindNextFileW(search, &found));
+    } while (!g_stop.load() && FindNextFileW(search, &found));
     FindClose(search);
     std::fclose(out);
     log("character kits: " + std::to_string(kits) + " kit records in " + std::to_string(files) +
@@ -104,7 +115,8 @@ void scan(std::wstring folder, std::wstring report, void (*log)(const std::strin
 
 // Every place a wanted key stands in a file, whatever the bytes around it look like: "KEY offset K|V|?" (kit record,
 // variant record, something else), with the bytes around the first few places of the last kind.
-void search(std::wstring folder, std::wstring report, std::vector<uint32_t> keys, void (*log)(const std::string&))
+void search(std::wstring folder, const std::wstring& report, const std::vector<uint32_t>& keys,
+            void (*log)(const std::string&))
 {
     if (folder.empty() || keys.empty())
         return;
@@ -153,11 +165,40 @@ void search(std::wstring folder, std::wstring report, std::vector<uint32_t> keys
                 std::fprintf(out, "\n");
             }
         }
-    } while (FindNextFileW(search, &found));
+    } while (!g_stop.load() && FindNextFileW(search, &found));
     FindClose(search);
     std::fclose(out);
     log("character kits: " + std::to_string(places) + " places of the mod's styles in " + std::to_string(files) +
         " files written to ExtendedShops_character_kit_places.txt");
+}
+
+DWORD WINAPI scan_main(void*)
+{
+    scan(g_scan_job.folder, g_scan_job.report, g_scan_job.log);
+    return 0;
+}
+
+DWORD WINAPI search_main(void*)
+{
+    search(g_search_job.folder, g_search_job.report, g_search_job.keys, g_search_job.log);
+    return 0;
+}
+
+// Starts a job's thread; false when the one before still reads (it says so in the log).
+bool job_free(KitJob& job, void (*log)(const std::string&), const char* name)
+{
+    if (thread_running(job.thread)) {
+        log("character kits: still reading the files of the request before");
+        return false;
+    }
+    join_thread_within(job.thread, 1000, name); // ended: only the handle is closed
+    return true;
+}
+
+void start_job(KitJob& job, LPTHREAD_START_ROUTINE body)
+{
+    g_stop = false;
+    job.thread = CreateThread(nullptr, 0, body, nullptr, 0, nullptr);
 }
 
 } // namespace
@@ -165,12 +206,30 @@ void search(std::wstring folder, std::wstring report, std::vector<uint32_t> keys
 void search_character_kits(const std::wstring& folder, const std::wstring& report, std::vector<uint32_t> keys,
                            void (*log)(const std::string&))
 {
-    std::thread(&search, folder, report, std::move(keys), log).detach();
+    if (!job_free(g_search_job, log, "character kit search"))
+        return;
+    g_search_job.folder = folder;
+    g_search_job.report = report;
+    g_search_job.keys = std::move(keys);
+    g_search_job.log = log;
+    start_job(g_search_job, &search_main);
 }
 
 void scan_character_kits(const std::wstring& folder, const std::wstring& report, void (*log)(const std::string&))
 {
-    std::thread(&scan, folder, report, log).detach();
+    if (!job_free(g_scan_job, log, "character kit scan"))
+        return;
+    g_scan_job.folder = folder;
+    g_scan_job.report = report;
+    g_scan_job.log = log;
+    start_job(g_scan_job, &scan_main);
+}
+
+void character_kit_scan_stop()
+{
+    g_stop = true; // between two files
+    join_thread_within(g_scan_job.thread, 2000, "character kit scan");
+    join_thread_within(g_search_job.thread, 2000, "character kit search");
 }
 
 } // namespace extshops

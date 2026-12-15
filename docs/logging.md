@@ -6,7 +6,7 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 |---|---|
 | `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
 | `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check) |
-| `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset) |
+| `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
 | `install_check_seen.txt` (beside the ini) | The clashing files already told in a message; a new one is told once |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
@@ -21,6 +21,24 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 time (with milliseconds) | level | area | code (`-` for info lines) | text | `key=value` details (left out when there
 are none). A text over several lines goes on indented by four spaces. The same line many times in a row is written
 once, then `same as above xN`.
+
+## The last game call
+
+Nothing in the mod catches a crash around a call into the game: that would only hide it. Instead the mod notes the
+name of every game call it makes (its game-call wrappers, every native it calls through VISE, its outfit requests) and
+of every hook of it the game calls, before it runs, and notes when it came back (`src/game/game_call_mark.hpp`; a few
+stores per call, nothing more). The note is written as `last_call=` in these lines:
+
+| Line | What `last_call` says |
+|---|---|
+| `CORE-E02` (the game crashed) | the last call when the crash came, and `(the crashing thread)` when that thread made it |
+| `CORE-W04` (the tick hangs) | what the mod is waiting on |
+| `CORE-W03` (the last session did not end normally) | the `last game call:` of last session's summary: at most 30 s old (a second after any warning) |
+| `the mod is unloaded` | the last call before a hot reload or the game closing |
+
+It reads `<part>: <name> on thread <id>, still running` or `came back`. `<part>` is the mod's part that made the call
+(`game`, `styles`, `ui`, `plugin`, `dev`); `shop hook` means the game was inside one of the mod's hooks (`detour_...`
+or the name of a native the mod answers for). A native called through VISE shows as `native 0x<hash>`.
 
 ## Levels
 
@@ -69,6 +87,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CORE-W03` | the last game session did not end normally | the game crashed or was killed (Task Manager) | `src/game/log.cpp` |
 | `CORE-W04` | the mod's tick ran longer than 3 s: the game waited for it | a slow step (named in the line) or a lock held by another thread | `src/game/safe_lock.cpp` |
 | `CORE-W05` | a lock was asked for again by the thread holding it: the mod went on instead of waiting | a hook called back into the mod while it held its lock | `src/game/safe_lock.cpp` |
+| `CORE-W06` | a thread of the mod did not stop in time at the unload: the unload went on without it | the thread waits on the network, a file or the game (named in the line) | `src/game/thread_stop.cpp` |
 | `SHOP-W01` | a style asks the shop for its own kits in a loop | how that style is sorted in the game's tables | `src/shop/native_aliases.cpp` |
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
 | `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |

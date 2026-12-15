@@ -1,5 +1,6 @@
 #include "game/safe_lock.hpp"
 #include "game/game_calls.hpp"
+#include "game/game_call_mark.hpp"
 #include "generated/npc_kit_categories.hpp"
 
 #include "game/game_image.hpp"
@@ -72,6 +73,7 @@ bool call(Call which, std::initializer_list<uint64_t> args, uint64_t (&res)[4])
     uint64_t a[6] = {};
     std::copy(args.begin(), args.end(), a);
     NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    const GameCallMark mark("game", kSites[which].name);
     h(&c);
     return true;
 }
@@ -146,6 +148,7 @@ bool call_character(CharacterCall which, std::initializer_list<uint64_t> args, u
     uint64_t a[6] = {};
     std::copy(args.begin(), args.end(), a);
     NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    const GameCallMark mark("game", kCharacterSites[which].name);
     g_character_handlers[which](&c);
     return true;
 }
@@ -161,6 +164,7 @@ bool call_inventory(InventoryCall which, std::initializer_list<uint64_t> args, u
     uint64_t a[6] = {};
     std::copy(args.begin(), args.end(), a);
     NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    const GameCallMark mark("game", kInventorySites[which].name);
     g_inventory_handlers[which](&c);
     return true;
 }
@@ -318,6 +322,7 @@ bool call_booking(BookingCall which, std::initializer_list<uint64_t> args, uint6
     uint64_t a[6] = {};
     std::copy(args.begin(), args.end(), a);
     NativeCallContext c{a, res, static_cast<int32_t>(args.size()), 0};
+    const GameCallMark mark("game", kBookingSites[which].name);
     g_booking_handlers[which](&c);
     return true;
 }
@@ -774,7 +779,7 @@ bool load_outfit_collection(uint32_t coll)
         c.size = sizeof c;
         c.arg_count = 1;
         c.args[0] = coll;
-        if (vise::Host(g_host).invoke_native(g_vise_collection_load, &c) == VISE_OK)
+        if (invoke_marked(vise::Host(g_host), "game", g_vise_collection_load, &c) == VISE_OK)
             return (c.returns[0] & 0xFF) != 0;
         // Not callable right now (no script thread): the game's function below needs none.
     }
@@ -782,6 +787,7 @@ bool load_outfit_collection(uint32_t coll)
         return false;
     alignas(32) const unsigned char on_loaded[32]{};
     alignas(32) const unsigned char on_failed[32]{};
+    const GameCallMark mark("game", "the game's outfit collection load");
     return g_collection_load(coll, kCollectionLoadOwner, on_loaded, on_failed);
 }
 
