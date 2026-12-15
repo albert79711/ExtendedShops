@@ -127,6 +127,9 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   hält.
 - **Bärte neben NPCs:** vereinzelt kann ein Bart noch falsch sitzen (Oberlippe, Kinn), wenn ein etwas weiter
   entfernter NPC denselben Bart trägt. Ein Fix ist für ein späteres Update vorgemerkt.
+- **Make-up-Haken nach dem Kauf:** kaufst du ein Make-up einer anderen Art, kann der Haken bei deinem alten Make-up
+  bleiben, bis das Menü neu zeichnet (zum Beispiel beim Weiterschalten), weil das Spiel nur ein getragenes Make-up
+  gleichzeitig kennt.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix

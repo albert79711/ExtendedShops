@@ -126,6 +126,8 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
 - **Beards next to NPCs:** now and then a beard can still sit wrong (upper lip, chin) when an NPC a bit further away
   wears the same beard. A fix is planned for a later update.
+- **Make-up tick after buying:** when you buy a make-up of another kind, the tick can stay on your old make-up until
+  the menu is drawn again (for example when you move on), because the game knows only one worn make-up at a time.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
