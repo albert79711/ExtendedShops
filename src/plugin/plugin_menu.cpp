@@ -517,6 +517,9 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
                                            " stays downloaded and can be installed later."));
         break;
     }
+    // The popup's "Open changelog" here too (Nico 2026-12-15: the About page had no way to the notes).
+    if (u.stage != extshops::UpdateStage::None)
+        page.rows.push_back(action_row("upd_notes", "Open changelog", "What is new in version " + u.version + "."));
 }
 
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
