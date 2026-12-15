@@ -289,7 +289,22 @@ void add_reset_entry()
 
 } // namespace
 
-// An entry's one tile: an item entry like the shop's own next to it, under the tile's key.
+// The tiles of an entry: its own, its second one and those of the rows that stand in it (the barber's beard and
+// make-up tiles). Shown: only those the item tables of this game session hold (they are extended at the game's
+// start) and, for the second one, with remove_all_tiles on.
+std::vector<uint32_t> tiles_of_entry(const ResetAction& action, bool shown)
+{
+    std::vector<uint32_t> keys{action.item};
+    if (action.all_item &&
+        (!shown || (g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action.all_item))))
+        keys.push_back(action.all_item);
+    for (const ResetAction& a : kResetActions)
+        if (a.entry && a.entry == action.node && a.shop == action.shop && (!shown || npc_style_has_own_ui_data(a.item)))
+            keys.push_back(a.item);
+    return keys;
+}
+
+// An entry's tiles: item entries like the shop's own next to it, under the tiles' keys.
 bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     if (std::find(std::begin(kResetShopTypes), std::end(kResetShopTypes), type) == std::end(kResetShopTypes))
@@ -301,9 +316,13 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
             action = &a;
     if (!action)
         return false;
+    struct EntryTiles {
+        std::vector<SetEntry> all;   // every tile the entry can hold
+        std::vector<SetEntry> shown; // those shown now; room for all of them, so its address never changes
+    };
     static SafeMutex mutex;
     // By shop type and entry; the game keeps the address it is given.
-    static std::unordered_map<uint64_t, std::array<SetEntry, 2>> tiles;
+    static std::unordered_map<uint64_t, EntryTiles> tiles;
     std::lock_guard<SafeMutex> g(mutex);
     const uint64_t slot = (uint64_t(type) << 32) | node;
     auto it = tiles.find(slot);
@@ -322,29 +341,36 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
         }
         if (!span->entries || span->count == 0 || span->stride != sizeof(SetEntry))
             return true; // answered like the list beside it would be: empty
-        std::array<SetEntry, 2> made{span->entries[0], span->entries[0]};
-        for (uint32_t key : {action->item, action->all_item}) {
-            if (!key)
-                continue;
+        const SetEntry model = span->entries[0];
+        EntryTiles made;
+        for (uint32_t key : tiles_of_entry(*action, false)) {
             const size_t index = virtual_style_index(key);
             if (index != SIZE_MAX)
-                force_style_template(index, made[0].item);
+                force_style_template(index, model.item);
             if (g_log) {
                 char line[160];
                 std::snprintf(line, sizeof line, "tile %08X to take styles off in shop %08X: stands on item %08X", key,
-                              type, made[0].item);
+                              type, model.item);
                 g_log(line);
             }
+            made.all.push_back(model);
+            made.all.back().item = key;
         }
-        made[0].item = action->item;
-        made[1].item = action->all_item;
-        it = tiles.emplace(slot, made).first;
+        made.shown.reserve(made.all.size());
+        it = tiles.emplace(slot, std::move(made)).first;
+    }
+    EntryTiles& t = it->second;
+    const std::vector<uint32_t> keys = tiles_of_entry(*action, true);
+    if (t.shown.size() != keys.size() || !std::equal(keys.begin(), keys.end(), t.shown.begin(),
+                                                     [](uint32_t k, const SetEntry& e) { return e.item == k; })) {
+        t.shown.clear(); // within the room reserved: the address stays
+        for (const SetEntry& e : t.all)
+            if (std::find(keys.begin(), keys.end(), e.item) != keys.end())
+                t.shown.push_back(e);
     }
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
-    span->entries = it->second.data();
-    // The second tile only in a game session whose item tables hold it (they are extended at the game's start).
-    span->count =
-        action->all_item && g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action->all_item) ? 2 : 1;
+    span->entries = t.shown.data();
+    span->count = static_cast<uint32_t>(t.shown.size());
     span->stride = sizeof(SetEntry);
     return true;
 }

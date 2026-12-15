@@ -132,9 +132,10 @@ constexpr Switch kSwitches[] = {
      "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
      ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
     {L"remove_entry", nullptr, &RuleSettings::remove_entry,
-     "1: menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
-     ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
-     ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, remove_nails, removed_message."},
+     "1: menu entries that take the mod's styles off this character again: one at the barbers (tiles for\n"
+     ";    hairstyles, beards, make-up with brows), three in the tattoo studios (tattoos, piercings, grillz).\n"
+     ";    Titles: [Texts] remove_entry, remove_tile, remove_beards_tile, remove_makeup_tile, remove_tattoos,\n"
+     ";    remove_piercings, remove_grillz, remove_nails, removed_message."},
     {L"remove_nails_entry", nullptr, &RuleSettings::remove_nails_entry,
      "1: with remove_entry on, the nail salon gets such an entry too (a tab with one tile). On by default\n"
      ";    since 0.32.263."},

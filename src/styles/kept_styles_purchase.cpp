@@ -1032,6 +1032,7 @@ void kept_styles_remove_all(uint32_t tile)
     const uint64_t now = GetTickCount64();
     if (now - last.exchange(now) < 3000)
         return;
+    forget_remove_tile_preview(); // bought: what the preview took off stays off
     g_remove_asked = tile;
 }
 
@@ -1062,8 +1063,11 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
             if (!is_reset_item(item) && inventory_item_count(inventory, item))
                 held.push_back(item);
         };
+        RemoveFilter f;
+        f.groups = action->groups;
+        f.barber_all = false;
         for (uint32_t item : other_characters_styles_of_this_character(action->shop))
-            if (action->shop == ResetShop::Barber || style_is_of(item, action->groups))
+            if (action->shop == ResetShop::Barber ? f.match_barber(item) : style_is_of(item, action->groups))
                 look(item);
         if (action->groups & group_bit(StyleGroup::Hair))
             for (uint32_t kit : kVirtualHairKits)
@@ -1115,14 +1119,44 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     }
     // The shop then puts the collection on the player, which takes nothing off: off the ped here.
     const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    bool took = false;
     if (player.valid()) {
         for (uint32_t kit : kits)
-            if (style_is_of(kit, action->groups))
+            if (style_is_of(kit, action->groups)) {
                 take_style_off_ped(player, kit);
+                took = true;
+            }
         for (uint32_t kit : held)
             take_style_off_ped(player, kit);
+        took = took || !held.empty();
     }
     g_dressing = false;
+    if (took && !g_preview_took_off.exchange(true))
+        log("remove tile %08X looked at: the mod's styles of its kinds are off the player until it is bought or the "
+            "shop closes",
+            tile);
+}
+
+// 1.1.0-dev.92 (Nico 2026-12-15: only opening Remove Mod Styles took his hairstyle off, while Hairstyles still
+// ticked it): the preview of a remove tile takes the styles off the player itself, and nothing put them back when
+// the tile was not bought. As in the game's own flow a look at an item changes nothing: once the shop has closed
+// without the purchase, the player is dressed again in what the inventory still holds.
+std::atomic<bool> g_preview_took_off{false};
+
+void forget_remove_tile_preview() { g_preview_took_off = false; }
+
+bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
+{
+    if (!g_preview_took_off.load(std::memory_order_relaxed) || !ped.valid() || !model ||
+        g_remove_asked.load(std::memory_order_relaxed))
+        return false;
+    const bool closed = shop_closed_since_preview() || ms_since_last_preview() >= kShopQuietMs;
+    if (!closed || g_state != Dress::Idle)
+        return false;
+    g_preview_took_off = false;
+    log("a remove tile was looked at but not bought: the shop has closed, the player's styles go back on");
+    start_dressing(ped, model, true);
+    return true;
 }
 
 // The shop's own ped (a barber shows its menu on one): styles a remove tile took off stay off it too, whatever the

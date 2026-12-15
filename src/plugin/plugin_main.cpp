@@ -16,7 +16,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.91";
+constexpr const char* kVersion = "1.1.0-dev.92";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -761,6 +761,16 @@ namespace {
 
 // The steps of the plugin entry below, in the order it runs them.
 
+// The barber's first remove tile. 1.1.0-dev.92: it takes hairstyles only now (beards and make-up have tiles of their
+// own), so the text an earlier version wrote into the ini as the default goes too.
+std::string barber_hair_tile_text()
+{
+    constexpr const wchar_t* kText = L"Remove Mod Hairstyles";
+    if (extshops::load_text(g_ini, L"remove_tile", kText) == "Remove all mod styles")
+        WritePrivateProfileStringW(L"Texts", L"remove_tile", kText, g_ini.c_str());
+    return extshops::load_text(g_ini, L"remove_tile", kText);
+}
+
 // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
 void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
@@ -774,7 +784,8 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
             const wchar_t* text;
         } titles[] = {{L"remove_entry", L"Remove Mod Styles"},        {L"remove_tattoos", L"Remove Mod Tattoos"},
                       {L"remove_piercings", L"Remove Mod Piercings"}, {L"remove_grillz", L"Remove Mod Grillz"},
-                      {L"remove_nails", L"Remove Mod Nails"},         {L"remove_beard_tile", L"Clean Shaven"}};
+                      {L"remove_nails", L"Remove Mod Nails"},         {L"remove_beard_tile", L"Clean Shaven"},
+                      {L"remove_beards_tile", L"Remove Mod Beards"},  {L"remove_makeup_tile", L"Remove Mod Make-up"}};
         static_assert(std::size(titles) == std::size(extshops::kResetActions));
         size_t i = 0;
         for (const extshops::ResetAction& a : extshops::kResetActions) {
@@ -782,9 +793,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
             if (a.node)
                 extshops::item_texts_add(a.node, title);
             extshops::item_texts_add(extshops::name_label_of(a.item),
-                                     a.shop == extshops::ResetShop::Barber && a.node
-                                         ? extshops::load_text(g_ini, L"remove_tile", L"Remove all mod styles")
-                                         : title);
+                                     a.shop == extshops::ResetShop::Barber && a.node ? barber_hair_tile_text() : title);
             if (a.all_item)
                 extshops::item_texts_add(
                     extshops::name_label_of(a.all_item),
