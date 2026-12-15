@@ -1450,6 +1450,8 @@ struct BookJob {
     // The equip request is worked off later: what the marked styles read a few seconds on (dev.80; the line at the
     // marking itself never showed a worn mark).
     std::vector<uint32_t> marked;
+    std::vector<uint32_t> to_mark; // one equip request at a time (dev.82)
+    uint64_t mark_at = 0;
     uint64_t worn_check_at = 0;
     bool waiting = false;
 };
@@ -1851,15 +1853,30 @@ void log_marked_styles_later(BookJob& job)
 // A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
 // player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
 // 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
-void mark_booked_styles_worn(const BookJob& job)
+// One style per step, 700 ms apart, each one's mark read before the next is asked: with all asked in one tick only the
+// last of nine tattoos in slot 1E13E02C kept its mark (log 2026-12-15 12:39:15). True while styles wait.
+bool mark_next_booked_style_worn(BookJob& job, uint64_t now)
 {
-    for (uint32_t k : job.asked)
-        if (inventory_item_count(job.inventory, k) && !inventory_item_worn(job.inventory, k)) {
-            int64_t answer = -1;
-            const bool asked = put_on_inventory_item(job.inventory, k, &answer);
-            log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
-                asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
-        }
+    if (job.to_mark.empty() || now < job.mark_at)
+        return !job.to_mark.empty();
+    if (!job.marked.empty()) {
+        const uint32_t last = job.marked.back();
+        log("booking: %08X 700 ms after its worn mark was asked for: count %u, %s", last,
+            inventory_item_count(job.inventory, last), inventory_item_worn(job.inventory, last) ? "worn" : "NOT worn");
+    }
+    const uint32_t k = job.to_mark.front();
+    job.to_mark.erase(job.to_mark.begin());
+    job.marked.push_back(k);
+    job.mark_at = now + 700;
+    if (inventory_item_count(job.inventory, k) && !inventory_item_worn(job.inventory, k)) {
+        int64_t answer = -1;
+        const bool asked = put_on_inventory_item(job.inventory, k, &answer);
+        log("booking: %08X marked worn in inventory %08X: %s (answer %llX)", k, job.inventory,
+            asked ? "the game was asked" : "not found", static_cast<unsigned long long>(answer));
+    }
+    if (job.to_mark.empty())
+        job.worn_check_at = now + 3000;
+    return true;
 }
 
 void book_next_style()
@@ -1873,12 +1890,12 @@ void book_next_style()
             return;
         }
         job.check_at = 0;
-        mark_booked_styles_worn(job);
         log_booked_counts(job);
-        job.marked = job.asked;
-        job.worn_check_at = now + 3000;
+        job.to_mark.insert(job.to_mark.end(), job.asked.begin(), job.asked.end());
+        job.mark_at = now;
         job.asked.clear();
     }
+    mark_next_booked_style_worn(job, now);
     if (job.worn_check_at && now >= job.worn_check_at) {
         job.worn_check_at = 0;
         log_marked_styles_later(job);
