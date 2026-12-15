@@ -76,10 +76,11 @@ struct Patch {
 };
 std::mutex g_mx;
 std::vector<Patch> g_patches;
-bool g_list_skipped = false;           // converted.txt not used (cut-off conversion)
-int g_rig = 0;                         // body the patches are for (1 female, 2 male)
-std::vector<uint32_t> g_preview_queue; // kits a shop previewed, patched on the next tick
-std::unordered_set<uint32_t> g_done;   // kits already looked at for this body
+bool g_list_skipped = false;            // converted.txt not used (cut-off conversion)
+int g_rig = 0;                          // body the patches are for (1 female, 2 male)
+std::vector<uint32_t> g_preview_queue;  // kits a shop previewed, patched on the next tick
+std::vector<uint32_t> g_preview_fitted; // kits a shop previewed that were patched at once (parts changed)
+std::unordered_set<uint32_t> g_done;    // kits already looked at for this body
 
 // Records of the kits in store 0 (the one the game dresses from), read once per pass.
 std::unordered_map<uint32_t, uintptr_t> g_index;
@@ -2462,6 +2463,19 @@ void body_fit_on_preview(uint32_t kit)
         }
     }
     swap_kit_now(kit);
+    // Fitted here, while the shop builds the preview and before the look loads: a stand-in fitted only in the next
+    // tick came after the load, the wrong brows showed until something dressed the preview again (Nico 2026-12-15
+    // 16:44 "they correct themselves after a while, not at once"). The tick still dresses a worn kit again.
+    if (g_rig && g_base && kit && !g_done.count(kit)) {
+        if (!kit_record(kit))
+            build_index();
+        if (kit_record(kit)) {
+            g_done.insert(kit);
+            if (fit_kit(kit, g_rig) > 0 && g_preview_fitted.size() < 64)
+                g_preview_fitted.push_back(kit); // if the player wears it too, the tick dresses the player again
+            return;
+        }
+    }
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
 }
@@ -2776,6 +2790,11 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
                 preview_changed.push_back(kit);
         g_preview_queue.clear();
     }
+    for (uint32_t kit : g_preview_fitted)
+        if (std::find(preview_changed.begin(), preview_changed.end(), kit) == preview_changed.end() &&
+            preview_changed.size() < 256)
+            preview_changed.push_back(kit);
+    g_preview_fitted.clear();
     if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
         // a pass that ran over several ticks (0.32.184) ended with replacements: the 2 s tick dresses again
         g_pass_redo = true;
