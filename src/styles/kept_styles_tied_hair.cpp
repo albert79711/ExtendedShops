@@ -514,6 +514,10 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     static uint64_t checked = 0;
     static int tries = 0;
     const uint64_t now = GetTickCount64();
+    // Only for a while after a look event (Nico 2026-12-15: nothing checks the body on a timer; a look another mod
+    // gives the player is left as it is)
+    if (!g_look_event_ms || now - g_look_event_ms > 12000)
+        return;
     if (now - checked < 3000 || tries >= 3)
         return;
     checked = now;

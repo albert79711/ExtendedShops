@@ -95,42 +95,8 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
             g_options.yield_to_other_mods ? ": bought NPC styles are no longer put back on in this game session"
                                           : " (other_look_mods=0: the mod carries on)");
     }
-    if (player) {
+    if (player)
         g_player_dressed.store(true, std::memory_order_relaxed);
-        g_script_dress_ms.store(GetTickCount64(), std::memory_order_relaxed);
-    }
-}
-
-// Not every mod dresses the player through the script calls watched above (a character editor may hook the game's
-// own dressing code). What shows then is the outcome: a kept style the mod put back on is gone again, over and over,
-// with no shop open and no dressing by the game's scripts in between. After the third time within a minute the mod
-// takes it that another mod wants the look its way and yields like above.
-bool g_went_on = true; // the styles were on, or the mod put them on, since the last loss counted
-
-bool note_look_fight(uint32_t kit)
-{
-    static uint64_t lost[kLookFights] = {};
-    const uint64_t now = GetTickCount64();
-    if (now - g_script_dress_ms.load(std::memory_order_relaxed) < 10000)
-        return false; // the game dressed the player just now: its doing, not a fight
-    if (tied_hair_in_use())
-        return false; // the studio's Head & Neck had the hair tied back lately: not another mod
-    if (std::find(g_seen_on.begin(), g_seen_on.end(), kit) == g_seen_on.end())
-        return false; // never seen on the player: it may simply not go on
-    if (!g_went_on)
-        return false; // still the same loss as last time
-    g_went_on = false;
-    std::copy(std::begin(lost) + 1, std::end(lost), std::begin(lost));
-    lost[kLookFights - 1] = now;
-    if (!lost[0] || now - lost[0] > kLookFightWindowMs || g_other_mod.load(std::memory_order_relaxed))
-        return false;
-    std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", "a mod that does not use the game's script calls");
-    g_other_mod.store(true, std::memory_order_release);
-    log("kept NPC style %08X was taken off the player %d times within a minute: another mod changes the look%s", kit,
-        kLookFights,
-        g_options.yield_to_other_mods ? "; bought NPC styles are no longer put back on in this game session"
-                                      : " (other_look_mods=0: the mod carries on)");
-    return g_options.yield_to_other_mods;
 }
 
 bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_mod.load(std::memory_order_acquire); }

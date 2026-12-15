@@ -888,8 +888,6 @@ void on_purchase_applied(bool ok)
 // the player's look alone for the rest of the game session, so the two do not undo each other's work.
 std::atomic<bool> g_other_mod{false};
 
-std::atomic<uint64_t> g_script_dress_ms{0}; // the game's scripts (or a mod through them) last dressed the player
-
 std::atomic<bool> g_shop_visited{false};
 
 char g_other_mod_name[64] = ""; // written once, before g_other_mod is set

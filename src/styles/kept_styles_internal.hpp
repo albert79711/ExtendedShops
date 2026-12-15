@@ -64,8 +64,6 @@ constexpr int kMaxRetries = 3;
 constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
 constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
-constexpr double kLookCheckSeconds = 2.0;      // how often the player's look is checked for the kept styles
-constexpr int kLookCheckStrikes = 4;           // a check that still misses a style right after dressing is not trusted
 constexpr size_t kMaxKeptPerCharacter = 64;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
@@ -96,6 +94,7 @@ extern std::atomic<uint64_t> g_booked_ms;
 extern std::atomic<uint32_t> g_player_model;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
 extern std::atomic<bool> g_player_dressed;
+extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
 template <typename... A>
@@ -212,7 +211,6 @@ bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
-extern std::vector<uint32_t> g_seen_on;
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
@@ -223,7 +221,6 @@ void load_backup_file();
 extern SafeMutex g_preview_mutex;
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 extern std::unordered_map<uint32_t, uint64_t> g_previewed_ms;
-constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
 bool previewed_since_removal(uint32_t kit);
 uint32_t last_previewed_kit(uint64_t* at_ms);
 extern std::atomic<uint64_t> g_shop_list_ms;
@@ -278,17 +275,12 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
-extern std::atomic<uint64_t> g_script_dress_ms;
 extern std::atomic<bool> g_shop_visited;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
 extern std::atomic<uint64_t> g_shop_ped_alive_ms;
 void watch_shop_ped();
-extern bool g_went_on;
-constexpr int kLookFights = 3;
-constexpr uint64_t kLookFightWindowMs = 60000;
-bool note_look_fight(uint32_t kit);
 bool other_mod_changes_look();
 
 // Items the game was asked to unequip. The game works such a request off later, and not while a shop holds the
