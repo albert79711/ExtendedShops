@@ -2,6 +2,7 @@
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 
+#include <chrono>
 #include <array>
 
 namespace extshops {
@@ -389,7 +390,11 @@ void hair_warm_tick(bool in_game)
     if (now - last < 100)
         return;
     last = now;
-    for (int n = 0; n < (repass ? 3 : 12) && pos < total; ++pos) {
+    // dev.60: 12 keys per 100 ms cost up to 70 ms a second for the first half minute in game (one key that is not in
+    // the cache walks the kit store, ~1 ms): now at most ~1.5 ms per 100 ms, at least one key
+    const auto budget_end = std::chrono::steady_clock::now() + std::chrono::microseconds(1500);
+    for (int n = 0; n < (repass ? 3 : 12) && pos < total && (n == 0 || std::chrono::steady_clock::now() < budget_end);
+         ++pos) {
         if (pos < std::size(kVirtualHairKits)) {
             hair_type_of(kVirtualHairKits[pos], true);
             ++n;
