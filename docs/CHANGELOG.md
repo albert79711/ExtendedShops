@@ -135,6 +135,9 @@ Restart needed: yes
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are
   fitted again once, in the background.
 - The mod's install check no longer reports the mod file as misplaced after a hot reload.
+- Some NPC hairstyles on the other character no longer hang strands into the face (for example NPC Hairstyle
+  340 and 578 on Jason): parts of a style the converter knows only by their position are now tied to their style,
+  so they get the fitted shape too. One refit runs by itself after the update.
 - Some hairstyles and beards made for the other body no longer leave hair plates floating over the head (most often
   male NPC hair on Lucia: neck parts, lower edges, dread ends). The converter knows more parts of a style by name
   and places parts it cannot name by the parts of the style they lie on. One short refit runs by itself after the

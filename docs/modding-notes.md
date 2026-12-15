@@ -211,6 +211,10 @@ too high. Names were found by hashing known model names with suffixes built from
 `_dreads_bottom`, `_shortlocks`, `_pony_ends`, `_backextra`, `_base_burnt`, `_fringe_braids`, `_stubble2`,
 `_moustache`, `_mustache_base`, `_beard_hairline`, `_dreads_ponytail` (47 of 217 unplaced parts, 46 of them male).
 The rest take the body of a known part they lie on (LOD siblings share their points), checked first on named parts.
+The mod streams fitted files only for the models the player wears or looks at and finds a model's strand parts by
+the name prefix, so a part written as `<hash>.strands` never got its fitted file. Since 1.1.0-dev.137 such a part is
+written as `<model base>__<hash>.strands` when a known part of that model covers it; 381 more suffixes (`_topfill`,
+`_fade3`, `_base_back`, ...) came from a second hash search over all placed unnamed parts (395 of 1214 named).
 
 ## Menu colours and layout (research, unfinished)
 

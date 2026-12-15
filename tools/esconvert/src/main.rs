@@ -93,8 +93,8 @@ fn f32_to_f16(v: f32) -> u16 {
 /// (key part, version), and raise CONVERTER_BUILD (and the header's fit number the mod checks) for every release
 /// that changes the converter.
 const RULES_M: u32 = 8; // 1.0.39: head normals oriented over the surface (beards were pushed into the neck); // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
-const RULES_H: u32 = 11; // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
-const RULES_A: u32 = 13; // 1.1.0-dev.73: parts no head places take the body of the known parts they cover; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
+const RULES_H: u32 = 12; // 1.1.0-dev.137: 381 more part suffixes (topfill, fade3, base_back, ...); // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
+const RULES_A: u32 = 14; // 1.1.0-dev.137: an unnamed part is tied to the model whose known part covers it; // 1.1.0-dev.73: parts no head places take the body of the known parts they cover; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
 const FIXES: &[(&str, u32)] = &[
     ("teethaccsgrills", 9), // 1.1.0-dev.72: grills laid over the played character's teeth (teeth.rs)
     // 1.1.0-dev.73: styles with strand parts under names the suffix list did not know (nape2, base_bottom,
@@ -115,7 +115,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairmullet_mr1_020_wavy_l07_f01_sb_n", 12),
     ("u_m_m_clint_beardfull_mr1_000_straight_l06_m", 12),
 ];
-const CONVERTER_BUILD: u32 = 1173;
+const CONVERTER_BUILD: u32 = 1237;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -507,15 +507,18 @@ struct Found { arc: usize, entry: usize }
 /// 1.1.0-dev.73: which known strand parts a part covers. Points of every known part go into cells of `cell` metres;
 /// a part covers another for the share of its points that have a point of the other in the same or a next cell.
 /// `group` = the part's name without its LOD ending (its LOD siblings share it); 0 for a part without a name.
-struct Overlap { cell: f64, map: HashMap<(i32, i32, i32), Vec<u32>>, body: Vec<u8>, group: Vec<u64> }
+/// `owner` = index into `owners` (the model base the part belongs to) or u32::MAX when unknown.
+struct Overlap { cell: f64, map: HashMap<(i32, i32, i32), Vec<u32>>, body: Vec<u8>, group: Vec<u64>, owner: Vec<u32>, owners: Vec<String> }
 
 impl Overlap {
-    fn new(cell: f64) -> Self { Overlap { cell, map: HashMap::new(), body: Vec::new(), group: Vec::new() } }
+    fn new(cell: f64) -> Self { Overlap { cell, map: HashMap::new(), body: Vec::new(), group: Vec::new(), owner: Vec::new(), owners: Vec::new() } }
     fn key(&self, p: &V3) -> (i32, i32, i32) { ((p[0] / self.cell).floor() as i32, (p[1] / self.cell).floor() as i32, (p[2] / self.cell).floor() as i32) }
-    fn add(&mut self, pts: &[V3], body: u8, group: u64) {
+    fn add(&mut self, pts: &[V3], body: u8, group: u64, owner: Option<&str>) {
         let id = self.body.len() as u32;
         self.body.push(body);
         self.group.push(group);
+        let o = owner.map_or(u32::MAX, |o| match self.owners.iter().position(|x| x == o) { Some(i) => i as u32, None => { self.owners.push(o.to_string()); (self.owners.len() - 1) as u32 } });
+        self.owner.push(o);
         for p in pts {
             let v = self.map.entry(self.key(p)).or_default();
             if v.last() != Some(&id) { v.push(id); }
@@ -537,6 +540,15 @@ impl Overlap {
         }
         let n = pts.len().max(1) as f64;
         count.into_iter().map(|(i, c)| (i, c as f64 / n)).collect()
+    }
+    /// 1.1.0-dev.137: the model base of the known part of `body` that covers most of the points (at least half)
+    fn owner_of(&self, pts: &[V3], body: u8) -> Option<&str> {
+        let mut best: Option<(f64, u32)> = None;
+        for (i, s) in self.shares(pts, None) {
+            let o = self.owner[i as usize];
+            if self.body[i as usize] == body && o != u32::MAX && s >= 0.5 && best.map_or(true, |(b, _)| s > b) { best = Some((s, o)); }
+        }
+        best.map(|(_, o)| self.owners[o as usize].as_str())
     }
     /// best share of a male and of a female known part
     fn best(&self, pts: &[V3], skip: Option<u64>) -> (f64, f64) {
@@ -1337,10 +1349,44 @@ fn run() -> Result<()> {
                 }
             }
         }
-        let (mut n1, mut n2, mut skipped, mut by_overlap) = (0usize, 0usize, 0usize, 0usize);
+        // 1.1.0-dev.137: the known parts (named ones and those placed before) and the model each belongs to. An
+        // unnamed part is written as "<model base>__<hash>.strands" when a known part of its model covers it, so the
+        // mod finds it among that model's parts: since the mod streams fitted files only for the styles the player
+        // wears or looks at, an unnamed part that belonged to no model never got its fitted file (Nico 12-15: NPC
+        // Hairstyle 340/578 on Jason with curls in the face = the female top fill, 9 cm too low).
+        let owner_base = |stem: &str| -> Option<String> {
+            if let Some((b, _)) = stem.split_once("__") { return Some(b.to_string()); }
+            if stem.len() == 16 { return None; }
+            HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty() && stem.ends_with(x)).max_by_key(|x| x.len()).map(|x| stem[..stem.len() - x.len()].to_string())
+        };
+        let mut ov = Overlap::new(0.004);
+        let mut known: std::collections::HashSet<u64> = Default::default();
+        for l in &lines {
+            let w: Vec<&str> = l.split_whitespace().collect();
+            if w.len() < 5 || w[0] != "replacet" { continue; }
+            let Ok(h) = u64::from_str_radix(w[2], 16) else { continue };
+            let file = w[4].rsplit('\\').next().unwrap_or("");
+            let stem = file.trim_end_matches(".strands");
+            let unnamed = stem.len() == 16 || stem.contains("__");
+            let body = if file.contains("_mr1_") || file.contains("_mk1_") || file.contains("_mi1_") { 1u8 }
+                else if file.contains("_fr1_") { 2u8 }
+                else if unnamed && w[3] == "1" { 1u8 } else if unnamed && w[3] == "2" { 2u8 } else { continue };
+            if !known.insert(h) { continue; }
+            let Some(f) = index.get(&h) else { continue };
+            let (a, e) = (&arcs[f.arc], &arcs[f.arc].entries[f.entry]);
+            let Ok(mut d) = a.read(&exe, e) else { continue };
+            let Ok((p, _)) = retarget_strands(&mut d, e.virt as usize, &EYE, None) else { continue };
+            let step = (p.len() / 200).max(1);
+            let group = if unnamed { 0 } else { name64(stem.rsplit_once("_lod").filter(|(_, n)| n.chars().all(|c| c.is_ascii_digit())).map_or(stem, |(s, _)| s)) };
+            ov.add(&p.iter().step_by(step).cloned().collect::<Vec<_>>(), body, group, owner_base(stem).as_deref());
+        }
+        let (mut n1, mut n2, mut skipped, mut by_overlap, mut by_owner) = (0usize, 0usize, 0usize, 0usize, 0usize);
+        let file_of = |ov: &Overlap, sample: &[V3], body: u8, h: u64| -> String {
+            match ov.owner_of(sample, body) { Some(o) => format!("{o}__{h:016X}.strands"), None => format!("{h:016X}.strands") }
+        };
         let unplaced = std::cell::RefCell::new(String::from("# type 88 parts near a head that were not placed: <hash> <points> <distance to male / female base head (lowest tenth)>\n"));
         // one part placed on a body: fitted, checked, written; None when it would sink into the played head
-        let place = |d: &mut Vec<u8>, e: &Entry, body: u8, step: usize, npts: usize| -> Result<Option<u64>> {
+        let place = |d: &mut Vec<u8>, e: &Entry, body: u8, step: usize, npts: usize, file: &str| -> Result<Option<u64>> {
             let virt = e.virt as usize;
             let (from, to) = if body == 1 { (&male, &female) } else { (&female, &male) };
             let t = head_move(from, to);
@@ -1355,7 +1401,7 @@ fn run() -> Result<()> {
             check_line(&format!("{:016X}", e.name), body, &sb, &sa, &t);
             let dir = out.join("converted").join(format!("r{body}"));
             std::fs::create_dir_all(&dir)?;
-            write_whole(&dir.join(format!("{:016X}.strands", e.name)), &rsc8v(virt, d.len() - virt, 0x6A), d)?;
+            write_whole(&dir.join(file), &rsc8v(virt, d.len() - virt, 0x6A), d)?;
             Ok(Some(d.len() as u64 + 16))
         };
         // parts neither head places wait for the overlap test below: (arc, entry, sample, unplaced line)
@@ -1366,7 +1412,7 @@ fn run() -> Result<()> {
             let a = &arcs[ai];
             let e = &a.entries[ei];
             let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
-            let res = (|| -> Result<Option<(u8, u64)>> {
+            let res = (|| -> Result<Option<(u8, u64, String, Vec<V3>)>> {
                 let mut d = a.read(&exe, e)?;
                 let virt = e.virt as usize;
                 let probe = { let mut c = d.clone(); retarget_strands(&mut c, virt, &EYE, None)?.0 };
@@ -1395,13 +1441,17 @@ fn run() -> Result<()> {
                     }
                     return Ok(None)
                 };
-                Ok(place(&mut d, e, body, step, probe.len())?.map(|z| (body, z)))
+                let file = file_of(&ov, &sample, body, e.name);
+                Ok(place(&mut d, e, body, step, probe.len(), &file)?.map(|z| (body, z, file, sample)))
             })();
             match res {
-                Ok(Some((body, z))) => {
+                Ok(Some((body, z, file, sample))) => {
                     bytes += z;
                     if body == 1 { n1 += 1 } else { n2 += 1 }
-                    lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{:016X}.strands", e.name, e.name));
+                    if file.contains("__") { by_owner += 1; }
+                    lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{file}", e.name));
+                    let o = owner_base(file.trim_end_matches(".strands"));
+                    ov.add(&sample, body, 0, o.as_deref());
                 }
                 Ok(None) => skipped += 1,
                 Err(_) => skipped += 1,
@@ -1417,26 +1467,6 @@ fn run() -> Result<()> {
         // placed parts by their body). Tested first on named parts with their own body hidden: if that test picks
         // the wrong body too often, nothing is placed this way.
         if !pending.is_empty() {
-            let mut ov = Overlap::new(0.004);
-            let mut known: std::collections::HashSet<u64> = Default::default();
-            for l in &lines {
-                let w: Vec<&str> = l.split_whitespace().collect();
-                if w.len() < 5 || w[0] != "replacet" { continue; }
-                let Ok(h) = u64::from_str_radix(w[2], 16) else { continue };
-                let file = w[4].rsplit('\\').next().unwrap_or("");
-                let body = if file.contains("_mr1_") || file.contains("_mk1_") || file.contains("_mi1_") { 1u8 }
-                    else if file.contains("_fr1_") { 2u8 }
-                    else if file.len() == 16 + 8 && w[3] == "1" { 1u8 } else if file.len() == 16 + 8 && w[3] == "2" { 2u8 } else { continue };
-                if !known.insert(h) { continue; }
-                let Some(f) = index.get(&h) else { continue };
-                let (a, e) = (&arcs[f.arc], &arcs[f.arc].entries[f.entry]);
-                let Ok(mut d) = a.read(&exe, e) else { continue };
-                let Ok((p, _)) = retarget_strands(&mut d, e.virt as usize, &EYE, None) else { continue };
-                let step = (p.len() / 200).max(1);
-                let stem = file.trim_end_matches(".strands");
-                let group = if file.len() == 16 + 8 { 0 } else { name64(stem.rsplit_once("_lod").filter(|(_, n)| n.chars().all(|c| c.is_ascii_digit())).map_or(stem, |(s, _)| s)) };
-                ov.add(&p.iter().step_by(step).cloned().collect::<Vec<_>>(), body, group);
-            }
             let (right, wrong, open) = ov.self_test(20);
             let trusted = right >= 20 && wrong * 50 <= right + wrong; // at most 2% wrong
             eprintln!("unplaced strand parts: overlap test on {} known parts: {right} right body, {wrong} wrong, {open} undecided{}", right + wrong + open, if trusted { "" } else { " - not used" });
@@ -1448,10 +1478,11 @@ fn run() -> Result<()> {
                     let (a, e) = (&arcs[ai], &arcs[ai].entries[ei]);
                     let Some(body) = ov.body_of(&sample, None) else { rest.push((ai, ei, sample, why)); continue };
                     let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
+                    let file = file_of(&ov, &sample, body, e.name);
                     let res = (|| -> Result<Option<u64>> {
                         let mut d = a.read(&exe, e)?;
                         let n = { let mut c = d.clone(); retarget_strands(&mut c, e.virt as usize, &EYE, None)?.0.len() };
-                        place(&mut d, e, body, (n / 300).max(1), n)
+                        place(&mut d, e, body, (n / 300).max(1), n, &file)
                     })();
                     if let Ok(Some(z)) = res {
                         bytes += z;
@@ -1459,8 +1490,10 @@ fn run() -> Result<()> {
                         by_overlap += 1;
                         skipped -= 1;
                         placed_any = true;
-                        lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{:016X}.strands", e.name, e.name));
-                        ov.add(&sample, body, 0);
+                        if file.contains("__") { by_owner += 1; }
+                        lines.push(format!("replacet 88 {:016X} {body} converted\\r{body}\\{file}", e.name));
+                        let o = owner_base(file.trim_end_matches(".strands"));
+                        ov.add(&sample, body, 0, o.as_deref());
                         jwrite(&format!("a:{:016X}", e.name), &lines, l0, &check.borrow(), c0, bytes - b0, 0);
                     } else {
                         rest.push((ai, ei, sample, why));
@@ -1476,10 +1509,10 @@ fn run() -> Result<()> {
                 jwrite(&format!("a:{:016X}", e.name), &lines, lines.len(), &check.borrow(), check.borrow().len(), 0, 0);
             }
         }
-        eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover), {skipped} not on a head");
+        eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover, {by_owner} tied to the model they belong to), {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 15): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 16): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
