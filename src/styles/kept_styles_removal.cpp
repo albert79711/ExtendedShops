@@ -1,5 +1,6 @@
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
+#include <unordered_map>
 
 namespace extshops {
 
@@ -807,3 +808,39 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
 void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 0x80000000u); }
 
 } // namespace extshops
+
+// 1.1.0-dev.113 (Nico 2026-12-15): a barber's remove tile is only shown when the player owns a mod style of its
+// kinds. Asked of the inventory at most every 1.5 s per kind, not at every redraw of the list.
+bool player_has_mod_style_of(uint32_t groups)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    if (!inv || !inventory_calls_ready())
+        return true; // not known yet: shown
+    struct Answer {
+        uint32_t model = 0;
+        bool has = true;
+        uint64_t at = 0;
+    };
+    static SafeMutex mutex;
+    static std::unordered_map<uint32_t, Answer> answers;
+    const uint64_t now = GetTickCount64();
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        if (const auto it = answers.find(groups);
+            it != answers.end() && it->second.model == model && now - it->second.at < 1500)
+            return it->second.has;
+    }
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    const bool has = std::any_of(kits.begin(), kits.end(), [&](uint32_t kit) {
+        return style_is_of(kit, groups) && inventory_item_count(inv, kit) > 0;
+    });
+    std::lock_guard<SafeMutex> g(mutex);
+    answers[groups] = {model, has, now};
+    return has;
+}
