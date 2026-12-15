@@ -58,7 +58,8 @@ Every released version gets a section here and a matching entry under
   tab's outfits loading) instead of on a timer.
 - Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
   search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
-  of each frame, more only while styles wait to be booked. Reported by an outside contributor.
+  of each frame, more only while styles wait to be booked, and it first looks only where the game usually keeps
+  it, so it is found within a second or two instead of ten. Reported by an outside contributor.
 
 ## 1.0.31 - 2026-12-14
 
