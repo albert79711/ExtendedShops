@@ -24,6 +24,8 @@
   - `game/` access to the game and small helpers everything uses (game calls, memory checks, locks, text, state files)
   - `dev/` research and developer tools (traces, dumps, probes, hook timing, test triggers, the recorder `recorder*`)
   - `generated/` tables written by the scripts in `tools/`: change the script, never the table; not formatted by hand
+    Some scripts read the game's own files (for example `tools/gen_identical_styles.py` reads
+    `character_kits_streamed.zmt`); a readable list of what such a script found goes to `docs/styles/`.
 - Includes name the module: `#include "game/game_calls.hpp"`. A unit's own header comes first.
 - `tests/` tests, `tools/` generators, the installer and the search of recordings (`logq.py`), `docs/` the guide
   (source of the wiki) and pictures, `assets/` what ships beside the .asi, `third_party/` other people's code with
@@ -37,8 +39,8 @@
   `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
-  that declares only what more than one of them uses: `kept_styles*` (ten units), `plugin_*` (namespace `es_plugin`),
-  `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
+  that declares only what more than one of them uses: `kept_styles*` (twelve units), `plugin_*` (namespace
+  `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
   `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
 - What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
