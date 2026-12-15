@@ -1,4 +1,6 @@
 #include "styles/tattoo_camera.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/state_file.hpp"
@@ -528,7 +530,7 @@ void tattoo_camera_tick(const vise::Host& host)
     static uint64_t checked = 0;
     if (dev_triggers() && !g_file.empty() && GetTickCount64() - checked > 1000) {
         checked = GetTickCount64();
-        const std::wstring req = g_file.substr(0, g_file.find_last_of(L'\\') + 1) + L"camera_refresh.request";
+        const std::wstring req = mod_folder() + L"camera_refresh.request";
         if (GetFileAttributesW(req.c_str()) != INVALID_FILE_ATTRIBUTES) {
             DeleteFileW(req.c_str());
             uint64_t at = 0;

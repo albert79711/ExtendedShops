@@ -2,7 +2,7 @@
 """Makes the category fixes players sent the mod's default (Nico 2026-12-15: "Dann kann ich einfach fragen ... ob er
 mir das sendet und ich stelle es als standard ein").
 
-The mod window's "Sort & check" page writes plugins\\ExtendedShops\\exports\\ExtendedShops_sorting_<time>.txt (the
+The mod window's "Sort & check" page writes plugins\\ExtendedShops\\reports\\exports\\ExtendedShops_sorting_<time>.txt (the
 player's category_fixes.txt and copy_check.txt in one file). This reads one or more such exports, or category_fixes.txt
 files as they are, takes every correction line ("<list> <kit> <kind>", e.g. "piercing 1A2B3C4D Earring") and writes
 src/generated/default_category_fixes.hpp: the lines as one text the mod reads at start with the same reader as

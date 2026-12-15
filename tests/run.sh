@@ -12,6 +12,7 @@ mkdir -p build
     tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/game/log.cpp src/game/game_call_mark.cpp src/plugin/config.cpp \
     src/plugin/hot_reload.cpp src/game/game_image.cpp src/game/sha256.cpp src/plugin/release_info.cpp src/plugin/update_test_source.cpp src/ui/markdown.cpp \
     src/dev/recorder_filter.cpp src/plugin/install_check_lists.cpp src/shop/style_copies.cpp src/shop/virtual_items.cpp src/game/safe_lock.cpp src/game/thread_stop.cpp src/game/zip_file.cpp \
+    src/game/mod_files.cpp src/plugin/folder_migration.cpp \
     -static -o build/tests.exe -lbcrypt
 
 if [[ "$(uname -s)" == Linux ]]; then

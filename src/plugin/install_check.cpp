@@ -3,6 +3,7 @@
 
 #include "fit/convert.hpp"
 #include "game/log.hpp"
+#include "game/mod_files.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "plugin/release_info.hpp"
@@ -26,7 +27,7 @@ InstallReport g_report;
 
 // The walk: 0 = not started, 1 = the folder (one tick), 2 = fitted files, 3 = done
 int g_stage = 0;
-std::vector<std::wstring> g_fitted; // files converted.txt names, relative to the mod folder
+std::vector<std::wstring> g_fitted; // files converted.txt names, relative to its folder (converter\\)
 size_t g_fitted_at = 0, g_fitted_missing = 0;
 std::wstring g_first_missing;
 
@@ -135,21 +136,23 @@ void check_own_files()
                        : "The mod was loaded from another place than plugins\\ExtendedShops.asi beside the runner. "
                          "Install it with the setup, so its files are where it looks for them.");
     struct OwnFile {
+        ModPlace place;
         const wchar_t* name;
         const char* help;
         bool needed; // false: only a small part of the mod is missing without it
     };
     static const OwnFile kFiles[] = {
-        {L"logo.png", "The mod's logo in its window, messages and shop tiles.", true},
-        {L"symbol.png", "The mod's mark on its shop tabs.", true},
-        {L"esconvert.exe", "Fits NPC styles to Jason's and Lucia's bodies. Without it nothing can be fitted.", true},
-        {L"convert_models.txt",
+        {ModPlace::Top, L"logo.png", "The mod's logo in its window, messages and shop tiles.", true},
+        {ModPlace::Top, L"symbol.png", "The mod's mark on its shop tabs.", true},
+        {ModPlace::Converter, L"esconvert.exe",
+         "Fits NPC styles to Jason's and Lucia's bodies. Without it nothing can be fitted.", true},
+        {ModPlace::Converter, L"convert_models.txt",
          "The list of styles to fit; without it the mod makes one from the game, which is slower.", false},
-        {L"ExtendedShops.ini", "The settings. The mod writes it itself when it is missing.", false},
+        {ModPlace::Top, L"ExtendedShops.ini", "The settings. The mod writes it itself when it is missing.", false},
     };
     for (const OwnFile& f : kFiles) {
-        const bool there = exists(g_setup.mod_dir + f.name);
-        add_check(there || !f.needed, narrow(f.name),
+        const bool there = exists(mod_file(f.place, f.name));
+        add_check(there || !f.needed, narrow(std::wstring(mod_place_folder_name(f.place)) + f.name),
                   there      ? "found"
                   : f.needed ? "missing"
                              : "missing (optional)",
@@ -223,7 +226,7 @@ void read_fitted_list()
     g_first_missing.clear();
     if (!g_setup.fitting_on)
         return;
-    FILE* f = _wfopen((g_setup.mod_dir + L"converted.txt").c_str(), L"r");
+    FILE* f = _wfopen((mod_place(ModPlace::Converter) + L"converted.txt").c_str(), L"r");
     if (!f)
         return;
     char line[512], path[300];
@@ -239,8 +242,9 @@ void read_fitted_list()
 void check_fitted_files_step()
 {
     const uint64_t began = GetTickCount64();
+    const std::wstring folder = mod_place(ModPlace::Converter);
     for (size_t n = 0; g_fitted_at < g_fitted.size() && n < kFilesPerTick; ++n, ++g_fitted_at) {
-        if (!exists(g_setup.mod_dir + g_fitted[g_fitted_at]) && !g_fitted_missing++)
+        if (!exists(folder + g_fitted[g_fitted_at]) && !g_fitted_missing++)
             g_first_missing = g_fitted[g_fitted_at];
         if (n % 64 == 63 && static_cast<double>(GetTickCount64() - began) > kBudgetMs)
             break;
@@ -327,12 +331,12 @@ void log_result()
               {"fitted_files", std::to_string(g_fitted.size())}});
 }
 
-// A clash is told in a message to click away once: the files told before are kept beside the ini.
+// A clash is told in a message to click away once: the files told before are kept in data\\.
 void alert_new_conflicts()
 {
     if (g_report.conflicts.empty() || !g_setup.alert)
         return;
-    const std::wstring seen_path = g_setup.mod_dir + L"install_check_seen.txt";
+    const std::wstring seen_path = mod_file(ModPlace::Data, L"install_check_seen.txt");
     const std::string seen = lower(read_text(seen_path, 64 * 1024));
     std::string all, fresh;
     for (const InstallFinding& x : g_report.conflicts) {

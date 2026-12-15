@@ -3,7 +3,7 @@
 
 The recorder writes, beside the ini (bin\\plugins\\ExtendedShops\\):
   logs\\record.log, logs\\record.previous.log, logs\\archive\\record-*.log   the game's native calls, triggers, scenes
-  data\\items.tsv, data\\kit_properties.tsv, data\\texts.tsv                 what the shops showed per tile
+  dev\\items.tsv, dev\\kit_properties.tsv, dev\\texts.tsv                    what the shops showed per tile (data\\ before 1.1.0)
 
 usage: logq.py [--dir FOLDER] COMMAND [options]
   FOLDER is plugins\\ExtendedShops (default: the current folder). Commands:
@@ -112,7 +112,9 @@ def call_of(line):
 
 
 def read_tsv(folder, name):
-    path = os.path.join(folder, 'data', name)
+    path = os.path.join(folder, 'dev', name)
+    if not os.path.exists(path):  # recordings made before 1.1.0
+        path = os.path.join(folder, 'data', name)
     if not os.path.exists(path):
         return []
     with open(path, encoding='utf-8', errors='replace') as f:

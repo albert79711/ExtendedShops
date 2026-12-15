@@ -32,10 +32,12 @@ constexpr DWORD kStopWaitMs = 5000; // an unload waits this long for the cut-sho
 // What the mod's present files are, relative to the runner folder: copied before an update.
 constexpr const wchar_t* kBackupFiles[] = {
     L"plugins\\ExtendedShops.asi",
-    L"plugins\\ExtendedShops\\esconvert.exe",
+    L"plugins\\ExtendedShops\\converter\\esconvert.exe",
+    L"plugins\\ExtendedShops\\converter\\convert_models.txt",
+    L"plugins\\ExtendedShops\\esconvert.exe",      // before 1.1.0
+    L"plugins\\ExtendedShops\\convert_models.txt", // before 1.1.0
     L"plugins\\ExtendedShops\\logo.png",
     L"plugins\\ExtendedShops\\symbol.png",
-    L"plugins\\ExtendedShops\\convert_models.txt",
     L"plugins\\ExtendedShops\\ExtendedShops.ini",
     L"plugins\\ExtendedShops\\installed.txt",
     L"scripts\\ExtendedShops_pause_icon.luau",
@@ -303,12 +305,13 @@ void drop_old_backups()
     std::sort(all.begin(), all.end(),
               [](const Found& a, const Found& b) { return CompareFileTime(&a.made, &b.made) > 0; });
     for (size_t i = kBackupsKept; i < all.size(); ++i) {
-        // SHFileOperation would pull in shell32 for one folder: delete its files by hand (two levels deep at most).
+        // SHFileOperation would pull in shell32 for one folder: delete its files by hand (the folders kBackupFiles names).
         const std::wstring dir = update_folder() + all[i].name + L"\\";
         for (const wchar_t* rel : kBackupFiles)
             DeleteFileW((dir + rel).c_str());
         RemoveDirectoryW((dir + L"scripts\\ExtendedShops").c_str());
         RemoveDirectoryW((dir + L"scripts").c_str());
+        RemoveDirectoryW((dir + L"plugins\\ExtendedShops\\converter").c_str());
         RemoveDirectoryW((dir + L"plugins\\ExtendedShops").c_str());
         RemoveDirectoryW((dir + L"plugins").c_str());
         RemoveDirectoryW(dir.c_str());

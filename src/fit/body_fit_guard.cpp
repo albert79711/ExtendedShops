@@ -1,4 +1,5 @@
 #include "fit/body_fit_guard.hpp"
+#include "game/mod_files.hpp"
 
 #include "game/text.hpp"
 #include "game/log.hpp"
@@ -34,7 +35,8 @@ std::wstring pause_path() { return g_dir + L"body_fit_paused.txt"; }
 
 void own_log(const std::string& text)
 {
-    FILE* f = _wfopen((g_dir + L"body_fit_files.log").c_str(), L"ab");
+    // a log written outside the logger stays beside the ini, where the Logs tab lists it
+    FILE* f = _wfopen((mod_folder() + L"body_fit_files.log").c_str(), L"ab");
     if (!f)
         return;
     char stamp[32] = {};

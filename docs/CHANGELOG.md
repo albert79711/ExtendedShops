@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - About 860 more NPC styles, sorted into tabs by kind.
 - A tidier mod menu with new Status, Logs and Sort & check pages.
 - Many fixes for beards, hair and grillz on the other character, and less stutter.
+- A tidy mod folder: your files move into subfolders at the first start, nothing is lost.
 
 Restart needed: yes
 
@@ -30,9 +31,11 @@ Restart needed: yes
 - **Setup:** backs up your saves, checks every runner folder, finds more larp forks.
 - **Logs:** one file per part of the mod, a code for every warning and error, a summary per session.
 - **Crash reports** name what the mod was doing at the time.
+- **Open the mod folder** on the About page.
 
 ### Changed
 
+- **Mod folder:** only the settings and the main log stay at the top; the rest moves into `data`, `converter`, `cache` and `reports` at the first start.
 - **Report a problem** packs all logs into one zip and opens the GitHub bug form.
 - **Tabs by kind:** NPC hair by length and style, make-up, nails, piercings, beards and colours each in their own tab.
 - **Barber hair tabs:** NPC hairstyles are sorted by their main hair and the game's own length, so far fewer land in the wrong tab.

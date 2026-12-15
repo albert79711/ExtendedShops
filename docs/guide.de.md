@@ -93,8 +93,8 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
    bin\plugins\ExtendedShops.asi                 der Mod, wird von VISE geladen
    bin\plugins\ExtendedShops\logo.png            Bild für die Kacheln der NPC-Styles
    bin\plugins\ExtendedShops\symbol.png          optionales kleines Symbol über dem Logo
-   bin\plugins\ExtendedShops\esconvert.exe       der Konverter, der Styles an deinen Körper anpasst
-   bin\plugins\ExtendedShops\convert_models.txt  die Liste der Modelle, die er umwandelt
+   bin\plugins\ExtendedShops\converter\esconvert.exe       der Konverter, der Styles an deinen Körper anpasst
+   bin\plugins\ExtendedShops\converter\convert_models.txt  die Liste der Modelle, die er umwandelt
    bin\scripts\ExtendedShops_pause_icon.luau     VISE-Skript: das Logo an der Zeile im Pause-Menü
    bin\scripts\ExtendedShops\pause_icon.png      dessen Bild
    ```
@@ -391,7 +391,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
 | **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |
 | **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
-| **About** | Version, **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
+| **About** | Version, **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), **Open the mod folder**, Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
 
 Die meisten Seiten haben zwei Spalten: hoch / runter bewegen innerhalb einer Spalte, <kbd>X</kbd> / <kbd>□</kbd> oder
 <kbd>Tab</kbd> wechselt in die andere. Die Spalte, die gerade nicht benutzt wird, ist blasser.
@@ -538,7 +538,9 @@ liegen in [`assets/logo`](../assets/logo).
 
 ### Dateien
 
-Alle in `bin\plugins\ExtendedShops\`:
+Alle in `bin\plugins\ExtendedShops\`. Oben liegen nur die Einstellungen, das Haupt-Log und die Dateien des Setups;
+der Rest liegt in Ordnern (seit 1.1.0; der erste Start von 1.1.0 verschiebt die Dateien älterer Versionen dorthin,
+gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öffnet ihn.
 
 <details>
 <summary><b>Alle Dateien</b></summary>
@@ -548,18 +550,13 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
-| `install_check_seen.txt` | Die störenden Mods, die dir die Installationsprüfung schon gemeldet hat (jeder wird einmal gemeldet) |
-| `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
-| `TattooCameras.txt` | Die Kameras, die du für NPC-Tattoos gewählt hast |
-| `catalog.txt` | Shop-Listen und Artikel, die der Mod beim Spielen gelernt hat |
-| `RandomLookBackup.txt`, `UnderwearBackup.txt` | Dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt |
-| `UnderwearLook.txt` | Die Unterwäsche-Sets für den Zufalls-Look |
-| `esconvert.exe`, `convert_models.txt` | Der Konverter und die Liste der Modelle, die er umwandelt |
-| `converted.txt`, `convert_*.txt`, Ordner `converted\` | Was der Konverter angepasst hat, sein Fortschritt und seine Fehler, und die angepassten Kopien |
-| `reported_styles.txt` | Styles, die du als falsch gemeldet hast |
-| `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
-| Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<version>\` (deine Dateien vor dem Update) |
-| `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Deine Sortierung von der Seite Sort & check: in andere Tabs verschobene Styles, auf Kopien geprüfte Styles, der Export von beidem |
+| Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat) |
+| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `convert_models.txt` (die Modelle, die er umwandelt), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `reported_styles.txt` (Styles, die du als falsch gemeldet hast) und der Ordner `converted\` mit den angepassten Kopien |
+| Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, ...). Wird neu angelegt, wenn du ihn löschst |
+| Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der About-Seite, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Sort & check |
+| Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<Version>\` (deine Dateien vor dem Update) |
+| Ordner `dev\` | Nur mit `developer=1`: Dumps und Tabellen der Entwickler-Werkzeuge |
+| `before-1.1.0\` in einem Ordner | Nur wenn das Update auf 1.1.0 eine Datei doppelt fand (die alte oben und eine neuere in ihrem Ordner): die alte liegt dort. Nichts darin wird benutzt; lösch es, wenn alles läuft |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
 
@@ -688,7 +685,7 @@ So entscheidest du:
   ein langer Pferdeschwanz unter **Ponytails**.
 - Unsicher? <kbd>A</kbd> im Tab drücken, in dem er schon ist, und weiter. Falsch verschoben schadet mehr als gar nicht.
 
-Was du verschiebst, wird sofort in `category_fixes.txt` neben der ini gespeichert. Die Shops zeigen es **nach einem
+Was du verschiebst, wird sofort in `data\category_fixes.txt` gespeichert. Die Shops zeigen es **nach einem
 Neustart des Spiels**.
 
 ### Gleich aussehende Styles finden
@@ -715,14 +712,14 @@ In **U1** und **U2** ist jede Zeile eine Farbe: jede Farbe, die anders aussieht 
 <kbd>Enter</kbd> (**All others same**). <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Bild↑</kbd>
 <kbd>Bild↓</kbd> schiebt den gezeigten Style einen Platz nach oben oder unten, damit ähnliche nebeneinander stehen.
 
-Deine Antworten werden in `copy_check.txt` neben der ini gespeichert. Von einer Gruppe, die du gleich genannt hast,
+Deine Antworten werden in `data\copy_check.txt` gespeichert. Von einer Gruppe, die du gleich genannt hast,
 zeigen die Shops **ab dem nächsten Spielstart** nur noch den ersten Style, in allen Tabs (ein Style des Spiels bleibt
 immer). Die Seite Sort & check zeigt, wie weit du bist ("12 of 485 groups checked").
 
 ### Deine Sortierung einschicken
 
 1. Auf der Seite Sort & check **Export my sorting** drücken. Das schreibt beide Listen in eine Datei,
-   `plugins\ExtendedShops\exports\ExtendedShops_sorting_<Datum>_<Uhrzeit>.txt`, und öffnet den Ordner mit der Datei
+   `plugins\ExtendedShops\reports\exports\ExtendedShops_sorting_<Datum>_<Uhrzeit>.txt`, und öffnet den Ordner mit der Datei
    markiert. In der Datei stehen nur die Schlüssel und Namen der Styles, deine Antworten und die Version des Mods,
    nichts über dich oder deinen PC.
 2. [Ein neues Issue auf GitHub öffnen](https://github.com/iMex6K/ExtendedShops/issues/new) (ein kostenloses

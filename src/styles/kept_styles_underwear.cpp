@@ -1,5 +1,7 @@
 // Underwear only while randomizing (so tattoos can be seen): the learned sets, their files and the tick.
 #include "styles/kept_styles_internal.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 
 namespace extshops {
@@ -44,12 +46,7 @@ std::vector<uint32_t> g_underwear_added; // the underwear kits put on (script th
 
 uint64_t g_underwear_check_at = 0;
 
-std::wstring underwear_look_file()
-{
-    std::wstring f = backup_file();
-    const size_t slash = f.find_last_of(L"\\/");
-    return (slash == std::wstring::npos ? std::wstring() : f.substr(0, slash + 1)) + L"UnderwearLook.txt";
-}
+std::wstring underwear_look_file() { return mod_file(ModPlace::Data, L"UnderwearLook.txt"); }
 
 void underwear_looks_save()
 {
@@ -305,12 +302,7 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
     notify(Notice::Action, "underwear-set", "New underwear set found: \"Set " + std::to_string(l.studio.size()) + "\"");
 }
 
-std::wstring underwear_file()
-{
-    std::wstring f = backup_file();
-    const size_t slash = f.find_last_of(L"\\/");
-    return (slash == std::wstring::npos ? std::wstring() : f.substr(0, slash + 1)) + L"UnderwearBackup.txt";
-}
+std::wstring underwear_file() { return mod_file(ModPlace::Data, L"UnderwearBackup.txt"); }
 
 void underwear_restore(const vise::Host& host, EntityHandle ped, uint32_t coll, const char* why)
 {

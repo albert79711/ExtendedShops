@@ -3,6 +3,7 @@
 // themselves are the copy check (styles/kept_styles_copy_check.cpp) in random mode; this page starts them, says how
 // far the player got and writes the export.
 #include "plugin/plugin_internal.hpp"
+#include "game/mod_files.hpp"
 
 #include "shop/category_fixes.hpp"
 
@@ -28,7 +29,7 @@ std::string read_whole_file(const std::wstring& path)
 // "12 of 485 groups checked, 9 the same" from the second line of copy_check.txt; "" before the first check.
 std::string copy_check_progress()
 {
-    const std::string text = read_whole_file(g_dir + L"copy_check.txt");
+    const std::string text = read_whole_file(extshops::mod_file(extshops::ModPlace::Data, L"copy_check.txt"));
     const size_t at = text.find("# checked ");
     unsigned checked = 0, groups = 0, same = 0, different = 0;
     if (at == std::string::npos || std::sscanf(text.c_str() + at, "# checked %u of %u groups: same %u, different %u",
@@ -48,12 +49,12 @@ void start_tool(void (*start)())
 void start_sort_styles() { extshops::kept_styles_start_check(true); }
 void start_find_copies() { extshops::kept_styles_start_check(false); }
 
-// Both files in one, with a header, into plugins\ExtendedShops\exports; the folder opens with it marked.
+// Both files in one, with a header, into plugins\ExtendedShops\reports\exports; the folder opens with it marked.
 // tools/gen_default_category_fixes.py reads it to make the sorting the mod's default.
 void export_sorting()
 {
-    const std::string fixes = read_whole_file(g_dir + L"category_fixes.txt");
-    const std::string copies = read_whole_file(g_dir + L"copy_check.txt");
+    const std::string fixes = read_whole_file(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"));
+    const std::string copies = read_whole_file(extshops::mod_file(extshops::ModPlace::Data, L"copy_check.txt"));
     if (extshops::category_fix_count() == 0 && copies.empty()) {
         menu_message("Nothing to export yet: sort styles or find copies first", "sort_export");
         return;
@@ -70,7 +71,7 @@ void export_sorting()
     if (!fixes.empty() && fixes.back() != '\n')
         text += "\n";
     text += "\n== copy_check.txt ==\n" + copies;
-    const std::wstring folder = g_dir + L"exports\\";
+    const std::wstring folder = extshops::mod_place(extshops::ModPlace::Reports) + L"exports\\";
     CreateDirectoryW(folder.c_str(), nullptr);
     wchar_t name[64];
     swprintf(name, 64, L"ExtendedShops_sorting_%04u-%02u-%02u_%02u%02u%02u.txt", now.wYear, now.wMonth, now.wDay,
@@ -85,8 +86,9 @@ void export_sorting()
     fclose(f);
     log_line("menu window: sorting exported (" + std::to_string(extshops::category_fix_count()) + " styles moved, " +
              std::to_string(copies.size() / 1024) + " KB copy check)");
-    menu_message("Saved in plugins\\ExtendedShops\\exports: send it to the mod's author to make it the default",
-                 "sort_export");
+    menu_message(
+        "Saved in plugins\\ExtendedShops\\reports\\exports: send it to the mod's author to make it the default",
+        "sort_export");
     ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
 }
 
@@ -137,10 +139,11 @@ extshops::GuiPage style_tools_page()
     }
 
     page.rows.push_back(section_row("Share"));
-    page.rows.push_back(action_row("sort_export", "Export my sorting",
-                                   "Writes both lists into one file in plugins\\ExtendedShops\\exports and opens that "
-                                   "folder. Send it to the mod's author: your sorting can become the default for "
-                                   "every player. Nothing is sent by the mod."));
+    page.rows.push_back(
+        action_row("sort_export", "Export my sorting",
+                   "Writes both lists into one file in plugins\\ExtendedShops\\reports\\exports and opens that "
+                   "folder. Send it to the mod's author: your sorting can become the default for "
+                   "every player. Nothing is sent by the mod."));
     return page;
 }
 

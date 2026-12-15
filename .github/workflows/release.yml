@@ -91,9 +91,11 @@ jobs:
           cp build/ExtendedShops.asi "$d/bin/plugins/"
           cp assets/logo/logo_256.png "$d/bin/plugins/ExtendedShops/logo.png"
           cp assets/symbol/symbol.png "$d/bin/plugins/ExtendedShops/symbol.png"
-          [[ -f assets/convert/convert_models.txt ]] && cp assets/convert/convert_models.txt "$d/bin/plugins/ExtendedShops/"
+          # the converter and its list live in plugins\ExtendedShops\converter\ (1.1.0)
+          mkdir -p "$d/bin/plugins/ExtendedShops/converter"
+          [[ -f assets/convert/convert_models.txt ]] && cp assets/convert/convert_models.txt "$d/bin/plugins/ExtendedShops/converter/"
           exe=tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe
-          [[ -f "$exe" ]] && cp "$exe" "$d/bin/plugins/ExtendedShops/"
+          [[ -f "$exe" ]] && cp "$exe" "$d/bin/plugins/ExtendedShops/converter/"
           # VISE scripts (pause-menu icon): bin/scripts/ExtendedShops_pause_icon.luau + bin/scripts/ExtendedShops/
           if [[ -d assets/vise-scripts ]]; then mkdir -p "$d/bin/scripts"; cp -r assets/vise-scripts/. "$d/bin/scripts/"; fi
           cp README.md LICENSE docs/THIRD_PARTY_NOTICES.md "$d/"
