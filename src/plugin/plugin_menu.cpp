@@ -997,8 +997,7 @@ void gui_do(const extshops::GuiInput& in)
     }
     if (id == "random_panel_open") {
         g_info_random_on = true;
-        extshops::kept_styles_open_panel();
-        extshops::gui_close(); // the panel takes the keys
+        close_window_into_game([] { extshops::kept_styles_open_panel(); }); // the panel takes the keys
         return;
     }
     if (id == "random_mode") {

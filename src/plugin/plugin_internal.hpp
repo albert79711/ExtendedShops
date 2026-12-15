@@ -92,6 +92,10 @@ bool install_page_do(const extshops::GuiInput& in);
 // The Sort & check page (plugin_style_tools_page.cpp): Sort styles, Find copies, export of both
 extshops::GuiPage style_tools_page();
 bool style_tools_page_do(const extshops::GuiInput& in);
+// Closes the mod window for a tool that is used in the game (random look panel, Sort styles, Find copies): opened
+// from the game's pause menu, the pause menu is left too, and `then` runs once the game runs again; otherwise at
+// once (plugin_pause_menu.cpp). Plugin thread.
+void close_window_into_game(void (*then)());
 extern int g_hooks_installed, g_hooks_wanted;
 // The text logs of the units, by area (game/log.hpp): each goes to plugins\ExtendedShops\logs\<area>.log
 inline void log_shop(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shop, t); }

@@ -39,13 +39,16 @@ std::string copy_check_progress()
            " the same";
 }
 
-// Closes the window and starts the tool: random mode and its panel come first, the tool once the window is gone.
-void start_tool(bool sort)
+// Close the window (and the pause menu it was opened from), then start the tool: random mode and its panel come
+// first, the tool once the window is gone.
+void start_tool(void (*start)())
 {
     g_info_random_on = true;
-    extshops::kept_styles_start_check(sort);
-    extshops::gui_close(); // the panel takes the keys
+    close_window_into_game(start);
 }
+void start_sort_styles() { extshops::kept_styles_start_check(true); }
+void start_find_copies() { extshops::kept_styles_start_check(false); }
+void start_removed_copies_check() { extshops::kept_styles_start_removed_copies_check(); }
 
 // Both files in one, with a header, into plugins\ExtendedShops\exports; the folder opens with it marked.
 // tools/gen_default_category_fixes.py reads it to make the sorting the mod's default.
@@ -156,14 +159,12 @@ extshops::GuiPage style_tools_page()
 bool style_tools_page_do(const extshops::GuiInput& in)
 {
     if (in.id == "sort_styles")
-        start_tool(true);
+        start_tool(&start_sort_styles);
     else if (in.id == "find_copies")
-        start_tool(false);
-    else if (in.id == "check_removed") {
-        g_info_random_on = true;
-        extshops::kept_styles_start_removed_copies_check();
-        extshops::gui_close();
-    } else if (in.id == "sort_export")
+        start_tool(&start_find_copies);
+    else if (in.id == "check_removed")
+        start_tool(&start_removed_copies_check);
+    else if (in.id == "sort_export")
         export_sorting();
     else
         return false;

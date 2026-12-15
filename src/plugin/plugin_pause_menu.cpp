@@ -1,6 +1,8 @@
 // The mod's row in the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu").
 #include "plugin/plugin_internal.hpp"
 
+#include "game/game_call_mark.hpp"
+
 namespace es_plugin {
 
 // ---- the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu") -------------------------------------------------
@@ -25,6 +27,64 @@ std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still sw
 // Accept in a shop's menu as a selection of this row. With a shop menu open the selection is not this row's: passed
 // on to VISE and the game untouched.
 std::atomic<int> g_pause_foreign{0};
+
+// dev.171 (Nico 2026-12-15: "Sort styles" opened the side panel but the pause menu stayed): a tool chosen in the
+// window opened from the pause row is used in the game, so the pause menu is left as the player would leave it: one
+// Esc press once the window is closed and the pause menu has its keys again. The tool starts when the game runs
+// (MISC::_GET_PAUSE_STATE_FLAGS 0, as the game's scripts read it), so the Esc never reaches its panel.
+constexpr uint64_t kPauseFlags = 0x720E1FEEB8C2F549ull; // MISC::_GET_PAUSE_STATE_FLAGS() -> int, > 0 while paused
+constexpr uint64_t kEscAfterCloseMs = 450, kEscAgainMs = 800, kLeaveGiveUpMs = 3000;
+void (*g_after_leave)() = nullptr; // the tool waiting for the game to run again; plugin thread
+uint64_t g_leave_since = 0;        // window closed for the tool (0: nothing waits)
+int g_esc_sent = 0;
+
+bool game_paused(const vise::Host& host)
+{
+    vise::NativeCall call;
+    return extshops::invoke_marked(host, "plugin", kPauseFlags, call) == VISE_OK && call.return_i32() > 0;
+}
+
+void send_escape()
+{
+    if (GetForegroundWindow() == nullptr)
+        return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (pid != GetCurrentProcessId())
+        return; // never type into another program
+    INPUT in[2] = {};
+    for (INPUT& i : in) {
+        i.type = INPUT_KEYBOARD;
+        i.ki.wVk = VK_ESCAPE;
+        i.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_ESCAPE, MAPVK_VK_TO_VSC));
+    }
+    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, in, sizeof(INPUT));
+}
+
+// Plugin thread, every frame: leaves the pause menu for a waiting tool, then starts it.
+void leave_pause_menu_tick(const vise::Host& host)
+{
+    if (!g_after_leave || extshops::gui_is_open())
+        return;
+    const uint64_t waited = GetTickCount64() - g_leave_since;
+    if (waited < kEscAfterCloseMs)
+        return; // the pause menu still ignores the press that closed the window
+    const bool paused = game_paused(host);
+    if (!paused || waited > kLeaveGiveUpMs) {
+        log_line(std::string("pause menu: ") + (paused ? "still paused after 3 s, the tool starts anyway"
+                                                       : "left for the tool (" + std::to_string(g_esc_sent) + " Esc, " +
+                                                             std::to_string(waited) + " ms)"));
+        void (*then)() = g_after_leave;
+        g_after_leave = nullptr;
+        then();
+        return;
+    }
+    if (g_esc_sent == 0 || (g_esc_sent == 1 && waited > kEscAfterCloseMs + kEscAgainMs)) {
+        send_escape();
+        ++g_esc_sent;
+    }
+}
 
 int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
 {
@@ -75,6 +135,19 @@ void register_pause_entry(const vise_host_api_v1* host)
                            : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
 }
 
+void close_window_into_game(void (*then)())
+{
+    const bool over_pause = g_pause_owned.load() && vise_handle_valid(g_pause_entry);
+    extshops::gui_close();
+    if (!over_pause) {
+        then();
+        return;
+    }
+    g_after_leave = then;
+    g_leave_since = GetTickCount64();
+    g_esc_sent = 0;
+}
+
 // Plugin thread, every frame (after gui_tick).
 void pause_entry_tick()
 {
@@ -82,6 +155,7 @@ void pause_entry_tick()
         return;
     static bool page_active = false, was_open = false;
     const vise::Host h(g_host);
+    leave_pause_menu_tick(h);
     const bool open = extshops::gui_is_open();
     if (static int told = 0; g_pause_foreign.load() > told) {
         told = g_pause_foreign.load();
