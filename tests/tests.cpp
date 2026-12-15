@@ -1,10 +1,11 @@
-// Tests of the units that need no game: text, state files, the ini, the logger. Built by tests/run.sh with the same compiler as
-// the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
+// Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over. Built by
+// tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
 #include "plugin/config.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
+#include "plugin/hot_reload.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 
@@ -203,6 +204,25 @@ void log_files_split_rotate_and_summarise()
     CHECK(archived);
     CHECK(log_remove_old() > 0);
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
+void handover_reaches_the_next_copy()
+{
+    Handover h;
+    h.values["visit"] = {0x1234, 0, ~0ull, 0xE57D5A31u};
+    h.values["marks"] = {(uint64_t(0xAABBCCDDu) << 32) | 0x11223344u};
+    h.values["empty"] = {};
+    const Handover back = handover_from_text(handover_to_text(h));
+    CHECK(back.values == h.values);
+    CHECK(back.find("missing") == nullptr);
+
+    bool found = true;
+    handover_take(&found); // nothing left by a copy before
+    CHECK(!found);
+    handover_leave(h);
+    const Handover taken = handover_take(&found);
+    CHECK(found);
+    CHECK(taken.values == h.values);
+    handover_take(&found); // taken once only
+    CHECK(!found);
 }
 
 } // namespace
@@ -216,6 +236,7 @@ int main()
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
     log_files_split_rotate_and_summarise();
+    handover_reaches_the_next_copy();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

@@ -12,13 +12,9 @@ EntityHandle shop_ped()
     return {g_other_ped_lo.load(std::memory_order_relaxed), g_other_ped_hi.load(std::memory_order_relaxed)};
 }
 
-namespace {
-
 // A barber shows its menu on a ped of its own, which is gone the moment the player stands up: the menu is closed
 // then, although the last preview is not long ago. Asked every tick while a preview was lately.
 std::atomic<uint64_t> g_shop_ped_alive_ms{0};
-
-} // namespace
 
 std::atomic<uint64_t> g_shop_ped_gone_ms{0};
 

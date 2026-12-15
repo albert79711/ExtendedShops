@@ -47,6 +47,9 @@ Every released version gets a section here and a matching entry under
 - After a game update the fitted (converted) styles switch themselves off with a message instead of crashing the
   game at the start.
 - A hot reload of the mod no longer leaves the outfits it had loaded in memory.
+- After a hot reload of the mod (a new version dropped in while the game runs) the shop you are in keeps its
+  state: the make-up you just bought keeps its tick and "Remove Makeup", unbought previews still come off, and the
+  other character's styles keep their names and badges.
 - Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
 - NPC piercings get their silver only when one can be seen (a shop preview, a bought piercing put back on, a shop
   tab's outfits loading) instead of on a timer.

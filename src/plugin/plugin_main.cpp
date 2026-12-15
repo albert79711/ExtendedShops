@@ -7,6 +7,8 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/body_fit_guard.hpp"
+#include "plugin/hot_reload.hpp"
+#include "shop/item_marks.hpp"
 
 #include <algorithm>
 
@@ -998,6 +1000,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     open_log();
     extshops::log_watch_crashes();
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
+    extshops::hot_reload_log_open(g_dir);
 
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
@@ -1090,6 +1093,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                  std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
                      " hooks installed, see ExtendedShops.log");
 
+    take_over_from_copy_before();
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1116,6 +1120,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         h.unregister_pause_entry(g_pause_entry);
         g_pause_entry = {};
     }
+    hand_over_to_next_copy(); // after the tick is gone: nothing changes the state any more
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();

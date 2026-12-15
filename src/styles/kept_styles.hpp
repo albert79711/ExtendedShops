@@ -15,6 +15,7 @@
 #include <vise.hpp>
 
 #include <cstdint>
+#include <map>
 #include <string>
 
 namespace extshops {
@@ -169,6 +170,10 @@ const char* kept_styles_random_style_name();
 // Called when the controller changes the mode or the loop (the menu's toggles follow).
 void kept_styles_on_random_state(void (*fn)(bool on, bool loop));
 void kept_styles_shutdown(); // stops the controller thread
+// Hot reload (plugin/hot_reload.hpp): the shop visit in progress as named lists of numbers, and taking it back in the
+// next copy (returns a line for the log).
+void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out);
+std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64_t>>& in);
 
 // Reads the kept styles from `file` (KeptStyles.txt).
 void kept_styles_configure(const KeptStylesOptions& o, const std::wstring& file, void (*log)(const std::string&));
