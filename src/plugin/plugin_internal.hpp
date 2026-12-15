@@ -91,6 +91,7 @@ inline void log_convert(const std::string& t) { extshops::log_text_line(extshops
 inline void log_fit(const std::string& t) { extshops::log_text_line(extshops::LogArea::Fit, t); }
 inline void log_ui(const std::string& t) { extshops::log_text_line(extshops::LogArea::Ui, t); }
 inline void log_update(const std::string& t) { extshops::log_text_line(extshops::LogArea::Update, t); }
+inline void log_reload(const std::string& t) { extshops::log_text_line(extshops::LogArea::Reload, t); }
 inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
