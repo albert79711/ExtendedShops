@@ -79,6 +79,8 @@ Restart needed: yes
 ### Fixed
 - Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the
   preview took off goes back on when you leave the shop.
+- If the mod ever stops working while its random look panel is open, the controller is handed back to the game
+  within two seconds instead of staying blocked.
 - Shop tabs and their tiles build up without small stutters: the mod no longer checks the whole kit store at once
   while a tab's styles come in, and a check every few seconds no longer asks the game about every item each time.
 - Removing an NPC style in a shop, or buying another one in its place, now takes it out of the save you play, as

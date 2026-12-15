@@ -46,4 +46,7 @@ random look's own roll, so the look of before comes back when random mode ends a
   U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.
 - Each group's line lists its styles in the order shown; a moved order is read back from it at the next start, and
   the line `Order moved (LB/RB):` names the groups moved by hand (meant as the display order of the variants later).
-- What the check does goes to `logs\random.log`, lines starting with `copy check`.
+- What the check does goes to `logs\random.log`, lines starting with `copy check`; when a start does nothing, the
+  line says why.
+- `copy_check.request` (any content) beside the ini runs it without the pad: random mode on if it was off, the check
+  started, one step to the next style, then both ended again (lines `copy check: self test`).
