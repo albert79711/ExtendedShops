@@ -9,6 +9,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-15
+
 ### Highlights
 
 - Buying locked and NPC styles works next to mods that use the same game function
@@ -209,7 +211,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...v1.1.0
 [1.0.31]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.22...v1.0.31
