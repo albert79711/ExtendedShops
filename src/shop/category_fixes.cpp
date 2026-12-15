@@ -57,18 +57,34 @@ constexpr const char* kBeardMeanings[] = {"Beard on chin and cheeks (also stubbl
 constexpr const char* kPiercingMeanings[] = {
     "None of the others", "Several piercings in one style", "In the ear: lobe or upper ear",
     "In the nose",        "In or around the lips",          "In the eyebrow"};
+constexpr const char* kFacialColourNames[] = {"Not sorted",   "Black", "Brown", "Blonde", "Red",
+                                              "Grey & White", "Green", "Blue",  "Other"};
+constexpr const char* kFacialColourMeanings[] = {"Not given a colour yet",
+                                                 "Black",
+                                                 "Light to dark brown",
+                                                 "Golden or yellow blonde",
+                                                 "Red and ginger",
+                                                 "Grey, silver and white",
+                                                 "Green",
+                                                 "Blue",
+                                                 "Anything else: pink, purple, mixed"};
+static_assert(std::size(kFacialColourMeanings) == std::size(kFacialColourNames));
 static_assert(std::size(kHairstyleMeanings) == std::size(kHairstyleNames));
 static_assert(std::size(kHairColourMeanings) == std::size(kHairColourNames));
 static_assert(std::size(kBeardMeanings) == std::size(kBeardNames));
 static_assert(std::size(kPiercingMeanings) == std::size(kPiercingNames));
-constexpr const char* const* kMeanings[kFixListCount] = {kHairstyleMeanings, kHairColourMeanings, kBeardMeanings,
-                                                         kPiercingMeanings};
+constexpr const char* const* kMeanings[kFixListCount] = {kHairstyleMeanings,    kHairColourMeanings,
+                                                         kBeardMeanings,        kPiercingMeanings,
+                                                         kFacialColourMeanings, kFacialColourMeanings};
 
 constexpr ListNames kLists[kFixListCount] = {
     {FixList::Hairstyle, "hairstyle", "Hairstyles", kHairstyleNames, std::size(kHairstyleNames)},
     {FixList::HairColour, "haircolour", "Hair colours", kHairColourNames, std::size(kHairColourNames)},
     {FixList::Beard, "beard", "Beards", kBeardNames, std::size(kBeardNames)},
     {FixList::Piercing, "piercing", "Piercings", kPiercingNames, std::size(kPiercingNames)},
+    {FixList::MoustacheColour, "moustachecolour", "Moustache colours", kFacialColourNames,
+     std::size(kFacialColourNames)},
+    {FixList::BeardColour, "beardcolour", "Beard colours", kFacialColourNames, std::size(kFacialColourNames)},
 };
 
 const ListNames& names_of(FixList list) { return kLists[static_cast<size_t>(list)]; }
@@ -158,6 +174,9 @@ uint8_t own_category(FixList list, uint32_t kit)
         return std::binary_search(std::begin(kMoustacheKits), std::end(kMoustacheKits), kit) ? 1 : 0;
     case FixList::Piercing:
         return style_kind(kPiercingKinds, kit);
+    case FixList::MoustacheColour:
+    case FixList::BeardColour:
+        return 0; // not sorted yet: no table knows their colour
     }
     return 0;
 }

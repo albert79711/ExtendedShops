@@ -17,8 +17,11 @@ namespace extshops {
 // Hairstyle: the index in kNpcHairKindTabs (Short, Medium, Long, Braids, Buns, Ponytails, Dreads, Afro, Mohawk).
 // HairColour: the colour family (1 blonde ... 7 other, generated/hair_colour_families.hpp).
 // Beard: 0 beard, 1 moustache. Piercing: the kind of generated/style_kinds.hpp (0 other, 1 set, 2 earring ...).
-enum class FixList : uint8_t { Hairstyle, HairColour, Beard, Piercing };
-constexpr int kFixListCount = 4;
+// MoustacheColour, BeardColour (appearance pages 6 and 4): a colour family the mod does not know by itself (0 not
+// sorted yet, 1 black ... 8 other); sorted by hand first (Nico 2026-12-15: the moustache colours not sold hold
+// nearly every colour).
+enum class FixList : uint8_t { Hairstyle, HairColour, Beard, Piercing, MoustacheColour, BeardColour };
+constexpr int kFixListCount = 6;
 
 const char* fix_list_name(FixList list);                          // "Hairstyles", ...
 uint8_t category_value_count(FixList list);                       // values are 0 .. count - 1 (some may have no name)
