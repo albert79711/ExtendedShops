@@ -15,6 +15,7 @@
 namespace extshops {
 namespace {
 std::atomic<uint32_t> g_hair_template{0};
+std::atomic<uint32_t> g_templates_changed{0}; // counts every change of a template below or of the hair template
 std::atomic<uint32_t> g_style_templates[std::size(kVirtualStyleKits)];
 } // namespace
 
@@ -133,7 +134,13 @@ uint32_t body_tattoo_template()
     return 0;
 }
 
-void set_hair_template(uint32_t real_item) { g_hair_template.store(real_item, std::memory_order_relaxed); }
+uint32_t virtual_templates_generation() { return g_templates_changed.load(std::memory_order_relaxed); }
+
+void set_hair_template(uint32_t real_item)
+{
+    if (g_hair_template.exchange(real_item, std::memory_order_relaxed) != real_item)
+        g_templates_changed.fetch_add(1, std::memory_order_relaxed);
+}
 
 namespace {
 // Every NPC style other than hair whose template is known: {style kit, template}.
@@ -174,8 +181,9 @@ void set_style_template_by_kit(uint32_t kit, uint32_t real_item)
 
 void force_style_template(size_t index, uint32_t real_item)
 {
-    if (index < std::size(g_style_templates) && real_item)
-        g_style_templates[index].store(real_item, std::memory_order_relaxed);
+    if (index < std::size(g_style_templates) && real_item &&
+        g_style_templates[index].exchange(real_item, std::memory_order_relaxed) != real_item)
+        g_templates_changed.fetch_add(1, std::memory_order_relaxed);
 }
 
 void set_style_template(size_t index, uint32_t real_item)
@@ -183,7 +191,8 @@ void set_style_template(size_t index, uint32_t real_item)
     if (index >= std::size(g_style_templates))
         return;
     uint32_t none = 0;
-    g_style_templates[index].compare_exchange_strong(none, real_item, std::memory_order_relaxed);
+    if (g_style_templates[index].compare_exchange_strong(none, real_item, std::memory_order_relaxed) && real_item)
+        g_templates_changed.fetch_add(1, std::memory_order_relaxed);
 }
 
 } // namespace extshops

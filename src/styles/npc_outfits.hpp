@@ -24,6 +24,7 @@ struct NpcOutfitWishes {
     // Kept styles and, with face_tattoos, the face tattoo models are never given back. 0 = keep for the session.
     int keep_seconds = 90;
     int max_models = 60;
+    bool developer = false; // the kit store line names every style that came, left or is missing
 };
 
 // 0.32.15 (ini npc_tiles_always): MISC::_DOES_KIT_EXIST says "there" for every NPC style a model brings, loaded or
@@ -37,17 +38,27 @@ bool npc_kit_has_model(uint32_t kit);
 // A style is shown on a tile, previewed or kept: the outfit of the model that brings its kit is asked for and kept
 // while it is wanted (see keep_seconds). Any thread.
 void npc_outfit_wanted(uint32_t kit);
+// The same for the style a shop previews (the tile the player is on): its outfit is asked for before the others.
+void npc_outfit_wanted_first(uint32_t kit);
 // The outfit of the model that brings the kit is given back for ms and not asked for again meanwhile
 // (a kept style's outfit holds its drawables loaded, so a converted file could never be swapped in). Any thread.
 void npc_outfit_let_go(uint32_t kit, uint32_t ms);
 // All outfits the mod asked for are given back for ms (a character switch), then asked for again
 void npc_outfits_let_go_all(uint32_t ms);
 
+// Where the mod keeps its files (held_outfits.txt). Before the first tick.
+void npc_outfits_configure(const std::wstring& dir);
 // From the plugin tick (game script thread).
 void npc_outfits_tick(uintptr_t image_base, double dt, NpcOutfitWishes wishes, void (*log)(const std::string&));
 
 // Whether the NPC outfits the mod asked for are loaded (the few that never come do not hold it up), and how many
 // NPC styles the game's kit store holds.
 bool npc_outfits_loaded(size_t* styles);
+
+// Plugin shutdown (hot reload or game end): the outfit requests the mod holds are written to held_outfits.txt. No
+// game call here: the next copy of the mod in the same game process gives them back from its tick (the game's
+// thread); a new game process only deletes the file (a request names a model's outfit, and the game may hold the
+// same one itself).
+void npc_outfits_shutdown();
 
 } // namespace extshops

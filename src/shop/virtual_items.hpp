@@ -54,6 +54,8 @@ struct VirtualPair {
     uint32_t tmpl;
 };
 std::vector<VirtualPair> known_virtual_pairs();
+// Changes whenever a template above changes (callers redo work that depends on them only then).
+uint32_t virtual_templates_generation();
 void set_style_template_by_kit(uint32_t kit, uint32_t real_item);
 // Overrides an earlier template (the one worked out from the game data at start wins over remembered ones).
 void force_style_template(size_t index, uint32_t real_item);

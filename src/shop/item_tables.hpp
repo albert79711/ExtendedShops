@@ -44,6 +44,9 @@ void developer_dump_ui_entry(uintptr_t image_base, uint32_t key); // developer: 
 
 // True when this NPC style has UI data (name, image) of its own in the game's table.
 bool npc_style_has_own_ui_data(uint32_t key);
+// The game's kit store lookup is the code the mod knows (the stores' layout and address hold).
+bool kit_store_code_matches(uintptr_t image_base);
+
 // NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
 // studios sell has one (2CD39019 = Silver), and the shop shows them black. Gives the NPC piercings in the game's kit
 // stores `material` where theirs is 0. Returns how many records were changed now; `in_store` gets how many NPC

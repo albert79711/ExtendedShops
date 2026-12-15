@@ -1,7 +1,10 @@
 #include "fit/body_fit.hpp"
 
 #include "fit/body_fit_guard.hpp"
+#include "game/game_image.hpp"
 #include "game/state_file.hpp"
+#include "game/text.hpp"
+#include "shop/item_tables.hpp"
 #include "dev/dev_triggers.hpp"
 
 #include "generated/rig_pairs.hpp"
@@ -86,6 +89,8 @@ void build_index() { build_index_into(g_index); }
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
 {
     g_index.clear();
+    if (!g_base)
+        return; // off: the game code is not the one this was made for
     uintptr_t stores = 0, records = 0, ctrl = 0;
     uint32_t groups = 0;
     if (!rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) || !rd(stores + 0x18, groups) ||
@@ -133,6 +138,8 @@ bool model_known(uint64_t hash)
         uint64_t hash;
     };
     using Find = void (*)(void*, uint32_t*, const Key*);
+    if (!g_base)
+        return false;
     void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
     if (!module)
         return false;
@@ -158,6 +165,8 @@ std::string load_state(uint64_t hash)
     using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
     using IsLoaded = uint8_t (*)(uint32_t);
     char out[160];
+    if (!g_base)
+        return "body fit off";
     void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(4);
     uintptr_t vt = 0, fn = 0;
     uint32_t base = 0;
@@ -193,7 +202,7 @@ std::vector<std::pair<uint32_t, uint32_t>> g_replaced; // str index, old handle
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
-    if (!rd(g_base + 0x7BC7FC0, inst) || !inst || !rd(inst, vt) || !rd(vt + 0x2A8, fn) || !fn)
+    if (!g_base || !rd(g_base + 0x7BC7FC0, inst) || !inst || !rd(inst, vt) || !rd(vt + 0x2A8, fn) || !fn)
         return 0xFFFF;
     using GetIdx = uint32_t (*)(void*, const char*);
     return reinterpret_cast<GetIdx>(fn)(reinterpret_cast<void*>(inst), path) & 0xFFFF;
@@ -207,6 +216,8 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
     };
     using Find = void (*)(void*, uint32_t*, const Key*);
     using MakeIdx = uint32_t* (*)(uint32_t, uint32_t*, uint32_t);
+    if (!g_base)
+        return 0xFFFFFFFF;
     void* module = reinterpret_cast<GetModule>(g_base + 0x55AEC90)(type); // 4 = zdd, 88 = SecMotionStore (hair strands)
     uintptr_t vt = 0, fn = 0;
     uint32_t base = 0;
@@ -344,7 +355,10 @@ bool listed_for(uint64_t model, int rig)
             return true;
     return false;
 }
-bool slot_loaded(uint32_t str) { return reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str) != 0; }
+bool slot_loaded(uint32_t str)
+{
+    return g_base && reinterpret_cast<uint8_t (*)(uint32_t)>(g_base + 0x4E51F40)(str) != 0;
+}
 // 0.32.299 (Nico 18:35: plates / clips / caps floating over Lucia's head with NPC Hairstyle 604, 653, 354): a slot
 // the game loaded while the OTHER character was played keeps that character's shape in memory. "In use" was only
 // "loaded": with ~28 GB the streamer never throws anything out, so such a slot never let go (854 slots at the
@@ -358,7 +372,7 @@ bool g_early_thread = false;
 std::atomic<bool> g_tick_running{false}; // the mod's tick runs (or the plugin leaves): the save-read hook stops
 bool slot_evict(uint32_t str)
 {
-    if (g_early_thread)
+    if (g_early_thread || !g_base)
         return false;
     if (!reinterpret_cast<bool (*)(uint32_t)>(g_base + 0x4F665F0)(str))
         return false;
@@ -370,10 +384,12 @@ bool slot_evict(uint32_t str)
 bool slot_handle(uint32_t str, uint32_t& h)
 {
     uintptr_t harr = 0;
-    return rd(g_base + 0xABCC598, harr) && harr && rd(harr + uintptr_t(str & 0xFFFFFFF) * 4, h);
+    return g_base && rd(g_base + 0xABCC598, harr) && harr && rd(harr + uintptr_t(str & 0xFFFFFFF) * 4, h);
 }
 void set_handle(uint32_t str, uint32_t h)
 {
+    if (!g_base)
+        return;
     uint32_t s2 = str;
     reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, h);
     reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
@@ -470,6 +486,36 @@ bool g_need_dirty = false;
 bool needed(size_t idx) { return !g_need_ready || g_need.count(idx) != 0; }
 void need_rebuild();
 void need_load_saved(int played_rig);
+// 1.0.34 (audit item 2): only the folder "converted" was checked. One listed file missing or empty (a virus scanner,
+// a full disk) and the game opened a path that is not there (0xC000003A, outside report 2026-12-14). Each file is
+// looked at before its slot may point at it: a missing or empty one is marked failed (the slot keeps the game's own
+// model) and its model is converted again (convert.cpp takes body_fit_take_missing_models). g_mx held.
+std::vector<uint64_t> g_missing_models;
+size_t g_missing_files = 0;
+bool converted_file_there(Repl& r)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    const std::wstring path = wide(g_dir_utf8 + r.path);
+    if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a) &&
+        !(a.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) && (a.nFileSizeLow || a.nFileSizeHigh))
+        return true;
+    const bool missing = GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES;
+    r.failed = true;
+    if (std::find(g_missing_models.begin(), g_missing_models.end(), r.hash) == g_missing_models.end() &&
+        g_missing_models.size() < 20000)
+        g_missing_models.push_back(r.hash);
+    if (g_log && ++g_missing_files <= 10) {
+        char line[400];
+        snprintf(line, sizeof line,
+                 "body fit: converted file %s for model %016llX is %s: the slot keeps the game's own model, the model "
+                 "is converted again%s",
+                 r.path.c_str(), (unsigned long long)r.hash, missing ? "missing" : "empty",
+                 g_missing_files == 10 ? " (no more lines of this kind this session)" : "");
+        g_log(line);
+    }
+    return false;
+}
+
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -500,6 +546,8 @@ bool repl_one(size_t idx, int rig)
     const uint32_t str = str_of(r.hash, r.type);
     uint32_t h = 0;
     if (str == 0xFFFFFFFF || !slot_handle(str, h))
+        return false;
+    if (want && r.raw == 0xFFFF && !g_early_thread && !converted_file_there(r))
         return false;
     if (want && r.raw == 0xFFFF)
         r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
@@ -956,11 +1004,95 @@ bool converted_folder_gone()
 }
 } // namespace
 
-void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
+namespace {
+// 1.0.34 (audit item 1): body fit calls the game's streaming functions and reads its globals at fixed addresses of
+// game build 1.0.2.1. Another build (a game update) would crash at the first call, at the game start. Before body
+// fit is switched on: the build is the one the mod knows (image size, the kit store lookup's code bytes), every
+// function lies in executable memory of the image and starts with code, every global is readable. A failed check
+// leaves body fit off with a notice. The first bytes of each function are logged, so a later build can pin them.
+struct GameFunction {
+    uint32_t rva;
+    const char* name;
+};
+constexpr GameFunction kGameFunctions[] = {
+    {0x55AEC90u, "GetStreamingModuleByTypeId"},
+    {0x4D9EDB0u, "MakeStrIndex"},
+    {0x4E51F40u, "IsLoaded"},
+    {0x5561790u, "SetObjectHandle"},
+    {0x55AEC40u, "SetResourceFlag"},
+    {0x258E220u, "RegisterStreamingFile"},
+    {0x4F665F0u, "RemoveObject"},
+};
+constexpr uint32_t kGameGlobals[] = {0x7BC7FC0u, 0xABCC598u, 0xABCC5B0u, static_cast<uint32_t>(kKitStoresRva)};
+
+bool executable(uintptr_t at, size_t n)
 {
-    g_base = image_base;
-    g_on = on;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT)
+        return false;
+    const DWORD exec = PAGE_EXECUTE | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    return (mbi.Protect & exec) && !(mbi.Protect & PAGE_GUARD) &&
+           at + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+}
+
+std::string game_code_problem(uintptr_t base)
+{
+    char text[160];
+    if (!base)
+        return "the game image was not found";
+    if (!kit_store_code_matches(base))
+        return "the kit store lookup differs from game build 1.0.2.1";
+    for (const GameFunction& f : kGameFunctions) {
+        const uintptr_t at = base + f.rva;
+        if (f.rva + 16u > kImageSize1021 || !executable(at, 16)) {
+            std::snprintf(text, sizeof text, "%s (RVA %X) is not in the game's code", f.name, f.rva);
+            return text;
+        }
+        const uint8_t first = *reinterpret_cast<const uint8_t*>(at);
+        if (first == 0xCC || first == 0x00) {
+            std::snprintf(text, sizeof text, "%s (RVA %X) starts with padding, not code", f.name, f.rva);
+            return text;
+        }
+    }
+    for (const uint32_t rva : kGameGlobals)
+        if (rva + 8u > kImageSize1021 || !readable(reinterpret_cast<const void*>(base + rva), 8)) {
+            std::snprintf(text, sizeof text, "the global at RVA %X cannot be read", rva);
+            return text;
+        }
+    return {};
+}
+
+void log_game_code_bytes(uintptr_t base)
+{
+    if (!g_log)
+        return;
+    std::string line = "body fit: game code checked:";
+    char word[48];
+    for (const GameFunction& f : kGameFunctions) {
+        const auto* p = reinterpret_cast<const uint8_t*>(base + f.rva);
+        std::snprintf(word, sizeof word, " %X=%02X%02X%02X%02X%02X%02X%02X%02X", f.rva, p[0], p[1], p[2], p[3], p[4],
+                      p[5], p[6], p[7]);
+        line += word;
+    }
+    g_log(line);
+}
+} // namespace
+
+bool body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&))
+{
     g_log = log;
+    g_on = on;
+    g_base = 0;
+    const std::string problem = game_code_problem(image_base);
+    if (!problem.empty()) {
+        if (g_log)
+            g_log("body fit: off, the game's code is not what it was made for: " + problem);
+        g_on = false;
+        return false;
+    }
+    log_game_code_bytes(image_base);
+    g_base = image_base;
+    return true;
 }
 void body_fit_load_converted(const std::wstring& file) { body_fit_load_converted(file, false); }
 void body_fit_load_converted(const std::wstring& file, bool fresh)
@@ -1118,11 +1250,21 @@ void body_fit_reload_converted_later(const std::wstring& file)
 }
 void body_fit_set(bool on)
 {
+    if (on && !g_base)
+        return; // the game's code did not pass the check at the start
     if (on && !g_on)
         body_fit_guard_clear_pause();
     g_on = on;
 }
 bool body_fit_list_skipped() { return g_list_skipped; }
+std::vector<uint64_t> body_fit_take_missing_models()
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    std::vector<uint64_t> out;
+    if (l.owns_lock())
+        out.swap(g_missing_models);
+    return out;
+}
 // Every part model of every kit in store 0, for esconvert (--kitmodels): styles whose models are not in
 // the shipped list (unnamed in the name list, NPC kits the mod found later) get converted too; esconvert reads the
 // real name out of each model file. Returns the number of models written.
@@ -2115,7 +2257,7 @@ void body_fit_swap_tick()
     QueryPerformanceFrequency(&fq);
     for (; warm < g_repl.size(); ++warm) {
         Repl& r = g_repl[warm];
-        if (r.raw == 0xFFFF && !r.failed && !r.never)
+        if (r.raw == 0xFFFF && !r.failed && !r.never && converted_file_there(r))
             r.raw = raw_entry((g_dir_utf8 + r.path).c_str());
         QueryPerformanceCounter(&t1);
         if (double(t1.QuadPart - t0.QuadPart) * 1000.0 / double(fq.QuadPart) > 1.5) {
