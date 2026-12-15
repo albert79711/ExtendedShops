@@ -3413,6 +3413,32 @@ bool take_shared_style_off_other_character(uint32_t kit)
     return true;
 }
 
+// 1.1.0-dev.143: the barber builds all tiles of a page at once, and the game keeps the far-away detail and _full
+// parts of each loaded with the old file. Their busy report came then (log 2026-12-15 18:06:05, 20 beards in 0.1 s)
+// and was dropped as nobody looked at those tiles yet; seconds later beard 30786CF3 was looked at with three parts
+// still the male shape (Nico 18:07: moustache as a thin bar in front of the lip, chin too high). The tile looked at
+// is asked again here, once it has been shown for 1.5 s.
+void note_old_parts_of_tile_looked_at(EntityHandle ped)
+{
+    static uint32_t asked = 0;
+    static uint64_t asked_ms = 0;
+    if (g_busy_preview.kit || ms_since_last_preview() < 1500)
+        return;
+    const std::vector<uint32_t> looked_at = body_fit_last_previewed();
+    if (looked_at.empty())
+        return;
+    const uint64_t now = GetTickCount64();
+    if (looked_at.front() == asked && now - asked_ms < 3000)
+        return;
+    asked = looked_at.front();
+    asked_ms = now;
+    std::vector<size_t> slots;
+    if (!body_fit_kit_unswapped_slots(asked, slots))
+        return;
+    const EntityHandle copy = shop_ped();
+    g_busy_preview = {asked, std::move(slots), copy.valid() ? copy : ped, 0};
+}
+
 void show_refitted_style_in_shop_preview(EntityHandle ped)
 {
     static std::vector<uint32_t> held;
@@ -3425,6 +3451,8 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         tries.clear(); // Per switch, not per session
     }
     static std::vector<size_t> held_slots; // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
+    if (held.empty() && shop_menu_open() && !g_in_loading)
+        note_old_parts_of_tile_looked_at(ped);
     if (!shop_menu_open() || g_in_loading) {
         held.clear();
         held_slots.clear();

@@ -3044,6 +3044,25 @@ bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots)
     return hit;
 }
 
+// 1.1.0-dev.143: the barber builds every tile of a page at once (log 2026-12-15 18:06:05, 20 beards in 0.1 s) and
+// the game keeps their far-away detail and _full parts loaded with the old file. The busy report came then, not when
+// the tile was looked at seconds later, so the preview of beard 30786CF3 kept those parts (18:07:10): asked again
+// for the tile that is looked at now.
+bool body_fit_kit_unswapped_slots(uint32_t kit, std::vector<size_t>& slots)
+{
+    slots.clear();
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base || !g_rig)
+        return false;
+    each_kit_repl(kit, [&](uint64_t, uint32_t q) {
+        const Repl& r = g_repl[q];
+        if (r.rig == g_rig && !r.ours && !r.failed && !r.never)
+            slots.push_back(q);
+        return false;
+    });
+    return !slots.empty();
+}
+
 bool body_fit_slots_swapped(const std::vector<size_t>& slots)
 {
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
