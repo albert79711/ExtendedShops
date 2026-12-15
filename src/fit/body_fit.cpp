@@ -1470,6 +1470,7 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
             if (o.path != r.path && !o.ours) {
                 o.path = r.path;
                 o.raw = 0xFFFF;
+                g_model_repl_size = SIZE_MAX; // the model a strand part belongs to follows its file name
             }
             o.failed = false;
             o.fresh = true;
@@ -2911,8 +2912,11 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             add.clear();
         }
         if (!add.empty()) {
+            // dev.195: a part the run named anew (NPC Hairstyle 245's "_braidshort", tied to another style
+            // before) belongs to a worn style now: the wanted slots are counted again, not only when the look changes
             std::lock_guard<std::mutex> l(g_mx);
             add_lines_now(add);
+            need_rebuild();
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
