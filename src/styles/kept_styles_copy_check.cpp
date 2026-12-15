@@ -14,6 +14,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <set>
 
 namespace extshops {
 
@@ -36,6 +37,7 @@ enum class Verdict : uint8_t { Open, Same, Different };
 
 std::vector<CopyGroup> g_groups; // script thread only
 std::map<uint16_t, Verdict> g_verdicts;
+std::set<uint16_t> g_outliers;    // groups in U1 that look different from the rest of it (X there, Nico 2026-12-15)
 size_t g_group = 0, g_member = 0; // the group and the style of it shown now
 std::string g_note;               // a line under the members (why a style is not shown)
 std::atomic<int> g_copy_gen{0};   // the panel draws again when it changes
@@ -110,7 +112,8 @@ std::string member_name(const CopyGroup& g, size_t i)
         if (const size_t dot = name.find(" \xC2\xB7 D"); dot != std::string::npos)
             name.resize(dot);
         if (is_bundle(g))
-            name += " (D" + std::to_string(group_of(kit)) + ")";
+            name +=
+                " (D" + std::to_string(group_of(kit)) + ")" + (g_outliers.count(group_of(kit)) ? " \xE2\x89\xA0" : "");
         return name;
     }
     char key[16];
@@ -237,6 +240,10 @@ void write_summary()
             std::fprintf(f, "%s %08X %s", i ? " |" : "", member_key(g, i), member_name(g, i).c_str());
         std::fprintf(f, "\n");
     }
+    std::fprintf(f, "U1 outliers:");
+    for (const uint16_t number : g_outliers)
+        std::fprintf(f, " D%u", static_cast<unsigned>(number));
+    std::fprintf(f, "\n");
     put_new_version(f, g_folder + L"copy_check.txt");
 }
 
@@ -250,7 +257,11 @@ void read_summary()
     while (std::fgets(line, sizeof line, f)) {
         unsigned n = 0;
         char word[16] = {};
-        if (!std::strncmp(line, "U1 ", 3)) {
+        if (!std::strncmp(line, "U1 outliers:", 12)) {
+            for (const char* at = std::strchr(line, 'D'); at; at = std::strchr(at + 1, 'D'))
+                if (std::sscanf(at, "D%u", &n) == 1 && n && n < 65536)
+                    g_outliers.insert(static_cast<uint16_t>(n));
+        } else if (!std::strncmp(line, "U1 ", 3)) {
             if (std::sscanf(line + 3, "%15s", word) == 1 && !std::strcmp(word, "same"))
                 g_verdicts[kBundleNumber] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
@@ -272,13 +283,36 @@ void go_to_group(size_t index)
     put_on_shown_style();
 }
 
+// X in U1: the style shown is not like the rest; its group is left to be checked on its own. X again takes it back.
+void toggle_outlier()
+{
+    const uint16_t number = group_of(member_key(g_groups[g_group], g_member));
+    const auto bundle = g_verdicts.find(kBundleNumber);
+    const bool bundle_same = bundle != g_verdicts.end() && bundle->second == Verdict::Same;
+    if (g_outliers.erase(number)) {
+        if (bundle_same)
+            g_verdicts.emplace(number, Verdict::Same);
+    } else {
+        g_outliers.insert(number);
+        if (const auto it = g_verdicts.find(number);
+            bundle_same && it != g_verdicts.end() && it->second == Verdict::Same)
+            g_verdicts.erase(it); // its "same" came from U1
+    }
+    write_summary();
+    const bool marked = g_outliers.count(number) != 0;
+    copy_log("U1: D%u %s", static_cast<unsigned>(number), marked ? "marked as an outlier" : "no outlier any more");
+    play_sound_cue(marked ? SoundCue::Off : SoundCue::On);
+    g_copy_gen.fetch_add(1);
+}
+
 void give_verdict(Verdict v)
 {
     const CopyGroup& g = g_groups[g_group];
     g_verdicts[g.number] = v;
     if (is_bundle(g) && v == Verdict::Same)
         for (const uint16_t number : groups_in_bundle())
-            g_verdicts.emplace(number, Verdict::Same); // a verdict given before stays
+            if (!g_outliers.count(number))
+                g_verdicts.emplace(number, Verdict::Same); // a verdict given before stays; outliers stay open
     write_summary();
     copy_log("%s: %s", group_label(g).c_str(), v == Verdict::Same ? "same" : "different");
     play_sound_cue(v == Verdict::Same ? SoundCue::On : SoundCue::Off);
@@ -307,6 +341,7 @@ void copy_check_start()
     if (g_groups.empty())
         return;
     g_verdicts.clear();
+    g_outliers.clear();
     read_summary();
     set_random_loop(false, true);
     g_copy_check = true;
@@ -345,22 +380,33 @@ std::string copy_check_panel(bool keyboard)
              : v == Verdict::Same ? "+Same"
                                   : "+Different") +
             "\n";
-    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n-\n";
+    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
+    if (is_bundle(g))
+        text += "~-" + std::to_string(g_outliers.size()) + " marked as different from the rest\n";
+    text += "-\n";
     for (size_t i = 0; i < member_count(g); ++i)
         text += "[" + std::string(i == g_member ? "1" : "0") + (i == g_member ? "c" : "o") + "|" + member_name(g, i) +
                 "|" + std::to_string(i + 1) + "/" + std::to_string(member_count(g)) + "\n";
     if (!g_note.empty())
         text += "=" + g_note + "\n";
     text += "-\n";
-    if (keyboard)
-        text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>Enter|Same\n"
-                ">Del|Different\n>Esc|Back to the random look\n";
-    else {
-        const bool ps = playstation_pad();
-        text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
-                std::string(ps ? "Cross" : "A") + "|Same\n>" + (ps ? "Square" : "X") + "|Different\n>" +
-                (ps ? "Circle" : "B") + "|Back to the random look\n";
-    }
+    const bool bundle = is_bundle(g);
+    const char* same = bundle ? "All others same" : "Same";
+    const char* different = bundle ? "This one differs (again: undo)" : "Different";
+    const bool ps = playstation_pad();
+    text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
+            std::string(keyboard ? "Enter"
+                        : ps     ? "Cross"
+                                 : "A") +
+            "|" + same + "\n>" +
+            (keyboard ? "Del"
+             : ps     ? "Square"
+                      : "X") +
+            "|" + different + "\n>" +
+            (keyboard ? "Esc"
+             : ps     ? "Circle"
+                      : "B") +
+            "|Back to the random look\n";
     return text;
 }
 
@@ -376,6 +422,8 @@ bool copy_check_event(uint32_t ev)
     }
     if (ev & 1024)
         give_verdict(Verdict::Same);
+    else if ((ev & 2048) && is_bundle(g_groups[g_group]))
+        toggle_outlier();
     else if (ev & 2048)
         give_verdict(Verdict::Different);
     else if (ev & (8 | 16)) {
