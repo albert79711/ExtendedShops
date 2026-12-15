@@ -23,12 +23,15 @@ std::atomic<bool> g_copy_check{false};
 
 namespace {
 
-// The number of the one list across groups (shown and written as U1): beard colour groups differ only in the
-// colour preset they name, and those naming a preset the game never sells may all look the same (Nico 2026-12-15).
-constexpr uint16_t kBundleNumber = 0;
+// The numbers of the lists across groups: beard colour groups differ only in the colour preset they name, and
+// those naming a preset the game never sells may all look the same (Nico 2026-12-15). U1 holds the moustache
+// colours (appearance page 6), U2 the beard colours (page 4): the two colour different hair, so in one list the
+// beard colours stood out (Nico: "das ist auch ein Abweicher").
+constexpr uint16_t kMoustacheBundle = 0, kBeardBundle = 0xFFFF;
+constexpr uint8_t kMoustacheColourPage = 6;
 
 struct CopyGroup {
-    uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical); kBundleNumber: U1
+    uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical); or a list U1 / U2
     uint32_t game_item = 0; // the game's style with the same data, first in the group
     const char* game_name = nullptr;
     std::vector<uint32_t> styles; // the NPC styles
@@ -67,35 +70,52 @@ void copy_log(const char* fmt, ...)
     log_info(LogArea::Random, std::string("copy check: ") + text);
 }
 
-bool is_bundle(const CopyGroup& g) { return g.number == kBundleNumber; }
+bool is_bundle_number(uint16_t number) { return number == kMoustacheBundle || number == kBeardBundle; }
+bool is_bundle(const CopyGroup& g) { return is_bundle_number(g.number); }
 
 std::string group_label(const CopyGroup& g)
 {
-    return is_bundle(g) ? std::string("U1") : "D" + std::to_string(g.number);
+    if (is_bundle(g))
+        return g.number == kMoustacheBundle ? "U1" : "U2";
+    return "D" + std::to_string(g.number);
 }
 
-// U1 first: one style of every beard colour group whose preset the game never sells, then every group.
+bool is_moustache_colour(uint32_t kit)
+{
+    AppearanceItem d{};
+    return describe_style(kit, d) && d.sub_page == kMoustacheColourPage;
+}
+
+// U1 and U2 first: one style of every beard colour group whose preset the game never sells, then every group.
 std::vector<CopyGroup> copy_groups()
 {
-    std::vector<CopyGroup> out(1);
+    std::vector<CopyGroup> out(2);
+    out[0].number = kMoustacheBundle;
+    out[1].number = kBeardBundle;
     for (const IdenticalStyle& s : kIdenticalStyles) {
-        if (out.size() == 1 || out.back().number != s.group) {
+        if (out.size() == 2 || out.back().number != s.group) {
             out.push_back({s.group, s.game_item, s.game_name, {}});
             for (const uint16_t unsold : kUnsoldColourBeardGroups)
                 if (unsold == s.group)
-                    out.front().styles.push_back(s.kit);
+                    out[is_moustache_colour(s.kit) ? 0 : 1].styles.push_back(s.kit);
         }
         out.back().styles.push_back(s.kit);
     }
-    if (out.front().styles.empty())
-        out.erase(out.begin());
+    for (int i = 1; i >= 0; --i)
+        if (out[static_cast<size_t>(i)].styles.empty())
+            out.erase(out.begin() + i);
     return out;
 }
 
-// The beard colour groups U1 took a style of (a "same" for U1 is a "same" for each of them not checked yet).
-std::vector<uint16_t> groups_in_bundle()
+uint16_t group_of(uint32_t kit);
+
+// The groups a list took a style of (a "same" for it is a "same" for each of them not checked yet).
+std::vector<uint16_t> groups_in_bundle(const CopyGroup& bundle)
 {
-    return {std::begin(kUnsoldColourBeardGroups), std::end(kUnsoldColourBeardGroups)};
+    std::vector<uint16_t> out;
+    for (const uint32_t kit : bundle.styles)
+        out.push_back(group_of(kit));
+    return out;
 }
 
 size_t member_count(const CopyGroup& g) { return g.styles.size() + (g.game_item ? 1 : 0); }
@@ -170,7 +190,7 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 const char* kind_of(const CopyGroup& g)
 {
     if (is_bundle(g))
-        return "Beard colours, not sold";
+        return g.number == kMoustacheBundle ? "Moustache colours, not sold" : "Beard colours, not sold";
     AppearanceItem d{};
     if (g.styles.empty() || !describe_style(g.styles[0], d))
         return "Style";
@@ -191,6 +211,65 @@ const char* kind_of(const CopyGroup& g)
         return "Grillz";
     default:
         return "Style";
+    }
+}
+
+// The kind (StyleGroup) of a style, or false when the mod does not know it.
+bool group_of_style(uint32_t key, StyleGroup& group)
+{
+    AppearanceItem d{};
+    if (describe_style(key, d)) {
+        group = d.group;
+        return true;
+    }
+    uint32_t item = 0;
+    return style_of_kit(key, item, group);
+}
+
+// The styles of the check of the same kind as `key` that the player wears now (another slot of the kind is not
+// replaced by a roll: a moustache colour stayed beside a beard colour, Nico 2026-12-15 "they stack").
+std::vector<uint32_t> other_check_styles_worn(uint32_t key, const std::vector<uint32_t>& on)
+{
+    std::vector<uint32_t> out;
+    StyleGroup group{}, other{};
+    if (!group_of_style(key, group))
+        return out;
+    for (const IdenticalStyle& s : kIdenticalStyles)
+        for (const uint32_t k : {s.kit, s.game_item})
+            if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
+                std::find(out.begin(), out.end(), k) == out.end() && group_of_style(k, other) && other == group)
+                out.push_back(k);
+    return out;
+}
+
+void forget_kept_style(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    for (auto* lists : {&g_kept, &g_free})
+        if (const auto it = lists->find(model); it != lists->end())
+            if (const auto at = std::find(it->second.begin(), it->second.end(), kit); at != it->second.end()) {
+                it->second.erase(at);
+                g_dirty = true;
+            }
+}
+
+// Takes the other styles of the check of this kind off the player before the next one goes on.
+void take_off_other_check_styles(uint32_t key)
+{
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts))
+        return;
+    const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const uint32_t model = g_player_model.load();
+    for (const uint32_t k : other_check_styles_worn(key, on)) {
+        // Off the kept list too, or the dressing puts it back (a beard colour stayed on under every moustache
+        // colour, Nico 2026-12-15); the random look's backup brings the kept list of before back when it ends.
+        forget_kept_style(model, k);
+        if (inventory && is_virtual_item(k))
+            take_off_inventory_item(inventory, k);
+        remove_kit_from_ped(ped, k);
+        copy_log("took %08X off before %08X", k, key);
     }
 }
 
@@ -216,6 +295,7 @@ void put_on_shown_style()
     g_expected = 0;
     g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
     if (g_note.empty()) {
+        take_off_other_check_styles(key);
         g_forced = RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
@@ -257,7 +337,7 @@ void write_summary()
             std::fprintf(f, "%s %08X %s", i ? " |" : "", member_key(g, i), member_name(g, i).c_str());
         std::fprintf(f, "\n");
     }
-    std::fprintf(f, "U1 outliers:");
+    std::fprintf(f, "Outliers (U1/U2):");
     for (const uint16_t number : g_outliers)
         std::fprintf(f, " D%u", static_cast<unsigned>(number));
     std::fprintf(f, "\n");
@@ -274,15 +354,16 @@ void read_summary()
     while (std::fgets(line, sizeof line, f)) {
         unsigned n = 0;
         char word[16] = {};
-        if (!std::strncmp(line, "U1 outliers:", 12)) {
+        if (!std::strncmp(line, "U1 outliers:", 12) || !std::strncmp(line, "Outliers", 8)) {
             for (const char* at = std::strchr(line, 'D'); at; at = std::strchr(at + 1, 'D'))
                 if (std::sscanf(at, "D%u", &n) == 1 && n && n < 65536)
                     g_outliers.insert(static_cast<uint16_t>(n));
-        } else if (!std::strncmp(line, "U1 ", 3)) {
+        } else if (!std::strncmp(line, "U1 ", 3) || !std::strncmp(line, "U2 ", 3)) {
+            const uint16_t bundle = line[1] == '1' ? kMoustacheBundle : kBeardBundle;
             if (std::sscanf(line + 3, "%15s", word) == 1 && !std::strcmp(word, "same"))
-                g_verdicts[kBundleNumber] = Verdict::Same;
+                g_verdicts[bundle] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
-                g_verdicts[kBundleNumber] = Verdict::Different;
+                g_verdicts[bundle] = Verdict::Different;
         } else if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < 65536) {
             if (!std::strcmp(word, "same"))
                 g_verdicts[static_cast<uint16_t>(n)] = Verdict::Same;
@@ -303,8 +384,9 @@ void go_to_group(size_t index)
 // X in U1: the style shown is not like the rest; its group is left to be checked on its own. X again takes it back.
 void toggle_outlier()
 {
-    const uint16_t number = group_of(member_key(g_groups[g_group], g_member));
-    const auto bundle = g_verdicts.find(kBundleNumber);
+    const CopyGroup& g = g_groups[g_group];
+    const uint16_t number = group_of(member_key(g, g_member));
+    const auto bundle = g_verdicts.find(g.number);
     const bool bundle_same = bundle != g_verdicts.end() && bundle->second == Verdict::Same;
     if (g_outliers.erase(number)) {
         if (bundle_same)
@@ -317,7 +399,8 @@ void toggle_outlier()
     }
     write_summary();
     const bool marked = g_outliers.count(number) != 0;
-    copy_log("U1: D%u %s", static_cast<unsigned>(number), marked ? "marked as an outlier" : "no outlier any more");
+    copy_log("%s: D%u %s", group_label(g).c_str(), static_cast<unsigned>(number),
+             marked ? "marked as an outlier" : "no outlier any more");
     play_sound_cue(marked ? SoundCue::Off : SoundCue::On);
     g_copy_gen.fetch_add(1);
 }
@@ -327,7 +410,7 @@ void give_verdict(Verdict v)
     const CopyGroup& g = g_groups[g_group];
     g_verdicts[g.number] = v;
     if (is_bundle(g) && v == Verdict::Same)
-        for (const uint16_t number : groups_in_bundle())
+        for (const uint16_t number : groups_in_bundle(g))
             if (!g_outliers.count(number))
                 g_verdicts.emplace(number, Verdict::Same); // a verdict given before stays; outliers stay open
     write_summary();
@@ -454,18 +537,14 @@ void copy_check_tick()
         return;
     }
     const bool worn = std::find(on.begin(), on.end(), key) != on.end();
+    const std::vector<uint32_t> other = other_check_styles_worn(key, on); // the same kind only
     std::string others;
-    size_t other_count = 0;
-    for (const IdenticalStyle& s : kIdenticalStyles)
-        for (const uint32_t k : {s.kit, s.game_item})
-            if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
-                others.find(hex8(k)) == std::string::npos) {
-                others += " " + hex8(k);
-                ++other_count;
-            }
+    for (const uint32_t k : other)
+        others += " " + hex8(k);
+    const size_t other_count = other.size();
     g_worn_line = std::string(worn ? "\xE2\x9C\x93 Worn" : "\xE2\x9A\xA0 Not worn") +
                   (other_count ? " \xC2\xB7 " + std::to_string(other_count) + " other on" : "");
-    copy_log("worn check %08X: %s, other styles of the check on:%s", key, worn ? "worn" : "NOT worn",
+    copy_log("worn check %08X: %s, other styles of its kind in the check on:%s", key, worn ? "worn" : "NOT worn",
              others.empty() ? " none" : others.c_str());
     g_copy_gen.fetch_add(1);
 }
