@@ -204,26 +204,28 @@ void log_files_split_rotate_and_summarise()
     CHECK(archived);
     CHECK(log_remove_old() > 0);
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
-    void handover_reaches_the_next_copy()
-    {
-        Handover h;
-        h.values["visit"] = {0x1234, 0, ~0ull, 0xE57D5A31u};
-        h.values["marks"] = {(uint64_t(0xAABBCCDDu) << 32) | 0x11223344u};
-        h.values["empty"] = {};
-        const Handover back = handover_from_text(handover_to_text(h));
-        CHECK(back.values == h.values);
-        CHECK(back.find("missing") == nullptr);
+}
 
-        bool found = true;
-        handover_take(&found); // nothing left by a copy before
-        CHECK(!found);
-        handover_leave(h);
-        const Handover taken = handover_take(&found);
-        CHECK(found);
-        CHECK(taken.values == h.values);
-        handover_take(&found); // taken once only
-        CHECK(!found);
-    }
+void handover_reaches_the_next_copy()
+{
+    Handover h;
+    h.values["visit"] = {0x1234, 0, ~0ull, 0xE57D5A31u};
+    h.values["marks"] = {(uint64_t(0xAABBCCDDu) << 32) | 0x11223344u};
+    h.values["empty"] = {};
+    const Handover back = handover_from_text(handover_to_text(h));
+    CHECK(back.values == h.values);
+    CHECK(back.find("missing") == nullptr);
+
+    bool found = true;
+    handover_take(&found); // nothing left by a copy before
+    CHECK(!found);
+    handover_leave(h);
+    const Handover taken = handover_take(&found);
+    CHECK(found);
+    CHECK(taken.values == h.values);
+    handover_take(&found); // taken once only
+    CHECK(!found);
+}
 
 } // namespace
 
