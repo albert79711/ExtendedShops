@@ -10,6 +10,7 @@
 #include "game/log.hpp"
 #include "shop/item_texts.hpp"
 
+#include <algorithm>
 #include <cstdarg>
 #include <cstring>
 #include <ctime>
@@ -40,10 +41,22 @@ std::map<uint16_t, Verdict> g_verdicts;
 std::set<uint16_t> g_outliers;    // groups in U1 that look different from the rest of it (X there, Nico 2026-12-15)
 size_t g_group = 0, g_member = 0; // the group and the style of it shown now
 std::string g_note;               // a line under the members (why a style is not shown)
-std::atomic<int> g_copy_gen{0};   // the panel draws again when it changes
-std::wstring g_folder;            // plugins\ExtendedShops\ (from the random look's backup file)
+// Nico 2026-12-15: colours seemed not to change at once. About 1 s after a switch the player's kits are read:
+// is the style shown really worn, and is another style of the check still on?
+uint32_t g_expected = 0;        // the style put on last (0: nothing to check)
+uint64_t g_check_at = 0;        // GetTickCount64 when to read the kits
+std::string g_worn_line;        // what the read found, shown in the panel
+std::atomic<int> g_copy_gen{0}; // the panel draws again when it changes
+std::wstring g_folder;          // plugins\ExtendedShops\ (from the random look's backup file)
 
 // The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
+std::string hex8(uint32_t k)
+{
+    char text[12];
+    std::snprintf(text, sizeof text, "%08X", k);
+    return text;
+}
+
 void copy_log(const char* fmt, ...)
 {
     char text[400];
@@ -200,9 +213,13 @@ void put_on_shown_style()
         if (!inventory || inventory_item_count(inventory, key) == 0)
             g_note = "Not owned: compare it in the shop";
     }
+    g_expected = 0;
+    g_worn_line = g_note.empty() ? "\xE2\x80\xA6 being put on" : "";
     if (g_note.empty()) {
         g_forced = RolledLook{what, beard, {key}};
         g_random_asked = true;
+        g_expected = key;
+        g_check_at = GetTickCount64() + 1000;
     }
     copy_log("%s %u/%zu: %08X %s%s%s", group_label(g).c_str(), static_cast<unsigned>(g_member + 1), member_count(g),
              key, member_name(g, g_member).c_str(), g_note.empty() ? "" : " - ", g_note.c_str());
@@ -389,6 +406,8 @@ std::string copy_check_panel(bool keyboard)
                 "|" + std::to_string(i + 1) + "/" + std::to_string(member_count(g)) + "\n";
     if (!g_note.empty())
         text += "=" + g_note + "\n";
+    if (!g_worn_line.empty())
+        text += "=" + g_worn_line + "\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
     const char* same = bundle ? "All others same" : "Same";
@@ -408,6 +427,37 @@ std::string copy_check_panel(bool keyboard)
                       : "B") +
             "|Back to the random look\n";
     return text;
+}
+
+void copy_check_tick()
+{
+    if (!g_copy_check.load() || !g_expected || g_random_asked.load() || GetTickCount64() < g_check_at)
+        return;
+    const uint32_t key = g_expected;
+    g_expected = 0;
+    const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> on, parts;
+    if (!ped.valid() || !ped_worn_kits(ped, on, parts)) {
+        g_worn_line = "Could not read what you wear";
+        g_copy_gen.fetch_add(1);
+        return;
+    }
+    const bool worn = std::find(on.begin(), on.end(), key) != on.end();
+    std::string others;
+    size_t other_count = 0;
+    for (const IdenticalStyle& s : kIdenticalStyles)
+        for (const uint32_t k : {s.kit, s.game_item})
+            if (k && k != key && std::find(on.begin(), on.end(), k) != on.end() &&
+                others.find(hex8(k)) == std::string::npos) {
+                others += " " + hex8(k);
+                ++other_count;
+            }
+    g_worn_line =
+        std::string(worn ? "\xE2\x9C\x93 You wear it" : "\xE2\x9A\xA0 Not on you") +
+        (other_count ? " \xC2\xB7 also on: " + std::to_string(other_count) + " other style(s) of the check" : "");
+    copy_log("worn check %08X: %s, other styles of the check on:%s", key, worn ? "worn" : "NOT worn",
+             others.empty() ? " none" : others.c_str());
+    g_copy_gen.fetch_add(1);
 }
 
 bool copy_check_event(uint32_t ev)

@@ -688,5 +688,6 @@ void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs
 bool copy_check_event(uint32_t ev);          // a pad / key event (random panel bits); true: the check took it
+void copy_check_tick(); // script thread: about 1 s after a switch, reads whether the shown style is really worn
 
 } // namespace extshops
