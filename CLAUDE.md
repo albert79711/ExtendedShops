@@ -65,6 +65,10 @@
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request` files) only work with `developer=1` (`dev/dev_triggers.hpp`).
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
+- A search through the game's memory never runs whole in one tick: it walks a little per tick under a time budget
+  (`search_add_record_type_step`: ~1 ms while nothing waits on it), and a place known from earlier logs is tried
+  first, checked by a hash, before the full walk. A research probe for such things lives in `dev/` and runs only with
+  `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
