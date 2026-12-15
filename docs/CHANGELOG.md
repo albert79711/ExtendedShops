@@ -13,10 +13,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- Updates in game: a popup offers new versions, they install while you play.
-- About 860 more NPC styles, sorted into tabs by kind.
-- A tidier mod menu with new Status, Logs and Sort & check pages.
-- Many fixes for beards, hair and grillz on the other character, and less stutter.
+- **Updates in game:** a popup offers each new version and installs it while you play.
+- **About 860 more NPC styles:** beards, make-ups, nails, tattoos and colours, sorted into tabs by kind.
+- **Mix NPC make-ups:** lipstick, eyeshadow, eyeliner and blush can be worn together.
+- **Fits both characters:** hair, beards and grillz sit right on Jason and Lucia, with no floating plates or bald moments.
+- **Smoother shops:** less stutter, NPC hair previews show at once, and tiles are no longer bought by themselves.
 
 Restart needed: yes
 
