@@ -696,7 +696,21 @@ struct GuardJob {
     OutfitRequest req{};
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
+    const char* why = nullptr;        // set for a job of the barber's priority (its own log line)
 };
+// kept_styles.cpp: the NPC guard's parts the barber's priority uses (kept_styles_shop_priority.cpp)
+bool npc_guard_on();
+uint32_t entity_model(const vise::Host& host, EntityHandle e); // ENTITY::GET_ENTITY_MODEL
+int npc_body(const vise::Host& host, EntityHandle ped);        // 2 male, 1 female, 0 not a human ped
+uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
+// Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
+// the guard is busy with another job (ask again next tick).
+bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);
+// kept_styles_shop_priority.cpp
+void shop_priority_note_busy_slots(uint32_t kit, const std::vector<size_t>& slots);
+void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t model);
+void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: the NPCs changed in this visit
+size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;
     uint8_t rig;

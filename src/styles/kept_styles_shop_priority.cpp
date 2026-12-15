@@ -1,0 +1,242 @@
+// The player's styles come first in a shop (Nico 2026-12-15 19:09 local: while you sit at the barber, the beard or
+// hairstyle you look at must show right; NPCs around get another one for the time, or none). A model has one slot
+// for every ped: an NPC that wears the same beard keeps its parts loaded with the old shape, and the preview shows
+// them so (moustache as a bar in front of Lucia's lip, log 2026-12-15 18:20-18:22, "worn by: nobody near"). The NPC
+// guard only reads the 24 peds near; here, when the style looked at has such parts, every ped of the game's pool is
+// read (a little per tick), each NPC wearing a kit on those parts has it taken off at once, and then gets a stand-in
+// of its own body that uses none of them (none found: it stays bald / without beard). When the shop is left, each
+// such NPC gets its own look back, unless that would clash with the played character's fitted files again.
+#include "styles/kept_styles_internal.hpp"
+
+namespace extshops {
+
+namespace {
+
+constexpr uint32_t kJasonModel = 0x1545B75Du, kLuciaModel = 0x3F959856u;
+
+// An NPC whose look the priority changed during this shop visit.
+struct ChangedNpc {
+    EntityHandle ped;
+    uint32_t kit = 0;      // its own kit, taken off
+    uint32_t stand_in = 0; // what it wears instead (0: nothing)
+    int body = 0;
+    bool stand_in_asked = false;
+};
+
+// The parts of a looked-at style that the game still holds with the old shape, waiting for the pool walk.
+struct Walk {
+    uint32_t kit = 0;
+    std::vector<size_t> slots;
+    std::vector<EntityHandle> peds;
+    size_t at = 0;
+    bool listed = false;
+    size_t worn_by = 0, read = 0;
+};
+
+std::optional<Walk> g_walk;
+std::optional<Walk> g_next; // a request that came while a walk ran (the latest one wins)
+std::vector<ChangedNpc> g_changed;
+std::vector<size_t> g_visit_slots;                 // every part asked for in this visit: a stand-in uses none of them
+std::unordered_map<uint32_t, uint64_t> g_asked_ms; // kit -> when it was walked for (once per 5 s)
+
+bool is_changed(const EntityHandle& ped)
+{
+    return std::any_of(g_changed.begin(), g_changed.end(), [&](const ChangedNpc& c) { return c.ped == ped; });
+}
+
+bool is_character_or_shop_ped(const vise::Host& host, EntityHandle ped, EntityHandle player, uint32_t model)
+{
+    if (ped == player || ped == shop_ped())
+        return true;
+    const uint32_t m = entity_model(host, ped);
+    return !m || m == kJasonModel || m == kLuciaModel || m == model;
+}
+
+// Take a kit off an NPC the way the guard does (its dressing is not the player's)
+void take_kit_off_npc(EntityHandle ped, uint32_t kit)
+{
+    const bool was = g_dressing.exchange(true);
+    remove_kit_from_ped(ped, kit);
+    g_dressing = was;
+}
+
+// One NPC of the walk: every kit on the asked parts comes off now, the stand-in follows later.
+void free_parts_held_by(const vise::Host& host, EntityHandle ped, Walk& w)
+{
+    std::vector<uint32_t> kits, parts;
+    if (!ped_worn_kits(ped, kits, parts))
+        return;
+    ++w.read;
+    for (uint32_t kit : kits) {
+        if (!body_fit_kit_uses_slots(kit, w.slots))
+            continue;
+        ++w.worn_by;
+        const int body = npc_body(host, ped);
+        if (!body)
+            continue;
+        take_kit_off_npc(ped, kit);
+        if (!is_changed(ped) || std::none_of(g_changed.begin(), g_changed.end(),
+                                             [&](const ChangedNpc& c) { return c.ped == ped && c.kit == kit; }))
+            g_changed.push_back({ped, kit, 0, body, false});
+        if (g_changed.size() <= 30 || g_changed.size() % 50 == 0)
+            log("shop priority: an NPC (model %08X, %s body) wore kit %08X on parts of %08X: taken off (%zu NPCs "
+                "changed in this visit)",
+                entity_model(host, ped), body == 2 ? "male" : "female", kit, w.kit, g_changed.size());
+    }
+}
+
+void warn_once_ped_pool_unread(const uint32_t (&size_read)[2])
+{
+    static bool said = false;
+    if (said)
+        return;
+    said = true;
+    warn(LogArea::Styles, "STYL-W11",
+         "shop priority: the game's ped pool could not be read (size fields %u / %u): only the NPCs near get other "
+         "styles",
+         size_read[0], size_read[1]);
+}
+
+// The walk over the pool, at most about 1 ms per tick
+void walk_step(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    Walk& w = *g_walk;
+    if (!w.listed) {
+        w.listed = true;
+        uint32_t size_read[2] = {0, 0};
+        if (!peds_in_pool_of(player, w.peds, size_read)) {
+            warn_once_ped_pool_unread(size_read);
+            g_walk.reset();
+            return;
+        }
+        static bool said = false;
+        if (!said) {
+            said = true;
+            log("shop priority: ped pool read: %zu peds (pool size fields %u / %u)", w.peds.size(), size_read[0],
+                size_read[1]);
+        }
+        return;
+    }
+    LARGE_INTEGER freq{}, start{}, now{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+    while (w.at < w.peds.size()) {
+        const EntityHandle ped = w.peds[w.at++];
+        if (!is_character_or_shop_ped(host, ped, player, model))
+            free_parts_held_by(host, ped, w);
+        QueryPerformanceCounter(&now);
+        if ((now.QuadPart - start.QuadPart) * 1000 >= freq.QuadPart)
+            return;
+    }
+    log("shop priority: kit %08X looked at with %zu parts held with the old shape: %zu peds read, %zu kits of NPCs "
+        "on them taken off",
+        w.kit, w.slots.size(), w.read, w.worn_by);
+    g_walk.reset();
+}
+
+// After a walk: one stand-in at a time through the guard's job (it loads the kit, then applies it)
+void dress_next_stand_in()
+{
+    for (ChangedNpc& c : g_changed) {
+        if (c.stand_in_asked)
+            continue;
+        const uint32_t stand_in = npc_stand_in(c.kit, c.body, c.ped, g_visit_slots);
+        if (!stand_in) {
+            c.stand_in_asked = true; // none fits: bald / no beard until the shop is left
+            continue;
+        }
+        if (!npc_guard_dress(c.ped, 0, stand_in, "stand-in while the shop is open"))
+            return; // the guard is busy: next tick
+        c.stand_in_asked = true;
+        c.stand_in = stand_in;
+        return;
+    }
+}
+
+// The shop is left: each NPC gets its own kit back, one at a time
+void give_npcs_their_looks_back()
+{
+    g_walk.reset();
+    g_next.reset();
+    g_visit_slots.clear();
+    while (!g_changed.empty()) {
+        ChangedNpc c = g_changed.back();
+        std::vector<uint32_t> kits, parts;
+        const bool there = ped_worn_kits(c.ped, kits, parts);
+        const bool wears_own = there && std::find(kits.begin(), kits.end(), c.kit) != kits.end();
+        if (!there || wears_own) {
+            g_changed.pop_back();
+            continue;
+        }
+        // Its own kit would hold the played character's fitted files with the other body's shape again (a style
+        // the player bought just now): the NPC keeps its stand-in, as the NPC guard would give it
+        if (const uint64_t clash = body_fit_kit_clash(c.kit, c.body)) {
+            log("shop priority: kit %08X stays off its NPC after the shop (model %016llX is fitted for the played "
+                "character)",
+                c.kit, static_cast<unsigned long long>(clash));
+            g_changed.pop_back();
+            continue;
+        }
+        const bool still_stand_in = c.stand_in && std::find(kits.begin(), kits.end(), c.stand_in) != kits.end();
+        if (!npc_guard_dress(c.ped, still_stand_in ? c.stand_in : 0, c.kit, "own look back after the shop"))
+            return; // the guard is busy: next tick
+        g_changed.pop_back();
+        return;
+    }
+}
+
+} // namespace
+
+void shop_priority_note_busy_slots(uint32_t kit, const std::vector<size_t>& slots)
+{
+    if (!npc_guard_on() || !kit || slots.empty() || !shop_menu_open())
+        return;
+    const uint64_t now = GetTickCount64();
+    uint64_t& asked = g_asked_ms[kit];
+    if (asked && now - asked < 5000)
+        return;
+    asked = now;
+    for (size_t s : slots)
+        if (std::find(g_visit_slots.begin(), g_visit_slots.end(), s) == g_visit_slots.end())
+            g_visit_slots.push_back(s);
+    Walk w;
+    w.kit = kit;
+    w.slots = slots;
+    (g_walk ? g_next : g_walk) = std::move(w);
+}
+
+// Hot reload: the NPCs changed in this visit go to the next copy (ped lo, ped hi, own kit, stand-in, body), so they
+// get their looks back when the shop is left.
+void shop_priority_hand_over(std::vector<uint64_t>& out)
+{
+    for (const ChangedNpc& c : g_changed)
+        out.insert(out.end(), {c.ped.lo, c.ped.hi, c.kit, c.stand_in, uint64_t(c.body)});
+}
+
+size_t shop_priority_take_over(const std::vector<uint64_t>& in)
+{
+    for (size_t i = 0; i + 4 < in.size(); i += 5)
+        g_changed.push_back({{in[i], in[i + 1]}, uint32_t(in[i + 2]), uint32_t(in[i + 3]), int(in[i + 4]), true});
+    return in.size() / 5;
+}
+
+void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    if (!npc_guard_on() || !player.valid())
+        return;
+    if (!shop_menu_open_for_guard()) {
+        if (!g_changed.empty() || g_walk)
+            give_npcs_their_looks_back();
+        return;
+    }
+    if (!g_walk && g_next) {
+        g_walk = std::move(g_next);
+        g_next.reset();
+    }
+    if (g_walk)
+        walk_step(host, player, model);
+    else
+        dress_next_stand_in();
+}
+
+} // namespace extshops

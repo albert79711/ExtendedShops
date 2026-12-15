@@ -103,6 +103,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W08` | a style was not taken into the inventory place the game named: booked by its pathset instead | the game refused the place (the style is held, but may not be worn after a load) | `src/styles/kept_styles.cpp` |
 | `STYL-W09` | the scripts' use record type was not found in the game's memory | the save's scripts were not up yet; a removed style stays in the inventory until a shop shows the record | `src/styles/kept_styles.cpp` |
 | `STYL-W10` | a removed style could not be taken out of the inventory | the use record type is not known yet: the style stays owned in this save | `src/styles/kept_styles_removal.cpp` |
+| `STYL-W11` | the game's ped pool could not be read: in a shop only the NPCs near get other styles | a game update moved the pool, or its size fields look wrong (named in the line) | `src/styles/kept_styles_shop_priority.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (assets\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

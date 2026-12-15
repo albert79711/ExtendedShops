@@ -112,6 +112,9 @@ Restart needed: yes
 
 ### Fixed
 
+- Barber: the hairstyle or beard you look at comes first. NPCs around, also farther away, that wear the same one get
+  another for the time you sit there (or none, when nothing fits), so parts of it no longer sit too high or show as a
+  bar in front of the lip. When you leave, they get their own look back.
 - Barber: staying on an NPC hairstyle for a while no longer leaves you bald. When its fitted file could not come in,
   the hairstyle stayed off for good; now it comes back after at most 10 seconds and is not taken off again.
 - Barber: an NPC hairstyle you moved to another category (Fix categories) is now in that category's tab, also when it

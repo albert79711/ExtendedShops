@@ -628,6 +628,46 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
     return true;
 }
 
+// 1.1.0-dev.167: the whole pool, for the barber's priority (an NPC 40 m away held a beard's parts with the old shape,
+// log 2026-12-15 18:20). Same pool table and in-use test as nearby_peds; the pool's +0xC and +0x10 are the two size
+// fields the game's pool statistics read (0x88AE4A): the larger one bounds the walk, both must be sane, and the
+// per-index words and the items are checked readable() before they are read.
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2])
+{
+    out.clear();
+    size_read[0] = size_read[1] = 0;
+    constexpr uintptr_t kEntityPools = 0x0ABBE7C0, kHandleOfEntity = 0x01FBBAC0, kSkipEntity = 0x04E59120;
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return false;
+    const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
+    const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
+    if (!pool || !readable(pool, 0x34))
+        return false;
+    size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
+    size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
+    const uint32_t size = std::max(size_read[0], size_read[1]);
+    const uint32_t stride = *reinterpret_cast<const uint32_t*>(pool + 8);
+    const uint32_t* words = *reinterpret_cast<const uint32_t* const*>(pool + 0x28);
+    const uint32_t mask = *reinterpret_cast<const uint32_t*>(pool + 0x30);
+    uint8_t* base = *reinterpret_cast<uint8_t* const*>(pool);
+    if (!size || size > 0x4000 || (w.id & 0x1FFFF) >= size || stride < 0xA0 || stride > 0x10000 || !mask || !base ||
+        !words || !readable(words, size_t(size) * 4) || !readable(base, size_t(size) * stride))
+        return false;
+    for (uint32_t idx = 0; idx < size; ++idx) {
+        if ((words[idx] & mask) != mask)
+            continue;
+        uint8_t* entity = base + size_t(idx) * stride;
+        if (reinterpret_cast<bool (*)(uint32_t)>(w.base + kSkipEntity)(*reinterpret_cast<uint32_t*>(entity + 0x9C)))
+            continue;
+        alignas(16) uint64_t h[2] = {0, 0};
+        reinterpret_cast<void (*)(void*, uint64_t*, int)>(w.base + kHandleOfEntity)(entity, h, 2);
+        if (h[0] || h[1])
+            out.push_back({h[0], h[1]});
+    }
+    return true;
+}
+
 int kit_known_for_ped(EntityHandle ped, uint32_t kit)
 {
     const Wearer w = wearer_of(ped);
