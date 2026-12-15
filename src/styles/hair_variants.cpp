@@ -7,6 +7,7 @@
 #include "game/game_calls.hpp"
 #include "styles/kept_styles.hpp"
 #include "styles/npc_outfits.hpp"
+#include "shop/category_fixes.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -36,6 +37,8 @@ struct Group {
 };
 std::vector<Group*> g_groups;                    // built once, never freed (read from hooks)
 std::unordered_map<uint32_t, Group*> g_group_of; // any NPC hairstyle of a group of 2+ -> its group
+// Any NPC hairstyle of a 3D model group -> the model group's first NPC hairstyle (the number it is named by)
+std::unordered_map<uint32_t, uint32_t> g_model_first;
 
 Group* group_of(uint32_t kit)
 {
@@ -89,22 +92,32 @@ void hair_variants_configure(bool on, bool native, void (*log)(const std::string
         g_on = on;
         return;
     }
-    std::unordered_map<uint16_t, Group*> by_number;
-    std::vector<uint16_t> order;
+    // A group is the hairstyles of one 3D model AND one kind: the group's node sits in the tab of its kind, so a
+    // hairstyle filed under another kind by hand (Fix categories) was only in its first hairstyle's tab and could
+    // not be found where it was filed (Nico 2026-12-15 18:3x, 10 groups of his category_fixes.txt).
+    std::unordered_map<uint32_t, Group*> by_key;
+    std::vector<uint32_t> order;
     for (const HairDuplicate& h : kHairDuplicates) {
         if (h.shop_item || !is_virtual_hair(h.kit))
             continue;
-        Group*& g = by_number[h.group];
+        if (!g_model_first.count(h.kit))
+            for (const HairDuplicate& first : kHairDuplicates)
+                if (first.group == h.group && !first.shop_item && is_virtual_hair(first.kit)) {
+                    g_model_first.emplace(h.kit, first.kit);
+                    break;
+                }
+        const uint32_t key = static_cast<uint32_t>(h.group) << 8 | category_of(FixList::Hairstyle, h.kit, true);
+        Group*& g = by_key[key];
         if (!g) {
             g = new Group();
-            order.push_back(h.group);
+            order.push_back(key);
         }
         if (std::find(g->kits.begin(), g->kits.end(), h.kit) == g->kits.end())
             g->kits.push_back(h.kit);
     }
     size_t grouped = 0, tiles = 0;
-    for (uint16_t n : order) {
-        Group* g = by_number[n];
+    for (uint32_t n : order) {
+        Group* g = by_key[n];
         if (g->kits.size() < 2) {
             delete g;
             continue;
@@ -142,6 +155,12 @@ uint32_t hair_variant_tile(uint32_t kit)
 {
     const Group* g = group_of(kit);
     return g ? g->kits[0] : kit;
+}
+
+uint32_t hair_model_group_first(uint32_t kit)
+{
+    const auto it = g_model_first.find(kit);
+    return g_on && it != g_model_first.end() ? it->second : kit;
 }
 
 uint32_t hair_variant_count(uint32_t kit)

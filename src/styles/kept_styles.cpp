@@ -3453,7 +3453,11 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
     static std::vector<size_t> held_slots; // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
     if (held.empty() && shop_menu_open() && !g_in_loading)
         note_old_parts_of_tile_looked_at(ped);
-    if (!shop_menu_open() || g_in_loading) {
+    // While a style is held off the preview, nothing is previewed: after 8 s of that shop_menu_open() said "closed"
+    // and the held style was dropped without being shown again, so the player stood bald on the tile (Nico
+    // 2026-12-15 18:36, NPC Hairstyle 181 = 28CA57AA held at 18:36:19, never back). The shop's ped decides then.
+    const bool in_shop = held.empty() ? shop_menu_open() : shop_menu_open_for_guard();
+    if (!in_shop || g_in_loading) {
         held.clear();
         held_slots.clear();
         g_busy_preview = {};
@@ -3513,10 +3517,16 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         // 1.1.0-dev.71: also once the let-go NPC outfits brought the kits back (asked again after 6 s): a hop
         // before that showed a tile whose kit was not in the store
         log("body fit: shop preview shown again (%s)", files_in ? "new files in" : "some slots still busy");
+        // Still busy after the whole wait: the game holds those slots for the shop itself (the barber builds the
+        // looks of the tiles around, both variants of 181 at 18:36), so a second hold only leaves the player bald
+        // again for 10 s (18:36:17 shown, 18:36:19 held again). Such a style is shown with the old shape.
+        if (!files_in)
+            for (uint32_t kit : held)
+                tries[kit] = 2;
         held.clear();
         held_slots.clear();
         looked = now;
-        menu_rehop();
+        menu_rehop(true); // the menu is open: nothing was previewed while the style was held
     }
 }
 

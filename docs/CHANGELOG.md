@@ -93,6 +93,10 @@ Restart needed: yes
 
 ### Fixed
 
+- Barber: staying on an NPC hairstyle for a while no longer leaves you bald. When its fitted file could not come in,
+  the hairstyle stayed off for good; now it comes back after at most 10 seconds and is not taken off again.
+- Barber: an NPC hairstyle you moved to another category (Fix categories) is now in that category's tab, also when it
+  is a variant of another hairstyle (it shows there as its own tile, with the same number).
 - Tattoo studio, hair tied back: the beard no longer flashes in at every tile, the own hair no longer flashes away
   with the switch off, and the own hair and beard come back right after the visit instead of up to two minutes later.
   The hair is tied back from the first tile on, not already while the studio's zones are browsed, stays tied

@@ -28,6 +28,9 @@ size_t hair_variant_group_count();
 const std::vector<uint32_t>* hair_variant_group(size_t i);
 // The group's tile (its first NPC hairstyle) for any NPC hairstyle; the kit itself when it has no group.
 uint32_t hair_variant_tile(uint32_t kit);
+// The first NPC hairstyle of the kit's 3D model group, also when the group is split by kind (the kit itself when it
+// has no group): the hairstyles of one model share one number, wherever they are filed.
+uint32_t hair_model_group_first(uint32_t kit);
 // Number of NPC hairstyles in the kit's group (1 = no variants).
 uint32_t hair_variant_count(uint32_t kit);
 // The NPC hairstyle the tile stands for now (the variant picked last), else the kit itself.

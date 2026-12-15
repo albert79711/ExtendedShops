@@ -206,11 +206,13 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             ++n;
         }
         const uint32_t tile = hair_variant_tile(kit);
+        // By the 3D model group, not the tile: a group split by kind (category_fixes) keeps the one number.
+        const uint32_t model_first = hair_model_group_first(kit);
         size_t number;
-        if (const auto it = group_number.find(tile); it != group_number.end())
+        if (const auto it = group_number.find(model_first); it != group_number.end())
             number = it->second;
         else
-            number = group_number[tile] = ++n;
+            number = group_number[model_first] = ++n;
         const auto dup = hair_groups ? std::find_if(std::begin(kHairDuplicates), std::end(kHairDuplicates),
                                                     [&](const HairDuplicate& h) { return h.kit == kit; })
                                      : std::end(kHairDuplicates);
