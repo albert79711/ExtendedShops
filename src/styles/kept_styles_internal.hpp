@@ -313,6 +313,7 @@ void forget_remove_tile_preview();
 // The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
 std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
 bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model);
+bool show_remove_tile_look(EntityHandle ped, uint32_t model); // the remove tile looked at, on the player
 extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
