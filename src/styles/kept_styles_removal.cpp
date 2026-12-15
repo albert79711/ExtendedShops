@@ -711,8 +711,15 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     if (put_hair)
         put_own_hair_back(ped, model, inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed),
                           action->shop, f.who, slot_taken);
+    // 1.1.0-dev.97 (Nico 2026-12-15: Remove Mod Make-up took the eyebrows off): NPC brows or a make-up that
+    // brought brows or lashes leave the character's own base brows and lashes, as without the mod.
+    const std::vector<uint32_t> face = base_face_kits_for(model, g_take_off);
+    if (!face.empty() && (action->groups & (group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup)))) {
+        g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
+        log("the mod's styles removed in a shop: %zu own base kits (brows, lashes) go back on", face.size());
+    }
     g_take_off.clear();
-    if (put_hair && !g_put_on_extra.empty())
+    if ((put_hair || !face.empty()) && !g_put_on_extra.empty())
         start_dressing(ped, model, true);
     if (quiet)
         return;
@@ -727,6 +734,21 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
 }
 
 } // namespace
+
+std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed)
+{
+    uint8_t face = style_face_parts(removed);
+    for (uint32_t k : removed)
+        if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Brows)
+            face |= 2;
+    const bool jason = model == kJasonModel;
+    std::vector<uint32_t> kits;
+    if (face & 2)
+        kits.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+    if (face & 1)
+        kits.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
+    return kits;
+}
 
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet)
 {

@@ -86,7 +86,8 @@ Restart needed: yes
 
 ### Fixed
 - Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the
-  preview took off goes back on when you leave the shop.
+  preview took off goes back on when you leave the shop. The preview of each tile shows only its own kind taken off
+  (your own hairstyle in place of the mod's), and removing make-up or brows gives back the character's own brows.
 - If the mod ever stops working while its random look panel is open, the controller is handed back to the game
   within two seconds instead of staying blocked.
 - Shop tabs and their tiles build up without small stutters: the mod no longer checks the whole kit store at once

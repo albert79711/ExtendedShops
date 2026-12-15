@@ -132,7 +132,7 @@ def main():
     styles = [(int(k, 16), g, int(p)) for k, g, p in
               re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", body)]
     # The tiles of the mod's own menu entry (src/shop/mod_actions.hpp) are no NPC styles.
-    styles = [s for s in styles if s[0] not in (0xE57D5A31, 0xE57D5A32, 0xE57D5A33, 0xE57D5A36, 0xE57D5A37, 0xE57D5A3C, 0xE57D5A3D, 0xE57D5A3E, 0xE57D5A3F, 0xE57D5A40)]
+    styles = [s for s in styles if s[0] not in (0xE57D5A31, 0xE57D5A32, 0xE57D5A33, 0xE57D5A36, 0xE57D5A37, 0xE57D5A3C, 0xE57D5A3D, 0xE57D5A3E, 0xE57D5A3F, 0xE57D5A60)]
     npc = []
     numbers = Counter()
     for kit, group, page in [(k, "Hair", 0) for k in hair] + styles:  # the order item_texts.cpp numbers them in
