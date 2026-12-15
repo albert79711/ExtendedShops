@@ -11,55 +11,121 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- Updates in game: a popup offers new versions, they install while you play.
-- About 860 more NPC styles, sorted into tabs by kind.
-- A tidier mod menu with new Status, Logs and Sort & check pages.
-- Many fixes for beards, hair and grillz on the other character, and less stutter.
+- Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
+- New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
+- The setup backs up your saves, checks the install and finds more larp forks.
+- NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
+- Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
 
 Restart needed: yes
 
 ### Added
 
-- **Updates in game:** popup at game start (Start update, Later, Open changelog), checked against GitHub's SHA-256.
-- **About 860 more NPC styles:** beards, moustaches, beard and hair colours, make-ups, nails and tattoos.
-- **Sort & check page:** sort NPC styles into the right tab and find look-alikes, then export your sorting.
-- **Status and Logs pages:** what runs right now, this session's errors, the log files.
-- **Install page:** says whether the mod is installed so that it runs, or why not.
-- **Setup:** backs up your saves, checks every runner folder, finds more larp forks.
-- **Logs:** one file per part of the mod, a code for every warning and error, a summary per session.
-- **Crash reports** name what the mod was doing at the time.
+- **Updates in game.** When a newer release is out, at game start a popup in the mod's window asks: **Start update**,
+  **Later** (asks again next start) or **Open changelog** (the release notes, inside the game). **Start update**
+  downloads the setup, checks it against the SHA-256 GitHub lists for it (a mismatch deletes it), copies your present
+  files to `plugins\ExtendedShops\update\backup-<version>` and installs right away: the mod reloads by itself, no
+  restart. If the install fails, your old files are put back. Without VISE's plugin watch, or when the release says
+  "Restart needed: yes", it installs when you close the game instead. About > Updates has the same buttons (also
+  "Install when the game closes"). While you play the mod checks again every 30 minutes (`update_check_minutes`) and
+  only shows a small message that points to the menu. **Download new versions at game start** (off at first, also in the
+  first-start setup) fetches it on its own; installing always waits for your pick.
+- For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
+  (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
+  searched with `tools/logq.py`. See `docs/logging.md`.
+- The setup program backs up your saves before it installs or updates the mod (into
+  `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
+- After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
+  and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
+- The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), in every folder in AppData\Local (where launchers such as the one
+  for CNF-Larp-AMD put them), by VISE's files in a folder, and by
+  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). It tells forks apart by their own
+  files (BUILD.txt, README.txt, the source's Git settings), so a larp.exe shows as LarpCity, Larp AMD ... with its
+  version, and the whole folder path is shown. A green, orange or red label says whether a runner is tested, untested
+  or known not to work. The setup's window is wider and links to a new GitHub issue to report a problem.
+- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
+  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
+  or a folder to search, without a new setup.
+- Two new pages in the mod's menu. **Status** shows what runs right now (shops, NPC style loader, kept styles,
+  random look, conversion, messages ...), the errors and warnings of this session and the newest log lines.
+  **Logs** lists the log files with their sizes and can open the log folder, remove old logs or clear them all.
+- Logs are split by part of the mod: `ExtendedShops.log` keeps the header (version, runner, game, character,
+  settings), the core and every warning and error; each part writes its own file in the new folder `logs`. Every
+  warning and error has a fixed code (listed in `docs/logging.md`), the same line many times in a row is written
+  once with a count, and `logs\summary.txt` counts each session's lines and codes. It is written when the game
+  closes and also at a crash (with where it crashed); a crash it could not see is named at the next start.
+- Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
+  Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
+- **Report a problem** adds the summary and every part's log to the report file.
+- A crash report now says what the mod was doing: the crash line in `ExtendedShops.log` and `logs\summary.txt` name
+  the last game function the mod called (or the hook of the mod the game was in) and whether it had come back. The
+  same is named when the mod's work hangs, when it is unloaded, and at the next start after a crash the log could
+  not see. It costs no measurable time.
+- A new **Install** page in the mod's menu says whether the mod is installed so that it runs, or why not: VISE there
+  and new enough, the mod's files in place, the fitted styles' files all there, mods known to get in the way (the
+  same list the setup uses), and the other mods VISE and the runner loaded. The same goes to `logs\install_check.txt`
+  for bug reports. A mod known to get in the way is also told once in a message you click away.
 
 ### Changed
 
-- **Report a problem** packs all logs into one zip and opens the GitHub bug form.
-- **Tabs by kind:** NPC hair by length and style, make-up, nails, piercings, beards and colours each in their own tab.
-- **Several NPC make-ups at once:** lipstick, eyeshadow, eyeliner, blush and more can be worn together.
-- **One of each look:** 336 NPC styles that were exact copies of another style are gone, checked in game.
-- **Mod menu:** fewer tabs, two columns, buttons at the top.
-- **Remove Mod Styles** at the barber has one tile per kind (hair, beards, make-up).
-- Version numbers follow [Semantic Versioning](https://semver.org).
-- Old log files of earlier versions are removed, and the logs are quieter while nothing happens.
+- Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
+  Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Hair of the other character lies on the scalp: short hair, cornrows and braids no longer stand off Lucia's
+  head or sink into Jason's, and a hairstyle bought at the barber no longer keeps the other character's shape
+  (braids in Jason's face).
+- The mod's install check no longer reports the mod file as misplaced after a hot reload.
 
-- Browsing hairstyles in a shop no longer freezes the picture for a moment when a style needs its fitted shape, and an NPC style that was not loaded yet shows within a fraction of a second instead of several seconds of the game's own hair.
-- **Beards on Lucia** no longer sit too high, reach into her neck or show as a bar in front of the lip.
-- **Floating hair plates** and strands in the face on the other character are gone.
-- **Hair of the other character** lies on the scalp: short hair, cornrows and braids no longer stand off Lucia's head or sink into Jason's, and a hairstyle bought at the barber no longer keeps the other character's shape (braids in Jason's face).
-- **Grillz** sit over the teeth again; three invisible NPC grillz show up.
-- **Same style on Jason and Lucia:** each wears the version fitted to their own head.
-- **No more bald moments** after a game start, a save load or a long look at an NPC hairstyle.
-- **Shops no longer buy a tile by themselves.**
-- **Removing a style** takes it out of the save you play only, not out of every save.
-- **Remove Mod Styles** previews show and take off only their own kind.
-- **Brow and lash make-ups** no longer draw a stroke across Jason's cheek.
-- **Tattoo studio:** tied-back hair and beard no longer flash between tiles.
-- **447 NPC moustache colours** are back in the barber.
-- **Other look mods** (for example Modmee) are no longer fought.
-- **Less stutter:** after a start or save load, in shop tabs and between tiles.
-- **Hot reload** keeps ticks, badges and the open shop menu, and no longer waits on stuck background jobs.
-- **No crash** when a converted file is missing or after a game update.
-- The controller hold button of the mod's combos (R3, L3, View / Share) is no longer swallowed.
+- Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
+  to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
+  block of memory now and is done within a few seconds.
+- Your hairstyle no longer goes missing for a quarter of a minute after a game start or save load: when the look the
+  mod loads drops the hairstyle you wore, it goes on again right away.
+- Styles you wear switch to the shape for your character in the same load as the rest of the look, instead of
+  being taken off and put on again about ten seconds later.
+- A character with no hairstyle in the save (the head stayed bare after every load until the mod put the own
+  hairstyle on) keeps that hairstyle now: it is marked worn in the inventory, so the save holds it.
+- Less stutter in the first minutes in game: the look-up of the converted files and of hairstyle types takes less
+  time per frame, and hairstyles whose type cannot be read are no longer tried again every 15 seconds.
+- Less noise in the logs: research lines (native call traces, kit words, shop look probe) are developer lines now.
+- Less stutter in the first minute in game: the mod's look-up of hairstyle types now stays within a small time budget
+  per frame, and a developer probe that kept running in the background was removed.
+- Closing the game normally no longer switches converted styles off for the next start ("Converted styles are off
+  for now"). The mod now sees how the game ends; only a real crash leaves them off.
+- The log and the Status page are no longer filled with "kit ... is not in the kit store" lines (developer mode): each
+  kit is written once, as a developer line.
+- 447 NPC moustache colours were missing from the barber's Facial Hair Color list. The mod took their kind from the
+  five game items that share their category, which the shops file as "creative hair styles", and kept them out as
+  hairstyles. They are listed again; the log now writes one warning per category instead of one line per style.
+- A shop menu that is open while the mod is hot reloaded moves one tile right and back once the new copy runs, so
+  its tiles show their ticks and badges again without leaving the shop.
+- Full beards and chin beards of NPC styles no longer reach into Lucia's neck and chin. The style converter took the
+  throat and the underside of the jaw for the inside of the head and pushed beard hair in there instead of out (up
+  to a seventh of a full beard, 2.5 cm deep). The fitted styles are converted again once, in the background.
+- The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to
+  keep it from the game whenever it was held, so the game often missed the press. Now the game gets it unless a combo
+  button is pressed with it. Focus mode (L3 + R3) works again, in the tattoo studio too.
+- Less stutter when an NPC tab opens in a shop: the NPC outfits its styles need load a few at a time, the tile
+  you are on first, instead of 13-15 in one frame.
+- No crash when a single converted file is missing or empty (a virus scanner, a full disk): that style keeps the
+  game's own model and is converted again.
+- After a game update the fitted (converted) styles switch themselves off with a message instead of crashing the
+  game at the start.
+- A hot reload of the mod no longer leaves the outfits it had loaded in memory.
+- A hot reload or closing the game no longer waits on a stuck background job of the mod (update check, download,
+  messages, the controller, developer tools): each is told to stop and waited for a few seconds at most; one that
+  does not stop is named in the log (`CORE-W06`) and left behind.
+- After a hot reload of the mod (a new version dropped in while the game runs) the shop you are in keeps its
+  state: the make-up you just bought keeps its tick and "Remove Makeup", unbought previews still come off, and the
+  other character's styles keep their names and badges.
+- Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
+- NPC piercings get their silver only when one can be seen (a shop preview, a bought piercing put back on, a shop
+  tab's outfits loading) instead of on a timer.
+- Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
+  search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
+  of each frame, more only while styles wait to be booked, and it first looks only where the game usually keeps
+  it, so it is found within a second or two instead of ten. Reported by an outside contributor.
 
 ## [1.0.31] - 2026-12-14
 

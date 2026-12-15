@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
 """Pictures of the installer and uninstaller.
 
-    python3 tools/installer/make_images.py <Nico's Screenshots folder> [repo root]
+    python3 tools/installer/make_images.py <Nico's Screenshots folder> [repo root] [--slides-only]
 
-The Screenshots folder is Nico's sorted one (F:\\nisto\\Pictures\\Screenshots): vodka\\noUIOutdoor (full-screen shots
-without UI), vodka\\Rethink GitHub (feature shots of the README), vodka\\frisuren, bartfarben, bärte, LuciaBart, makeup.
+The Screenshots folder is Nico's sorted one (F:\\nisto\\Pictures\\Screenshots, not the Windows one with the shots he
+posts in chats): vodka\\noUIOutdoor (full-screen shots without UI) for the picture column, vodka\\Rethink GitHub,
+frisuren, bartfarben, bärte, LuciaBart, makeup for the feature shots. --slides-only makes only s/b.
 
 1. images/banner.jpg: the README's main banner (docs/images/readme/banner.jpg) at the page's size.
-2. images/s01..s12.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b12.png (the same
+2. images/s01..s08.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b08.png (the same
    frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
 3. images/f01..f18.jpg: the overview's feature shots (1.9 : 1, shown whole so the shop menu is visible). Captions: kShopShots in installer.cpp, same order.
 """
 import os, sys
 from PIL import Image
 
-shots = sys.argv[1]
-root = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), "..", ".."))
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+slides_only = "--slides-only" in sys.argv
+shots = args[0]
+root = os.path.abspath(args[1] if len(args) > 1 else os.path.join(os.path.dirname(__file__), "..", ".."))
 out = os.path.join(root, "tools", "installer", "images")
 V = os.path.join(shots, "vodka")
 
-# (file under vodka\, x of the person 0..1)
+# (file under vodka\, x and y of the person 0..1, zoom). Nico 2026-12-15: newest no-UI shots of noUIOutdoor.
 kSlides = [
-    ("noUIOutdoor/vodka_exrH3qNA6F.jpg", 0.48), ("noUIOutdoor/vodka_4B1Ns58x67.jpg", 0.42),
-    ("noUIOutdoor/Screenshot 2026-12-12 230551.png", 0.53), ("noUIOutdoor/Screenshot 2026-12-12 215254.png", 0.51),
-    ("noUIOutdoor/vodka_9vVrABYoPs.jpg", 0.43), ("noUIOutdoor/Screenshot 2026-12-12 205745.png", 0.51),
-    ("noUIOutdoor/Screenshot 2026-12-12 213445.png", 0.50), ("noUIOutdoor/vodka_yvqzRLiyaX.jpg", 0.45),
-    ("noUIOutdoor/Screenshot 2026-12-12 215704.png", 0.40), ("noUIOutdoor/vodka_VAx4NHxixL.jpg", 0.42),
-    ("noUIOutdoor/Screenshot 2026-12-12 220114.png", 0.415), ("noUIOutdoor/vodka_8GHnrO2ClT.jpg", 0.46),
+    ("noUIOutdoor/vodka_9fowiqsSFz.jpg", 0.5, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.47, 0.5, 1),
+    ("noUIOutdoor/vodka_8qJosPhp3t.jpg", 0.48, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 225145.png", 0.48, 0.5, 1),
+    ("noUIOutdoor/vodka_g8VgavVbfD.jpg", 0.47, 0.5, 1), ("noUIOutdoor/vodka_Wj62rAWap7.jpg", 0.5, 0.5, 1),
+    ("noUIOutdoor/vodka_lVDECUfI0S.jpg", 0.48, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 232522.png", 0.55, 0.5, 1),
 ]
 # file under vodka\ (a pair = before / after side by side)
 kShots = [
@@ -38,8 +39,8 @@ kShots = [
     "Rethink GitHub/10.jpg", "Rethink GitHub/11.jpg",
 ]
 
-def cover(im, w, h, fx=0.5, fy=0.5):
-    s = max(w / im.size[0], h / im.size[1])
+def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):
+    s = max(w / im.size[0], h / im.size[1]) * zoom
     im = im.resize((round(im.size[0] * s), round(im.size[1] * s)), Image.LANCZOS)
     x = min(max(round(im.size[0] * fx - w / 2), 0), im.size[0] - w)
     y = min(max(round(im.size[1] * fy - h / 2), 0), im.size[1] - h)
@@ -48,19 +49,20 @@ def cover(im, w, h, fx=0.5, fy=0.5):
 def load(name):
     return Image.open(os.path.join(V, name)).convert("RGB")
 
-im = Image.open(os.path.join(root, "docs", "images", "readme", "banner.jpg")).convert("RGB")
-im.resize((1032, round(im.size[1] * 1032 / im.size[0])), Image.LANCZOS).save(os.path.join(out, "banner.jpg"), quality=90)
+if not slides_only:
+    im = Image.open(os.path.join(root, "docs", "images", "readme", "banner.jpg")).convert("RGB")
+    im.resize((1032, round(im.size[1] * 1032 / im.size[0])), Image.LANCZOS).save(os.path.join(out, "banner.jpg"), quality=90)
 
 for f in os.listdir(out):
-    if f[:1] in "sbf" and f[1:3].isdigit():
+    if f[:1] in ("sb" if slides_only else "sbf") and f[1:3].isdigit():
         os.remove(os.path.join(out, f))
-for i, (name, fx) in enumerate(kSlides, 1):
+for i, (name, fx, fy, zoom) in enumerate(kSlides, 1):
     pic = load(name)
-    cover(pic, 600, 1104, fx).save(os.path.join(out, f"s{i:02d}.jpg"), quality=86)
+    cover(pic, 600, 1104, fx, fy, zoom).save(os.path.join(out, f"s{i:02d}.jpg"), quality=86)
     small = pic.copy()
     small.thumbnail((168, 98), Image.LANCZOS)
     small.save(os.path.join(out, f"b{i:02d}.png"), optimize=True)
-for i, name in enumerate(kShots, 1):
+for i, name in enumerate([] if slides_only else kShots, 1):
     if isinstance(name, tuple):
         a, b = (cover(load(n), 640, 674, 0.5, 0.45) for n in name)
         pic = Image.new("RGB", (1280, 674))
@@ -69,4 +71,4 @@ for i, name in enumerate(kShots, 1):
     else:
         pic = cover(load(name), 1280, 674)
     pic.save(os.path.join(out, f"f{i:02d}.jpg"), quality=86)
-print(len(kSlides), "slides,", len(kShots), "feature shots, banner")
+print(len(kSlides), "slides" + ("" if slides_only else f", {len(kShots)} feature shots, banner"))
