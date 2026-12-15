@@ -1865,12 +1865,12 @@ struct Slide {
     const wchar_t* text;
 };
 const Slide kSlides[8] = {
-    {L"NPC face tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
-    {L"Beards for Lucia too", L"Every beard in the barber, for Jason and for Lucia."},
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
-    {L"NPC grills", L"Grills the game never sold, reshaped to sit on Jason's and Lucia's teeth."},
+    {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
     {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
-    {L"Make-up and piercings", L"NPC make-up and piercings, ticked and saved like the game's own."},
+    {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
+    {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
+    {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
     {L"Made to fit", L"NPC hair, beards and grills are reshaped to Jason's and Lucia's heads, so they sit right."},
     {L"No trainer menu", L"Bought in the normal shops, ticked and saved like the game's own items."},
 };
