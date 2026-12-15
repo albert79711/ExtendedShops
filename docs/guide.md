@@ -120,6 +120,14 @@ release 1.1.0 on, the new copy takes over the shop visit of the old one: make-up
 tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
+**Updates in game** (from release 1.1.0 on): when a newer release is out, a window of the mod asks at game start:
+**Start update**, **Later** (asks again at the next start) or **Open changelog**. **Start update** downloads the
+setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
+`plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
+game if the release needs a restart or VISE's plugin watch is off. If the install fails, your old files are put back.
+**About** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
+`auto_update` (see [Switches](#switches)). Nothing is installed without your pick.
+
 **Version numbers** follow [Semantic Versioning](https://semver.org): a release is `MAJOR.MINOR.PATCH` (1.1.0); the
 middle number goes up for new features, the last one for fixes only, the first one when something old stops working.
 A test build between two releases carries the coming release's number and a build number, such as `1.1.0-dev.51`, and
@@ -404,7 +412,7 @@ back when you press <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>.
   the next game start the shops list only the first style of a group you called the same, in every tab (the game's
   own style stays when it is one of them).
 - **Export my sorting**: both lists in one file in `plugins\ExtendedShops\exports`. Send it to the mod's author
-  (GitHub issue or Discord): your sorting can become the default for every player. The mod sends nothing itself.
+  (attach it to a GitHub issue): your sorting can become the default for every player. The mod sends nothing itself.
 
 The mod already ships the sorting players sent in; a style you move yourself follows your choice. Styles whose game
 data proves the same look as another style (336 hair and beard colours and hairstyles) are already left out. All buttons of
@@ -549,6 +557,7 @@ All in `bin\plugins\ExtendedShops\`:
 | `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
 | `reported_styles.txt` | Styles you reported as looking wrong |
 | `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
 | `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Your sorting from the Sort & check page: styles moved to another tab, styles checked for copies, the export of both |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
@@ -620,7 +629,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
 **Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
 runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
-`logs\*.log`, `summary.txt`, the `.previous` files; the archive stays home). Your Windows user name in paths and the
+`logs\*.log`, `summary.txt`, the `.previous` files, the parts of this session that rotation moved to `logs\archive\`,
+`install_check.txt`; older archived sessions stay home). Your Windows user name in paths and the
 computer name are replaced by `<user>` and `<pc>`. Then the bug report form opens in your browser (version, runner and
 start already filled in), the folder opens with the zip marked, and the zip is on the clipboard. The mod sends nothing:
 drag the zip into the form (or paste it with Ctrl+V), write what happened and submit. A web address cannot carry a file,

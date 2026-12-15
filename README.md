@@ -72,8 +72,10 @@ or newer. On other game builds the mod does nothing.
 
 - **By hand:** copy the release's `bin` folder into your runner's `bin` folder (the one with `vise.ini`; on Vodka the
   folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
-- **Update:** run the new setup. It keeps your settings. New styles need a game restart.
-- **Uninstall:** first, in the mod's menu, **Help → Remove all styles of the mod** for Jason and Lucia and save. Then
+- **Update:** from release 1.1.0 on, the mod tells you at game start when a new release is out: **Start update**
+  downloads it, checks it and installs it. Or run the new setup yourself. Your settings stay. New styles need a game
+  restart.
+- **Uninstall:** first, in the mod's menu, **Remove styles → Remove all styles of the mod** for Jason and Lucia and save. Then
   run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
 </details>
@@ -82,7 +84,9 @@ or newer. On other game builds the mod does nothing.
 
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
-On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**.
+On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**: the
+mod's menu also has pages for the controls, the conversion, removing styles, sorting styles into the right tabs,
+status, logs and updates.
 
 | Preset | In short |
 |---|---|
@@ -139,9 +143,11 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
 In the mod's menu, **About → Report a problem on GitHub** packs your settings and the logs into a zip in
-`plugins\ExtendedShops\reports\` and opens the [bug report form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml)
-in your browser. Drag the zip in, with a screenshot if it is about something you see (nothing is sent before you
-submit). [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
+`plugins\ExtendedShops\reports\` (your Windows user name and computer name are taken out) and opens the
+[bug report form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) in your browser with
+version, runner and start filled in. Drag the zip into the form (it is also on the clipboard for Ctrl+V), with a
+screenshot if it is about something you see. The mod sends nothing; you need a GitHub account.
+[What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 
 ---
 
@@ -154,7 +160,7 @@ submit). [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a
 | **[Presets](https://github.com/iMex6K/ExtendedShops/wiki/Presets)** | The four presets compared |
 | **[Features](https://github.com/iMex6K/ExtendedShops/wiki/Features)** | Shops, NPC styles, conversion, random look, removing styles |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
-| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu, every ini switch, texts, files, logs |
+| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu (Sort & check, Status, Logs), every ini switch, texts, files, logs |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 

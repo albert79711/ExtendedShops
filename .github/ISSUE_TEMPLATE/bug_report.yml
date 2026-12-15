@@ -6,16 +6,19 @@ body:
   - type: markdown
     attributes:
       value: |
-        Look at [Known issues](https://github.com/iMex6K/ExtendedShops#known-issues) first.
-        Quickest way: in the mod's menu, **About → Report a problem on GitHub** packs the logs into a zip in
-        `plugins\ExtendedShops\reports\` and opens this form with version and runner filled in. Drag the zip into
-        the last field below.
+        Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first.
+
+        **Quickest way:** in the mod's menu (pause menu → ExtendedShops), **About → Report a problem on GitHub**. It
+        packs the logs into a zip in `bin\plugins\ExtendedShops\reports\` (your Windows user name and computer name
+        are taken out), opens this form with version, runner and start filled in, and puts the zip on the clipboard:
+        drag the zip into the last field (or click
+        into it and press Ctrl+V). The mod sends nothing by itself.
   - type: input
     id: version
     attributes:
       label: ExtendedShops version
-      description: About page of the mod's menu, or the first line of ExtendedShops.log.
-      placeholder: "1.0.20"
+      description: Filled in by "Report a problem on GitHub". Otherwise the About page of the mod's menu, or the first line of ExtendedShops.log.
+      placeholder: "1.1.0"
     validations:
       required: true
   - type: dropdown
@@ -79,9 +82,9 @@ body:
     attributes:
       label: Report zip and screenshots
       description: >
-        Drag files in here: the zip from plugins\ExtendedShops\reports\ (About → Report a problem on GitHub; the
-        folder opens with it marked, and it is on the clipboard for Ctrl+V), and a screenshot if it is about something
-        you see. Without the mod's menu: ExtendedShops.log and the logs folder from plugins\ExtendedShops\ (after a
-        crash also the .previous.log files).
+        The zip from bin\plugins\ExtendedShops\reports\ (drag it in or paste it with Ctrl+V), and a screenshot if it is about
+        something you see. Without the mod's menu, attach by hand from bin\plugins\ExtendedShops\: ExtendedShops.log,
+        the logs folder (zip it first) and, after a crash, the .previous.log files, since the next start begins new
+        logs. bin\vise.log helps too.
     validations:
       required: true
