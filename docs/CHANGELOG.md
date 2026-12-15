@@ -6,7 +6,11 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- Focus mode (L3 + R3) works again with a controller. The mod used to keep R3 from the game whenever it was held,
+  because R3 is the hold button of its controller combos; now the game gets R3 unless a combo button is pressed with
+  it, and L3 + R3 together always reach the game, in the tattoo studio too.
 
 ## 1.0.31 - 2026-12-14
 
