@@ -153,7 +153,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             g_grill_previewed = true;
     }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit))
-        npc_outfit_wanted(kit);
+        npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
     if (!in_style_shop()) {

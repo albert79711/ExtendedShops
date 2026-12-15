@@ -517,6 +517,35 @@ static void start_priority_run()
     g_only = g_proc != nullptr;
     log(g_proc ? "short run for reported styles started" : "short run for reported styles could not start");
 }
+// The models in convert_priority.txt are converted: by the run under way, else by a short run now.
+static void convert_priority_models_soon()
+{
+    if (g_proc) {
+        g_prio_pending = true; // the run may be past its last look at the file: one short run after it
+    } else if (!esconvert_running_elsewhere()) {
+        if (exists(g_dir + L"convert_running.txt"))
+            convert_start(); // a cut-off full run goes on, the listed models first
+        else
+            start_priority_run();
+    }
+}
+
+// 1.0.34 (audit item 2): body fit found listed converted files missing or empty; their models go into
+// convert_priority.txt and are converted again (kit 0: no style was reported).
+static void convert_missing_files_again()
+{
+    const std::vector<uint64_t> models = body_fit_take_missing_models();
+    if (models.empty())
+        return;
+    if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
+        for (uint64_t m : models)
+            fprintf(f, "%016llX %08X\n", (unsigned long long)m, 0u);
+        fclose(f);
+    }
+    log(std::to_string(models.size()) + " models whose converted file was missing or empty are converted again");
+    convert_priority_models_soon();
+}
+
 // 0.32.210 (Nico 22:24): a wrong style reported in a shop (R3 + D-pad down / Ctrl + Shift + C): its models go into
 // convert_priority.txt; esconvert fits them first, tries several ways and keeps the best (reported_styles.txt)
 static void report_style()
@@ -565,14 +594,7 @@ static void report_style()
     char kit[16];
     snprintf(kit, sizeof kit, "%08X", kits[0]);
     log(std::string("style ") + kit + " reported as wrong: " + std::to_string(models.size()) + " models fitted first");
-    if (g_proc) {
-        g_prio_pending = true; // the run may be past its last look at the file: one short run after it
-    } else if (!esconvert_running_elsewhere()) {
-        if (exists(g_dir + L"convert_running.txt"))
-            convert_start(); // a cut-off full run goes on, the reported style first
-        else
-            start_priority_run();
-    }
+    convert_priority_models_soon();
     notify(Notice::Action, "convert_report",
            std::string("Style ") + kit +
                " reported: it is fitted again now (several ways, the best one is kept). It changes in a moment");
@@ -703,6 +725,11 @@ void convert_tick(double dt)
     }
     if (take_report_style())
         report_style();
+    static double missing = 0.0;
+    if ((missing += dt) >= 5.0) {
+        missing = 0.0;
+        convert_missing_files_again();
+    }
     // 0.32.338 wrote a notice for each worn or looked-at style that got its fitted files; 1.0.2 (Nico): too many
     // messages, the log keeps it
     static double fresh = 0.0;

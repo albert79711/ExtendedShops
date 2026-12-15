@@ -11,7 +11,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.33";
+constexpr const char* kVersion = "1.0.34";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -283,17 +283,27 @@ void run_npc_outfits(const extshops::RuleSettings& s, bool npc_styles, double dt
                                      npc_styles && s.preload_npc_outfits};
     wishes.keep_seconds = g_outfit_keep_seconds;
     wishes.max_models = g_outfits_max;
+    wishes.developer = s.developer;
     extshops::npc_outfits_tick(g_image_base, dt, wishes, &log_line);
 }
 
-// NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits).
+// NPC piercings get a metal once their kits are in the store (they come and go with NPC outfits). 1.0.34 (audit item
+// 7): the walk over the game's whole kit store runs when the number of NPC styles in it changed, else every 30 s.
 void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_styles, double dt)
 {
     if (npc_styles && s.piercing_metal) {
-        static double since = 0.0;
+        static double since = 0.0, since_walk = 30.0;
+        static size_t styles_walked = SIZE_MAX;
         since += dt;
+        since_walk += dt;
         if (since >= 2.0) {
             since = 0.0;
+            size_t styles = 0;
+            extshops::npc_outfits_loaded(&styles);
+            if (styles == styles_walked && since_walk < 30.0)
+                return;
+            styles_walked = styles;
+            since_walk = 0.0;
             extshops::tick_step("piercing metal");
             size_t in_store = 0;
             const size_t changed = extshops::give_npc_piercings_material(g_image_base, 0x2CD39019u, &in_store);
@@ -910,7 +920,13 @@ void configure_body_fit_and_converter()
         g_body_fit = 1;
         WritePrivateProfileStringW(L"ExtendedShops", L"body_fit", L"1", g_ini.c_str());
     }
-    extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line);
+    if (!extshops::body_fit_configure(g_image_base, g_body_fit != 0, &log_line) && g_image_base && g_body_fit) {
+        // 1.0.34 (audit item 1): another game build; the reason is in the log line before
+        g_body_fit = 0;
+        extshops::notify_alert("body_fit_game_code",
+                               "Converted styles are off: this game version is not the one ExtendedShops knows. "
+                               "Styles made for the other body sit at that body's height.");
+    }
     pause_body_fit_after_a_crash();
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(g_ini.substr(0, g_ini.find_last_of(L'\\') + 1), &log_line);
@@ -1058,6 +1074,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     g_outfit_keep_seconds =
         static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfit_keep_seconds", 90, g_ini.c_str()));
     g_outfits_max = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"npc_outfits_max", 60, g_ini.c_str()));
+    extshops::npc_outfits_configure(g_dir);
     configure_notices(s);
     configure_own_menu();
     start_update_check();
@@ -1101,6 +1118,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_pause_entry = {};
     }
     extshops::kept_styles_shutdown();
+    extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
     extshops::
         body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)

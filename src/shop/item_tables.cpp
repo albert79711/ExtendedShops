@@ -215,6 +215,15 @@ uint64_t g_first_try_ms = 0;
 constexpr uintptr_t kKitStoresRva = 0xAB566C0;
 constexpr uint8_t kKitLookupCheck[] = {0x0F, 0xB6, 0xC1, 0x48, 0x8D, 0x0C, 0x40, 0xC1, 0xE1, 0x04, 0x48, 0x03, 0x0D};
 constexpr uintptr_t kKitLookupRva = 0x65FB0;
+} // namespace
+
+bool kit_store_code_matches(uintptr_t image_base)
+{
+    return image_base && std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
+                                     sizeof kKitLookupCheck) == 0;
+}
+
+namespace {
 
 // Calls fn(kit hash, record) for every kit in one of the game's kit stores (0x30 bytes: +0x10 records of 0x58
 // bytes, +0x18 group count, +0x20 groups of 0xD0 bytes with 16 slots each). False: the store cannot be read.
@@ -257,8 +266,7 @@ bool walk_kit_store(const uint8_t* store, Fn&& fn)
 
 void dump_kit_store(uintptr_t image_base, const wchar_t* path)
 {
-    if (std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
-                    sizeof kKitLookupCheck) != 0) {
+    if (!kit_store_code_matches(image_base)) {
         if (g_log)
             g_log("kit store dump: unknown game build, skipped");
         return;
@@ -321,8 +329,7 @@ std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base)
 {
     std::vector<uint32_t> out;
     constexpr uint32_t kHairCategory = 0x864B03AEu;
-    if (std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
-                    sizeof kKitLookupCheck) != 0)
+    if (!kit_store_code_matches(image_base))
         return out;
     auto* stores = *reinterpret_cast<uint8_t**>(image_base + kKitStoresRva);
     if (!stores || !readable(stores, 0x30) || stores[0x28] != 1)
@@ -433,17 +440,59 @@ std::unordered_map<uint32_t, uint32_t> g_cost_source; // NPC style -> the item w
 uintptr_t g_image_for_costs = 0;
 std::atomic<size_t> g_own_costs{0};
 
-const uint8_t* extras_entry(const uint8_t* db, uint32_t key)
+// The two arrays of the item extras table (40-byte entries), checked once per sync, not once per style.
+struct ExtrasArrays {
+    const uint8_t* arr[2] = {};
+    size_t n[2] = {};
+};
+
+ExtrasArrays read_extras_arrays(const uint8_t* db)
 {
-    for (const size_t off : {size_t(0x30), size_t(0x48)}) {
-        const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + off);
-        const size_t n = *reinterpret_cast<const uint16_t*>(db + off + 8);
-        if (!arr || !n || !readable(arr, n * 40))
-            continue;
-        if (const uint8_t* e = find_entry(arr, n, 40, key))
-            return e;
+    ExtrasArrays a;
+    const size_t offsets[2] = {0x30, 0x48};
+    for (size_t k = 0; k < 2; ++k) {
+        const uint8_t* arr = *reinterpret_cast<const uint8_t* const*>(db + offsets[k]);
+        const size_t n = *reinterpret_cast<const uint16_t*>(db + offsets[k] + 8);
+        if (arr && n && readable(arr, n * 40)) {
+            a.arr[k] = arr;
+            a.n[k] = n;
+        }
     }
+    return a;
+}
+
+const uint8_t* extras_entry(const ExtrasArrays& a, uint32_t key)
+{
+    for (size_t k = 0; k < 2; ++k)
+        if (a.arr[k])
+            if (const uint8_t* e = find_entry(a.arr[k], a.n[k], 40, key))
+                return e;
     return nullptr;
+}
+
+// What the costs written by sync_npc_style_costs depend on. 1.0.34 (audit item 6): the sync built and sorted ~5,000
+// pairs and asked Windows twice per style every 2 s; now it runs when one of these changed, and every 20 s.
+struct CostInputs {
+    const uint8_t* db = nullptr;
+    bool enabled = false, prices = false, range = false;
+    uint32_t templates = 0;
+    bool operator==(const CostInputs& o) const
+    {
+        return db == o.db && enabled == o.enabled && prices == o.prices && range == o.range && templates == o.templates;
+    }
+};
+constexpr uint64_t kCostSyncAnywayMs = 20000; // also when nothing above changed (an entry the game wrote back)
+
+bool cost_inputs_unchanged(const CostInputs& now)
+{
+    static CostInputs last;
+    static uint64_t synced_ms = 0;
+    const uint64_t ms = GetTickCount64();
+    if (synced_ms && now == last && ms - synced_ms < kCostSyncAnywayMs)
+        return true;
+    last = now;
+    synced_ms = ms;
+    return false;
 }
 
 } // namespace
@@ -473,6 +522,10 @@ size_t sync_npc_style_costs(bool enabled)
     auto* db = *reinterpret_cast<uint8_t**>(g_image_for_costs + kDbTables[1].global_rva);
     if (db != st.db || !readable(db, 0x58))
         return not_now("the game rebuilt its item database");
+    if (cost_inputs_unchanged(
+            {db, enabled, npc_style_prices_on(), npc_style_price_range_on(), virtual_templates_generation()}))
+        return 0;
+    const ExtrasArrays extras = read_extras_arrays(db);
     size_t changed = 0, missing = 0, entries = 0, same = 0;
     std::lock_guard<SafeMutex> lock(g_cost_mutex);
     for (const VirtualPair& p : known_virtual_pairs()) {
@@ -481,7 +534,7 @@ size_t sync_npc_style_costs(bool enabled)
         // NPC beard.
         if (is_reset_item(p.key) && !is_booked_reset_tile(p.key))
             continue;
-        auto* e = const_cast<uint8_t*>(extras_entry(db, p.key));
+        auto* e = const_cast<uint8_t*>(extras_entry(extras, p.key));
         if (!e)
             continue;
         ++entries;
@@ -494,7 +547,7 @@ size_t sync_npc_style_costs(bool enabled)
             ++same;
             continue;
         }
-        const uint8_t* src = from ? extras_entry(db, from) : nullptr;
+        const uint8_t* src = from ? extras_entry(extras, from) : nullptr;
         if (!src) {
             ++missing;
             continue;
@@ -918,8 +971,7 @@ size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size
 {
     if (in_store)
         *in_store = 0;
-    if (!material || std::memcmp(reinterpret_cast<const void*>(image_base + kKitLookupRva), kKitLookupCheck,
-                                 sizeof kKitLookupCheck) != 0)
+    if (!material || !kit_store_code_matches(image_base))
         return 0;
     static std::unordered_set<uint32_t> piercings;
     if (piercings.empty())

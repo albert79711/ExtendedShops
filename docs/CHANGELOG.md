@@ -11,6 +11,14 @@ Every released version gets a section here and a matching entry under
 - The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to
   keep it from the game whenever it was held, so the game often missed the press. Now the game gets it unless a combo
   button is pressed with it. Focus mode (L3 + R3) works again, in the tattoo studio too.
+- Less stutter when an NPC tab opens in a shop: the NPC outfits its styles need load a few at a time, the tile
+  you are on first, instead of 13-15 in one frame.
+- No crash when a single converted file is missing or empty (a virus scanner, a full disk): that style keeps the
+  game's own model and is converted again.
+- After a game update the fitted (converted) styles switch themselves off with a message instead of crashing the
+  game at the start.
+- A hot reload of the mod no longer leaves the outfits it had loaded in memory.
+- Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
 
 ## 1.0.31 - 2026-12-14
 

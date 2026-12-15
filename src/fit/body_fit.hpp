@@ -11,7 +11,9 @@
 
 namespace extshops {
 
-void body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&));
+// False: the game's code is not the build body fit was made for (the reason is logged); body fit stays off and
+// body_fit_set(true) is ignored.
+bool body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::string&));
 void body_fit_set(bool on);
 // Reads "<original> <converted> <rig>" lines (hex hashes) of models converted for the other body.
 void body_fit_load_converted(const std::wstring& file);
@@ -19,6 +21,9 @@ void body_fit_load_converted(const std::wstring& file);
 void body_fit_load_converted(const std::wstring& file, bool fresh);
 // true when converted.txt was not used at the start (a conversion was cut off, convert_running.txt)
 bool body_fit_list_skipped();
+// Models whose listed converted file was missing or empty (the slot kept the game's model): taken once, to be
+// converted again. Any thread; empty while the list is busy.
+std::vector<uint64_t> body_fit_take_missing_models();
 // writes every part model hash of the kits in store 0 (one hex per line) for esconvert --kitmodels
 std::vector<std::pair<uint32_t, bool>> body_fit_take_fresh_styles(); // (kit, worn) fitted just now
 size_t body_fit_kit_store_size(); // Kits in store 0 (the converter waits until it is filled)
