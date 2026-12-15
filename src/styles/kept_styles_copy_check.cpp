@@ -14,6 +14,7 @@
 #include "generated/appearance_items.hpp"
 #include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
+#include "generated/proven_copies.hpp"
 #include "generated/hair_types.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/category_fixes.hpp"
@@ -65,6 +66,10 @@ enum class Verdict : uint8_t { Open, Same, Different };
 
 std::vector<CopyGroup> g_groups; // script thread only
 bool g_sorting = false;          // g_groups are the kinds of Fix categories (else the groups of copies)
+// dev.160 (Nico 2026-12-15: "ich will wirklich nur die Sachen kontrollieren, die du entfernen willst"): g_groups are
+// only the proven copies the mod leaves out (generated/proven_copies.hpp), each group an original and its copies,
+// numbered R<n>; the verdicts go to removed_copies_check.txt, apart from the players' copy_check.txt.
+bool g_removed = false;
 // Fix categories opens again on the kind left last (the lists hold 24 kinds and more).
 FixList g_last_list{};
 uint8_t g_last_kind = 0;
@@ -100,7 +105,7 @@ constexpr uint64_t kWornPollMs = 250;  // how often the worn check reads the ped
 constexpr uint64_t kWornWaitMs = 4000; // after this it says "not worn"
 std::atomic<int> g_copy_gen{0};        // the panel draws again when it changes
 std::wstring g_folder;                 // plugins\ExtendedShops\ (from the random look's backup file)
-// Started from the mod window (kept_styles_start_check): 1 copy check, 2 sort, asked at g_start_asked_at; the
+// Started from the mod window (kept_styles_start_check): 1 copy check, 2 sort, 3 the removed copies, asked at g_start_asked_at; the
 // script thread starts it once the window is closed and random mode's first roll is on.
 std::atomic<int> g_start_asked{0};
 std::atomic<uint64_t> g_start_asked_at{0};
@@ -131,6 +136,8 @@ bool is_hair_number(uint16_t number) { return number >= kHairGroupBase && number
 
 std::string group_label(const CopyGroup& g)
 {
+    if (g_removed)
+        return "R" + std::to_string(g.number);
     if (g.sort)
         return std::string(fix_list_name(g.list)) + ": " + category_name(g.list, g.kind);
     if (is_bundle(g))
@@ -198,6 +205,44 @@ std::vector<CopyGroup> copy_groups()
         if (out[static_cast<size_t>(i)].styles.empty())
             out.erase(out.begin() + i);
     add_hair_variant_groups(out);
+    return out;
+}
+
+// The kind of a style for the order of the removed copies: beard colours, moustache colours, hair colours, hairstyles.
+int removed_order_of(uint32_t kit)
+{
+    AppearanceItem d{};
+    if (!describe_style(kit, d))
+        return 1 << 16;
+    return (static_cast<int>(d.group) << 8) | d.sub_page;
+}
+
+uint32_t member_key_first(const CopyGroup& g) { return g.game_item ? g.game_item : g.styles.front(); }
+
+// Only the proven copies, one group per style they copy: the original first (the game's style when it is one), then
+// its copies. Shown even though the shops leave the copies out.
+std::vector<CopyGroup> removed_groups()
+{
+    std::map<uint32_t, std::vector<uint32_t>> copies_of; // original -> its copies
+    for (const ProvenCopy& c : kProvenCopies)
+        copies_of[c.original].push_back(c.kit);
+    std::vector<CopyGroup> out;
+    for (auto& [original, copies] : copies_of) {
+        CopyGroup g;
+        if (is_virtual_item(original)) {
+            g.styles.push_back(original);
+        } else {
+            g.game_item = original;
+            g.game_name = style_name_of(original, false);
+        }
+        g.styles.insert(g.styles.end(), copies.begin(), copies.end());
+        out.push_back(std::move(g));
+    }
+    std::stable_sort(out.begin(), out.end(), [](const CopyGroup& a, const CopyGroup& b) {
+        return removed_order_of(member_key_first(a)) < removed_order_of(member_key_first(b));
+    });
+    for (size_t i = 0; i < out.size(); ++i)
+        out[i].number = static_cast<uint16_t>(i + 1);
     return out;
 }
 
@@ -322,10 +367,14 @@ std::string member_name(const CopyGroup& g, size_t i)
                 " (D" + std::to_string(group_of(kit)) + ")" + (g_outliers.count(group_of(kit)) ? " \xE2\x89\xA0" : "");
         if (g.sort)
             name += sort_mark(g, kit);
+        if (g_removed && kit != member_key_first(g))
+            name += " (removed)";
         return name;
     }
     char key[16];
     std::snprintf(key, sizeof key, "%08X", kit);
+    if (g_removed && kit != member_key_first(g))
+        return key + std::string(" (removed)");
     return g.sort ? key + sort_mark(g, kit) : std::string(key);
 }
 
@@ -578,10 +627,13 @@ void put_on_shown_style()
     g_copy_gen.fetch_add(1);
 }
 
+// Where the verdicts go: the removed copies' check has a file of its own.
+std::wstring summary_file() { return g_folder + (g_removed ? L"removed_copies_check.txt" : L"copy_check.txt"); }
+
 // The summary: every group with its verdict, so Nico can send one file (written anew after each verdict).
 void write_summary()
 {
-    std::FILE* f = open_new_version(g_folder + L"copy_check.txt");
+    std::FILE* f = open_new_version(summary_file());
     if (!f)
         return;
     size_t same = 0, different = 0;
@@ -592,7 +644,7 @@ void write_summary()
     std::time_t now = std::time(nullptr);
     char stamp[32];
     std::strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", std::localtime(&now));
-    std::fprintf(f, "# ExtendedShops copy check, %s, %s\n", stamp,
+    std::fprintf(f, "# ExtendedShops %s, %s, %s\n", g_removed ? "check of the removed copies" : "copy check", stamp,
                  g_player_model.load() == kLuciaModel ? "Lucia" : "Jason");
     std::fprintf(f, "# checked %zu of %zu groups: same %zu, different %zu\n", same + different, g_groups.size(), same,
                  different);
@@ -618,7 +670,7 @@ void write_summary()
         if (g_moved.count(g.number))
             std::fprintf(f, " %s", group_label(g).c_str());
     std::fprintf(f, "\n");
-    put_new_version(f, g_folder + L"copy_check.txt");
+    put_new_version(f, summary_file());
 }
 
 // The styles of a group in the order a line of copy_check.txt lists them ("D12 same hair: KEY name | KEY name").
@@ -664,14 +716,18 @@ void read_moved(const char* line)
 // Verdicts of an earlier check (a crash or a restart in the middle loses none of them).
 void read_summary()
 {
-    std::FILE* f = _wfopen((g_folder + L"copy_check.txt").c_str(), L"r");
+    std::FILE* f = _wfopen(summary_file().c_str(), L"r");
     if (!f)
         return;
     char line[1024];
     while (std::fgets(line, sizeof line, f)) {
         unsigned n = 0;
         char word[16] = {};
-        if (!std::strncmp(line, "Order moved", 11)) {
+        if (g_removed) {
+            if (std::sscanf(line, "R%u %15s", &n, word) == 2 && n && n < 65536)
+                if (!std::strcmp(word, "same") || !std::strcmp(word, "different"))
+                    g_verdicts[static_cast<uint16_t>(n)] = word[0] == 's' ? Verdict::Same : Verdict::Different;
+        } else if (!std::strncmp(line, "Order moved", 11)) {
             read_moved(line);
         } else if (!std::strncmp(line, "U1 outliers:", 12) || !std::strncmp(line, "Outliers", 8)) {
             for (const char* at = std::strchr(line, 'D'); at; at = std::strchr(at + 1, 'D'))
@@ -826,13 +882,13 @@ void give_verdict(Verdict v)
             return;
         }
     }
-    g_note = "All checked: send copy_check.txt";
+    g_note = g_removed ? "All checked: send removed_copies_check.txt" : "All checked: send copy_check.txt";
     g_copy_gen.fetch_add(1);
 }
 
 } // namespace
 
-void copy_check_start(bool sort)
+void copy_check_start(bool sort, bool removed)
 {
     // dev.92 (Nico 2026-12-15: "Check copies" did nothing): every way out is logged, so a press that starts nothing
     // says why.
@@ -848,12 +904,16 @@ void copy_check_start(bool sort)
     const std::wstring backup = backup_file();
     g_folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
     // Fix categories are made anew each time: the corrections of last time moved styles to other kinds.
-    if (g_groups.empty() || sort || g_sorting) {
+    if (g_groups.empty() || sort || g_sorting || removed != g_removed) {
         const uint64_t since = GetTickCount64();
-        g_groups = sort ? sort_groups() : copy_groups();
+        g_removed = removed && !sort;
+        g_groups = sort ? sort_groups() : g_removed ? removed_groups() : copy_groups();
         g_sorting = sort;
         g_group = 0;
-        copy_log("%zu %s built in %llu ms", g_groups.size(), sort ? "kinds to sort" : "groups",
+        copy_log("%zu %s built in %llu ms", g_groups.size(),
+                 sort        ? "kinds to sort"
+                 : g_removed ? "groups of removed copies"
+                             : "groups",
                  static_cast<unsigned long long>(GetTickCount64() - since));
     }
     if (g_groups.empty()) {
@@ -908,7 +968,7 @@ void copy_check_stop()
 int copy_check_generation() { return g_copy_gen.load(); }
 
 // The names of the Sort & check page (dev.150): what the player does, not what the tool is
-const char* copy_check_title() { return g_sorting ? "Sort styles" : "Find copies"; }
+const char* copy_check_title() { return g_sorting ? "Sort styles" : g_removed ? "Removed copies" : "Find copies"; }
 
 namespace {
 
@@ -1168,7 +1228,7 @@ void start_asked_tick()
     if (!g_random_on.load() || g_random_asked.load() || waited < kStartSettleMs)
         return;
     g_start_asked = 0;
-    copy_check_start(asked == 2);
+    copy_check_start(asked == 2, asked == 3);
     g_from_menu = g_copy_check.load();
 }
 
@@ -1183,6 +1243,18 @@ void kept_styles_start_check(bool sort)
     g_start_asked_at = GetTickCount64();
     g_start_asked = sort ? 2 : 1;
     copy_log("start from the menu asked: %s", sort ? "sort styles" : "find copies");
+    kept_styles_open_panel();
+}
+
+void kept_styles_start_removed_copies_check()
+{
+    if (g_copy_check.load()) {
+        copy_log("start from the menu asked while a check runs");
+        return;
+    }
+    g_start_asked_at = GetTickCount64();
+    g_start_asked = 3;
+    copy_log("start from the menu asked: removed copies");
     kept_styles_open_panel();
 }
 

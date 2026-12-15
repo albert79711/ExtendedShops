@@ -67,6 +67,8 @@ uint32_t original_of_copy(uint32_t kit)
     return it != g_marked.end() ? it->second : 0;
 }
 
+size_t proven_copy_count() { return std::size(kProvenCopies); }
+
 size_t marked_copy_count()
 {
     std::lock_guard<SafeMutex> g(g_mutex);

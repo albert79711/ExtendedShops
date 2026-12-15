@@ -145,6 +145,9 @@ void kept_styles_open_panel();
 // styles" (`sort`, the copy check's sort mode) or "Find copies" starts. Leaving it then ends random mode too: the
 // look before comes back.
 void kept_styles_start_check(bool sort);
+// The same for the check of the removed copies (dev.160, developer=1): only the styles the mod leaves out as proven
+// copies, each group its original first; verdicts in removed_copies_check.txt.
+void kept_styles_start_removed_copies_check();
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
