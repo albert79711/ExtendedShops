@@ -157,13 +157,17 @@ void close_file(LogFile& f)
     f.handle = INVALID_HANDLE_VALUE;
 }
 
-// Over its size: the file goes to the archive, a new one begins.
+void delete_old_archives(); // below
+
+// Over its size: the file goes to the archive, a new one begins. dev.191: the archive's limits are kept here too, not
+// only at a start, so a long session cannot grow the archive past archive_mb.
 void rotate_if_full(LogFile& f, int index)
 {
     if (f.cap == 0 || f.bytes < f.cap)
         return;
     close_file(f);
     move_to_archive(f.path(), f.base);
+    delete_old_archives();
     open_file(f, index);
     write_raw(f, "(the earlier part of this session's " + narrow(f.base) + ".log is in logs\\archive)");
 }

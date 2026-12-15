@@ -216,7 +216,8 @@ void recorder_call(size_t slot, const char* name, const uint64_t* args, int arg_
         RecorderFilter::is_math_native(name))
         return;
     const uint64_t now = GetTickCount64();
-    const RecorderVerdict verdict = g_filter.judge(slot, now, have_result, result, running_scene());
+    const RecorderVerdict verdict =
+        g_filter.judge(slot, now, RecorderFilter::args_key_of(args, arg_count), have_result, result, running_scene());
     if (verdict == RecorderVerdict::Skip)
         return;
     Entry e{};

@@ -12,7 +12,16 @@ bool RecorderFilter::is_math_native(const char* name)
     return name && (std::strncmp(name, "MISC::_QUATERNION", 17) == 0 || std::strncmp(name, "MISC::_VECTOR", 13) == 0);
 }
 
-RecorderVerdict RecorderFilter::judge(size_t index, uint64_t now_ms, bool have_result, uint64_t result, uint32_t scene)
+uint64_t RecorderFilter::args_key_of(const uint64_t* args, int count)
+{
+    uint64_t h = 1469598103934665603ull;
+    for (int i = 0; args && i < count; ++i)
+        h = (h ^ args[i]) * 1099511628211ull;
+    return h;
+}
+
+RecorderVerdict RecorderFilter::judge(size_t index, uint64_t now_ms, uint64_t args_key, bool have_result,
+                                      uint64_t result, uint32_t scene)
 {
     if (index >= slots_)
         return RecorderVerdict::Skip;
@@ -20,12 +29,17 @@ RecorderVerdict RecorderFilter::judge(size_t index, uint64_t now_ms, bool have_r
     const bool called_before = s.called.exchange(true, std::memory_order_relaxed);
     const uint64_t prev_ms = s.last_ms.exchange(now_ms, std::memory_order_relaxed);
     const uint64_t prev_result = s.last_result.exchange(result, std::memory_order_relaxed);
+    const uint64_t prev_args = s.last_args.exchange(args_key, std::memory_order_relaxed);
     if (scene && s.scene_seen.exchange(scene, std::memory_order_relaxed) != scene)
         return RecorderVerdict::FirstInScene;
-    const bool quiet_before = !called_before || now_ms - prev_ms > kQuietMs;
+    const bool same_args = called_before && prev_args == args_key;
     const bool small_answer_changed =
         have_result && called_before && prev_result != result && result <= 0xFFFF && prev_result <= 0xFFFF;
-    if (!quiet_before && !small_answer_changed)
+    const bool quiet_before = called_before && now_ms - prev_ms > kQuietMs;
+    const bool long_quiet = now_ms - s.last_event_ms.load(std::memory_order_relaxed) > kLongQuietMs;
+    const bool is_event = !called_before || (same_args && small_answer_changed) ||
+                          (quiet_before && (!same_args || small_answer_changed || long_quiet));
+    if (!is_event)
         return RecorderVerdict::Skip;
     if (now_ms < s.muted_until.load(std::memory_order_relaxed))
         return RecorderVerdict::Skip;
@@ -39,6 +53,7 @@ RecorderVerdict RecorderFilter::judge(size_t index, uint64_t now_ms, bool have_r
         s.window_events.store(0, std::memory_order_relaxed);
         return RecorderVerdict::Muted;
     }
+    s.last_event_ms.store(now_ms, std::memory_order_relaxed);
     return RecorderVerdict::Event;
 }
 

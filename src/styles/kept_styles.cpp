@@ -1149,8 +1149,18 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
             remove_collection_item(coll, kit);
             return !insert_kit(coll, kit);
         });
+        // dev.191: one line with all styles instead of one per style (~36 lines a dressing, ~800 in a copy check
+        // run); a freeze inside the loop is named by the game call marks of the insert / remove calls.
+        if (g_options.developer && g_log) {
+            std::string list;
+            char k[12];
+            for (uint32_t kit : kits) {
+                std::snprintf(k, sizeof k, " %08X", kit);
+                list += k;
+            }
+            g_log("dev: dressing step: styles (" + std::to_string(kits.size()) + "):" + list);
+        }
         for (uint32_t kit : kits) {
-            step("style %08X", kit);
             // Taking a style out tells whether the look held it (an insert of a style that is there fails too).
             const bool was_on = remove_collection_item(coll, kit) && (!ped_read || wears(on_ped, ped_parts, kit));
             if (!was_on)
