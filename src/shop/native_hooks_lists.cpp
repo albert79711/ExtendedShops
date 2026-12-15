@@ -2,6 +2,8 @@
 // of the mod's styles over the shops, and which items a tattoo camera can borrow.
 #include "shop/native_hooks_internal.hpp"
 
+#include "generated/identical_styles.hpp"
+
 namespace extshops::shop_hooks {
 
 namespace {
@@ -231,6 +233,32 @@ uint32_t usual_pose_item(uint32_t category, const std::vector<SetEntry>& merged,
     return fallback;
 }
 
+// The order NPC styles join a list: as kVirtualStyleKits has them, or with compare_identical the styles of each
+// group of identical kit data first, group after group, so a group stands together. Read once (needs a restart).
+const std::vector<size_t>& npc_style_order()
+{
+    static const std::vector<size_t> order = [] {
+        std::vector<size_t> out;
+        out.reserve(std::size(kVirtualStyleKits));
+        std::vector<bool> taken(std::size(kVirtualStyleKits), false);
+        if (g_rules->settings().compare_identical) {
+            std::unordered_map<uint32_t, size_t> index;
+            for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i)
+                index.emplace(kVirtualStyleKits[i].hash, i);
+            for (const IdenticalStyle& s : kIdenticalStyles)
+                if (const auto it = index.find(s.kit); it != index.end() && !taken[it->second]) {
+                    taken[it->second] = true;
+                    out.push_back(it->second);
+                }
+        }
+        for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i)
+            if (!taken[i])
+                out.push_back(i);
+        return out;
+    }();
+    return order;
+}
+
 } // namespace
 
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
@@ -281,7 +309,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
     if (model_of.empty() && page_model.empty() && !(whole_group >= 0 && own))
         return 0;
     size_t added = 0;
-    for (size_t i = 0; i < std::size(kVirtualStyleKits); ++i) {
+    for (const size_t i : npc_style_order()) {
         const uint32_t kit = kVirtualStyleKits[i].hash;
         if (is_reset_item(kit))
             continue; // only in the mod's own menu entry
@@ -636,24 +664,28 @@ void answer_set_entries(NativeCallContext* c)
                     return false;
                 return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
             };
+            auto add_hair = [&](uint32_t kit) {
+                if (!wanted(kit) || !have.insert(kit).second)
+                    return;
+                if (!npc_tiles_always())
+                    npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
+                SetEntry e = model;
+                e.item = kit;
+                merged.push_back(e);
+                ++hair_count;
+            };
+            // compare_identical: hairstyles with identical kit data together (group order) at the front.
+            if (g_rules->settings().compare_identical)
+                for (const IdenticalStyle& s : kIdenticalStyles)
+                    if (is_virtual_hair(s.kit))
+                        add_hair(s.kit);
             // compare_hair: hairstyles of one 3D model together (group order), the rest after them.
             if (g_rules->settings().compare_hair)
                 for (const HairDuplicate& h : kHairDuplicates)
-                    if (!h.shop_item && is_virtual_hair(h.kit) && wanted(h.kit) && have.insert(h.kit).second) {
-                        SetEntry e = model;
-                        e.item = h.kit;
-                        merged.push_back(e);
-                        ++hair_count;
-                    }
+                    if (!h.shop_item && is_virtual_hair(h.kit))
+                        add_hair(h.kit);
             for (uint32_t kit : kVirtualHairKits)
-                if (wanted(kit) && have.insert(kit).second) {
-                    if (!npc_tiles_always())
-                        npc_outfit_wanted(kit); // NPC hair from model files is only there with its outfit
-                    SetEntry e = model;
-                    e.item = kit;
-                    merged.push_back(e);
-                    ++hair_count;
-                }
+                add_hair(kit);
         }
         bool incomplete = false;
         // The NPC styles of a row with an NPC tab of its own are in that tab only.

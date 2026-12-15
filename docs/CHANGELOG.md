@@ -8,6 +8,21 @@ Every released version gets a section here and a matching entry under
 
 ### Added
 
+- ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
+  together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
+  is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
+  on your character one after the other (left / right), up / down change the group, A says same and X different;
+  the verdicts are written to `copy_check.txt`. Your look comes back when random mode ends.
+- The setup program backs up your saves before it installs or updates the mod (into
+  `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
+- After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
+  and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
+- The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), by VISE's files in a folder, and by
+  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
+  Vodka show as untested.
+- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
+  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
+  or a folder to search, without a new setup.
 - Two new pages in the mod's menu. **Status** shows what runs right now (shops, NPC style loader, kept styles,
   random look, conversion, messages ...), the errors and warnings of this session and the newest log lines.
   **Logs** lists the log files with their sizes and can open the log folder, remove old logs or clear them all.
@@ -19,16 +34,6 @@ Every released version gets a section here and a matching entry under
 - Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.
-- The setup program backs up your saves before it installs or updates the mod (into
-  `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
-- After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
-  and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
-- The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), by VISE's files in a folder, and by
-  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
-  Vodka show as untested.
-- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
-  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
-  or a folder to search, without a new setup.
 
 ### Fixed
 
@@ -49,6 +54,11 @@ Every released version gets a section here and a matching entry under
   state: the make-up you just bought keeps its tick and "Remove Makeup", unbought previews still come off, and the
   other character's styles keep their names and badges.
 - Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
+- NPC piercings get their silver only when one can be seen (a shop preview, a bought piercing put back on, a shop
+  tab's outfits loading) instead of on a timer.
+- Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
+  search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
+  of each frame, more only while styles wait to be booked. Reported by an outside contributor.
 
 ## 1.0.31 - 2026-12-14
 

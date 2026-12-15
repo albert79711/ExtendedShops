@@ -471,6 +471,8 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Save, -1},      {MenuRow::Kind, -1},   {MenuRow::Underwear, -1},
                                   {MenuRow::Camera, -1},    {MenuRow::OnlyEs, -1}, {MenuRow::Label, 1},
                                   {MenuRow::Style, -1}};
+    if (g_options.copy_check) // ini compare_identical: the copy check on top
+        rows.insert(rows.begin(), {MenuRow::CopyCheck, -1});
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
                           MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
@@ -541,6 +543,8 @@ std::string menu_caption(const MenuItem& it)
     static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
     switch (it.type) {
     // Buttons and categories need no caption, only the option rows
+    case MenuRow::CopyCheck:
+        return "Styles with identical game data, one group at a time: you say same or different";
     case MenuRow::Kind:
         return "What a new look changes";
     case MenuRow::Style: // The open key is a small cap in the row now, the caption only describes
@@ -608,7 +612,8 @@ void random_panel_tick()
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
                             (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) |
                             ((g_random_include_gen.load() << 13) ^ (g_menu_cursor.load() << 20)) |
-                            (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0))
+                            (keyboard ? (1 << 30) : 0) | (playstation_pad() ? (1 << 29) : 0)) ^
+                               (g_copy_check.load() ? (copy_check_generation() << 4) | 0x08000000 : 0)
                          : 0;
     // The loop's countdown: a new picture every quarter second while the loop runs.
     const int every_ms = std::max(1, g_random.loop_seconds) * 1000;
@@ -629,6 +634,13 @@ void random_panel_tick()
     if (GetTickCount64() - tried < (state == last ? 200 : 100))
         return;
     tried = GetTickCount64();
+    if (g_copy_check.load()) {
+        if (overlay_side_panel("Copy check", copy_check_panel(keyboard))) {
+            last = state;
+            last_q = left_q;
+        }
+        return;
+    }
     const RandomLookOptions& o = g_random;
     const auto what = static_cast<RandomWhat>(g_random_what.load());
     // The menu rows, a window of them around the cursor.
@@ -644,6 +656,9 @@ void random_panel_tick()
         const MenuItem& it = rows[r];
         const std::string sel = r == cur ? "1" : "0";
         switch (it.type) {
+        case MenuRow::CopyCheck:
+            menu += "[" + sel + "b|Check copies|\n";
+            break;
         case MenuRow::Randomize:
             if (!g_loop_armed.load())
                 menu += "[" + sel + "b|Randomize|\n";
@@ -1030,8 +1045,12 @@ void random_pad_tick(const vise::Host& host)
         // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
         // (it held the look axes too); the pad mask hides every button from the game while the panel shows.
     }
+    if (g_copy_check.load() && !g_random_on.load())
+        copy_check_stop(); // random mode ended (loading screen, the menu window)
     const uint32_t ev = g_pad_events.exchange(0);
     if (!ev || shop_menu_open())
+        return;
+    if (copy_check_event(ev))
         return;
     if (ev & 1) {
         const bool on = !g_random_on.load(std::memory_order_relaxed);
@@ -1090,6 +1109,10 @@ void random_pad_tick(const vise::Host& host)
         const std::vector<MenuItem> rows = menu_rows(lucia);
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
+        case MenuRow::CopyCheck:
+            copy_check_start();
+            play_sound_cue(SoundCue::Up);
+            break;
         case MenuRow::Randomize:
             if (g_loop_armed.load()) {
                 const bool start = !g_random_loop.load();

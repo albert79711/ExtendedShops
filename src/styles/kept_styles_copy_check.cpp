@@ -1,0 +1,349 @@
+// Copy check (1.0.37, Nico 2026-12-15: "a system like the random look ... change flawless between them to point out
+// if they are different or not"): inside random mode, the groups of NPC styles whose kit data is identical
+// (generated/identical_styles.hpp) one after the other. Each style of a group is put on in turn through the random
+// look's own path (a forced roll), so the look is the backup's again when random mode ends and nothing of it is
+// kept. The player's verdicts (same / different) go into copy_check.txt, a summary to send, and nowhere else;
+// what it does goes to the random look's log (logs\random.log).
+#include "styles/kept_styles_internal.hpp"
+
+#include "generated/identical_styles.hpp"
+#include "game/log.hpp"
+#include "shop/item_texts.hpp"
+
+#include <cstdarg>
+#include <cstring>
+#include <ctime>
+#include <map>
+
+namespace extshops {
+
+std::atomic<bool> g_copy_check{false};
+
+namespace {
+
+struct CopyGroup {
+    uint16_t number = 0;    // D<number>, as the shop tiles name it (ini compare_identical)
+    uint32_t game_item = 0; // the game's style with the same data, first in the group
+    const char* game_name = nullptr;
+    std::vector<uint32_t> styles; // the NPC styles
+};
+
+enum class Verdict : uint8_t { Open, Same, Different };
+
+std::vector<CopyGroup> g_groups; // script thread only
+std::map<uint16_t, Verdict> g_verdicts;
+size_t g_group = 0, g_member = 0; // the group and the style of it shown now
+std::string g_note;               // a line under the members (why a style is not shown)
+std::atomic<int> g_copy_gen{0};   // the panel draws again when it changes
+std::wstring g_folder;            // plugins\ExtendedShops\ (from the random look's backup file)
+
+// The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
+void copy_log(const char* fmt, ...)
+{
+    char text[400];
+    va_list a;
+    va_start(a, fmt);
+    std::vsnprintf(text, sizeof text, fmt, a);
+    va_end(a);
+    log_info(LogArea::Random, std::string("copy check: ") + text);
+}
+
+std::vector<CopyGroup> copy_groups()
+{
+    std::vector<CopyGroup> out;
+    for (const IdenticalStyle& s : kIdenticalStyles) {
+        if (out.empty() || out.back().number != s.group)
+            out.push_back({s.group, s.game_item, s.game_name, {}});
+        out.back().styles.push_back(s.kit);
+    }
+    return out;
+}
+
+size_t member_count(const CopyGroup& g) { return g.styles.size() + (g.game_item ? 1 : 0); }
+
+uint32_t member_key(const CopyGroup& g, size_t i)
+{
+    if (g.game_item)
+        return i == 0 ? g.game_item : g.styles[i - 1];
+    return g.styles[i];
+}
+
+std::string member_name(const CopyGroup& g, size_t i)
+{
+    if (g.game_item && i == 0)
+        return std::string("Game: ") + (g.game_name ? g.game_name : "");
+    const uint32_t kit = member_key(g, i);
+    if (const TextEntry* t = own_text_entry(name_label_of(kit)); t && t->words) {
+        std::string name = t->words; // without the " · D12 = ..." the tiles carry with compare_identical
+        if (const size_t dot = name.find(" \xC2\xB7 D"); dot != std::string::npos)
+            name.resize(dot);
+        return name;
+    }
+    char key[16];
+    std::snprintf(key, sizeof key, "%08X", kit);
+    return key;
+}
+
+// What a forced roll changes for this style: its kind, so the roll takes off the others of that kind first.
+bool what_of(uint32_t key, RandomWhat& what, bool& beard)
+{
+    AppearanceItem d{};
+    if (!describe_style(key, d))
+        return false;
+    beard = false;
+    switch (d.group) {
+    case StyleGroup::Hair:
+        what = d.sub_page == 1 ? RandomWhat::HairColour : RandomWhat::Hair;
+        return true;
+    case StyleGroup::FacialHair:
+        what = d.sub_page == 3 || d.sub_page == 5 ? RandomWhat::Beard : RandomWhat::BeardColour;
+        beard = true;
+        return true;
+    case StyleGroup::Makeup:
+        what = RandomWhat::Makeup;
+        return true;
+    case StyleGroup::Tattoos:
+        what = RandomWhat::Tattoos;
+        return true;
+    case StyleGroup::Piercings:
+        what = RandomWhat::Piercings;
+        return true;
+    case StyleGroup::Grills:
+        what = RandomWhat::Grillz;
+        return true;
+    default: // nails have no kind of their own in the random look: "everything" takes the others off
+        what = RandomWhat::All;
+        return true;
+    }
+}
+
+const char* kind_of(const CopyGroup& g)
+{
+    AppearanceItem d{};
+    if (g.styles.empty() || !describe_style(g.styles[0], d))
+        return "Style";
+    switch (d.group) {
+    case StyleGroup::Hair:
+        return d.sub_page == 1 ? "Hair colour" : "Hairstyle";
+    case StyleGroup::FacialHair:
+        return d.sub_page == 3 || d.sub_page == 5 ? "Beard" : "Beard colour";
+    case StyleGroup::Makeup:
+        return "Make-up";
+    case StyleGroup::Tattoos:
+        return "Tattoo";
+    case StyleGroup::Piercings:
+        return "Piercing";
+    case StyleGroup::Nails:
+        return "Nails";
+    case StyleGroup::Grills:
+        return "Grillz";
+    default:
+        return "Style";
+    }
+}
+
+// Puts the style shown now on the player (random look's forced roll); a game style only when the character owns it.
+void put_on_shown_style()
+{
+    if (g_groups.empty())
+        return;
+    const CopyGroup& g = g_groups[g_group];
+    const uint32_t key = member_key(g, g_member);
+    g_note.clear();
+    RandomWhat what = RandomWhat::All;
+    bool beard = false;
+    if (!what_of(key, what, beard)) {
+        g_note = "This style is not known to the mod";
+    } else if (beard && g_player_model.load() == kLuciaModel && !g_options.lucia_beards) {
+        g_note = "Beards: only as Jason";
+    } else if (!is_virtual_item(key)) {
+        const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+        if (!inventory || inventory_item_count(inventory, key) == 0)
+            g_note = "Not owned: compare it in the shop";
+    }
+    if (g_note.empty()) {
+        g_forced = RolledLook{what, beard, {key}};
+        g_random_asked = true;
+    }
+    copy_log("D%u %u/%zu: %08X %s%s%s", static_cast<unsigned>(g.number), static_cast<unsigned>(g_member + 1),
+             member_count(g), key, member_name(g, g_member).c_str(), g_note.empty() ? "" : " - ", g_note.c_str());
+    g_copy_gen.fetch_add(1);
+}
+
+// The summary: every group with its verdict, so Nico can send one file (written anew after each verdict).
+void write_summary()
+{
+    std::FILE* f = open_new_version(g_folder + L"copy_check.txt");
+    if (!f)
+        return;
+    size_t same = 0, different = 0;
+    for (const auto& [n, v] : g_verdicts) {
+        same += v == Verdict::Same ? 1 : 0;
+        different += v == Verdict::Different ? 1 : 0;
+    }
+    std::time_t now = std::time(nullptr);
+    char stamp[32];
+    std::strftime(stamp, sizeof stamp, "%Y-%m-%d %H:%M", std::localtime(&now));
+    std::fprintf(f, "# ExtendedShops copy check, %s, %s\n", stamp,
+                 g_player_model.load() == kLuciaModel ? "Lucia" : "Jason");
+    std::fprintf(f, "# checked %zu of %zu groups: same %zu, different %zu\n", same + different, g_groups.size(), same,
+                 different);
+    std::fprintf(f, "# group verdict kind: styles (the game's first)\n");
+    for (const CopyGroup& g : g_groups) {
+        const auto it = g_verdicts.find(g.number);
+        const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
+        std::fprintf(f, "D%u %s %s:", static_cast<unsigned>(g.number),
+                     v == Verdict::Same        ? "same"
+                     : v == Verdict::Different ? "different"
+                                               : "open",
+                     kind_of(g));
+        for (size_t i = 0; i < member_count(g); ++i)
+            std::fprintf(f, "%s %08X %s", i ? " |" : "", member_key(g, i), member_name(g, i).c_str());
+        std::fprintf(f, "\n");
+    }
+    put_new_version(f, g_folder + L"copy_check.txt");
+}
+
+// Verdicts of an earlier check (a crash or a restart in the middle loses none of them).
+void read_summary()
+{
+    std::FILE* f = _wfopen((g_folder + L"copy_check.txt").c_str(), L"r");
+    if (!f)
+        return;
+    char line[1024];
+    while (std::fgets(line, sizeof line, f)) {
+        unsigned n = 0;
+        char word[16] = {};
+        if (std::sscanf(line, "D%u %15s", &n, word) == 2 && n && n < 65536) {
+            if (!std::strcmp(word, "same"))
+                g_verdicts[static_cast<uint16_t>(n)] = Verdict::Same;
+            else if (!std::strcmp(word, "different"))
+                g_verdicts[static_cast<uint16_t>(n)] = Verdict::Different;
+        }
+    }
+    std::fclose(f);
+}
+
+void go_to_group(size_t index)
+{
+    g_group = index % g_groups.size();
+    g_member = 0;
+    put_on_shown_style();
+}
+
+void give_verdict(Verdict v)
+{
+    const CopyGroup& g = g_groups[g_group];
+    g_verdicts[g.number] = v;
+    write_summary();
+    copy_log("D%u: %s", static_cast<unsigned>(g.number), v == Verdict::Same ? "same" : "different");
+    play_sound_cue(v == Verdict::Same ? SoundCue::On : SoundCue::Off);
+    // On to the next group not checked yet
+    for (size_t step = 1; step <= g_groups.size(); ++step) {
+        const size_t next = (g_group + step) % g_groups.size();
+        if (!g_verdicts.count(g_groups[next].number)) {
+            go_to_group(next);
+            return;
+        }
+    }
+    g_note = "Every group is checked: send copy_check.txt";
+    g_copy_gen.fetch_add(1);
+}
+
+} // namespace
+
+void copy_check_start()
+{
+    if (g_copy_check.load() || !g_random_on.load())
+        return;
+    const std::wstring backup = backup_file();
+    g_folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
+    if (g_groups.empty())
+        g_groups = copy_groups();
+    if (g_groups.empty())
+        return;
+    g_verdicts.clear();
+    read_summary();
+    set_random_loop(false, true);
+    g_copy_check = true;
+    copy_log("started: %zu groups, %zu checked before", g_groups.size(), g_verdicts.size());
+    // The first group not checked yet
+    size_t first = 0;
+    while (first < g_groups.size() && g_verdicts.count(g_groups[first].number))
+        ++first;
+    go_to_group(first < g_groups.size() ? first : 0);
+}
+
+void copy_check_stop()
+{
+    if (!g_copy_check.exchange(false))
+        return;
+    write_summary();
+    copy_log("ended");
+}
+
+int copy_check_generation() { return g_copy_gen.load(); }
+
+std::string copy_check_panel(bool keyboard)
+{
+    if (g_groups.empty())
+        return {};
+    const CopyGroup& g = g_groups[g_group];
+    size_t done = 0;
+    for (const auto& [n, v] : g_verdicts)
+        done += v == Verdict::Open ? 0 : 1;
+    const auto it = g_verdicts.find(g.number);
+    const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
+    std::string text = "~+Group D" + std::to_string(g.number) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " +
+                       std::to_string(g_group + 1) + " of " + std::to_string(g_groups.size()) + "\n";
+    text += std::string("~") +
+            (v == Verdict::Open   ? "-Not checked yet"
+             : v == Verdict::Same ? "+Same"
+                                  : "+Different") +
+            "\n";
+    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n-\n";
+    for (size_t i = 0; i < member_count(g); ++i)
+        text += "[" + std::string(i == g_member ? "1" : "0") + (i == g_member ? "c" : "o") + "|" + member_name(g, i) +
+                "|" + std::to_string(i + 1) + "/" + std::to_string(member_count(g)) + "\n";
+    if (!g_note.empty())
+        text += "=" + g_note + "\n";
+    text += "-\n";
+    if (keyboard)
+        text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>Enter|Same\n"
+                ">Del|Different\n>Esc|Back to the random look\n";
+    else {
+        const bool ps = playstation_pad();
+        text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
+                std::string(ps ? "Cross" : "A") + "|Same\n>" + (ps ? "Square" : "X") + "|Different\n>" +
+                (ps ? "Circle" : "B") + "|Back to the random look\n";
+    }
+    return text;
+}
+
+bool copy_check_event(uint32_t ev)
+{
+    if (!g_copy_check.load() || g_groups.empty())
+        return false;
+    if (ev & 1) { // B / Esc: back to the random look's panel (random mode stays on)
+        copy_check_stop();
+        play_sound_cue(SoundCue::Down);
+        g_random_include_gen.fetch_add(1);
+        return true;
+    }
+    if (ev & 1024)
+        give_verdict(Verdict::Same);
+    else if (ev & 2048)
+        give_verdict(Verdict::Different);
+    else if (ev & (8 | 16)) {
+        go_to_group(g_group + ((ev & 8) ? g_groups.size() - 1 : 1));
+        play_sound_cue(SoundCue::Tick);
+    } else if (ev & (2 | 4)) {
+        const size_t n = member_count(g_groups[g_group]);
+        g_member = (g_member + ((ev & 2) ? 1 : n - 1)) % n;
+        play_sound_cue((ev & 2) ? SoundCue::Up : SoundCue::Down);
+        put_on_shown_style();
+    }
+    return true; // every other button does nothing while the check runs
+}
+
+} // namespace extshops

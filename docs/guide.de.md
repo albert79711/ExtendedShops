@@ -403,6 +403,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |
 | `compare_hair` | 0 | Zum Aussortieren von Doppelten: NPC-Frisuren-Tabs nach 3D-Modell sortiert, Kacheln mit ihrer Gruppe benannt. Braucht einen Neustart |
+| `compare_identical` | 0 | Zum Aussortieren von Kopien: NPC-Styles, deren Kit-Daten mit einem anderen Style identisch sind, stehen vorne im Tab beieinander, Kacheln mit ihrer Gruppe benannt (`· D12`, dazu `= <Name>`, wenn ein Style des Spiels dieselben Daten hat). Liste: [identical_styles.md](styles/identical_styles.md). Dazu oben im Zufalls-Look-Panel **Check copies**: die Styles jeder Gruppe nacheinander an dir (links / rechts), Gruppen hoch / runter, A gleich, X verschieden; das Ergebnis steht in `copy_check.txt`, der Look kommt zurück, wenn der Zufallsmodus endet. Braucht einen Neustart |
 | `prices` | 1 | Ein NPC-Style kostet so viel wie der Shop-Artikel, auf dem er aufsetzt. 0: NPC-Styles sind kostenlos. Die Styles des Spiels behalten ihre Preise |
 | `price_range` | 0 | Experimentell. Mit Preisen kostet ein NPC-Style so viel wie ein fest zugeordneter Originalartikel derselben Art, die Preise unterscheiden sich also |
 | `npc_outfits` | 1 | Lädt ein Outfit eines NPC-Modells, sobald einer seiner Styles im Shop gezeigt oder getragen wird, damit der Style da ist. `0`: nur die Outfits der Gesichtstattoos |
@@ -594,7 +595,7 @@ den Vergleich aller NPC-Styles mit denen des Spiels ([`style_check.csv`](styles/
 [`docs/styles`](styles) listet alles, was der Mod anbietet, erzeugt aus den Dateien des Spiels: die Style-Artikel
 des Spiels (mit den Shops, die sie verkaufen, und denen, die der Mod ergänzt), die NPC-Styles (Art, Shop und welche
 NPC-Modelle sie tragen), die [Style-Prüfung](styles/style_check.md) aller NPC-Styles (einzigartig, Variante oder
-nicht prüfbar) und die [Frisuren-Gruppen](styles/hair_duplicates.md) nach 3D-Modell. GitHub zeigt die
+nicht prüfbar) und die [Frisuren-Gruppen](styles/hair_duplicates.md) nach 3D-Modell und die [Styles mit identischen Kit-Daten](styles/identical_styles.md). GitHub zeigt die
 CSV-Dateien als durchsuchbare Tabellen.
 
 ### Selbst bauen

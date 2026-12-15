@@ -52,6 +52,11 @@ bool kit_store_code_matches(uintptr_t image_base);
 // stores `material` where theirs is 0. Returns how many records were changed now; `in_store` gets how many NPC
 // piercing records the stores hold. Script thread.
 size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store = nullptr);
+// A piercing is about to be seen (a shop preview, a kept style back in the kit store): the next tick gives the NPC
+// piercings their metal. Any thread.
+void npc_piercings_need_metal();
+// Taken once by the tick: whether npc_piercings_need_metal() was called since.
+bool take_npc_piercings_metal_due();
 
 // Prices: writes into each NPC style's own item entry the costs of the item whose price it shows (see
 // native_aliases price_item), so that the game's own purchase code and the menu's scripts read the same price.
