@@ -506,6 +506,8 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Save, -1},      {MenuRow::Kind, -1},   {MenuRow::Underwear, -1},
                                   {MenuRow::Camera, -1},    {MenuRow::OnlyEs, -1}, {MenuRow::Label, 1},
                                   {MenuRow::Style, -1}};
+    if (g_options.developer) // developer=1: Fix categories on top (1.1.0-dev.99)
+        rows.insert(rows.begin(), {MenuRow::FixCategories, -1});
     if (g_options.copy_check) // ini compare_identical: the copy check on top
         rows.insert(rows.begin(), {MenuRow::CopyCheck, -1});
     if (g_style_open.load())
@@ -580,6 +582,8 @@ std::string menu_caption(const MenuItem& it)
     // Buttons and categories need no caption, only the option rows
     case MenuRow::CopyCheck:
         return "Styles with identical game data, one group at a time: you say same or different";
+    case MenuRow::FixCategories:
+        return "NPC styles one kind at a time: move one filed under the wrong kind to the right one";
     case MenuRow::Kind:
         return "What a new look changes";
     case MenuRow::Style: // The open key is a small cap in the row now, the caption only describes
@@ -670,7 +674,7 @@ void random_panel_tick()
         return;
     tried = GetTickCount64();
     if (g_copy_check.load()) {
-        if (overlay_side_panel("Copy check", copy_check_panel(keyboard))) {
+        if (overlay_side_panel(copy_check_title(), copy_check_panel(keyboard))) {
             last = state;
             last_q = left_q;
         }
@@ -693,6 +697,9 @@ void random_panel_tick()
         switch (it.type) {
         case MenuRow::CopyCheck:
             menu += "[" + sel + "b|Check copies|\n";
+            break;
+        case MenuRow::FixCategories:
+            menu += "[" + sel + "b|Fix categories|\n";
             break;
         case MenuRow::Randomize:
             if (!g_loop_armed.load())
@@ -1147,7 +1154,8 @@ void random_pad_tick(const vise::Host& host)
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
         case MenuRow::CopyCheck:
-            copy_check_start();
+        case MenuRow::FixCategories:
+            copy_check_start(it.type == MenuRow::FixCategories);
             play_sound_cue(SoundCue::Up);
             break;
         case MenuRow::Randomize:

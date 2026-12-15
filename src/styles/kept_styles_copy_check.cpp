@@ -4,11 +4,20 @@
 // look's own path (a forced roll), so the look is the backup's again when random mode ends and nothing of it is
 // kept. The player's verdicts (same / different) go into copy_check.txt, a summary to send, and nowhere else;
 // what it does goes to the random look's log (logs\random.log).
+//
+// Fix categories (1.1.0-dev.99, Nico 2026-12-15: "Items die in falsche Kategorien eingeordnet sind zu korrigieren"):
+// the same walk through the NPC styles of one kind at a time (hairstyles by tab, hair colours by family, beards and
+// moustaches, piercings by where they sit); A / X file the style shown under the next / previous kind. The
+// corrections go to category_fixes.txt (shop/category_fixes.hpp), which the shop tabs read at the next game start.
 #include "styles/kept_styles_internal.hpp"
 
 #include "generated/appearance_items.hpp"
 #include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
+#include "generated/hair_types.hpp"
+#include "generated/virtual_styles.hpp"
+#include "shop/category_fixes.hpp"
+#include "shop/mod_actions.hpp"
 #include "game/log.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/virtual_items.hpp"
@@ -44,11 +53,15 @@ struct CopyGroup {
     uint32_t game_item = 0; // the game's style with the same data, first in the group
     std::string game_name;
     std::vector<uint32_t> styles; // the NPC styles
+    bool sort = false;            // a kind of Fix categories, not a group of copies
+    FixList list{};               // sort: the list and the kind of it the group holds
+    uint8_t kind = 0;
 };
 
 enum class Verdict : uint8_t { Open, Same, Different };
 
 std::vector<CopyGroup> g_groups; // script thread only
+bool g_sorting = false;          // g_groups are the kinds of Fix categories (else the groups of copies)
 std::map<uint16_t, Verdict> g_verdicts;
 std::set<uint16_t> g_outliers;    // groups in U1 that look different from the rest of it (X there, Nico 2026-12-15)
 size_t g_group = 0, g_member = 0; // the group and the style of it shown now
@@ -103,6 +116,8 @@ bool is_hair_number(uint16_t number) { return number >= kHairGroupBase && number
 
 std::string group_label(const CopyGroup& g)
 {
+    if (g.sort)
+        return std::string(fix_list_name(g.list)) + ": " + category_name(g.list, g.kind);
     if (is_bundle(g))
         return g.number == kMoustacheBundle ? "U1" : "U2";
     if (is_hair_number(g.number))
@@ -164,6 +179,58 @@ std::vector<CopyGroup> copy_groups()
     return out;
 }
 
+// The kind a style is shown under in Fix categories: hair colours of no known family are in the last family's tab.
+uint8_t shown_category(FixList list, uint32_t kit, bool with_fix)
+{
+    const uint8_t kind = category_of(list, kit, with_fix);
+    return list == FixList::HairColour && !category_name(list, kind) ? category_value_count(list) - 1 : kind;
+}
+
+// The NPC styles of a list of Fix categories, from the tables the shop tabs are made of.
+std::vector<uint32_t> styles_of_list(FixList list)
+{
+    std::vector<uint32_t> out;
+    if (list == FixList::Hairstyle) {
+        for (const HairKitType& h : kHairKitTypes)
+            if (is_virtual_hair(h.kit))
+                out.push_back(h.kit);
+        return out;
+    }
+    for (const AppearanceItem& a : kVirtualStyleKits) {
+        const bool wanted = list == FixList::HairColour ? a.group == StyleGroup::Hair && a.sub_page == 1
+                            : list == FixList::Beard
+                                ? a.group == StyleGroup::FacialHair && (a.sub_page == 3 || a.sub_page == 5)
+                                : a.group == StyleGroup::Piercings;
+        if (wanted && !is_reset_item(a.hash))
+            out.push_back(a.hash);
+    }
+    return out;
+}
+
+// One group per kind of every list, holding the styles filed under it now (corrections included).
+std::vector<CopyGroup> sort_groups()
+{
+    std::vector<CopyGroup> out;
+    for (int l = 0; l < kFixListCount; ++l) {
+        const auto list = static_cast<FixList>(l);
+        const std::vector<uint32_t> styles = styles_of_list(list);
+        for (uint8_t kind = 0; kind < category_value_count(list); ++kind) {
+            if (!category_name(list, kind))
+                continue;
+            CopyGroup g;
+            g.sort = true;
+            g.list = list;
+            g.kind = kind;
+            for (const uint32_t kit : styles)
+                if (shown_category(list, kit, true) == kind)
+                    g.styles.push_back(kit);
+            if (!g.styles.empty())
+                out.push_back(std::move(g));
+        }
+    }
+    return out;
+}
+
 uint16_t group_of(uint32_t kit);
 
 // The groups a list took a style of (a "same" for it is a "same" for each of them not checked yet).
@@ -192,6 +259,15 @@ uint16_t group_of(uint32_t kit)
     return 0;
 }
 
+// Behind a name in Fix categories: where the style was moved this time ("-> Long"), or that a correction files it.
+std::string sort_mark(const CopyGroup& g, uint32_t kit)
+{
+    const uint8_t now = shown_category(g.list, kit, true);
+    if (now != g.kind)
+        return std::string(" \xE2\x86\x92 ") + category_name(g.list, now);
+    return now != shown_category(g.list, kit, false) ? " (fixed)" : "";
+}
+
 std::string member_name(const CopyGroup& g, size_t i)
 {
     if (g.game_item && i == 0)
@@ -204,11 +280,13 @@ std::string member_name(const CopyGroup& g, size_t i)
         if (is_bundle(g))
             name +=
                 " (D" + std::to_string(group_of(kit)) + ")" + (g_outliers.count(group_of(kit)) ? " \xE2\x89\xA0" : "");
+        if (g.sort)
+            name += sort_mark(g, kit);
         return name;
     }
     char key[16];
     std::snprintf(key, sizeof key, "%08X", kit);
-    return key;
+    return g.sort ? key + sort_mark(g, kit) : std::string(key);
 }
 
 // What a forced roll changes for this style: its kind, so the roll takes off the others of that kind first.
@@ -256,6 +334,8 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 
 const char* kind_of(const CopyGroup& g)
 {
+    if (g.sort)
+        return "Fix categories";
     if (is_bundle(g))
         return g.number == kMoustacheBundle ? "Moustache colours, not sold" : "Beard colours, not sold";
     if (is_hair_number(g.number))
@@ -576,7 +656,7 @@ void toggle_outlier()
 bool can_move_shown_style()
 {
     const CopyGroup& g = g_groups[g_group];
-    return !is_bundle(g) && g.styles.size() > 1 && (!g.game_item || g_member > 0);
+    return !g.sort && !is_bundle(g) && g.styles.size() > 1 && (!g.game_item || g_member > 0);
 }
 
 void move_shown_style(bool up)
@@ -598,6 +678,22 @@ void move_shown_style(bool up)
     copy_log("%s: %08X moved %s to place %zu of %zu", group_label(g).c_str(), g.styles[to], up ? "up" : "down", to + 1,
              g.styles.size());
     play_sound_cue(up ? SoundCue::Up : SoundCue::Down);
+    g_copy_gen.fetch_add(1);
+}
+
+// Fix categories: the style shown is filed under the next (or the one before) kind of its list. It stays in the
+// group shown until the next start, marked with where it went; the shop tabs take it at the next game start.
+void move_to_other_category(bool forward)
+{
+    const CopyGroup& g = g_groups[g_group];
+    const uint32_t kit = member_key(g, g_member);
+    const uint8_t own = shown_category(g.list, kit, false);
+    const uint8_t to = next_category(g.list, shown_category(g.list, kit, true), forward);
+    // `own` as shown: a hair colour of no known family is in "Other", so a move back there leaves no correction.
+    set_category_fix(g.list, kit, to, own);
+    copy_log("%s: %08X filed under %s (the mod's own: %s), %zu corrections", group_label(g).c_str(), kit,
+             category_name(g.list, to), category_name(g.list, own), category_fix_count());
+    play_sound_cue(forward ? SoundCue::Up : SoundCue::Down);
     g_copy_gen.fetch_add(1);
 }
 
@@ -626,7 +722,7 @@ void give_verdict(Verdict v)
 
 } // namespace
 
-void copy_check_start()
+void copy_check_start(bool sort)
 {
     // dev.92 (Nico 2026-12-15: "Check copies" did nothing): every way out is logged, so a press that starts nothing
     // says why.
@@ -641,21 +737,30 @@ void copy_check_start()
     copy_log("start asked");
     const std::wstring backup = backup_file();
     g_folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
-    if (g_groups.empty()) {
+    // Fix categories are made anew each time: the corrections of last time moved styles to other kinds.
+    if (g_groups.empty() || sort || g_sorting) {
         const uint64_t since = GetTickCount64();
-        g_groups = copy_groups();
-        copy_log("%zu groups built in %llu ms", g_groups.size(),
+        g_groups = sort ? sort_groups() : copy_groups();
+        g_sorting = sort;
+        g_group = 0;
+        copy_log("%zu %s built in %llu ms", g_groups.size(), sort ? "kinds to sort" : "groups",
                  static_cast<unsigned long long>(GetTickCount64() - since));
     }
     if (g_groups.empty()) {
         copy_log("no groups: nothing started");
         return;
     }
+    set_random_loop(false, true);
+    if (sort) {
+        g_copy_check = true;
+        copy_log("fix categories started: %zu kinds, %zu corrections kept", g_groups.size(), category_fix_count());
+        go_to_group(0);
+        return;
+    }
     g_verdicts.clear();
     g_outliers.clear();
     g_moved.clear();
     read_summary();
-    set_random_loop(false, true);
     g_copy_check = true;
     copy_log("started: %zu groups, %zu checked before", g_groups.size(), g_verdicts.size());
     // The first group not checked yet
@@ -672,11 +777,30 @@ void copy_check_stop()
     g_copy_what = -1;
     g_playing = false;
     take_off_unowned_game_style();
-    write_summary();
+    if (!g_sorting)
+        write_summary();
     copy_log("ended");
 }
 
 int copy_check_generation() { return g_copy_gen.load(); }
+
+const char* copy_check_title() { return g_sorting ? "Fix categories" : "Copy check"; }
+
+namespace {
+
+// The lines over the styles in Fix categories: where the style shown is filed, and what a correction needs.
+std::string sort_status(const CopyGroup& g)
+{
+    const uint32_t kit = member_key(g, g_member);
+    const uint8_t now = shown_category(g.list, kit, true), own = shown_category(g.list, kit, false);
+    std::string text = std::string("~+Filed under: ") + category_name(g.list, now) + "\n";
+    if (now != own)
+        text += std::string("~-The mod's own: ") + category_name(g.list, own) + "\n";
+    text += "~-" + std::to_string(category_fix_count()) + " corrections \xC2\xB7 shops show them after a restart\n";
+    return text;
+}
+
+} // namespace
 
 std::string copy_check_panel(bool keyboard)
 {
@@ -691,12 +815,16 @@ std::string copy_check_panel(bool keyboard)
     // Short lines and a window of the list (Nico 2026-12-15: with U1's 165 rows the lines under it were off screen)
     std::string text = "~+" + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " + std::to_string(g_group + 1) +
                        "/" + std::to_string(g_groups.size()) + "\n";
-    text += std::string("~") +
-            (v == Verdict::Open   ? "-Not checked yet"
-             : v == Verdict::Same ? "+Same"
-                                  : "+Different") +
-            "\n";
-    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
+    if (g.sort) {
+        text += sort_status(g);
+    } else {
+        text += std::string("~") +
+                (v == Verdict::Open   ? "-Not checked yet"
+                 : v == Verdict::Same ? "+Same"
+                                      : "+Different") +
+                "\n";
+        text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
+    }
     if (is_bundle(g))
         text += "~-" + std::to_string(g_outliers.size()) + " outliers\n";
     if (!g_note.empty())
@@ -721,8 +849,8 @@ std::string copy_check_panel(bool keyboard)
         text += "=\xE2\x80\xA6 " + std::to_string(count - last) + " more below\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
-    const char* same = bundle ? "All others same" : "Same";
-    const char* different = bundle ? "Outlier (again: undo)" : "Different";
+    const char* same = g.sort ? "Next kind" : bundle ? "All others same" : "Same";
+    const char* different = g.sort ? "Kind before" : bundle ? "Outlier (again: undo)" : "Different";
     const bool ps = playstation_pad();
     text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
             std::string(keyboard ? "Enter"
@@ -798,14 +926,19 @@ void copy_check_self_test_tick()
 {
     static uint64_t next_look = 0, step_at = 0;
     static int step = 0;
-    static bool switched_random_on = false;
+    static bool switched_random_on = false, sorting = false;
     const uint64_t now = GetTickCount64();
     if (step == 0) {
         if (!dev_triggers() || now < next_look)
             return;
         next_look = now + 2000;
         const std::wstring backup = backup_file();
-        const std::wstring request = backup.substr(0, backup.find_last_of(L"\\/") + 1) + L"copy_check.request";
+        const std::wstring folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
+        // sort_check.request: the same with Fix categories (one style filed under the next kind and back again)
+        std::wstring request = folder + L"copy_check.request";
+        sorting = GetFileAttributesW(request.c_str()) == INVALID_FILE_ATTRIBUTES;
+        if (sorting)
+            request = folder + L"sort_check.request";
         if (GetFileAttributesW(request.c_str()) == INVALID_FILE_ATTRIBUTES)
             return;
         DeleteFileW(request.c_str());
@@ -821,13 +954,18 @@ void copy_check_self_test_tick()
     if (now < step_at)
         return;
     if (step == 1) {
-        copy_check_start();
+        copy_check_start(sorting);
         copy_log("self test: the check %s", g_copy_check.load() ? "runs" : "did NOT start");
         step = g_copy_check.load() ? 2 : 3;
         step_at = now + 6000;
     } else if (step == 2) {
         copy_check_event(2);
         copy_log("self test: next style asked");
+        if (sorting) {
+            copy_check_event(1024); // filed under the next kind ...
+            copy_check_event(2048); // ... and back: no correction is left
+            copy_log("self test: moved to the next kind and back, %zu corrections", category_fix_count());
+        }
         step = 3;
         step_at = now + 6000;
     } else {
@@ -881,7 +1019,9 @@ bool copy_check_event(uint32_t ev)
         g_random_include_gen.fetch_add(1);
         return true;
     }
-    if (ev & 1024)
+    if ((ev & (1024 | 2048)) && g_groups[g_group].sort)
+        move_to_other_category((ev & 1024) != 0);
+    else if (ev & 1024)
         give_verdict(Verdict::Same);
     else if ((ev & 2048) && is_bundle(g_groups[g_group]))
         toggle_outlier();
