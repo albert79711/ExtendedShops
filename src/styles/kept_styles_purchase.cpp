@@ -638,7 +638,6 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
         return;
-    want_makeup_worn_again_soon();
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
@@ -647,31 +646,6 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         log("look %08X the game puts on the player %llu ms after the purchase of %08X: no other NPC style of its kind "
             "in it (%zu looked for)",
             coll, static_cast<unsigned long long>(age), in, n);
-}
-
-// The shop menu draws a tile's tick from the inventory's worn mark when the game's own dressing after a purchase is
-// done (its dress-complete callback binds the looked-at tile again), never when the mod changes a mark later. That
-// dressing puts back a kept make-up of another category the purchase took out, and an item put back in is marked
-// worn: it took the mark, and the tick, from the make-up just bought (logs 18:03:54, 18:19:05). Asked right after the
-// game queued that dressing, the wanted make-up's mark is worked off after it and is there when the menu binds the
-// tile, so the game's own redraw shows the tick.
-void after_player_dressed(uint64_t ped_lo, uint64_t ped_hi)
-{
-    if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))
-        return;
-    const uint32_t wanted = g_worn_makeup_wanted.load(std::memory_order_relaxed);
-    if (!wanted || !shop_menu_open() || !use_up_ready())
-        return;
-    const uint32_t inv = inventory_of_model(g_player_model.load(std::memory_order_relaxed));
-    if (!inv || inventory_item_count(inv, wanted) == 0)
-        return;
-    int64_t answer = -1;
-    const bool asked = put_on_inventory_item(inv, wanted, &answer);
-    static std::atomic<int> lines{0};
-    if (lines.fetch_add(1) < 60)
-        log("make-up %08X: worn mark asked right behind the game's dressing of the player, before its menu draws "
-            "the tile (%s, the game answered %lld)",
-            wanted, asked ? "asked" : "not asked", static_cast<long long>(answer));
 }
 
 namespace {
@@ -988,8 +962,6 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         g_removed_in_shop.insert(item);
     }
     forget_bought_makeup_of(item);
-    if (g_worn_makeup_wanted.load() == item)
-        g_worn_makeup_wanted = 0;
     if (g_bought_nails.load() == item)
         g_bought_nails = 0;
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
