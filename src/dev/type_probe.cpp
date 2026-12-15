@@ -22,8 +22,9 @@ constexpr uint64_t kWindow = 0x200;
 // Three walks: referrers of the type, their referrers, theirs. More places per step than this are not followed.
 constexpr int kSteps = 3;
 constexpr size_t kMostPlacesPerStep = 400;
-// Developer tool: the walk may take a good part of a frame (a whole walk is a few seconds).
-constexpr double kBudgetMs = 6.0;
+// Developer tool, but it runs after every start and load while the developer plays: a small part of a frame (6 ms
+// took a quarter of the tick for the minute a walk lasts, felt as lag; Vodka 2026-12-15 08:00).
+constexpr double kBudgetMs = 1.5;
 constexpr size_t kChunk = 1 << 20;
 
 void say(const char* format, ...)

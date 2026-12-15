@@ -7,6 +7,7 @@
 #include <MinHook.h>
 
 #include <atomic>
+#include <cstdio>
 #include <cstring>
 
 namespace extshops {
@@ -51,8 +52,17 @@ bool hook_process_end(std::string& details)
         details += "process end: NtTerminateProcess not found, left alone\n";
         return false;
     }
-    if (std::memcmp(target, kNtTerminateProcessCode, sizeof kNtTerminateProcessCode) != 0) {
-        details += "process end: NtTerminateProcess starts differently (another hook?), left alone\n";
+    // Another hook may sit there already (a runner or loader that watches the game's end: Vodka, 2026-12-15): a jump
+    // at the start is hooked over, as the shop hooks do, and the other hook still runs after ours.
+    const auto* code = static_cast<const uint8_t*>(target);
+    static constexpr uint8_t kJumpThroughPointer[] = {0xFF, 0x25};
+    const bool foreign = code[0] == 0xE9 || std::memcmp(code, kJumpThroughPointer, sizeof kJumpThroughPointer) == 0;
+    if (!foreign && std::memcmp(code, kNtTerminateProcessCode, sizeof kNtTerminateProcessCode) != 0) {
+        char bytes[64] = {};
+        int at = 0;
+        for (size_t i = 0; i < 16; ++i)
+            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", code[i]);
+        details += std::string("process end: NtTerminateProcess starts differently, left alone (found") + bytes + ")\n";
         return false;
     }
     void* trampoline = nullptr;
@@ -61,7 +71,8 @@ bool hook_process_end(std::string& details)
         g_orig_terminate_process = reinterpret_cast<NtTerminateProcessFn>(trampoline);
         st = MH_QueueEnableHook(target);
     }
-    details += std::string("process end: ") + (st == MH_OK ? "hooked" : MH_StatusToString(st)) + "\n";
+    details += std::string("process end: ") +
+               (st == MH_OK ? (foreign ? "hooked (after another hook)" : "hooked") : MH_StatusToString(st)) + "\n";
     return st == MH_OK;
 }
 
