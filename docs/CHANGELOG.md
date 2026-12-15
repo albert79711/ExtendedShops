@@ -6,6 +6,12 @@ Every released version gets a section here and a matching entry under
 
 ## Unreleased
 
+### Added
+
+- ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
+  together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
+  is taken out. Nothing is hidden.
+
 ### Fixed
 
 - The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to

@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Finds the mod's NPC styles whose kit data is identical to another style's, byte for byte except the kit's name.
+
+Source: packs/base/data/character_kits_streamed.zmt (PSIN, see gen_hair_duplicates.py for the kit record). Unlike
+gen_hair_duplicates.py (same 3D model) and gen_style_check.py (same four asset hashes of one part), this compares
+everything the record holds, the way its schema (LSCH) lays it out: every part with all its fields and maps, the
+kit's properties with their values, tint and flags, and the base kit it takes its parts from (compared the same
+way). Arrays (schema type 92) are count at the member, reference 8 bytes later; maps (type 113) are reference 8
+bytes after the member, a 16-bit count 16 bytes after it.
+
+Identical data is not yet proof of an identical look: the game picks some looks by the kit's name (tattoos and
+make-up name no texture), and the NPC piercings come in sets of 13 to 15 kits with the same data. So the table only
+feeds the ini switch compare_identical, which puts each group side by side in the shops for a look in game. As a
+control, no two of the game's own shop items have the same data.
+
+usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder>
+Writes src/generated/identical_styles.hpp and docs/styles/identical_styles.md.
+"""
+import csv
+import hashlib
+import os
+import re
+import struct
+import sys
+from collections import Counter, defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from psin_reader import Doc  # noqa: E402
+
+KIT_RECORD = 0xF795E8BA
+LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
+
+zmt, repo = sys.argv[1], sys.argv[2]
+d = open(zmt, "rb").read()
+D = Doc(d)
+
+
+def u32(o):
+    return struct.unpack_from("<I", d, o)[0]
+
+
+def u64(o):
+    return struct.unpack_from("<Q", d, o)[0]
+
+
+def target(r):
+    t, at, _ = D.blocks[(r & 0xFFF) - 1]
+    return t, at + (r >> 20)
+
+
+def size_of(t):
+    return D.structs[t][0] if t in D.structs else 4
+
+
+def containers(t):
+    """(reference offset, count offset, count bytes) of every array and map of a struct, inline structs included."""
+    out = []
+    for m in D.structs.get(t, (0, []))[1]:
+        if m["name"] == 0x100:
+            continue  # an element description, not a member
+        if m["ty"] == 92:
+            out.append((m["off"] + 8, m["off"], 4))
+        elif m["ty"] == 113:
+            out.append((m["off"] + 8, m["off"] + 16, 2))
+        elif m["ty"] == 5 and m["extra"] in D.structs:
+            out += [(a + m["off"], b + m["off"], c) for a, b, c in containers(m["extra"])]
+    return out
+
+
+layouts = {}
+
+
+def serialize(o, t, without_name=False):
+    """The struct at o with every array and map replaced by its content."""
+    if t not in layouts:
+        layouts[t] = containers(t)
+    refs = {a: (b, c) for a, b, c in layouts[t]}
+    blob = bytearray(d[o:o + size_of(t)])
+    for a in refs:
+        blob[a:a + 8] = bytes(8)
+    if without_name:
+        blob[0:8] = bytes(8)  # kit name and base kit (the base is compared by its own data)
+    out = [bytes(blob)]
+    for a, (b, c) in sorted(refs.items()):
+        r = u64(o + a)
+        if not r:
+            out.append(None)
+            continue
+        bt, p = target(r)
+        n = u32(o + b) & (0xFFFF if c == 2 else 0xFFFFFFFF)
+        s = size_of(bt)
+        if bt in D.structs:
+            out.append((bt, tuple(serialize(p + i * s, bt) for i in range(n))))
+        else:
+            out.append((bt, d[p:p + n * s]))
+    return tuple(out)
+
+
+records = {}
+for t, at, n in D.blocks:
+    if t == KIT_RECORD:
+        for o in range(at, at + n - 0x57, 0x58):
+            records.setdefault(u32(o), o)
+
+fingerprints = {}
+
+
+def fingerprint(k):
+    if k not in fingerprints:
+        o = records[k]
+        base = u32(o + 4)
+        b = fingerprint(base) if base in records else ("no base", base)
+        fingerprints[k] = hashlib.sha1(repr((serialize(o, KIT_RECORD, True), b)).encode()).hexdigest()
+    return fingerprints[k]
+
+
+def names_look(k):
+    """Does the data (of the kit or its base kits) name a model, a texture or a tattoo texture?"""
+    for _ in range(6):
+        if k not in records:
+            break
+        o = records[k]
+        count, r = u32(o + 8), u64(o + 0x10)
+        if count and r:
+            _, p = target(r)
+            if any(u64(p + i * 184 + 8) or u64(p + i * 184 + 16) for i in range(count)):
+                return True
+        r = u64(o + 0x30)
+        if r:
+            _, p = target(r)
+            if any(u32(p + i * 24) == LOOK_PROPERTY for i in range(u32(o + 0x38) & 0xFFFF)):
+                return True
+        k = u32(o + 4)
+    return False
+
+
+src = os.path.join(repo, "src/generated")
+listing = open(os.path.join(src, "virtual_styles.hpp")).read().split("kVirtualStyleKits[] = {", 1)[1].split("};", 1)[0]
+npc = {int(k, 16): (g, int(p)) for k, g, p in re.findall(r"\{0x([0-9A-F]{8})u, StyleGroup::(\w+), (\d+)\}", listing)}
+for k in re.findall(r"0x([0-9A-F]{8})u", open(os.path.join(src, "virtual_hair.hpp")).read().split("{", 1)[1]):
+    npc[int(k, 16)] = ("Hair", 0)
+shop = {}
+for r in csv.DictReader(open(os.path.join(repo, "docs/styles/shop_items.csv"))):
+    shop.setdefault(int(r["item"], 16), re.sub(r"~[a-z_]+~", "", r["name"]).strip())
+npc = {k: v for k, v in npc.items() if k not in shop}  # reset tiles and the like
+
+KINDS = {("Hair", 0): "Hairstyles", ("Hair", 1): "Hair colours", "Makeup": "Make-up", "Nails": "Nails",
+         "Piercings": "Piercings", "Tattoos": "Tattoos", "Grills": "Grillz", "Brows": "Brows"}
+
+
+def kind(k):
+    g, p = npc[k]
+    if g == "FacialHair":
+        return "Beards" if p in (3, 5) else "Beard colours"
+    if g == "Tattoos" and p == 20:
+        return "Gang face tattoos"
+    return KINDS.get((g, p)) or KINDS.get(g, g)
+
+
+shop_fingerprints = Counter(fingerprint(k) for k in shop if k in records)
+assert max(shop_fingerprints.values()) == 1, "two game items with the same data: the compare is not sharp enough"
+
+by_data = defaultdict(list)
+for k in list(npc) + list(shop):
+    if k in records:
+        by_data[fingerprint(k)].append(k)
+groups = []
+for members in by_data.values():
+    styles = sorted(k for k in members if k in npc)
+    game = [k for k in members if k in shop]
+    if len(styles) + len(game) > 1 and styles:
+        groups.append((kind(styles[0]), styles[0], styles, game[0] if game else None))
+groups.sort()
+
+with open(os.path.join(src, "identical_styles.hpp"), "w") as f:
+    f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")
+    f.write("// NPC styles whose kit data is identical to another style's (all but the kit name), for ini\n")
+    f.write("// compare_identical. Identical data does not prove an identical look: a look in game decides.\n")
+    f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
+    f.write("struct IdenticalStyle {\n    uint32_t kit;\n    uint16_t group; // 1..: the same data\n"
+            "    const char* game_item; // the game's style with the same data, or nullptr\n};\n\n")
+    f.write("// In group order, so a list built from it puts every group together.\n")
+    f.write("inline constexpr IdenticalStyle kIdenticalStyles[] = {\n")
+    for gi, (_, _, styles, game) in enumerate(groups, 1):
+        name = '"%s"' % shop[game].replace("\\", "\\\\").replace('"', '\\"') if game else "nullptr"
+        for k in styles:
+            f.write("    {0x%08Xu, %d, %s},\n" % (k, gi, name))
+    f.write("};\n\n} // namespace extshops\n")
+
+compared = Counter(kind(k) for k in npc if k in records)
+total = Counter(kind(k) for k in npc)
+copies, with_game = Counter(), Counter()
+for kd, _, styles, game in groups:
+    copies[kd] += len(styles) if game else len(styles) - 1
+    with_game[kd] += len(styles) if game else 0
+with open(os.path.join(repo, "docs/styles/identical_styles.md"), "w") as f:
+    f.write("# NPC styles with identical kit data\n\n")
+    f.write("Generated by `tools/gen_identical_styles.py` from `character_kits_streamed.zmt`: every field of the kit "
+            "record, its parts, properties with their values and its base kit, all but the kit's name. No two of the "
+            "game's own items are the same in this sense.\n\n")
+    f.write("Identical data is **not** proof of an identical look: the game picks some looks by the kit's name. With "
+            "`compare_identical=1` in the ini the NPC tabs put each group together and the tiles carry the group "
+            "(`NPC Nails 104 · D12 = Cherry Red Gel`), so a look in game decides what is a real copy.\n\n")
+    f.write("| Kind | NPC styles | compared | in a group | extra copies | of them copy a game style | look named in data |\n")
+    f.write("|---|---:|---:|---:|---:|---:|---|\n")
+    in_group = Counter(kd for kd, _, styles, _ in groups for _ in styles)
+    for kd in sorted(total, key=lambda x: -total[x]):
+        look = {names_look(s[0]) for k2, _, s, _ in groups if k2 == kd}
+        f.write("| %s | %d | %d | %d | %d | %d | %s |\n" % (
+            kd, total[kd], compared[kd], in_group[kd], copies[kd], with_game[kd],
+            "/".join(sorted("yes" if x else "no" for x in look)) or ""))
+    f.write("\n| Group | Kind | Kit | Same data as the game's |\n|---|---|---|---|\n")
+    for gi, (kd, _, styles, game) in enumerate(groups, 1):
+        for k in styles:
+            f.write("| D%d | %s | %08X | %s |\n" % (gi, kd, k, shop[game] if game else ""))
+print("groups", len(groups), "styles", sum(in_group.values()), "extra copies", sum(copies.values()))

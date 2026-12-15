@@ -11,7 +11,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.34";
+constexpr const char* kVersion = "1.0.37";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -780,7 +780,7 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_line);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
-                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"));
+                                   extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical);
     extshops::item_texts_add(extshops::kEmptyPromptLabel, "");
     extshops::item_texts_add(extshops::kNpcHairVariantTabNode,
                              extshops::load_text(g_ini, L"variants_tab", L"Variants"));
