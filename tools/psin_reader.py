@@ -26,6 +26,23 @@ class Doc:
     def ref(s,r):
         if r==0: return None
         bi=r&0xfff; off=r>>20; t,at,n=s.blocks[bi-1]; return (t,at+off,at+n)
+class ResourceDoc:
+    """A per-model character kit file (character_kits_streamed.rpf, file type 113): the same blocks as a PSIN document,
+    relocated into one resource. Virtual addresses are 0x5xxxxxxx; the block table (16 bytes per block: type, size,
+    address) is at the address in +0x38, its count is the 16-bit word at +0x4C. References inside work as in a PSIN
+    document (block index in the low 12 bits, offset from bit 20). The types are the zmt's: its schema reads both."""
+    def __init__(s,d):
+        s.d=d
+        u32=lambda o:struct.unpack_from('<I',d,o)[0]
+        table=struct.unpack_from('<Q',d,0x38)[0]&0x0FFFFFFF
+        count=struct.unpack_from('<H',d,0x4C)[0]
+        s.blocks=[]
+        for i in range(count):
+            t,n,a=struct.unpack_from('<IIQ',d,table+16*i)
+            s.blocks.append((t,a&0x0FFFFFFF,n))
+    def ref(s,r):
+        if r==0: return None
+        bi=r&0xfff; off=r>>20; t,at,n=s.blocks[bi-1]; return (t,at+off,at+n)
 if __name__=='__main__':
     D=Doc(open(sys.argv[1],'rb').read())
     print('sections',{k:v for k,v in D.secs.items()})
