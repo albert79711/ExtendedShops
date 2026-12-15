@@ -1447,6 +1447,10 @@ struct BookJob {
     std::vector<uint32_t> placed; // booked into the place the game names (parent + slot), checked at check_at
     uint64_t next_at = 0;
     uint64_t check_at = 0;
+    // The equip request is worked off later: what the marked styles read a few seconds on (dev.80; the line at the
+    // marking itself never showed a worn mark).
+    std::vector<uint32_t> marked;
+    uint64_t worn_check_at = 0;
     bool waiting = false;
 };
 
@@ -1812,6 +1816,35 @@ bool book_unplaced_styles_by_pathset(BookJob& job)
     return again;
 }
 
+void log_marked_styles_later(BookJob& job)
+{
+    std::string line;
+    for (uint32_t k : job.marked) {
+        char w[24];
+        std::snprintf(w, sizeof w, " %08X:%u%s", k, inventory_item_count(job.inventory, k),
+                      inventory_item_worn(job.inventory, k) ? "w" : "");
+        line += w;
+    }
+    log("booking: 3 s after the worn marks were asked for, inventory %08X holds:%s", job.inventory, line.c_str());
+    // Developer: where the styles the game itself marked worn sit, beside the booked ones.
+    if (g_options.developer) {
+        const uint32_t model = job.inventory == 0xC0000003u ? kJasonModel : kLuciaModel;
+        std::vector<uint32_t> worn_by_game;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            if (const auto it = g_kept.find(model); it != g_kept.end())
+                for (uint32_t k : it->second)
+                    if (std::find(job.marked.begin(), job.marked.end(), k) == job.marked.end())
+                        worn_by_game.push_back(k);
+        }
+        worn_by_game.erase(std::remove_if(worn_by_game.begin(), worn_by_game.end(),
+                                          [&](uint32_t k) { return !inventory_item_worn(job.inventory, k); }),
+                           worn_by_game.end());
+        log_item_places(job.inventory, worn_by_game);
+    }
+    job.marked.clear();
+}
+
 // A booked style is worn on the ped, so it is marked worn in the inventory too: after a load the game dresses the
 // player from what the inventory marks worn, and took the booked but unmarked styles off until the mod put them back
 // 2 s later (Nico 2026-12-14 08:44: hair gone for a moment after loading).
@@ -1839,7 +1872,13 @@ void book_next_style()
         job.check_at = 0;
         mark_booked_styles_worn(job);
         log_booked_counts(job);
+        job.marked = job.asked;
+        job.worn_check_at = now + 3000;
         job.asked.clear();
+    }
+    if (job.worn_check_at && now >= job.worn_check_at) {
+        job.worn_check_at = 0;
+        log_marked_styles_later(job);
     }
     // The scripts' types move whenever a save is loaded (1D0E608228 learnt at 08:41, gone by 08:57, 1D13208228 at
     // 09:01 in the same game session): a type no longer found at its address is dropped and searched for again.
