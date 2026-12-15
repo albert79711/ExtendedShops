@@ -1,8 +1,10 @@
 #include "plugin/update_check.hpp"
 #include "game/thread_stop.hpp"
 #include "game/log.hpp"
+#include "game/text.hpp"
 #include "plugin/auto_update.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/update_test_source.hpp"
 #include "plugin/web_get.hpp"
 
 #include "ui/notify.hpp"
@@ -43,6 +45,14 @@ void log(const std::string& s)
 
 bool fetch(std::string& body, DWORD& status)
 {
+    if (update_test_source_on()) { // developer=1: release.json from the test folder instead of GitHub
+        const WebAnswer t = read_test_release(body, kMaxBody);
+        log("test source: " + narrow(update_test_source_folder()) + "release.json" +
+            (t.status == 404 ? " is missing" : " read"));
+        status = t.status;
+        SetLastError(t.error);
+        return t.ok;
+    }
     const WebAnswer a =
         web_get(std::string("https://") + kHost + kPath, "ExtendedShops/" + g_version,
                 L"Accept: application/vnd.github+json\r\n", kTimeoutMs, g_abort, [&](const char* data, size_t size) {
@@ -87,7 +97,7 @@ DWORD WINAPI worker(void*)
         tell("Update check: the answer could not be read");
         return 0;
     }
-    if (is_prerelease(tag)) {
+    if (is_prerelease(tag) && !update_test_source_on()) {
         // GitHub's "latest" is never a pre-release; should one be marked so by mistake, test builds stay off players.
         log("latest release " + tag + " is a test build, not offered");
         tell("ExtendedShops is up to date (" + g_version + ")");

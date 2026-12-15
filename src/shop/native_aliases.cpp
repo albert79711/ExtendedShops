@@ -37,6 +37,9 @@
 #include <vector>
 
 namespace extshops {
+
+std::atomic<uint64_t> g_reset_entry_listed_ms{0};
+
 namespace {
 
 constexpr size_t kSites = std::size(kAliasSites);
@@ -228,6 +231,34 @@ bool (*g_purchase_fix)(uint32_t) = nullptr;
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
+
+// The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003); the menu's own checks at
+// highlighting carry 1 or 2 in the high half.
+bool is_purchase_check(const NativeCallContext* c)
+{
+    return (c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u);
+}
+
+// 1.1.0-dev.127 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
+// started purchases with its menu's confirm but no press of the player, each time shortly after the mod's own
+// arrow-key hop or the click that only brought the window back (input_device_unasked_confirm). Such a purchase is
+// refused with the game's own "not unlocked for purchase" answer: nothing is paid or booked, the player presses again.
+// Every other purchase, and anything outside a style shop (picked-up cash and loot, issue 150), is left alone.
+bool refuse_purchase_nobody_asked_for(NativeCallContext* c)
+{
+    if (!is_purchase_check(c) || !shop_menu_open())
+        return false;
+    const std::string why = input_device_unasked_confirm();
+    if (why.empty())
+        return false;
+    c->result[0] = 0xB1362542u;
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 50)
+        log_warn(LogArea::Shop, "SHOP-W05",
+                 "a purchase the shop started without a press was refused, nothing paid or booked (" + why +
+                     "; presses: " + input_device_recent(3000) + ")");
+    return true;
+}
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
@@ -242,13 +273,16 @@ void call_as(size_t site, NativeCallContext* c, uint32_t key)
 // The cells a kit property's answer points at (argument 2 holds a pointer to them); how many could be read.
 int read_property_cells(const NativeCallContext* c, uint64_t (&cells)[8])
 {
-    const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
-    if (!out || !readable(out, 8))
+    // Read with ReadProcessMemory: two memory queries here cost ~1.5 ms per call, 140+ calls a second while a tab
+    // switches (dev.104 log: 470 ms a second with developer=1).
+    const void* out = reinterpret_cast<const void*>(c->args[2]);
+    uint64_t at = 0;
+    SIZE_T got = 0;
+    if (!out || !ReadProcessMemory(GetCurrentProcess(), out, &at, sizeof at, &got) || got != sizeof at || !at)
         return 0;
-    const auto* at = reinterpret_cast<const uint64_t*>(*out);
-    if (!at || !readable(at, sizeof cells))
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), cells, sizeof cells, &got) ||
+        got != sizeof cells)
         return 0;
-    std::memcpy(cells, at, sizeof cells);
     return 8;
 }
 
@@ -731,14 +765,94 @@ void log_watched_call(size_t site, const NativeCallContext* c, uint32_t key)
     return;
 }
 
+// Developer (hook_times): the time of the item natives per native, so the costliest ones can be named.
+std::atomic<long long> g_site_ticks[kSites + 1]; // the last one: the recorder's line about the call (before the call)
+std::atomic<unsigned> g_site_calls[kSites + 1];
+
+class SiteTimer {
+public:
+    explicit SiteTimer(size_t site) : site_(site)
+    {
+        if (hook_times_on()) {
+            LARGE_INTEGER t;
+            QueryPerformanceCounter(&t);
+            start_ = t.QuadPart;
+        }
+    }
+    ~SiteTimer()
+    {
+        if (!start_)
+            return;
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        g_site_ticks[site_].fetch_add(t.QuadPart - start_, std::memory_order_relaxed);
+        g_site_calls[site_].fetch_add(1, std::memory_order_relaxed);
+    }
+    SiteTimer(const SiteTimer&) = delete;
+    SiteTimer& operator=(const SiteTimer&) = delete;
+
+private:
+    size_t site_;
+    long long start_ = 0;
+};
+
+// The five natives that took the most time since the last call, as " NAME x ms in n;".
+std::string costliest_item_natives()
+{
+    static const double per_ms = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart) / 1000.0;
+    }();
+    std::vector<std::pair<long long, size_t>> took;
+    unsigned calls[kSites + 1];
+    for (size_t i = 0; i <= kSites; ++i) {
+        calls[i] = g_site_calls[i].exchange(0, std::memory_order_relaxed);
+        if (const long long t = g_site_ticks[i].exchange(0, std::memory_order_relaxed))
+            took.emplace_back(t, i);
+    }
+    std::sort(took.begin(), took.end(), std::greater<>());
+    std::string text;
+    char part[160];
+    for (size_t k = 0; k < took.size() && k < 5; ++k) {
+        std::snprintf(part, sizeof part, " %s %.1f ms in %u;",
+                      took[k].second < kSites ? kAliasSites[took[k].second].name : "(recorder lines, not in the slot)",
+                      took[k].first / per_ms, calls[took[k].second]);
+        text += part;
+    }
+    return text;
+}
+
+// Whether code at `address` is the mod's own (its module's image). Asked for every preview insert: the module's
+// range is looked up once, not GetModuleHandleExW (which takes the loader lock) per call.
+bool is_own_code(const void* address)
+{
+    static const std::pair<uintptr_t, uintptr_t> range = [] {
+        HMODULE m = nullptr;
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&other_caller), &m);
+        const auto base = reinterpret_cast<uintptr_t>(m);
+        if (!base)
+            return std::pair<uintptr_t, uintptr_t>{0, 0};
+        const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+        const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+        return std::pair<uintptr_t, uintptr_t>{base, base + nt->OptionalHeader.SizeOfImage};
+    }();
+    const auto at = reinterpret_cast<uintptr_t>(address);
+    return at >= range.first && at < range.second;
+}
+
 template <size_t I>
 void detour(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", kAliasSites[I].name);
     void* const caller = __builtin_return_address(0);
-    if (wide_trace_running() || wide_trace_purchase_box() || recorder_on())
+    if (wide_trace_running() || wide_trace_purchase_box() || recorder_on()) {
+        const SiteTimer recorder_timer(kSites);
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
+    }
     const HookTimer timer(Timed::ItemNatives);
+    const SiteTimer site_timer(I);
     if (g_trace_until.load(std::memory_order_relaxed) &&
         GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
@@ -746,27 +860,21 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
-    if (I == g_add_to_ped && c->arg_count >= 3 && c->args)
+    if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
+        before_ped_dressed(low(c->args[2]));
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
+    }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
         recorder_trigger("preview", low(c->args[1]));
         // An NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
         // game's own calls only; the mod's own dressing puts in exactly what it names).
         // LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls
         // are left out (the 0.32.159 test "caller in the game's image" never matched: no variant ever showed).
-        static HMODULE self = [] {
-            HMODULE m = nullptr;
-            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               reinterpret_cast<LPCWSTR>(&other_caller), &m);
-            return m;
-        }();
-        HMODULE from = nullptr;
-        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                           static_cast<LPCWSTR>(caller), &from);
-        if (from != self) {
+        if (!is_own_code(caller)) {
             const uint32_t asked = low(c->args[1]);
             const uint32_t put = hair_variant_on_insert(asked);
             if (put != asked)
@@ -776,7 +884,10 @@ void detour(NativeCallContext* c)
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {
-        on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        {
+            const HookTimer remove_timer(Timed::RemoveTilePreview);
+            on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        }
         if (c->result)
             c->result[0] = 1;
         return;
@@ -790,9 +901,22 @@ void detour(NativeCallContext* c)
             // Clean Shaven tile, it never read "Applied").
             t_kit_asked = low(c->args[1]);
             c->result[0] = 1;
+            // 1.1.0-dev.117 (Nico 2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
+            // the menu makes the entry's list the tile is there; asked later (the tile is looked at or bought) it
+            // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
+            const ResetAction* action = reset_action_of_item(low(c->args[1]));
+            const bool listing = GetTickCount64() - g_reset_entry_listed_ms.load(std::memory_order_relaxed) < 500;
+            if (action && action->shop == ResetShop::Barber && !listing &&
+                !player_owns_mod_style_for_tile(low(c->args[1])))
+                c->result[0] = 0;
             static std::atomic<int> lines{0};
-            if (g_dev_log && lines.fetch_add(1) < 10)
-                g_dev_log("dev: remove tile: its kit was asked for and answered as there");
+            if (g_dev_log && lines.fetch_add(1) < 60) {
+                char line[140];
+                std::snprintf(line, sizeof line, "dev: remove tile %08X: its kit was asked for%s -> %s",
+                              low(c->args[1]), listing ? " (list being made)" : "",
+                              c->result[0] ? "there" : "not there (Sold Out)");
+                g_dev_log(line);
+            }
             return;
         }
         if (c->arg_count >= 2 && c->args)
@@ -990,7 +1114,6 @@ void detour(NativeCallContext* c)
             static std::atomic<uint64_t> last{0};
             const uint64_t now = GetTickCount64();
             if (now - last.exchange(now) > 3000) {
-                kept_styles_shop_changed_look();
                 char line[120];
                 std::snprintf(line, sizeof line,
                               "purchase by the game's shop (item %08X %s): presses of the last 3 s: ",
@@ -1009,6 +1132,11 @@ void detour(NativeCallContext* c)
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
         t_reset_tile_checked = 0;
         call_with_alias(I, c);
+        if (refuse_purchase_nobody_asked_for(c)) {
+            t_reset_tile_checked = 0; // a remove tile's work is not done either
+            on_purchase_checked(1);
+            return;
+        }
         if (const uint32_t tile = t_reset_tile_checked) {
             t_reset_tile_checked = 0;
             if (g_dev_log)
@@ -1021,8 +1149,11 @@ void detour(NativeCallContext* c)
         }
         // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003; the menu's own
         // checks at highlighting carry 1 or 2 in the high half): the purchase black box is written (developer).
-        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u))
+        if (is_purchase_check(c)) {
             wide_trace_purchase_started("purchase started (presses: " + input_device_recent(5000) + ")");
+            if (g_dev_log)
+                trace_item_natives(20000); // what the purchase changes (research, developer)
+        }
         // INVENTORY::_INVENTORY_VALIDATE_ITEM_LIST(inventory, item list*) -> error code, 0 = fine. Asked right before
         // a purchase; refuses pack and edition styles and NPC styles.
         const uint32_t error = low(c->result[0]);
@@ -1081,8 +1212,10 @@ void detour(NativeCallContext* c)
     call_with_alias(I, c);
     if (watched)
         log_watched_call(I, c, watched);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
+    }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
@@ -1207,7 +1340,11 @@ void trace_item_natives(uint64_t ms)
     g_trace_lines = 0;
     g_trace_until = GetTickCount64() + ms;
 }
-void set_alias_developer_log(void (*log)(const std::string&)) { g_dev_log = log; }
+void set_alias_developer_log(void (*log)(const std::string&))
+{
+    g_dev_log = log;
+    hook_times_detail(Timed::ItemNatives, &costliest_item_natives);
+}
 uint32_t shown_cash_price(uint32_t item) { return cash_price_of(item); }
 bool npc_style_prices_on() { return g_npc_prices.load(std::memory_order_relaxed); }
 bool npc_style_price_range_on() { return g_price_range.load(std::memory_order_relaxed); }

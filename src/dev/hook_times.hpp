@@ -18,11 +18,16 @@ enum class Timed {
     TextLookup,
     UiData,
     MenuBinding,
+    MenuBindingMod, // the mod's own part of MenuBinding, without the game's binding
     Pictures,
+    PreviewLook,       // the mod's part of a shop look's insert: on_preview_collection (after the game's insert)
+    PreviewKit,        // the mod's part before the game's insert: on_preview_kit, hair variants
+    RemoveTilePreview, // a remove tile's look (on_preview_without_kept)
     Count
 };
 
 void hook_times_enable(bool on);
+bool hook_times_on();
 
 // Times its own lifetime into `slot`; costs one load when the times are off.
 class HookTimer {
@@ -36,6 +41,10 @@ private:
     Timed slot_;
     long long start_;
 };
+
+// A hook with several kinds of calls in one slot names its costliest ones: `detail` is asked for a text (and to clear
+// its counts) whenever the slot's line is written with 20 ms or more in it.
+void hook_times_detail(Timed slot, std::string (*detail)());
 
 // Called from the tick with the seconds since the last call; logs and clears the slots once a second.
 void hook_times_tick(double dt, void (*log)(const std::string&));

@@ -17,6 +17,11 @@ GetMaskFn g_get_mask = nullptr;
 namespace {
 HANDLE g_pad_thread = nullptr;
 std::atomic<bool> g_pad_stop{false};
+// GetTickCount64 of the last random_pad_tick (the game's script thread). dev.92: when the tick stops (VISE ended the
+// mod's tick after a fault, or the game hangs) the pad thread gives every button back, so the controls never stay
+// hidden behind a panel nobody draws any more.
+std::atomic<uint64_t> g_pad_tick_ms{0};
+constexpr uint64_t kPadTickLostMs = 1500;
 } // namespace
 
 namespace {
@@ -63,7 +68,7 @@ bool game_has_focus()
 
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[11] = {};
+    static bool was[13] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -85,7 +90,7 @@ void keyboard_keys(WORD pad_now)
         toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
     }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
-    const bool now[11] = {down(VK_UP) && !(pad_now & 0x0001),
+    const bool now[13] = {down(VK_UP) && !(pad_now & 0x0001),
                           down(VK_DOWN) && !(pad_now & 0x0002),
                           down(VK_LEFT) && !(pad_now & 0x0004),
                           down(VK_RIGHT) && !(pad_now & 0x0008),
@@ -95,7 +100,9 @@ void keyboard_keys(WORD pad_now)
                           down(VK_ESCAPE),
                           down('H') && !down(VK_CONTROL),
                           down(VK_DELETE),
-                          down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed)};
+                          down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed),
+                          down(VK_PRIOR) && g_copy_check.load(std::memory_order_relaxed),
+                          down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed)};
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -135,6 +142,8 @@ void keyboard_keys(WORD pad_now)
             g_pad_events.fetch_or(2048); // Delete takes the category off
         if (edge(10) && menu)
             g_pad_events.fetch_or(4096); // Space: copy check play / pause
+        if ((edge(11) || edge(12)) && menu)
+            g_pad_events.fetch_or(edge(11) ? 8192 : 16384); // Page up / down: copy check moves the style shown
     }
     std::copy(std::begin(now), std::end(now), std::begin(was));
 }
@@ -153,6 +162,11 @@ void pad_thread_main()
         const WORD now = o.pad_hold && g_raw_state && g_raw_state(0, &st) == 0 ? st.buttons : 0;
         const WORD pressed = static_cast<WORD>(now & ~last);
         last = now;
+        if (const uint64_t ticked = g_pad_tick_ms.load(std::memory_order_relaxed);
+            ticked && GetTickCount64() - ticked > kPadTickLostMs) {
+            set_my_mask(0); // nobody reads the events any more: the game gets its buttons back
+            continue;
+        }
         if (gui_is_open()) {
             // The mod's own menu window reads the pad itself (mod_gui.cpp)
             set_my_mask(0);
@@ -228,6 +242,8 @@ void pad_thread_main()
                 want = 0xF7FF;
             if (menu && (pressed & 0x8000) && g_copy_check.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(4096); // Y / triangle: copy check play / pause
+            else if (menu && (pressed & 0x0300) && g_copy_check.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or((pressed & 0x0100) ? 8192 : 16384); // LB / RB: copy check moves the style
             else if (menu && (pressed & 0x4000))
                 g_pad_events.fetch_or(2048); // X / square takes the category off
             else if (menu && (pressed & 0x2000))
@@ -490,8 +506,8 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Save, -1},      {MenuRow::Kind, -1},   {MenuRow::Underwear, -1},
                                   {MenuRow::Camera, -1},    {MenuRow::OnlyEs, -1}, {MenuRow::Label, 1},
                                   {MenuRow::Style, -1}};
-    if (g_options.copy_check) // ini compare_identical: the copy check on top
-        rows.insert(rows.begin(), {MenuRow::CopyCheck, -1});
+    // Sort styles and Find copies (the copy check) start from the mod window's Sort & check page since dev.150
+    // (kept_styles_start_check), no more from rows of this panel.
     if (g_style_open.load())
         for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
                           MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
@@ -562,8 +578,6 @@ std::string menu_caption(const MenuItem& it)
     static_assert(std::size(kStyleText) == static_cast<size_t>(RandomStyle::Count));
     switch (it.type) {
     // Buttons and categories need no caption, only the option rows
-    case MenuRow::CopyCheck:
-        return "Styles with identical game data, one group at a time: you say same or different";
     case MenuRow::Kind:
         return "What a new look changes";
     case MenuRow::Style: // The open key is a small cap in the row now, the caption only describes
@@ -654,7 +668,7 @@ void random_panel_tick()
         return;
     tried = GetTickCount64();
     if (g_copy_check.load()) {
-        if (overlay_side_panel("Copy check", copy_check_panel(keyboard))) {
+        if (overlay_side_panel(copy_check_title(), copy_check_panel(keyboard))) {
             last = state;
             last_q = left_q;
         }
@@ -675,9 +689,6 @@ void random_panel_tick()
         const MenuItem& it = rows[r];
         const std::string sel = r == cur ? "1" : "0";
         switch (it.type) {
-        case MenuRow::CopyCheck:
-            menu += "[" + sel + "b|Check copies|\n";
-            break;
         case MenuRow::Randomize:
             if (!g_loop_armed.load())
                 menu += "[" + sel + "b|Randomize|\n";
@@ -1058,6 +1069,7 @@ int kept_styles_take_loop_change() { return g_loop_change.exchange(0); }
 
 void random_pad_tick(const vise::Host& host)
 {
+    g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
     random_panel_tick();
     {
@@ -1129,10 +1141,6 @@ void random_pad_tick(const vise::Host& host)
         const std::vector<MenuItem> rows = menu_rows(lucia);
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
-        case MenuRow::CopyCheck:
-            copy_check_start();
-            play_sound_cue(SoundCue::Up);
-            break;
         case MenuRow::Randomize:
             if (g_loop_armed.load()) {
                 const bool start = !g_random_loop.load();

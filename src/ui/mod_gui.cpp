@@ -10,6 +10,8 @@
 #include "generated/gui_tips.hpp"
 #include "ui/input_device.hpp"
 #include "ui/game_window.hpp"
+#include "ui/markdown.hpp"
+#include "ui/notes_view.hpp"
 
 #include <cmath>
 #include <windows.h>
@@ -38,15 +40,19 @@ void log(const std::string& s)
 // ---- shared state (mutex) -----------------------------------------------------------------------------------------
 
 std::atomic<int> g_info_visible{20}; // lines the info window shows at once
+std::atomic<int> g_notes_most{0};    // the changelog: how far it can scroll (pixels), from the last drawing
+std::atomic<int> g_notes_page{400};  // the changelog: the height shown at once (pixels)
+std::atomic<int> g_notes_step{40};   // the changelog: one step of up / down (pixels)
 std::atomic<int> g_visible{9};       // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 
 struct State {
     bool open = false, setup = false;
     bool waiting_vise = false; // opened from the VISE menu, which is still open
     int page = 0;
-    std::vector<int> cursor; // per page: the selected row
-    std::vector<int> scroll; // per page: the first row shown
-    std::vector<int> card;   // per page: the picked card of a Cards row (-1 = the row's own pick)
+    std::vector<int> cursor;       // per page: the selected row
+    std::vector<int> scroll;       // per page: the first row shown (left column)
+    std::vector<int> scroll_right; // per page: the first row shown in the right column (two-column pages)
+    std::vector<int> card;         // per page: the picked card of a Cards row (-1 = the row's own pick)
     std::string title, version;
     std::vector<GuiPage> pages;
     InputDevice device = InputDevice::Keyboard;
@@ -56,6 +62,11 @@ struct State {
     std::string info_title;
     std::vector<std::string> info_lines;
     int info_scroll = 0;
+    // The changelog full screen (Nico 2026-12-15: like GitHub's release page)
+    bool notes_open = false;
+    std::string notes_title;
+    std::vector<MarkdownBlock> notes;
+    int notes_scroll = 0;           // pixels
     std::string hint_key, hint_pad; // The random look's combos, shown on the card left of the menu
     uint64_t serial = 0;            // + 1 on every change the window must draw
 };
@@ -80,6 +91,43 @@ int picked_card(const State& s, int page, const GuiRow& r)
     return n ? std::clamp(c, 0, n - 1) : 0;
 }
 
+// The first row of a page's right column, or -1 for a page in one column
+int right_column_start(const GuiPage& page)
+{
+    const int n = static_cast<int>(page.rows.size());
+    return page.right_from > 0 && page.right_from < n ? page.right_from : -1;
+}
+
+struct ColumnSpan {
+    int lo = 0, hi = 0; // rows [lo, hi)
+};
+
+ColumnSpan column_span(const GuiPage& page, int column)
+{
+    const int n = static_cast<int>(page.rows.size());
+    const int split = right_column_start(page);
+    if (split < 0)
+        return {0, n};
+    return column ? ColumnSpan{split, n} : ColumnSpan{0, split};
+}
+
+int column_of(const GuiPage& page, int row)
+{
+    const int split = right_column_start(page);
+    return split >= 0 && row >= split ? 1 : 0;
+}
+
+// The first row shown in a column, kept inside the column
+int scroll_of(const State& s, int page, int column)
+{
+    if (page < 0 || page >= static_cast<int>(s.pages.size()))
+        return 0;
+    const std::vector<int>& v = column ? s.scroll_right : s.scroll;
+    const ColumnSpan span = column_span(s.pages[page], column);
+    const int sc = page < static_cast<int>(v.size()) ? v[page] : 0;
+    return std::clamp(sc, span.lo, std::max(span.lo, span.hi - g_visible.load(std::memory_order_relaxed)));
+}
+
 // Mutex held. Keeps the page's cursor on a selectable row and in view.
 void fix_cursor(State& s, int page, int dir)
 {
@@ -87,8 +135,10 @@ void fix_cursor(State& s, int page, int dir)
         return;
     s.cursor.resize(s.pages.size(), -1);
     s.scroll.resize(s.pages.size(), 0);
+    s.scroll_right.resize(s.pages.size(), 0);
     s.card.resize(s.pages.size(), -1);
-    const auto& rows = s.pages[page].rows;
+    const GuiPage& pg = s.pages[page];
+    const auto& rows = pg.rows;
     const int n = static_cast<int>(rows.size());
     int& c = s.cursor[page];
     if (n == 0) {
@@ -103,34 +153,68 @@ void fix_cursor(State& s, int page, int dir)
             i = (i + (dir < 0 ? -1 : 1) + n) % n;
         c = selectable(rows[i]) ? i : -1;
     }
-    int& sc = s.scroll[page];
-    if (c >= 0) {
-        // a section right above the cursor stays in view with it
-        const int top = (c > 0 && rows[c - 1].kind == GuiKind::Section) ? c - 1 : c;
-        if (top < sc)
-            sc = top;
-        const int kVisible = g_visible.load(std::memory_order_relaxed);
-        if (c >= sc + kVisible)
-            sc = c - kVisible + 1;
+    const int kVisible = g_visible.load(std::memory_order_relaxed);
+    for (int column = 0; column < 2; ++column) {
+        int& sc = column ? s.scroll_right[page] : s.scroll[page];
+        const ColumnSpan span = column_span(pg, column);
+        if (c >= span.lo && c < span.hi) {
+            // a section right above the cursor stays in view with it
+            const int top = (c > span.lo && rows[c - 1].kind == GuiKind::Section) ? c - 1 : c;
+            if (top < sc)
+                sc = top;
+            if (c >= sc + kVisible)
+                sc = c - kVisible + 1;
+        }
+        sc = std::clamp(sc, span.lo, std::max(span.lo, span.hi - kVisible));
     }
-    sc = std::clamp(sc, 0, std::max(0, n - g_visible.load(std::memory_order_relaxed)));
 }
 
+// Mutex held. X / square or Tab on a two-column page: to the row of the other column at the same height, or the
+// nearest one that can be picked.
+void switch_column(State& s)
+{
+    if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()) || s.page >= static_cast<int>(s.cursor.size()))
+        return;
+    const GuiPage& pg = s.pages[s.page];
+    const int c = s.cursor[s.page];
+    if (right_column_start(pg) < 0 || c < 0)
+        return;
+    const int from = column_of(pg, c), to = 1 - from;
+    const ColumnSpan span = column_span(pg, to);
+    const int want = scroll_of(s, s.page, to) + (c - scroll_of(s, s.page, from));
+    int best = -1;
+    for (int i = span.lo; i < span.hi; ++i)
+        if (selectable(pg.rows[i]) && (best < 0 || std::abs(i - want) < std::abs(best - want)))
+            best = i;
+    if (best < 0)
+        return;
+    s.cursor[s.page] = best;
+    fix_cursor(s, s.page, 1);
+    ++s.serial;
+}
+
+// dev.156 (Nico): up / down stay inside the column the cursor is in; X / square or Tab changes the column
 void move_cursor(State& s, int dir)
 {
     if (s.page < 0 || s.page >= static_cast<int>(s.pages.size()))
         return;
-    const auto& rows = s.pages[s.page].rows;
-    const int n = static_cast<int>(rows.size());
-    if (n == 0)
+    const GuiPage& pg = s.pages[s.page];
+    const auto& rows = pg.rows;
+    if (rows.empty())
         return;
     s.cursor.resize(s.pages.size(), -1);
     int i = s.cursor[s.page] < 0 ? 0 : s.cursor[s.page];
+    const ColumnSpan span = column_span(pg, column_of(pg, i));
+    const int n = span.hi - span.lo;
+    if (n <= 0)
+        return;
     for (int k = 0; k < n; ++k) {
-        i = (i + dir + n) % n;
+        i = span.lo + (i - span.lo + dir + n) % n;
         if (selectable(rows[i]))
             break;
     }
+    if (!selectable(rows[i]))
+        return;
     s.cursor[s.page] = i;
     fix_cursor(s, s.page, dir);
     ++s.serial;
@@ -240,7 +324,7 @@ bool game_in_front()
 }
 
 struct Keys {
-    std::wstring move, change, select, page_l, page_r, close;
+    std::wstring move, change, select, page_l, page_r, close, column;
 };
 Keys keys_for(InputDevice d, PadKind p, bool setup)
 {
@@ -252,16 +336,19 @@ Keys keys_for(InputDevice d, PadKind p, bool setup)
         k.page_l = L"Q";
         k.page_r = L"E";
         k.close = L"Esc";
+        k.column = L"Tab";
     } else if (p == PadKind::PlayStation) {
         k.select = L"\x2715";
         k.page_l = L"L1";
         k.page_r = L"R1";
         k.close = L"\x25CB";
+        k.column = L"\x25A1";
     } else {
         k.select = L"A";
         k.page_l = L"LB";
         k.page_r = L"RB";
         k.close = L"B";
+        k.column = L"X";
     }
     (void)setup;
     return k;
@@ -291,6 +378,17 @@ public:
         SIZE s{};
         GetTextExtentPoint32W(dc_, t.c_str(), static_cast<int>(t.size()), &s);
         return s;
+    }
+    // dev.152 (two columns): a text cut with "..." so that it is at most `most` wide
+    std::wstring fitted(HFONT f, std::wstring t, int most)
+    {
+        if (most <= 0)
+            return std::wstring();
+        if (measure(f, t).cx <= most)
+            return t;
+        while (!t.empty() && measure(f, t + L"\x2026").cx > most)
+            t.pop_back();
+        return t + L"\x2026";
     }
     void text(HFONT f, COLORREF c, int x, int y, const std::wstring& t)
     {
@@ -371,10 +469,11 @@ const wchar_t* const kTips[] = {
     L"Random look opens anywhere with a key combo or a controller combo. Both can be changed on the Controls tab.",
     L"In the barber's NPC tab one tile holds all variants of a hairstyle: D-pad up / down switches between them.",
     L"In the tattoo studio the camera follows the tattoo you look at. Move it yourself with the D-pad.",
-    L"A style looks wrong or will not go away? The Help tab takes the mod's styles off at once, no shop needed.",
+    L"A style looks wrong or will not go away? The Remove styles tab takes the mod's styles off at once, no shop "
+    L"needed.",
     L"Every shop has tiles to remove the mod's styles of that kind again.",
-    L"Something broken? About > \"Report a problem\" writes a file with everything needed for a bug report. Nothing is "
-    L"sent.",
+    L"Something broken? About > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug report "
+    L"form. Nothing is sent until you submit it.",
     L"Presets are only a start: every switch on the Settings tab can be changed at any time.",
     L"The conversion fits NPC styles to Jason's and Lucia's bodies. It runs once in the background while you play.",
 };
@@ -419,10 +518,12 @@ void render(const State& s)
     // covered, but the content is the old window again, a column in the middle: the banner as wide as the column,
     // title and intro under it, the tabs, the list (the preset cards) over the full width, the help box under it.
     const int edge = std::max(u * 3, sw * 7 / 100); // the key hints' distance from the right edge
-    const int col_w = std::min(W - 2 * edge, u * 100);
+    // dev.152: the column is wider (two-column pages), the banner keeps its old size in the middle above it
+    const int col_w = std::min(W - 2 * edge, u * 120);
     const int pad = (W - col_w) / 2; // left / right margin of the content
     const int top = std::max(u * 2, sh * 5 / 100);
-    const int banner_w = col_w;
+    const int banner_w = std::min(col_w, u * 100);
+    const int banner_x = pad + (col_w - banner_w) / 2;
     const int banner_h = banner_w * static_cast<int>(kGuiBannerHeight) / static_cast<int>(kGuiBannerWidth);
     const int head_h = u * 7; // title + intro under the banner
     const int row_h = u * 44 / 10, row_gap = u * 4 / 10;
@@ -462,9 +563,9 @@ void render(const State& s)
         // banner top left at its own shape (0.32.238: no fade)
         if (have_banner) {
             for (int y = 0; y < banner_h && top + y < H; ++y)
-                for (int x = 0; x < banner_w && pad + x < W; ++x) {
+                for (int x = 0; x < banner_w && banner_x + x < W; ++x) {
                     const uint8_t* b = &g_banner[(static_cast<size_t>(y) * banner_w + x) * 4];
-                    uint8_t* d = &px[(static_cast<size_t>(top + y) * W + pad + x) * 4];
+                    uint8_t* d = &px[(static_cast<size_t>(top + y) * W + banner_x + x) * 4];
                     d[0] = b[0];
                     d[1] = b[1];
                     d[2] = b[2];
@@ -528,278 +629,328 @@ void render(const State& s)
         int selected_card = -1;
         if (page) {
             const int cur = s.page < static_cast<int>(s.cursor.size()) ? s.cursor[s.page] : -1;
-            const int first = s.page < static_cast<int>(s.scroll.size()) ? s.scroll[s.page] : 0;
-            const int n = static_cast<int>(page->rows.size());
             HFONT lf = p.font(16, FW_NORMAL), lfb = p.font(16, FW_SEMIBOLD), vf = p.font(15, FW_SEMIBOLD),
                   sf = p.font(13, FW_SEMIBOLD), nf = p.font(13, FW_NORMAL);
-            const int rx = pad - u, rw = list_w + u;
-            for (int i = first; i < n && i < first + kVisible; ++i) {
-                const GuiRow& r = page->rows[i];
-                const bool sel = i == cur;
-                if (sel)
-                    selected = &r;
-                const int cy = y + row_h / 2;
-                const std::wstring label = wide(r.label);
-                if (r.kind == GuiKind::Cards) {
-                    // The presets as pictures side by side, name and points on the picture, the
-                    // picked one lit up in pink
-                    decode_pictures();
-                    const int pick = picked_card(s, s.page, r);
+            // dev.152 (Nico: buttons hidden at the bottom): a page can put its later rows into a right column; each
+            // column scrolls on its own
+            const int columns = right_column_start(*page) < 0 ? 1 : 2;
+            const int col_gap = u * 3;
+            for (int column = 0; column < columns; ++column) {
+                const ColumnSpan span = column_span(*page, column);
+                const int first = scroll_of(s, s.page, column);
+                const int rw = columns == 1 ? list_w + u : (list_w + u - col_gap) / 2;
+                const int rx = pad - u + column * (rw + col_gap);
+                y = list_y;
+                for (int i = first; i < span.hi && i < first + kVisible; ++i) {
+                    const GuiRow& r = page->rows[i];
+                    const bool sel = i == cur;
                     if (sel)
-                        selected_card = pick;
-                    const int card_count = static_cast<int>(r.cards.size());
-                    // The cards as one strip: no rounding, no space between them, the borders between
-                    // them a little slanted; the cards not picked show their picture in black and white
-                    const int ch = list_h - row_gap - u;
-                    const int cw = card_count ? (rw - u) / card_count : 0;
-                    const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
-                    // The cards' text: name, badge, points and (Lite) the warning.
-                    HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
-                    HFONT wf = p.font(13, FW_SEMIBOLD);
-                    auto card_text_height = [&](int c) {
-                        const GuiCard& card = r.cards[c];
-                        const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
-                        int total = p.measure(nf2, wide(card.title)).cy + u;
-                        if (!card.badge.empty())
-                            total += p.measure(bf, wide(card.badge)).cy;
-                        for (const std::string& b : card.bullets) {
-                            RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
-                            total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
-                        }
-                        if (!card.warning.empty()) {
-                            RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
-                            total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
-                        }
-                        return total;
-                    };
-                    // The picture gives way to the text: it is as high as the longest card's text leaves room for, so
-                    // no name ever stands on a picture and every card's text starts at the same height.
-                    int text_most = 0;
-                    for (int c = 0; c < card_count; ++c)
-                        text_most = std::max(text_most, card_text_height(c));
-                    const int pic_h = std::clamp(ch - u * 3 - text_most, ch * 15 / 100, ch * 42 / 100);
-                    // the border left of card k at row yy (the strip's own two ends stay upright)
-                    auto border = [&](int k, int yy) {
-                        return sx0 + k * cw +
-                               (k == 0 || k == card_count ? 0 : slant / 2 - slant * yy / std::max(1, ch));
-                    };
-                    GdiFlush();
-                    {
-                        const int pw = static_cast<int>(kGuiPresetPicWidth), ph = static_cast<int>(kGuiPresetPicHeight);
-                        const int span = cw + slant; // a card's picture reaches under both slanted borders
-                        const double scale = std::max(static_cast<double>(span) / pw, static_cast<double>(pic_h) / ph);
-                        const double ox = (pw - span / scale) / 2.0,
-                                     oy = (ph - pic_h / scale) / 4.0; // nearer the top: faces stay in a low picture
-                        for (int yy = 0; yy < ch; ++yy) {
-                            const bool in_pic = yy < pic_h;
-                            const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
-                            int c = 0;
-                            for (int X = sx0; X < sx0 + card_count * cw; ++X) {
-                                while (c + 1 < card_count && X >= border(c + 1, yy))
-                                    ++c;
-                                uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
-                                const std::vector<uint8_t>& pic = g_pics[std::clamp(r.cards[c].picture, 0, 3)];
-                                if (!in_pic || pic.empty()) {
-                                    d[0] = GetBValue(kPanel2);
-                                    d[1] = GetGValue(kPanel2);
-                                    d[2] = GetRValue(kPanel2);
-                                    continue;
-                                }
-                                const int sx = std::clamp(
-                                    static_cast<int>(ox + (X - (sx0 + c * cw - slant / 2)) / scale), 0, pw - 1);
-                                const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
-                                if (c == pick) {
-                                    d[0] = q[0];
-                                    d[1] = q[1];
-                                    d[2] = q[2];
-                                } else {
-                                    const int grey = (q[2] * 77 + q[1] * 150 + q[0] * 29) * 7 / 2560; // luma, at 70 %
-                                    d[0] = d[1] = d[2] = static_cast<uint8_t>(grey);
-                                }
-                            }
-                        }
-                    }
-                    // lines: a hairline around the strip and along the slanted borders, the picked card in pink on top
-                    {
-                        // 0.32.398 (Nico: the pink slanted line looks pixelated): the slanted borders are set
-                        // pixel by pixel with soft edges (each pixel takes the colour by the share of it the line
-                        // covers); GDI's own lines have hard steps.
-                        GdiFlush();
-                        auto slanted = [&](int k, double width, COLORREF c) {
-                            const bool upright = k == 0 || k == card_count;
-                            for (int yy = 0; yy < ch; ++yy) {
-                                const double mid = sx0 + k * cw + 0.5 +
-                                                   (upright ? 0.0 : slant / 2.0 - slant * (yy + 0.5) / std::max(1, ch));
-                                const double left = mid - width / 2, right = mid + width / 2;
-                                for (int X = static_cast<int>(std::floor(left));
-                                     X <= static_cast<int>(std::floor(right)); ++X) {
-                                    if (X < 0 || X >= W)
-                                        continue;
-                                    const double cover = std::min<double>(X + 1, right) - std::max<double>(X, left);
-                                    if (cover <= 0)
-                                        continue;
-                                    const int a = static_cast<int>(std::min(1.0, cover) * 256);
-                                    uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
-                                    d[0] = static_cast<uint8_t>((d[0] * (256 - a) + GetBValue(c) * a) >> 8);
-                                    d[1] = static_cast<uint8_t>((d[1] * (256 - a) + GetGValue(c) * a) >> 8);
-                                    d[2] = static_cast<uint8_t>((d[2] * (256 - a) + GetRValue(c) * a) >> 8);
-                                }
-                            }
-                        };
-                        const int thin = std::max(1, u / 10), bold = std::max(2, u / 5);
-                        const int strip_w = card_count * cw;
-                        p.fill(sx0, y0, strip_w + 1, thin, kControl);
-                        p.fill(sx0, y0 + ch - thin + 1, strip_w + 1, thin, kControl);
-                        GdiFlush();
-                        for (int k = 0; k <= card_count; ++k)
-                            slanted(k, thin, kControl);
-                        if (pick >= 0 && pick < card_count) {
-                            // the picked card: top and bottom edge reach from one slanted side to the other
-                            const int xt0 = border(pick, 0), xt1 = border(pick + 1, 0);
-                            const int xb0 = border(pick, ch), xb1 = border(pick + 1, ch);
-                            p.fill(xt0, y0, xt1 - xt0 + 1, bold, kAccent);
-                            p.fill(xb0, y0 + ch - bold + 1, xb1 - xb0 + 1, bold, kAccent);
-                            GdiFlush();
-                            slanted(pick, bold, kAccent);
-                            slanted(pick + 1, bold, kAccent);
-                        }
-                    }
-                    for (int c = 0; c < card_count; ++c) {
-                        const GuiCard& card = r.cards[c];
-                        const bool on = c == pick;
-                        // the text's left edge: right of the slanted border at the text's height
-                        const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
-                        // name, badge and the points, on the picture's dark part
-                        {
-                            const std::wstring name = wide(card.title);
-                            int ty = y0 + pic_h + u * 3 / 2;
-                            p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
-                            if (card.active) {
-                                // the preset in use: quiet green text beside the name, no chip
-                                HFONT af = p.font(13, FW_NORMAL);
-                                const SIZE ns2 = p.measure(nf2, name), as = p.measure(af, L"\x2713 Active");
-                                p.text(af, kGood, x0 + u * 3 / 2 + ns2.cx + u, ty + ns2.cy - as.cy - u * 2 / 10,
-                                       L"\x2713 Active");
-                            }
-                            ty += p.measure(nf2, name).cy;
-                            if (!card.badge.empty()) {
-                                const std::wstring bd = wide(card.badge);
-                                p.text(bf, on ? kAccent : kDim, x0 + u * 3 / 2, ty, bd);
-                                ty += p.measure(bf, bd).cy;
-                            }
-                            ty += u;
+                        selected = &r;
+                    const int cy = y + row_h / 2;
+                    const std::wstring label = wide(r.label);
+                    if (r.kind == GuiKind::Cards) {
+                        // The presets as pictures side by side, name and points on the picture, the
+                        // picked one lit up in pink
+                        decode_pictures();
+                        const int pick = picked_card(s, s.page, r);
+                        if (sel)
+                            selected_card = pick;
+                        const int card_count = static_cast<int>(r.cards.size());
+                        // The cards as one strip: no rounding, no space between them, the borders between
+                        // them a little slanted; the cards not picked show their picture in black and white
+                        const int ch = list_h - row_gap - u;
+                        const int cw = card_count ? (rw - u) / card_count : 0;
+                        const int sx0 = rx + u / 2, y0 = y + u / 2, slant = u * 3;
+                        // The cards' text: name, badge, points and (Lite) the warning.
+                        HFONT nf2 = p.font(20, FW_SEMIBOLD), bf = p.font(12, FW_NORMAL), pf = p.font(13, FW_NORMAL);
+                        HFONT wf = p.font(13, FW_SEMIBOLD);
+                        auto card_text_height = [&](int c) {
+                            const GuiCard& card = r.cards[c];
+                            const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
+                            int total = p.measure(nf2, wide(card.title)).cy + u;
+                            if (!card.badge.empty())
+                                total += p.measure(bf, wide(card.badge)).cy;
                             for (const std::string& b : card.bullets) {
-                                if (ty > y0 + ch - u * 2)
-                                    break; // only when even the moved-up text does not fit
-                                p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 4 / 10, on ? kText2 : kDim);
-                                RECT br{x0 + u * 3, ty, x0 + cw - u * 5 / 2, y0 + ch - u};
-                                ty += p.wrapped(pf, on ? kText2 : kDim, br, wide(b)) + u / 2;
+                                RECT mr{x0 + u * 3, 0, x0 + cw - u * 5 / 2, 10000};
+                                total += p.wrapped(pf, kText, mr, wide(b), false) + u / 2;
                             }
                             if (!card.warning.empty()) {
-                                // Lite warns that many styles look broken without the conversion
-                                ty += u / 2;
-                                RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u * 5 / 2, y0 + ch - u / 2};
-                                p.wrapped(wf, on ? kWarn : RGB(160, 112, 40), wr, L"\x26A0 " + wide(card.warning));
+                                RECT mr{x0 + u * 3 / 2, 0, x0 + cw - u * 5 / 2, 10000};
+                                total += u / 2 + p.wrapped(wf, kText, mr, L"\x26A0 " + wide(card.warning), false);
+                            }
+                            return total;
+                        };
+                        // The picture gives way to the text: it is as high as the longest card's text leaves room for, so
+                        // no name ever stands on a picture and every card's text starts at the same height.
+                        int text_most = 0;
+                        for (int c = 0; c < card_count; ++c)
+                            text_most = std::max(text_most, card_text_height(c));
+                        const int pic_h = std::clamp(ch - u * 3 - text_most, ch * 15 / 100, ch * 42 / 100);
+                        // the border left of card k at row yy (the strip's own two ends stay upright)
+                        auto border = [&](int k, int yy) {
+                            return sx0 + k * cw +
+                                   (k == 0 || k == card_count ? 0 : slant / 2 - slant * yy / std::max(1, ch));
+                        };
+                        GdiFlush();
+                        {
+                            const int pw = static_cast<int>(kGuiPresetPicWidth),
+                                      ph = static_cast<int>(kGuiPresetPicHeight);
+                            const int span = cw + slant; // a card's picture reaches under both slanted borders
+                            const double scale =
+                                std::max(static_cast<double>(span) / pw, static_cast<double>(pic_h) / ph);
+                            const double ox = (pw - span / scale) / 2.0,
+                                         oy = (ph - pic_h / scale) / 4.0; // nearer the top: faces stay in a low picture
+                            for (int yy = 0; yy < ch; ++yy) {
+                                const bool in_pic = yy < pic_h;
+                                const int sy = std::clamp(static_cast<int>(oy + yy / scale), 0, ph - 1);
+                                int c = 0;
+                                for (int X = sx0; X < sx0 + card_count * cw; ++X) {
+                                    while (c + 1 < card_count && X >= border(c + 1, yy))
+                                        ++c;
+                                    uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
+                                    const std::vector<uint8_t>& pic = g_pics[std::clamp(r.cards[c].picture, 0, 3)];
+                                    if (!in_pic || pic.empty()) {
+                                        d[0] = GetBValue(kPanel2);
+                                        d[1] = GetGValue(kPanel2);
+                                        d[2] = GetRValue(kPanel2);
+                                        continue;
+                                    }
+                                    const int sx = std::clamp(
+                                        static_cast<int>(ox + (X - (sx0 + c * cw - slant / 2)) / scale), 0, pw - 1);
+                                    const uint8_t* q = &pic[(static_cast<size_t>(sy) * pw + sx) * 4];
+                                    if (c == pick) {
+                                        d[0] = q[0];
+                                        d[1] = q[1];
+                                        d[2] = q[2];
+                                    } else {
+                                        const int grey =
+                                            (q[2] * 77 + q[1] * 150 + q[0] * 29) * 7 / 2560; // luma, at 70 %
+                                        d[0] = d[1] = d[2] = static_cast<uint8_t>(grey);
+                                    }
+                                }
                             }
                         }
+                        // lines: a hairline around the strip and along the slanted borders, the picked card in pink on top
+                        {
+                            // 0.32.398 (Nico: the pink slanted line looks pixelated): the slanted borders are set
+                            // pixel by pixel with soft edges (each pixel takes the colour by the share of it the line
+                            // covers); GDI's own lines have hard steps.
+                            GdiFlush();
+                            auto slanted = [&](int k, double width, COLORREF c) {
+                                const bool upright = k == 0 || k == card_count;
+                                for (int yy = 0; yy < ch; ++yy) {
+                                    const double mid =
+                                        sx0 + k * cw + 0.5 +
+                                        (upright ? 0.0 : slant / 2.0 - slant * (yy + 0.5) / std::max(1, ch));
+                                    const double left = mid - width / 2, right = mid + width / 2;
+                                    for (int X = static_cast<int>(std::floor(left));
+                                         X <= static_cast<int>(std::floor(right)); ++X) {
+                                        if (X < 0 || X >= W)
+                                            continue;
+                                        const double cover = std::min<double>(X + 1, right) - std::max<double>(X, left);
+                                        if (cover <= 0)
+                                            continue;
+                                        const int a = static_cast<int>(std::min(1.0, cover) * 256);
+                                        uint8_t* d = &px[(static_cast<size_t>(y0 + yy) * W + X) * 4];
+                                        d[0] = static_cast<uint8_t>((d[0] * (256 - a) + GetBValue(c) * a) >> 8);
+                                        d[1] = static_cast<uint8_t>((d[1] * (256 - a) + GetGValue(c) * a) >> 8);
+                                        d[2] = static_cast<uint8_t>((d[2] * (256 - a) + GetRValue(c) * a) >> 8);
+                                    }
+                                }
+                            };
+                            const int thin = std::max(1, u / 10), bold = std::max(2, u / 5);
+                            const int strip_w = card_count * cw;
+                            p.fill(sx0, y0, strip_w + 1, thin, kControl);
+                            p.fill(sx0, y0 + ch - thin + 1, strip_w + 1, thin, kControl);
+                            GdiFlush();
+                            for (int k = 0; k <= card_count; ++k)
+                                slanted(k, thin, kControl);
+                            if (pick >= 0 && pick < card_count) {
+                                // the picked card: top and bottom edge reach from one slanted side to the other
+                                const int xt0 = border(pick, 0), xt1 = border(pick + 1, 0);
+                                const int xb0 = border(pick, ch), xb1 = border(pick + 1, ch);
+                                p.fill(xt0, y0, xt1 - xt0 + 1, bold, kAccent);
+                                p.fill(xb0, y0 + ch - bold + 1, xb1 - xb0 + 1, bold, kAccent);
+                                GdiFlush();
+                                slanted(pick, bold, kAccent);
+                                slanted(pick + 1, bold, kAccent);
+                            }
+                        }
+                        for (int c = 0; c < card_count; ++c) {
+                            const GuiCard& card = r.cards[c];
+                            const bool on = c == pick;
+                            // the text's left edge: right of the slanted border at the text's height
+                            const int x0 = sx0 + c * cw + (c ? u / 2 : 0);
+                            // name, badge and the points, on the picture's dark part
+                            {
+                                const std::wstring name = wide(card.title);
+                                int ty = y0 + pic_h + u * 3 / 2;
+                                p.text(nf2, on ? kText : kText2, x0 + u * 3 / 2, ty, name);
+                                if (card.active) {
+                                    // the preset in use: quiet green text beside the name, no chip
+                                    HFONT af = p.font(13, FW_NORMAL);
+                                    const SIZE ns2 = p.measure(nf2, name), as = p.measure(af, L"\x2713 Active");
+                                    p.text(af, kGood, x0 + u * 3 / 2 + ns2.cx + u, ty + ns2.cy - as.cy - u * 2 / 10,
+                                           L"\x2713 Active");
+                                }
+                                ty += p.measure(nf2, name).cy;
+                                if (!card.badge.empty()) {
+                                    const std::wstring bd = wide(card.badge);
+                                    p.text(bf, on ? kAccent : kDim, x0 + u * 3 / 2, ty, bd);
+                                    ty += p.measure(bf, bd).cy;
+                                }
+                                ty += u;
+                                for (const std::string& b : card.bullets) {
+                                    if (ty > y0 + ch - u * 2)
+                                        break; // only when even the moved-up text does not fit
+                                    p.ellipse(x0 + u * 3 / 2, ty + u * 7 / 10, u * 4 / 10, on ? kText2 : kDim);
+                                    RECT br{x0 + u * 3, ty, x0 + cw - u * 5 / 2, y0 + ch - u};
+                                    ty += p.wrapped(pf, on ? kText2 : kDim, br, wide(b)) + u / 2;
+                                }
+                                if (!card.warning.empty()) {
+                                    // Lite warns that many styles look broken without the conversion
+                                    ty += u / 2;
+                                    RECT wr{x0 + u * 3 / 2, ty, x0 + cw - u * 5 / 2, y0 + ch - u / 2};
+                                    p.wrapped(wf, on ? kWarn : RGB(160, 112, 40), wr, L"\x26A0 " + wide(card.warning));
+                                }
+                            }
+                        }
+                        y += list_h;
+                        break;
                     }
-                    y += list_h;
-                    break;
-                }
-                if (r.kind == GuiKind::Text) {
-                    HFONT tf2 = p.font(13, FW_NORMAL);
-                    RECT tr2{rx + u, y + u / 4, rx + rw - u, y + row_h + row_gap};
-                    p.wrapped(tf2, kText2, tr2, label);
-                    y += row_h + row_gap;
-                    continue;
-                }
-                if (r.kind == GuiKind::Section) {
-                    // A quiet heading in sentence case over a hairline
-                    const SIZE ss = p.measure(sf, label);
-                    p.text(sf, kText2, rx + u, y + row_h - ss.cy - u * 3 / 4, label);
-                    p.fill(rx + u, y + row_h - std::max(1, u / 10), rw - u * 2, std::max(1, u / 10), kBorder);
-                    y += row_h + row_gap;
-                    continue;
-                }
-                if (r.kind == GuiKind::Action) {
-                    // like the installer's buttons: selected = pink fill, else a card with a zinc-700 outline
-                    p.box(rx, y, rw, row_h, u * 8 / 10, sel ? kAccent : kPanel2, sel ? kAccent : kControl);
-                    const SIZE ls = p.measure(lfb, label);
-                    p.text(lfb, sel ? kWhite : kText, rx + (rw - ls.cx) / 2, cy - ls.cy / 2, label);
-                    y += row_h + row_gap;
-                    continue;
-                }
-                if (sel) {
-                    // the row under the cursor: a raised surface with a short pink edge
-                    p.box(rx, y, rw, row_h, u * 8 / 10, kRaised, CLR_INVALID);
-                    p.fill(rx, y + row_h / 4, std::max(2, u / 5), row_h / 2, kAccent);
-                }
-                const SIZE ls = p.measure(lf, label);
-                const int lx = rx + u * 2;
-                p.text(sel ? lfb : lf,
-                       r.kind == GuiKind::Info || r.kind == GuiKind::Progress ? kDim : (sel ? kWhite : kText), lx,
-                       cy - ls.cy / 2, label);
-                if (r.changed) // a small dot: not the recommended value
-                    p.ellipse(lx + p.measure(sel ? lfb : lf, label).cx + u * 2 / 3, cy - u * 3 / 10, u * 6 / 10,
-                              kAccent);
-                const int right = rx + rw - u * 2;
-                if (r.kind == GuiKind::Toggle) {
-                    const int th = u * 24 / 10, tw = u * 44 / 10;
-                    const int tx = right - tw, ty = cy - th / 2;
-                    p.box(tx, ty, tw, th, th / 2, r.on ? kAccent : kTrackOff, CLR_INVALID);
-                    const int kd = th - u * 6 / 10;
-                    p.ellipse(r.on ? tx + tw - kd - u * 3 / 10 : tx + u * 3 / 10, ty + u * 3 / 10, kd, kWhite);
-                    if (!r.value.empty()) {
+                    if (r.kind == GuiKind::Text && r.headline) {
+                        HFONT hf = p.font(28, FW_BOLD);
+                        const SIZE hs = p.measure(hf, label);
+                        p.text(hf, kAccent, rx + u, y + (row_h - hs.cy) / 2, label);
+                        y += row_h + row_gap;
+                        continue;
+                    }
+                    if (r.kind == GuiKind::Text) {
+                        HFONT tf2 = p.font(13, FW_NORMAL);
+                        RECT tr2{rx + u, y + u / 4, rx + rw - u, y + row_h + row_gap};
+                        p.wrapped(tf2, kText2, tr2, label);
+                        y += row_h + row_gap;
+                        continue;
+                    }
+                    if (r.kind == GuiKind::Section) {
+                        // A quiet heading in sentence case over a hairline
+                        const SIZE ss = p.measure(sf, label);
+                        p.text(sf, kText2, rx + u, y + row_h - ss.cy - u * 3 / 4, label);
+                        p.fill(rx + u, y + row_h - std::max(1, u / 10), rw - u * 2, std::max(1, u / 10), kBorder);
+                        y += row_h + row_gap;
+                        continue;
+                    }
+                    if (r.kind == GuiKind::Action) {
+                        // like the installer's buttons: selected = pink fill, else a card with a zinc-700 outline
+                        p.box(rx, y, rw, row_h, u * 8 / 10, sel ? kAccent : kPanel2, sel ? kAccent : kControl);
+                        const SIZE ls = p.measure(lfb, label);
+                        p.text(lfb, sel ? kWhite : kText, rx + (rw - ls.cx) / 2, cy - ls.cy / 2, label);
+                        y += row_h + row_gap;
+                        continue;
+                    }
+                    if (sel) {
+                        // the row under the cursor: a raised surface with a short pink edge
+                        p.box(rx, y, rw, row_h, u * 8 / 10, kRaised, CLR_INVALID);
+                        p.fill(rx, y + row_h / 4, std::max(2, u / 5), row_h / 2, kAccent);
+                    }
+                    const SIZE ls = p.measure(lf, label);
+                    const int lx = rx + u * 2;
+                    p.text(sel ? lfb : lf,
+                           r.kind == GuiKind::Info || r.kind == GuiKind::Progress ? kDim : (sel ? kWhite : kText), lx,
+                           cy - ls.cy / 2, label);
+                    if (r.changed) // a small dot: not the recommended value
+                        p.ellipse(lx + p.measure(sel ? lfb : lf, label).cx + u * 2 / 3, cy - u * 3 / 10, u * 6 / 10,
+                                  kAccent);
+                    const int right = rx + rw - u * 2;
+                    if (r.kind == GuiKind::Toggle) {
+                        const int th = u * 24 / 10, tw = u * 44 / 10;
+                        const int tx = right - tw, ty = cy - th / 2;
+                        p.box(tx, ty, tw, th, th / 2, r.on ? kAccent : kTrackOff, CLR_INVALID);
+                        const int kd = th - u * 6 / 10;
+                        p.ellipse(r.on ? tx + tw - kd - u * 3 / 10 : tx + u * 3 / 10, ty + u * 3 / 10, kd, kWhite);
+                        if (!r.value.empty()) {
+                            const int label_end = lx + p.measure(sel ? lfb : lf, label).cx + u * 2;
+                            const std::wstring v = p.fitted(nf, wide(r.value), tx - u * 3 / 2 - label_end);
+                            const SIZE vs = p.measure(nf, v);
+                            p.text(nf, kDim, tx - u * 3 / 2 - vs.cx, cy - vs.cy / 2, v);
+                        }
+                    } else if (r.kind == GuiKind::Choice) {
+                        // 0.32.270 (Nico: arrows too small for the mouse): two arrow buttons with the value between them
+                        // at a fixed width, so the arrows stay in one column
                         const std::wstring v = wide(r.value);
-                        const SIZE vs = p.measure(nf, v);
-                        p.text(nf, kDim, tx - u * 3 / 2 - vs.cx, cy - vs.cy / 2, v);
+                        const SIZE vs = p.measure(vf, v);
+                        const int ab = row_h * 3 / 4, vw = std::max(u * 15, static_cast<int>(vs.cx) + u * 2);
+                        const int rb = right + u, lb = rb - ab - vw - ab;
+                        HFONT af = p.font(20, FW_SEMIBOLD);
+                        const int abx[2] = {lb, rb - ab};
+                        for (int side = 0; side < 2; ++side) {
+                            const std::wstring g = side ? L"\x203A" : L"\x2039";
+                            const SIZE gs = p.measure(af, g);
+                            p.text(af, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
+                        }
+                        p.text(vf, sel ? kText : kText2, lb + ab + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
+                    } else {
+                        const int label_end = lx + p.measure(sel ? lfb : lf, label).cx + u * 2;
+                        const std::wstring v = p.fitted(vf, wide(r.value), right - label_end);
+                        const SIZE vs = p.measure(vf, v);
+                        p.text(vf, kText, right - vs.cx, cy - vs.cy / 2, v);
+                        if (r.kind == GuiKind::Progress && r.progress >= 0) {
+                            const int bw = rw - u * 4, bh = std::max(3, u * 4 / 10);
+                            p.box(lx, y + row_h - bh - u / 3, bw, bh, bh / 2, kTrackOff, CLR_INVALID);
+                            p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000),
+                                  bh, bh / 2, kAccent, CLR_INVALID);
+                        }
                     }
-                } else if (r.kind == GuiKind::Choice) {
-                    // 0.32.270 (Nico: arrows too small for the mouse): two arrow buttons with the value between them
-                    // at a fixed width, so the arrows stay in one column
-                    const std::wstring v = wide(r.value);
-                    const SIZE vs = p.measure(vf, v);
-                    const int ab = row_h * 3 / 4, vw = std::max(u * 15, static_cast<int>(vs.cx) + u * 2);
-                    const int rb = right + u, lb = rb - ab - vw - ab;
-                    HFONT af = p.font(20, FW_SEMIBOLD);
-                    const int abx[2] = {lb, rb - ab};
-                    for (int side = 0; side < 2; ++side) {
-                        const std::wstring g = side ? L"\x203A" : L"\x2039";
-                        const SIZE gs = p.measure(af, g);
-                        p.text(af, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10, g);
-                    }
-                    p.text(vf, sel ? kText : kText2, lb + ab + (vw - vs.cx) / 2, cy - vs.cy / 2, v);
-                } else {
-                    const std::wstring v = wide(r.value);
-                    const SIZE vs = p.measure(vf, v);
-                    p.text(vf, kText, right - vs.cx, cy - vs.cy / 2, v);
-                    if (r.kind == GuiKind::Progress && r.progress >= 0) {
-                        const int bw = rw - u * 4, bh = std::max(3, u * 4 / 10);
-                        p.box(lx, y + row_h - bh - u / 3, bw, bh, bh / 2, kTrackOff, CLR_INVALID);
-                        p.box(lx, y + row_h - bh - u / 3, std::max(bh, bw * std::clamp(r.progress, 0, 1000) / 1000), bh,
-                              bh / 2, kAccent, CLR_INVALID);
-                    }
+                    y += row_h + row_gap;
                 }
-                y += row_h + row_gap;
-            }
-            // A scroll bar right of the list whenever there are more rows than fit: a quiet track
-            // with a pink thumb for the part in view
-            if (n > kVisible) {
-                const int bw = std::max(3, u * 4 / 10), bx = rx + rw + u * 6 / 10;
-                const int track_h = list_h - row_gap;
-                const int thumb_h = std::max(u * 3, track_h * kVisible / n);
-                const int thumb_y = list_y + (track_h - thumb_h) * std::clamp(first, 0, n - kVisible) / (n - kVisible);
-                p.box(bx, list_y, bw, track_h, bw / 2, kTrackOff, CLR_INVALID);
-                p.box(bx, thumb_y, bw, thumb_h, bw / 2, kAccent, CLR_INVALID);
-            }
-            // scroll marks
-            HFONT mf = p.font(12, FW_SEMIBOLD);
-            if (first > 0) {
-                p.text(mf, kDim, rx + rw - u * 6, list_y - u * 2, L"\x25B2 more");
-            }
-            if (first + kVisible < n) {
-                p.text(mf, kDim, rx + rw - u * 6, list_y + list_h - u / 2, L"\x25BC more");
-            }
+                // A scroll bar right of the column whenever it has more rows than fit: a quiet track
+                // with a pink thumb for the part in view
+                const int span_n = span.hi - span.lo;
+                if (span_n > kVisible) {
+                    const int bw = std::max(3, u * 4 / 10), bx = rx + rw + u * 6 / 10;
+                    const int track_h = list_h - row_gap;
+                    const int thumb_h = std::max(u * 3, track_h * kVisible / span_n);
+                    const int thumb_y = list_y + (track_h - thumb_h) *
+                                                     std::clamp(first - span.lo, 0, span_n - kVisible) /
+                                                     (span_n - kVisible);
+                    p.box(bx, list_y, bw, track_h, bw / 2, kTrackOff, CLR_INVALID);
+                    p.box(bx, thumb_y, bw, thumb_h, bw / 2, kAccent, CLR_INVALID);
+                }
+                // scroll marks
+                HFONT mf = p.font(12, FW_SEMIBOLD);
+                if (first > span.lo) {
+                    p.text(mf, kDim, rx + rw - u * 6, list_y - u * 2, L"\x25B2 more");
+                }
+                if (first + kVisible < span.hi) {
+                    p.text(mf, kDim, rx + rw - u * 6, list_y + list_h - u / 2, L"\x25BC more");
+                }
+                // dev.156 (Nico): the column without the cursor fades towards the page colour, so the one in use
+                // stands out; X / square or Tab changes it
+                if (columns == 2 && column != column_of(*page, std::max(cur, 0))) {
+                    GdiFlush();
+                    const int x0 = std::max(0, rx - u), x1 = std::min(W, rx + rw + u * 2);
+                    const int y0 = std::max(0, list_y - u * 2), y1 = std::min(H, list_y + list_h + u);
+                    for (int yy = y0; yy < y1; ++yy)
+                        for (int xx = x0; xx < x1; ++xx) {
+                            uint8_t* d = &px[(static_cast<size_t>(yy) * W + xx) * 4];
+                            d[0] = static_cast<uint8_t>((d[0] * 2 + GetBValue(kPanel) * 3) / 5);
+                            d[1] = static_cast<uint8_t>((d[1] * 2 + GetGValue(kPanel) * 3) / 5);
+                            d[2] = static_cast<uint8_t>((d[2] * 2 + GetRValue(kPanel) * 3) / 5);
+                        }
+                    // dev.161 (Nico): over the faded column, which key brings the cursor there
+                    const Keys keys = keys_for(s.device, s.pad, s.setup);
+                    HFONT hf = p.font(15, FW_SEMIBOLD);
+                    const std::wstring what = L"Switch column";
+                    const SIZE ws = p.measure(hf, what);
+                    const int cap_h = u * 3;
+                    const int cap_w = p.keycap(0, 0, cap_h, keys.column, false);
+                    const int bw = ws.cx + u + cap_w + u * 4, bh = std::max<int>(ws.cy, cap_h) + u * 2;
+                    const int bx = rx + (rw - bw) / 2, by = list_y + (list_h - bh) / 2;
+                    p.box(bx, by, bw, bh, u * 8 / 10, kRaised, kControl);
+                    p.text(hf, kText, bx + u * 2, by + (bh - ws.cy) / 2, what);
+                    p.keycap(bx + u * 2 + ws.cx + u, by + (bh - cap_h) / 2, cap_h, keys.column);
+                }
+            } // column
         }
         // help box for the selected row, under the list
         {
@@ -923,7 +1074,31 @@ void render(const State& s)
                 }
             }
         }
-        const bool info = s.info_open;
+        const bool notes = s.notes_open;
+        if (notes) {
+            // the changelog over the whole window: title, the notes as GitHub lays them out, a scroll bar
+            p.fill(0, 0, W, H, kPanel);
+            const int nw = std::min(W - 2 * edge, u * 100), nx = (W - nw) / 2;
+            HFONT tf = p.font(32, FW_SEMIBOLD);
+            p.text(tf, kText, nx, top, wide(s.notes_title));
+            const int head = top + p.measure(tf, L"X").cy + u * 2;
+            p.fill(nx, head, nw, std::max(1, u / 10), kBorder);
+            const RECT area{nx, head + u * 3, nx + nw - u * 3, foot_y - u * 2};
+            const int area_h = area.bottom - area.top;
+            const int total = draw_markdown(mem, u, area, s.notes_scroll, s.notes);
+            const int most = std::max(0, total - area_h);
+            g_notes_most = most;
+            g_notes_page = std::max(u * 4, area_h - u * 4);
+            g_notes_step = u * 6;
+            if (most > 0) {
+                const int sw2 = std::max(3, u * 4 / 10), sx = nx + nw - sw2;
+                const int thumb_h = std::max(u * 3, area_h * area_h / total);
+                const int thumb_y = area.top + (area_h - thumb_h) * std::min(s.notes_scroll, most) / most;
+                p.box(sx, area.top, sw2, area_h, sw2 / 2, kTrackOff, CLR_INVALID);
+                p.box(sx, thumb_y, sw2, thumb_h, sw2 / 2, kAccent, CLR_INVALID);
+            }
+        }
+        const bool info = s.info_open && !notes;
         // footer: keys for the device in use
         if (!info) {
             // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
@@ -933,12 +1108,20 @@ void render(const State& s)
                                   0, L"Bahnschrift Condensed");
             HFONT kf = p.font(13, FW_BOLD);
             const int cap_h = u * 34 / 10, o = std::max(2, u / 4);
-            const int fy = y + (foot_h - cap_h) / 2;
-            const std::pair<std::wstring, std::wstring> items[] = {{k.move, L"MOVE"},
-                                                                   {k.change, L"CHANGE"},
-                                                                   {k.page_l + L" " + k.page_r, L"TAB"},
-                                                                   {k.select, L"SELECT"},
-                                                                   {k.close, s.setup ? L"DONE" : L"BACK"}};
+            const int fy = foot_y + (foot_h - cap_h) / 2;
+            std::vector<std::pair<std::wstring, std::wstring>> items;
+            if (notes) {
+                items = {{k.move, L"SCROLL"},
+                         {k.page_l + L" " + k.page_r, L"PAGE"},
+                         {k.column, L"GITHUB"},
+                         {k.close, L"BACK"}};
+            } else {
+                items = {{k.move, L"MOVE"}, {k.change, L"CHANGE"}, {k.page_l + L" " + k.page_r, L"TAB"}};
+                if (page && right_column_start(*page) >= 0)
+                    items.push_back({k.column, L"COLUMN"});
+                items.push_back({k.select, L"SELECT"});
+                items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
+            }
             auto key_w = [&](const std::wstring& cap) {
                 return std::max(cap_h, static_cast<int>(p.measure(kf, cap).cx) + u * 3 / 2);
             };
@@ -1038,7 +1221,8 @@ void render(const State& s)
     // the banner solid
     for (int y = 0; y < H; ++y)
         for (int x = 0; x < W; ++x) {
-            const bool in_banner = have_banner && y >= top && y < top + banner_h && x >= pad && x < pad + banner_w;
+            const bool in_banner =
+                have_banner && y >= top && y < top + banner_h && x >= banner_x && x < banner_x + banner_w;
             const int a = in_banner ? 255 : kAlpha;
             uint8_t* d = &px[(static_cast<size_t>(y) * W + x) * 4];
             d[0] = static_cast<uint8_t>(d[0] * a / 255);
@@ -1216,7 +1400,8 @@ void set_mask(uint16_t want)
     g_my_mask = want;
 }
 
-enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128 };
+// kColumn (dev.156, Nico): X / square or Tab switches between the two columns of a page
+enum : unsigned { kUp = 1, kDown = 2, kLeft = 4, kRight = 8, kA = 16, kB = 32, kLB = 64, kRB = 128, kColumn = 256 };
 
 unsigned read_buttons(bool* any_pad)
 {
@@ -1240,6 +1425,8 @@ unsigned read_buttons(bool* any_pad)
             b |= kLB;
         if (w & 0x0200)
             b |= kRB;
+        if (w & 0x4000)
+            b |= kColumn;
         constexpr int kStick = 20000;
         if (st.ly > kStick)
             b |= kUp;
@@ -1271,7 +1458,7 @@ unsigned read_buttons(bool* any_pad)
         if (down('E'))
             b |= kRB;
         if (down(VK_TAB))
-            b |= down(VK_SHIFT) ? kLB : kRB;
+            b |= kColumn;
     }
     return b;
 }
@@ -1472,6 +1659,12 @@ bool gui_in_setup()
     return g_state.open && g_state.setup;
 }
 
+int gui_page()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.page;
+}
+
 void gui_set_page(int page)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1502,6 +1695,17 @@ void gui_show_info(const std::string& title, const std::string& text)
     ++g_state.serial;
 }
 
+void gui_show_notes(const std::string& title, const std::string& markdown)
+{
+    std::vector<MarkdownBlock> doc = parse_markdown(markdown);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.notes_open = true;
+    g_state.notes_title = title;
+    g_state.notes = std::move(doc);
+    g_state.notes_scroll = 0;
+    ++g_state.serial;
+}
+
 void gui_set_random_hint(const std::string& keys, const std::string& pad)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1519,13 +1723,14 @@ void gui_set_content(const std::string& title, const std::string& version, std::
     for (size_t i = 0; same && i < pages.size(); ++i) {
         const GuiPage& a = pages[i];
         const GuiPage& b = g_state.pages[i];
-        same = a.name == b.name && a.intro == b.intro && a.rows.size() == b.rows.size();
+        same = a.name == b.name && a.intro == b.intro && a.right_from == b.right_from && a.rows.size() == b.rows.size();
         for (size_t j = 0; same && j < a.rows.size(); ++j) {
             const GuiRow& x = a.rows[j];
             const GuiRow& y = b.rows[j];
             same = x.kind == y.kind && x.id == y.id && x.label == y.label && x.help == y.help && x.value == y.value &&
                    x.on == y.on && x.progress == y.progress && x.recommended == y.recommended &&
-                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus;
+                   x.changed == y.changed && x.cards == y.cards && x.card == y.card && x.focus == y.focus &&
+                   x.headline == y.headline;
         }
     }
     if (same)
@@ -1604,6 +1809,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             if (!was_open) {
                 g_state.page = 0;
                 g_state.info_open = false;
+                g_state.notes_open = false;
             }
             g_state.waiting_vise = vise_menu_open;
             g_state.device = last_input_device();
@@ -1722,6 +1928,25 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         return out;
     std::lock_guard<std::mutex> lock(g_mutex);
     State& s = g_state;
+    if (s.notes_open) {
+        // the changelog: scroll, open the release page on GitHub, or close it (back to the menu)
+        const int most = g_notes_most.load();
+        if (fire & kB)
+            s.notes_open = false;
+        else if (fire & kColumn)
+            out.push_back({"upd_github", 0});
+        else if (fire & kUp)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
+        else if (fire & kDown)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
+        else if (fire & kLB)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
+        else if (fire & kRB)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
+        ++s.serial;
+        poke();
+        return out;
+    }
     if (s.info_open) {
         // the info window: scroll, or close it (back to the menu, which stays open)
         const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
@@ -1754,6 +1979,8 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         fix_cursor(s, s.page, 1);
         ++s.serial;
     }
+    if (fire & kColumn)
+        switch_column(s);
     if (fire & kUp)
         move_cursor(s, -1);
     else if (fire & kDown)

@@ -1,6 +1,8 @@
 // The random look itself: tags, style presets, hair types and colours, and rolling a new look.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/category_fixes.hpp"
+#include "shop/style_copies.hpp"
 
 #include <chrono>
 #include <array>
@@ -122,6 +124,21 @@ uint8_t hair_colour_family(uint32_t key)
 }
 
 } // namespace
+
+uint8_t hair_colour_family_unfixed(uint32_t kit) { return hair_colour_family(kit); }
+
+uint8_t hair_colour_family_of(uint32_t kit) { return category_of(FixList::HairColour, kit, true); }
+
+uint8_t hair_colour_family_listed(uint32_t kit)
+{
+    uint8_t family = 0;
+    if (category_fix(FixList::HairColour, kit, family))
+        return family;
+    const HairColourFamily* const end = std::end(kHairColourFamilies);
+    const HairColourFamily* const it = std::lower_bound(
+        std::begin(kHairColourFamilies), end, kit, [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
+    return it != end && it->kit == kit ? it->family : 0;
+}
 
 std::atomic<int> g_lucia_beard_change{-1};
 
@@ -551,17 +568,18 @@ void keep_hair_of_preferred_kind(RandomPools& hair)
         hair = std::move(q);
 }
 
-// Preferred hair colour family; a family no colour meets leaves the pool as it is.
+// Preferred hair colour family (with the corrections of shop/category_fixes.hpp); a family no colour meets leaves
+// the pool as it is.
 void keep_hair_colours_of_preferred_family(RandomPools& hair_colour)
 {
     if (g_random.hair_colour <= 0 || g_random.hair_colour >= kHairColourCount)
         return;
     RandomPools q;
     for (uint32_t k : hair_colour.npc)
-        if (hair_colour_family(k) == g_random.hair_colour)
+        if (hair_colour_family_of(k) == g_random.hair_colour)
             q.npc.push_back(k);
     for (uint32_t k : hair_colour.game)
-        if (hair_colour_family(k) == g_random.hair_colour)
+        if (hair_colour_family_of(k) == g_random.hair_colour)
             q.game.push_back(k);
     log_random("random look: hair color %s: %zu of %zu colors fit", kHairColourNames[g_random.hair_colour],
                q.npc.size() + q.game.size(), hair_colour.npc.size() + hair_colour.game.size());
@@ -836,9 +854,11 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     }
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted =
-        (model != kLuciaModel || g_options.lucia_beards) && (forced ? forced->beard
-                                                             : all  ? (tag_on(kTagBeard) || tag_on(kTagBeardColour))
-                                                                    : what == RandomWhat::Beard || beard_colour_only);
+        // The copy check shows beard and moustache colours on Lucia too (dev.179: else nothing was seen)
+        (model != kLuciaModel || g_options.lucia_beards || (forced && g_copy_check.load())) &&
+        (forced ? forced->beard
+         : all  ? (tag_on(kTagBeard) || tag_on(kTagBeardColour))
+                : what == RandomWhat::Beard || beard_colour_only);
     if (beard_wanted && !forced) {
         if (!beard_colour_only && (!all || tag_on(kTagBeard)))
             add(pick_themed(beard));

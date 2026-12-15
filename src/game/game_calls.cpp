@@ -9,6 +9,7 @@
 
 #include <vise.hpp>
 
+#include <array>
 #include <cstring>
 #include <algorithm>
 #include <iterator>
@@ -254,6 +255,20 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
            (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
 }
 
+// The item's guid when it sits in this slot under this parent (INVENTORY_GET_GUID_FROM_ITEMID with the parent given).
+bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint32_t item, uint32_t slot,
+                          uint64_t (&guid)[2])
+{
+    uint64_t asked[2] = {parent[0], parent[1]};
+    uint64_t res[4];
+    guid[0] = guid[1] = 0;
+    return call_inventory(
+               kGuidOfItem,
+               {inventory, reinterpret_cast<uint64_t>(&asked[0]), item, slot, reinterpret_cast<uint64_t>(&guid[0])},
+               res) &&
+           (res[0] & 0xFF) != 0 && (guid[0] != 0 || guid[1] != 0);
+}
+
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2])
 {
     return inventory_calls_ready() && guid_of_item(inventory, item, guid);
@@ -284,6 +299,7 @@ std::atomic<uint64_t> g_use_record_type{0};
 std::atomic<bool> g_use_up_enabled{true};
 
 void note_item_record_type(uint64_t type) { g_use_record_type.store(type, std::memory_order_relaxed); }
+uint64_t use_record_type() { return g_use_record_type.load(std::memory_order_relaxed); }
 void set_use_up_enabled(bool on) { g_use_up_enabled.store(on, std::memory_order_relaxed); }
 bool use_up_ready() { return g_use_up_enabled.load() && g_use_record_type.load() != 0 && inventory_calls_ready(); }
 
@@ -307,10 +323,20 @@ bool use_up_inventory_item(uint32_t inventory, uint32_t item)
 // handlers nothing else stops working.
 namespace {
 
-enum BookingCall : size_t { kAddItemByGuid, kItemPathset, kBookingCallCount };
+enum BookingCall : size_t {
+    kAddItemByGuid,
+    kItemPathset,
+    kItemsForSlot,
+    kChildrenInSlotCount,
+    kChildInSlot,
+    kBookingCallCount
+};
 constexpr NativeSite kBookingSites[kBookingCallCount] = {
     {"INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID", 0x89A26B655BE4EE2Cull, 0x03E89270u},
     {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_PATHSET", 0xCEE738C70BBAD317ull, 0x03E8D6A0u},
+    {"INVENTORY::_GET_ALL_INVENTORY_ITEMS_FOR_SLOT", 0x700BF7CCD29D042Bull, 0x03E849D0u},
+    {"INVENTORY::INVENTORY_GET_CHILDREN_IN_SLOT_COUNT", 0x60C53ABAFCC11B47ull, 0x03E8A0D0u},
+    {"INVENTORY::_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM", 0x4DA0A53541FEDA8Eull, 0x03E8A130u},
 };
 Handler g_booking_handlers[kBookingCallCount] = {};
 
@@ -348,37 +374,119 @@ bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4])
 // The script's add record (type_D21B3990DF027728), 0x50 bytes: +0 the record type (learnt from the game's own
 // check of one, native_aliases learn_add_record_type; other records have other types),
 // +8 a reason (E4DF46D5, the script's default), +0x14 an instance (empty: a new one), +0x24 the item, +0x28 the
-// count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C a slot, +0x40 the item's pathset
-// (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5), as the script asks it when the parent is empty).
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer)
+// count, +0x2C the parent instance (empty: the game places it by the pathset), +0x3C the slot under that parent,
+// +0x40 the item's pathset (_ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5); FFFFFFFF when a parent is given).
+namespace {
+
+constexpr uint32_t kBookReason = 0xE4DF46D5u;
+
+// The item's pathset, or that of the item it copies (place_like) when an NPC style's copied entries name none.
+// A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
+// signed test took for "none" in 0.32.377). 0: none, or the call is missing.
+uint32_t booking_pathset(uint32_t item, uint32_t place_like)
 {
-    constexpr uint32_t kReason = 0xE4DF46D5u;
+    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
+    uint64_t res[4];
+    for (const uint32_t asked : {item, place_like})
+        if (asked && call_booking(kItemPathset, {asked, kBookReason, 0}, res) &&
+            is_pathset(static_cast<uint32_t>(res[0])))
+            return static_cast<uint32_t>(res[0]);
+    return 0;
+}
+
+} // namespace
+
+// Where the game itself puts the item: _GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventory, item, pathset, 1, &array), the
+// call the shops' scripts read their put-in record's slot from (shared.cs func_0101D7 via func_03747A). The array
+// object keeps its count at +8, its entry size (0x20) at +0x10 and its entries from +0x28; an entry holds the parent
+// instance (+0), the item (+0x10), the slot (+0x14) and the quantity (+0x18), also for an item the inventory does not
+// hold yet (watch lines 2026-12-12 23:30: beard D34B1C10 -> parent 80000000:459582302BBD3F, slot 1EEEB258; the
+// shop's own add record of beard 078C943A names that same parent and slot).
+std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like)
+{
+    std::vector<BookPlace> places;
+    const uint32_t pathset = booking_pathset(item, place_like);
+    uint64_t array = 0, res[4];
+    if (!pathset ||
+        !call_booking(kItemsForSlot, {inventory, item, pathset, 1, reinterpret_cast<uint64_t>(&array)}, res))
+        return places;
+    const auto* head = reinterpret_cast<const uint64_t*>(array);
+    if (array < 0x10000 || (array & 7) || !readable(head, 0x28) || static_cast<uint32_t>(head[2]) != 0x20)
+        return places;
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(head[1]), 32);
+    for (uint32_t i = 0; i < count; ++i) {
+        const auto* entry = reinterpret_cast<const uint8_t*>(array + 0x28 + i * 0x20);
+        if (!readable(entry, 0x20))
+            break;
+        BookPlace place;
+        std::memcpy(place.parent, entry, 16);
+        std::memcpy(&place.item, entry + 0x10, 4);
+        std::memcpy(&place.slot, entry + 0x14, 4);
+        std::memcpy(&place.quantity, entry + 0x18, 4);
+        places.push_back(place);
+    }
+    return places;
+}
+
+bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place)
+{
+    for (const BookPlace& p : booking_places_of(inventory, item, place_like))
+        if (p.item == item && p.slot && p.slot != 0xFFFFFFFFu && (p.parent[0] || p.parent[1])) {
+            place = p;
+            return true;
+        }
+    place = BookPlace{};
+    return false;
+}
+
+// What a slot under a parent holds: INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent*, slot) and
+// _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out) with a 64-byte record (shared.cs
+// func_00F98A). Research: how the game holds several tattoos (dev.84).
+std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const uint64_t (&parent)[2], uint32_t slot)
+{
+    std::vector<std::array<uint8_t, 64>> children;
+    uint64_t asked[2] = {parent[0], parent[1]}, res[4];
+    if (!call_booking(kChildrenInSlotCount, {inventory, reinterpret_cast<uint64_t>(&asked[0]), slot}, res))
+        return children;
+    const int count = std::min(static_cast<int>(static_cast<int32_t>(res[0])), 512);
+    for (int i = 0; i < count; ++i) {
+        alignas(8) std::array<uint8_t, 64> record{};
+        asked[0] = parent[0];
+        asked[1] = parent[1];
+        if (call_booking(kChildInSlot,
+                         {inventory, reinterpret_cast<uint64_t>(&asked[0]), slot, static_cast<uint64_t>(i),
+                          reinterpret_cast<uint64_t>(record.data())},
+                         res) &&
+            (res[0] & 0xFF))
+            children.push_back(record);
+    }
+    return children;
+}
+
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer,
+                             const BookPlace* place)
+{
     if (game_answer)
         *game_answer = -1;
     if (!booking_ready() || !inventory_calls_ready())
         return BookItem::CallsMissing;
     uint64_t res[4];
-    // An NPC style's copied entries name no place: the item it copies (place_like) does, the same kind of place.
-    // A pathset is an unsigned hash: the script refuses only 0 and FFFFFFFF (all tattoos answer 8545861F, which a
-    // signed test took for "none" in 0.32.377).
-    const auto is_pathset = [](uint32_t p) { return p != 0 && p != 0xFFFFFFFFu; };
-    uint32_t pathset = 0;
-    for (const uint32_t asked : {item, place_like}) {
-        if (!asked || is_pathset(pathset))
-            continue;
-        if (!call_booking(kItemPathset, {asked, kReason, 0}, res))
-            return BookItem::CallsMissing;
-        pathset = static_cast<uint32_t>(res[0]);
-    }
-    if (!is_pathset(pathset))
+    // With a place the record names it like the shop's own (parent + slot, pathset FFFFFFFF); without one the game
+    // places the item by its pathset, where it is held but cannot be worn (count 1, never a worn mark, 2026-12-15).
+    const uint32_t pathset = place ? 0xFFFFFFFFu : booking_pathset(item, place_like);
+    if (!pathset)
         return BookItem::NoPathset;
     alignas(8) uint8_t record[0x50] = {};
     const uint64_t type = g_add_record_type.load(std::memory_order_relaxed);
     std::memcpy(record + 0x00, &type, 8);
-    std::memcpy(record + 0x08, &kReason, 4);
+    std::memcpy(record + 0x08, &kBookReason, 4);
     std::memcpy(record + 0x24, &item, 4);
     const int32_t count = 1;
     std::memcpy(record + 0x28, &count, 4);
+    if (place) {
+        std::memcpy(record + 0x2C, place->parent, 16);
+        std::memcpy(record + 0x3C, &place->slot, 4);
+    }
     std::memcpy(record + 0x40, &pathset, 4);
     if (!call_booking(kAddItemByGuid, {inventory, reinterpret_cast<uint64_t>(record)}, res))
         return BookItem::CallsMissing;
@@ -520,6 +628,46 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
     return true;
 }
 
+// 1.1.0-dev.167: the whole pool, for the barber's priority (an NPC 40 m away held a beard's parts with the old shape,
+// log 2026-12-15 18:20). Same pool table and in-use test as nearby_peds; the pool's +0xC and +0x10 are the two size
+// fields the game's pool statistics read (0x88AE4A): the larger one bounds the walk, both must be sane, and the
+// per-index words and the items are checked readable() before they are read.
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2])
+{
+    out.clear();
+    size_read[0] = size_read[1] = 0;
+    constexpr uintptr_t kEntityPools = 0x0ABBE7C0, kHandleOfEntity = 0x01FBBAC0, kSkipEntity = 0x04E59120;
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return false;
+    const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
+    const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
+    if (!pool || !readable(pool, 0x34))
+        return false;
+    size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
+    size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
+    const uint32_t size = std::max(size_read[0], size_read[1]);
+    const uint32_t stride = *reinterpret_cast<const uint32_t*>(pool + 8);
+    const uint32_t* words = *reinterpret_cast<const uint32_t* const*>(pool + 0x28);
+    const uint32_t mask = *reinterpret_cast<const uint32_t*>(pool + 0x30);
+    uint8_t* base = *reinterpret_cast<uint8_t* const*>(pool);
+    if (!size || size > 0x4000 || (w.id & 0x1FFFF) >= size || stride < 0xA0 || stride > 0x10000 || !mask || !base ||
+        !words || !readable(words, size_t(size) * 4) || !readable(base, size_t(size) * stride))
+        return false;
+    for (uint32_t idx = 0; idx < size; ++idx) {
+        if ((words[idx] & mask) != mask)
+            continue;
+        uint8_t* entity = base + size_t(idx) * stride;
+        if (reinterpret_cast<bool (*)(uint32_t)>(w.base + kSkipEntity)(*reinterpret_cast<uint32_t*>(entity + 0x9C)))
+            continue;
+        alignas(16) uint64_t h[2] = {0, 0};
+        reinterpret_cast<void (*)(void*, uint64_t*, int)>(w.base + kHandleOfEntity)(entity, h, 2);
+        if (h[0] || h[1])
+            out.push_back({h[0], h[1]});
+    }
+    return true;
+}
+
 int kit_known_for_ped(EntityHandle ped, uint32_t kit)
 {
     const Wearer w = wearer_of(ped);
@@ -561,11 +709,23 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
         if (it != known.end())
             return it->second;
     }
+    // An item the game had no answer for is asked again only after 30 s, not at every call.
+    static std::unordered_map<uint32_t, std::pair<uint64_t, std::vector<uint32_t>>> missed;
+    const uint64_t now = GetTickCount64();
+    {
+        std::lock_guard<SafeMutex> g(known_mutex);
+        const auto it = missed.find(item);
+        if (it != missed.end() && now - it->second.first < 30000)
+            return it->second.second;
+    }
     std::vector<uint32_t> kits;
     const uint32_t named = kit_of_item(item);
     const uintptr_t base = find_game_image();
-    if (!named || !base)
+    if (!named || !base) {
+        std::lock_guard<SafeMutex> g(known_mutex);
+        missed[item] = {now, kits};
         return kits;
+    }
     uint8_t* tables = *reinterpret_cast<uint8_t**>(base + kOutfitTables);
     const uint8_t* rec =
         tables ? reinterpret_cast<const uint8_t* (*)(uint8_t*, uint32_t)>(base + kOutfitOfTable)(tables, named)
@@ -580,10 +740,11 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     const bool found = !kits.empty();
     if (!found)
         kits.push_back(named);
-    if (found || named == item) { // an outfit not found yet may be found later: not remembered
-        std::lock_guard<SafeMutex> g(known_mutex);
+    std::lock_guard<SafeMutex> g(known_mutex);
+    if (found || named == item) // an outfit not found yet may be found later: not remembered
         known[item] = kits;
-    }
+    else
+        missed[item] = {now, kits};
     return kits;
 }
 

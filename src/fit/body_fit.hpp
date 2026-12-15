@@ -61,6 +61,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
 // In loading screens before a body is known: the last played body's converted files on before the look loads
 void body_fit_early_tick(double dt);
 void body_fit_on_preview(uint32_t kit);
+size_t body_fit_forget_shop_previews(); // the shop is left: previewed styles no longer hold slots (returns how many)
 // Fits the worn kits now (the dressing loading the look); returns those whose parts changed
 std::vector<uint32_t> body_fit_fit_worn_now(const std::vector<uint32_t>& kits);
 // Every frame (game thread): goes on with a pass over the converted files that is under way
@@ -74,6 +75,7 @@ bool body_fit_any_stuck();
 std::string body_fit_stuck_text(); // "N slots: <hash/type> ..." for the log
 std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits); // The other character's ped
 bool body_fit_companion_any_stuck();
+bool body_fit_companion_shares_slots(); // The other character holds a slot the played character needs
 // Kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
 bool body_fit_companion_refit(); // Parts of a kit the other character wears changed: dress that ped again
@@ -86,6 +88,10 @@ bool body_fit_kit_free(uint32_t kit);
 bool body_fit_take_busy_report(uint32_t& kit, std::vector<size_t>& slots);
 // A part model of the kit (or its base kits) or one of its strand parts is one of these slots
 bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots);
+// Every one of these slots streams the file converted for the played body now (or can never: failed, never swapped)
+bool body_fit_slots_swapped(const std::vector<size_t>& slots);
+// Parts of a kit that do not stream the file converted for the played body yet (shop tile looked at)
+bool body_fit_kit_unswapped_slots(uint32_t kit, std::vector<size_t>& slots);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops

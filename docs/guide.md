@@ -16,6 +16,7 @@ how it works inside. For the short version, see the [README](../README.md).
 - [Settings](#settings): [The mod's menu](#the-mods-menu) · [Switches](#switches) · [Texts](#texts) · [Logo and symbol](#logo-and-symbol) · [Files](#files) · [Logs](#logs)
 - [Other mods](#other-mods)
 - [Known issues](#known-issues)
+- [Help sort the styles](#help-sorting): [Sort styles](#sort-styles-into-the-right-tabs) · [Find copies](#find-styles-that-look-the-same) · [Send in your sorting](#send-in-your-sorting)
 - [Found a bug?](#found-a-bug)
 - [For modders](#for-modders): [How it works](#how-it-works) · [Notes for other modders](#notes-for-other-modders) · [All styles at a glance](#all-styles-at-a-glance) · [Building](#building)
 - [Credits, license and copyright](#credits-and-license)
@@ -120,6 +121,14 @@ release 1.1.0 on, the new copy takes over the shop visit of the old one: make-up
 tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
+**Updates in game** (from release 1.1.0 on): when a newer release is out, a window of the mod asks at game start:
+**Start update**, **Later** (asks again at the next start) or **Open changelog** (full screen as on GitHub; X / square or Tab opens the release page). **Start update** downloads the
+setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
+`plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
+game if the release needs a restart or VISE's plugin watch is off. If the install fails, your old files are put back.
+**About** has the same buttons under Updates; the switches are `check_updates`, `update_check_minutes` and
+`auto_update` (see [Switches](#switches)). Nothing is installed without your pick.
+
 **Version numbers** follow [Semantic Versioning](https://semver.org): a release is `MAJOR.MINOR.PATCH` (1.1.0); the
 middle number goes up for new features, the last one for fixes only, the first one when something old stops working.
 A test build between two releases carries the coming release's number and a build number, such as `1.1.0-dev.51`, and
@@ -131,7 +140,7 @@ counts as older than that release. The update check and the setup only ever offe
 
 ### Uninstalling
 
-1. **Recommended first:** in game, open the mod's menu, go to **Help** and use **Remove all styles of the mod** for
+1. **Recommended first:** in game, open the mod's menu, go to **Remove styles** and use **Remove all styles of the mod** for
    Jason and for Lucia, then save, so your saves don't keep NPC styles that the game can't show without the mod.
 2. Close the game and run **Uninstall ExtendedShops** (in Windows under *Installed apps*, or
    `bin\plugins\ExtendedShops\Uninstall ExtendedShops.exe`). It keeps your settings unless you tell it otherwise.
@@ -197,9 +206,9 @@ like the game's own.
 
 | Shop | What's new |
 |---|---|
-| **Barber / hair salon** | Every hairstyle, beard, colour and make-up of the game, an **NPCs** tab with the NPC hairstyles and a **Variants** tab, NPC tabs for hair colours and make-up, NPC beards and beard colours, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** in the main list |
+| **Barber / hair salon** | Every hairstyle, beard, colour and make-up of the game, the NPC hairstyles by length and style (Short ... Mohawk) and a **Variants** tab, NPC hair colours by colour family, NPC make-up, NPC beards and moustaches and their colours, a **Jason** or **Lucia** tab for the other character's styles, **Remove Mod Styles** in the main list |
 | **Tattoo studio** | Every tattoo, piercing and grillz, an NPC tab for every tattoo zone and for piercings, the gang face tattoos under Head & Neck, NPC grillz, the other character's tattoos, **Remove Mod Tattoos / Piercings / Grillz** beside Grillz |
-| **Nail salon** | Every nail style, plus an **NPCs** tab with the NPC nails |
+| **Nail salon** | Every nail style, plus **Fingernails** and **Toenails** tabs with the NPC nails |
 
 - **Whole shop lists:** every branch offers everything any shop of its kind sells. Or, if you prefer, shops with their
   own range like in the original game (`all_styles_everywhere=0`): each sells its own fixed part of the new styles, and
@@ -224,11 +233,16 @@ like the game's own.
 
 - **5,171 NPC styles as shop items:** hairstyles, beards and moustaches, hair and beard colours, make-up, tattoos,
   piercings, nails and grillz that the game only puts on NPCs, each next to the shop items of the same kind
-- **NPC tabs for each kind:** NPC hairstyles, hair colours, make-up and nails, every tattoo zone and the piercings get
-  an **NPCs** tab of their own. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
+- **NPC tabs for each kind:** the barber's NPC hairstyles are in **Short**, **Medium**, **Long**, **Braids**,
+  **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk**, NPC beards and moustaches (and their colours) have a
+  tab each, NPC hair colours one per colour family (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
+  **Red & Fantasy**, **Other Colors**), NPC make-up one tab per kind, one of each kind worn at once (**Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**,
+  **Brow Makeup**, **Lashes**, **Other Makeup**). The nail salon has **Fingernails** and **Toenails**, the tattoo
+  studio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** and **Other Piercings**, and every tattoo zone an
+  **NPCs** tab. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
   own items and one for the NPC styles
 - **Variants tab:** NPC hairstyles that use the 3D model of a hairstyle the game sells are in a **Variants** tab
-  behind the NPC tab, so the NPC tab shows the hairstyles only the mod brings
+  behind the hair kind tabs, so those show the hairstyles only the mod brings
 - **Gang face tattoos:** the NPC face tattoos in the tattoo studio under Head & Neck
 - **Names, logo and badge:** NPC styles get readable names ("NPC Hairstyle 12"), the ExtendedShops logo on their tile
   instead of an empty picture, and the mod's name where the game shows a pack name, so you can always tell them from
@@ -314,17 +328,17 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The Help page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
-  <sub>The Help page of the mod's menu takes the mod's styles off without a shop</sub>
+  <img src="screenshots/menu-help.jpg?v=2" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <sub>The Remove styles page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 
-The quickest way is the mod's menu: **Help** takes off all styles of the mod, or one kind, right away and without a
-shop. The shops also get entries of the mod's own, each with a single tile (`remove_entry=0` switches them off from
+The quickest way is the mod's menu: **Remove styles** takes off all styles of the mod, or one kind, right away and without a
+shop. The shops also get entries of the mod's own with tiles that take styles off (`remove_entry=0` switches them off from
 the next game start):
 
 | Shop | Entry | Takes off |
 |---|---|---|
-| Barber / hair salon | **Remove Mod Styles**, in the main list | hair, beards, brows and make-up |
+| Barber / hair salon | **Remove Mod Styles**, in the main list | one kind per tile: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (make-up and brows) |
 | Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
 | Nail salon | **Remove Mod Nails**, a tab | nails |
 
@@ -352,24 +366,26 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The NPC style conversion page"><br><sub>The NPC style conversion page</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
   </tr>
 </table>
 
 | Page | What it holds |
 |---|---|
 | **Start** | The four presets: Immersive, Complete, Lite, Custom |
-| **Settings** | What the barbers, tattoo studios and nail salons sell: locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop |
-| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, the keys inside its panel, reporting a wrong style in a shop |
-| **NPC style conversion** | Which kinds are fitted to your body, start and progress, how to report a wrong style |
-| **Messages** | How many messages the mod shows and where (in a small window of the mod's own), button symbols, a check for new releases at game start |
-| **Help** | Take off all styles of the mod, or one kind, without a shop |
-| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, the newest log lines |
-| **Logs** | The log files with their sizes, open the log folder, remove old logs, clear all logs |
-| **Install** | Whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles), mods known to clash with it, the other mods VISE and the runner loaded, check again |
-| **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
+| **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols |
+| **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
+| **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
+| **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
+| **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
+| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
+| **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
+| **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
-**Status**, **Logs** and **Install** come with release 1.1.0.
+Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
+to the other one. The column not in use is drawn faded.
+
+**Status** and **Logs** come with release 1.1.0.
 
 The bottom row shows the keys for the device you use:
 
@@ -379,7 +395,15 @@ The bottom row shows the keys for the device you use:
 | Change value | D-pad left / right | <kbd>←</kbd> <kbd>→</kbd> |
 | Confirm | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Switch tab | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Switch column | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
+
+#### Sort & check
+
+Some of the thousands of NPC styles land in the wrong tab, and some look the same as another style. This page
+fixes that in game: **Sort styles into the right tabs**, **Find styles that look the same** and **Export my
+sorting**, to send your sorting in so it becomes the default for every player. How it works, step by step:
+[Help sort the styles](#help-sorting).
 
 ### Switches
 
@@ -403,7 +427,7 @@ Changes in the ini are read at the next game start.
 | `missing_tabs` | 1 | With `cross_character`: a shop also gets the tabs only the other character's shop has |
 | `partner_tab` | 1 | With `missing_tabs`: the other character's styles go into an extra tab per row (**Jason** / **Lucia**) instead of being mixed in |
 | `npc_styles` | 1 | NPC styles as extra shop items |
-| `npc_tab` | 1 | NPC hairstyles (barber) and NPC nails (nail salon) get a tab of their own; `0` puts them into *Special* and the salon's own tabs |
+| `npc_tab` | 1 | NPC hairstyles (barber: Short, Medium, Long, Dreads) and NPC nails (nail salon) get tabs of their own; `0` puts them into *Special* and the salon's own tabs |
 | `hair_variant_tiles` | 1 | NPC hairstyles with the same 3D model are one tile; D-pad up / down (arrow keys) step through its variants. `0`: every hairstyle a tile of its own. Needs a game restart |
 | `hair_variant_native` | 1 | With `hair_variant_tiles`: the variant tiles use the game's own variant groups, as in the tattoo studio |
 | `hair_variants_tab` | 1 | NPC hairstyles that use the 3D model of a game hairstyle go into a **Variants** tab behind the NPC tab. Needs `npc_tab` and a game restart |
@@ -414,7 +438,7 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
-| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side and the copy check in the random look panel, see [copy-check.md](copy-check.md). Needs a game restart |
+| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`). Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
@@ -424,7 +448,7 @@ Changes in the ini are read at the next game start.
 | `npc_tiles_always` | 1 | The shop menus list every NPC style from the start, also while its NPC outfit is not loaded yet; the outfit is loaded when the tile is shown |
 | `book_npc_styles` | 1 | A bought NPC style goes into the inventory like a real one |
 | `redress_after_load` | 1 | The mod remembers bought NPC styles itself and puts them back on after loading a save |
-| `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (hair, beards, brows, make-up) and three in the tattoo studios (tattoos, piercings, grillz) |
+| `remove_entry` | 1 | Menu entries that take the mod's styles off the current character again, one at the barbers (tiles for hairstyles, beards, make-up with brows) and three in the tattoo studios (tattoos, piercings, grillz) |
 | `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
 | `remove_nails_entry` | 1 | With `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `remove_alert` | 0 | In test: the message after a removal is the game's alert screen with a button instead of a message card |
@@ -451,7 +475,7 @@ Changes in the ini are read at the next game start.
 | `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
-| `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body |
+| `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body. In a shop, NPCs anywhere around that wear the hairstyle or beard you look at get another one (or none) until you leave |
 | `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
 | `logo_size` | 75 | Size of the logo on the tiles, in percent |
@@ -477,7 +501,8 @@ example to translate them or to give the mod another name. The mod's own menu an
 | `variants_tab` | `Variants` (tab of the hairstyle variants) |
 | `own_tab` | `Standard` (tab of the game's own items in Facial Hair Color and Grillz) |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tile` | `Remove Mod Styles` (barber's menu entry), `Remove all mod styles` (its tile) |
+| `remove_entry`, `remove_tile` | `Remove Mod Styles` (barber's menu entry), `Remove Mod Hairstyles` (its first tile) |
+| `remove_beards_tile`, `remove_makeup_tile` | `Remove Mod Beards`, `Remove Mod Make-up` (its other tiles) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (tattoo studio's menu entries) |
 | `remove_nails` | `Remove Mod Nails` (nail salon's tab) |
 | `remove_all_tattoos`, `remove_all_piercings` | `Remove All Tattoos`, `Remove All Piercings` (the second tiles) |
@@ -508,7 +533,7 @@ All in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
-| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Install page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | `install_check_seen.txt` | The clashing mods the install check has already told you about (each is told once) |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
@@ -518,7 +543,9 @@ All in `bin\plugins\ExtendedShops\`:
 | `esconvert.exe`, `convert_models.txt` | The converter and the list of models it converts |
 | `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
 | `reported_styles.txt` | Styles you reported as looking wrong |
-| `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
+| `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Your sorting from the Sort & check page: styles moved to another tab, styles checked for copies, the export of both |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
@@ -539,8 +566,10 @@ where it crashed. A crash it could not see is named at the next start.
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
 `CONV-E01`; [logging.md](logging.md) lists them with their meaning and likely cause. The same line many times in a row
-is written once, followed by `same as above xN`. Logs rotate by themselves: a full file goes to `logs\archive\`, the last
-session's files are kept as `.previous.log`, and archived files are deleted after 14 days. The mod's menu shows them on
+is written once, followed by `same as above xN`. Logs rotate by themselves: a full file (4 MB for `ExtendedShops.log`, 2 MB for a
+part) goes to `logs\archive\`, the last session's files are kept as `.previous.log` and go to the archive at the next
+start, and archived files are deleted after 14 days or when the archive grows above 64 MB (oldest first). After an
+update the first start also removes log files of earlier versions that nothing writes any more. The mod's menu shows them on
 the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (with
 `developer=1`: `all` or a list such as `styles,convert`), `archive_days`, `archive_mb`.
 
@@ -548,11 +577,12 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 <img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
 
-- **Character editors and trainers** (for example the Modmee Character Editor): work side by side. As soon as another
-  mod dresses the player, ExtendedShops notices it, stops putting its own styles back on for the rest of the session
-  instead of fighting it, and shows a short message. It notices it in two ways: the other mod uses the game's dressing
-  natives, or a bought NPC style is taken off again three times within a minute after ExtendedShops put it back on.
-  Set `other_look_mods=0` if you want ExtendedShops to keep re-dressing.
+- **Character editors and trainers** (for example the Modmee Character Editor): work side by side. ExtendedShops
+  puts its styles on only at fixed moments (loading a save, switching characters, buying one) and never checks on a
+  timer whether they are still on. When another mod or the game changes your look afterwards, that look stays: the
+  NPC styles it takes off simply stay off. When the other mod dresses you through the game's dressing natives, ExtendedShops also stops putting its
+  styles on for the rest of the session and shows a short message. Set `other_look_mods=0` if you want ExtendedShops to
+  keep dressing at those moments anyway.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.
@@ -564,16 +594,113 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
-  game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
-- **Beards next to NPCs:** now and then a beard can still sit wrong (upper lip, chin) when an NPC a bit further away
-  wears the same beard. A fix is planned for a later update.
-- **Make-up tick after buying:** when you buy a make-up of another kind, the tick can stay on your old make-up until
-  the menu is drawn again (for example when you move on), because the game knows only one worn make-up at a time.
+- **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
+  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
+  everyone. A fix is planned for a coming update, together with the same-style fix below.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
+- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
+  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
+  NPCs that wear it get a different style for that moment. A copy per character is planned.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+
+<a name="help-sorting"></a>
+
+<img src="images/readme/section-sorting.jpg" alt="Help sort the styles" width="100%">
+
+The mod files thousands of NPC styles into the shop tabs by itself, from the game's data. Some land in the wrong tab
+(a medium hairstyle among the short ones, an earring among the nose piercings), and some look exactly like another
+style. You can fix both in game in a few minutes, and when you send in your sorting, it becomes the default for every
+player. Nothing is bought, and your own look comes back when you stop.
+
+### Start
+
+1. Open the mod's menu (pause menu → **ExtendedShops**, or vise-menu).
+2. Go to the page **Sort & check** with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>Q</kbd> <kbd>E</kbd>.
+3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
+   character's face and the tool's panel opens. Every style is put on your character in turn.
+
+<!-- Picture: the Sort & check page of the mod's menu (docs/screenshots/menu-sort-check.jpg) -->
+
+The panel always lists its buttons at the bottom, for the controller or keyboard you use.
+
+### Sort styles into the right tabs
+
+The panel is called **Sort styles**. It shows one tab of one list at a time: the list on top (for example
+*Hairstyles*), the tab open now in capitals (for example *SHORT*), then the style your character wears ("Style 3 of
+120") and every tab of the list. The cursor starts on the tab the style is in now (`filed here`).
+
+1. Look at the style. Turn the camera with <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Del</kbd> (front, left, back, right),
+   for example to see a ponytail or a bun.
+2. Is it in the right tab? Press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>: the next style goes on.
+3. Wrong tab? Pick the right one with up / down, then <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The line under
+   the list says in plain words what belongs in the tab you picked. The style is moved and the next one goes on.
+4. When a tab is done, open the next one with <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> /
+   <kbd>PgUp</kbd> <kbd>PgDn</kbd>. After the last tab of a list comes the next list.
+5. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it opens on the tab you left.
+
+<!-- Picture: the Sort styles panel with a hairstyle on the character (docs/screenshots/sort-styles.jpg) -->
+
+Other buttons: left / right shows another style without moving anything; <kbd>Y</kbd> / <kbd>△</kbd> /
+<kbd>Space</kbd> plays through the tab by itself (again to pause). Moving a style back to the tab marked `mod's own`
+undoes your change.
+
+| List | Tabs and what belongs in them |
+|---|---|
+| **Hairstyles** | **Short**: above the ears · **Medium**: down to the chin or shoulders · **Long**: past the shoulders · **Braids**: cornrows, box braids, French braids, pigtails · **Buns**: tied up into a knot on the head (also half bun, top knot) · **Ponytails**: tied back into one tail · **Dreads**: dreadlocks · **Afro**: big round natural curls (also afro puffs) · **Mohawk**: a strip of hair in the middle, the sides shaved or short |
+| **Hair colours** | **Blonde**: golden or yellow · **Brown**: light to dark · **Black** · **Platinum**: very light, silver-white · **Bleach Blonde**: bleached, light yellowish white · **Red & Fantasy**: red, ginger and unnatural colours (blue, pink, green ...) · **Other**: grey, mixed, two-tone |
+| **Beards** | **Beard**: on chin and cheeks (also stubble, goatee) · **Moustache**: hair above the upper lip only |
+| **Piercings** | **Set**: several piercings in one style · **Earring**: lobe or upper ear · **Nose** · **Lips**: in or around the lips · **Brows**: in the eyebrow · **Other**: none of these |
+| **Moustache colours**, **Beard colours** | **Black**, **Brown**, **Blonde**, **Red** (also ginger), **Grey & White** (also silver), **Green**, **Blue**, **Other** (pink, purple, mixed). They all start in **Not sorted**: the game's data has no colour name for them |
+
+How to decide:
+- Sort by what you see on your character, not by the style's name.
+- A style that fits two tabs goes where a player would look for it first: long braids under **Braids**, a long
+  ponytail under **Ponytails**.
+- Not sure? Press <kbd>A</kbd> on the tab it is in and go on. A wrong move does more harm than none.
+
+Your moves are saved at once in `category_fixes.txt` beside the ini. The shops show them **after a game restart**.
+
+### Find styles that look the same
+
+The panel is called **Find copies**. Some NPC styles have the same game data as another style; most look the same,
+a few do not (the look can come from somewhere else). Styles whose data proves the same look (336 hair and beard
+colours and hairstyles) are already out of the mod; the groups here are the ones only your eyes can decide. The tool shows them group by group: **D** groups (styles with
+the same data), **H** groups (a hairstyle of the game and the NPC hairstyles made from the same 3D model) and **U1**
+/ **U2** (moustache and beard colours that no shop sells).
+
+1. Switch through the styles of the group with left / right. <kbd>Y</kbd> / <kbd>△</kbd> / <kbd>Space</kbd> plays the
+   group round and round.
+2. All the same? Press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd> (**Yes, the same**).
+   Any difference, even only the colour or a detail at the back? Press <kbd>X</kbd> / <kbd>□</kbd> / <kbd>Del</kbd>
+   (**No, they differ**).
+3. Up / down goes to the next or previous group.
+4. Stop with <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>. Next time it goes on where you stopped.
+
+<!-- Picture: the Find copies panel with a group of hairstyles (docs/screenshots/find-copies.jpg) -->
+
+In **U1** and **U2** each row is one colour: mark every colour that looks different from the rest with <kbd>X</kbd> /
+<kbd>□</kbd> / <kbd>Del</kbd> (**Outlier**, again to undo), then press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>
+(**All others same**). <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd>
+moves the style shown one place up or down, so that similar styles stand side by side.
+
+Your answers are saved in `copy_check.txt` beside the ini. Of a group you called the same, the shops list only the
+first style **from the next game start**, in every tab (a style of the game always stays). The Sort & check page
+shows how far you got ("12 of 485 groups checked").
+
+### Send in your sorting
+
+1. On the Sort & check page press **Export my sorting**. It writes both lists into one file,
+   `plugins\ExtendedShops\exports\ExtendedShops_sorting_<date>_<time>.txt`, and opens the folder with the file marked.
+   The file holds only the styles' keys and names, your answers and the mod's version, nothing about you or your PC.
+2. [Open a new issue on GitHub](https://github.com/iMex6K/ExtendedShops/issues/new) (a free GitHub account is
+   needed), title it *Sorting export*, drag the file into the text box and submit. Add a line if a style caught your
+   eye (one that looks broken goes into a [bug report](#found-a-bug) instead).
+3. With the next update, your sorting is in the mod for everyone. A style you moved yourself keeps your choice, also
+   after updates.
+
+The mod sends nothing by itself. All buttons and details of both tools: [copy-check.md](copy-check.md).
 
 <a name="found-a-bug"></a>
 
@@ -583,8 +710,14 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
-**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of
-`vise.log`, `summary.txt`, the end of `ExtendedShops.log` and of every part's log; nothing is sent). Attach it, or add by hand:
+**Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
+runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
+`logs\*.log`, `summary.txt`, the `.previous` files, the parts of this session that rotation moved to `logs\archive\`,
+`install_check.txt`; older archived sessions stay home). Your Windows user name in paths and the
+computer name are replaced by `<user>` and `<pc>`. Then the bug report form opens in your browser (version, runner and
+start already filled in), the folder opens with the zip marked, and the zip is on the clipboard. The mod sends nothing:
+drag the zip into the form (or paste it with Ctrl+V), write what happened and submit. A web address cannot carry a file,
+and GitHub takes attachments only from your signed-in browser. Without the menu, add by hand:
 
 1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
    `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.
@@ -639,7 +772,7 @@ scripts in `tools/`).
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
 | `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `logs\reload.log` |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
-| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in) |
+| `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp`, `markdown.cpp`, `notes_view.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in); the changelog full screen, read and laid out like GitHub's release page |
 | `config.cpp` | The ini |
 | `style_rules.cpp`, `catalog_file.cpp` | Which lists are style lists and which items they get (no game code) |
 | `native_hooks.cpp` | Hooks on the shop natives, the unlock checks and the item lookup; `install_hooks` puts the hooks of the units below in place |
@@ -647,17 +780,22 @@ scripts in `tools/`).
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
+| `category_fixes.cpp` | Kinds corrected by hand (`category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
+| `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `copy_check.txt`; a kept copy counts as its original |
+| `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
-| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data |
+| `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
+| `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
-| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup) |
-| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), the Install page and `logs\install_check.txt` |
+| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |
+| `plugin_style_tools_page.cpp` | The Sort & check page: starts Sort styles and Find copies, their progress, the export |
+| `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
@@ -669,7 +807,7 @@ scripts in `tools/`).
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
 | `recorder.cpp`, `recorder_scene.cpp`, `recorder_data.cpp`, `recorder_filter.cpp`, `recorder_internal.hpp`, `tools/logq.py` | Developer recorder (only with `developer=1`): the game's native calls with their triggers, scenes (<kbd>Ctrl</kbd>+<kbd>F9</kbd>), shop tile data in `data\`; `logq.py` searches it |
-| `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
+| `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `added_styles.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
 
 </details>
 

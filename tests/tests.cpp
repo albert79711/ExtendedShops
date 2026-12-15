@@ -9,6 +9,9 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/update_test_source.hpp"
+#include "ui/markdown.hpp"
+#include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -16,6 +19,7 @@
 #include "game/sha256.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
+#include "game/zip_file.hpp"
 
 #include <windows.h>
 
@@ -280,6 +284,10 @@ void versions_are_ordered_by_semver()
     CHECK(compare_versions("1.1.0", "1.1.1-dev.61") < 0);
     CHECK(compare_versions("1.1.1-dev.61", "1.1.1") < 0);
     CHECK(compare_versions("1.1.0-dev.51", "1.1.0-dev.51") == 0);
+    // the update test's package sits just above the build it tests (docs/update-test.md)
+    CHECK(compare_versions("1.1.0-dev.158.1", "1.1.0-dev.158") > 0);
+    CHECK(compare_versions("1.1.0-dev.158.1", "1.1.0-dev.159") < 0);
+    CHECK(compare_versions("ExtendedShops-Setup-1.1.0-dev.158.1.exe", "1.1.0-dev.158.1") == 0);
     CHECK(compare_versions("1.1.0+build.7", "1.1.0") == 0); // build metadata does not count
     // semver.org's own example of the order (rule 11.4)
     const char* order[] = {"1.0.0-alpha",  "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
@@ -322,6 +330,69 @@ void release_answer_names_the_setup_and_its_hash()
     CHECK(!find_setup_asset(R"({"tag_name":"v1","assets":[{"name":"ExtendedShops-1.zip"}]})", none));
     const std::string no_digest = R"({"assets":[{"name":"ExtendedShops-Setup-1.0.45.exe","size":5}]})";
     CHECK(find_setup_asset(no_digest, none) && none.sha256.empty());
+}
+
+void update_test_source_reads_only_its_folder()
+{
+    const std::wstring folder = temp_folder() + L"update_test\\";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    DeleteFileW((folder + L"release.json").c_str());
+    update_test_source_set(folder.substr(0, folder.size() - 1)); // without the closing backslash
+    CHECK(update_test_source_on() && update_test_source_folder() == folder);
+    std::string body;
+    WebAnswer a = read_test_release(body, 1024);
+    CHECK(a.ok && a.status == 404 && body.empty()); // missing: like GitHub without a release
+    const std::string json = R"({"tag_name":"v1.1.0-dev.158.1"})";
+    if (std::FILE* f = _wfopen((folder + L"release.json").c_str(), L"wb")) {
+        std::fwrite(json.data(), 1, json.size(), f);
+        std::fclose(f);
+    }
+    a = read_test_release(body, 1024);
+    CHECK(a.ok && a.status == 200 && body == json);
+    WebAbort abort;
+    std::string got;
+    const auto sink = [&](const char* data, size_t size) {
+        got.append(data, size);
+        return true;
+    };
+    a = read_test_setup("release.json", abort, sink);
+    CHECK(a.ok && a.status == 200 && got == json);
+    got.clear();
+    CHECK(!read_test_setup("..\\release.json", abort, sink).ok && got.empty()); // never outside the folder
+    CHECK(!read_test_setup("C:\\Windows\\win.ini", abort, sink).ok && got.empty());
+    CHECK(read_test_setup("missing.exe", abort, sink).status == 404);
+    update_test_source_set({});
+    CHECK(!update_test_source_on());
+}
+
+void markdown_reads_like_github()
+{
+    const std::string md = "## [1.1.0] - 2026-12-20\n\n### Highlights\n\n- **Updates:** `Start update` installs.\n"
+                           "  - nested [guide](https://x/y)\n1. first\n\nRestart needed: yes\n\n<!-- hidden\n-->\n"
+                           "| Key | Default |\n|:--|--:|\n| `a\\|b` | 1 |\n\n```diff\n+ new\n- old\n```\n\n"
+                           "> quoted\n\n---\nsnake_case_name";
+    const std::vector<MarkdownBlock> doc = parse_markdown(md);
+    CHECK(doc.size() == 11);
+    if (doc.size() != 11)
+        return;
+    CHECK(doc[0].kind == MarkdownKind::Heading && doc[0].level == 2 && doc[0].spans[0].text == "[1.1.0] - 2026-12-20");
+    CHECK(doc[2].kind == MarkdownKind::ListItem && doc[2].level == 0 && doc[2].marker.empty());
+    CHECK(doc[2].spans.size() == 4 && doc[2].spans[0].style == kSpanBold && doc[2].spans[2].style == kSpanCode &&
+          doc[2].spans[2].text == "Start update");
+    CHECK(doc[3].level == 1 && doc[3].spans.back().style == kSpanLink && doc[3].spans.back().text == "guide");
+    CHECK(doc[4].marker == "1.");
+    CHECK(doc[5].kind == MarkdownKind::Paragraph); // the comment after it is left out
+    CHECK(doc[6].kind == MarkdownKind::Table && doc[6].table.size() == 2 &&
+          doc[6].align == std::vector<char>({'l', 'r'}));
+    CHECK(doc[6].table[1][0][0].text == "a|b" && doc[6].table[1][0][0].style == kSpanCode);
+    CHECK(doc[7].kind == MarkdownKind::Code && doc[7].language == "diff" && doc[7].code.size() == 2 &&
+          doc[7].code[0] == "+ new");
+    CHECK(doc[8].kind == MarkdownKind::Quote && doc[9].kind == MarkdownKind::Rule);
+    CHECK(doc[10].kind == MarkdownKind::Paragraph && doc[10].spans.size() == 1 &&
+          doc[10].spans[0].text == "snake_case_name");
+    CHECK(parse_inline_markdown("a ~~b~~ *c* ![pic](x.png)") ==
+          MarkdownLine(
+              {{"a ", kSpanPlain}, {"b", kSpanStrike}, {" ", kSpanPlain}, {"c", kSpanItalic}, {" ", kSpanPlain}}));
 }
 
 void release_notes_become_plain_lines()
@@ -434,6 +505,52 @@ void install_check_reads_the_setups_lists()
     CHECK(v.errors.size() == 1);
 }
 
+// Proven copies point at the style they copy; a "same" group of copy_check.txt hides all but its first style, a
+// list across groups (U1) hides nothing.
+void copies_leave_one_style_of_each_look()
+{
+    CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
+    CHECK(extshops::is_proven_copy(0xD91BE0EEu) && extshops::original_of_copy(0xD91BE0EEu) == 0x0025EDABu);
+    CHECK(!extshops::is_left_out_copy(0x0025EDABu));
+    const std::wstring file = temp_folder() + L"copy_check.txt";
+    std::FILE* f = _wfopen(file.c_str(), L"w");
+    CHECK(f != nullptr);
+    if (!f)
+        return;
+    std::fputs("# ExtendedShops copy check\n"
+               "U1 same Moustache colours, not sold: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20\n"
+               "D340 same Nails: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20 | 331C43CE NPC Nails 35\n"
+               "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
+               f);
+    std::fclose(f);
+    extshops::style_copies_load(file, nullptr);
+    CHECK(extshops::marked_copy_count() == 2);
+    CHECK(!extshops::is_left_out_copy(0x100FFEBAu));
+    CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
+    CHECK(extshops::original_of_copy(0x331C43CEu) == 0x100FFEBAu);
+    CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
+}
+
+// The problem report's zip (plugin/plugin_report.cpp): CRC-32 as zip wants it, text shrinks, the archive's frame
+void zip_holds_its_files()
+{
+    using namespace extshops;
+    CHECK(crc32_of("123456789") == 0xCBF43926u);
+    CHECK(crc32_of("") == 0u);
+    std::string log;
+    for (int i = 0; i < 2000; ++i)
+        log += "12:00:00.000 | INFO  | shop  | -        | tile " + std::to_string(i % 37) + " drawn\n";
+    CHECK(deflate_fixed(log).size() * 4 < log.size());
+    CHECK(deflate_fixed("").size() == 2); // header and end of block only
+    const std::string zip = zip_archive({{"report.txt", "hello"}, {"logs/shop.log", log}}, {2026, 12, 15, 19, 30, 10});
+    CHECK(zip.compare(0, 4, "PK\x03\x04") == 0);
+    const size_t end = zip.size() - 22;
+    CHECK(zip.compare(end, 4, "PK\x05\x06") == 0);
+    CHECK(static_cast<unsigned char>(zip[end + 10]) == 2); // two entries
+    CHECK(zip.find("logs/shop.log") != std::string::npos);
+    CHECK(zip.size() < log.size() / 3);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -447,10 +564,14 @@ int main()
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
+    update_test_source_reads_only_its_folder();
+    markdown_reads_like_github();
     sha256_matches_the_known_values();
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
+    copies_leave_one_style_of_each_look();
+    zip_holds_its_files();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

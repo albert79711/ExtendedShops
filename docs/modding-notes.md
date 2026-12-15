@@ -162,6 +162,12 @@ request that never loads.
 - The game's message card (HUD message type 12: picture, title, line) can be posted from a plugin, as VISE documents
   in `docs/ui/hud.md`; `src/ui/hud_card.cpp` has the functions for this build.
 
+- **Icons inside a text** (a tab title like "~BLIP_PICKER_LUCIA~ Lucia", label `06663381`: Lucia's face in front of
+  the word) are map blip pictures. The text parser (`0x05B6D2E0`) reads the word after `~BLIP_`: `BLIP_STYLE_...` and
+  `BLIP_MOD...` are named styles (kind 4); any other name is looked up in the blip name table (`0x012DA520`, kind 0,
+  a blip picture index) or kept as a string (kind 2). An own picture in a text (the mod's logo in front of its tab
+  titles) would have to stand in for one blip picture where it is drawn; that drawing path is not found yet.
+
 ## Own menu entries and action tiles
 
 - **Own tab:** allocate a node, copy the first 0x18 bytes of a sibling (key, kind, flags), set your key, and give the
@@ -192,6 +198,23 @@ hex digits = model hash): the kits the model's outfits can use. Records are 0x58
 twice at `+8` / `+0xC`, kit category at `+0x18`. A second kind of record is a **variant** `{kit, base kit, 24 zero
 bytes, ...}` with no category of its own (it takes the base kit's). Loading a model's first outfit (see above) brings
 all of its kits into the kit store. `tools/gen_npc_styles.py` turns a scan of these files into the mod's tables.
+
+## Hair strand parts (type 88)
+
+A hairstyle's strands are type 88 resources named `<model name without _full><suffix>` (`_base`, `_nape`, ...,
+each with `_lod1`..`_lod3`); nothing in the kits or the model points at them, so the converter tries the suffixes in
+`tools/esconvert/src/hair_suffixes.txt`. A part under an unknown suffix is placed by its points alone ("all88"), and
+a part that lies near both base heads or far from both stays as it is (`convert_unplaced.txt`). Most of those were
+male parts at the neck and lower edge (male neck height is where the female head sits): on Lucia they floated 9 cm
+too high. Names were found by hashing known model names with suffixes built from the words of hair names in
+`names.txt` (MurmurHash3 x64 h1, seed 0, lower case): `_nape2`, `_base_bottom`, `_bottom_transition`,
+`_dreads_bottom`, `_shortlocks`, `_pony_ends`, `_backextra`, `_base_burnt`, `_fringe_braids`, `_stubble2`,
+`_moustache`, `_mustache_base`, `_beard_hairline`, `_dreads_ponytail` (47 of 217 unplaced parts, 46 of them male).
+The rest take the body of a known part they lie on (LOD siblings share their points), checked first on named parts.
+The mod streams fitted files only for the models the player wears or looks at and finds a model's strand parts by
+the name prefix, so a part written as `<hash>.strands` never got its fitted file. Since 1.1.0-dev.137 such a part is
+written as `<model base>__<hash>.strands` when a known part of that model covers it; 381 more suffixes (`_topfill`,
+`_fade3`, `_base_back`, ...) came from a second hash search over all placed unnamed parts (395 of 1214 named).
 
 ## Menu colours and layout (research, unfinished)
 
@@ -296,6 +319,67 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   then every 64 KB block, then the whole memory.
 - The search asks `VirtualQuery` once per region: a query inside a large committed region looks through it to its
   end (several ms), which made the game stutter for minutes when it was asked per 64 KB step (dev.52).
+
+## Where a booked item goes (2026-12-15)
+
+- The add record (`type_D21B3990DF027728`, shared.cs func_219DB1): +8 reason, +0x24 item, +0x28 count, +0x2C parent
+  instance (16 bytes), +0x3C slot under that parent, +0x40 pathset (FFFFFFFF when a parent is given). The shops' own
+  add record of beard `078C943A` names parent `80000000:459582302BBD3F` and slot `1EEEB258`.
+- Booked by the pathset alone (parent empty), a style is held (count 1, the save keeps it) but never gets a worn mark:
+  the game does not dress it after a load. Booked with the parent and slot `05A6C39D` (the purchase transaction's own
+  slot, a separate argument of the put-in, not the item's slot) the game answers and adds nothing (count 0).
+- The item's slot is what `_GET_ALL_INVENTORY_ITEMS_FOR_SLOT(inventory, item, pathset, 1, &array)` lists (shared.cs
+  func_03747A reads it for the put-in record): array object count at +8, entry size 0x20 at +0x10, entries from
+  +0x28 (parent instance, item at +0x10, slot at +0x14, quantity at +0x18), also for an item not held yet.
+  dev.79 books into that place: the count then survives save and load.
+- A slot holds one equipped item at a time. Every tattoo, the game's and the NPC ones, sits in the same slot
+  `1E13E02C` (173 in Lucia's test inventory); equipping one takes the mark from the one before, also on a purchase.
+  The game keeps tattoos on through the character's stored look: two game tattoos, only one marked, both were back
+  after a load (2026-12-15 13:08). NPC tattoos are not put back by the game because their kits leave the kit store
+  during the loading screen; the mod puts them on once at the load.
+- `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent*, slot)` / `_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory,
+  parent*, slot, index, out)`: 64-byte record, +0 the instance, +0x10 the item, +0x14 the parent, +0x24 the slot,
+  +0x28 equipped (1/0).
+- `_REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*)` answers 0 for a booked NPC style and leaves it (count 1).
+- The use record (the barber's remove, `_INVENTORY_USE_STACKABLE_ITEM(inventory, record)`, record type
+  `type_5C1D1191FBC36CF7`) takes a booked NPC tattoo out: 4C03AF9A count 1 -> 0 within 1.5 s (dev.88, no stall). Its
+  type object holds the hash at +0x10 like the add record's and lies in the same allocation, 0xABE0 into a 64 KB
+  block (1D5B5CABE0 beside add type 1D5B608228); a purchase's out record (second cell = bare slot 05A6C39D) has the
+  same type.
+- `INVENTORY_GET_GUID_FROM_ITEMID(inventory, parent*, item, slot, guid*)`: the parent is an input (empty = the whole
+  inventory). `_INVENTORY_FIND_GUID_AT_SLOT(inventory, 4, out)` gives the appearance parent.
+
+## Teeth and grillz
+
+- Every adult ped wears the same teeth: `teethmodular_fr1_000_regular_ws00_full` (female) and
+  `teethmodular_mr1_000_regular_ws00_full` (male), with `+hi` (about 3,600 vertices) and `+lo`; Jason and Lucia have no
+  teeth or mouth model of their own. The female teeth sit 2.2 mm farther back and 1.9 mm lower than the male ones moved
+  by the male-to-female head move.
+- Upper teeth hang on bone `B724BD57`, the lower ones on the jaw `B995B182`; single teeth have bones of their own. The
+  grillz use the same bones (`fr1_001` / `mr1_001` upper row only, `mr1_004` both rows), so a fit in the bind pose holds
+  when the mouth opens.
+- The four grill models (`teethaccsgrills_fr1_001`, `mr1_001`, `mr1_002`, `mr1_004`, `_regular_ws00_full`) lie on the
+  tooth surface itself: `mr1_002` and `mr1_004` are behind the tooth front in 20 and 30 of 100 places (up to 6 mm),
+  `fr1_001` and `mr1_001` up to 0.7 mm. The converter lays them over the wearer's teeth
+  (`tools/esconvert/src/teeth.rs`).
+- Grill parts (184 bytes, kit file `character_kits_streamed.zmt`) carry either a real texture set of their model
+  (`fr1_001`: `DB74B933...` / `6EB9DCFF...`, `mr1_001`: `010BEF70...`; the set of the other body draws black) or the
+  palette set `D2288F45 13B3A5B9 8DC90D48` with a palette name at part +0x40 (`fr1_001` `C31870ED`, `mr1_001`
+  `D23C8F39`, lists in `kit_settings.zmt`). A palette part is coloured by the kit record's tint bytes (+0x20, three
+  bytes; +0x1C goes with them, `2071BB12` on the game's grills). NPC Grillz `3B367C8F` and `9CB0EAB2` are the
+  game's templates with tints `FF FF FF` (unset) and draw nothing when worn alone; the game's own grills are kits
+  made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
+  kit, base, part count twice, parts pointer, category, +0x1C, tints.
+
+## The ped pool (2026-12-15, dev.167)
+
+- The entity pool table at 0xABBE7C0 holds 32 pools; an entity id names its pool by `(id >> 17) & 0x1F` and its
+  index by `id & 0x1FFFF`. Pool: +0 items, +8 item size (u32), +0xC and +0x10 two size fields (the pool statistics
+  at 0x88AE4A read both), +0x28 one u32 per index (bits 17..26 the generation, `(word & [+0x30]) == [+0x30]` in
+  use). The player's own id gives the ped pool. `peds_in_pool_of` (`src/game/game_calls.cpp`) walks it up to the
+  larger size field, after `readable()` of the words and the items; the shop priority logs both fields once.
+- The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
+  loop at 0x33AE66); not used yet.
 
 ## Things that did not work
 

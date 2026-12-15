@@ -173,6 +173,16 @@ bool is_mod_item_name(uint32_t label)
 
 } // namespace
 
+namespace {
+
+// Whether `size` bytes at `address` are writable. This runs for every small value any menu binds.
+bool writable_pages(uintptr_t address, size_t size)
+{
+    return readable_remembered(reinterpret_cast<const void*>(address), size, true);
+}
+
+} // namespace
+
 // Research: the line's object holds the item's name (object + 8) and the line (object + 0x70); the badge lies in
 // an object of its own. Which object points to the badge's, and in which order are name, line and badge bound?
 namespace {
@@ -203,7 +213,7 @@ bool is_badge_source(const void* source, uint64_t* next_step = nullptr)
 {
     // The source is a live object (its getters were just called); only a read across a page border is checked.
     const bool one_page = (reinterpret_cast<uintptr_t>(source) & 0xFFF) + kSourceBytes <= 0x1000;
-    if (!source || (!one_page && !readable(source, kSourceBytes)))
+    if (!source || (!one_page && !readable_remembered(source, kSourceBytes)))
         return false;
     const auto* q = static_cast<const uint64_t*>(source);
     for (size_t i = 1; i < kSourceBytes / 8; ++i)
@@ -219,7 +229,7 @@ bool is_badge_source(const void* source, uint64_t* next_step = nullptr)
 bool highlighted_item_is_mods(uint32_t* name_out)
 {
     const uintptr_t base = g_item_model.load(std::memory_order_relaxed);
-    if (!base || !readable(reinterpret_cast<const void*>(base), 0x10))
+    if (!base || !readable_remembered(reinterpret_cast<const void*>(base), 0x10))
         return false;
     if (*reinterpret_cast<const uint64_t*>(base) != g_item_model_header.load(std::memory_order_relaxed))
         return false;
@@ -234,30 +244,23 @@ bool highlighted_item_is_mods(uint32_t* name_out)
 void* mark_bound_value(void* value, const void* source, bool developer, void (*log)(const char*))
 {
     // Most bound values are not labels at all: one cheap look decides.
-    static thread_local uintptr_t pages[16] = {}; // pages known to be readable
     const auto at = reinterpret_cast<uintptr_t>(value);
-    if (at < 0x10000 || (at & 3))
+    if (at < 0x10000 || (at & 3) || !readable_remembered(value, 4))
         return nullptr;
     const uintptr_t page_ok = at & ~uintptr_t(0xFFF);
-    uintptr_t& known = pages[(at >> 12) & 15];
-    if (known != page_ok) {
-        if (!readable(value, 4))
-            return nullptr;
-        known = page_ok;
-    }
     auto* cell = static_cast<uint32_t*>(value);
     const uint32_t v = *cell;
     const bool line = one_of(kPartOf, v) || one_of(kFreeWith, v) || v == part_of_label() || v == free_with_label();
     if (line) {
         // The line lies in the item's model, 0x68 bytes after the label of the item's name.
         const uintptr_t base = at - kLineInItemModel;
-        if ((base & ~uintptr_t(0xFFF)) != page_ok && !readable(reinterpret_cast<const void*>(base), 0x10))
+        if ((base & ~uintptr_t(0xFFF)) != page_ok && !readable_remembered(reinterpret_cast<const void*>(base), 0x10))
             return nullptr;
         g_item_model_header.store(*reinterpret_cast<const uint64_t*>(base), std::memory_order_relaxed);
         g_item_model.store(base, std::memory_order_relaxed);
         const uint32_t ours = replacement_for(v);
         if (ours && is_mod_item_name(*reinterpret_cast<const uint32_t*>(base + kNameInItemModel)) &&
-            readable(value, 4, true))
+            writable_pages(at, 4))
             *cell = ours;
         return nullptr;
     }
@@ -298,7 +301,7 @@ void* mark_bound_value(void* value, const void* source, bool developer, void (*l
             log(text);
         }
     }
-    if (!readable(value, 4, true))
+    if (!writable_pages(at, 4))
         return nullptr;
     *cell = mod_item ? badge_label() : raw;
     return value;
@@ -306,29 +309,9 @@ void* mark_bound_value(void* value, const void* source, bool developer, void (*l
 
 void badge_bound(void* cell)
 {
-    if (cell && readable(cell, 4, true))
+    if (cell && writable_pages(reinterpret_cast<uintptr_t>(cell), 4))
         *static_cast<uint32_t*>(cell) = kBadgeRebind;
 }
-
-namespace {
-
-// Whether `size` bytes at `address` lie in pages known to be writable. This runs for every small value any menu
-// binds: pages found writable are remembered.
-bool writable_pages(uintptr_t address, size_t size)
-{
-    static thread_local uintptr_t pages[64] = {};
-    for (uintptr_t p : {address >> 12, (address + size - 1) >> 12}) {
-        uintptr_t& known = pages[p & 63];
-        if (known != p) {
-            if (!readable(reinterpret_cast<const void*>(p << 12), 0x1000, true))
-                return false;
-            known = p;
-        }
-    }
-    return true;
-}
-
-} // namespace
 
 std::atomic<unsigned> g_tiles_seen{0}, g_tiles_other_shape{0}, g_tiles_with_picture{0}, g_tiles_switch{0},
     g_tiles_had_logo{0}, g_tiles_logo_set{0};

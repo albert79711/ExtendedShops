@@ -72,8 +72,10 @@ or newer. On other game builds the mod does nothing.
 
 - **By hand:** copy the release's `bin` folder into your runner's `bin` folder (the one with `vise.ini`; on Vodka the
   folder with `vodka.exe`). [File list](https://github.com/iMex6K/ExtendedShops/wiki/Installation#install)
-- **Update:** run the new setup. It keeps your settings. New styles need a game restart.
-- **Uninstall:** first, in the mod's menu, **Help → Remove all styles of the mod** for Jason and Lucia and save. Then
+- **Update:** from release 1.1.0 on, the mod tells you at game start when a new release is out: **Start update**
+  downloads it, checks it and installs it. Or run the new setup yourself. Your settings stay. New styles need a game
+  restart.
+- **Uninstall:** first, in the mod's menu, **Remove styles → Remove all styles of the mod** for Jason and Lucia and save. Then
   run **Uninstall ExtendedShops** (Windows *Installed apps*). [More](https://github.com/iMex6K/ExtendedShops/wiki/Installation#uninstalling)
 
 </details>
@@ -82,7 +84,9 @@ or newer. On other game builds the mod does nothing.
 
 <img src="docs/images/readme/section-choice.jpg" alt="Your choice" width="100%">
 
-On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**.
+On the first start you pick how you want to play. Change it any time in the pause menu → **ExtendedShops**: the
+mod's menu also has pages for the controls, the conversion, removing styles, sorting styles into the right tabs,
+status, logs and updates.
 
 | Preset | In short |
 |---|---|
@@ -122,13 +126,13 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
-  game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
-- **Beards next to NPCs:** now and then a beard can still sit wrong (upper lip, chin) when an NPC a bit further away
-  wears the same beard. A fix is planned for a later update.
-- **Make-up tick after buying:** when you buy a make-up of another kind, the tick can stay on your old make-up until
-  the menu is drawn again (for example when you move on), because the game knows only one worn make-up at a time.
+- **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
+  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
+  everyone. A fix is planned for a coming update, together with the same-style fix below.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
+- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
+  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
+  NPCs that wear it get a different style for that moment. A copy per character is planned.
 - **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
@@ -137,10 +141,12 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <img src="docs/images/readme/section-bug.jpg" alt="Found a bug?" width="100%">
 
-In the mod's menu, **About → Report a problem** writes a report file into `plugins\ExtendedShops\reports\` with
-your settings and the logs (nothing is sent).
-[Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) and attach it, with a screenshot if it is about
-something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
+In the mod's menu, **About → Report a problem on GitHub** packs your settings and the logs into a zip in
+`plugins\ExtendedShops\reports\` (your Windows user name and computer name are taken out) and opens the
+[bug report form](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) in your browser with
+version, runner and start filled in. Drag the zip into the form (it is also on the clipboard for Ctrl+V), with a
+screenshot if it is about something you see. The mod sends nothing; you need a GitHub account.
+[What else helps](https://github.com/iMex6K/ExtendedShops/wiki/Report-a-bug)
 
 ---
 
@@ -153,7 +159,8 @@ something you see. [What else helps](https://github.com/iMex6K/ExtendedShops/wik
 | **[Presets](https://github.com/iMex6K/ExtendedShops/wiki/Presets)** | The four presets compared |
 | **[Features](https://github.com/iMex6K/ExtendedShops/wiki/Features)** | Shops, NPC styles, conversion, random look, removing styles |
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
-| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu, every ini switch, texts, files, logs |
+| **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu (Sort & check, Status, Logs), every ini switch, texts, files, logs |
+| **[Help sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 

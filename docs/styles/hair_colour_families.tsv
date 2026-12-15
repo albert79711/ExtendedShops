@@ -1,6 +1,7 @@
 kit	family	kind	same colour as shop item	source
 00065737	red_fantasy	other		model file
 00186F21	platinum	shop	Muted Platinum Rose	zmt
+00B36FFD	red_fantasy	npc		model file
 0106D882	red_fantasy	shop	Intense Orange	zmt
 011B0BDE	red_fantasy	npc		model file
 01982780	red_fantasy	npc		zmt
@@ -41,6 +42,7 @@ kit	family	kind	same colour as shop item	source
 1BBA9F57	platinum	npc		zmt
 1C778978	red_fantasy	npc		model file
 1CB23BB5	unknown_A	other		model file
+1CC75F67	red_fantasy	npc		model file
 1D984941	red_fantasy	npc		zmt
 1D99930F	red_fantasy	npc		model file
 1DA64227	unknown_A	npc		model file
@@ -53,6 +55,7 @@ kit	family	kind	same colour as shop item	source
 20C79673	bleach_blonde	npc		model file
 20D64A62	black	npc		zmt
 213712D7	blonde	npc		model file
+21C034D4	red_fantasy	npc		kit store (log)
 223E94E7	black	npc		model file
 22D3D80E	brown	shop	Bright Copper Brown	zmt
 23F90B61	red_fantasy	other		model file
@@ -71,16 +74,17 @@ kit	family	kind	same colour as shop item	source
 29646DCD	red_fantasy	other		model file
 2A47DE63	brown	npc		zmt
 2A730BA6	unknown_B	npc		zmt
+2AA2A962	red_fantasy	npc		model file
 2C3AF25A	red_fantasy	npc	Silver & Faint Blue	zmt
 2CC23160	red_fantasy	npc		model file
-2CD359EE	runtime	npc		-
+2CD359EE	red_fantasy	npc		model file
 2CEF997C	red_fantasy	npc	Medium Red	zmt
 2D8AC2F7	platinum	npc		zmt
 2D8CFC7C	blonde	npc		zmt
 2DF8576D	unknown_A	npc		model file
 2DFFDC9B	red_fantasy	npc		model file
 2E1280D4	red_fantasy	shop	Pastel Pink	zmt
-2E140E62	runtime	npc		-
+2E140E62	red_fantasy	npc		model file
 2E6AA4A0	red_fantasy	npc	Pastel Lilac	zmt
 2EC9FB7C	blonde	npc	Warm Dark Blonde	zmt
 302259C5	bleach_blonde	shop	Intense Bleach Blonde	zmt
@@ -102,10 +106,10 @@ kit	family	kind	same colour as shop item	source
 36D28C41	red_fantasy	npc		model file
 37147522	red_fantasy	npc		zmt
 38667AA0	brown	npc		model file
-38E0F1CD	runtime	npc		-
+38E0F1CD	platinum	npc		model file
 391FC25F	blonde	npc		model file
 395B1680	blonde	npc	Pale Light Blonde	zmt
-3ACC1AF4	runtime	npc		-
+3ACC1AF4	brown	npc		model file
 3C3C99DB	blonde	npc		zmt
 3C8C4484	red_fantasy	npc		zmt
 3CBFD9B5	blonde	shop	Extra Light Blonde	zmt
@@ -117,7 +121,7 @@ kit	family	kind	same colour as shop item	source
 416ACA84	blonde	shop	Ash Blonde	zmt
 41DBFD38	bleach_blonde	shop	Bleach Blonde Highlights	zmt
 42A9A6B5	blonde	shop	Intense Blonde Balayage	zmt
-42F5A770	runtime	npc		-
+42F5A770	unknown_A	npc		model file
 430A865C	red_fantasy	npc		model file
 4486872E	blonde	npc		zmt
 45225F28	bleach_blonde	npc		model file
@@ -152,7 +156,8 @@ kit	family	kind	same colour as shop item	source
 51D3C597	blonde	npc		model file
 52E0FAA5	bleach_blonde	npc		model file
 541B5B3F	unknown_A	npc		zmt
-55404439	runtime	npc		-
+55404439	red_fantasy	npc		model file
+55E72D8F	red_fantasy	npc		model file
 56CA515E	blonde	npc	Brown-Blonde Ombré	zmt
 56EC01FA	brown	npc	Light Brown	zmt
 56FAE7A0	brown	npc		zmt
@@ -169,7 +174,7 @@ kit	family	kind	same colour as shop item	source
 5B0B0D29	unknown_A	npc		zmt
 5B45BEBB	red_fantasy	npc		zmt
 5BA02633	platinum	npc		zmt
-5CA9CC17	runtime	npc		-
+5CA9CC17	red_fantasy	npc		model file
 5CE196BC	black	npc		zmt
 5CFDBA06	platinum	npc		model file
 5D43DCD8	brown	npc		model file
@@ -200,6 +205,7 @@ kit	family	kind	same colour as shop item	source
 69E79DAA	red_fantasy	shop	Golden Blonde	zmt
 6AAE5C7A	blonde	npc		zmt
 6B322B61	blonde	shop	Golden Dark Blonde	zmt
+6B456C20	red_fantasy	npc		model file
 6B5D21DE	platinum	shop	Platinum Blonde	zmt
 6C08814A	red_fantasy	npc	Bright Pink	zmt
 6C826435	red_fantasy	other		model file
@@ -221,6 +227,7 @@ kit	family	kind	same colour as shop item	source
 75FD5F2E	bleach_blonde	npc	Intense Bleach Blonde	zmt
 76463C9F	blonde	other		model file
 76815B5E	blonde	npc	Light Copper Blonde	zmt
+768DC4AC	red_fantasy	npc		model file
 774F1A1E	red_fantasy	npc		zmt
 77F4C5D9	unknown_B	npc		zmt
 78B141F7	brown	npc		zmt
@@ -228,17 +235,18 @@ kit	family	kind	same colour as shop item	source
 7981652F	red_fantasy	npc		zmt
 79D2F8EB	red_fantasy	npc		model file
 7B3A3AA4	brown	npc		zmt
-7B8E3EC7	runtime	npc		-
+7B8E3EC7	red_fantasy	npc		model file
 7BE4B765	red_fantasy	npc		zmt
 7C5D25B8	red_fantasy	npc		model file
 7CB02D78	unknown_B	npc		model file
+7CD3CDC7	red_fantasy	npc		model file
 7CD918D8	brown	npc		zmt
-7CF7E4D7	runtime	npc		-
+7CF7E4D7	unknown_A	npc		model file
 7D421A7B	unknown_A	npc		model file
 7D76D362	red_fantasy	npc		zmt
 7E73CCE2	red_fantasy	npc		zmt
 7EDBC303	red_fantasy	npc		zmt
-7F1708D2	runtime	npc		-
+7F1708D2	unknown_A	npc		model file
 800AEF08	platinum	shop	Faint Platinum Rose	zmt
 813526DC	red_fantasy	npc		zmt
 81595FAB	black	npc		zmt
@@ -265,6 +273,8 @@ kit	family	kind	same colour as shop item	source
 8CA6D96D	brown	npc	Dark Chestnut Brown	zmt
 8D00D3AF	brown	npc		zmt
 8D081316	blonde	npc		model file
+8D42BB15	red_fantasy	npc		model file
+8DDAD513	red_fantasy	npc		kit store (log)
 8DF0EE5C	red_fantasy	npc	Magenta & Black	zmt
 8E0D1667	platinum	npc	Muted Platinum Rose	zmt
 8F2D6608	blonde	shop	Muted Ash Blonde	zmt
@@ -276,6 +286,7 @@ kit	family	kind	same colour as shop item	source
 92BED6C8	brown	npc	Vivid Copper Brown	zmt
 9379F0CE	red_fantasy	npc		zmt
 93D67B76	brown	npc		zmt
+94F06DB8	red_fantasy	npc		model file
 956CA4E7	platinum	npc	Intense Platinum	zmt
 96058321	unknown_A	npc		zmt
 963232AF	brown	npc	Brown Ash	zmt
@@ -284,8 +295,8 @@ kit	family	kind	same colour as shop item	source
 97D729FB	platinum	npc	Faint Platinum Rose	zmt
 981ACECB	blonde	npc		model file
 98B63025	red_fantasy	npc		zmt
-98CF756F	runtime	npc		-
-9A1ED62C	runtime	npc		-
+98CF756F	red_fantasy	npc		model file
+9A1ED62C	blonde	npc		model file
 9A4EBB7A	unknown_A	npc		model file
 9A9E055A	blonde	npc		model file
 9AE53CC2	red_fantasy	npc	Green	zmt
@@ -310,6 +321,7 @@ A30216CE	unknown_A	npc		zmt
 A384D78C	blonde	npc		zmt
 A3EBEE3A	red_fantasy	npc	Rose Gold Blonde	zmt
 A4131440	red_fantasy	npc	Lilac Blue	zmt
+A41E4E3B	red_fantasy	npc		model file
 A425D38E	unknown_A	npc		zmt
 A501D72C	unknown_B	npc		zmt
 A5151AC2	brown	npc		zmt
@@ -338,7 +350,7 @@ B45711D6	red_fantasy	npc	Dusty Pink & Brown	zmt
 B50354CE	red_fantasy	npc	Intense Orange	zmt
 B5256ED9	brown	npc		model file
 B5DB584B	unknown_A	npc		model file
-B607CBC5	runtime	npc		-
+B607CBC5	unknown_B	npc		model file
 B6550214	blonde	npc		zmt
 B6743902	red_fantasy	npc	Denim Blue	zmt
 B698F2B5	unknown_B	npc		model file
@@ -346,6 +358,7 @@ B8196A40	platinum	npc		zmt
 B894D7AD	unknown_B	npc		model file
 B8E9C6D3	blonde	shop	Warm Dark Blonde	zmt
 B9691420	brown	npc		zmt
+BC9C05A7	red_fantasy	npc		model file
 BDA00BDE	blonde	npc		zmt
 BE999E72	black	npc	Off Black	zmt
 BF66E44A	red_fantasy	npc		model file
@@ -362,7 +375,7 @@ C196434B	brown	npc	Dark Brown Variegated	zmt
 C1AB36A2	unknown_A	npc		zmt
 C41FC145	red_fantasy	npc		zmt
 C439A869	unknown_A	npc		model file
-C45D0502	runtime	npc		-
+C45D0502	brown	npc		model file
 C47D7538	red_fantasy	other		model file
 C5571D4B	red_fantasy	npc		zmt
 C5D9E2E3	red_fantasy	npc		zmt
@@ -401,7 +414,8 @@ D803C0A5	blonde	npc		zmt
 D8813590	brown	npc		model file
 DB61A55A	red_fantasy	other		model file
 DBF91E5D	red_fantasy	npc		zmt
-DC2633CA	runtime	npc		-
+DC2633CA	unknown_A	npc		model file
+DC286886	red_fantasy	npc		model file
 DC928F64	blonde	npc		model file
 DCA48B1A	unknown_A	npc		model file
 DCAA73DF	blonde	npc		zmt
@@ -411,7 +425,7 @@ DE15F555	red_fantasy	shop	Medium Red	zmt
 DE67B66D	bleach_blonde	shop	Bleach Blonde Balayage	zmt
 DF08715C	unknown_A	npc		zmt
 DF646A8B	unknown_B	npc		zmt
-DFC13F8F	runtime	npc		-
+DFC13F8F	platinum	npc		model file
 DFDA6EBA	brown	npc		zmt
 E010AF22	brown	npc		zmt
 E064ABCA	blonde	npc		model file
@@ -432,7 +446,7 @@ E57251C0	unknown_A	npc		model file
 E57D5A31	runtime	npc		-
 E6B433D3	red_fantasy	shop	Green	zmt
 E6FD66BD	black	npc		model file
-E70BDE7E	runtime	npc		-
+E70BDE7E	red_fantasy	npc		model file
 E763A3A8	bleach_blonde	npc		model file
 E82DC9F9	bleach_blonde	shop	Medium Bleach Blonde	zmt
 E9697C0E	red_fantasy	npc	Pink	zmt
@@ -445,6 +459,7 @@ EC21F1BD	blonde	shop	Light Copper Blonde	zmt
 ED02160C	red_fantasy	npc		model file
 EDBC4A79	brown	npc		zmt
 EE0C5860	brown	npc		model file
+EE24370C	red_fantasy	npc		model file
 EE95CAE7	red_fantasy	npc		zmt
 EF374419	brown	npc		model file
 EFE138B5	brown	npc	Light Brown Highlights	zmt
@@ -458,12 +473,15 @@ F1B28A0A	blonde	npc		model file
 F34625B2	red_fantasy	npc		model file
 F47ADC27	bleach_blonde	npc	Bleach Blonde Highlights	zmt
 F5167A93	red_fantasy	npc		model file
+F546CF90	red_fantasy	npc		model file
+F6C6F151	red_fantasy	npc		model file
 F747AEAD	brown	npc	Mousy Dark Brown	zmt
 F77975E9	red_fantasy	npc	Light Green	zmt
+F7C4C2FE	red_fantasy	npc		model file
 F91A95A3	red_fantasy	npc		model file
 F9BFC9BE	blonde	npc		zmt
 F9EB6D74	bleach_blonde	shop	Bleach Blonde	zmt
-F9F813E5	runtime	npc		-
+F9F813E5	unknown_A	npc		kit store (log)
 FAA234E2	red_fantasy	npc	Intense Red	zmt
 FB1113C4	red_fantasy	npc		zmt
 FB564B9F	blonde	shop	Brown with Blonde Highlights	zmt

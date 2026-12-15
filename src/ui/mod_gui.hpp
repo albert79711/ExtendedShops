@@ -4,7 +4,8 @@
 // the one entry the mod keeps in the VISE menu.
 //
 // Controller and keyboard, keys shown for the device in use: up / down move, left / right change a value, A / cross
-// or Enter selects, LB / RB (L1 / R1) or Q / E switch pages, B / circle, Esc or Backspace close. While the window is
+// or Enter selects, LB / RB (L1 / R1) or Q / E switch pages, X / square or Tab switch columns, B / circle, Esc or
+// Backspace close. While the window is
 // open the game gets none of these: every pad button is hidden through VISE's proxy mask and the gameplay controls
 // are switched off each frame (PAD::DISABLE_CONTROL_ACTION, the same list as VISE's ui_kit).
 //
@@ -47,12 +48,16 @@ struct GuiRow {
     std::vector<GuiCard> cards; // Cards
     int card = 0;               // Cards: picked at first (the window keeps its own pick afterwards)
     bool focus = false;         // Info: the cursor stops on it although there is nothing to change (its help shows)
+    bool headline = false;      // Text: one large line in the accent colour ("Update available!")
 };
 
 struct GuiPage {
     std::string name;  // tab
     std::string intro; // one line under the title
     std::vector<GuiRow> rows;
+    // dev.152: rows from this one on stand in a right column beside the others (-1: one column). Up / down stay in
+    // the column, X / square or Tab changes it (dev.156); the other column is drawn faded.
+    int right_from = -1;
 };
 
 struct GuiInput {
@@ -76,10 +81,14 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
 void gui_set_content(const std::string& title, const std::string& version, std::vector<GuiPage> pages);
 // The page shown (index), e.g. to jump to the last page.
 void gui_set_page(int page);
+int gui_page(); // the page shown now (the cursor of each page is kept while the window is closed)
 // A window over the menu with text only ("name: value" lines in two columns, a line that starts with a tab as plain
 // text, other lines as headings);
 // it scrolls and can only be closed (back / select), the menu stays open under it
 void gui_show_info(const std::string& title, const std::string& text);
+// Any thread. A release's notes (Markdown) full screen, laid out like GitHub's release page (ui/notes_view.hpp).
+// Up / down scroll, LB / RB a page, X / square or Tab reports {"upd_github"} (open the release page), B closes.
+void gui_show_notes(const std::string& title, const std::string& markdown);
 // A notice in the middle of the screen (notify_alert): from gui_notice_hold until the player presses Enter / Space /
 // pad A, the game gets no key, button or control (gui_tick holds them). Any thread.
 void gui_notice_hold();

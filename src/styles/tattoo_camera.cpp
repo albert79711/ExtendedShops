@@ -382,6 +382,23 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
             (pose_override() ? "on" : "off") + ")");
 }
 
+namespace {
+
+// 0.32.177 (Nico 18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
+// blackboard key names the focused zone row, inside a tab it names the focused tile's item.
+bool is_tile_key(uint32_t key)
+{
+    static const uint32_t kMenuNodes[] = {0x619B75BFu, 0x0A88CBC6u, 0x3F83FAF0u, 0x70A61001u, 0x12D4399Au,
+                                          0x0B11EA18u, 0xD3205979u, 0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u,
+                                          0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u, 0x9AB9D8BEu, 0x7F75D3F1u,
+                                          0x9CA4DAC5u, 0x69913662u, 0x527E858Au, 0xB647D44Bu, 0x0AC93C74u};
+    return key != 0 && std::find(std::begin(kMenuNodes), std::end(kMenuNodes), key) == std::end(kMenuNodes);
+}
+
+std::atomic<uint64_t> g_tile_focus_ms{0}; // when a studio tile last had the focus
+
+} // namespace
+
 // 0.32.97 (Nico 2026-12-12 13:45): a panel that stays while an NPC tattoo tile of a studio zone has the focus (the
 // random look's side panel, left middle; random mode has it while on, the camera keys only work with it off): the
 // current camera and the keys. A tile has the focus from the moment the studio reads its kit properties until it
@@ -396,14 +413,7 @@ void panel_tick()
     // tattoo. 0.32.154 (Nico 17:13): the hair part wherever the studio ties the hair back (Head & Neck, Back,
     // Piercings), to switch between the tied-back hair and the own hairstyle.
     const bool pad = last_input_device() == InputDevice::Controller;
-    // 0.32.177 (Nico 18:35, screenshot): not on the studio's zone list (Head & Neck / Torso / ...): there the
-    // blackboard key names the focused zone row, inside a tab it names the focused tile's item.
-    static const uint32_t kMenuNodes[] = {0x619B75BFu, 0x0A88CBC6u, 0x3F83FAF0u, 0x70A61001u, 0x12D4399Au,
-                                          0x0B11EA18u, 0xD3205979u, 0x1EDAB085u, 0x46FFBF1Eu, 0xEFDD9DB8u,
-                                          0x362DF68Bu, 0xB4A6AD3Eu, 0x04E63643u, 0x9AB9D8BEu, 0x7F75D3F1u,
-                                          0x9CA4DAC5u, 0x69913662u, 0x527E858Au, 0xB647D44Bu, 0x0AC93C74u};
-    const bool on_tile = g_focus_key != 0 &&
-                         std::find(std::begin(kMenuNodes), std::end(kMenuNodes), g_focus_key) == std::end(kMenuNodes);
+    const bool on_tile = is_tile_key(g_focus_key);
     {
         static int logged = -1;
         if (studio && g_log && logged != (on_tile ? 1 : 0)) {
@@ -478,6 +488,14 @@ void panel_tick()
     }
 }
 
+// Whether a tile of the studio has the focus (not a zone row): the hair is tied back only from the first tile on
+// (Nico 2026-12-15 17:13). Half a second of grace: the key reads 0 for a moment while the focus moves.
+bool studio_tile_focused()
+{
+    const uint64_t at = g_tile_focus_ms.load(std::memory_order_relaxed);
+    return at && GetTickCount64() - at < 500;
+}
+
 void tattoo_camera_tick(const vise::Host& host)
 {
     input_device_tick();
@@ -493,6 +511,8 @@ void tattoo_camera_tick(const vise::Host& host)
             if (current_studio() && player_ped(host, ped)) {
                 const uint32_t key = get_tile_key(host, ped);
                 g_focus_key = key;
+                if (is_tile_key(key))
+                    g_tile_focus_ms.store(GetTickCount64(), std::memory_order_relaxed);
                 focus = is_virtual_tattoo(key) ? key : (key && key == g_bb_written ? g_bb_for : 0);
             }
             if (g_r.stage && g_focus_kit)

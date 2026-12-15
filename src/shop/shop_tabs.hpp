@@ -16,14 +16,32 @@ namespace extshops {
 
 // The node of the tab that holds the NPC hairstyles (both barbers, next to Signature ... Special).
 constexpr uint32_t kNpcTabNode = 0xE57D5A20u;
+// 1.1.0-dev.92 (Nico 2026-12-15: a tab per kind of hair, named after it): the NPC hairstyles by kind behind
+// Signature. kNpcTabNode holds the short ones, these the others; the kind is the hair length and dreads of
+// generated/hair_types.hpp (dreads have a tab of their own whatever their length).
+constexpr uint32_t kNpcHairMediumTabNode = 0xE57D5A60u;
+constexpr uint32_t kNpcHairLongTabNode = 0xE57D5A61u;
+constexpr uint32_t kNpcHairDreadsTabNode = 0xE57D5A62u;
+// 1.1.0-dev.97: hairstyles of a style with a tab of its own (generated/style_kinds.hpp), whatever their length.
+constexpr uint32_t kNpcHairBraidsTabNode = 0xE57D5A6Cu;
+constexpr uint32_t kNpcHairBunsTabNode = 0xE57D5A6Du;
+constexpr uint32_t kNpcHairPonytailsTabNode = 0xE57D5A6Eu;
+constexpr uint32_t kNpcHairAfroTabNode = 0xE57D5A6Fu;
+constexpr uint32_t kNpcHairMohawkTabNode = 0xE57D5A70u;
+// The hair kind tabs in their order in the row (the Variants tab follows the last).
+constexpr uint32_t kNpcHairKindTabs[] = {kNpcTabNode,           kNpcHairMediumTabNode, kNpcHairLongTabNode,
+                                         kNpcHairBraidsTabNode, kNpcHairBunsTabNode,   kNpcHairPonytailsTabNode,
+                                         kNpcHairDreadsTabNode, kNpcHairAfroTabNode,   kNpcHairMohawkTabNode};
 // The tab behind it for NPC hairstyles that use the 3D model of a hairstyle the game sells (variants; ini
 // hair_variants_tab). The NPC tab then keeps the hairstyles only the mod brings.
 constexpr uint32_t kNpcHairVariantTabNode = 0xE57D5A25u;
 // The variant group nodes of the NPC hairstyles below those two tabs: this key + the group's number.
 constexpr uint32_t kHairGroupNodeBase = 0xE57E0000u;
 constexpr uint32_t kHairGroupNodeKind = 0x2587FED1u;
-// The nail salon's tab that holds the NPC nails (behind the salon's own three tabs).
+// The nail salon's tab that holds the NPC fingernails (behind the salon's first tab) and, behind it, the NPC toenails
+// (1.1.0-dev.97).
 constexpr uint32_t kNpcNailsTabNode = 0xE57D5A21u;
+constexpr uint32_t kNpcToenailsTabNode = 0xE57D5A77u;
 
 // The tabs that hold one kind of NPC style each: the barbers' NPC hair colours and NPC make-up, the studios' NPC
 // tattoos (one tab per body zone) and NPC piercings.
@@ -33,6 +51,22 @@ constexpr uint32_t kNpcTattooTabNode = 0xE57D5A40u; // + the zone's place, 11 zo
 constexpr uint32_t kNpcTattooZones = 11;
 constexpr uint32_t kNpcPiercingTabNode = 0xE57D5A4Eu;
 constexpr uint32_t kNpcBeardTabNode = 0xE57D5A24u;
+// 1.1.0-dev.92: the NPC hair colours by colour family (kNpcHairColorTabNode holds the blonde ones), the NPC
+// moustaches beside the NPC beards, the NPC moustache colours beside the NPC beard colours.
+constexpr uint32_t kNpcHairColourFamilyTabNode = 0xE57D5A63u; // + family - 2 (brown ... other)
+constexpr uint32_t kNpcMoustacheTabNode = 0xE57D5A6Au;
+constexpr uint32_t kNpcMoustacheColorTabNode = 0xE57D5A6Bu;
+// 1.1.0-dev.97: NPC make-up by kind, one tab per page of the appearance table: kNpcMakeupTabNode holds lipstick
+// (page 11), these the pages 12-17 (eyeshadow, eyeliner, blush, brow make-up, lashes, other).
+constexpr uint32_t kNpcMakeupPageTabNode = 0xE57D5A71u; // + page - 12
+// NPC piercings by where they sit: kNpcPiercingTabNode holds the sets, these earrings, nose, lips, brows, other.
+constexpr uint32_t kNpcPiercingKindTabNode = 0xE57D5A78u; // + kind - 2
+
+// Whether `key` is a tab of the mod's own in a row of tabs (the other character's tab goes behind the last of them).
+constexpr bool is_mod_row_tab(uint32_t key)
+{
+    return (key >= 0xE57D5A20u && key <= 0xE57D5A2Fu) || (key >= 0xE57D5A40u && key <= 0xE57D5A7Fu);
+}
 // Facial Hair Color and Grillz are lists without tabs in the game: each gets two tabs, one for its own items (its
 // title: [Texts] own_tab) and one for the NPC styles.
 constexpr uint32_t kBeardColorOwnTabNode = 0xE57D5A50u;
@@ -69,6 +103,8 @@ bool items_below(uintptr_t image_base, uint32_t shop_type, uint32_t row, std::ve
                  std::vector<uint32_t>& nodes);
 // Takes a node the mod added out of its list again (the tree keeps its other nodes in order). Script thread.
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key);
+// Moves a node to the end of its list. Script thread.
+bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 
 // Gives `shop_type` the nodes only `other_type` has (the same shop for the other character): empty nodes of the
 // same key at the same place, behind the shop's own. Lucia's barber gets Facial Hair Style, Facial Hair Color and

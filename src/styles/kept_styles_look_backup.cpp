@@ -1,5 +1,6 @@
 // The look before random mode: which style a kit is, the backup file, taking and restoring the backup.
 #include "styles/kept_styles_internal.hpp"
+#include "shop/style_copies.hpp"
 
 namespace extshops {
 
@@ -16,6 +17,8 @@ uint64_t g_random_wait_since = 0;
 
 bool random_style_usable(uint32_t kit)
 {
+    if (is_left_out_copy(kit))
+        return false; // its look is in the pool once, as the style it copies
     return kit_in_store_now(kit) || (npc_tiles_always() && npc_kit_has_model(kit));
 }
 
@@ -49,9 +52,14 @@ bool style_of_kit(uint32_t kit, uint32_t& item, StyleGroup& group)
     }
     static std::unordered_map<uint32_t, std::pair<uint32_t, StyleGroup>> map;
     static size_t built_kits = 0;
-    if (map.empty() || built_kits < 50) {
+    static uint64_t built_at = 0;
+    // Built once. A map that found few outfit kits (the game's tables not ready yet) is built again, but at most every
+    // 30 s: built anew on every call it asked the game about every item each time (dev.91 log: ~53000 item calls and
+    // a 20 ms tick every 5 s from the underwear check alone).
+    if (map.empty() || (built_kits < 50 && GetTickCount64() - built_at >= 30000)) {
         map.clear();
         built_kits = 0;
+        built_at = GetTickCount64();
         for (const AppearanceItem& g : kAppearanceItems) {
             map[g.hash] = {g.hash, g.group};
             for (uint32_t k : kits_of_item(g.hash))

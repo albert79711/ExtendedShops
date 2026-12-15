@@ -54,7 +54,7 @@ constexpr Switch kSwitches[] = {
      "1: with the logo on, symbol.png from this folder is laid over the logo's bottom right corner (a changed file\n"
      ";    is used from the next game start). The game's own yellow tag is drawn at the same place."},
     {L"npc_tab", nullptr, &RuleSettings::npc_tab,
-     "1: the barbers get a tab of their own for the NPC hairstyles (its title: [Texts] npc_tab); 0: they are in\n"
+     "1: the barbers get tabs of their own for the NPC hairstyles (Short, Medium, Long, Dreads); 0: they are in\n"
      ";    the Special tab."},
     {L"hair_variants_tab", nullptr, &RuleSettings::hair_variants_tab,
      "1: NPC hairstyles that use the 3D model of a hairstyle the game sells (variants) are in a tab of their own\n"
@@ -74,7 +74,8 @@ constexpr Switch kSwitches[] = {
     {L"compare_identical", nullptr, &RuleSettings::compare_identical,
      "1 (for sorting out copies): NPC styles whose kit data is identical to another style's stand together at the\n"
      ";    front of their NPC tab, every tile named with its group (NPC Nails 104 \xc2\xb7 D12, plus = Cherry Red\n"
-     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md. Restart.\n"
+     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md.\n"
+     ";    Restart.\n"
      ";    Developer tool: only with developer=1."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
@@ -132,9 +133,10 @@ constexpr Switch kSwitches[] = {
      "1: with missing_tabs on, the other character's styles are not mixed into a shop's own tabs: every row of\n"
      ";    tabs gets one more tab for them, named after that character ([Texts] jason_tab, lucia_tab)."},
     {L"remove_entry", nullptr, &RuleSettings::remove_entry,
-     "1: menu entries that take the mod's styles off this character again: one at the barbers (hair,\n"
-     ";    beards, brows, make-up), three in the tattoo studios (tattoos, piercings, grillz). Titles: [Texts]\n"
-     ";    remove_entry, remove_tile, remove_tattoos, remove_piercings, remove_grillz, remove_nails, removed_message."},
+     "1: menu entries that take the mod's styles off this character again: one at the barbers (tiles for\n"
+     ";    hairstyles, beards, make-up with brows), three in the tattoo studios (tattoos, piercings, grillz).\n"
+     ";    Titles: [Texts] remove_entry, remove_tile, remove_beards_tile, remove_makeup_tile, remove_tattoos,\n"
+     ";    remove_piercings, remove_grillz, remove_nails, removed_message."},
     {L"remove_nails_entry", nullptr, &RuleSettings::remove_nails_entry,
      "1: with remove_entry on, the nail salon gets such an entry too (a tab with one tile). On by default\n"
      ";    since 0.32.263."},

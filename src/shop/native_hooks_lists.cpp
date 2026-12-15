@@ -5,6 +5,7 @@
 #include "game/game_call_mark.hpp"
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
+#include "shop/list_coverage.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -268,6 +269,26 @@ const std::vector<size_t>& npc_style_order()
 
 } // namespace
 
+namespace {
+
+// Kit categories of body tattoos no studio sells (their only game items, Alligator and Cherub, are "no shop" items),
+// so no row has a model of that kind and their 26 NPC tattoos stood in no tab (shop_coverage.txt, 1.1.0-dev.113).
+// The kit data names no zone (the pose position is shared with arm and back tattoos); they go with the torso's most
+// common kind: Alligator shares a property value only torso tattoos have, and the torso has Cherub & Masks.
+uint32_t row_category_of(uint32_t category)
+{
+    constexpr uint32_t kTorsoCategory = 0x16AF092Eu;
+    switch (category) {
+    case 0xD5CF893Bu: // Alligator's
+    case 0xB3024C9Fu: // Cherub's
+        return kTorsoCategory;
+    default:
+        return category;
+    }
+}
+
+} // namespace
+
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
                       uint32_t studio, bool& incomplete, int whole_group, uint64_t whole_pages,
                       const std::vector<SetEntry>* more_models)
@@ -320,6 +341,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         const uint32_t kit = kVirtualStyleKits[i].hash;
         if (is_reset_item(kit))
             continue; // only in the mod's own menu entry
+        if (is_left_out_copy(kit))
+            continue; // the style it copies is listed (shop/style_copies.hpp)
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;
@@ -330,7 +353,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         // zone), so NPC styles go by kind only.
         const SetEntry* model = nullptr;
         if (cat) {
-            const auto m = model_of.find(style_slot(cat, nullptr));
+            const auto m = model_of.find(style_slot(row_category_of(cat), nullptr));
             if (m != model_of.end())
                 model = &m->second;
         }
@@ -453,6 +476,15 @@ uint32_t face_pose_item(uint32_t studio)
 // Adds the loaded face tattoos to a Head & Neck list; each borrows the list's first item (price, list place) and the
 // pose and camera of the real face tattoo 803DEA88. Also tried: the list's first item (neck from the left) and the
 // real nose ring 01C26B79 (from the front, but too close).
+void report_listed_styles(uint32_t type, uint32_t node, const std::vector<SetEntry>& entries, size_t from)
+{
+    std::vector<uint32_t> kits;
+    for (size_t i = from; i < entries.size(); ++i)
+        if (is_virtual_item(entries[i].item))
+            kits.push_back(entries[i].item);
+    note_listed_styles(type, node, kits.data(), kits.size());
+}
+
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
                         const std::vector<uint32_t>& faces)
 {
@@ -461,7 +493,7 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
     const SetEntry model = merged.front();
     size_t added = 0;
     for (uint32_t kit : faces) {
-        if (!have.insert(kit).second)
+        if (is_left_out_copy(kit) || !have.insert(kit).second)
             continue;
         set_style_template_by_kit(kit, model.item);
         set_pose_stand_in(studio, kit, face_pose_item(studio));
@@ -491,8 +523,8 @@ void answer_set_entries(NativeCallContext* c)
     // hairstyle stands in for the NPC hairstyles (they are added to the answer below).
     if (answer_reset_entry(c, type, node))
         return;
-    if (type == kNailSalon && node == kNpcNailsTabNode) {
-        answer_npc_nails(c);
+    if (type == kNailSalon && (node == kNpcNailsTabNode || node == kNpcToenailsTabNode)) {
+        answer_npc_nails(c, node);
         return;
     }
     if (answer_npc_kind_tab(c, type, node))
@@ -503,7 +535,7 @@ void answer_set_entries(NativeCallContext* c)
     }
     // The mod's own hairstyle tabs: NPCs (hairstyles only the mod brings) and Variants (the game's models).
     const bool variant_tab = node == kNpcHairVariantTabNode && (type == kBarberJason || type == kBarberLucia);
-    const bool npc_tab = (node == kNpcTabNode && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
+    const bool npc_tab = (is_npc_hair_kind_tab(node) && (type == kBarberJason || type == kBarberLucia)) || variant_tab;
     if (npc_tab) {
         const uint64_t asked = c->args[1];
         c->args[1] = kHairstyleSpecialNode;
@@ -666,10 +698,17 @@ void answer_set_entries(NativeCallContext* c)
             // Hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
             // them (hair_variants.cpp).
             auto wanted = [&](uint32_t kit) {
+                if (is_left_out_copy(kit))
+                    return false;
                 // With the game's own variant groups the grouped hairstyles are in the group nodes only.
                 if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
                     return false;
-                return (!split || is_hair_variant(kit) == variant_tab) && hair_variant_tile(kit) == kit;
+                if (split && is_hair_variant(kit) != variant_tab)
+                    return false;
+                // 1.1.0-dev.92: the NPC hairstyles by kind, one tab each (the Variants tab and Special take all kinds).
+                if (!variant_tab && node != kHairstyleSpecialNode && hair_kind_tab_of(kit) != node)
+                    return false;
+                return hair_variant_tile(kit) == kit;
             };
             auto add_hair = [&](uint32_t kit) {
                 if (!wanted(kit) || !have.insert(kit).second)
@@ -706,6 +745,8 @@ void answer_set_entries(NativeCallContext* c)
         if (face_list && !node_has_npc_kind_tab(type, node))
             style_count += add_face_tattoos(type, merged, have, faces);
         it = g_merged.emplace(key, std::move(merged)).first;
+        if (npc)
+            report_listed_styles(type, node, it->second, own);
         if (g_log) {
             char line[220];
             std::snprintf(line, sizeof line,

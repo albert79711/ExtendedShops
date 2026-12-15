@@ -311,6 +311,51 @@ void delete_old_archives()
     }
 }
 
+void list_folder(const std::wstring& folder, const std::string& shown_prefix, const wchar_t* pattern,
+                 std::vector<LogFileInfo>& out); // below, beside the Logs tab's file list
+
+// Once after the mod's version changed: log files of earlier builds that nothing writes any more (copy_check.log,
+// hot_reload.log, the AllStyles logs, area files of areas that are gone). logs\version.txt holds the version that
+// last cleaned up, so a normal start costs one small read.
+size_t remove_logs_of_earlier_versions()
+{
+    const std::wstring marker = logs_dir() + L"version.txt";
+    char was[64] = {};
+    if (std::FILE* f = _wfopen(marker.c_str(), L"rb")) {
+        const size_t n = std::fread(was, 1, sizeof was - 1, f);
+        std::fclose(f);
+        was[n] = 0;
+        if (g_settings.version == std::string(was).substr(0, std::string(was).find_first_of("\r\n")))
+            return 0;
+    }
+    size_t removed = 0;
+    auto remove = [&](const std::wstring& path) { removed += DeleteFileW(path.c_str()) ? 1 : 0; };
+    for (const wchar_t* name : {L"copy_check.log", L"hot_reload.log", L"hot_reload.previous.log", L"AllStyles.log",
+                                L"AllStyles.previous.log"})
+        remove(g_settings.folder + name);
+    // The mod's folder before it was renamed: plugins\AllStyles\ beside plugins\ExtendedShops\.
+    const std::wstring plugins = g_settings.folder.substr(
+        0, g_settings.folder.find_last_of(L'\\', g_settings.folder.size() >= 2 ? g_settings.folder.size() - 2 : 0) + 1);
+    remove(plugins + L"AllStyles\\AllStyles.log");
+    remove(plugins + L"AllStyles\\AllStyles.previous.log");
+    // An area file whose area no longer exists.
+    std::vector<LogFileInfo> files;
+    list_folder(logs_dir(), "", L"*.log", files);
+    for (const LogFileInfo& f : files) {
+        const std::string stem = f.name.substr(0, f.name.find('.'));
+        bool known = false;
+        for (const char* area : kAreaNames)
+            known = known || stem == area;
+        if (!known)
+            remove(f.path);
+    }
+    if (std::FILE* f = open_new_version(marker)) {
+        std::fputs(g_settings.version.c_str(), f);
+        put_new_version(f, marker);
+    }
+    return removed;
+}
+
 void put_last_session_aside()
 {
     for (const LogFile& f : g_files) {
@@ -537,8 +582,11 @@ void log_open(const LogSettings& s)
     }
     CreateDirectoryW(s.folder.c_str(), nullptr);
     CreateDirectoryW(logs_dir().c_str(), nullptr);
-    if (!s.hot_reload)
+    size_t earlier_logs_removed = 0;
+    if (!s.hot_reload) {
         put_last_session_aside();
+        earlier_logs_removed = remove_logs_of_earlier_versions();
+    }
     g_open = true;
     open_file(g_files[0], 0);
     write_raw(g_files[0], "==== ExtendedShops " + s.version + " | " + date_text(g_started) + " | " +
@@ -550,6 +598,9 @@ void log_open(const LogSettings& s)
     if (!s.hot_reload && !g_previous_end.empty() && g_previous_end.rfind("clean", 0) != 0)
         log_warn(LogArea::Core, "CORE-W03", "the last game session did not end normally (crash or killed)",
                  {{"last_summary", g_previous_end}, {"last_call", g_previous_last_call}});
+    if (earlier_logs_removed)
+        log_info(LogArea::Core, "log files of earlier versions removed",
+                 {{"files", std::to_string(earlier_logs_removed)}});
 }
 
 void log_header(const std::vector<std::pair<std::string, std::string>>& lines)

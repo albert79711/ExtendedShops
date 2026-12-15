@@ -40,7 +40,7 @@
   `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
-  that declares only what more than one of them uses: `kept_styles*` (twelve units), `plugin_*` (namespace
+  that declares only what more than one of them uses: `kept_styles*` (fourteen units), `plugin_*` (namespace
   `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
   `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
@@ -67,12 +67,24 @@
   Every hook checks the first bytes of its target before it is installed.
 - No new global where a parameter or a struct of the unit does; no new thread without a way to stop and join it.
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
+- The mod puts its styles on only at its own events (a load, a character switch, a purchase, the mod's own dressing
+  and the one check a moment after it). Nothing checks on a timer whether the mod's styles are still on a body, and
+  when the game, a shop or another mod changes the look afterwards, that look stays: the mod does not put its
+  styles back (Nico 2026-12-15). The game keeps them on only through the inventory, as with its own items. A kit that must be
+  put on anew stays on until the look holding it again is applied (`g_renew_on_apply`): never take styles off first
+  and wait for a load.
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request` files), `dev/` tools and Debug/Trace logs only work with `developer=1`
   (`dev/dev_triggers.hpp`). The `developer` default in `shop/style_rules.hpp` stays `false`: `release.yml` checks it.
-- A developer tool that lives beside the feature it checks (the copy check in `styles/`) is switched off in
-  `plugin/config.cpp` unless `developer=1`, is described in its own page under `docs/` (`docs/copy-check.md`) and
-  never in the player's guide or the changelog: it is not part of a release.
+- A developer tool that lives beside the feature it checks is switched off in `plugin/config.cpp` unless
+  `developer=1`, is described in its own page under `docs/` and never in the player's guide or the changelog: it is
+  not part of a release. (The copy check started as one; since dev.150 it is the players' Sort & check page.)
+- Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`
+  (`generated/default_category_fixes.hpp`), never by editing the table.
+- A style that looks exactly like another is offered once (`shop/style_copies.hpp`): proven copies leave the mod
+  through `tools/gen_identical_styles.py` (`generated/proven_copies.hpp`, only where the data proves the look), groups
+  marked "same" in `copy_check.txt` are cut to their first style, a game item always stays. Code that offers or rolls
+  NPC styles skips `is_left_out_copy`; the style tables keep the copies so every style keeps its number.
 - A game function is tried in the running game first (call it, read the result from the ped or the log); only then
   does it go into a menu or a step. New shop tabs or menu entries need a fresh game start (the tree is read once).
 - Messages to the player go through `ui/notify.hpp` (the mod's own small window), never a full-screen box. A new
@@ -86,6 +98,9 @@
 - Network: only HTTPS through `plugin/web_get.hpp`. A download is checked against the SHA-256 GitHub lists for the
   release asset (`game/sha256.hpp`) and nothing runs without the player's pick in the mod window. The Setup's
   `--update-after <pid> <folder> <log>` is what the auto-update starts: keep it working in `tools/installer`.
+  The update is tested without a public release through a local folder in place of GitHub (developer=1,
+  `[Developer] update_test_folder`, `plugin/update_test_source.hpp`, `tools/make_update_test.py`,
+  `docs/update-test.md`); the same flow and checks, only the source differs.
 - The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
   scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
   (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)
@@ -138,7 +153,9 @@
   new, higher build number.
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
-  `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
+  `Fixed`, `Security` in that order, one entry per change, written for players. An entry is one short line (a bold
+  topic and what changed, no causes, numbers only where they matter): the game shows the notes full screen and a
+  player skims them (Nico 2026-12-15); details belong in the guide. Each section opens with
   `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything

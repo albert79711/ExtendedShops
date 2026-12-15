@@ -37,7 +37,7 @@ struct KeptStylesOptions {
     bool applied_fix = true;    // [Developer] applied_fix: NPC styles not worn do not read "Applied"
     bool companion_look = true; // [Developer] companion_look: the other character's ped gets its own kept styles
     bool wheel_look = true;     // [Developer] wheel_look: kept styles go into the character's stored outfit
-    // One make-up at a time, as in the game: a bought NPC make-up uses up the NPC make-ups bought before it.
+    // One make-up of each category at a time: a bought NPC make-up uses up the NPC make-ups of its category bought before it.
     bool makeup_replace = true;
     bool start_refresh =
         true; // [Developer] start_refresh: kept styles put on again once the NPC outfits came after the game start
@@ -51,7 +51,6 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_jason = 0x1DB87671u; // Buzz Cut
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
-    bool copy_check = false;   // ini compare_identical: the random panel offers the copy check
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
@@ -141,6 +140,14 @@ void kept_styles_random_loop(
 void kept_styles_random_mode(bool on);
 // The menu window's "Open the random look panel": random mode on (if off) and its panel shown.
 void kept_styles_open_panel();
+// The menu window's Sort & check page (1.1.0-dev.150, Nico 2026-12-15: both tools in the main menu for every
+// player): random mode on and its panel shown, then, once the window is closed and the first roll is on, "Sort
+// styles" (`sort`, the copy check's sort mode) or "Find copies" starts. Leaving it then ends random mode too: the
+// look before comes back.
+void kept_styles_start_check(bool sort);
+// Called (script thread) when a check started from the mod window is closed with B / Esc, after random mode went
+// off: the plugin takes the player back to the window (dev.172, Nico: "wieder im Pausenmenue sowie unserem Menue").
+void kept_styles_on_menu_check_closed(void (*fn)());
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
@@ -193,14 +200,25 @@ void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NP
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
-void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
-void on_style_shop_visit();             // a style shop asked for a list (native_hooks.cpp)
+void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
+void set_beard_off_item(uint32_t item);       // The game's shave item on the NPC beard tab's Clean Shaven tile
+// The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
+// the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).
+// hair_colour_family_of takes a correction made by hand (shop/category_fixes.hpp) first; _unfixed does not.
+uint8_t hair_colour_family_of(uint32_t kit);
+uint8_t hair_colour_family_unfixed(uint32_t kit);
+// The family the shop's colour tabs file a hair colour under: the correction, else the mod's table, else 0. Never
+// what the kit store says now: a tab must hold the same colours whenever it is opened (dev.113: "other" and "red &
+// fantasy" held 114 to 127 and 137 to 148 colours as kits came and went, 17 colours stood in two tabs).
+uint8_t hair_colour_family_listed(uint32_t kit);
+void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
-bool shop_menu_open_for_guard();  // Shop ped still there since the last preview (15 min)
-bool shop_menu_open();            // a style shop's menu is open (its own ped is there)
-bool shop_closed_since_preview(); // The shop's ped left after the last preview
+bool shop_menu_open_for_guard();                    // Shop ped still there since the last preview (15 min)
+bool shop_menu_open();                              // a style shop's menu is open (its own ped is there)
+bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
+bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();
@@ -213,8 +231,6 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit);
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
-// A shop purchase / remove just went through: kept styles the game's re-dress left out go back on at once.
-void kept_styles_shop_changed_look();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped

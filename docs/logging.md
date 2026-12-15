@@ -9,8 +9,9 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
 | `install_check_seen.txt` (beside the ini) | The clashing files already told in a message; a new one is told once |
-| `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
-| `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB |
+| `*.previous.log`, `logs\summary.previous.txt` | The same of the session before (at the next game start they go to the archive) |
+| `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB (oldest first), checked at every game start |
+| `logs\version.txt` | The version that last cleaned up: the first start of a new version removes log files nothing writes any more (`copy_check.log`, `hot_reload.log`, `AllStyles*.log`, area files of areas that are gone) |
 
 ## A line
 
@@ -92,6 +93,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `SHOP-W02` | the mod's logo was dropped from the game's picture store | memory pressure in the game | `src/plugin/plugin_main.cpp` |
 | `SHOP-W03` | the shop menu could not be moved off a tile | end of the list both ways | `src/styles/hair_variants.cpp` |
 | `SHOP-W04` | NPC styles were left out of a shop row: their kind does not match the game's items of their kit category | a style filed under the wrong group, or a kit category the mod reads wrong | `src/shop/native_hooks_lists.cpp` |
+| `SHOP-W05` | a purchase the shop started without a press of the player was refused | the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back | `src/shop/native_aliases.cpp` |
 | `STYL-W01` | kept NPC styles could not be put back on after a load | the character was not ready or the kits were not loaded in time | `src/styles/kept_styles.cpp` |
 | `STYL-W02` | the game's purchase record type was not found | first start without a shop visit yet | `src/styles/kept_styles.cpp` |
 | `STYL-W03` | older NPC make-ups or nails could not be used up | the inventory did not answer | `src/styles/kept_styles.cpp` |
@@ -99,6 +101,11 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W05` | tied-back hair could not go into a shop preview | the hairstyle's kits were not loaded | `src/styles/kept_styles_tied_hair.cpp` |
 | `STYL-W06` | the player's look could not be read for the worn styles list | loading screen or no player yet | `src/styles/worn_styles.cpp` |
 | `STYL-W07` | the tattoo studio menu could not be moved off a tile | no direction reached another tile | `src/styles/tattoo_camera.cpp` |
+| `STYL-W08` | a style was not taken into the inventory place the game named: booked by its pathset instead | the game refused the place (the style is held, but may not be worn after a load) | `src/styles/kept_styles.cpp` |
+| `STYL-W09` | the scripts' use record type was not found in the game's memory | the save's scripts were not up yet; a removed style stays in the inventory until a shop shows the record | `src/styles/kept_styles.cpp` |
+| `STYL-W10` | a removed style could not be taken out of the inventory | the use record type is not known yet: the style stays owned in this save | `src/styles/kept_styles_removal.cpp` |
+| `STYL-W11` | the game's ped pool could not be read: in a shop only the NPCs near get other styles | a game update moved the pool, or its size fields look wrong (named in the line) | `src/styles/kept_styles_shop_priority.cpp` |
+| `STYL-W12` | an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back | the copy of the NPC's look the stand-in went into lacked them (the line names the kits) | `src/styles/kept_styles.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (assets\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

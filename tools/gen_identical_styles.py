@@ -1,118 +1,50 @@
 #!/usr/bin/env python3
 """Finds the mod's NPC styles whose kit data is identical to another style's, byte for byte except the kit's name.
 
-Source: packs/base/data/character_kits_streamed.zmt (PSIN, see gen_hair_duplicates.py for the kit record). Unlike
+Source: packs/base/data/character_kits_streamed.zmt and, given as a third argument, the per-model character kit files
+`esconvert --kitfiles` copies out (tools/kit_records.py reads both). Unlike
 gen_hair_duplicates.py (same 3D model) and gen_style_check.py (same four asset hashes of one part), this compares
 everything the record holds, the way its schema (LSCH) lays it out: every part with all its fields and maps, the
 kit's properties with their values, tint and flags, and the base kit it takes its parts from (compared the same
-way). Arrays (schema type 92) are count at the member, reference 8 bytes later; maps (type 113) are reference 8
-bytes after the member, a 16-bit count 16 bytes after it.
+way).
 
 Identical data is not yet proof of an identical look: the game picks some looks by the kit's name (tattoos and
 make-up name no texture), and the NPC piercings come in sets of 13 to 15 kits with the same data. So the table only
 feeds the ini switch compare_identical, which puts each group side by side in the shops for a look in game. As a
 control, no two of the game's own shop items have the same data.
 
-usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder>
-Writes src/generated/identical_styles.hpp and docs/styles/identical_styles.md.
+Some copies are proven, and those leave the mod (src/generated/proven_copies.hpp, Nico 2026-12-15: "copies you
+are 100% sure of go out"): where the look is in the data, the same data is the same look.
+- Hair and beard colours with identical data: the colour is the preset the data names (COLOUR_PROPERTY; two game
+  colours of the same name differ in it), and Nico saw every group he checked in game as the same colour.
+- Hairstyles with identical data: every part names its model and textures, so the same data is the same hair.
+  Hairstyles that differ only in properties that look like outfit tags (3A57A0FC, A752F342; NPC Hairstyle 150) are
+  NOT proven: no file says what those properties do, so the copy check decides (Nico 2026-12-15: 100% only).
+The style kept is the game's own when one is in the group (it stays in its shop), else the first NPC style by key
+(the lowest number). Make-up, tattoos, nails and piercings stay: their look is picked outside the data (the
+piercing sets of 13 to 15 identical kits), so only a look in game can tell (the copy check).
+
+usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder>]
+Writes src/generated/identical_styles.hpp, src/generated/proven_copies.hpp, docs/styles/identical_styles.md and
+docs/styles/proven_copies.md.
 """
 import csv
-import hashlib
 import os
 import re
-import struct
 import sys
 from collections import Counter, defaultdict
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from psin_reader import Doc  # noqa: E402
+from kit_records import KitRecords  # noqa: E402
 
-KIT_RECORD = 0xF795E8BA
 LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
 COLOUR_PROPERTY = 0xB28C2B3F  # hair and beard colours: (slot type, colour preset); the preset is all a beard colour group differs in
+PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
 
 zmt, repo = sys.argv[1], sys.argv[2]
-d = open(zmt, "rb").read()
-D = Doc(d)
-
-
-def u32(o):
-    return struct.unpack_from("<I", d, o)[0]
-
-
-def u64(o):
-    return struct.unpack_from("<Q", d, o)[0]
-
-
-def target(r):
-    t, at, _ = D.blocks[(r & 0xFFF) - 1]
-    return t, at + (r >> 20)
-
-
-def size_of(t):
-    return D.structs[t][0] if t in D.structs else 4
-
-
-def containers(t):
-    """(reference offset, count offset, count bytes) of every array and map of a struct, inline structs included."""
-    out = []
-    for m in D.structs.get(t, (0, []))[1]:
-        if m["name"] == 0x100:
-            continue  # an element description, not a member
-        if m["ty"] == 92:
-            out.append((m["off"] + 8, m["off"], 4))
-        elif m["ty"] == 113:
-            out.append((m["off"] + 8, m["off"] + 16, 2))
-        elif m["ty"] == 5 and m["extra"] in D.structs:
-            out += [(a + m["off"], b + m["off"], c) for a, b, c in containers(m["extra"])]
-    return out
-
-
-layouts = {}
-
-
-def serialize(o, t, without_name=False):
-    """The struct at o with every array and map replaced by its content."""
-    if t not in layouts:
-        layouts[t] = containers(t)
-    refs = {a: (b, c) for a, b, c in layouts[t]}
-    blob = bytearray(d[o:o + size_of(t)])
-    for a in refs:
-        blob[a:a + 8] = bytes(8)
-    if without_name:
-        blob[0:8] = bytes(8)  # kit name and base kit (the base is compared by its own data)
-    out = [bytes(blob)]
-    for a, (b, c) in sorted(refs.items()):
-        r = u64(o + a)
-        if not r:
-            out.append(None)
-            continue
-        bt, p = target(r)
-        n = u32(o + b) & (0xFFFF if c == 2 else 0xFFFFFFFF)
-        s = size_of(bt)
-        if bt in D.structs:
-            out.append((bt, tuple(serialize(p + i * s, bt) for i in range(n))))
-        else:
-            out.append((bt, d[p:p + n * s]))
-    return tuple(out)
-
-
-records = {}
-for t, at, n in D.blocks:
-    if t == KIT_RECORD:
-        for o in range(at, at + n - 0x57, 0x58):
-            records.setdefault(u32(o), o)
-
-fingerprints = {}
-
-
-def fingerprint(k):
-    if k not in fingerprints:
-        o = records[k]
-        base = u32(o + 4)
-        b = fingerprint(base) if base in records else ("no base", base)
-        fingerprints[k] = hashlib.sha1(repr((serialize(o, KIT_RECORD, True), b)).encode()).hexdigest()
-    return fingerprints[k]
+K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 else None)
+records = K.records
+fingerprint = K.fingerprint
 
 
 def names_look(k):
@@ -120,37 +52,20 @@ def names_look(k):
     for _ in range(6):
         if k not in records:
             break
-        o = records[k]
-        count, r = u32(o + 8), u64(o + 0x10)
-        if count and r:
-            _, p = target(r)
-            if any(u64(p + i * 184 + 8) or u64(p + i * 184 + 16) for i in range(count)):
-                return True
-        r = u64(o + 0x30)
-        if r:
-            _, p = target(r)
-            if any(u32(p + i * 24) == LOOK_PROPERTY for i in range(u32(o + 0x38) & 0xFFFF)):
-                return True
-        k = u32(o + 4)
+        doc, parts = K.parts(k)
+        if any(K.u64(doc, p + 8) or K.u64(doc, p + 16) for p in parts):
+            return True
+        if LOOK_PROPERTY in K.properties(k):
+            return True
+        doc, o = records[k]
+        k = K.u32(doc, o + 4)
     return False
 
 
 def colour_of(k):
     """The colour preset a kit names (second value of COLOUR_PROPERTY), looked for in the kit and its base kits."""
-    for _ in range(6):
-        if k not in records:
-            break
-        o = records[k]
-        r = u64(o + 0x30)
-        if r:
-            _, p = target(r)
-            for i in range(u32(o + 0x38) & 0xFFFF):
-                e = p + i * 24
-                if u32(e) == COLOUR_PROPERTY and u32(e + 8) >= 2:
-                    _, v = target(u64(e + 16))
-                    return u32(v + 4)
-        k = u32(o + 4)
-    return None
+    values = K.properties(k).get(COLOUR_PROPERTY, ())
+    return values[1] if len(values) >= 2 else None
 
 
 src = os.path.join(repo, "src/generated")
@@ -248,3 +163,104 @@ with open(os.path.join(repo, "docs/styles/identical_styles.md"), "w") as f:
             f.write("| D%d | %s | %08X | %s |\n" % (gi, kd, k, shop[game] if game else ""))
 print("beard colour groups with an unsold colour", len(unsold))
 print("groups", len(groups), "styles", sum(in_group.values()), "extra copies", sum(copies.values()))
+
+
+# ---- proven copies -------------------------------------------------------------------------------------------------
+
+
+copy_of = {}  # copy -> the style kept
+reason = {}
+
+
+def keep_one(members, why):
+    game = sorted(k for k in members if k in shop)
+    keeper = game[0] if game else min(members)
+    keeper = copy_of.get(keeper, keeper)
+    for k in members:
+        if k != keeper and k in npc and k not in copy_of:
+            copy_of[k] = keeper
+            reason[k] = why
+
+
+for kd, _, styles, game in groups:
+    if kd in PROVEN_KINDS:
+        keep_one(styles + ([game] if game else []), "same data")
+
+with open(os.path.join(src, "proven_copies.hpp"), "w") as f:
+    f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")
+    f.write("// NPC styles proven to look exactly like another style (see the script): the mod leaves them out\n")
+    f.write("// everywhere and treats one bought or kept as the style it copies (shop/style_copies.hpp).\n")
+    f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
+    f.write("struct ProvenCopy {\n    uint32_t kit;\n    uint32_t original; // the style kept: the game's own or "
+            "the first NPC style of the group\n};\n\n")
+    f.write("// Sorted by kit.\ninline constexpr ProvenCopy kProvenCopies[] = {\n")
+    for k in sorted(copy_of):
+        f.write("    {0x%08Xu, 0x%08Xu},\n" % (k, copy_of[k]))
+    f.write("};\n\n} // namespace extshops\n")
+
+proven = Counter(kind(k) for k in copy_of)
+with open(os.path.join(repo, "docs/styles/proven_copies.md"), "w") as f:
+    f.write("# NPC styles left out as proven copies\n\n")
+    f.write("Generated by `tools/gen_identical_styles.py` from `character_kits_streamed.zmt` (the rules are in the "
+            "script's header). The mod does not offer these styles; one bought or kept before counts as the style "
+            "it copies. Copies that only a look in game can tell are marked by players with the copy check and "
+            "are hidden the same way.\n\n")
+    f.write("| Kind | NPC styles | left out |\n|---|---:|---:|\n")
+    for kd in sorted(proven, key=lambda x: -proven[x]):
+        f.write("| %s | %d | %d |\n" % (kd, total[kd], proven[kd]))
+    f.write("\n| Kit | Kind | Copy of | Game style | Proof |\n|---|---|---|---|---|\n")
+    for k in sorted(copy_of):
+        o = copy_of[k]
+        f.write("| %08X | %s | %08X | %s | %s |\n" % (k, kind(k), o, shop.get(o, ""), reason[k]))
+print("proven copies", dict(proven))
+
+
+# ---- beard and moustache colours by the game's colour of the same preset -------------------------------------------
+# The kinds of Fix categories for facial hair colours (shop/category_fixes.cpp kFacialColourNames).
+FACIAL_COLOURS = ("Not sorted", "Black", "Brown", "Blonde", "Red", "Grey & White", "Green", "Blue", "Other")
+# Words of the game's colour names, first match wins: two colours in one name are "Other" (as the kind says).
+COLOUR_WORDS = (
+    (("&", "ombr", "-"), "Other"),
+    (("green",), "Green"),
+    (("blue", "denim"), "Blue"),
+    (("pink", "lilac", "magenta", "rose", "purple", "violet"), "Other"),
+    (("red", "copper", "orange", "strawberry", "ginger", "auburn"), "Red"),
+    (("platinum", "silver", "grey", "gray", "white"), "Grey & White"),
+    (("blonde",), "Blonde"),
+    (("brown", "chestnut", "mousy", "ash"), "Brown"),
+    (("black",), "Black"),
+)
+
+
+def family_of_name(name):
+    low = name.lower()
+    for words, family in COLOUR_WORDS:
+        if any(w in low for w in words):
+            return family
+    return None
+
+
+names_of_colour = defaultdict(set)
+for k in shop:
+    if k in records and colour_of(k):
+        names_of_colour[colour_of(k)].add(shop[k])
+facial = {}
+for k in npc:
+    if kind(k) != "Beard colours" or k in copy_of or k not in records:
+        continue
+    found = {family_of_name(n) for n in names_of_colour.get(colour_of(k), ())} - {None}
+    if len(found) == 1:  # game colours of that preset that disagree leave it unsorted
+        facial[k] = (FACIAL_COLOURS.index(found.pop()), sorted(names_of_colour[colour_of(k)])[0])
+
+with open(os.path.join(src, "facial_colour_families.hpp"), "w") as f:
+    f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")
+    f.write("// NPC beard and moustache colours that name the colour preset of a colour the game sells: filed by\n")
+    f.write("// that colour's name (shop/category_fixes.cpp, MoustacheColour / BeardColour; a fix by hand wins).\n")
+    f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
+    f.write("struct FacialColourFamily {\n    uint32_t kit;\n    uint8_t family; // 1 black ... 8 other, as "
+            "Fix categories counts them\n};\n\n")
+    f.write("// Sorted by kit.\ninline constexpr FacialColourFamily kFacialColourFamilies[] = {\n")
+    for k in sorted(facial):
+        f.write("    {0x%08Xu, %d}, // %s\n" % (k, facial[k][0], facial[k][1]))
+    f.write("};\n\n} // namespace extshops\n")
+print("beard and moustache colours sorted by a game colour", len(facial), dict(Counter(FACIAL_COLOURS[v[0]] for v in facial.values())))

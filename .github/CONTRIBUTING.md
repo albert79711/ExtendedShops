@@ -34,6 +34,11 @@ say in the pull request what you tried there.
 ## Rules of the code
 
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
+- The mod puts its styles on only at its own events (a load, a character switch, a purchase, the mod's own dressing
+  and the one check a moment after it). Nothing checks on a timer whether the mod's styles are still on a body, and
+  when the game, a shop or another mod changes the look afterwards, that look stays: the mod does not put its
+  styles back. The game keeps them on only through the inventory, as with its own items. A kit that must be put on anew stays
+  on until the look holding it again is applied: never take styles off first and wait for a load.
 - Never drop a feature or content to get around a bug.
 - Game memory is only read after `readable()`; state files are written to `<name>.tmp` and then moved over the old
   file; shared state is guarded by `SafeMutex`.
@@ -42,15 +47,20 @@ say in the pull request what you tried there.
 - Every thread of the mod can be told to stop and is waited for at the unload with a time limit
   (`join_thread_within`); no detached threads.
 - Test triggers (`*.request` files) only work with `developer=1`.
-- Developer tools beside a feature (the copy check) only run with `developer=1` and are described in their own
-  page under `docs/`, not in the guide or the changelog.
+- Developer tools beside a feature only run with `developer=1` and are described in their own page under `docs/`,
+  not in the guide or the changelog.
+- Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`.
+- A look is offered once: proven copies leave the mod through `tools/gen_identical_styles.py`, groups marked the same
+  in the copy check are cut to their first style; code that offers NPC styles skips `is_left_out_copy`.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'
   "creative hair styles" name.
 - Network only over HTTPS (`plugin/web_get.hpp`); a download is checked against GitHub's SHA-256 for it, and nothing
   is installed or started without the player's pick in the mod window. Each changelog version says
-  `Restart needed: yes` or `no` under its Highlights; the in-game update reads it.
+  `Restart needed: yes` or `no` under its Highlights; the in-game update reads it. Every changelog entry is one short line
+  (bold topic, what changed): the game shows the notes full screen. To test an update without a
+  public release, see `docs/update-test.md` (developer=1 only).
 - A search through game memory is spread over ticks under a time budget and tries a known place (checked by a
   hash) first; it asks `VirtualQuery` once per region, not per step (that made the game stutter). Research probes
   live in `src/dev/` and run only with `developer=1`.

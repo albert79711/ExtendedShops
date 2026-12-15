@@ -7,6 +7,7 @@
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/update_test_source.hpp"
 #include "plugin/web_get.hpp"
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
@@ -55,6 +56,7 @@ struct Update {
     bool install_after_download = false;        // "Start update" before the file was here
     bool popup = false;                         // ask in the mod window once the player is in the game
     std::string asked;                          // the version the popup asked about ("Later": not again this session)
+    bool force_popup = false;                   // developer "Show the update popup now": the next offer asks at once
     bool hot_reload = false;             // VISE swaps in a new .asi while the game runs (this copy runs from .vise-hot)
     HANDLE installer = nullptr;          // Installing: the Setup that writes the files now
     std::wstring backup;                 // Installing: where the old files are
@@ -141,7 +143,7 @@ bool download_and_check(const SetupAsset& asset, const std::wstring& file, const
     unsigned long long bytes = 0;
     bool written = hash.ready();
     const DWORD t0 = GetTickCount();
-    const WebAnswer a = web_get(asset.url, agent, nullptr, kTimeoutMs, g_abort, [&](const char* data, size_t size) {
+    const auto sink = [&](const char* data, size_t size) {
         if (bytes + size > asset.size || bytes + size > kMaxSetupBytes)
             return false; // more than GitHub said: stop at once
         DWORD put = 0;
@@ -153,7 +155,10 @@ bool download_and_check(const SetupAsset& asset, const std::wstring& file, const
         bytes += size;
         g_got = bytes;
         return true;
-    });
+    };
+    // developer=1 with a test folder (update_test_source.hpp): the same checks, the file comes from that folder.
+    const WebAnswer a = update_test_source_on() ? read_test_setup(asset.name, g_abort, sink)
+                                                : web_get(asset.url, agent, nullptr, kTimeoutMs, g_abort, sink);
     CloseHandle(out);
     const std::string got = hash.hex();
     if (!a.ok || a.status != 200 || !written) {
@@ -212,7 +217,8 @@ DWORD WINAPI download_worker(void*)
     }
     CreateDirectoryW(update_folder().c_str(), nullptr);
     const std::wstring file = update_folder() + wide(asset.name);
-    log("downloading " + asset.url + " (" + std::to_string(asset.size) + " bytes)");
+    log("downloading " + (update_test_source_on() ? narrow(update_test_source_folder()) + asset.name : asset.url) +
+        " (" + std::to_string(asset.size) + " bytes)");
     if (!download_and_check(asset, file, agent)) {
         {
             std::lock_guard<SafeMutex> g(g_lock);
@@ -246,7 +252,7 @@ DWORD WINAPI download_worker(void*)
 // Why a download cannot start, "" when it can.
 std::string download_refused(const SetupAsset& asset)
 {
-    if (!is_own_release_download(asset.url))
+    if (!update_test_source_on() && !is_own_release_download(asset.url))
         return "the release's Setup is not on this mod's GitHub page";
     if (asset.sha256.empty())
         return "GitHub lists no SHA-256 for the release's Setup, so it is not downloaded";
@@ -573,7 +579,7 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         return false;
     }
     const std::string version = version_of_setup(asset.name);
-    if (is_prerelease(version)) {
+    if (is_prerelease(version) && !update_test_source_on()) {
         log("the newest release's Setup " + asset.name + " is a test build, not offered");
         return false;
     }
@@ -591,7 +597,8 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         g_update.asset = asset;
         g_update.state = {UpdateStage::Offered, version, 0, asset.size, {}};
         download = g_update.download_at_start;
-        g_update.popup = at_start && g_update.asked != version;
+        g_update.popup = (at_start && g_update.asked != version) || g_update.force_popup;
+        g_update.force_popup = false;
     }
     log("offered: " + asset.name + " (" + std::to_string(asset.size) + " bytes, SHA-256 " +
         (asset.sha256.empty() ? std::string("not listed") : asset.sha256) + ")" +
@@ -613,6 +620,18 @@ bool auto_update_take_popup()
     return ask;
 }
 
+bool auto_update_force_popup()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    const UpdateStage stage = g_update.state.stage;
+    if (stage == UpdateStage::Offered || stage == UpdateStage::Downloading || stage == UpdateStage::Downloaded) {
+        g_update.popup = true;
+        return true;
+    }
+    g_update.force_popup = true; // the check the caller starts now brings the offer
+    return false;
+}
+
 std::vector<std::string> auto_update_notes()
 {
     std::lock_guard<SafeMutex> g(g_lock);
@@ -620,6 +639,12 @@ std::vector<std::string> auto_update_notes()
         return {"\tThe release notes were not loaded in this session: \"Check for updates now\" on the About page "
                 "loads them."};
     return release_notes_lines(g_update.notes, 92);
+}
+
+std::string auto_update_notes_markdown()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    return g_update.notes;
 }
 
 void auto_update_start()

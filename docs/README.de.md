@@ -71,8 +71,10 @@
 
 - **Von Hand:** den `bin`-Ordner des Releases in den `bin`-Ordner deines Runners kopieren (dort, wo `vise.ini` liegt;
   bei Vodka der Ordner mit `vodka.exe`). [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
-- **Aktualisieren:** das neue Setup starten. Deine Einstellungen bleiben. Neue Styles brauchen einen Neustart des Spiels.
-- **Deinstallieren:** zuerst im Menü des Mods **Help → Remove all styles of the mod** für Jason und Lucia benutzen und
+- **Aktualisieren:** ab Release 1.1.0 sagt dir der Mod beim Spielstart, wenn ein neues Release da ist: **Start update**
+  lädt es, prüft es und installiert es. Oder das neue Setup selbst starten. Deine Einstellungen bleiben. Neue Styles
+  brauchen einen Neustart des Spiels.
+- **Deinstallieren:** zuerst im Menü des Mods **Remove styles → Remove all styles of the mod** für Jason und Lucia benutzen und
   speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
 
 </details>
@@ -81,7 +83,9 @@
 
 <img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
-Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**.
+Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**: das Menü
+des Mods hat außerdem Seiten für die Steuerung, die Umwandlung, das Entfernen von Styles, das Sortieren von Styles in
+die richtigen Tabs, Status, Logs und Updates.
 
 | Voreinstellung | Kurz gesagt |
 |---|---|
@@ -122,29 +126,32 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Gleiche Frisur bei Jason und Lucia:** tragen beide gleichzeitig dieselbe Frisur (eine NPC-Frisur oder eine des
-  Spiels), sieht sie bei einer der beiden Figuren falsch aus, weil das Spiel nur eine angepasste Fassung einer Frisur
-  hält.
-- **Bärte neben NPCs:** vereinzelt kann ein Bart noch falsch sitzen (Oberlippe, Kinn), wenn ein etwas weiter
-  entfernter NPC denselben Bart trägt. Ein Fix ist für ein späteres Update vorgemerkt.
-- **Make-up-Haken nach dem Kauf:** kaufst du ein Make-up einer anderen Art, kann der Haken bei deinem alten Make-up
-  bleiben, bis das Menü neu zeichnet (zum Beispiel beim Weiterschalten), weil das Spiel nur ein getragenes Make-up
-  gleichzeitig kennt.
+- **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
+  bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
+  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
+- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
+  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
+  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
+- **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
+  einem Make-up einen Haken. Direkt nach einem Kauf kann der Haken noch bei einem Make-up einer anderen Kategorie
+  stehen, bis du auf eine andere Kachel wechselst.
 
 <a name="fehler-gefunden"></a>
 
 <img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
-Im Menü des Mods schreibt **About → Report a problem** eine Berichtsdatei mit deinen Einstellungen und den Logs nach
-`plugins\ExtendedShops\reports\` (es wird nichts gesendet).
-[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) und sie anhängen, mit Screenshot, wenn es um etwas
-Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
+Im Menü des Mods packt **About → Report a problem on GitHub** deine Einstellungen und die Logs in eine Zip in
+`plugins\ExtendedShops\reports\` (dein Windows-Benutzername und der Computername werden herausgenommen) und öffnet
+das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) im Browser, Version,
+Runner und Start schon ausgefüllt. Zieh die Zip ins Formular (sie liegt auch in der Zwischenablage für Strg+V), mit
+Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst ein GitHub-Konto.
+[Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 
 ---
 
@@ -157,7 +164,8 @@ Sichtbares geht. [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/
 | **[Voreinstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Voreinstellungen)** | Die vier Voreinstellungen im Vergleich |
 | **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
-| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods, jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 

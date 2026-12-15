@@ -49,6 +49,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     visit[kBoughtLookAge] = age_of(g_bought_look_ms.load(), now);
     visit[kShopVisited] = g_shop_visited.load() ? 1 : 0;
     out["visit"] = std::move(visit);
+    shop_priority_hand_over(out["npcs_changed_for_priority"]);
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         out["removed_in_shop"].assign(g_removed_in_shop.begin(), g_removed_in_shop.end());
@@ -79,7 +80,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     g_last_kit_ms = time_of(visit[kLastKitAge], now);
     g_shop_ped_gone_ms = time_of(visit[kShopPedGoneAge], now);
     g_shop_ped_alive_ms = time_of(visit[kShopPedAliveAge], now);
-    g_bought_makeup = static_cast<uint32_t>(visit[kBoughtMakeup]);
+    note_bought_makeup(static_cast<uint32_t>(visit[kBoughtMakeup])); // its category only; the others: the look
     g_bought_nails = static_cast<uint32_t>(visit[kBoughtNails]);
     g_bought_look_ms = time_of(visit[kBoughtLookAge], now);
     g_shop_visited = visit[kShopVisited] != 0;
@@ -96,17 +97,18 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
             if (const uint64_t at = time_of(previewed[i + 1], now))
                 g_previewed_ms.emplace(static_cast<uint32_t>(previewed[i]), at);
     }
-    char line[400];
+    const size_t npcs_changed = shop_priority_take_over(list("npcs_changed_for_priority"));
+    char line[440];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
     std::snprintf(line, sizeof line,
                   "shop visit: shop ped %016llX %016llX (seen %.1f s ago, -1 = never), last preview %08X %.1f s ago, "
                   "shop ped gone %.1f s ago, bought make-up %08X, nails %08X, %zu taken off by the shop's remove, "
-                  "%zu previewed",
+                  "%zu previewed, %zu NPCs with other styles for the shop",
                   static_cast<unsigned long long>(visit[kOtherPedLo]),
                   static_cast<unsigned long long>(visit[kOtherPedHi]), seconds(visit[kOtherPedAge]),
                   static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]), seconds(visit[kShopPedGoneAge]),
                   static_cast<unsigned>(visit[kBoughtMakeup]), static_cast<unsigned>(visit[kBoughtNails]),
-                  removed.size(), previewed.size() / 2);
+                  removed.size(), previewed.size() / 2, npcs_changed);
     return line;
 }
 

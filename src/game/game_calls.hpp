@@ -5,6 +5,7 @@
 // after checking that the code at the address really is that native's handler.
 #pragma once
 
+#include <array>
 #include <vector>
 #include <vise.h>
 
@@ -96,17 +97,34 @@ enum class BookItem { CallsMissing, NoPathset, Asked };
 // `place_like`: an item of the same kind whose place (pathset) the item takes when its own entries name none.
 // What _ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5, 0) answers (developer probe); false: the call is missing.
 bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4]);
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr);
+// The place the game itself gives the item (parent instance + slot), as the shops' put-in record names it.
+struct BookPlace {
+    uint64_t parent[2] = {0, 0};
+    uint32_t item = 0;
+    uint32_t slot = 0;
+    uint32_t quantity = 0;
+};
+// Every entry _GET_ALL_INVENTORY_ITEMS_FOR_SLOT lists for the item (several slots or other items may come).
+std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like);
+bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place); // the first own one
+// Research: the 64-byte records of what a slot under a parent holds.
+std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const uint64_t (&parent)[2], uint32_t slot);
+// `place`: book into that place (the shops' way, the item can be worn); nullptr: by the pathset.
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr,
+                             const BookPlace* place = nullptr);
 bool booking_ready();
 void note_add_record_type(uint64_t type); // the type of the scripts' add record, learnt from one
 uint64_t add_record_type();               // 0 while not learnt
 // The type of the game's own item records (learnt from one it made); the use-up call needs it.
 void note_item_record_type(uint64_t type);
+uint64_t use_record_type(); // the type of the scripts' use / out record, 0 while not learnt
 void set_use_up_enabled(bool on);
 bool use_up_ready();
 bool inventory_guid_of_item(uint32_t inventory, uint32_t item, uint64_t (&guid)[2]); // the item's instance
 bool inventory_guid_in_slot(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2]);
 bool inventory_item_bytes(uint32_t inventory, uint32_t item, uint8_t (&out)[0x60]); // research
+bool inventory_guid_under(uint32_t inventory, const uint64_t (&parent)[2], uint32_t item, uint32_t slot,
+                          uint64_t (&guid)[2]);
 bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot, uint64_t (&guid)[2],
                                uint64_t (&parent)[2]);
 // PED::_REMOVE_OUTFIT_KIT_FROM_PED(ped, kit): the game's own "take this kit off the ped". Applying a look
@@ -116,6 +134,9 @@ bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
 // The peds the game's scanner of this ped knows (what PED::GET_PED_NEARBY_PEDS lists, up to 24). False: none read.
 bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
+// Every ped of the game's pool this ped lives in (all peds loaded, far ones too). size_read gets the pool's two size
+// fields (+0xC, +0x10) for the log. False: pool not found or not readable.
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2]);
 // Whether the game's removal would act for this ped: 1 kit of the ped's kit store, 2 a part of it, 0 neither
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);

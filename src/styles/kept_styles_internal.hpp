@@ -64,8 +64,6 @@ constexpr int kMaxRetries = 3;
 constexpr double kAfterDressSeconds = 2.0;     // the game dressed the player: wait this long, then put kept styles on
 constexpr uint64_t kShopQuietMs = 8000;        // ... and only once no shop has previewed anything for this long
 constexpr double kSecondRefreshSeconds = 15.0; // after a load: once more, for kits that were streamed in late
-constexpr double kLookCheckSeconds = 2.0;      // how often the player's look is checked for the kept styles
-constexpr int kLookCheckStrikes = 4;           // a check that still misses a style right after dressing is not trusted
 constexpr size_t kMaxKeptPerCharacter = 64;
 
 // Natives asked through VISE (simple answers; the outfit calls go straight to the handlers, game_calls.cpp).
@@ -82,6 +80,20 @@ extern void (*g_log)(const std::string&);
 extern std::atomic<uint32_t> g_last_kit;
 extern std::atomic<uint64_t> g_last_kit_ms;
 extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
+extern std::atomic<uint32_t> g_focus_kit;
+extern std::atomic<uint64_t>
+    g_focus_ms; // when the player came onto that tile // the tile the player is on in a style shop (kept_styles_purchase.cpp)
+// One style replaces another of its kind when bought: one hairstyle, one beard, one set of nails ... NPC make-ups
+// only replace one of their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the
+// appearance pages 11-17), so one of each can be worn at once (Nico 2026-12-15).
+bool replaces_style(const AppearanceItem& bought, const AppearanceItem& other);
+// g_bought_makeup with the one bought last of each make-up category. FFFFFFFF: a game make-up (a whole look, every
+// category) was bought last.
+void note_bought_makeup(uint32_t kit);
+void forget_bought_makeup();
+void forget_bought_makeup_of(uint32_t kit); // used up by the shop's remove
+uint32_t bought_makeup_of_page(int page);   // 0: none of that category bought in this visit
+bool is_bought_makeup(uint32_t kit);        // the NPC make-up bought last of its category
 extern std::atomic<uint64_t> g_bought_look_ms;
 extern std::atomic<bool> g_dressing;
 extern SafeMutex g_mutex;
@@ -95,7 +107,7 @@ extern std::atomic<uint32_t> g_booked_kit;
 extern std::atomic<uint64_t> g_booked_ms;
 extern std::atomic<uint32_t> g_player_model;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
-extern std::atomic<bool> g_player_dressed;
+extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
 template <typename... A>
@@ -179,6 +191,8 @@ extern std::atomic<bool> g_restore_asked;
 extern void (*g_random_state_changed)(bool on, bool loop);
 extern bool g_kit_probe_running;
 extern std::vector<uint32_t> g_take_off;
+// Kits taken off the ped right before the look being loaded is applied (script thread, a dressing loading)
+void take_off_when_look_applies(const std::vector<uint32_t>& kits);
 extern std::vector<uint32_t> g_put_on_extra;
 extern std::atomic<bool> g_no_store;
 extern std::atomic<int> g_random_include_gen;
@@ -212,7 +226,6 @@ bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
-extern std::vector<uint32_t> g_seen_on;
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
@@ -223,7 +236,6 @@ void load_backup_file();
 extern SafeMutex g_preview_mutex;
 constexpr uint32_t kWatchedStyle = 0x024CF158u; // "NPC Hairstyle 2"
 extern std::unordered_map<uint32_t, uint64_t> g_previewed_ms;
-constexpr uint64_t kTileShownLongestMs = 10 * 60 * 1000;
 bool previewed_since_removal(uint32_t kit);
 uint32_t last_previewed_kit(uint64_t* at_ms);
 extern std::atomic<uint64_t> g_shop_list_ms;
@@ -246,6 +258,7 @@ struct FilledCollection {
     int inserts = 0;                // Style kits put in so far (the first is the one looked at)
     std::vector<uint32_t> worn_out; // Kits of the worn game item an NPC style looked at replaces
     bool beard_off = false;         // The look of the Clean Shaven tile: no beard goes in
+    uint64_t filled_ms = 0;         // when the game last put a kit into it
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -265,10 +278,12 @@ constexpr uint64_t kTiedVisitMs = 60000; // the tied hair counts as "in use" thi
 extern std::atomic<int> g_tie_hair_switch;
 extern std::atomic<bool> g_tie_hair_keys;
 bool tied_hair_in_use();
+bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
+void tie_hair_in_look(uint32_t coll); // a look the game reads to dress a ped: the wanted hair while in the studio
 std::vector<uint32_t> worn_game_beard_kits();
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
@@ -278,17 +293,12 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
-extern std::atomic<uint64_t> g_script_dress_ms;
 extern std::atomic<bool> g_shop_visited;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
 extern std::atomic<uint64_t> g_shop_ped_alive_ms;
 void watch_shop_ped();
-extern bool g_went_on;
-constexpr int kLookFights = 3;
-constexpr uint64_t kLookFightWindowMs = 60000;
-bool note_look_fight(uint32_t kit);
 bool other_mod_changes_look();
 
 // Items the game was asked to unequip. The game works such a request off later, and not while a shop holds the
@@ -303,6 +313,14 @@ struct TakeOffWatch {
 extern bool g_take_off_now;
 void check_removals();
 bool style_is_of(uint32_t key, uint32_t groups);
+// kept_styles_purchase.cpp: a remove tile's preview took styles off the player; a tick step puts them back once the
+// shop has closed without its purchase.
+extern std::atomic<bool> g_preview_took_off;
+void forget_remove_tile_preview();
+// The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
+std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
+bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model);
+bool show_remove_tile_look(EntityHandle ped, uint32_t model); // the remove tile looked at, on the player
 extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
@@ -328,8 +346,20 @@ struct RemoveFilter {
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
+// tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
+std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all);
+void note_owned_styles_changed();
+// Logs the item's count 1.5 s after the mod used it up (the use record), from the removals' check.
+void watch_used_up_count(uint32_t inventory, uint32_t item);
 extern std::atomic<uint32_t> g_help_remove_asked;
 uint32_t inventory_of_model(uint32_t model);
+// kept_styles_booking_place.cpp (developer): where booked items sit in the inventory; the tattoo_alone.request test.
+std::string booking_places_text(uint32_t inventory, uint32_t item); // developer: every place listed
+void log_slot_children(uint32_t inventory, const char* when);       // developer research
+void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items);
+void tattoo_alone_tick();
+void remove_item_probe_tick(); // developer: remove_item.request
 void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t ask);
 // 0.32.374 (Nico 2026-12-14: Remove Mod Styles left Lucia bald). The characters' own hair is mostly no item at all
 // (Lucia's inventory holds no hairstyle of the game), but kits of her look. The mod remembers the game's own
@@ -592,7 +622,6 @@ int underwear_set_count();
 
 // An own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t {
-    CopyCheck,
     Randomize,
     Save,
     Previous,
@@ -667,7 +696,25 @@ struct GuardJob {
     OutfitRequest req{};
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
+    const char* why = nullptr;        // set for a job of the barber's priority (its own log line)
+    // dev.189 (Nico 2026-12-15: a topless NPC in the barber): the kits the NPC wore before, the rivals of the
+    // stand-in taken out of the copy on purpose, and for a job that puts lost kits back, those kits
+    std::vector<uint32_t> before, taken_on_purpose, put_back;
 };
+// kept_styles.cpp: the NPC guard's parts the barber's priority uses (kept_styles_shop_priority.cpp)
+bool npc_guard_on();
+uint32_t entity_model(const vise::Host& host, EntityHandle e); // ENTITY::GET_ENTITY_MODEL
+int npc_body(const vise::Host& host, EntityHandle ped);        // 2 male, 1 female, 0 not a human ped
+uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
+// Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
+// the guard is busy with another job (ask again next tick).
+bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);
+// kept_styles_shop_priority.cpp
+void shop_priority_note_busy_slots(uint32_t kit, const std::vector<size_t>& slots);
+void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t model);
+void shop_priority_walk_tick(const vise::Host& host);            // every tick: the walk over the ped pool
+void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: the NPCs changed in this visit
+size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;
     uint8_t rig;
@@ -684,13 +731,17 @@ void kept_styles_set_random_tag(int i, bool on);
 // Inside random mode: the groups of NPC styles with identical kit data one by one, each style put on in turn
 // (left / right), groups up / down, verdicts same / different into copy_check.txt. Nothing of it is kept.
 extern std::atomic<bool> g_copy_check;
-void copy_check_start(); // random mode must be on
+// Inside random mode too, with `sort`: Fix categories, the NPC styles of one kind at a time, each can be filed under
+// another kind (shop/category_fixes.hpp).
+void copy_check_start(bool sort); // random mode must be on
+const char* copy_check_title();   // the side panel's title: "Find copies" or "Sort styles"
 void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs
 bool copy_check_event(uint32_t ev);          // a pad / key event (random panel bits); true: the check took it
-void copy_check_tick(); // script thread: about 1 s after a switch, reads whether the shown style is really worn
-int copy_check_what();  // the RandomWhat of the style the check shows (camera, mouth); -1 while no check runs
+void copy_check_tick();       // script thread: about 1 s after a switch, reads whether the shown style is really worn
+int copy_check_what();        // the RandomWhat of the style the check shows (camera, mouth); -1 while no check runs
+int copy_check_camera_turn(); // Fix categories: the camera a quarter turn round the character (0 front ... 3)
 void head_still_tick(const vise::Host& host, EntityHandle ped); // copy check: the head looks straight ahead
 
 } // namespace extshops

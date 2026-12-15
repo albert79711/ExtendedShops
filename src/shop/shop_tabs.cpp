@@ -214,7 +214,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
     if (!list_ok(row) || *row.count == 0 || *row.count >= kMostChildren || !readable(row.nodes, 8, true) ||
         !readable(row.count, 4, true))
         return 0;
-    // Its place: behind the mod's NPC tab where the row has one, else behind the row's first tab.
+    // Its place: behind the mod's last tab where the row has tabs of the mod's, else behind the row's first tab.
     uint8_t* node = find_in(row, tab.key);
     const int added = node ? 0 : 1;
     if (!node) {
@@ -238,8 +238,7 @@ int add_partner_tab(uint8_t* ours, uint8_t* theirs)
             order.push_back(old[i]);
     size_t behind = 0;
     for (size_t i = 0; i < order.size(); ++i)
-        if (readable(order[i], kNodeBytes) &&
-            (key_of(order[i]) == kNpcTabNode || key_of(order[i]) == kNpcHairVariantTabNode))
+        if (readable(order[i], kNodeBytes) && is_mod_row_tab(key_of(order[i])))
             behind = i;
     order.insert(order.begin() + static_cast<std::ptrdiff_t>(std::min(behind + 1, order.size())), node);
     if (added || std::memcmp(old, order.data(), *row.count * sizeof(void*)) != 0) {
@@ -261,7 +260,7 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
     if (depth > kDeepest || !list_ok(to) || !list_ok(from))
         return 0;
     int added = 0;
-    std::vector<uint8_t*> missing;
+    std::vector<std::pair<uint16_t, uint8_t*>> missing; // index in `from`, node
     for (uint16_t i = 0; i < *from.count; ++i) {
         uint8_t* theirs = node_at(from, i);
         if (!theirs || made_by_mod(key_of(theirs), from_parent))
@@ -273,7 +272,7 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
             else
                 added += add_missing(children_of(ours), children_of(theirs), key_of(theirs), depth + 1);
         } else {
-            missing.push_back(theirs);
+            missing.emplace_back(i, theirs);
         }
     }
     const uint16_t count = *to.count;
@@ -286,12 +285,26 @@ int add_missing(NodeList to, NodeList from, uint32_t from_parent, int depth)
     if (count)
         std::memcpy(nodes, *to.nodes, count * sizeof(void*));
     uint16_t n = count;
-    for (uint8_t* theirs : missing)
-        if (uint8_t* copy = empty_copy(theirs, depth)) {
-            nodes[n++] = copy;
-            if (g_added_keys)
-                g_added_keys->push_back(key_of(theirs));
-        }
+    // 1.1.0-dev.114 (Nico 2026-12-15: Jason's Makeup stood last, at Lucia's it follows Creative Styles): a node
+    // goes behind the node that stands before it in the other character's list, else at the end.
+    for (const auto& [index, theirs] : missing) {
+        uint8_t* copy = empty_copy(theirs, depth);
+        if (!copy)
+            continue;
+        uint16_t place = n;
+        for (int j = int(index) - 1; j >= 0 && place == n; --j)
+            if (const uint8_t* before = node_at(from, static_cast<uint16_t>(j)))
+                for (uint16_t k = 0; k < n; ++k)
+                    if (nodes[k] && key_of(nodes[k]) == key_of(before)) {
+                        place = static_cast<uint16_t>(k + 1);
+                        break;
+                    }
+        std::memmove(nodes + place + 1, nodes + place, (n - place) * sizeof(void*));
+        nodes[place] = copy;
+        ++n;
+        if (g_added_keys)
+            g_added_keys->push_back(key_of(theirs));
+    }
     *to.nodes = reinterpret_cast<uint8_t*>(nodes); // the game's old array stays as it is
     to.count[0] = n;
     to.count[1] = n;
@@ -592,6 +605,27 @@ bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key)
     // The node itself stays allocated: a script may still hold it.
     std::memmove(nodes + at, nodes + at + 1, (count - at - 1u) * sizeof(void*));
     list.count[0] = static_cast<uint16_t>(count - 1);
+    return true;
+}
+
+// Moves a node to the end of its list (the barber's remove entry stands last, Nico 2026-12-15). Script thread.
+bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key)
+{
+    NodeList roots{};
+    bool ready = false;
+    if (!roots_of(image_base, shop_type, roots, ready))
+        return false;
+    NodeList list{};
+    uint16_t at = 0;
+    if (!find_list_of(roots, key, 0, list, at))
+        return false;
+    auto** nodes = reinterpret_cast<uint8_t**>(*list.nodes);
+    const uint16_t count = *list.count;
+    if (at + 1u >= count || !readable(nodes, count * sizeof(void*), true))
+        return false;
+    uint8_t* const node = nodes[at];
+    std::memmove(nodes + at, nodes + at + 1, (count - at - 1u) * sizeof(void*));
+    nodes[count - 1] = node;
     return true;
 }
 

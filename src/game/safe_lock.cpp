@@ -108,15 +108,23 @@ void step_closed(const char* name, long long now)
         g_steps[g_step_count++] = {name, took, took, 1};
 }
 
+constexpr double kStepHitchMs = 8.0;  // one run of a step this long is worth a line
+constexpr double kStepBusyMs = 200.0; // a step that took 2 % of the 10 s
+
 void log_step_times()
 {
     auto* log = g_log.load(std::memory_order_relaxed);
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     const double per_ms = static_cast<double>(f.QuadPart) / 1000.0;
+    // dev.157: written only when a step had a hitch or took a clear share of the 10 s, so an idle game stays quiet.
+    bool worth_saying = false;
+    for (size_t i = 0; i < g_step_count; ++i)
+        worth_saying =
+            worth_saying || g_steps[i].longest / per_ms >= kStepHitchMs || g_steps[i].ticks / per_ms >= kStepBusyMs;
     std::string line = "dev: the tick's steps in the last 10 s:";
     char part[120];
-    for (size_t i = 0; i < g_step_count; ++i) {
+    for (size_t i = 0; worth_saying && i < g_step_count; ++i) {
         const StepTime& st = g_steps[i];
         if (st.ticks / per_ms < 1.0)
             continue;
@@ -125,7 +133,7 @@ void log_step_times()
         line += part;
     }
     g_step_count = 0;
-    if (log)
+    if (log && worth_saying)
         log(line.c_str());
 }
 } // namespace

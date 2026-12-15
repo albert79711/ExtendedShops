@@ -146,6 +146,13 @@
       "shot": ["sec-jason-curls", 0.41, 0.37]
     },
     {
+      "file": "sorting",
+      "kind": "section",
+      "title": "Help sort the styles",
+      "title_de": "Styles sortieren helfen",
+      "shot": ["sec-teal-braids", 0.45, 0.36]
+    },
+    {
       "file": "bug",
       "kind": "section",
       "title": "Found a bug?",
