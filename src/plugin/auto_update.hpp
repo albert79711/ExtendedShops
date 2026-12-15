@@ -62,6 +62,8 @@ bool auto_update_offer(const std::string& release_json, bool at_start);
 bool auto_update_take_popup();
 // The newest release's notes, as lines for the window's text view (release_info.hpp), and its version.
 std::vector<std::string> auto_update_notes();
+// The same notes as they are (Markdown), for the full-screen changelog; empty when they were not loaded.
+std::string auto_update_notes_markdown();
 
 // The mod window's actions; each answers in the small window.
 void auto_update_download();

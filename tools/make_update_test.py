@@ -4,8 +4,10 @@ release (docs/update-test.md).
 
     python3 tools/make_update_test.py <ExtendedShops-Setup-X.exe> <test folder> [--restart yes|no] [--bad-hash]
 
-The test folder gets the Setup and release.json in the form of GitHub's releases/latest answer: tag, notes (with the
-"Restart needed:" line the mod reads) and the Setup as an asset with its size and SHA-256 ("digest"). --bad-hash
+The test folder gets the Setup and release.json in the form of GitHub's releases/latest answer: tag, notes and the
+Setup as an asset with its size and SHA-256 ("digest"). The notes are the [Unreleased] section of docs/CHANGELOG.md
+(what the next release will say), its "Restart needed:" line set by --restart, and a short part that shows every kind
+of formatting the changelog window draws (table, diff block, quote). --bad-hash
 writes a wrong SHA-256, so the download must be refused and deleted (UPD-E01). The mod reads the folder only with
 developer=1 and [Developer] update_test_folder set to it.
 """
@@ -15,6 +17,37 @@ import json
 import re
 import shutil
 from pathlib import Path
+
+
+CHANGELOG = Path(__file__).resolve().parent.parent / "docs" / "CHANGELOG.md"
+
+FORMAT_SAMPLE = """
+### Formatting test (only in this test package)
+
+| Kind | What the window shows | Since |
+|:-----|:----------------------|------:|
+| `diff` block | green and red lines | dev.175 |
+| Table | **bold** header, columns | dev.175 |
+
+```diff
++ added: a line marked green, as on GitHub
+- removed: a line marked red
+```
+
+> A quote, with *italic* and ~~struck~~ text and a [link](https://github.com/iMex6K/ExtendedShops).
+"""
+
+
+def unreleased_notes(restart: str) -> str:
+    """The [Unreleased] section of the changelog without its heading, with the restart line asked for."""
+    text = CHANGELOG.read_text(encoding="utf-8")
+    m = re.search(r"^## \[Unreleased\][^\n]*\n(.*?)(?=^## \[)", text, re.S | re.M)
+    body = m.group(1).strip() + "\n" if m else "### Highlights\n\n- A local test of the update.\n"
+    if re.search(r"^Restart needed: .*$", body, re.M):
+        body = re.sub(r"^Restart needed: .*$", f"Restart needed: {restart}", body, count=1, flags=re.M)
+    else:
+        body = f"Restart needed: {restart}\n\n" + body
+    return body
 
 
 def main() -> None:
@@ -37,11 +70,7 @@ def main() -> None:
     digest = hashlib.sha256(data).hexdigest()
     if a.bad_hash:
         digest = ("0" if digest[0] != "0" else "1") + digest[1:]
-    notes = (
-        f"## [{version}] - update test\n\n### Highlights\n\n"
-        "- A local test of the update, not a real release.\n\n"
-        f"Restart needed: {a.restart}\n\n### Changed\n\n- Nothing: this package only tests the update itself.\n"
-    )
+    notes = f"## [{version}] - update test\n\n" + unreleased_notes(a.restart) + FORMAT_SAMPLE
     release = {
         "tag_name": f"v{version}",
         "name": f"ExtendedShops {version} (update test)",

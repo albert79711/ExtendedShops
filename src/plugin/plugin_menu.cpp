@@ -382,6 +382,15 @@ std::string random_pad_text()
 // is up, with what the player can do now. "Later" asks again at the next game start.
 bool g_update_popup = false;
 
+// "Open changelog": the notes full screen as on GitHub; there X / square or Tab opens the release page itself.
+extshops::GuiRow changelog_row(const std::string& version)
+{
+    return action_row(
+        "upd_notes", "Open changelog",
+        "What is new in version " + version +
+            ", full screen as on GitHub. There X / square or Tab opens the release page in your browser.");
+}
+
 extshops::GuiPage update_popup_page()
 {
     const extshops::UpdateState u = extshops::auto_update_state();
@@ -455,11 +464,7 @@ extshops::GuiPage update_popup_page()
     page.rows.push_back(action_row("upd_later", u.stage == extshops::UpdateStage::Armed ? "Close" : "Later",
                                    "Closes this window. Without \"Start update\" you are asked again at the next "
                                    "game start; About > Updates has the same buttons."));
-    page.rows.push_back(action_row("upd_github", "Open changelog on GitHub",
-                                   "Opens the release page of version " + u.version +
-                                       " in your browser, with the notes as GitHub shows them."));
-    page.rows.push_back(action_row("upd_notes", "Read the changelog here",
-                                   "The release notes of version " + u.version + " as plain text, inside the game."));
+    page.rows.push_back(changelog_row(u.version));
     return page;
 }
 
@@ -531,14 +536,8 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
         break;
     }
     // The popup's "Open changelog" here too (Nico 2026-12-15: the About page had no way to the notes).
-    if (u.stage != extshops::UpdateStage::None) {
-        page.rows.push_back(action_row("upd_github", "Open changelog on GitHub",
-                                       "Opens the release page of version " + u.version +
-                                           " in your browser, with the notes as GitHub shows them."));
-        page.rows.push_back(
-            action_row("upd_notes", "Read the changelog here",
-                       "The release notes of version " + u.version + " as plain text, inside the game."));
-    }
+    if (u.stage != extshops::UpdateStage::None)
+        page.rows.push_back(changelog_row(u.version));
 }
 
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
@@ -1137,10 +1136,17 @@ void gui_do(const extshops::GuiInput& in)
         log_update("auto-update: popup: later");
         extshops::gui_close();
     } else if (id == "upd_notes") {
-        std::string text;
-        for (const std::string& line : extshops::auto_update_notes())
-            text += line + "\n";
-        extshops::gui_show_info("What's new in version " + extshops::auto_update_state().version, text);
+        // Nico 2026-12-15: full screen, laid out like the release page on GitHub
+        const std::string title = "What's new in version " + extshops::auto_update_state().version;
+        const std::string notes = extshops::auto_update_notes_markdown();
+        if (notes.empty()) {
+            std::string text;
+            for (const std::string& line : extshops::auto_update_notes())
+                text += line + "\n";
+            extshops::gui_show_info(title, text);
+        } else {
+            extshops::gui_show_notes(title, notes);
+        }
     } else if (id == "upd_github") {
         // Nico 2026-12-15: the release page itself, beside the notes shown in the game
         const std::string url =

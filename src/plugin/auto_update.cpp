@@ -627,6 +627,12 @@ std::vector<std::string> auto_update_notes()
     return release_notes_lines(g_update.notes, 92);
 }
 
+std::string auto_update_notes_markdown()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    return g_update.notes;
+}
+
 void auto_update_start()
 {
     UpdateStage stage;

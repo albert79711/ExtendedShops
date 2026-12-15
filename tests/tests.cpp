@@ -10,6 +10,7 @@
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
+#include "ui/markdown.hpp"
 #include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
@@ -364,6 +365,36 @@ void update_test_source_reads_only_its_folder()
     CHECK(!update_test_source_on());
 }
 
+void markdown_reads_like_github()
+{
+    const std::string md = "## [1.1.0] - 2026-12-20\n\n### Highlights\n\n- **Updates:** `Start update` installs.\n"
+                           "  - nested [guide](https://x/y)\n1. first\n\nRestart needed: yes\n\n<!-- hidden\n-->\n"
+                           "| Key | Default |\n|:--|--:|\n| `a\\|b` | 1 |\n\n```diff\n+ new\n- old\n```\n\n"
+                           "> quoted\n\n---\nsnake_case_name";
+    const std::vector<MarkdownBlock> doc = parse_markdown(md);
+    CHECK(doc.size() == 11);
+    if (doc.size() != 11)
+        return;
+    CHECK(doc[0].kind == MarkdownKind::Heading && doc[0].level == 2 && doc[0].spans[0].text == "[1.1.0] - 2026-12-20");
+    CHECK(doc[2].kind == MarkdownKind::ListItem && doc[2].level == 0 && doc[2].marker.empty());
+    CHECK(doc[2].spans.size() == 4 && doc[2].spans[0].style == kSpanBold && doc[2].spans[2].style == kSpanCode &&
+          doc[2].spans[2].text == "Start update");
+    CHECK(doc[3].level == 1 && doc[3].spans.back().style == kSpanLink && doc[3].spans.back().text == "guide");
+    CHECK(doc[4].marker == "1.");
+    CHECK(doc[5].kind == MarkdownKind::Paragraph); // the comment after it is left out
+    CHECK(doc[6].kind == MarkdownKind::Table && doc[6].table.size() == 2 &&
+          doc[6].align == std::vector<char>({'l', 'r'}));
+    CHECK(doc[6].table[1][0][0].text == "a|b" && doc[6].table[1][0][0].style == kSpanCode);
+    CHECK(doc[7].kind == MarkdownKind::Code && doc[7].language == "diff" && doc[7].code.size() == 2 &&
+          doc[7].code[0] == "+ new");
+    CHECK(doc[8].kind == MarkdownKind::Quote && doc[9].kind == MarkdownKind::Rule);
+    CHECK(doc[10].kind == MarkdownKind::Paragraph && doc[10].spans.size() == 1 &&
+          doc[10].spans[0].text == "snake_case_name");
+    CHECK(parse_inline_markdown("a ~~b~~ *c* ![pic](x.png)") ==
+          MarkdownLine(
+              {{"a ", kSpanPlain}, {"b", kSpanStrike}, {" ", kSpanPlain}, {"c", kSpanItalic}, {" ", kSpanPlain}}));
+}
+
 void release_notes_become_plain_lines()
 {
     CHECK(restart_need("### Highlights\n\n- a\n\nRestart needed: yes\n") == RestartNeed::Yes);
@@ -534,6 +565,7 @@ int main()
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
     update_test_source_reads_only_its_folder();
+    markdown_reads_like_github();
     sha256_matches_the_known_values();
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();

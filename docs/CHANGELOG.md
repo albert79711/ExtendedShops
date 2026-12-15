@@ -35,7 +35,7 @@ Restart needed: yes
   make-ups, 5 nails and 194 tattoos are now in the shops next to the other NPC styles of their kind (223 brows too,
   with `npc_brows=1`). Every NPC style keeps the number in its name it had before; the new ones count on after them.
 - **Updates in game.** When a newer release is out, at game start a popup in the mod's window asks: **Start update**,
-  **Later** (asks again next start) or **Open changelog on GitHub** (or **Read the changelog here**, inside the game). **Start update**
+  **Later** (asks again next start) or **Open changelog** (the release notes full screen, laid out as on GitHub; X / square or Tab opens the release page). **Start update**
   downloads the setup, checks it against the SHA-256 GitHub lists for it (a mismatch deletes it), copies your present
   files to `plugins\ExtendedShops\update\backup-<version>` and installs right away: the mod reloads by itself, no
   restart. If the install fails, your old files are put back. Without VISE's plugin watch, or when the release says

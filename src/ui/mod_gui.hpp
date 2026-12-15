@@ -86,6 +86,9 @@ int gui_page(); // the page shown now (the cursor of each page is kept while the
 // text, other lines as headings);
 // it scrolls and can only be closed (back / select), the menu stays open under it
 void gui_show_info(const std::string& title, const std::string& text);
+// Any thread. A release's notes (Markdown) full screen, laid out like GitHub's release page (ui/notes_view.hpp).
+// Up / down scroll, LB / RB a page, X / square or Tab reports {"upd_github"} (open the release page), B closes.
+void gui_show_notes(const std::string& title, const std::string& markdown);
 // A notice in the middle of the screen (notify_alert): from gui_notice_hold until the player presses Enter / Space /
 // pad A, the game gets no key, button or control (gui_tick holds them). Any thread.
 void gui_notice_hold();

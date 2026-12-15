@@ -10,6 +10,8 @@
 #include "generated/gui_tips.hpp"
 #include "ui/input_device.hpp"
 #include "ui/game_window.hpp"
+#include "ui/markdown.hpp"
+#include "ui/notes_view.hpp"
 
 #include <cmath>
 #include <windows.h>
@@ -38,6 +40,9 @@ void log(const std::string& s)
 // ---- shared state (mutex) -----------------------------------------------------------------------------------------
 
 std::atomic<int> g_info_visible{20}; // lines the info window shows at once
+std::atomic<int> g_notes_most{0};    // the changelog: how far it can scroll (pixels), from the last drawing
+std::atomic<int> g_notes_page{400};  // the changelog: the height shown at once (pixels)
+std::atomic<int> g_notes_step{40};   // the changelog: one step of up / down (pixels)
 std::atomic<int> g_visible{9};       // rows in the list at once (the rest scrolls); 0.32.280: from the screen height
 
 struct State {
@@ -57,6 +62,11 @@ struct State {
     std::string info_title;
     std::vector<std::string> info_lines;
     int info_scroll = 0;
+    // The changelog full screen (Nico 2026-12-15: like GitHub's release page)
+    bool notes_open = false;
+    std::string notes_title;
+    std::vector<MarkdownBlock> notes;
+    int notes_scroll = 0;           // pixels
     std::string hint_key, hint_pad; // The random look's combos, shown on the card left of the menu
     uint64_t serial = 0;            // + 1 on every change the window must draw
 };
@@ -1064,7 +1074,31 @@ void render(const State& s)
                 }
             }
         }
-        const bool info = s.info_open;
+        const bool notes = s.notes_open;
+        if (notes) {
+            // the changelog over the whole window: title, the notes as GitHub lays them out, a scroll bar
+            p.fill(0, 0, W, H, kPanel);
+            const int nw = std::min(W - 2 * edge, u * 100), nx = (W - nw) / 2;
+            HFONT tf = p.font(26, FW_SEMIBOLD);
+            p.text(tf, kText, nx, top, wide(s.notes_title));
+            const int head = top + p.measure(tf, L"X").cy + u * 2;
+            p.fill(nx, head, nw, std::max(1, u / 10), kBorder);
+            const RECT area{nx, head + u * 3, nx + nw - u * 3, foot_y - u * 2};
+            const int area_h = area.bottom - area.top;
+            const int total = draw_markdown(mem, u, area, s.notes_scroll, s.notes);
+            const int most = std::max(0, total - area_h);
+            g_notes_most = most;
+            g_notes_page = std::max(u * 4, area_h - u * 4);
+            g_notes_step = u * 6;
+            if (most > 0) {
+                const int sw2 = std::max(3, u * 4 / 10), sx = nx + nw - sw2;
+                const int thumb_h = std::max(u * 3, area_h * area_h / total);
+                const int thumb_y = area.top + (area_h - thumb_h) * std::min(s.notes_scroll, most) / most;
+                p.box(sx, area.top, sw2, area_h, sw2 / 2, kTrackOff, CLR_INVALID);
+                p.box(sx, thumb_y, sw2, thumb_h, sw2 / 2, kAccent, CLR_INVALID);
+            }
+        }
+        const bool info = s.info_open && !notes;
         // footer: keys for the device in use
         if (!info) {
             // 0.32.291 (Nico, with a picture of the game's own menu): the hints at the bottom right like the game's:
@@ -1074,13 +1108,20 @@ void render(const State& s)
                                   0, L"Bahnschrift Condensed");
             HFONT kf = p.font(13, FW_BOLD);
             const int cap_h = u * 34 / 10, o = std::max(2, u / 4);
-            const int fy = y + (foot_h - cap_h) / 2;
-            std::vector<std::pair<std::wstring, std::wstring>> items = {
-                {k.move, L"MOVE"}, {k.change, L"CHANGE"}, {k.page_l + L" " + k.page_r, L"TAB"}};
-            if (page && right_column_start(*page) >= 0)
-                items.push_back({k.column, L"COLUMN"});
-            items.push_back({k.select, L"SELECT"});
-            items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
+            const int fy = foot_y + (foot_h - cap_h) / 2;
+            std::vector<std::pair<std::wstring, std::wstring>> items;
+            if (notes) {
+                items = {{k.move, L"SCROLL"},
+                         {k.page_l + L" " + k.page_r, L"PAGE"},
+                         {k.column, L"GITHUB"},
+                         {k.close, L"BACK"}};
+            } else {
+                items = {{k.move, L"MOVE"}, {k.change, L"CHANGE"}, {k.page_l + L" " + k.page_r, L"TAB"}};
+                if (page && right_column_start(*page) >= 0)
+                    items.push_back({k.column, L"COLUMN"});
+                items.push_back({k.select, L"SELECT"});
+                items.push_back({k.close, s.setup ? L"DONE" : L"BACK"});
+            }
             auto key_w = [&](const std::wstring& cap) {
                 return std::max(cap_h, static_cast<int>(p.measure(kf, cap).cx) + u * 3 / 2);
             };
@@ -1654,6 +1695,17 @@ void gui_show_info(const std::string& title, const std::string& text)
     ++g_state.serial;
 }
 
+void gui_show_notes(const std::string& title, const std::string& markdown)
+{
+    std::vector<MarkdownBlock> doc = parse_markdown(markdown);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    g_state.notes_open = true;
+    g_state.notes_title = title;
+    g_state.notes = std::move(doc);
+    g_state.notes_scroll = 0;
+    ++g_state.serial;
+}
+
 void gui_set_random_hint(const std::string& keys, const std::string& pad)
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1757,6 +1809,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
             if (!was_open) {
                 g_state.page = 0;
                 g_state.info_open = false;
+                g_state.notes_open = false;
             }
             g_state.waiting_vise = vise_menu_open;
             g_state.device = last_input_device();
@@ -1875,6 +1928,25 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         return out;
     std::lock_guard<std::mutex> lock(g_mutex);
     State& s = g_state;
+    if (s.notes_open) {
+        // the changelog: scroll, open the release page on GitHub, or close it (back to the menu)
+        const int most = g_notes_most.load();
+        if (fire & kB)
+            s.notes_open = false;
+        else if (fire & kColumn)
+            out.push_back({"upd_github", 0});
+        else if (fire & kUp)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
+        else if (fire & kDown)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
+        else if (fire & kLB)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
+        else if (fire & kRB)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
+        ++s.serial;
+        poke();
+        return out;
+    }
     if (s.info_open) {
         // the info window: scroll, or close it (back to the menu, which stays open)
         const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
