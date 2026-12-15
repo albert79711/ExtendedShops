@@ -96,7 +96,14 @@ enum class BookItem { CallsMissing, NoPathset, Asked };
 // `place_like`: an item of the same kind whose place (pathset) the item takes when its own entries name none.
 // What _ITEMDATABASE_GET_ITEM_PATHSET(item, E4DF46D5, 0) answers (developer probe); false: the call is missing.
 bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4]);
-BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr);
+// Where a booked item goes when given: under this parent instance, in this slot (as the shops' appearance items),
+// instead of the pathset its entries (or place_like's) name.
+struct BookPlace {
+    uint64_t parent[2] = {0, 0};
+    uint32_t slot = 0;
+};
+BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr,
+                             const BookPlace* place = nullptr);
 bool booking_ready();
 void note_add_record_type(uint64_t type); // the type of the scripts' add record, learnt from one
 uint64_t add_record_type();               // 0 while not learnt
