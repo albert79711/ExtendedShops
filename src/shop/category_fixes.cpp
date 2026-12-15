@@ -3,6 +3,7 @@
 
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
+#include "generated/default_category_fixes.hpp"
 #include "generated/hair_types.hpp"
 #include "generated/style_kinds.hpp"
 #include "styles/kept_styles.hpp"
@@ -89,8 +90,11 @@ constexpr ListNames kLists[kFixListCount] = {
 
 const ListNames& names_of(FixList list) { return kLists[static_cast<size_t>(list)]; }
 
+using FixMap = std::map<std::pair<uint8_t, uint32_t>, uint8_t>; // (list, kit) -> kind
+
 SafeMutex g_mutex;
-std::map<std::pair<uint8_t, uint32_t>, uint8_t> g_fixes; // (list, kit) -> kind
+FixMap g_fixes;    // the player's own (category_fixes.txt)
+FixMap g_defaults; // shipped with the mod (generated/default_category_fixes.hpp), read once at the first load
 std::wstring g_path;
 
 // A word of the file as a list or a kind of it (case as written by write_fixes); false when unknown.
@@ -128,7 +132,7 @@ void write_fixes()
     std::FILE* f = open_new_version(g_path);
     if (!f)
         return;
-    std::fprintf(f, "# ExtendedShops category fixes: <list> <kit> <kind> (made with Fix categories, developer=1)\n");
+    std::fprintf(f, "# ExtendedShops category fixes: <list> <kit> <kind> (made with Sort & check in the mod's menu)\n");
     for (const auto& [key, value] : g_fixes) {
         const ListNames& l = names_of(static_cast<FixList>(key.first));
         std::string name = l.names[value];
@@ -163,7 +167,8 @@ uint8_t own_hair_kind(uint32_t kit)
     return (type & 3) == 3 ? 2 : (type & 3) == 2 ? 1 : 0;
 }
 
-uint8_t own_category(FixList list, uint32_t kit)
+// What the game's data says, without any correction.
+uint8_t data_category(FixList list, uint32_t kit)
 {
     switch (list) {
     case FixList::Hairstyle:
@@ -181,6 +186,40 @@ uint8_t own_category(FixList list, uint32_t kit)
     return 0;
 }
 
+// The mod's own kind: a correction it ships, else the game's data. Under g_mutex.
+uint8_t own_category(FixList list, uint32_t kit)
+{
+    if (const auto it = g_defaults.find({static_cast<uint8_t>(list), kit}); it != g_defaults.end())
+        return it->second;
+    return data_category(list, kit);
+}
+
+// Reads "<list> <kit> <kind>" lines (category_fixes.txt, the shipped table) into `into`; returns the lines not
+// understood ('#' lines and empty lines are not counted).
+size_t read_fix_lines(const std::string& text, FixMap& into)
+{
+    size_t unread = 0, at = 0;
+    while (at < text.size()) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos)
+            end = text.size();
+        const std::string line = text.substr(at, end - at);
+        at = end + 1;
+        char list_word[32] = {}, kind_word[32] = {};
+        unsigned kit = 0;
+        if (line.empty() || line[0] == '#' || line[0] == '\r')
+            continue;
+        FixList list{};
+        uint8_t value = 0;
+        if (std::sscanf(line.c_str(), "%31s %8X %31s", list_word, &kit, kind_word) == 3 &&
+            list_of_word(list_word, list) && value_of_word(list, kind_word, value))
+            into[{static_cast<uint8_t>(list), kit}] = value;
+        else
+            ++unread;
+    }
+    return unread;
+}
+
 } // namespace
 
 uint8_t category_of(FixList list, uint32_t kit, bool with_fix)
@@ -188,6 +227,7 @@ uint8_t category_of(FixList list, uint32_t kit, bool with_fix)
     uint8_t value = 0;
     if (with_fix && category_fix(list, kit, value))
         return value;
+    std::lock_guard<SafeMutex> g(g_mutex);
     return own_category(list, kit);
 }
 
@@ -220,13 +260,13 @@ uint8_t next_category(FixList list, uint8_t value, bool forward)
 bool category_fix(FixList list, uint32_t kit, uint8_t& value)
 {
     std::lock_guard<SafeMutex> g(g_mutex);
-    if (g_fixes.empty())
-        return false;
-    const auto it = g_fixes.find({static_cast<uint8_t>(list), kit});
-    if (it == g_fixes.end())
-        return false;
-    value = it->second;
-    return true;
+    for (const FixMap* map : {&g_fixes, &g_defaults}) {
+        if (const auto it = map->find({static_cast<uint8_t>(list), kit}); it != map->end()) {
+            value = it->second;
+            return true;
+        }
+    }
+    return false;
 }
 
 void set_category_fix(FixList list, uint32_t kit, uint8_t value, uint8_t own)
@@ -245,34 +285,45 @@ size_t category_fix_count()
     return g_fixes.size();
 }
 
+size_t default_category_fix_count()
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    return g_defaults.size();
+}
+
 void category_fixes_load(const std::wstring& path, void (*log)(const std::string&))
 {
     std::lock_guard<SafeMutex> g(g_mutex);
+    size_t unread_defaults = 0;
+    if (g_defaults.empty())
+        unread_defaults = read_fix_lines(kDefaultCategoryFixes, g_defaults);
     g_path = path;
     g_fixes.clear();
-    std::FILE* f = _wfopen(path.c_str(), L"r");
-    if (!f)
-        return;
-    char line[256];
-    size_t unread = 0;
-    while (std::fgets(line, sizeof line, f)) {
-        char list_word[32] = {}, kind_word[32] = {};
-        unsigned kit = 0;
-        if (line[0] == '#' || std::sscanf(line, "%31s %8X %31s", list_word, &kit, kind_word) != 3) {
-            unread += line[0] != '#' && line[0] != '\n' ? 1 : 0;
-            continue;
-        }
-        FixList list{};
-        uint8_t value = 0;
-        if (list_of_word(list_word, list) && value_of_word(list, kind_word, value))
-            g_fixes[{static_cast<uint8_t>(list), kit}] = value;
-        else
-            ++unread;
+    std::string text;
+    if (std::FILE* f = _wfopen(path.c_str(), L"r")) {
+        char buffer[4096];
+        for (size_t n; (n = std::fread(buffer, 1, sizeof buffer, f)) > 0;)
+            text.append(buffer, n);
+        std::fclose(f);
     }
-    std::fclose(f);
+    const size_t unread = read_fix_lines(text, g_fixes);
+    // A player's fix the mod now ships itself is no correction any more
+    size_t shipped = 0;
+    for (auto it = g_fixes.begin(); it != g_fixes.end();) {
+        const auto d = g_defaults.find(it->first);
+        if (d != g_defaults.end() && d->second == it->second) {
+            it = g_fixes.erase(it);
+            ++shipped;
+        } else {
+            ++it;
+        }
+    }
     if (log)
-        log("category fixes: " + std::to_string(g_fixes.size()) + " read from category_fixes.txt" +
-            (unread ? ", " + std::to_string(unread) + " lines not understood" : ""));
+        log("category fixes: " + std::to_string(g_defaults.size()) + " shipped" +
+            (unread_defaults ? " (" + std::to_string(unread_defaults) + " not understood)" : "") + ", " +
+            std::to_string(g_fixes.size()) + " own read from category_fixes.txt" +
+            (unread ? ", " + std::to_string(unread) + " lines not understood" : "") +
+            (shipped ? ", " + std::to_string(shipped) + " now shipped" : ""));
 }
 
 } // namespace extshops
