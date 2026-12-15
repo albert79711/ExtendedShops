@@ -22,6 +22,12 @@ bool readable(const void* p, size_t n, bool writable = false);
 // inside a large region costs milliseconds (dev.96 log: up to 9.5 ms in one tile binding, 27 ms in a kit store walk).
 bool readable_remembered(const void* p, size_t n, bool writable = false);
 
+// Writes `n` bytes into the game's memory. Memory that is writable already (asked once per region, as
+// readable_remembered) is written directly; WriteProcessMemory changes the page protection around every write, which
+// cost ~4 ms per 32-byte patch in the large kit store regions (1.1.0 log 23:08: 111 parts back in 477 ms, the shop
+// froze at every tab switch). Any other memory goes through WriteProcessMemory as before.
+bool write_game_memory(void* at, const void* src, size_t n);
+
 // True when the native handler at `handler` is the one for `native_hash`: every handler starts with
 // `cmp dword ptr [rcx+10h], 0; js <stub>`, and the stub stores the native's 64-bit hash with
 // `mov rcx, imm64`. This is how VISE itself verifies handlers.

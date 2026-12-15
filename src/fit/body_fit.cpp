@@ -96,8 +96,7 @@ bool rd(uintptr_t p, T& v)
 }
 bool write_mem(uintptr_t at, const void* src, size_t n)
 {
-    SIZE_T done = 0;
-    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), src, n, &done) && done == n;
+    return write_game_memory(reinterpret_cast<void*>(at), src, n);
 }
 
 struct Patch {

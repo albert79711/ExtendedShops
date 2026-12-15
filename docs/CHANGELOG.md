@@ -9,6 +9,17 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- Smoother tab switching in shops
+
+Restart needed: no
+
+### Bug Fixes
+
+- **Shops**
+  - Fixed stutter when switching shop tabs after previewing many hairstyles
+
 ## [1.1.0] - 2026-12-15
 
 ### Highlights

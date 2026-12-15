@@ -691,8 +691,7 @@ std::atomic<int> g_fit_request{0};
 
 bool write_mem(uintptr_t at, const void* src, size_t n)
 {
-    SIZE_T done = 0;
-    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), src, n, &done) && done == n;
+    return write_game_memory(reinterpret_cast<void*>(at), src, n);
 }
 
 void fit_undo(void (*log)(const std::string&))
