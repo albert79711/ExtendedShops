@@ -372,9 +372,10 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Help** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
 | **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, die neuesten Log-Zeilen |
 | **Logs** | Die Log-Dateien mit ihrer Größe, Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren |
+| **Install** | Ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles), Mods, die bekanntlich stören, die anderen Mods, die VISE und der Runner geladen haben, erneut prüfen |
 | **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Panel mit getragenen Styles, Einrichtung erneut zeigen, alles auf die empfohlenen Werte zurücksetzen |
 
-**Status** und **Logs** kommt mit dem nächsten Release nach 1.0.31.
+**Status** und **Logs** kommen mit dem nächsten Release nach 1.0.31, **Install** mit dem nach 1.0.48.
 
 Die unterste Zeile zeigt die Tasten für das Gerät, das du benutzt:
 
@@ -514,7 +515,8 @@ Alle in `bin\plugins\ExtendedShops\`:
 |---|---|
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
-| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`), `summary.txt` (Zählung und Codes der Sitzung), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
+| Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Install), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
+| `install_check_seen.txt` | Die störenden Mods, die dir die Installationsprüfung schon gemeldet hat (jeder wird einmal gemeldet) |
 | `KeptStyles.txt` | Gekaufte NPC-Styles pro Figur (zum Wiederanziehen nach dem Laden) |
 | `TattooCameras.txt` | Die Kameras, die du für NPC-Tattoos gewählt hast |
 | `catalog.txt` | Shop-Listen und Artikel, die der Mod beim Spielen gelernt hat |
@@ -537,7 +539,7 @@ Diese Art zu loggen kommt mit dem nächsten Release nach 1.0.31; 1.0.31 schreibt
 
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
 jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
-`fit`, `ui`, `update`, `dev` und `reload` (Hot Reloads). `logs\summary.txt` zählt die Zeilen und Codes jeder Sitzung und
+`fit`, `ui`, `update`, `dev`, `reload` (Hot Reloads) und `install` (die Installationsprüfung). `logs\summary.txt` zählt die Zeilen und Codes jeder Sitzung und
 sagt, wie sie endete; sie wird beim Schließen des Spiels geschrieben, eine Sekunde nach jeder Warnung oder jedem Fehler
 und bei einem Absturz, mit der Stelle, an der er passierte. Einen Absturz, den sie nicht sehen konnte, nennt sie beim
 nächsten Start.

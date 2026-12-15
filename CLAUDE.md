@@ -116,7 +116,9 @@
 - `tools/installer`: the payload is the release folder (`build.yml` / `release.yml` "Assemble release folder"); a new
   file shipped beside the .asi is added there and to the uninstaller's fixed list for builds copied in by hand
   (installed files are removed from `installed.txt`). `runners.ini` (runners, save folders) is read from `main` at
-  install time, so a change there reaches players at once; `conflicts.ini` lists mods known to get in the way.
+  install time, so a change there reaches players at once; `conflicts.ini` lists mods known to get in the way. The
+  mod has `conflicts.ini` built in for its Install page (`.incbin` in `plugin/install_check_lists.cpp`; `build.sh`
+  compiles a file again when a file it `.incbin`s changed): one list for both, never a copy.
 
 ## Changing a lot at once
 - Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a

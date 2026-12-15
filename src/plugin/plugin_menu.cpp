@@ -578,6 +578,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
             help.rows.push_back(action_row(k.id, k.label, k.help));
         pages.push_back(std::move(help));
         add_status_and_log_pages(pages);
+        pages.push_back(install_page());
     }
 
     if (setup) {
@@ -806,7 +807,7 @@ void finish_setup()
 
 void gui_do(const extshops::GuiInput& in)
 {
-    if (log_pages_do(in)) {
+    if (log_pages_do(in) || install_page_do(in)) {
         g_gui_build_wait = 0.0; // show the change at once
         return;
     }

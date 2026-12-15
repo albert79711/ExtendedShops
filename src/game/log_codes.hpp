@@ -86,6 +86,13 @@ inline constexpr LogCode kLogCodes[] = {
     {"UPD-W02", "GitHub's answer had no release tag", "GitHub changed its answer or limited the requests",
      "plugin/update_check.cpp"},
     {"UPD-W03", "the update check's thread could not start", "Windows refused a new thread", "plugin/update_check.cpp"},
+    {"INST-W01", "a mod known to clash with ExtendedShops is installed (the line names the file and why)",
+     "an old or second copy of the mod, or a loader that fights VISE (tools/installer/conflicts.ini)",
+     "plugin/install_check.cpp"},
+    {"INST-W02", "the install check found a problem: VISE missing or too old, or a file of the mod missing",
+     "an install by hand that left a file out, or an old VISE", "plugin/install_check.cpp"},
+    {"INST-W03", "files of the fitted styles are missing", "deleted or moved by hand, or a cut-off fitting",
+     "plugin/install_check.cpp"},
 };
 
 // The table's entry for a code, nullptr for "-" or an unknown one.

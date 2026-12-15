@@ -5,8 +5,10 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | File | What is in it |
 |---|---|
 | `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
-| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below) |
+| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check) |
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset) |
+| `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
+| `install_check_seen.txt` (beside the ini) | The clashing files already told in a message; a new one is told once |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
 | `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB |
 
@@ -93,3 +95,6 @@ The same table is in `src/game/log_codes.hpp`.
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |
 | `UPD-W02` | GitHub's answer had no release tag | GitHub changed its answer or limited the requests | `src/plugin/update_check.cpp` |
 | `UPD-W03` | the update check's thread could not start | Windows refused a new thread | `src/plugin/update_check.cpp` |
+| `INST-W01` | a mod known to clash with ExtendedShops is installed (the line names the file and why) | an old or second copy of the mod, or a loader that fights VISE (tools/installer/conflicts.ini) | `src/plugin/install_check.cpp` |
+| `INST-W02` | the install check found a problem: VISE missing or too old, or a file of the mod missing | an install by hand that left a file out, or an old VISE | `src/plugin/install_check.cpp` |
+| `INST-W03` | files of the fitted styles are missing | deleted or moved by hand, or a cut-off fitting | `src/plugin/install_check.cpp` |

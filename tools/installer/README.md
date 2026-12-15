@@ -129,6 +129,10 @@ now are always found. "Add folder" stays for everything else.
 (relative to the runner folder, `*` and `?` allowed in the file name) and `why =` (what the player reads on the
 Check page). It is read the same three ways as `runners.ini`. Only add what is known to clash.
 
+The mod has the same file built in (`src/plugin/install_check_lists.cpp`, `.incbin`): its **Install** page and
+`logs\install_check.txt` list the same clashes in the game, and a clash found for the first time is told in a message
+to click away. A change here reaches the setup at once (from `main`) and the mod with its next build.
+
 ## Building
 
 ```sh
