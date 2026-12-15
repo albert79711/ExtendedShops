@@ -1061,6 +1061,7 @@ void random_pad_tick(const vise::Host& host)
     }
     if (g_copy_check.load() && !g_random_on.load())
         copy_check_stop(); // random mode ended (loading screen, the menu window)
+    copy_check_tick();
     const uint32_t ev = g_pad_events.exchange(0);
     if (!ev || shop_menu_open())
         return;
