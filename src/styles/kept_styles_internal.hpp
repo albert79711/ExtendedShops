@@ -715,8 +715,9 @@ void kept_styles_set_random_tag(int i, bool on);
 extern std::atomic<bool> g_copy_check;
 // Inside random mode too, with `sort`: Fix categories, the NPC styles of one kind at a time, each can be filed under
 // another kind (shop/category_fixes.hpp).
-void copy_check_start(bool sort); // random mode must be on
-const char* copy_check_title();   // the side panel's title: "Find copies" or "Sort styles"
+// `removed`: only the proven copies the mod leaves out, each beside its original (dev.160).
+void copy_check_start(bool sort, bool removed = false); // random mode must be on
+const char* copy_check_title();                         // the side panel's title: "Find copies" or "Sort styles"
 void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs

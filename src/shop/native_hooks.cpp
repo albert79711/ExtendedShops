@@ -2,6 +2,8 @@
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
 
+#include <cstring>
+
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
@@ -186,9 +188,13 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
     SafeMutex& m = g_seen_mutex;
     std::unordered_set<uint64_t>& seen = g_seen;
     const uintptr_t rva = caller - g_game_base;
+    // A key that was found is written once, from its first caller; only a missing one is written per caller
+    // (dev.157: one line per key and caller was ~3000 lines a shop visit).
+    const bool per_caller = std::strcmp(result, "found") != 0;
     {
         std::lock_guard<SafeMutex> g(m);
-        if (seen.size() >= 4000 || !seen.insert((uint64_t(key) << 32) ^ rva ^ (uint64_t(what[0]) << 28)).second)
+        if (seen.size() >= 4000 ||
+            !seen.insert((uint64_t(key) << 32) ^ (per_caller ? rva : 0) ^ (uint64_t(what[0]) << 28)).second)
             return;
     }
     char line[160];

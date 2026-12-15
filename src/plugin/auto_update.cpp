@@ -7,6 +7,7 @@
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/update_test_source.hpp"
 #include "plugin/web_get.hpp"
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
@@ -141,7 +142,7 @@ bool download_and_check(const SetupAsset& asset, const std::wstring& file, const
     unsigned long long bytes = 0;
     bool written = hash.ready();
     const DWORD t0 = GetTickCount();
-    const WebAnswer a = web_get(asset.url, agent, nullptr, kTimeoutMs, g_abort, [&](const char* data, size_t size) {
+    const auto sink = [&](const char* data, size_t size) {
         if (bytes + size > asset.size || bytes + size > kMaxSetupBytes)
             return false; // more than GitHub said: stop at once
         DWORD put = 0;
@@ -153,7 +154,10 @@ bool download_and_check(const SetupAsset& asset, const std::wstring& file, const
         bytes += size;
         g_got = bytes;
         return true;
-    });
+    };
+    // developer=1 with a test folder (update_test_source.hpp): the same checks, the file comes from that folder.
+    const WebAnswer a = update_test_source_on() ? read_test_setup(asset.name, g_abort, sink)
+                                                : web_get(asset.url, agent, nullptr, kTimeoutMs, g_abort, sink);
     CloseHandle(out);
     const std::string got = hash.hex();
     if (!a.ok || a.status != 200 || !written) {
@@ -212,7 +216,8 @@ DWORD WINAPI download_worker(void*)
     }
     CreateDirectoryW(update_folder().c_str(), nullptr);
     const std::wstring file = update_folder() + wide(asset.name);
-    log("downloading " + asset.url + " (" + std::to_string(asset.size) + " bytes)");
+    log("downloading " + (update_test_source_on() ? narrow(update_test_source_folder()) + asset.name : asset.url) +
+        " (" + std::to_string(asset.size) + " bytes)");
     if (!download_and_check(asset, file, agent)) {
         {
             std::lock_guard<SafeMutex> g(g_lock);
@@ -246,7 +251,7 @@ DWORD WINAPI download_worker(void*)
 // Why a download cannot start, "" when it can.
 std::string download_refused(const SetupAsset& asset)
 {
-    if (!is_own_release_download(asset.url))
+    if (!update_test_source_on() && !is_own_release_download(asset.url))
         return "the release's Setup is not on this mod's GitHub page";
     if (asset.sha256.empty())
         return "GitHub lists no SHA-256 for the release's Setup, so it is not downloaded";
@@ -573,7 +578,7 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         return false;
     }
     const std::string version = version_of_setup(asset.name);
-    if (is_prerelease(version)) {
+    if (is_prerelease(version) && !update_test_source_on()) {
         log("the newest release's Setup " + asset.name + " is a test build, not offered");
         return false;
     }

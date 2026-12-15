@@ -2521,13 +2521,17 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         return;
     uint32_t comp_model = 0;
     const EntityHandle comp = companion_ped(comp_model);
-    // once a minute: what the guard sees (Nico's testing rule: the log must show it works without an NPC case)
+    // What the guard sees, per minute (Nico's testing rule: the log must show it works without an NPC case). Said for
+    // the first minute and then only for a minute with clashes, so an idle game keeps the log quiet (dev.157).
     static uint64_t said_at = 0;
+    static bool said_once = false;
     static size_t seen_peds = 0, seen_other = 0, seen_clash = 0, scans = 0;
     ++scans;
     seen_peds += peds.size();
     if (now - said_at > 60000) {
-        if (said_at)
+        const bool worth_saying = said_at && (!said_once || seen_clash > 0);
+        said_once = said_once || worth_saying;
+        if (worth_saying)
             log("NPC guard: last minute %zu scans, %.1f peds near on average, %zu NPC looks of the other body read, "
                 "%zu clashes",
                 scans, scans ? double(seen_peds) / double(scans) : 0.0, seen_other, seen_clash);

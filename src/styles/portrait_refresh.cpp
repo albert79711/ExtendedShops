@@ -34,6 +34,9 @@ constexpr double kCheckEvery = 0.5; // how often the worn kits are read
 bool g_was_in_shop = false;         // a shop menu was open at the last check
 constexpr double kStableFor = 2.0;  // a changed look must stay this long before it is drawn
 constexpr double kReadyWait = 8.0;  // longest wait for the preset's assets
+// dev.157: the game can refuse a portrait for good (-> 0, the other character standing by far away); after this many
+// refusals of the same look it counts as drawn, so the mod stops asking (and logging) twice a second.
+constexpr int kMaxRefusals = 3;
 
 bool g_on = true;
 void (*g_log)(const std::string&) = nullptr;
@@ -41,9 +44,11 @@ double g_since_check = 0.0;
 
 struct Watched {
     uint32_t character = 0;
-    uint64_t drawn = 0;  // look hash last drawn (0: not drawn yet)
-    uint64_t seen = 0;   // look hash last read
-    double stable = 0.0; // seconds `seen` has not changed
+    uint64_t drawn = 0;   // look hash last drawn (0: not drawn yet)
+    uint64_t seen = 0;    // look hash last read
+    double stable = 0.0;  // seconds `seen` has not changed
+    uint64_t refused = 0; // look hash the game last refused to draw
+    int refusals = 0;     // how often in a row it refused `refused`
 };
 Watched g_watch[2]; // 0 = player, 1 = switch partner
 
@@ -121,6 +126,32 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
     return ped.ok ? EntityHandle{ped.r0, ped.r1} : EntityHandle{};
 }
 
+// One line per drawn look, one for the first refusal and one when the mod stops asking: never a line per try.
+void note_render_result(Watched& w, uint64_t look, uint32_t character, uint32_t name, uint64_t result)
+{
+    if ((result & 0xFF) != 0) {
+        w.drawn = look;
+        w.refused = 0;
+        w.refusals = 0;
+        log_line("wheel portrait of character %08X (name %08X) drawn again after a look change -> %llX", character,
+                 name, result);
+        return;
+    }
+    if (w.refused != look) {
+        w.refused = look;
+        w.refusals = 0;
+    }
+    if (++w.refusals == 1)
+        log_line("wheel portrait of character %08X (name %08X): the game did not draw it (-> %llX), tried again",
+                 character, name, result);
+    if (w.refusals >= kMaxRefusals) {
+        w.drawn = look; // asked again only after the next look change or load
+        log_line("wheel portrait of character %08X (name %08X): still not drawn after %llu tries, left until the next "
+                 "look change",
+                 character, name, static_cast<unsigned long long>(kMaxRefusals));
+    }
+}
+
 void render(const vise::Host& host)
 {
     const bool ready = (call(host, kPresetReady, {}).r0 & 0xFF) != 0;
@@ -135,10 +166,7 @@ void render(const vise::Host& host)
         if (!name)
             continue;
         const Ret r = call(host, kPresetRender, {name, ped.lo, ped.hi, 0});
-        if ((r.r0 & 0xFF) != 0)
-            g_watch[i].drawn = g_pending.look[i];
-        log_line("wheel portrait of character %08X (name %08X) drawn again after a look change -> %llX", character,
-                 name, r.r0);
+        note_render_result(g_watch[i], g_pending.look[i], character, name, r.r0);
     }
     g_pending = {};
 }

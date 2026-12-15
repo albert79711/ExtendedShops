@@ -289,10 +289,16 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         for (uint32_t theirs : filled.taken)
             insert_kit(coll, theirs);
         g_dressing = false;
-        static int told = 0; // the game does this hundreds of times a session: the first few as Info
-        log("%sthe game fills collection %08X with a whole look (clothes too), not a shop preview: left as it is, %zu "
-            "kept styles taken out again, %zu of its kits put back",
-            ++told <= 5 ? "" : "dev: ", coll, filled.put_in.size(), filled.taken.size());
+        // The game does this hundreds of times a session, mostly for the same collection: the first few as Info,
+        // then one Debug line per collection not seen yet (dev.157: a line per fill was ~700 a shop visit).
+        static int told = 0;
+        static std::unordered_set<uint32_t> told_colls;
+        const bool first_few = ++told <= 5;
+        const bool new_coll = told_colls.size() < 60 && told_colls.insert(coll).second;
+        if (first_few || new_coll)
+            log("%sthe game fills collection %08X with a whole look (clothes too), not a shop preview: left as it is, "
+                "%zu kept styles taken out again, %zu of its kits put back",
+                first_few ? "" : "dev: ", coll, filled.put_in.size(), filled.taken.size());
         filled.put_in.clear();
         filled.taken.clear();
         untie_hair(coll, filled, g_player_model.load(std::memory_order_relaxed));
@@ -439,8 +445,12 @@ void on_purchase_checked(uint32_t error)
         if (const size_t v = virtual_style_index(kit);
             v != SIZE_MAX && kVirtualStyleKits[v].group == StyleGroup::Makeup) {
             watch_item_calls(kit);
-            log("watch %08X: NPC make-up at the purchase check (answer %08X), the calls about it are written down", kit,
-                error);
+            // The menu checks at every highlight: one line per make-up and answer, not per check (dev.157).
+            static uint64_t said = 0;
+            const uint64_t now_said = (uint64_t(kit) << 32) | error;
+            if (std::exchange(said, now_said) != now_said)
+                log("watch %08X: NPC make-up at the purchase check (answer %08X), the calls about it are written down",
+                    kit, error);
         }
     }
     std::lock_guard<SafeMutex> g(g_mutex);

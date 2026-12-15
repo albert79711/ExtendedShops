@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdio>
 
@@ -22,8 +23,9 @@ constexpr const char* kNames[kSlots] = {"tick",
                                         "shop look (mod's part)",
                                         "previewed kit (mod's part)",
                                         "remove tile preview"};
-// Below this much time in one second the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
-constexpr double kWorthLoggingMs = 8.0;
+// Below these the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
+constexpr double kHitchMs = 16.0;      // one call as long as a frame at 60 fps
+constexpr double kBusySecondMs = 60.0; // a second in which the hooks took this long in all
 
 std::atomic<bool> g_on{false};
 std::atomic<long long> g_ticks[kSlots];
@@ -93,7 +95,12 @@ void hook_times_tick(double dt, void (*log)(const std::string&))
     for (size_t i = 0; i < kSlots; ++i)
         if (auto* detail = g_detail[i].load(std::memory_order_relaxed))
             details[i] = detail(); // asked every second, so its counts start anew each time
-    if (!log || to_ms(sum) < kWorthLoggingMs)
+    long long worst = 0;
+    for (size_t i = 0; i < kSlots; ++i)
+        worst = std::max(worst, longest[i]);
+    // dev.157: an idle game spends ~20-40 ms a second here in many short calls; only a second with a hitch (one call
+    // as long as a frame) or a clearly busy second is written, so the log stays quiet while nothing happens.
+    if (!log || (to_ms(worst) < kHitchMs && to_ms(sum) < kBusySecondMs))
         return;
     std::string line = "dev: time in the mod's hooks in the last second (game's own functions included):";
     char part[96];
