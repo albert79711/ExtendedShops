@@ -45,7 +45,9 @@ random look's own roll, so the look of before comes back when random mode ends a
 Random look panel -> **Fix categories** (random mode on; only `developer=1` is needed, not `compare_identical`).
 The NPC styles are shown one kind at a time, as the shop tabs file them: **Hairstyles** (Short, Medium, Long,
 Braids, Buns, Ponytails, Dreads, Afro, Mohawk), **Hair colours** (the colour families), **Beards** (beard or
-moustache) and **Piercings** (set, earring, nose, lips, brows, other). The panel names the kind open now in capitals
+moustache), **Piercings** (set, earring, nose, lips, brows, other), **Moustache colours** and **Beard colours**
+(not sorted, black, brown, blonde, red, grey & white, green, blue, other: the mod knows no colour of them by itself,
+so they all start in "Not sorted"). It opens again on the kind left last. The panel names the kind open now in capitals
 and lists every kind of the list; the cursor starts on the kind the style shown is filed under.
 
 | Pad | Keys | |

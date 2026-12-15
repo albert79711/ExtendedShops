@@ -64,6 +64,9 @@ enum class Verdict : uint8_t { Open, Same, Different };
 
 std::vector<CopyGroup> g_groups; // script thread only
 bool g_sorting = false;          // g_groups are the kinds of Fix categories (else the groups of copies)
+// Fix categories opens again on the kind left last (the lists hold 24 kinds and more).
+FixList g_last_list{};
+uint8_t g_last_kind = 0;
 std::map<uint16_t, Verdict> g_verdicts;
 std::set<uint16_t> g_outliers;    // groups in U1 that look different from the rest of it (X there, Nico 2026-12-15)
 size_t g_group = 0, g_member = 0; // the group and the style of it shown now
@@ -191,6 +194,27 @@ uint8_t shown_category(FixList list, uint32_t kit, bool with_fix)
     return list == FixList::HairColour && !category_name(list, kind) ? category_value_count(list) - 1 : kind;
 }
 
+// Whether an NPC style of kVirtualStyleKits belongs to a list of Fix categories (not hairstyles: those are in
+// hair_types.hpp).
+bool list_holds(FixList list, const AppearanceItem& a)
+{
+    switch (list) {
+    case FixList::HairColour:
+        return a.group == StyleGroup::Hair && a.sub_page == 1;
+    case FixList::Beard:
+        return a.group == StyleGroup::FacialHair && (a.sub_page == 3 || a.sub_page == 5);
+    case FixList::Piercing:
+        return a.group == StyleGroup::Piercings;
+    case FixList::MoustacheColour:
+        return a.group == StyleGroup::FacialHair && a.sub_page == 6;
+    case FixList::BeardColour:
+        return a.group == StyleGroup::FacialHair && a.sub_page == 4;
+    case FixList::Hairstyle:
+        break;
+    }
+    return false;
+}
+
 // The NPC styles of a list of Fix categories, from the tables the shop tabs are made of.
 std::vector<uint32_t> styles_of_list(FixList list)
 {
@@ -202,10 +226,7 @@ std::vector<uint32_t> styles_of_list(FixList list)
         return out;
     }
     for (const AppearanceItem& a : kVirtualStyleKits) {
-        const bool wanted = list == FixList::HairColour ? a.group == StyleGroup::Hair && a.sub_page == 1
-                            : list == FixList::Beard
-                                ? a.group == StyleGroup::FacialHair && (a.sub_page == 3 || a.sub_page == 5)
-                                : a.group == StyleGroup::Piercings;
+        const bool wanted = list_holds(list, a);
         if (wanted && !is_reset_item(a.hash))
             out.push_back(a.hash);
     }
@@ -825,7 +846,10 @@ void copy_check_start(bool sort)
     if (sort) {
         g_copy_check = true;
         copy_log("fix categories started: %zu kinds, %zu corrections kept", g_groups.size(), category_fix_count());
-        go_to_group(0);
+        size_t at = 0;
+        while (at < g_groups.size() && (g_groups[at].list != g_last_list || g_groups[at].kind != g_last_kind))
+            ++at;
+        go_to_group(at < g_groups.size() ? at : 0);
         return;
     }
     g_verdicts.clear();
@@ -853,6 +877,10 @@ void copy_check_stop()
     g_playing = false;
     overlay_center_hide();
     take_off_unowned_game_style();
+    if (g_sorting && g_group < g_groups.size()) {
+        g_last_list = g_groups[g_group].list;
+        g_last_kind = g_groups[g_group].kind;
+    }
     if (!g_sorting)
         write_summary();
     copy_log("ended");
