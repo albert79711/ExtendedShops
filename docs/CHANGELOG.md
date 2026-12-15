@@ -50,7 +50,6 @@ Restart needed: yes
 
 ### Fixed
 
-- NPCs near the barber losing their clothes
 - Freezes and slow loading in hairstyle previews
 - Lucia's beards too high, in the neck or as a bar over the lip
 - Floating hair plates and strands in the face
@@ -61,13 +60,11 @@ Restart needed: yes
 - Bald moments after start, load or long previews
 - Shops buying tiles on their own
 - Removing a style affecting all saves
-- Remove Mod Styles previews showing other types
 - Brow and lash make-ups drawing a line across Jason's cheek
 - Hair and beard flicker between tattoo studio tiles
 - 447 NPC moustache colours missing at the barber
 - Conflicts with other look mods (e.g. Modmee)
 - Stutter after start or load and in shop tabs
-- Hot reload losing ticks, badges and the open menu
 - Crashes on missing converted files or after game updates
 - Controller hold button (R3, L3, View / Share) not working
 
