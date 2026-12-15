@@ -548,11 +548,12 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 <img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
 
-- **Character editors and trainers** (for example the Modmee Character Editor): work side by side. As soon as another
-  mod dresses the player, ExtendedShops notices it, stops putting its own styles back on for the rest of the session
-  instead of fighting it, and shows a short message. It notices it in two ways: the other mod uses the game's dressing
-  natives, or a bought NPC style is taken off again three times within a minute after ExtendedShops put it back on.
-  Set `other_look_mods=0` if you want ExtendedShops to keep re-dressing.
+- **Character editors and trainers** (for example the Modmee Character Editor): work side by side. ExtendedShops
+  puts its styles on only at fixed moments (loading a save, switching characters, a shop changing your look) and never
+  checks on a timer whether they are still on. When another mod changes your look, the NPC styles it takes off simply
+  stay off. When the other mod dresses you through the game's dressing natives, ExtendedShops also stops putting its
+  styles on for the rest of the session and shows a short message. Set `other_look_mods=0` if you want ExtendedShops to
+  keep dressing at those moments anyway.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.

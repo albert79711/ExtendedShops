@@ -67,6 +67,11 @@
   Every hook checks the first bytes of its target before it is installed.
 - No new global where a parameter or a struct of the unit does; no new thread without a way to stop and join it.
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
+- Dressing happens only at events (a load, a character switch, the game's or a shop's dressing, the mod's own
+  dressing and the one check a moment after it). Nothing checks on a timer whether the mod's styles are still on a
+  body or puts them back: a look another mod gives the player is left as it is (Nico 2026-12-15). A kit that must be
+  put on anew stays on until the look holding it again is applied (`g_renew_on_apply`): never take styles off first
+  and wait for a load.
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request` files), `dev/` tools and Debug/Trace logs only work with `developer=1`
   (`dev/dev_triggers.hpp`). The `developer` default in `shop/style_rules.hpp` stays `false`: `release.yml` checks it.

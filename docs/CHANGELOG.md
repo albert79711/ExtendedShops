@@ -16,7 +16,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - The setup backs up your saves, checks the install and finds more larp forks.
 - NPC beards no longer reach into Lucia's neck or sit too high on her face, and no hair plates float over heads; 447
   NPC moustache colours are back in the barber.
-- Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no more stutter after a start.
+- Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no stutter or bald moments after
+  a start, and other look mods (Modmee) are no longer fought.
 
 Restart needed: yes
 
@@ -70,6 +71,12 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- No more short bald moments: at a game start the NPC styles are renewed in one step (Jason was bald for about 1.5 s,
+  the other character standing by for over 3 s), and when a loaded save does not hold your bought NPC hairstyle, your
+  own hairstyle goes on with the rest of the look instead of 4 to 8 seconds later.
+- Other mods that change your look (for example the Modmee Character Editor) are no longer fought: ExtendedShops no
+  longer checks every few seconds whether its styles are still on and puts them back; it dresses only when a save is
+  loaded, the character is switched or the game or a shop dresses you.
 - Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
   who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are

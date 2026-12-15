@@ -34,6 +34,10 @@ say in the pull request what you tried there.
 ## Rules of the code
 
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
+- Dressing happens only at events (a load, a character switch, the game's or a shop's dressing, the mod's own
+  dressing and the one check a moment after it). Nothing checks on a timer whether the mod's styles are still on a
+  body or puts them back: a look another mod gives the player is left as it is. A kit that must be put on anew stays
+  on until the look holding it again is applied: never take styles off first and wait for a load.
 - Never drop a feature or content to get around a bug.
 - Game memory is only read after `readable()`; state files are written to `<name>.tmp` and then moved over the old
   file; shared state is guarded by `SafeMutex`.
