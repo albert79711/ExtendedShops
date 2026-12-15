@@ -442,6 +442,17 @@ void take_off_unowned_game_style()
     g_unowned_on.clear();
 }
 
+// The one hair colour every hairstyle of the check is shown in (Nico 2026-12-15: "alle Varianten die gleiche Farbe ...
+// die Vanilla Frisur hat eine hellere Farbe"): the first NPC hair colour, so a colour never tells two styles apart.
+uint32_t check_hair_colour()
+{
+    static uint32_t colour = 0;
+    for (const AppearanceItem& a : kAppearanceItems)
+        if (!colour && a.group == StyleGroup::Hair && a.sub_page == 1 && is_virtual_item(a.hash))
+            colour = a.hash;
+    return colour;
+}
+
 // The beard (page 3) or moustache (page 5) a beard colour (page 4) or moustache colour (page 6) is shown on: the
 // first NPC style of that page.
 uint32_t base_for_colour(uint32_t key)
@@ -511,7 +522,10 @@ void put_on_shown_style()
         // A colour alone shows nothing on a bare face: a beard or moustache goes on with it (the whole facial hair
         // is rolled then), and stays for the next colours.
         base = what == RandomWhat::BeardColour ? base_for_colour(key) : 0;
-        g_forced = base ? RolledLook{RandomWhat::Beard, true, {base, key}} : RolledLook{what, beard, {key}};
+        const uint32_t colour = what == RandomWhat::Hair ? check_hair_colour() : 0;
+        g_forced = base     ? RolledLook{RandomWhat::Beard, true, {base, key}}
+                   : colour ? RolledLook{RandomWhat::Hair, false, {key, colour}}
+                            : RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
         g_check_at = GetTickCount64() + kWornPollMs;
