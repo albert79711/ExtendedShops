@@ -138,6 +138,8 @@ void pad_thread_main()
 {
     WORD last = 0;
     uint64_t held_since = 0, last_repeat = 0;
+    bool combo_used = false; // a combo button joined the held pad_hold (R3) during this hold
+    bool l3_alone = false;   // L3 went down at the studio panel with no R3: the tie switch acts on its release
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
         Sleep(4);
         input_device_press_tick();
@@ -152,11 +154,23 @@ void pad_thread_main()
             keyboard_keys(now);
             continue;
         }
+        // 1.0.33 (Nico 2026-12-14): L3 + R3 together are the game's Focus mode. While both sticks are held the mod
+        // hides neither of them and no combo fires.
+        constexpr uint16_t kSticks = 0x0040 | 0x0080;
+        const bool both_sticks = (now & kSticks) == kSticks;
+        if (!(now & o.pad_hold))
+            combo_used = false;
         uint16_t want = 0;
-        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold) {
-            want = static_cast<uint16_t>(
-                o.pad_hold | 0x000F | o.pad_toggle |
-                (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
+        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
+            // The hold button itself reaches the game until a combo button joins it (before 1.0.33 it never
+            // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
+            // while it is held, not the whole D-pad.
+            const bool random_on = g_random_on.load(std::memory_order_relaxed);
+            const uint16_t combo = static_cast<uint16_t>(
+                o.pad_toggle | (random_on ? (o.pad_hide | o.pad_style | o.pad_underwear) : o.pad_report));
+            if (pressed & combo)
+                combo_used = true;
+            want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
             if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) &&
@@ -173,10 +187,11 @@ void pad_thread_main()
                    (g_camera_keys.load(std::memory_order_relaxed) || g_tie_hair_keys.load(std::memory_order_relaxed))) {
             // L3 = tied-back hair on / off in the studio (tattoo_camera.cpp shows the panel); R3 is the
             // random look's hold button, so it cannot be used alone here.
+            // It switches when L3 is let go, so that L3 + R3 (Focus mode) does not switch it.
             if (g_tie_hair_keys.load(std::memory_order_relaxed)) {
                 want |= 0x0040;
                 if (pressed & 0x0040)
-                    g_camera_pad.fetch_or(8);
+                    l3_alone = true;
             }
             // 0.32.120 (Nico 2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
             // (tattoo_camera.cpp); the game does not get them there.
@@ -232,8 +247,20 @@ void pad_thread_main()
             }
         }
         // A button hidden from the game stays hidden until it is let go (the closing press itself)
+        if (now & 0x0080)
+            l3_alone = false;
+        if (l3_alone && !(now & 0x0040)) {
+            l3_alone = false;
+            if (g_tie_hair_keys.load(std::memory_order_relaxed))
+                g_camera_pad.fetch_or(8);
+        }
         static uint16_t still_held = 0;
         still_held = static_cast<uint16_t>((still_held | want) & now);
+        if (both_sticks) {
+            // A stick hidden before the other one joined is given back, so the game sees both held
+            want &= static_cast<uint16_t>(~kSticks);
+            still_held &= static_cast<uint16_t>(~kSticks);
+        }
         set_my_mask(static_cast<uint16_t>(want | still_held));
         keyboard_keys(now);
     }

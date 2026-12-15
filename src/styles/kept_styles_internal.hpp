@@ -545,8 +545,8 @@ extern std::vector<uint32_t> g_kit_back;
 
 // ---- random mode on the controller (0.32.30) --------------------------------------------------------------------
 // A thread reads the pad every 4 ms through VISE's proxy (raw state, before any mask) and hides the combo's buttons
-// from the game with the proxy's suppress mask, so the game never sees them: while pad_hold (R3) is held, R3 and the
-// D-pad; while random mode is on, pad_new and pad_loop (D-pad right / left). pad_hold + pad_toggle (D-pad up)
+// from the game with the proxy's suppress mask, so the game never sees them: while pad_hold (R3) is held, the D-pad,
+// and R3 itself once a combo button joined it (L3 + R3 together always reach the game); while random mode is on, pad_new and pad_loop (D-pad right / left). pad_hold + pad_toggle (D-pad up)
 // switches random mode on or off (the loop stays as it is: off unless switched on with pad_loop).
 
 using RawStateFn = DWORD(WINAPI*)(DWORD, void*);
