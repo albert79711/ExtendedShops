@@ -115,6 +115,23 @@ uint32_t game_label_of(uint32_t label)
     return it == g_game_labels.end() ? 0 : it->second;
 }
 
+std::vector<uint64_t> handed_out_labels()
+{
+    std::shared_lock<std::shared_mutex> g(g_mutex);
+    std::vector<uint64_t> out;
+    out.reserve(g_game_labels.size());
+    for (const auto& [ours, game] : g_game_labels)
+        out.push_back(uint64_t(ours) << 32 | game);
+    return out;
+}
+
+void take_handed_out_labels(const std::vector<uint64_t>& labels)
+{
+    std::unique_lock<std::shared_mutex> g(g_mutex);
+    for (uint64_t pair : labels)
+        g_game_labels.emplace(static_cast<uint32_t>(pair >> 32), static_cast<uint32_t>(pair));
+}
+
 // ---- badge and line of a model ----------------------------------------------------------------------------------
 
 namespace {
