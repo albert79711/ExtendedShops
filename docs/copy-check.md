@@ -54,9 +54,11 @@ and lists every kind of the list; the cursor starts on the kind the style shown 
 | A / Cross | Enter | file the style shown under the kind picked (or keep it), then the next style goes on |
 | left / right | arrows | other style without filing |
 | LB / RB (L1 / R1) | Page up / down | open another kind (the next list after the last kind of one) |
+| X / Square | Del | turn the camera round the character a quarter (front, left, back, right) |
 | Y / Triangle | Space | play through the kind, again to pause |
 | B / Circle | Esc | back to the random look |
 
+- Under the list a line says in plain words what belongs in the kind picked.
 - The list marks where the style is filed (`filed here`, `(fixed)` when that is a correction) and the mod's own kind.
   A moved style stays in the kind open until the next start; filing it under the mod's own kind removes the
   correction.

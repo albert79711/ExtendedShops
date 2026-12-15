@@ -319,6 +319,8 @@ void add_reset_entry()
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
+            if (shop == ResetShop::Barber && r != TabResult::NotReady && r != TabResult::NotFound)
+                move_node_to_end(g_game_base, type, a.node); // last in the barber's main list
             ready = ready && r != TabResult::NotReady;
             if (g_log && r != TabResult::NotReady) {
                 char line[140];
@@ -342,12 +344,25 @@ void add_reset_entry()
 // start) and, for the second one, with remove_all_tiles on.
 std::vector<uint32_t> tiles_of_entry(const ResetAction& action, bool shown)
 {
-    std::vector<uint32_t> keys{action.item};
+    // A barber's tile only when the player has a mod style of its kinds to take off (Nico 2026-12-15). The menu
+    // keeps the list it got for the whole visit: with nothing owned at the start every tile is shown (an empty list
+    // stayed empty after a purchase in the same visit, dev.113).
+    bool any = !shown || action.shop != ResetShop::Barber || player_has_mod_style_of(action.groups);
+    for (const ResetAction& a : kResetActions)
+        if (!any && a.entry && a.entry == action.node && a.shop == action.shop)
+            any = player_has_mod_style_of(a.groups);
+    const auto has_something = [&](const ResetAction& a) {
+        return !any || !shown || a.shop != ResetShop::Barber || player_has_mod_style_of(a.groups);
+    };
+    std::vector<uint32_t> keys;
+    if (has_something(action))
+        keys.push_back(action.item);
     if (action.all_item &&
         (!shown || (g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action.all_item))))
         keys.push_back(action.all_item);
     for (const ResetAction& a : kResetActions)
-        if (a.entry && a.entry == action.node && a.shop == action.shop && (!shown || npc_style_has_own_ui_data(a.item)))
+        if (a.entry && a.entry == action.node && a.shop == action.shop &&
+            (!shown || (npc_style_has_own_ui_data(a.item) && has_something(a))))
             keys.push_back(a.item);
     return keys;
 }

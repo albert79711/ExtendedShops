@@ -1053,35 +1053,95 @@ namespace {
 SafeMutex g_preview_off_mutex;
 std::vector<uint32_t> g_preview_off;
 
-// 1.1.0-dev.104 (Nico 2026-12-15: looking at Remove Mod Beards showed the hair gone too): the hair tile, which the
-// entry opens on, took the hair off the player and it stayed off while the player looked at the other tiles. A look
-// at a tile changes only its own kinds: what the tile before took off and this one does not goes back into this look
-// (the shop puts the look on, which adds it again), then this tile's styles come off.
-void take_off_for_this_tile_only(uint32_t coll, EntityHandle player, const std::vector<uint32_t>& take)
+// A remove tile's look waiting to be shown on the player. The shop fills a look per tile picture as well as the
+// preview itself, each with its tile first; the preview is the look the shop then fills with the rest (clothes ...).
+struct PendingTileLook {
+    uint32_t coll = 0;
+    uint32_t tile = 0;
+    std::vector<uint32_t> take; // kits of the tile's kinds the player wears
+    bool whole = false;         // the shop put more into this look: the preview, not a picture
+    uint64_t ms = 0;
+};
+std::vector<PendingTileLook> g_pending_tile_looks; // guarded by g_preview_off_mutex
+
+// 1.1.0-dev.104/109 (Nico 2026-12-15: looking at Remove Mod Beards showed the hair gone too, Remove Mod Make-up a
+// beard he does not have): a look at a tile changes only its own kinds on the player, and only kits the player
+// wears. Done a moment after the shop's burst of looks, for the tile of the preview.
+void note_tile_look(uint32_t coll, uint32_t tile, std::vector<uint32_t> take)
 {
-    std::vector<uint32_t> back;
-    {
-        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
-        for (uint32_t kit : g_preview_off)
-            if (std::find(take.begin(), take.end(), kit) == take.end())
-                back.push_back(kit);
-        g_preview_off = take;
-    }
-    for (uint32_t kit : back)
-        insert_kit(coll, kit);
-    if (player.valid())
-        for (uint32_t kit : take)
-            take_style_off_ped(player, kit);
-    if (g_options.developer)
-        log("dev: remove tile preview: %zu kits off the player, %zu of the tile before back in the look", take.size(),
-            back.size());
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    if (g_pending_tile_looks.size() > 16)
+        g_pending_tile_looks.erase(g_pending_tile_looks.begin());
+    g_pending_tile_looks.push_back({coll, tile, std::move(take), false, GetTickCount64()});
 }
 
 void forget_preview_off()
 {
     std::lock_guard<SafeMutex> g(g_preview_off_mutex);
     g_preview_off.clear();
+    g_pending_tile_looks.clear();
 }
+
+bool is_whole_look(uint32_t coll)
+{
+    std::lock_guard<SafeMutex> fg(g_filled_mutex);
+    const auto it = g_filled.find(coll);
+    return it != g_filled.end() && it->second.whole_look;
+}
+
+// The look of the shop's burst that is the preview: the newest the shop filled with a whole look, else the newest.
+bool take_tile_look_of_burst(PendingTileLook& out)
+{
+    constexpr uint64_t kBurstMs = 150;
+    std::vector<PendingTileLook> looks;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        if (g_pending_tile_looks.empty() || GetTickCount64() - g_pending_tile_looks.back().ms < kBurstMs)
+            return false;
+        looks.swap(g_pending_tile_looks);
+    }
+    out = looks.back();
+    for (auto it = looks.rbegin(); it != looks.rend(); ++it)
+        if (is_whole_look(it->coll)) {
+            out = *it;
+            break;
+        }
+    return true;
+}
+
+} // namespace
+
+// The remove tile looked at changes the player: its kinds come off, what the tile before took off and this one
+// does not goes back on.
+bool show_remove_tile_look(EntityHandle ped, uint32_t model)
+{
+    PendingTileLook look;
+    if (!ped.valid() || !model || !take_tile_look_of_burst(look))
+        return false;
+    std::vector<uint32_t> back;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        for (uint32_t kit : g_preview_off)
+            if (std::find(look.take.begin(), look.take.end(), kit) == look.take.end())
+                back.push_back(kit);
+        g_preview_off = look.take;
+    }
+    if (g_options.developer)
+        log("dev: remove tile %08X shown (look %08X): %zu kits off the player, %zu of the tile before back on",
+            look.tile, look.coll, look.take.size(), back.size());
+    g_dressing = true;
+    for (uint32_t kit : look.take)
+        take_style_off_ped(ped, kit);
+    g_dressing = false;
+    if (back.empty() || g_state != Dress::Idle)
+        return false;
+    g_take_off = look.take;
+    g_put_on_extra = back;
+    start_dressing(ped, model, true);
+    return true;
+}
+
+namespace {
 
 } // namespace
 
@@ -1204,7 +1264,17 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
     for (uint32_t item : held)
         for (uint32_t kit : kits_of_item(item))
             take.push_back(kit);
-    take_off_for_this_tile_only(coll, player, take);
+    {
+        // only what the player wears: a style the character owns but does not wear has nothing to come back as
+        std::vector<uint32_t> on, parts;
+        std::vector<uint32_t> worn;
+        if (player.valid() && ped_worn_kits(player, on, parts))
+            for (uint32_t kit : take)
+                if (wears(on, parts, kit))
+                    worn.push_back(kit);
+        take.swap(worn);
+    }
+    note_tile_look(coll, tile, take);
     g_dressing = false;
     if (!take.empty() && !g_preview_took_off.exchange(true))
         log("remove tile %08X looked at: the mod's styles of its kinds are off the player until it is bought or the "
@@ -1232,8 +1302,9 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
     // 1.1.0-dev.106 (Nico 2026-12-15: bald for a moment when standing up from the barber's chair): the game dresses
     // the player again as the chair is left; dressing at the same moment read a head without hair and put the own
     // hairstyle in. Now a moment later, and only when a style the preview took off is still owned and not worn.
-    const bool closed =
-        (shop_closed_since_preview() && ms_since_last_preview() >= 3000) || ms_since_last_preview() >= kShopQuietMs;
+    // 1.1.0-dev.109: only once the shop is really closed (the quiet time alone fired while Nico stayed on a tile)
+    const bool closed = (shop_closed_since_preview() && ms_since_last_preview() >= 3000) ||
+                        (!shop_menu_open() && ms_since_last_preview() >= kShopQuietMs);
     if (!closed || g_state != Dress::Idle)
         return false;
     std::vector<uint32_t> took;

@@ -87,7 +87,9 @@ Restart needed: yes
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 - The barber's **Remove Mod Styles** has one tile per kind now: **Remove Mod Hairstyles** (was "Remove all mod
-  styles", now hair only), **Remove Mod Beards** and **Remove Mod Make-up** (make-up and brows).
+  styles", now hair only), **Remove Mod Beards** and **Remove Mod Make-up** (make-up and brows). A tile only shows
+  when you own a mod style of its kind (all three while you own none). The entry stands last in the
+  barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
 - Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the

@@ -313,6 +313,7 @@ void forget_remove_tile_preview();
 // The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
 std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
 bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model);
+bool show_remove_tile_look(EntityHandle ped, uint32_t model); // the remove tile looked at, on the player
 extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
@@ -711,8 +712,9 @@ void copy_check_stop();
 int copy_check_generation();                 // changes whenever the panel must be drawn again
 std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs
 bool copy_check_event(uint32_t ev);          // a pad / key event (random panel bits); true: the check took it
-void copy_check_tick(); // script thread: about 1 s after a switch, reads whether the shown style is really worn
-int copy_check_what();  // the RandomWhat of the style the check shows (camera, mouth); -1 while no check runs
+void copy_check_tick();       // script thread: about 1 s after a switch, reads whether the shown style is really worn
+int copy_check_what();        // the RandomWhat of the style the check shows (camera, mouth); -1 while no check runs
+int copy_check_camera_turn(); // Fix categories: the camera a quarter turn round the character (0 front ... 3)
 void head_still_tick(const vise::Host& host, EntityHandle ped); // copy check: the head looks straight ahead
 
 } // namespace extshops
