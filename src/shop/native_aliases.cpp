@@ -872,7 +872,8 @@ void detour(NativeCallContext* c)
             // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
             const ResetAction* action = reset_action_of_item(low(c->args[1]));
             const bool listing = GetTickCount64() - g_reset_entry_listed_ms.load(std::memory_order_relaxed) < 500;
-            if (action && action->shop == ResetShop::Barber && !listing && !player_has_mod_style_of(action->groups))
+            if (action && action->shop == ResetShop::Barber && !listing &&
+                !player_owns_mod_style_for_tile(low(c->args[1])))
                 c->result[0] = 0;
             static std::atomic<int> lines{0};
             if (g_dev_log && lines.fetch_add(1) < 60) {

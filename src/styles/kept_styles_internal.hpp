@@ -339,6 +339,10 @@ struct RemoveFilter {
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
+// tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
+std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all);
+void note_owned_styles_changed();
 // Logs the item's count 1.5 s after the mod used it up (the use record), from the removals' check.
 void watch_used_up_count(uint32_t inventory, uint32_t item);
 extern std::atomic<uint32_t> g_help_remove_asked;

@@ -4554,7 +4554,17 @@ void kept_styles_set_loop_seconds(int seconds)
     log("random look: loop every %d s", g_random.loop_seconds);
 }
 
-void kept_styles_shutdown() { pad_thread_stop(); }
+void kept_styles_shutdown()
+{
+    pad_thread_stop();
+    // 1.1.0-dev.121 (log 2026-12-15 15:37: a hot reload one second after a purchase lost it from the list, the next
+    // copy read the file of before): the list is written every 2 s, so a change not written yet is written now.
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_dirty) {
+        g_dirty = false;
+        save_locked();
+    }
+}
 
 std::vector<uint32_t> kept_style_kits()
 {

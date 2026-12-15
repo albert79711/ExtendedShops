@@ -92,6 +92,10 @@ Restart needed: yes
   barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+- The barber's **Remove Mod Hairstyles**, **Remove Mod Beards** and **Remove Mod Make-up** tiles each go by one list
+  of what you own of their kind: a style bought in the same visit makes its tile buyable at once (no more "Sold
+  Out"), and each tile's preview takes off only its own kind, including styles bought a moment ago.
+- A style bought just before the game closed or the mod was swapped in by hot reload is no longer forgotten.
 - When both characters have the same hairstyle (or other style), the one you play no longer wears the version
   fitted to the other character's head: Jason's own French Crop after **Remove Mod Hairstyles** sat on him as if it
   was made for Lucia while she kept the same cut.
