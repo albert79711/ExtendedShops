@@ -1221,6 +1221,8 @@ void detour(NativeCallContext* c)
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
+    if (I == g_add_to_ped && c->arg_count >= 2 && c->args)
+        after_player_dressed(c->args[0], c->args[1]);
 }
 
 template <size_t... I>
