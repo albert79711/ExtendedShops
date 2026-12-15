@@ -1,0 +1,113 @@
+// The shop visit in progress, handed from one copy of the mod to the next (hot reload, plugin/hot_reload.hpp): the
+// shop's own ped, when the last preview was, the make-up and nails bought last, what the shop's remove took off and
+// what was previewed. A copy learns these only by watching the shop; without them a reloaded copy took the player's
+// look for the shop's, gave no tick to the make-up bought last and left unbought previews on.
+#include "styles/kept_styles_internal.hpp"
+
+namespace extshops {
+
+namespace {
+
+constexpr uint64_t kNever = ~0ull;
+
+// Times go over as "how long ago": GetTickCount64 is the same in both copies, but an age reads the same either way.
+uint64_t age_of(uint64_t at_ms, uint64_t now) { return at_ms && at_ms <= now ? now - at_ms : kNever; }
+
+uint64_t time_of(uint64_t age, uint64_t now) { return age == kNever || age > now ? 0 : now - age; }
+
+// Fixed places in the list "visit"; anything after kVisitCount is left for later versions.
+enum Visit : size_t {
+    kOtherPedLo,
+    kOtherPedHi,
+    kOtherPedAge,
+    kLastKit,
+    kLastKitAge,
+    kShopPedGoneAge,
+    kShopPedAliveAge,
+    kBoughtMakeup,
+    kBoughtNails,
+    kBoughtLookAge,
+    kShopVisited,
+    kVisitCount
+};
+
+} // namespace
+
+void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
+{
+    const uint64_t now = GetTickCount64();
+    std::vector<uint64_t> visit(kVisitCount);
+    visit[kOtherPedLo] = g_other_ped_lo.load();
+    visit[kOtherPedHi] = g_other_ped_hi.load();
+    visit[kOtherPedAge] = age_of(g_other_ped_ms.load(), now);
+    visit[kLastKit] = g_last_kit.load();
+    visit[kLastKitAge] = age_of(g_last_kit_ms.load(), now);
+    visit[kShopPedGoneAge] = age_of(g_shop_ped_gone_ms.load(), now);
+    visit[kShopPedAliveAge] = age_of(g_shop_ped_alive_ms.load(), now);
+    visit[kBoughtMakeup] = g_bought_makeup.load();
+    visit[kBoughtNails] = g_bought_nails.load();
+    visit[kBoughtLookAge] = age_of(g_bought_look_ms.load(), now);
+    visit[kShopVisited] = g_shop_visited.load() ? 1 : 0;
+    out["visit"] = std::move(visit);
+    {
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        out["removed_in_shop"].assign(g_removed_in_shop.begin(), g_removed_in_shop.end());
+    }
+    std::vector<uint64_t>& previewed = out["previewed"]; // style, age, style, age ...
+    std::lock_guard<SafeMutex> g(g_preview_mutex);
+    for (const auto& [kit, at] : g_previewed_ms) {
+        previewed.push_back(kit);
+        previewed.push_back(age_of(at, now));
+    }
+}
+
+std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64_t>>& in)
+{
+    const uint64_t now = GetTickCount64();
+    const auto list = [&](const char* name) -> const std::vector<uint64_t>& {
+        static const std::vector<uint64_t> none;
+        const auto it = in.find(name);
+        return it == in.end() ? none : it->second;
+    };
+    const std::vector<uint64_t>& visit = list("visit");
+    if (visit.size() < kVisitCount)
+        return "no shop visit handed over";
+    g_other_ped_lo = visit[kOtherPedLo];
+    g_other_ped_hi = visit[kOtherPedHi];
+    g_other_ped_ms = time_of(visit[kOtherPedAge], now);
+    g_last_kit = static_cast<uint32_t>(visit[kLastKit]);
+    g_last_kit_ms = time_of(visit[kLastKitAge], now);
+    g_shop_ped_gone_ms = time_of(visit[kShopPedGoneAge], now);
+    g_shop_ped_alive_ms = time_of(visit[kShopPedAliveAge], now);
+    g_bought_makeup = static_cast<uint32_t>(visit[kBoughtMakeup]);
+    g_bought_nails = static_cast<uint32_t>(visit[kBoughtNails]);
+    g_bought_look_ms = time_of(visit[kBoughtLookAge], now);
+    g_shop_visited = visit[kShopVisited] != 0;
+    const std::vector<uint64_t>& removed = list("removed_in_shop");
+    {
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        for (uint64_t kit : removed)
+            g_removed_in_shop.insert(static_cast<uint32_t>(kit));
+    }
+    const std::vector<uint64_t>& previewed = list("previewed");
+    {
+        std::lock_guard<SafeMutex> g(g_preview_mutex);
+        for (size_t i = 0; i + 1 < previewed.size(); i += 2)
+            if (const uint64_t at = time_of(previewed[i + 1], now))
+                g_previewed_ms.emplace(static_cast<uint32_t>(previewed[i]), at);
+    }
+    char line[400];
+    const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
+    std::snprintf(line, sizeof line,
+                  "shop visit: shop ped %016llX %016llX (seen %.1f s ago, -1 = never), last preview %08X %.1f s ago, "
+                  "shop ped gone %.1f s ago, bought make-up %08X, nails %08X, %zu taken off by the shop's remove, "
+                  "%zu previewed",
+                  static_cast<unsigned long long>(visit[kOtherPedLo]),
+                  static_cast<unsigned long long>(visit[kOtherPedHi]), seconds(visit[kOtherPedAge]),
+                  static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]), seconds(visit[kShopPedGoneAge]),
+                  static_cast<unsigned>(visit[kBoughtMakeup]), static_cast<unsigned>(visit[kBoughtNails]),
+                  removed.size(), previewed.size() / 2);
+    return line;
+}
+
+} // namespace extshops

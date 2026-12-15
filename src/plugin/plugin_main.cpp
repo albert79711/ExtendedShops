@@ -7,13 +7,15 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/body_fit_guard.hpp"
+#include "plugin/hot_reload.hpp"
+#include "shop/item_marks.hpp"
 
 #include <algorithm>
 
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.35";
+constexpr const char* kVersion = "1.0.38";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -954,6 +956,41 @@ void start_update_check()
         log_line("update check: off (check_updates=0)");
 }
 
+// Hot reload (hot_reload.hpp): what this copy learnt by watching the game goes to the next copy.
+void hand_over_to_next_copy()
+{
+    extshops::Handover h;
+    extshops::shop_visit_state(h.values);
+    h.values["marks"] = extshops::handed_out_labels();
+    extshops::handover_leave(h);
+    log_reload(std::string(kVersion) +
+               " shutting down, handed over: " + std::to_string(h.values["previewed"].size() / 2) +
+               " previewed styles, " + std::to_string(h.values["removed_in_shop"].size()) + " removed in the shop, " +
+               std::to_string(h.values["marks"].size()) + " labels of the other character's styles");
+}
+
+// ... and the next copy takes it back, before its tick runs.
+void take_over_from_copy_before()
+{
+    bool found = false;
+    const extshops::Handover h = extshops::handover_take(&found);
+    if (!found) {
+        if (g_hot_reloaded) {
+            log_reload(std::string(kVersion) + " loaded again, but the copy before left nothing (an "
+                                               "older version, or the reload took over a minute)");
+            log_line("hot reload: nothing handed over by the copy before (see logs\\reload.log)");
+        }
+        return;
+    }
+    if (const auto* marks = h.find("marks"))
+        extshops::take_handed_out_labels(*marks);
+    const std::string visit = extshops::take_shop_visit_state(h.values);
+    log_reload(std::string(kVersion) + " took over: " + visit);
+    log_reload("  labels of the other character's styles: " +
+               std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
+    log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
+}
+
 // The session's header in ExtendedShops.log: what a bug report needs to know first.
 void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
 {
@@ -1088,6 +1125,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
                  std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
                      " hooks installed, see ExtendedShops.log");
 
+    take_over_from_copy_before();
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1114,6 +1152,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         h.unregister_pause_entry(g_pause_entry);
         g_pause_entry = {};
     }
+    hand_over_to_next_copy(); // after the tick is gone: nothing changes the state any more
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();

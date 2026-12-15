@@ -1,8 +1,9 @@
-// Tests of the units that need no game: text, state files, the ini, the logger. Built by tests/run.sh with the same compiler as
+// Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over. Built by tests/run.sh with the same compiler as
 // the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
 #include "plugin/config.hpp"
+#include "plugin/hot_reload.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/state_file.hpp"
@@ -114,6 +115,27 @@ void ini_is_written_with_defaults_and_keeps_changes()
     DeleteFileW(ini.c_str());
 }
 
+void handover_reaches_the_next_copy()
+{
+    Handover h;
+    h.values["visit"] = {0x1234, 0, ~0ull, 0xE57D5A31u};
+    h.values["marks"] = {(uint64_t(0xAABBCCDDu) << 32) | 0x11223344u};
+    h.values["empty"] = {};
+    const Handover back = handover_from_text(handover_to_text(h));
+    CHECK(back.values == h.values);
+    CHECK(back.find("missing") == nullptr);
+
+    bool found = true;
+    handover_take(&found); // nothing left by a copy before
+    CHECK(!found);
+    handover_leave(h);
+    const Handover taken = handover_take(&found);
+    CHECK(found);
+    CHECK(taken.values == h.values);
+    handover_take(&found); // taken once only
+    CHECK(!found);
+}
+
 void log_line_has_fixed_columns()
 {
     const std::string line = log_format_line("05:12:03.004", LogLevel::Warn, LogArea::Convert, "CONV-W02",
@@ -212,6 +234,7 @@ int main()
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     ini_is_written_with_defaults_and_keeps_changes();
+    handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
