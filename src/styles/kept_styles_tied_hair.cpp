@@ -75,24 +75,50 @@ std::atomic<bool> g_tie_hair_keys{false};
 
 namespace {
 
-std::atomic<uint64_t> g_tie_zone_ms{0}; // when the hair last counted as tied by the zone
+std::atomic<bool> g_tie_latched{false};  // the hair counts as tied by the zone
+std::atomic<uint64_t> g_zone_lost_ms{0}; // since when the zone's lists are no longer open
 
 // Head & Neck / Back / Piercings: the hair is tied back from the first tile on, not while the zone rows are browsed
 // (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
 // lists are open, the tabs and menus between the tiles included, and a moment where another list was asked does not
 // untie it: the zone counts as left after 1.5 s without it (Nico 18:07, dev.136: hair and beard flashed in between
 // tiles and menus; log 17:51:30 / 38.9 / 47.7: untied and tied again within 0.6 s while a tile kept the focus).
+// The 1.5 s count from when the zone was first seen closed, not from the last call: a tick that came late (the game
+// busy loading) must not untie it.
+bool studio_menu_open();
+
 bool tie_zone_open()
 {
     const uint64_t now = GetTickCount64();
-    const uint64_t last = g_tie_zone_ms.load(std::memory_order_relaxed);
-    const bool latched = last && now - last < 1500;
-    if (studio_head_neck_open() && (latched || studio_tile_focused())) {
-        g_tie_zone_ms.store(now, std::memory_order_relaxed);
-        return true;
+    if (!studio_menu_open()) {
+        g_tie_latched.store(false, std::memory_order_relaxed); // the visit is over: the next one starts untied
+        return false;
     }
-    return latched;
+    if (studio_head_neck_open()) {
+        g_zone_lost_ms.store(0, std::memory_order_relaxed);
+        if (!g_tie_latched.load(std::memory_order_relaxed) && studio_tile_focused())
+            g_tie_latched.store(true, std::memory_order_relaxed);
+        return g_tie_latched.load(std::memory_order_relaxed);
+    }
+    if (!g_tie_latched.load(std::memory_order_relaxed))
+        return false;
+    uint64_t lost = g_zone_lost_ms.load(std::memory_order_relaxed);
+    if (!lost) {
+        g_zone_lost_ms.store(now, std::memory_order_relaxed);
+        lost = now;
+    }
+    if (now - lost < 1500)
+        return true;
+    g_tie_latched.store(false, std::memory_order_relaxed);
+    return false;
 }
+
+// The studio's menu is open: a preview came lately, or one of its tiles has the focus. Resting on one tile brings no
+// preview, and after shop_menu_open's quiet time (8 s) the hair was untied and tied again, every 8.8 s while Nico
+// looked at one tattoo (dev.144 log 18:31:15-18:31:50). On leaving, the focus key goes to 0 at once.
+bool studio_menu_open() { return shop_menu_open() || studio_tile_focused(); }
+
+std::atomic<uint64_t> g_switched_ms{0}; // when the player last pressed the switch
 
 bool g_hair_off_player = false; // The mod took the own hair off the player for a studio preview
 
@@ -119,7 +145,7 @@ std::vector<uint32_t> tied_hair_kits(uint32_t model)
 // previews got the tied-back hair.
 bool tied_visit_of(uint32_t model)
 {
-    return model && tied_hair_item(model) && tie_zone_open() && shop_menu_open() &&
+    return model && tied_hair_item(model) && tie_zone_open() && studio_menu_open() &&
            g_tied_model.load(std::memory_order_relaxed) == model;
 }
 
@@ -363,6 +389,10 @@ void hair_ensure(EntityHandle ped, uint32_t model)
     // player's old hair over the fix again and the player's turn came seconds later (Nico 2026-12-15 17:02, tied
     // off: the hair flashed away at every tile; log 17:01:55-17:01:58 "studio's ped gets A0803A27" four times).
     Target targets[2] = {{ped, tied ? &tied_kits : &own, "player"}, {other, tied ? &tied_kits : &own, "studio's ped"}};
+    // Right after the switch the studio's ped, the one on screen, changes first: the player's turn came first and the
+    // ped waited for that look to load (Nico 2026-12-15 18:37: the own hair took long to come and go).
+    if (own_ped && now - g_switched_ms.load(std::memory_order_relaxed) < 2000)
+        std::swap(targets[0], targets[1]);
     const int count = own_ped ? 2 : 1;
     static uint64_t blind_at[2] = {0, 0};
     static int last_state = -1;
@@ -471,7 +501,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             tied_hair_item(model), kits.c_str(), hair.empty() ? " none read" : hair.c_str());
     }
     if (g_hair_off_player && g_state == Dress::Idle &&
-        (!tied_hair_item(model) || !tie_zone_open() || !shop_menu_open())) {
+        (!tied_hair_item(model) || !tie_zone_open() || !studio_menu_open())) {
         // The visit is over (or the hair untied): the own hair back on the player
         g_hair_off_player = false;
         std::vector<uint32_t> real;
@@ -492,7 +522,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // for some seconds (any look the game builds counts as a preview): after a switch right behind a visit the
     // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
-    if (tie_zone_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
+    if (tie_zone_open() && studio_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
         g_untie_tries = 0;
         g_untie_first_try = 0;
         hair_ensure(ped, model);
@@ -507,7 +537,7 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     checked = now;
     const std::vector<uint32_t> worn = tied_hair_worn_any(ped, model);
     if (worn.empty()) {
-        if (!tied_hair_in_use() && !shop_menu_open()) {
+        if (!tied_hair_in_use() && !studio_menu_open()) {
             g_tied_ms = 0; // visit over, nothing left on the player
             // ... but a beard taken off with the hair may still be missing
             const std::vector<uint32_t> beard = take_beard_note(model);
@@ -812,7 +842,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (!tie_zone_open() || !tied_hair_item(model)) {
         untie_hair(coll, filled, model);
-        if (tie_zone_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model)
+        if (tie_zone_open() && studio_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model)
             own_hair_into_preview(coll, model);
         return;
     }
@@ -937,7 +967,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 void tie_hair_in_look(uint32_t coll)
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    if (!coll || g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !shop_menu_open() ||
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !studio_menu_open() ||
         g_tied_model.load(std::memory_order_relaxed) != model || !outfit_calls_ready())
         return;
     if (!tied_hair_item(model)) {
@@ -968,11 +998,33 @@ void tie_hair_in_look(uint32_t coll)
     }
 }
 
+namespace {
+
+// The studio fills the looks of the neighbouring tiles before the player gets there; those filled before the switch
+// still held the old hair, so the first tile after a switch showed the other state (Nico 2026-12-15 18:37). They get
+// the new state at once. Only looks of the last seconds: older ones are gone.
+void refill_recent_previews()
+{
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> fg(g_filled_mutex);
+    size_t n = 0;
+    for (auto& [coll, filled] : g_filled)
+        if (filled.filled_ms && now - filled.filled_ms < 3000) {
+            tie_hair_in_preview(coll, filled);
+            ++n;
+        }
+    log("tied-back hair switched: %zu looks of the tiles around filled again", n);
+}
+
+} // namespace
+
 // The player pressed the switch (T / L3). The tick only cares for the character whose previews got the tied hair,
 // and a preview only notes that while the switch is on: switched on during a visit that began with it off, nothing
 // happened until the next tile (Nico 2026-12-14 13:29). The switch itself names the character now.
 void tie_hair_switched_by_player()
 {
+    g_switched_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    refill_recent_previews();
     g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
