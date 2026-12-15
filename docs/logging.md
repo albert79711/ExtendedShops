@@ -9,8 +9,9 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
 | `install_check_seen.txt` (beside the ini) | The clashing files already told in a message; a new one is told once |
-| `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
-| `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB |
+| `*.previous.log`, `logs\summary.previous.txt` | The same of the session before (at the next game start they go to the archive) |
+| `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB (oldest first), checked at every game start |
+| `logs\version.txt` | The version that last cleaned up: the first start of a new version removes log files nothing writes any more (`copy_check.log`, `hot_reload.log`, `AllStyles*.log`, area files of areas that are gone) |
 
 ## A line
 
@@ -103,6 +104,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W08` | a style was not taken into the inventory place the game named: booked by its pathset instead | the game refused the place (the style is held, but may not be worn after a load) | `src/styles/kept_styles.cpp` |
 | `STYL-W09` | the scripts' use record type was not found in the game's memory | the save's scripts were not up yet; a removed style stays in the inventory until a shop shows the record | `src/styles/kept_styles.cpp` |
 | `STYL-W10` | a removed style could not be taken out of the inventory | the use record type is not known yet: the style stays owned in this save | `src/styles/kept_styles_removal.cpp` |
+| `STYL-W11` | the game's ped pool could not be read: in a shop only the NPCs near get other styles | a game update moved the pool, or its size fields look wrong (named in the line) | `src/styles/kept_styles_shop_priority.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (assets\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

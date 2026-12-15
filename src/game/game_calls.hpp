@@ -134,6 +134,9 @@ bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
 // The peds the game's scanner of this ped knows (what PED::GET_PED_NEARBY_PEDS lists, up to 24). False: none read.
 bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
+// Every ped of the game's pool this ped lives in (all peds loaded, far ones too). size_read gets the pool's two size
+// fields (+0xC, +0x10) for the log. False: pool not found or not readable.
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2]);
 // Whether the game's removal would act for this ped: 1 kit of the ped's kit store, 2 a part of it, 0 neither
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);

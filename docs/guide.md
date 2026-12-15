@@ -480,7 +480,7 @@ Changes in the ini are read at the next game start.
 | `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
-| `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body |
+| `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body. In a shop, NPCs anywhere around that wear the hairstyle or beard you look at get another one (or none) until you leave |
 | `body_fit` | 1 | Where the game already has the same style for your body, that model is used |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
 | `logo_size` | 75 | Size of the logo on the tiles, in percent |
@@ -570,8 +570,10 @@ where it crashed. A crash it could not see is named at the next start.
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
 `CONV-E01`; [logging.md](logging.md) lists them with their meaning and likely cause. The same line many times in a row
-is written once, followed by `same as above xN`. Logs rotate by themselves: a full file goes to `logs\archive\`, the last
-session's files are kept as `.previous.log`, and archived files are deleted after 14 days. The mod's menu shows them on
+is written once, followed by `same as above xN`. Logs rotate by themselves: a full file (4 MB for `ExtendedShops.log`, 2 MB for a
+part) goes to `logs\archive\`, the last session's files are kept as `.previous.log` and go to the archive at the next
+start, and archived files are deleted after 14 days or when the archive grows above 64 MB (oldest first). After an
+update the first start also removes log files of earlier versions that nothing writes any more. The mod's menu shows them on
 the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (with
 `developer=1`: `all` or a list such as `styles,convert`), `archive_days`, `archive_mb`.
 
@@ -693,6 +695,7 @@ scripts in `tools/`).
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
+| `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |

@@ -260,7 +260,8 @@ bool log_pages_do(const extshops::GuiInput& in)
     if (in.id == "log_show_latest") {
         extshops::gui_show_info("Newest log lines", latest_text());
     } else if (in.id == "log_open_folder") {
-        ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"\"" + g_dir + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+        // The area files, summary and archive are in logs\ (ExtendedShops.log itself stays one folder up).
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"\"" + g_dir + L"logs\"").c_str(), nullptr, SW_SHOWNORMAL);
     } else if (in.id == "log_remove_old") {
         g_last_action = "old logs removed, " + bytes_text(extshops::log_remove_old()) + " freed";
         g_files_read_ms = 0;

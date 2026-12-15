@@ -371,6 +371,16 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
   kit, base, part count twice, parts pointer, category, +0x1C, tints.
 
+## The ped pool (2026-12-15, dev.167)
+
+- The entity pool table at 0xABBE7C0 holds 32 pools; an entity id names its pool by `(id >> 17) & 0x1F` and its
+  index by `id & 0x1FFFF`. Pool: +0 items, +8 item size (u32), +0xC and +0x10 two size fields (the pool statistics
+  at 0x88AE4A read both), +0x28 one u32 per index (bits 17..26 the generation, `(word & [+0x30]) == [+0x30]` in
+  use). The player's own id gives the ped pool. `peds_in_pool_of` (`src/game/game_calls.cpp`) walks it up to the
+  larger size field, after `readable()` of the words and the items; the shop priority logs both fields once.
+- The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
+  loop at 0x33AE66); not used yet.
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).

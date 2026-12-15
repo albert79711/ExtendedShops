@@ -440,14 +440,14 @@ EntityHandle player_ped(const vise::Host& host)
     return {h.lo, h.hi};
 }
 
-namespace {
-
 uint32_t entity_model(const vise::Host& host, EntityHandle e)
 {
     vise::NativeCall c;
     c.push_handle({e.lo, e.hi});
     return invoke_marked(host, "styles", kGetEntityModel, c) == VISE_OK ? static_cast<uint32_t>(c.return_u64()) : 0;
 }
+
+namespace {
 
 bool loading_screen_active(const vise::Host& host)
 {
@@ -2341,7 +2341,7 @@ size_t g_guard_fixed = 0;
 
 int g_played_rig_for_guard(uint32_t model) { return model == 0x1545B75Du ? 2 : model == 0x3F959856u ? 1 : 0; }
 
-uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
+uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots = {})
 {
     const uint32_t cat = kit_category(bad);
     if (!cat)
@@ -2366,7 +2366,8 @@ uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped)
     const size_t start = size_t((ped.lo ^ (ped.lo >> 17) ^ ped.hi) % pool.size());
     for (size_t n = 0; n < pool.size() && n < 60; ++n) {
         const uint32_t k = g_rig_kits[pool[(start + n) % pool.size()]].kit;
-        if (kit_in_store_now(k) && body_fit_kit_free(k) && !body_fit_kit_clash(k, body))
+        if (kit_in_store_now(k) && body_fit_kit_free(k) && !body_fit_kit_clash(k, body) &&
+            (avoid_slots.empty() || !body_fit_kit_uses_slots(k, avoid_slots)))
             return k;
     }
     return 0;
@@ -2379,7 +2380,8 @@ void guard_act(bool applied)
     g_npc_guard_dressing = true;
     if (applied)
         apply_outfit_request(j.ped, j.req);
-    remove_kit_from_ped(j.ped, j.bad);
+    if (j.bad)
+        remove_kit_from_ped(j.ped, j.bad);
     g_npc_guard_dressing = false;
     g_dressing = was;
     if (j.coll)
@@ -2396,6 +2398,19 @@ void guard_report()
     const bool read = ped_worn_kits(j.ped, kits, parts);
     const bool off = read && std::find(kits.begin(), kits.end(), j.bad) == kits.end();
     const bool on = read && j.stand_in && std::find(kits.begin(), kits.end(), j.stand_in) != kits.end();
+    if (j.why) {
+        // a job of the barber's priority (kept_styles_shop_priority.cpp): its own line, not counted as a guard fix
+        log("shop priority: %s: kit %08X %s, kit %08X %s", j.why, j.bad,
+            !read ? "- NPC gone -"
+            : off ? "is off"
+                  : "is STILL ON",
+            j.stand_in,
+            on          ? "is on"
+            : j.applied ? "did not go on"
+                        : "not loaded in time");
+        g_guard_job.reset();
+        return;
+    }
     g_guard_fixed += off ? 1 : 0;
     log("NPC guard: kit %08X %s the NPC, stand-in %08X %s (%zu NPCs fixed this session)", j.bad,
         !read ? "- NPC gone -"
@@ -2488,7 +2503,34 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     // 13:46:57-59: beard 7B5B5658 off the barber's NPC, its slots swapped), but the preview had kept the old shape.
     if (!shop_menu_open())
         return;
+    // 1.1.0-dev.167: the style looked at comes first: NPCs anywhere that hold these parts let go
+    const std::vector<uint32_t> looked_at = body_fit_last_previewed();
+    if (std::find(looked_at.begin(), looked_at.end(), shown) != looked_at.end())
+        shop_priority_note_busy_slots(shown, slots);
     g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player, other_character_kit};
+}
+
+// Load put_on into a copy of the ped's look (take_off out); the guard's job then applies it and takes take_off off.
+// False: the copy or the load request did not start.
+bool start_guard_dressing(GuardJob& j, uint32_t take_off)
+{
+    const bool was = g_dressing.exchange(true);
+    g_npc_guard_dressing = true;
+    j.coll = request_outfit_collection();
+    bool taken = false;
+    if (j.coll && copy_ped_to_collection(j.ped, j.coll)) {
+        if (take_off)
+            remove_collection_item(j.coll, take_off);
+        remove_slot_rivals(j.coll, j.stand_in);
+        taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
+    }
+    g_npc_guard_dressing = false;
+    g_dressing = was;
+    if (!taken && j.coll) {
+        release_outfit_collection(j.coll);
+        j.coll = 0;
+    }
+    return taken;
 }
 
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
@@ -2544,16 +2586,9 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         const uint32_t m = entity_model(host, ped);
         if (!m || m == 0x1545B75Du || m == 0x3F959856u || m == model)
             continue; // the two characters (shop copies, companion) are the mod's own business
-        vise::NativeCall human;
-        human.push_handle({ped.lo, ped.hi});
-        if (invoke_marked(host, "styles", 0x566D8862467FF9E2ull, human) != VISE_OK ||
-            !human.return_bool()) // PED::IS_PED_HUMAN
+        const int body = npc_body(host, ped);
+        if (!body)
             continue;
-        vise::NativeCall male;
-        male.push_handle({ped.lo, ped.hi});
-        if (invoke_marked(host, "styles", 0x8B7745B99260A055ull, male) != VISE_OK) // PED::IS_PED_MALE
-            continue;
-        const int body = male.return_bool() ? 2 : 1;
         std::vector<uint32_t> kits, parts;
         if (!ped_worn_kits(ped, kits, parts))
             continue;
@@ -2582,25 +2617,8 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
             log("NPC guard: an NPC (model %08X, %s body) wears kit %08X whose model %016llX streams the file fitted "
                 "for the other body; stand-in %08X (try %d)",
                 m, body == 2 ? "male" : "female", kit, static_cast<unsigned long long>(clash), j.stand_in, tries);
-            if (j.stand_in) {
-                const bool was = g_dressing.exchange(true);
-                g_npc_guard_dressing = true;
-                j.coll = request_outfit_collection();
-                bool taken = false;
-                if (j.coll && copy_ped_to_collection(ped, j.coll)) {
-                    remove_collection_item(j.coll, kit);
-                    remove_slot_rivals(j.coll, j.stand_in);
-                    taken = insert_kit(j.coll, j.stand_in) && load_outfit_collection(j.coll);
-                }
-                g_npc_guard_dressing = false;
-                g_dressing = was;
-                if (!taken) {
-                    if (j.coll)
-                        release_outfit_collection(j.coll);
-                    j.coll = 0;
-                    j.stand_in = 0;
-                }
-            }
+            if (j.stand_in && !start_guard_dressing(j, kit))
+                j.stand_in = 0;
             g_guard_job = j;
             if (!j.stand_in)
                 guard_act(false);
@@ -2616,6 +2634,45 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 } // namespace
 
 void kept_styles_set_npc_guard(bool on) { g_npc_guard = on; }
+
+bool npc_guard_on() { return g_npc_guard.load(std::memory_order_relaxed); }
+
+int npc_body(const vise::Host& host, EntityHandle ped)
+{
+    vise::NativeCall human;
+    human.push_handle({ped.lo, ped.hi});
+    if (invoke_marked(host, "styles", 0x566D8862467FF9E2ull, human) != VISE_OK ||
+        !human.return_bool()) // PED::IS_PED_HUMAN
+        return 0;
+    vise::NativeCall male;
+    male.push_handle({ped.lo, ped.hi});
+    if (invoke_marked(host, "styles", 0x8B7745B99260A055ull, male) != VISE_OK) // PED::IS_PED_MALE
+        return 0;
+    return male.return_bool() ? 2 : 1;
+}
+
+uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots)
+{
+    return guard_stand_in(kit, body, ped, avoid_slots);
+}
+
+bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why)
+{
+    if (g_guard_job || !put_on || !outfit_calls_ready())
+        return false;
+    GuardJob j;
+    j.ped = ped;
+    j.bad = take_off;
+    j.stand_in = put_on;
+    j.since = GetTickCount64();
+    j.why = why;
+    if (!start_guard_dressing(j, take_off)) {
+        log("shop priority: %s: kit %08X could not be loaded for the NPC", why, put_on);
+        return true; // tried: not again
+    }
+    g_guard_job = j;
+    return true;
+}
 
 namespace {
 
@@ -3446,6 +3503,7 @@ void note_old_parts_of_tile_looked_at(EntityHandle ped)
     if (!body_fit_kit_unswapped_slots(asked, slots))
         return;
     const EntityHandle copy = shop_ped();
+    shop_priority_note_busy_slots(asked, slots);
     g_busy_preview = {asked, std::move(slots), copy.valid() ? copy : ped, 0};
 }
 
@@ -4238,6 +4296,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: face, NPC guard");
     if (!g_in_loading)
         base_face_tick(ped, model);
+    if (!g_in_loading)
+        shop_priority_tick(host, ped, model);
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
     if (!g_in_loading)

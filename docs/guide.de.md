@@ -493,7 +493,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `update_check_minutes` | 30 | Wie oft die Prüfung während des Spielens wiederholt wird (0 = nur beim Spielstart) |
 | `auto_update` | 0 | 1: Das Setup eines neueren Release wird beim Spielstart geladen und mit GitHubs SHA-256 geprüft. Installiert wird es erst, wenn du **Install when the game closes** wählst (Mod-Fenster > About > Updates) |
 | `pause_icon` | 1 | Die ExtendedShops-Zeile im Pause-Menü zeigt das Logo des Mods |
-| `npc_guard` | 1 | Ein NPC mit dem anderen Körper zeigt nie eine für deine Figur angepasste Style-Datei: er bekommt einen passenden Style seines eigenen Körpers |
+| `npc_guard` | 1 | Ein NPC mit dem anderen Körper zeigt nie eine für deine Figur angepasste Style-Datei: er bekommt einen passenden Style seines eigenen Körpers. Im Shop bekommen NPCs ringsum, die die Frisur oder den Bart tragen, den du ansiehst, bis zum Verlassen einen anderen (oder keinen) |
 | `body_fit` | 1 | Hat das Spiel denselben Style schon für deinen Körper, wird dieses Modell benutzt |
 | `tattoo_hair` | 1 | Die Vorschauen von Kopf & Hals können bei Tattoos und Piercings des Mods die Haare zurückbinden |
 | `logo_size` | 75 | Größe des Logos auf den Kacheln, in Prozent |
@@ -587,8 +587,10 @@ Jede Zeile hat dieselben Spalten: `Zeit | Stufe | Bereich | Code | Text | Schlü
 `INFO` (immer geschrieben) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat einen festen
 Code wie `CONV-E01`; [logging.md](logging.md) listet sie mit Bedeutung und wahrscheinlicher Ursache. Dieselbe Zeile
 viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN`. Die Logs räumen sich selbst auf: eine
-volle Datei kommt nach `logs\archive\`, die Dateien der letzten Sitzung bleiben als `.previous.log`, und archivierte
-Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
+volle Datei (4 MB bei `ExtendedShops.log`, 2 MB bei einem Teil) kommt nach `logs\archive\`, die Dateien der letzten
+Sitzung bleiben als `.previous.log` und kommen beim nächsten Start ins Archiv, und archivierte Dateien werden nach 14
+Tagen gelöscht oder sobald das Archiv größer als 64 MB wird (die ältesten zuerst). Nach einem Update entfernt der erste
+Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Menü des Mods zeigt sie auf der Seite **Logs**. Abschnitt `[Log]` der ini:
 `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (mit `developer=1`: `all` oder eine Liste wie
 `styles,convert`), `archive_days`, `archive_mb`.
 
