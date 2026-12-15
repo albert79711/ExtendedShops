@@ -603,9 +603,9 @@ namespace {
 
 bool is_moustache(uint32_t kit) { return category_of(FixList::Beard, kit, true) == 1; }
 
-// Whether an NPC style of the tab's group and pages belongs in this tab of its row. `unknown` is set for a hair colour
-// whose family is not known yet: it waits in the last family's tab until the list is made again.
-bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
+// Whether an NPC style of the tab's group and pages belongs in this tab of its row. Decided from the mod's tables
+// (and corrections) alone, so the tab holds the same styles whenever it is opened.
+bool fits_kind_tab(const NpcKindTab& t, uint32_t kit)
 {
     switch (t.filter) {
     case KindFilter::Beards:
@@ -613,9 +613,8 @@ bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
     case KindFilter::Moustaches:
         return is_moustache(kit);
     case KindFilter::ColourFamily: {
-        const uint8_t family = hair_colour_family_of(kit);
-        if (!family)
-            unknown = true;
+        // A colour the mod's table has no family for stays in the last tab ("other") for good.
+        const uint8_t family = hair_colour_family_listed(kit);
         return family == t.value || (!family && t.value == kLastHairColourFamily);
     }
     case KindFilter::PiercingKind:
@@ -715,12 +714,10 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                                             t->pages, other_models.empty() ? nullptr : &other_models)
                            : 0;
         if (t->filter != KindFilter::All) {
-            bool unknown = false;
             merged.erase(std::remove_if(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end(),
-                                        [&](const SetEntry& e) { return !fits_kind_tab(*t, e.item, unknown); }),
+                                        [&](const SetEntry& e) { return !fits_kind_tab(*t, e.item); }),
                          merged.end());
             added = merged.size() - own;
-            incomplete = incomplete || unknown; // made again once the kit store names the colour's family
         }
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);
