@@ -170,7 +170,7 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
 const char* kind_of(const CopyGroup& g)
 {
     if (is_bundle(g))
-        return "Beard colours the game never sells";
+        return "Beard colours, not sold";
     AppearanceItem d{};
     if (g.styles.empty() || !describe_style(g.styles[0], d))
         return "Style";
@@ -211,10 +211,10 @@ void put_on_shown_style()
     } else if (!is_virtual_item(key)) {
         const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
         if (!inventory || inventory_item_count(inventory, key) == 0)
-            g_note = "Not owned: compare it in the shop";
+            g_note = "Not owned: see the shop";
     }
     g_expected = 0;
-    g_worn_line = g_note.empty() ? "\xE2\x80\xA6 being put on" : "";
+    g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
     if (g_note.empty()) {
         g_forced = RolledLook{what, beard, {key}};
         g_random_asked = true;
@@ -341,7 +341,7 @@ void give_verdict(Verdict v)
             return;
         }
     }
-    g_note = "Every group is checked: send copy_check.txt";
+    g_note = "All checked: send copy_check.txt";
     g_copy_gen.fetch_add(1);
 }
 
@@ -390,8 +390,9 @@ std::string copy_check_panel(bool keyboard)
         done += v == Verdict::Open ? 0 : 1;
     const auto it = g_verdicts.find(g.number);
     const Verdict v = it == g_verdicts.end() ? Verdict::Open : it->second;
-    std::string text = "~+Group " + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " +
-                       std::to_string(g_group + 1) + " of " + std::to_string(g_groups.size()) + "\n";
+    // Short lines and a window of the list (Nico 2026-12-15: with U1's 165 rows the lines under it were off screen)
+    std::string text = "~+" + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " + std::to_string(g_group + 1) +
+                       "/" + std::to_string(g_groups.size()) + "\n";
     text += std::string("~") +
             (v == Verdict::Open   ? "-Not checked yet"
              : v == Verdict::Same ? "+Same"
@@ -399,19 +400,29 @@ std::string copy_check_panel(bool keyboard)
             "\n";
     text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
     if (is_bundle(g))
-        text += "~-" + std::to_string(g_outliers.size()) + " marked as different from the rest\n";
-    text += "-\n";
-    for (size_t i = 0; i < member_count(g); ++i)
-        text += "[" + std::string(i == g_member ? "1" : "0") + (i == g_member ? "c" : "o") + "|" + member_name(g, i) +
-                "|" + std::to_string(i + 1) + "/" + std::to_string(member_count(g)) + "\n";
+        text += "~-" + std::to_string(g_outliers.size()) + " outliers\n";
     if (!g_note.empty())
-        text += "=" + g_note + "\n";
+        text += "~-" + g_note + "\n";
     if (!g_worn_line.empty())
-        text += "=" + g_worn_line + "\n";
+        text += "~" + std::string(g_worn_line.rfind("\xE2\x9C\x93", 0) == 0 ? "+" : "-") + g_worn_line + "\n";
+    text += "-\n";
+    constexpr size_t kRowsShown = 9;
+    const size_t count = member_count(g);
+    size_t first = g_member > kRowsShown / 2 ? g_member - kRowsShown / 2 : 0;
+    if (count > kRowsShown && first + kRowsShown > count)
+        first = count - kRowsShown;
+    const size_t last = std::min(count, first + kRowsShown);
+    if (first > 0)
+        text += "=\xE2\x80\xA6 " + std::to_string(first) + " more above\n";
+    for (size_t i = first; i < last; ++i)
+        text += "[" + std::string(i == g_member ? "1" : "0") + (i == g_member ? "c" : "o") + "|" + member_name(g, i) +
+                "|" + std::to_string(i + 1) + "/" + std::to_string(count) + "\n";
+    if (last < count)
+        text += "=\xE2\x80\xA6 " + std::to_string(count - last) + " more below\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
     const char* same = bundle ? "All others same" : "Same";
-    const char* different = bundle ? "This one differs (again: undo)" : "Different";
+    const char* different = bundle ? "Outlier (again: undo)" : "Different";
     const bool ps = playstation_pad();
     text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
             std::string(keyboard ? "Enter"
@@ -438,7 +449,7 @@ void copy_check_tick()
     const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     std::vector<uint32_t> on, parts;
     if (!ped.valid() || !ped_worn_kits(ped, on, parts)) {
-        g_worn_line = "Could not read what you wear";
+        g_worn_line = "\xE2\x9A\xA0 Could not read";
         g_copy_gen.fetch_add(1);
         return;
     }
@@ -452,9 +463,8 @@ void copy_check_tick()
                 others += " " + hex8(k);
                 ++other_count;
             }
-    g_worn_line =
-        std::string(worn ? "\xE2\x9C\x93 You wear it" : "\xE2\x9A\xA0 Not on you") +
-        (other_count ? " \xC2\xB7 also on: " + std::to_string(other_count) + " other style(s) of the check" : "");
+    g_worn_line = std::string(worn ? "\xE2\x9C\x93 Worn" : "\xE2\x9A\xA0 Not worn") +
+                  (other_count ? " \xC2\xB7 " + std::to_string(other_count) + " other on" : "");
     copy_log("worn check %08X: %s, other styles of the check on:%s", key, worn ? "worn" : "NOT worn",
              others.empty() ? " none" : others.c_str());
     g_copy_gen.fetch_add(1);
