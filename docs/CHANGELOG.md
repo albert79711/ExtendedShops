@@ -13,12 +13,12 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- **Automatic updates** in game
-- **Compatible with other mods:** styles saved like game items
+- **New save system:** styles saved and loaded like game items
+- **Compatible with other mods:** the mod no longer overrides looks from other mods
+- **Better performance:** less stutter after start and load, in shop tabs and previews
+- **Help sort styles:** Sort & check in the mod menu, send your export, it goes into the next update
 - **Optimized NPC styles:** about 860 new, 336 duplicates removed, own tab per type
-- **Style sorting** in the mod menu, players' results go into updates
-- **Improved conversion** of hair, beards and grillz
-- **Setup** finds more runners, backs up saves
+- **Automatic updates** in game
 
 Restart needed: yes
 
