@@ -18,6 +18,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
@@ -226,42 +227,106 @@ bool kit_store_code_matches(uintptr_t image_base)
 
 namespace {
 
-// Calls fn(kit hash, record) for every kit in one of the game's kit stores (0x30 bytes: +0x10 records of 0x58
-// bytes, +0x18 group count, +0x20 groups of 0xD0 bytes with 16 slots each). False: the store cannot be read.
-// One memory query per region, not per record: tens of thousands of queries held the game's thread for many
-// seconds.
+// Where the records of a kit store lie: one memory query per region, not per record (tens of thousands of queries
+// held the game's thread for many seconds).
+struct RecordRegion {
+    const uint8_t* from = nullptr;
+    const uint8_t* to = nullptr;
+    bool writable = false;
+};
+
+// Calls fn(kit hash, record, writable) for the kits in one group of a kit store (0xD0 bytes, 16 slots).
+template <typename Fn>
+void visit_kit_group(const uint8_t* grp, const uint8_t* records, RecordRegion& region, Fn&& fn)
+{
+    for (int i = 0; i < 16; ++i) {
+        if (grp[i] & 0x80)
+            continue;
+        const uint8_t* slot = grp + 0x10 + i * 12;
+        const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
+        const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
+        const uint8_t* rec = records + size_t(idx) * 0x58;
+        if (rec < region.from || rec + 0x58 > region.to) {
+            MEMORY_BASIC_INFORMATION mbi{};
+            region = RecordRegion{};
+            if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
+                region.from = static_cast<const uint8_t*>(mbi.BaseAddress);
+                region.to = region.from + mbi.RegionSize;
+                region.writable = (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) != 0;
+            }
+            if (!region.from)
+                continue;
+        }
+        fn(hash, rec, region.writable);
+    }
+}
+
+// The fields of one kit store (0x30 bytes: +0x10 records of 0x58 bytes, +0x18 group count, +0x20 groups of 0xD0
+// bytes). False: the store cannot be read.
+bool kit_store_fields(const uint8_t* store, const uint8_t*& records, uint32_t& groups, const uint8_t*& ctrl)
+{
+    records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
+    groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
+    ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
+    return records && ctrl && groups && groups <= (1u << 20);
+}
+
+// Calls fn(kit hash, record) for every kit in one of the game's kit stores. False: the store cannot be read.
 template <typename Fn>
 bool walk_kit_store(const uint8_t* store, Fn&& fn)
 {
-    const uint8_t* records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
-    const uint32_t groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
-    const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
-    if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
+    const uint8_t* records;
+    uint32_t groups;
+    const uint8_t* ctrl;
+    if (!kit_store_fields(store, records, groups, ctrl) || !readable(ctrl, size_t(groups) * 0xD0))
         return false;
-    const uint8_t* region_from = nullptr;
-    const uint8_t* region_to = nullptr;
-    for (uint32_t g = 0; g < groups; ++g) {
-        const uint8_t* grp = ctrl + size_t(g) * 0xD0;
-        for (int i = 0; i < 16; ++i) {
-            if (grp[i] & 0x80)
-                continue;
-            const uint8_t* slot = grp + 0x10 + i * 12;
-            const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
-            const uint32_t idx = *reinterpret_cast<const uint32_t*>(slot + 4);
-            const uint8_t* rec = records + size_t(idx) * 0x58;
-            if (rec < region_from || rec + 0x58 > region_to) {
-                MEMORY_BASIC_INFORMATION mbi{};
-                region_from = region_to = nullptr;
-                if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi)) {
-                    region_from = static_cast<const uint8_t*>(mbi.BaseAddress);
-                    region_to = region_from + mbi.RegionSize;
-                }
-                if (!region_from)
-                    continue;
-            }
-            fn(hash, rec);
+    RecordRegion region;
+    for (uint32_t g = 0; g < groups; ++g)
+        visit_kit_group(ctrl + size_t(g) * 0xD0, records, region,
+                        [&](uint32_t hash, const uint8_t* rec, bool) { fn(hash, rec); });
+    return true;
+}
+
+// A walk through all kit stores that goes on where it stopped (dev.92: the whole walk at once held a tick 15-18 ms,
+// each time a shop tab's tiles brought new kits into the store, so the tiles came in with a stutter).
+struct KitStoresWalk {
+    int store = 0;
+    uint32_t group = 0;
+    const uint8_t* ctrl = nullptr; // of the store being walked; a new table (it grew) is walked from its start
+    uint32_t groups = 0;
+    RecordRegion region;
+};
+
+// Walks on for about `budget_ms`, calling fn(kit hash, record, writable). True once every store was walked; `walk`
+// is then ready for the next one.
+template <typename Fn>
+bool walk_kit_stores_for(uintptr_t image_base, KitStoresWalk& walk, double budget_ms, Fn&& fn)
+{
+    const auto until = std::chrono::steady_clock::now() + std::chrono::microseconds(int64_t(budget_ms * 1000.0));
+    const auto* stores = *reinterpret_cast<uint8_t* const*>(image_base + kKitStoresRva);
+    for (; stores && walk.store < 32; ++walk.store, walk.group = 0, walk.ctrl = nullptr) {
+        const uint8_t* store = stores + walk.store * 0x30;
+        if (!readable(store, 0x30) || store[0x28] != 1)
+            break;
+        const uint8_t* records;
+        uint32_t groups;
+        const uint8_t* ctrl;
+        if (!kit_store_fields(store, records, groups, ctrl))
+            break;
+        if (ctrl != walk.ctrl || groups != walk.groups) {
+            if (!readable(ctrl, size_t(groups) * 0xD0))
+                break;
+            walk.ctrl = ctrl;
+            walk.groups = groups;
+            walk.group = 0;
+        }
+        for (; walk.group < groups; ++walk.group) {
+            if ((walk.group & 15) == 0 && std::chrono::steady_clock::now() >= until)
+                return false;
+            visit_kit_group(ctrl + size_t(walk.group) * 0xD0, records, walk.region, fn);
         }
     }
+    walk = KitStoresWalk{};
     return true;
 }
 
@@ -326,27 +391,33 @@ void dump_kit_store(uintptr_t image_base, const wchar_t* path)
 // an NPC is near. Script thread; one memory query per region.
 } // namespace
 
-std::vector<uint32_t> unlisted_hair_in_store(uintptr_t image_base)
+bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& found)
 {
-    std::vector<uint32_t> out;
     constexpr uint32_t kHairCategory = 0x864B03AEu;
-    if (!kit_store_code_matches(image_base))
-        return out;
-    auto* stores = *reinterpret_cast<uint8_t**>(image_base + kKitStoresRva);
-    if (!stores || !readable(stores, 0x30) || stores[0x28] != 1)
-        return out;
+    static KitStoresWalk walk;
+    static std::vector<uint32_t> out;
+    if (!kit_store_code_matches(image_base)) {
+        walk = KitStoresWalk{};
+        out.clear();
+        found.clear();
+        return true;
+    }
     const DbTable& t = kDbTables[2];
     auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
     const uint8_t* arr = db ? *reinterpret_cast<uint8_t* const*>(db + t.ptr_off) : nullptr;
     const size_t n = db ? *reinterpret_cast<const uint16_t*>(db + t.count_off) : 0;
-    walk_kit_store(stores, [&](uint32_t hash, const uint8_t* rec) {
+    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec, bool) {
         if (*reinterpret_cast<const uint32_t*>(rec + 0x18) != kHairCategory || is_virtual_item(hash))
             return;
         if (arr && find_entry(arr, n, t.stride, hash))
             return;
         out.push_back(hash);
     });
-    return out;
+    if (!done)
+        return false;
+    found.swap(out);
+    out.clear();
+    return true;
 }
 
 namespace {
@@ -974,67 +1045,36 @@ void npc_piercings_need_metal() { g_piercing_metal_due.store(true, std::memory_o
 
 bool take_npc_piercings_metal_due() { return g_piercing_metal_due.exchange(false, std::memory_order_relaxed); }
 
-size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store)
+bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, size_t& changed, size_t& in_store)
 {
-    if (in_store)
-        *in_store = 0;
-    if (!material || !kit_store_code_matches(image_base))
-        return 0;
+    static KitStoresWalk walk;
+    static size_t walk_changed = 0, walk_found = 0;
+    if (!material || !kit_store_code_matches(image_base)) {
+        walk = KitStoresWalk{};
+        changed = in_store = walk_changed = walk_found = 0;
+        return true;
+    }
     static std::unordered_set<uint32_t> piercings;
     if (piercings.empty())
         for (const AppearanceItem& a : kVirtualStyleKits)
             if (a.group == StyleGroup::Piercings && !is_reset_item(a.hash))
                 piercings.insert(a.hash);
-    auto* stores = *reinterpret_cast<uint8_t**>(image_base + kKitStoresRva);
-    if (!stores || !readable(stores, 0x30))
-        return 0;
-    size_t changed = 0, found = 0;
-    uint8_t* region_from = nullptr;
-    uint8_t* region_to = nullptr;
-    for (int st = 0; st < 32; ++st) {
-        const uint8_t* store = stores + st * 0x30;
-        if (!readable(store, 0x30) || store[0x28] != 1)
-            break;
-        uint8_t* records = *reinterpret_cast<uint8_t* const*>(store + 0x10);
-        const uint32_t groups = *reinterpret_cast<const uint32_t*>(store + 0x18);
-        const uint8_t* ctrl = *reinterpret_cast<uint8_t* const*>(store + 0x20);
-        if (!records || !ctrl || !groups || groups > (1u << 20) || !readable(ctrl, size_t(groups) * 0xD0))
-            break;
-        for (uint32_t g = 0; g < groups; ++g) {
-            const uint8_t* grp = ctrl + size_t(g) * 0xD0;
-            for (int i = 0; i < 16; ++i) {
-                if (grp[i] & 0x80)
-                    continue;
-                const uint8_t* slot = grp + 0x10 + i * 12;
-                const uint32_t hash = *reinterpret_cast<const uint32_t*>(slot);
-                if (!piercings.count(hash))
-                    continue;
-                uint8_t* rec = records + size_t(*reinterpret_cast<const uint32_t*>(slot + 4)) * 0x58;
-                if (rec < region_from || rec + 0x58 > region_to) {
-                    MEMORY_BASIC_INFORMATION mbi{};
-                    region_from = region_to = nullptr;
-                    if (readable(rec, 0x58) && VirtualQuery(rec, &mbi, sizeof mbi) &&
-                        (mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) {
-                        region_from = static_cast<uint8_t*>(mbi.BaseAddress);
-                        region_to = region_from + mbi.RegionSize;
-                    }
-                    if (!region_from)
-                        continue;
-                }
-                if (*reinterpret_cast<const uint32_t*>(rec) != hash)
-                    continue; // not the record layout this was made for
-                ++found;
-                auto* mat = reinterpret_cast<uint32_t*>(rec + 0x24);
-                if (*mat == 0) {
-                    *mat = material;
-                    ++changed;
-                }
-            }
+    const bool done = walk_kit_stores_for(image_base, walk, 1.0, [&](uint32_t hash, const uint8_t* rec, bool writable) {
+        if (!writable || !piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash)
+            return; // not the record layout this was made for
+        ++walk_found;
+        auto* mat = reinterpret_cast<uint32_t*>(const_cast<uint8_t*>(rec) + 0x24);
+        if (*mat == 0) {
+            *mat = material;
+            ++walk_changed;
         }
-    }
-    if (in_store)
-        *in_store = found;
-    return changed;
+    });
+    if (!done)
+        return false;
+    changed = walk_changed;
+    in_store = walk_found;
+    walk_changed = walk_found = 0;
+    return true;
 }
 
 } // namespace extshops

@@ -71,6 +71,8 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Shop tabs and their tiles build up without small stutters: the mod no longer checks the whole kit store at once
+  while a tab's styles come in, and a check every few seconds no longer asks the game about every item each time.
 - Removing an NPC style in a shop, or buying another one in its place, now takes it out of the save you play, as
   the game does with its own items. Your other saves keep what they hold: before, a style removed or replaced in one
   save was gone from every save.

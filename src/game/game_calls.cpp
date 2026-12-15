@@ -669,11 +669,23 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
         if (it != known.end())
             return it->second;
     }
+    // An item the game had no answer for is asked again only after 30 s, not at every call.
+    static std::unordered_map<uint32_t, std::pair<uint64_t, std::vector<uint32_t>>> missed;
+    const uint64_t now = GetTickCount64();
+    {
+        std::lock_guard<SafeMutex> g(known_mutex);
+        const auto it = missed.find(item);
+        if (it != missed.end() && now - it->second.first < 30000)
+            return it->second.second;
+    }
     std::vector<uint32_t> kits;
     const uint32_t named = kit_of_item(item);
     const uintptr_t base = find_game_image();
-    if (!named || !base)
+    if (!named || !base) {
+        std::lock_guard<SafeMutex> g(known_mutex);
+        missed[item] = {now, kits};
         return kits;
+    }
     uint8_t* tables = *reinterpret_cast<uint8_t**>(base + kOutfitTables);
     const uint8_t* rec =
         tables ? reinterpret_cast<const uint8_t* (*)(uint8_t*, uint32_t)>(base + kOutfitOfTable)(tables, named)
@@ -688,10 +700,11 @@ std::vector<uint32_t> kits_of_item(uint32_t item)
     const bool found = !kits.empty();
     if (!found)
         kits.push_back(named);
-    if (found || named == item) { // an outfit not found yet may be found later: not remembered
-        std::lock_guard<SafeMutex> g(known_mutex);
+    std::lock_guard<SafeMutex> g(known_mutex);
+    if (found || named == item) // an outfit not found yet may be found later: not remembered
         known[item] = kits;
-    }
+    else
+        missed[item] = {now, kits};
     return kits;
 }
 
