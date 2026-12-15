@@ -86,14 +86,15 @@
 - The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
   scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
   (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)
-  instead of a log of its own. The type probe (`dev/type_probe.cpp`) is to move into it later.
+  instead of a log of its own.
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
 - A search through the game's memory never runs whole in one tick: it walks a little per tick under a time budget
   (`search_add_record_type_step`: ~1 ms while nothing waits on it), and a place known from earlier logs is tried
   first, checked by a hash, before the full walk. Such a walk asks `VirtualQuery` once per region and remembers where
   the region ends (inside a large region one query costs milliseconds: a query per step made the game stutter for
   minutes, dev.53); single places in it are read with `ReadProcessMemory`. A research probe for such things lives in
-  `dev/` and runs only with `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
+  `dev/`, runs only with `developer=1`, costs nothing once its answer is known, and is removed when it has given it;
+  what it proved goes into `docs/modding-notes.md`.
 - How the session ended is told by `game/process_end.hpp` (hook on NtTerminateProcess: runners end the game without
   the DLL detach) and the log's exception filter. A guard that must survive a crash (the body fit marker) is taken
   away at a close and kept at a crash; never treat "no clean unload" alone as a crash.
