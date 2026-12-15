@@ -787,7 +787,7 @@ private:
             if (fd.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_SYSTEM)) continue;
             if (!wcscmp(fd.cFileName, L".") || !wcscmp(fd.cFileName, L"..")) continue;
             if (fd.cFileName[0] == L'$') continue;  // $Recycle.Bin and friends
-            if (++count > 80) break;
+            if (++count > 400) break;  // AppData\Local often holds 100-200 folders
             walk(join(base, fd.cFileName) + rest, out);
         } while (FindNextFileW(h, &fd) && GetTickCount64() - start_ <= 8000);
         FindClose(h);
@@ -2811,7 +2811,7 @@ const char* const kOwnRunnersTemplate =
     "; The full built-in list: https://github.com/iMex6K/ExtendedShops/blob/main/tools/installer/runners.ini\r\n"
     ";\r\n"
     "; One [section] per runner. The [name] is shown in the setup. Use the same name as in the built-in\r\n"
-    "; list to change that runner (LarpCity, Vodka, Whiskey, VIctory ...).\r\n"
+    "; list to change that runner (Larp, Vodka, Whiskey, VIctory ...).\r\n"
     ";\r\n"
     ";   program = the runner's program (vodka.exe). * and ? are allowed: larp*.exe\r\n"
     ";   tested  = yes  -> shown as \"Tested\"     no -> \"Untested\"\r\n"
