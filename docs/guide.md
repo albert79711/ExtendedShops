@@ -451,7 +451,7 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
-| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`); the proven copies the mod leaves out are shown again for this. Needs a game restart |
+| `compare_identical` | 0 | Developer tool, only with `developer=1`: NPC styles with identical kit data side by side at the front of their tab, each tile named with its group (`· D12`). Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |

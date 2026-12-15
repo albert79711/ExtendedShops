@@ -5,7 +5,6 @@
 #include "plugin/plugin_internal.hpp"
 
 #include "shop/category_fixes.hpp"
-#include "shop/style_copies.hpp"
 
 #include <cstdio>
 
@@ -48,7 +47,6 @@ void start_tool(void (*start)())
 }
 void start_sort_styles() { extshops::kept_styles_start_check(true); }
 void start_find_copies() { extshops::kept_styles_start_check(false); }
-void start_removed_copies_check() { extshops::kept_styles_start_removed_copies_check(); }
 
 // Both files in one, with a header, into plugins\ExtendedShops\exports; the folder opens with it marked.
 // tools/gen_default_category_fixes.py reads it to make the sorting the mod's default.
@@ -138,16 +136,6 @@ extshops::GuiPage style_tools_page()
         page.rows.push_back(std::move(r));
     }
 
-    // dev.160 (Nico 2026-12-15: "nur die Sachen kontrollieren, die du entfernen willst"): developer=1 only, the
-    // styles the mod leaves out as proven copies, each beside the style it copies.
-    if (g_rules.settings().developer)
-        page.rows.push_back(action_row(
-            "check_removed", "Check the copies the mod removes",
-            "Developer: only the " + std::to_string(extshops::proven_copy_count()) +
-                " styles the mod leaves out because their data is the same as another style's. Each group starts "
-                "with the style that stays, then its removed copies. Answer the same or different; saved in "
-                "plugins\\ExtendedShops\\removed_copies_check.txt."));
-
     page.rows.push_back(section_row("Share"));
     page.rows.push_back(action_row("sort_export", "Export my sorting",
                                    "Writes both lists into one file in plugins\\ExtendedShops\\exports and opens that "
@@ -162,8 +150,6 @@ bool style_tools_page_do(const extshops::GuiInput& in)
         start_tool(&start_sort_styles);
     else if (in.id == "find_copies")
         start_tool(&start_find_copies);
-    else if (in.id == "check_removed")
-        start_tool(&start_removed_copies_check);
     else if (in.id == "sort_export")
         export_sorting();
     else

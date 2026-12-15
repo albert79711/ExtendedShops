@@ -145,9 +145,6 @@ void kept_styles_open_panel();
 // styles" (`sort`, the copy check's sort mode) or "Find copies" starts. Leaving it then ends random mode too: the
 // look before comes back.
 void kept_styles_start_check(bool sort);
-// The same for the check of the removed copies (dev.160, developer=1): only the styles the mod leaves out as proven
-// copies, each group its original first; verdicts in removed_copies_check.txt.
-void kept_styles_start_removed_copies_check();
 // Called (script thread) when a check started from the mod window is closed with B / Esc, after random mode went
 // off: the plugin takes the player back to the window (dev.172, Nico: "wieder im Pausenmenue sowie unserem Menue").
 void kept_styles_on_menu_check_closed(void (*fn)());

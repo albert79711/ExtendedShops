@@ -523,7 +523,7 @@ void copies_leave_one_style_of_each_look()
                "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
                f);
     std::fclose(f);
-    extshops::style_copies_load(file, false, nullptr);
+    extshops::style_copies_load(file, nullptr);
     CHECK(extshops::marked_copy_count() == 2);
     CHECK(!extshops::is_left_out_copy(0x100FFEBAu));
     CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);

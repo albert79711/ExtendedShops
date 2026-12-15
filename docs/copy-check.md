@@ -13,8 +13,8 @@ mod's default (`src/generated/default_category_fixes.hpp`).
   (`tools/gen_identical_styles.py` -> `src/generated/identical_styles.hpp`, list in
   [styles/identical_styles.md](styles/identical_styles.md)). With `compare_identical=1` (developer=1) they also stand together at
   the front of their NPC tab, each tile named with its group (`· D12`). The proven copies the mod leaves out
-  (`shop/style_copies.hpp`, [styles/proven_copies.md](styles/proven_copies.md)) are then back in the shops and in
-  these groups, to look at them beside their original.
+  (`shop/style_copies.hpp`, [styles/proven_copies.md](styles/proven_copies.md)) are in no group: they were checked
+  in game (2026-12-15) and are out of the mod.
 - **U1 / U2**: one style of every beard colour group whose colour preset the game never sells, U1 the moustache
   colours (page 6), U2 the beard colours (page 4), to compare across groups.
 - **H groups**: per 3D model, the game's hairstyle and the NPC hairstyles that use the same model (the hair
@@ -75,14 +75,6 @@ and lists every kind of the list; the cursor starts on the kind the style shown 
   so a correction shows in the shop after a restart.
 - `sort_check.request` beside the ini runs it without the pad: started, one step, the style moved to the next kind
   and back (no correction left), ended (lines `copy check: self test` in `logs\random.log`).
-
-## The copies the mod removes (developer=1)
-- Sort & check page, right column, row "Check the copies the mod removes" (only with `developer=1`): the same panel,
-  but only the proven copies of `generated/proven_copies.hpp` (beard and moustache colours, hair colours, a few
-  hairstyles). One group `R<n>` per style that stays, that style first (the game's when it is one), then its copies
-  marked `(removed)`; groups ordered by kind. Shown even though the shops leave them out; players keep them out.
-- A = same, X = different, Y plays the group; verdicts go to `removed_copies_check.txt` beside the ini (not into
-  `copy_check.txt`). A "different" there means the copy must go back into the mod (generator).
 
 ## Files
 - `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of

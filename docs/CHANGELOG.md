@@ -34,7 +34,7 @@ Restart needed: yes
 - **Report a problem** packs all logs into one zip and opens the GitHub bug form.
 - **Tabs by kind:** NPC hair by length and style, make-up, nails, piercings, beards and colours each in their own tab.
 - **Several NPC make-ups at once:** lipstick, eyeshadow, eyeliner, blush and more can be worn together.
-- **One of each look:** 336 NPC styles that were exact copies of another style are gone.
+- **One of each look:** 336 NPC styles that were exact copies of another style are gone, checked in game.
 - **Mod menu:** fewer tabs, two columns, buttons at the top.
 - **Remove Mod Styles** at the barber has one tile per kind (hair, beards, make-up).
 - Version numbers follow [Semantic Versioning](https://semver.org).
