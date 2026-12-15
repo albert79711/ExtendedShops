@@ -275,6 +275,7 @@ constexpr uint64_t kTiedVisitMs = 60000; // the tied hair counts as "in use" thi
 extern std::atomic<int> g_tie_hair_switch;
 extern std::atomic<bool> g_tie_hair_keys;
 bool tied_hair_in_use();
+bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);

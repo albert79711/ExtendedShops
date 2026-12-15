@@ -92,6 +92,11 @@ Restart needed: yes
   barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+
+- Tattoo studio, hair tied back: the beard no longer flashes in at every tile, the own hair no longer flashes away
+  with the switch off, and the own hair and beard come back right after the visit instead of up to two minutes later.
+- Brow and lash make-ups (the game's and NPC ones) on Jason no longer draw a stroke across his cheek: while Lucia or
+  people nearby wear the same brows or lashes, Jason shows his own instead, right in the shop preview.
 - A shop no longer buys the tile you are looking at by itself: a purchase the game starts without your button press,
   right after the mod redrew the menu or after a click that only brought the game window back, is refused and costs
   nothing.

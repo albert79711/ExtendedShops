@@ -95,7 +95,56 @@ std::vector<uint32_t> tied_hair_kits(uint32_t model)
     return kits;
 }
 
+// Whether `model`'s hair is tied back right now: a Head & Neck / Back / Piercings list of the studio is open and its
+// previews got the tied-back hair.
+bool tied_visit_of(uint32_t model)
+{
+    return model && tied_hair_item(model) && studio_head_neck_open() && shop_menu_open() &&
+           g_tied_model.load(std::memory_order_relaxed) == model;
+}
+
+// The beard kits of `model` that go the way of the hair: the ones taken off with it, the game beard the inventory
+// marks worn, the kept NPC beards.
+std::vector<uint32_t> beard_kits_of(uint32_t model)
+{
+    std::vector<uint32_t> out;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_beard_off_model == model)
+            out = g_beard_off;
+    }
+    for (uint32_t k : worn_game_beard_kits())
+        out.push_back(k);
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            for (uint32_t k : it->second)
+                if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::FacialHair)
+                    out.push_back(k);
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return out;
+}
+
 } // namespace
+
+// 1.1.0-dev.131 (Nico 2026-12-15 17:02, tied on: the beard flashed in at every tile). Every "look loaded again"
+// put the kept NPC beard 00B91C72 back on the player (log 17:01:52 "dressing: put on: 00B91C72"), the studio copied
+// it to its ped and hair_ensure took it off again. While the hair is tied back, dressing leaves out what the tied
+// look hides: every other hairstyle and the beard. Called without a lock held.
+bool tied_hair_hides_kit(uint32_t model, uint32_t kit)
+{
+    if (!tied_visit_of(model))
+        return false;
+    const std::vector<uint32_t> tied = tied_hair_kits(model);
+    if (std::find(tied.begin(), tied.end(), kit) != tied.end())
+        return false;
+    if (is_hair_kit(kit))
+        return true;
+    const std::vector<uint32_t> beard = beard_kits_of(model);
+    return std::binary_search(beard.begin(), beard.end(), kit);
+}
 
 bool tied_hair_in_use()
 {
@@ -287,11 +336,12 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         const std::vector<uint32_t>* want;
         const char* name;
     };
-    Target targets[2] = {{own_ped ? other : ped, tied ? &tied_kits : &own, own_ped ? "studio's ped" : "player"},
-                         // 0.32.303 (Nico 17:47: own hair flashes for a moment at each piercing): the studio
-                         // copies the player's look to its ped before each preview, so the player wears the
-                         // wanted hair too; the own hair comes back when the visit ends (tick below)
-                         {ped, tied ? &tied_kits : &own, "player"}};
+    // 0.32.303 (Nico 17:47: own hair flashes for a moment at each piercing): the studio copies the player's look to
+    // its ped before each preview, so the player wears the wanted hair too; the own hair comes back when the visit
+    // ends (tick below). 1.1.0-dev.131: the player first. Fixed after the studio's ped, every new preview copied the
+    // player's old hair over the fix again and the player's turn came seconds later (Nico 2026-12-15 17:02, tied
+    // off: the hair flashed away at every tile; log 17:01:55-17:01:58 "studio's ped gets A0803A27" four times).
+    Target targets[2] = {{ped, tied ? &tied_kits : &own, "player"}, {other, tied ? &tied_kits : &own, "studio's ped"}};
     const int count = own_ped ? 2 : 1;
     static uint64_t blind_at[2] = {0, 0};
     static int last_state = -1;
@@ -363,6 +413,17 @@ void hair_ensure(EntityHandle ped, uint32_t model)
 
 } // namespace
 
+namespace {
+
+// Tries to take the tied hair off the player once the studio's zones are left. Leaving and entering Head & Neck
+// during one visit used them all up, and at the end of the visit the tied hair and the missing beard stayed up to two
+// minutes (Nico 2026-12-15 17:03, log 17:02:08 "still on the player after 4 tries"): they count from the last time
+// the hair was tied on purpose.
+int g_untie_tries = 0;
+uint64_t g_untie_first_try = 0;
+
+} // namespace
+
 // Tick, every half second: the tied hair belongs on the studio's preview only. Should it be on the player (outside
 // Head & Neck, or the studio previews on the player itself and the menu is closed), it comes off and the player's
 // own hair goes back on.
@@ -411,6 +472,8 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
     if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
+        g_untie_tries = 0;
+        g_untie_first_try = 0;
         hair_ensure(ped, model);
         return;
     }
@@ -466,14 +529,12 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         }
         return;
     }
-    static int tries = 0;
-    static uint64_t first_try = 0;
-    if (!first_try || now - first_try > 120000) {
-        first_try = now;
-        tries = 0;
+    if (!g_untie_first_try || now - g_untie_first_try > 120000) {
+        g_untie_first_try = now;
+        g_untie_tries = 0;
     }
-    if (++tries > 4) {
-        if (tries == 5)
+    if (++g_untie_tries > 4) {
+        if (g_untie_tries == 5)
             log("tied-back hair still on the player after 4 tries: left as it is (a game restart or the barber helps)");
         return;
     }
@@ -686,6 +747,42 @@ bool player_or_shop_ped_wears_all(const std::vector<uint32_t>& kits)
     return false;
 }
 
+// The beard leaves the preview with the hair (1.1.0-dev.131): the studio copies the player's look and the kept NPC
+// beard went in with the kept styles, so it showed in each preview until hair_ensure took it off the studio's ped
+// (Nico 2026-12-15 17:02, log "studio's ped gets 1DB87671 (already on), off: 00B91C72" after every tile). It goes
+// back in with the hair when Head & Neck is left (untie_hair).
+void take_beard_out_of_preview(uint32_t coll, uint32_t model, FilledCollection& filled)
+{
+    for (uint32_t k : beard_kits_of(model))
+        if (remove_collection_item(coll, k) &&
+            std::find(filled.hair_taken.begin(), filled.hair_taken.end(), k) == filled.hair_taken.end())
+            filled.hair_taken.push_back(k);
+}
+
+// Switched off during the visit: the studio's preview is a copy of the player's look, which may still hold the tied
+// hair for a moment. The preview gets the own hair and beard at once instead of waiting for hair_ensure (Nico
+// 2026-12-15 17:02, tied off: the hair flashed away at every tile).
+void own_hair_into_preview(uint32_t coll, uint32_t model)
+{
+    std::vector<uint32_t> own;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (g_real_hair_model == model)
+            own = g_real_hair;
+        if (g_beard_off_model == model)
+            own.insert(own.end(), g_beard_off.begin(), g_beard_off.end());
+    }
+    if (own.empty())
+        return;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : tied_kits_configured(model))
+        if (std::find(own.begin(), own.end(), k) == own.end())
+            remove_collection_item(coll, k);
+    for (uint32_t k : own)
+        insert_kit(coll, k);
+    g_dressing = was;
+}
+
 } // namespace
 
 // After the studio (and the kept styles) filled a preview: the tied hair in while Head & Neck is open, out after.
@@ -694,6 +791,8 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
     if (!studio_head_neck_open() || !tied_hair_item(model)) {
         untie_hair(coll, filled, model);
+        if (studio_head_neck_open() && shop_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model)
+            own_hair_into_preview(coll, model);
         return;
     }
     const std::vector<uint32_t> tied = tied_hair_kits(model);
@@ -778,6 +877,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
         }
         filled.tied_hair = true;
         filled.hair_taken = std::move(taken);
+        take_beard_out_of_preview(coll, model, filled);
         std::string words;
         for (uint32_t k : filled.hair_taken) {
             char w[12];
@@ -801,6 +901,7 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
                 filled.hair_taken.push_back(k);
         for (uint32_t k : tied)
             insert_kit(coll, k);
+        take_beard_out_of_preview(coll, model, filled);
     }
     g_tied_ms.store(GetTickCount64(), std::memory_order_relaxed);
     g_tied_model.store(g_player_model.load(std::memory_order_relaxed), std::memory_order_relaxed);

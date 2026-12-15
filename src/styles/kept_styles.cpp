@@ -1011,6 +1011,18 @@ void renew_worn_kits_fitted_now(const std::vector<uint32_t>& on_ped, const std::
 // 2026-12-15 09:14:19 and 09:44:03: kept 7CD918D8 count 0). The own hairstyle goes into this same load instead.
 bool kept_hair_left_out(uint32_t model, const std::vector<uint32_t>& kits);
 
+void leave_out_what_tied_hair_hides(uint32_t model, std::vector<uint32_t>& kits, std::vector<uint32_t>& put_extra)
+{
+    size_t out = 0;
+    for (std::vector<uint32_t>* list : {&kits, &put_extra})
+        out += std::erase_if(*list, [&](uint32_t k) { return tied_hair_hides_kit(model, k); });
+    static uint64_t told = 0;
+    if (out && GetTickCount64() - told > 60000) {
+        told = GetTickCount64();
+        log("dressing: %zu hair/beard kits left out while the hair is tied back in the studio", out);
+    }
+}
+
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -1046,6 +1058,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     for (uint32_t k : owed_hair_kits(model))
         if (std::find(put_extra.begin(), put_extra.end(), k) == put_extra.end())
             put_extra.push_back(k);
+    // While the hair is tied back in the studio, the hair and beard it hides stay off (kept_styles_tied_hair.cpp)
+    leave_out_what_tied_hair_hides(model, kits, put_extra);
     size_t taken_off = 0;
     g_dressing = true;
     struct OtherChar {
