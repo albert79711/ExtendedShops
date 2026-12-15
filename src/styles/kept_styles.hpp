@@ -213,8 +213,6 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit);
 void kept_styles_tick(const vise::Host& host, double dt);
 // Menu actions.
 void kept_styles_redress_now();
-// A shop purchase / remove just went through: kept styles the game's re-dress left out go back on at once.
-void kept_styles_shop_changed_look();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped

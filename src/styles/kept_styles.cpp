@@ -70,7 +70,6 @@ std::atomic<uint32_t> g_player_model{0};
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 
-std::atomic<bool> g_player_dressed{false}; // the game put a look on the player since the last check
 // When the player's look last changed by an event the mod follows (its own dressing, the game's scripts dressing the
 // player): the face check after a look runs only for a while after one, never on a timer of its own.
 uint64_t g_look_event_ms = 0;
@@ -558,11 +557,6 @@ double g_start_wait = 0.0;
 bool g_after_load = false; // the settling follows a loading screen or a new player ped
 
 std::vector<uint32_t> g_not_streamed; // kept styles the last dressing could not insert (the check skips them)
-
-// 0.32.196 (Nico 20:26: bald in the barber chair after Remove Makeup): after the shop's remove or a purchase the
-// game dresses the player again from the inventory, without NPC styles the mod keeps on; checked once, in the menu.
-std::atomic<uint64_t> g_chair_check_at{0};
-
 } // namespace
 
 bool g_kit_probe_running = false; // self-test 13 dresses the player: the look check waits
@@ -574,8 +568,6 @@ std::string g_left_off_line;
 
 // A loading screen began or a look was kept: what the game leaves off is logged again after the next dressing.
 void forget_styles_left_off() { g_left_off_line.clear(); }
-
-void take_off_removed_styles_again(EntityHandle ped, uint32_t model);
 
 } // namespace
 
@@ -2283,7 +2275,6 @@ bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped
         g_last_ped = ped;
         g_state = Dress::Idle;
         g_retry_at = g_refresh_at = 0.0;
-        g_player_dressed = false;
         if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
             remove_styles(host, ped, model, tile);
         else if (const uint32_t hr = ped.valid() && !loading ? g_help_remove_asked.exchange(0) : 0)
@@ -3066,7 +3057,6 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
                 stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
         }
         g_dressing = false;
-        g_chair_check_at = GetTickCount64() + 1200;
     }
 }
 
@@ -3361,27 +3351,10 @@ bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model)
         const bool after_load = g_after_load;
         g_after_load = false;
         g_dress_why = after_load ? "after-load" : nullptr;
-        take_off_removed_styles_again(ped, model);
         start_dressing(ped, model, after_load);
         if (after_load)
             g_refresh_at = kSecondRefreshSeconds;
         return true;
-    }
-    return false;
-}
-
-bool put_back_what_the_shop_left_out(EntityHandle ped, uint32_t model)
-{
-    if (const uint64_t at = g_chair_check_at.load(); at && GetTickCount64() >= at && g_state == Dress::Idle) {
-        g_chair_check_at = 0;
-        if (const std::vector<uint32_t> missing = missing_kept_styles(ped, model); !missing.empty()) {
-            log("the shop dressed the player again without kept NPC style %08X (after its remove or a purchase): "
-                "put back at once",
-                missing[0]);
-            g_dress_why = "taken-off";
-            start_dressing(ped, model);
-            return true;
-        }
     }
     return false;
 }
@@ -3636,16 +3609,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     }
     if (do_what_was_asked(host, ped, model))
         return;
-    // The game dressed the player from the inventory, which does not hold the kept NPC styles: put them back on
-    // once the shop (if any) has stopped previewing.
-    if (g_player_dressed.load(std::memory_order_relaxed) && g_options.redress_after_load) {
-        if (g_state != Dress::Settling || g_waited > kSettleSeconds - kAfterDressSeconds) {
-            g_state = Dress::Settling;
-            g_waited = kSettleSeconds - kAfterDressSeconds;
-        }
-        g_player_dressed = false;
-        g_look_event_ms = GetTickCount64();
-    }
     if (convert_probe_step(ped, model, dt))
         return;
     if (refit_worn_styles(ped, model, dt))
@@ -3681,8 +3644,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (dress_once_things_are_quiet(ped, model))
         return;
-    if (put_back_what_the_shop_left_out(ped, model))
-        return;
     dev_log_what_player_wears(ped);
     watch_removal(ped);
     if (check_look_after_dressing(ped, model))
@@ -3699,8 +3660,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
 bool describe_style(uint32_t key, AppearanceItem& out) { return describe(key, out); }
 
 void kept_styles_redress_now() { g_redress_asked = true; }
-
-void kept_styles_shop_changed_look() { g_chair_check_at = GetTickCount64() + 1500; }
 
 void kept_styles_set_report_keys(uint16_t pad, int key)
 {

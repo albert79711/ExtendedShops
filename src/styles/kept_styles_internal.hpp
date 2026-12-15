@@ -93,7 +93,6 @@ extern std::atomic<uint32_t> g_booked_kit;
 extern std::atomic<uint64_t> g_booked_ms;
 extern std::atomic<uint32_t> g_player_model;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
-extern std::atomic<bool> g_player_dressed;
 extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles

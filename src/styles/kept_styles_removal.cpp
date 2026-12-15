@@ -95,8 +95,6 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
             g_options.yield_to_other_mods ? ": bought NPC styles are no longer put back on in this game session"
                                           : " (other_look_mods=0: the mod carries on)");
     }
-    if (player)
-        g_player_dressed.store(true, std::memory_order_relaxed);
 }
 
 bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_mod.load(std::memory_order_acquire); }
