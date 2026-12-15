@@ -248,12 +248,22 @@ fn inside(g: &Grid, v: &[V3], n: &[V3], pts: &[V3], depth: f64) -> f64 {
     c as f64 / pts.len() as f64
 }
 
-/// Outward vertex normals: the flattest direction of the 12 nearest vertices, turned away from the head centre.
+/// Outward vertex normals: the flattest direction of the 12 nearest vertices.
+///
+/// 1.0.39: the side is passed on from vertex to neighbour over the surface, starting at the crown (whose normal
+/// points up), always along the neighbour whose plane agrees best (Hoppe et al. 1992). Up to 1.0.38 each normal
+/// was turned away from the middle of the head: on the throat and under the jaw, which lie far below that middle,
+/// this turned about 850 of the 8983 normals INTO the head. The push-out then pushed beard points into the neck
+/// instead of out of it and took points inside as lying outside: the throat part of full beards lay up to 2.5 cm
+/// inside Lucia's neck (bearddutch_mr1_002 beard 10%, beardfull_mr1_015 beard 14% of their points; Nico 12-15:
+/// chin beards and moustaches clipped into the face).
 fn normals(g: &Grid, v: &[V3]) -> Vec<V3> {
     let mut cen = [0.0; 3];
     for p in v { for k in 0..3 { cen[k] += p[k] / v.len() as f64; } }
-    v.iter().map(|p| {
+    let mut nbs: Vec<Vec<usize>> = Vec::with_capacity(v.len());
+    let mut out: Vec<V3> = v.iter().map(|p| {
         let nb = knn(g, v, p, 12);
+        nbs.push(nb.iter().map(|x| x.0).collect());
         let mut m = [0.0; 3];
         for &(j, _) in &nb { for k in 0..3 { m[k] += v[j][k] / nb.len().max(1) as f64; } }
         let mut c = [[0.0f64; 3]; 3];
@@ -268,9 +278,40 @@ fn normals(g: &Grid, v: &[V3]) -> Vec<V3> {
             if l < 1e-12 { break; }
             x = [y[0] / l, y[1] / l, y[2] / l];
         }
-        if x[0] * (p[0] - cen[0]) + x[1] * (p[1] - cen[1]) + x[2] * (p[2] - cen[2]) < 0.0 { x = [-x[0], -x[1], -x[2]]; }
         x
-    }).collect()
+    }).collect();
+    orient(v, &nbs, &mut out, &cen);
+    out
+}
+
+/// Gives all normals one side (see `normals`): a spanning tree over the neighbour lists, grown along the pairs
+/// whose normals are closest to parallel, each normal turned to agree with the one it was reached from. A part
+/// of the mesh the tree does not reach starts at its own highest vertex with the old rule (away from the middle).
+fn orient(v: &[V3], nbs: &[Vec<usize>], n: &mut [V3], cen: &V3) {
+    use std::cmp::Ordering;
+    #[derive(PartialEq)]
+    struct Edge(f64, usize, usize);
+    impl Eq for Edge {}
+    impl PartialOrd for Edge { fn partial_cmp(&self, o: &Self) -> Option<Ordering> { Some(self.cmp(o)) } }
+    // smallest cost first
+    impl Ord for Edge { fn cmp(&self, o: &Self) -> Ordering { o.0.partial_cmp(&self.0).unwrap_or(Ordering::Equal) } }
+    let dot = |a: &V3, b: &V3| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let mut done = vec![false; v.len()];
+    loop {
+        // the highest vertex not reached yet; at the crown "away from the middle" is "up" and right
+        let Some(start) = (0..v.len()).filter(|&i| !done[i]).max_by(|&a, &b| v[a][2].partial_cmp(&v[b][2]).unwrap_or(Ordering::Equal)) else { break };
+        let away = [v[start][0] - cen[0], v[start][1] - cen[1], v[start][2] - cen[2]];
+        if dot(&n[start], &away) < 0.0 { n[start] = [-n[start][0], -n[start][1], -n[start][2]]; }
+        done[start] = true;
+        let mut heap = std::collections::BinaryHeap::new();
+        for &j in &nbs[start] { if !done[j] { heap.push(Edge(1.0 - dot(&n[start], &n[j]).abs(), start, j)); } }
+        while let Some(Edge(_, from, to)) = heap.pop() {
+            if done[to] { continue; }
+            if dot(&n[from], &n[to]) < 0.0 { n[to] = [-n[to][0], -n[to][1], -n[to][2]]; }
+            done[to] = true;
+            for &j in &nbs[to] { if !done[j] { heap.push(Edge(1.0 - dot(&n[to], &n[j]).abs(), to, j)); } }
+        }
+    }
 }
 
 /// k nearest of `pts` (via `g`) to p: (index, squared distance), nearest first. Searches up to MAX_RING cells
@@ -312,4 +353,53 @@ pub fn check(f: &Field, before: &[V3], after: &[V3]) -> (usize, f64, f64) {
     e.sort_by(|a, b| a.partial_cmp(b).unwrap());
     let p90 = e[(e.len() * 9 / 10).min(e.len() - 1)];
     (e.len(), p90, *e.last().unwrap())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A head-like point cloud: a ball (the skull, radius 10 cm around z = 0.6) on a neck 3 cm behind its middle
+    /// that widens downward (z 0.40 to 0.52, radius 3 to 7 cm, so its front faces a little up like a throat), each
+    /// point with its true outward normal.
+    fn skull_and_throat() -> (Vec<V3>, Vec<V3>) {
+        let (mut p, mut n) = (Vec::new(), Vec::new());
+        for i in 0..=50 {
+            let th = std::f64::consts::PI * i as f64 / 50.0;
+            if th > 2.6 { continue; } // the ball is open below, where the throat joins
+            for j in 0..80 {
+                let ph = 2.0 * std::f64::consts::PI * j as f64 / 80.0;
+                let d = [th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos()];
+                p.push([0.1 * d[0], 0.1 * d[1], 0.6 + 0.1 * d[2]]);
+                n.push(d);
+            }
+        }
+        for i in 0..=30 {
+            let z = 0.40 + 0.12 * i as f64 / 30.0;
+            let r = 0.07 - 0.04 * (z - 0.40) / 0.12;
+            for j in 0..60 {
+                let ph = 2.0 * std::f64::consts::PI * j as f64 / 60.0;
+                p.push([r * ph.cos(), 0.03 + r * ph.sin(), z]);
+                // r falls by 4 cm over 12 cm of height: the throat faces up a little
+                let m = [ph.cos(), ph.sin(), 0.04 / 0.12];
+                let l = (m[0] * m[0] + m[1] * m[1] + m[2] * m[2]).sqrt();
+                n.push([m[0] / l, m[1] / l, m[2] / l]);
+            }
+        }
+        (p, n)
+    }
+
+    #[test]
+    fn throat_normals_point_out_of_the_neck() {
+        let (p, truth) = skull_and_throat();
+        let g = Grid::new(&p, 0.01);
+        let n = normals(&g, &p);
+        let wrong = n.iter().zip(&truth).filter(|(a, b)| a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < 0.0).count();
+        assert_eq!(wrong, 0, "{wrong} of {} normals point into the head", p.len());
+        // the rule up to 1.0.38 (away from the middle) gets the throat wrong
+        let mut cen = [0.0; 3];
+        for q in &p { for k in 0..3 { cen[k] += q[k] / p.len() as f64; } }
+        let old_wrong = p.iter().zip(&truth).filter(|(q, b)| (0..3).map(|k| (q[k] - cen[k]) * b[k]).sum::<f64>() < 0.0).count();
+        assert!(old_wrong > 100, "old rule wrong on {old_wrong}");
+    }
 }
