@@ -958,29 +958,6 @@ void start_update_check()
         log_line("update check: off (check_updates=0)");
 }
 
-// The session's header in ExtendedShops.log: what a bug report needs to know first.
-void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
-{
-    wchar_t exe[MAX_PATH] = {};
-    GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::string switches = extshops::describe_switches(s);
-    for (size_t at = 0; (at = switches.find(" = ", at)) != std::string::npos;)
-        switches.replace(at, 3, "=");
-    std::replace(switches.begin(), switches.end(), '\n', ' ');
-    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer);
-    extshops::log_header({
-        {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
-        {"runner", extshops::narrow(exe)},
-        {"VISE ABI", std::to_string(host->abi_major) + "." + std::to_string(host->abi_minor)},
-        {"game", g_image_base ? "1.0.2.1 (the build the mod is made for)" : "NOT 1.0.2.1: the mod stays off"},
-        {"character", "written as soon as the game says (line \"played character\")"},
-        {"log", std::string("level ") + extshops::log_level_name(ls.level) + (s.developer ? ", developer=1" : "") +
-                    "; areas in plugins\\ExtendedShops\\logs, codes in docs/logging.md"},
-        {"switches", switches},
-        {"ini", "body_fit=" + std::to_string(g_body_fit) + " self_test=" + std::to_string(g_self_test)},
-    });
-}
-
 // Hot reload (hot_reload.hpp): what this copy learnt by watching the game goes to the next copy.
 void hand_over_to_next_copy()
 {
@@ -1014,6 +991,29 @@ void take_over_from_copy_before()
     log_reload("  labels of the other character's styles: " +
                std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
+}
+
+// The session's header in ExtendedShops.log: what a bug report needs to know first.
+void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings& s)
+{
+    wchar_t exe[MAX_PATH] = {};
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::string switches = extshops::describe_switches(s);
+    for (size_t at = 0; (at = switches.find(" = ", at)) != std::string::npos;)
+        switches.replace(at, 3, "=");
+    std::replace(switches.begin(), switches.end(), '\n', ' ');
+    const extshops::LogSettings ls = extshops::log_settings_from_ini(g_ini, s.developer);
+    extshops::log_header({
+        {"mod", std::string("ExtendedShops ") + kVersion + (g_hot_reloaded ? " (hot reload)" : "")},
+        {"runner", extshops::narrow(exe)},
+        {"VISE ABI", std::to_string(host->abi_major) + "." + std::to_string(host->abi_minor)},
+        {"game", g_image_base ? "1.0.2.1 (the build the mod is made for)" : "NOT 1.0.2.1: the mod stays off"},
+        {"character", "written as soon as the game says (line \"played character\")"},
+        {"log", std::string("level ") + extshops::log_level_name(ls.level) + (s.developer ? ", developer=1" : "") +
+                    "; areas in plugins\\ExtendedShops\\logs, codes in docs/logging.md"},
+        {"switches", switches},
+        {"ini", "body_fit=" + std::to_string(g_body_fit) + " self_test=" + std::to_string(g_self_test)},
+    });
 }
 
 } // namespace
