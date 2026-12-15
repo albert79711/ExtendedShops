@@ -229,8 +229,8 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
 
 bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
-// Installs a MinHook detour on game code after checking its first bytes.
-// For one hook, also chain onto a relative jump (E9) another mod put there (MinHook moves it)
+// hook_code chains onto another mod's relative jump (E9) when the game's own code follows it (game/hook_target.hpp).
+// For one hook it takes any such jump: nothing of its function is known behind the first bytes.
 bool g_allow_rel_jump = false;
 
 namespace {
@@ -467,8 +467,11 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     for (const NativeHook& h : native_hooks)
         r.installed += hook(image_base, h.site, h.detour, h.original, r.details);
     hook_alert_buttons(image_base, r);
-    r.installed += hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode,
-                             &detour_unlock_check, &g_orig_unlock_check, "transaction unlock check", r.details);
+    if (hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode, &detour_unlock_check,
+                  &g_orig_unlock_check, "transaction unlock check", r.details))
+        ++r.installed;
+    else
+        r.not_working = "buying locked and NPC styles, the Remove tiles";
     r.installed += hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,
                              &detour_unlock_flag_test, &g_orig_unlock_flag_test, "unlock flag test", r.details);
     hook_text_lookup(image_base, r);

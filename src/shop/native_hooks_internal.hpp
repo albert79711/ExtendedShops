@@ -19,6 +19,7 @@
 #include "generated/catalog_seed.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
+#include "game/hook_target.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_picture.hpp"
 #include "dev/wheel_trace.hpp"
@@ -238,16 +239,16 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
                const char* name, std::string& details)
 {
     void* target = reinterpret_cast<void*>(base + rva);
-    // Another mod may have hooked the same function with an absolute jump (jmp [rip+0], then the address). MinHook
-    // chains onto that: our detour first, then theirs.
-    static constexpr uint8_t kForeignJump[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00};
-    const bool foreign = std::memcmp(target, kForeignJump, sizeof kForeignJump) == 0 ||
-                         (g_allow_rel_jump && *static_cast<const uint8_t*>(target) == 0xE9);
-    if (!foreign && std::memcmp(target, code, code_size) != 0) {
+    // Another mod may have hooked the same function first (game/hook_target.hpp). MinHook chains onto its jump: our
+    // detour first, then theirs.
+    const auto* found = static_cast<const uint8_t*>(target);
+    const HookTarget kind = hook_target_kind(found, code, code_size);
+    const bool foreign = kind == HookTarget::kForeignJump || (g_allow_rel_jump && found[0] == 0xE9);
+    if (!foreign && kind != HookTarget::kGameCode) {
         char bytes[80] = {};
         int at = 0;
         for (size_t i = 0; i < code_size && i < 16; ++i)
-            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", static_cast<const uint8_t*>(target)[i]);
+            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", found[i]);
         details += std::string(name) + ": code does not match this game build, left alone (found" + bytes + ")\n";
         return false;
     }

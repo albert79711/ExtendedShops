@@ -14,6 +14,7 @@
 #include "ui/markdown.hpp"
 #include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/hook_target.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/mod_files.hpp"
@@ -478,6 +479,38 @@ void recorder_keeps_events_and_mutes_chatty_natives()
     CHECK(!RecorderFilter::is_math_native("PED::GET_PED_DRAWABLE"));
 }
 
+// What stands at a function's start before a hook: the game's code, another mod's jump, or an unknown build.
+void hook_target_tells_game_code_from_another_mods_jump()
+{
+    // the transaction unlock check of 1.0.2.1 and what a player's log showed there under another mod (1.1.1)
+    const uint8_t code[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
+    const uint8_t hooked[] = {0xE9, 0x5B, 0xC5, 0x06, 0xFD, 0x48, 0x81, 0xEC, 0x98, 0x00, 0x00, 0x00, 0x4C, 0x8B, 0x35};
+    CHECK(hook_target_kind(code, code, sizeof code) == HookTarget::kGameCode);
+    CHECK(hook_target_kind(hooked, code, sizeof code) == HookTarget::kForeignJump);
+
+    // a jump with other code behind it is another build, not another mod
+    uint8_t other_build[sizeof hooked];
+    std::memcpy(other_build, hooked, sizeof hooked);
+    other_build[9] = 0xA8;
+    CHECK(hook_target_kind(other_build, code, sizeof code) == HookTarget::kUnknown);
+    uint8_t changed_start[sizeof code];
+    std::memcpy(changed_start, code, sizeof code);
+    changed_start[0] = 0x40;
+    CHECK(hook_target_kind(changed_start, code, sizeof code) == HookTarget::kUnknown);
+
+    // a jump that cut an instruction and was filled up to its end
+    const uint8_t long_start[] = {0x48, 0x89, 0x5C, 0x24, 0x08, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0xDA};
+    const uint8_t filled[] = {0xE9, 0x11, 0x22, 0x33, 0x44, 0x90, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0xDA};
+    CHECK(hook_target_kind(filled, long_start, sizeof long_start) == HookTarget::kForeignJump);
+    // too little of the game's code left behind the jump to prove the place
+    CHECK(hook_target_kind(hooked, code, 8) == HookTarget::kUnknown);
+
+    // the absolute jump through a pointer covers all the mod knows: taken as before
+    const uint8_t absolute[] = {0xFF, 0x25, 0x00, 0x00, 0x00, 0x00, 0x10, 0x20,
+                                0x30, 0x40, 0x50, 0x60, 0x00, 0x00, 0x35};
+    CHECK(hook_target_kind(absolute, code, sizeof code) == HookTarget::kForeignJump);
+}
+
 } // namespace
 
 void install_check_reads_the_setups_lists()
@@ -699,6 +732,7 @@ int main()
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
     game_call_mark_names_the_last_call();
+    hook_target_tells_game_code_from_another_mods_jump();
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
