@@ -692,7 +692,7 @@ scripts in `tools/`).
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
-| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup) |
+| `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |
 | `plugin_style_tools_page.cpp` | The Sort & check page: starts Sort styles and Find copies, their progress, the export |
 | `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |

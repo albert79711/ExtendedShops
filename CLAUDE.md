@@ -98,6 +98,9 @@
 - Network: only HTTPS through `plugin/web_get.hpp`. A download is checked against the SHA-256 GitHub lists for the
   release asset (`game/sha256.hpp`) and nothing runs without the player's pick in the mod window. The Setup's
   `--update-after <pid> <folder> <log>` is what the auto-update starts: keep it working in `tools/installer`.
+  The update is tested without a public release through a local folder in place of GitHub (developer=1,
+  `[Developer] update_test_folder`, `plugin/update_test_source.hpp`, `tools/make_update_test.py`,
+  `docs/update-test.md`); the same flow and checks, only the source differs.
 - The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
   scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
   (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)

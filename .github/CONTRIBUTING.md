@@ -58,7 +58,8 @@ say in the pull request what you tried there.
   "creative hair styles" name.
 - Network only over HTTPS (`plugin/web_get.hpp`); a download is checked against GitHub's SHA-256 for it, and nothing
   is installed or started without the player's pick in the mod window. Each changelog version says
-  `Restart needed: yes` or `no` under its Highlights; the in-game update reads it.
+  `Restart needed: yes` or `no` under its Highlights; the in-game update reads it. To test an update without a
+  public release, see `docs/update-test.md` (developer=1 only).
 - A search through game memory is spread over ticks under a time budget and tries a known place (checked by a
   hash) first; it asks `VirtualQuery` once per region, not per step (that made the game stutter). Research probes
   live in `src/dev/` and run only with `developer=1`.
