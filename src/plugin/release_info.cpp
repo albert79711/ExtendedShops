@@ -261,7 +261,7 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
         paragraph.clear();
         indent.clear();
     };
-    bool in_comment = false;
+    bool in_comment = false, in_short = false, in_code = false;
     size_t at = 0;
     while (at <= markdown.size()) {
         size_t nl = markdown.find('\n', at);
@@ -271,6 +271,16 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
         at = nl + 1;
         while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
             line.pop_back();
+        if (line.rfind("```", 0) == 0) { // a code block (the "In short" list is a diff block): kept as it is
+            flush();
+            in_code = !in_code;
+            continue;
+        }
+        if (in_code) {
+            if (!line.empty())
+                out.push_back("\t" + line);
+            continue;
+        }
         if (in_comment || line.rfind("<!--", 0) == 0) {
             in_comment = line.find("-->") == std::string::npos;
             continue;
@@ -285,6 +295,12 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
             const size_t text = line.find_first_not_of("# ", lead);
             if (text != std::string::npos)
                 out.push_back(without_markup(line.substr(text)));
+            in_short = text != std::string::npos && _stricmp(line.c_str() + text, "In short") == 0;
+            continue;
+        }
+        if (in_short) { // the summary keeps its + - ~ marks, one line each
+            flush();
+            add_wrapped(out, without_markup(line.substr(lead)), width, "  ");
             continue;
         }
         const std::string text = without_markup(line.substr(lead));

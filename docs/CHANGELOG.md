@@ -1,10 +1,26 @@
 # Changelog
 
 What changed for players, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Each version starts with "In short": one short line per change in a `diff` block, `+` added, `-` removed, `~` changed
+or fixed; the details follow below it.
 Every released version gets a section here and a matching entry under
 [Releases](https://github.com/iMex6K/ExtendedShops/releases).
 
 ## Unreleased
+
+### In short
+
+```diff
++ Update popup in game: Start update, Later, Open changelog; installs when the game closes
++ Setup backs up your saves first and checks each runner folder after the install
++ Setup finds more larp forks; own runner list (runners.ini)
++ Status and Logs pages in the mod's menu; one log per part of the mod
++ ini compare_identical: identical NPC styles side by side, to check copies
+~ Fewer stutters (NPC tabs, after loading, background work)
+~ Hot reload keeps the shop's ticks, badges and loaded outfits
+~ The controller hold button of the mod's combos is no longer swallowed
+~ Beards no longer reach into Lucia's neck; no crash from a missing converted file or after a game update
+```
 
 ### Added
 

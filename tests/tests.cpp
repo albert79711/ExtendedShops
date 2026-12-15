@@ -268,6 +268,9 @@ void release_notes_become_plain_lines()
     const std::string notes = json_text(json, "body");
     CHECK(notes.find("\xC3\xA4 \"q\"") != std::string::npos);
     const std::vector<std::string> lines = release_notes_lines(notes, 20);
+    const std::vector<std::string> short_list =
+        release_notes_lines("### In short\n\n```diff\n+ Popup\n- Old page\n~ Faster\n```\n", 40);
+    CHECK(short_list.size() == 4 && short_list[1] == "\t+ Popup" && short_list[2] == "\t- Old page");
     CHECK(!lines.empty() && lines[0] == "What's new");
     CHECK(lines.size() >= 3 && lines[1].rfind("\t\xE2\x80\xA2 Bold and a", 0) == 0);
     for (const std::string& l : lines) {

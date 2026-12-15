@@ -89,5 +89,7 @@
 
 ## Keeping the rest in step
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
-  `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
-  `.github/CONTRIBUTING.md` repeats the rules above for people.
+  `docs/guide.md` follows the files; `.github/CONTRIBUTING.md` repeats the rules above for people.
+- `docs/CHANGELOG.md` gets a line for anything a player notices, and a short line in "In short" at the top of the
+  version: a `diff` block, `+` added, `-` removed, `~` changed or fixed, details below (Nico 2026-12-15: what an
+  update does at a glance; the release notes and the game's update popup show it first).
