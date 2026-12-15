@@ -3356,8 +3356,9 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
         g_dressing = true;
         take_style_off_ped(ped, kit);
         g_dressing = false;
-        if (used) {
-            // Out of this save only: back on the kept list for the saves that still hold it (filter_by_save).
+        // Out of this save (used up now, or already taken out by the game's own out record: a barber's NPC hair,
+        // log 13:32:18 dev.90): back on the kept list for the saves that still hold it (filter_by_save).
+        if (used || (!had && !look_kind && is_virtual_item(kit))) {
             std::lock_guard<SafeMutex> g(g_mutex);
             auto& kits = g_kept[model];
             if (std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter) {
@@ -3369,7 +3370,7 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
             used        ? "taken out of this save with the game's use record"
             : look_kind ? "make-up or nails: used up by the purchase's passes"
             : had       ? "left in the inventory (use record type not known)"
-                        : "nothing to take out");
+                        : "already out of this save (the game's own out record)");
         if (used)
             watch_used_up_count(inv, kit);
     }
