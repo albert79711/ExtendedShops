@@ -526,6 +526,12 @@ bool converted_file_there(Repl& r)
     return false;
 }
 
+// g_mx held: whether a slot should stream its converted file for the played body (rig)
+bool slot_wanted(size_t idx, int rig)
+{
+    const Repl& r = g_repl[idx];
+    return ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+}
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -543,7 +549,7 @@ bool repl_one(size_t idx, int rig)
                 r.ours = true;
         }
     }
-    const bool want = ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+    const bool want = slot_wanted(idx, rig);
     if (r.fresh && (r.failed || r.never || r.rig != rig)) {
         r.fresh = false;
     } else if (r.fresh && want == r.ours) {
@@ -2837,8 +2843,10 @@ bool body_fit_slots_swapped(const std::vector<size_t>& slots)
     return std::all_of(slots.begin(), slots.end(), [](size_t q) {
         if (q >= g_repl.size())
             return true;
+        // 1.1.0-dev.123: a slot of the other body's file is done once it is OFF (it counted as done at once, so a
+        // held preview of Jason's French Crop was shown again after 1.5 s with the file fitted to Lucia's head)
         const Repl& r = g_repl[q];
-        return r.failed || r.never || r.rig != g_rig || r.ours;
+        return r.failed || r.never || slot_wanted(q, g_rig) == r.ours;
     });
 }
 

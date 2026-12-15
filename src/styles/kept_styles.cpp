@@ -2400,6 +2400,9 @@ struct BusyPreview {
     uint32_t kit = 0;
     std::vector<size_t> slots;
     EntityHandle wearer;
+    // 1.1.0-dev.123: the other character's ped wears a kit on the same slots (Lucia keeps Jason's own French Crop
+    // A0803A27): it must let go as well, or the slot keeps the file fitted to her head
+    uint32_t other_character_kit = 0;
 };
 BusyPreview g_busy_preview;
 
@@ -2424,6 +2427,7 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     std::string who;
     std::vector<uint32_t> kits, parts;
     EntityHandle preview_wearer;
+    uint32_t other_character_kit = 0;
     for (const auto& [kind, ped] : peds) {
         if (!ped_worn_kits(ped, kits, parts))
             continue;
@@ -2432,6 +2436,8 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
                 char one[64];
                 std::snprintf(one, sizeof one, " %s %08X kit %08X;", kind, entity_model(host, ped), kit);
                 who += one;
+                if (std::strcmp(kind, "other character") == 0 && !other_character_kit)
+                    other_character_kit = kit;
                 const bool preview = ped == player || (std::strcmp(kind, "shop ped") == 0);
                 if (preview && kit == shown && (!preview_wearer.valid() || !(ped == player)))
                     preview_wearer = ped; // the shop's ped first: that is the one the barber shows
@@ -2444,7 +2450,7 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     // 13:46:57-59: beard 7B5B5658 off the barber's NPC, its slots swapped), but the preview had kept the old shape.
     if (!shop_menu_open())
         return;
-    g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player};
+    g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player, other_character_kit};
 }
 
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
@@ -3362,6 +3368,19 @@ void tell_body_fit_both_characters_styles(uint32_t model)
 // its repair / conversion finished (Nico 23:27: "the new versions are not put on the shop ped"). The held
 // styles come off the preview; once the game let go of the slots (or after 8 s) the menu hops off the tile
 // and back, and the shop shows the style anew with the new file. At most twice per style and session.
+// The other character's ped wears a kit on the slots a preview needs: it lets go, and its next dressing (in about
+// 4 s) puts the kept style back on, then with the played character's file (a model has one slot for both)
+bool take_shared_style_off_other_character(uint32_t kit)
+{
+    if (!kit || !g_companion.valid())
+        return false;
+    take_style_off_ped(g_companion, kit);
+    npc_outfit_let_go(kit, 6000);
+    g_companion_due = GetTickCount64() + 4000;
+    g_companion_tries = std::max(g_companion_tries, 1);
+    return true;
+}
+
 void show_refitted_style_in_shop_preview(EntityHandle ped)
 {
     static std::vector<uint32_t> held;
@@ -3391,9 +3410,12 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
             held_at = now;
             take_style_off_ped(busy.wearer, busy.kit);
             npc_outfit_let_go(busy.kit, 6000);
+            const bool off_other = take_shared_style_off_other_character(busy.other_character_kit);
             log("body fit: the shop preview shows %08X with %zu parts the game still held with the old shape: taken "
-                "off the preview, shown again once the fitted files are in",
-                busy.kit, held_slots.size());
+                "off the preview%s, shown again once the fitted files are in",
+                busy.kit, held_slots.size(),
+                off_other ? " and off the other character's ped (same model, it gets the played character's file)"
+                          : "");
         }
     } else if (held.empty()) {
         if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
