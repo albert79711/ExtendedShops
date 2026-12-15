@@ -125,6 +125,14 @@ sein Häkchen und **Remove Makeup**, nicht gekaufte Vorschauen gehen trotzdem wi
 behalten Namen und Abzeichen. Ein Shop-Menü, das beim Austausch offen ist, zeichnet sich nicht selbst neu; verlass den
 Shop und geh wieder hinein.
 
+**Updates im Spiel** (ab Release 1.1.0): ist ein neueres Release da, fragt ein Fenster des Mods beim Spielstart:
+**Start update**, **Later** (fragt beim nächsten Start wieder) oder **Open changelog**. **Start update** lädt das
+Setup aus dem GitHub-Release, prüft es gegen die SHA-256, die GitHub dafür angibt, sichert deine Dateien nach
+`plugins\ExtendedShops\update\backup-<Version>\` und installiert es: sofort per Hot Reload, oder wenn du das Spiel
+schließt, falls das Release einen Neustart braucht oder VISEs Plugin-Watch aus ist. Klappt die Installation nicht,
+kommen deine alten Dateien zurück. **About** hat dieselben Knöpfe unter Updates; die Schalter sind `check_updates`,
+`update_check_minutes` und `auto_update` (siehe [Schalter](#schalter)). Ohne deine Wahl wird nichts installiert.
+
 **Versionsnummern** folgen [Semantic Versioning](https://semver.org): ein Release heißt `MAJOR.MINOR.PATCH` (1.1.0);
 die mittlere Zahl steigt bei neuen Funktionen, die letzte nur bei Fehlerbehebungen, die erste, wenn etwas Altes nicht
 mehr geht. Ein Testbuild zwischen zwei Releases trägt die Nummer des kommenden Releases und eine Build-Nummer, etwa
@@ -416,7 +424,7 @@ zurück, wenn du <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> drückst.
   aufgehört hast. Ab dem nächsten Spielstart zeigen die Shops von einer Gruppe, die du gleich genannt hast, nur noch
   den ersten Style, in allen Tabs (ist ein Style des Spiels dabei, bleibt der).
 - **Export my sorting**: beide Listen in einer Datei in `plugins\ExtendedShops\exports`. Schick sie dem Autor des Mods
-  (GitHub-Issue oder Discord): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
+  (als Anhang an ein GitHub-Issue): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
 
 Der Mod bringt die Sortierungen, die Spieler eingeschickt haben, schon mit; ein Style, den du selbst verschiebst, folgt
 deiner Wahl. Styles, deren Spieldaten denselben Look wie ein anderer Style beweisen (336 Haar- und Bartfarben und
@@ -564,6 +572,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `converted.txt`, `convert_*.txt`, Ordner `converted\` | Was der Konverter angepasst hat, sein Fortschritt und seine Fehler, und die angepassten Kopien |
 | `reported_styles.txt` | Styles, die du als falsch gemeldet hast |
 | `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
+| Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<version>\` (deine Dateien vor dem Update) |
 | `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Deine Sortierung von der Seite Sort & check: in andere Tabs verschobene Styles, auf Kopien geprüfte Styles, der Export von beidem |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
@@ -644,7 +653,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **About** →
 **Report a problem on GitHub** `reports\ExtendedShops_report_<Zeit>.zip` in `plugins\ExtendedShops\`: `report.txt` (Version, Runner,
 Einstellungen, getragene Styles, das Ende der `vise.log`) und alle Logs dieser und der letzten Sitzung (`ExtendedShops.log`,
-`logs\*.log`, `summary.txt`, die `.previous`-Dateien; das Archiv bleibt daheim). Dein Windows-Benutzername in Pfaden und
+`logs\*.log`, `summary.txt`, die `.previous`-Dateien, die Teile dieser Sitzung, die die Rotation nach `logs\archive\`
+verschoben hat, `install_check.txt`; ältere archivierte Sitzungen bleiben daheim). Dein Windows-Benutzername in Pfaden und
 der Computername werden durch `<user>` und `<pc>` ersetzt. Dann öffnet sich das Fehlerformular im Browser (Version,
 Runner und Start schon ausgefüllt), der Ordner mit der markierten Zip, und die Zip liegt in der Zwischenablage. Der Mod
 sendet nichts: zieh die Zip ins Formular (oder füg sie mit Strg+V ein), schreib, was passiert ist, und sende ab. Eine

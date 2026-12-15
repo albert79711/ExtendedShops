@@ -71,8 +71,10 @@
 
 - **Von Hand:** den `bin`-Ordner des Releases in den `bin`-Ordner deines Runners kopieren (dort, wo `vise.ini` liegt;
   bei Vodka der Ordner mit `vodka.exe`). [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
-- **Aktualisieren:** das neue Setup starten. Deine Einstellungen bleiben. Neue Styles brauchen einen Neustart des Spiels.
-- **Deinstallieren:** zuerst im Menü des Mods **Help → Remove all styles of the mod** für Jason und Lucia benutzen und
+- **Aktualisieren:** ab Release 1.1.0 sagt dir der Mod beim Spielstart, wenn ein neues Release da ist: **Start update**
+  lädt es, prüft es und installiert es. Oder das neue Setup selbst starten. Deine Einstellungen bleiben. Neue Styles
+  brauchen einen Neustart des Spiels.
+- **Deinstallieren:** zuerst im Menü des Mods **Remove styles → Remove all styles of the mod** für Jason und Lucia benutzen und
   speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
 
 </details>
@@ -81,7 +83,9 @@
 
 <img src="images/readme/section-choice.de.jpg" alt="Deine Wahl" width="100%">
 
-Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**.
+Beim ersten Start wählst du, wie du spielen willst. Ändern geht jederzeit im Pause-Menü → **ExtendedShops**: das Menü
+des Mods hat außerdem Seiten für die Steuerung, die Umwandlung, das Entfernen von Styles, das Sortieren von Styles in
+die richtigen Tabs, Status, Logs und Updates.
 
 | Voreinstellung | Kurz gesagt |
 |---|---|
@@ -143,9 +147,11 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 <img src="images/readme/section-bug.de.jpg" alt="Fehler gefunden?" width="100%">
 
 Im Menü des Mods packt **About → Report a problem on GitHub** deine Einstellungen und die Logs in eine Zip in
-`plugins\ExtendedShops\reports\` und öffnet das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml)
-im Browser. Zieh die Zip hinein, mit Screenshot, wenn es um etwas Sichtbares geht (gesendet wird erst, wenn du
-absendest). [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
+`plugins\ExtendedShops\reports\` (dein Windows-Benutzername und der Computername werden herausgenommen) und öffnet
+das [Fehlerformular](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml) im Browser, Version,
+Runner und Start schon ausgefüllt. Zieh die Zip ins Formular (sie liegt auch in der Zwischenablage für Strg+V), mit
+Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst ein GitHub-Konto.
+[Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehler-melden)
 
 ---
 
@@ -158,7 +164,7 @@ absendest). [Was sonst hilft](https://github.com/iMex6K/ExtendedShops/wiki/Fehle
 | **[Voreinstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Voreinstellungen)** | Die vier Voreinstellungen im Vergleich |
 | **[Funktionen](https://github.com/iMex6K/ExtendedShops/wiki/Funktionen)** | Shops, NPC-Styles, Umwandlung, Zufalls-Look, Styles entfernen |
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
-| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods, jeder ini-Schalter, Texte, Dateien, Logs |
+| **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 
