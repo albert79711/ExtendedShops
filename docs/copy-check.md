@@ -12,7 +12,9 @@ mod's default (`src/generated/default_category_fixes.hpp`).
 - **D groups**: NPC styles whose kit data is byte for byte the same as another style's
   (`tools/gen_identical_styles.py` -> `src/generated/identical_styles.hpp`, list in
   [styles/identical_styles.md](styles/identical_styles.md)). With `compare_identical=1` (developer=1) they also stand together at
-  the front of their NPC tab, each tile named with its group (`· D12`).
+  the front of their NPC tab, each tile named with its group (`· D12`). The proven copies the mod leaves out
+  (`shop/style_copies.hpp`, [styles/proven_copies.md](styles/proven_copies.md)) are then back in the shops and in
+  these groups, to look at them beside their original.
 - **U1 / U2**: one style of every beard colour group whose colour preset the game never sells, U1 the moustache
   colours (page 6), U2 the beard colours (page 4), to compare across groups.
 - **H groups**: per 3D model, the game's hairstyle and the NPC hairstyles that use the same model (the hair

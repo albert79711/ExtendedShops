@@ -6,6 +6,7 @@
 #include "shop/virtual_items.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -19,10 +20,13 @@ namespace extshops {
 namespace {
 
 SafeMutex g_mutex;
+std::atomic<bool> g_show_proven{false};          // ini compare_identical: proven copies shown to compare them
 std::unordered_map<uint32_t, uint32_t> g_marked; // copy -> the group's first style, guarded by g_mutex
 
 uint32_t proven_original(uint32_t kit)
 {
+    if (g_show_proven.load(std::memory_order_relaxed))
+        return 0;
     const ProvenCopy* const end = std::end(kProvenCopies);
     const ProvenCopy* const it = std::lower_bound(std::begin(kProvenCopies), end, kit,
                                                   [](const ProvenCopy& c, uint32_t k) { return c.kit < k; });
@@ -69,8 +73,9 @@ size_t marked_copy_count()
     return g_marked.size();
 }
 
-void style_copies_load(const std::wstring& copy_check_file, void (*log)(const std::string&))
+void style_copies_load(const std::wstring& copy_check_file, bool show_proven, void (*log)(const std::string&))
 {
+    g_show_proven.store(show_proven);
     std::unordered_map<uint32_t, uint32_t> marked;
     if (std::FILE* f = _wfopen(copy_check_file.c_str(), L"r")) {
         static char line[16384]; // a group line names every style of the group; start thread only
@@ -107,8 +112,9 @@ void style_copies_load(const std::wstring& copy_check_file, void (*log)(const st
         g_marked = std::move(marked);
     }
     if (log)
-        log("style copies: " + std::to_string(std::size(kProvenCopies)) + " proven copies left out, " +
-            std::to_string(n) + " marked as copies in copy_check.txt hidden");
+        log("style copies: " + std::to_string(std::size(kProvenCopies)) + " proven copies " +
+            (show_proven ? "shown to compare (compare_identical=1)" : "left out") + ", " + std::to_string(n) +
+            " marked as copies in copy_check.txt hidden");
 }
 
 } // namespace extshops
