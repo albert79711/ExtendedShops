@@ -103,6 +103,8 @@ Restart needed: yes
   right after the mod redrew the menu or after a click that only brought the game window back, is refused and costs
   nothing.
 - Going from tile to tile at the barber no longer makes the game stutter.
+- After removing one kind at the barber (for example the beard), the preview of another remove tile no longer
+  shows the removed style again.
 - The barber's **Remove Mod Hairstyles**, **Remove Mod Beards** and **Remove Mod Make-up** tiles each go by one list
   of what you own of their kind: a style bought in the same visit makes its tile buyable at once (no more "Sold
   Out"), and each tile's preview takes off only its own kind, including styles bought a moment ago.

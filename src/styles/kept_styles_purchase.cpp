@@ -1089,6 +1089,33 @@ namespace {
 SafeMutex g_preview_off_mutex;
 std::vector<uint32_t> g_preview_off;
 
+// 1.1.0-dev.146 (Nico 2026-12-15 18:38: beard removed, then Remove Mod Make-up still showed the beard, and the other
+// way round): styles the shop's remove took away, with their real kits. The preview of the next tile must neither
+// put them back as "what the tile before took off" nor count them as taken off by its own tile.
+std::unordered_set<uint32_t> removed_styles_and_kits(uint32_t model)
+{
+    std::vector<uint32_t> items;
+    {
+        std::lock_guard<SafeMutex> g(g_removed_mutex);
+        items.assign(g_removed_in_shop.begin(), g_removed_in_shop.end());
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_off.find(model); it != g_off.end())
+            items.insert(items.end(), it->second.begin(), it->second.end());
+    }
+    std::unordered_set<uint32_t> out(items.begin(), items.end());
+    for (uint32_t item : items)
+        for (uint32_t real : kits_of_item(item))
+            out.insert(real);
+    return out;
+}
+
+void drop_removed(std::vector<uint32_t>& kits, const std::unordered_set<uint32_t>& removed)
+{
+    kits.erase(std::remove_if(kits.begin(), kits.end(), [&](uint32_t k) { return removed.count(k) != 0; }), kits.end());
+}
+
 // A remove tile's look waiting to be shown on the player. The shop fills a look per tile picture as well as the
 // preview itself, each with its tile first; the preview is the look the shop then fills with the rest (clothes ...).
 struct PendingTileLook {
@@ -1156,6 +1183,8 @@ bool show_remove_tile_look(EntityHandle ped, uint32_t model)
     PendingTileLook look;
     if (!ped.valid() || !model || !take_tile_look_of_burst(look))
         return false;
+    if (!look.take.empty())
+        drop_removed(look.take, removed_styles_and_kits(model));
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
         // The shop shows the tile again every half second: its styles are off already (they read as not worn
@@ -1239,6 +1268,8 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
                 if (std::find(keep_out.begin(), keep_out.end(), kit) == keep_out.end())
                     back.push_back(kit);
         }
+        if (!back.empty())
+            drop_removed(back, removed_styles_and_kits(model));
         for (uint32_t kit : back)
             insert_kit(coll, kit);
     }
