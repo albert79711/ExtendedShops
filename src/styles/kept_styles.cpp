@@ -1485,6 +1485,7 @@ struct TypeSearch {
     size_t scanned_bytes = 0;
     int rounds = 0;
     uint64_t done_ms = 0;
+    bool past_usual_place = false; // the quick look below found nothing: the whole memory is read
 };
 
 TypeSearch g_type_search;
@@ -1501,6 +1502,40 @@ double ms_since(const LARGE_INTEGER& from)
     QueryPerformanceCounter(&now);
     QueryPerformanceFrequency(&frequency);
     return 1000.0 * static_cast<double>(now.QuadPart - from.QuadPart) / static_cast<double>(frequency.QuadPart);
+}
+
+// Where the type usually is: every address it was found at (1D0E608228, 1D12A08228, 1D13208228 in Vodka logs of
+// 2026-12-14) is 0x8228 into a block the game's script memory starts on a 64 KB border. A first walk only tries that
+// place in every block (~65,000 short checks instead of reading ~4 GB); the full read stays as the fallback.
+constexpr uintptr_t kTypeBlock = 0x10000, kTypeOffsetInBlock = 0x8228;
+
+// One step of the quick walk; true while it goes on (or found the type), false once it went through all memory.
+bool look_at_usual_place(TypeSearch& search, const LARGE_INTEGER& started, double budget_ms)
+{
+    while (ms_since(started) < budget_ms) {
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi))
+            return false;
+        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+        uintptr_t candidate = (search.next & ~(kTypeBlock - 1)) + kTypeOffsetInBlock;
+        if (candidate < search.next)
+            candidate += kTypeBlock;
+        const bool wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
+        if (!wanted || candidate + 6 * sizeof(uint64_t) > region_end) {
+            search.next = region_end;
+            continue;
+        }
+        if (is_add_record_type(candidate)) {
+            note_add_record_type(candidate);
+            search.done = true;
+            log("booking: add record type %llX found at its usual place in a block (%llu ms)",
+                static_cast<unsigned long long>(candidate),
+                static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+            return true;
+        }
+        search.next = candidate + 1;
+    }
+    return true;
 }
 
 void search_add_record_type_step(bool styles_waiting)
@@ -1534,6 +1569,14 @@ void search_add_record_type_step(bool styles_waiting)
     const size_t most_chunks = styles_waiting ? 64 : 8;
     LARGE_INTEGER started;
     QueryPerformanceCounter(&started);
+    if (!search.past_usual_place) {
+        if (look_at_usual_place(search, started, budget_ms))
+            return;
+        search.past_usual_place = true;
+        search.next = 0x10000;
+        log("booking: add record type not at its usual place: reading the game's memory");
+        return;
+    }
     static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
     for (size_t chunks = 0; chunks < most_chunks && ms_since(started) < budget_ms;) {
         MEMORY_BASIC_INFORMATION mbi{};
