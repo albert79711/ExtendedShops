@@ -11,6 +11,7 @@
 #include "plugin/release_info.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
+#include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -233,12 +234,42 @@ void log_files_split_rotate_and_summarise()
     CHECK(!exists(dir + L"ExtendedShops.previous.log"));
 }
 
-void release_answer_names_the_setup_and_its_hash()
+void versions_are_ordered_by_semver()
 {
+    // the old numbering, unchanged
     CHECK(compare_versions("v1.0.45", "1.0.44") > 0);
     CHECK(compare_versions("v1.0.9", "1.0.10") < 0);
     CHECK(compare_versions("1.0", "1.0.0") == 0);
     CHECK(has_version_number("v1.0.3") && !has_version_number("latest"));
+    // test builds sit between the last release and the next one, and go up with their build number
+    CHECK(compare_versions("1.0.50", "1.1.0-dev.51") < 0);
+    CHECK(compare_versions("1.0.31", "1.1.0-dev.51") < 0);
+    CHECK(compare_versions("1.1.0-dev.51", "1.1.0-dev.52") < 0);
+    CHECK(compare_versions("1.1.0-dev.9", "1.1.0-dev.10") < 0); // numbers, not text
+    CHECK(compare_versions("1.1.0-dev.99", "1.1.0") < 0);
+    CHECK(compare_versions("v1.1.0", "1.1.0-dev.60") > 0);
+    CHECK(compare_versions("1.1.0", "1.1.1-dev.61") < 0);
+    CHECK(compare_versions("1.1.1-dev.61", "1.1.1") < 0);
+    CHECK(compare_versions("1.1.0-dev.51", "1.1.0-dev.51") == 0);
+    CHECK(compare_versions("1.1.0+build.7", "1.1.0") == 0); // build metadata does not count
+    // semver.org's own example of the order (rule 11.4)
+    const char* order[] = {"1.0.0-alpha",  "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+                           "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1",       "1.0.0"};
+    for (size_t i = 0; i + 1 < sizeof(order) / sizeof(order[0]); ++i)
+        CHECK(compare_versions(order[i], order[i + 1]) < 0 && compare_versions(order[i + 1], order[i]) > 0);
+    // names around the number: tags, Setup file names
+    CHECK(compare_versions("ExtendedShops-Setup-1.1.0-dev.52.exe", "1.1.0-dev.52") == 0);
+    CHECK(compare_versions("ExtendedShops-Setup-1.0.45.exe", "1.0.45") == 0);
+    CHECK(is_prerelease("v1.1.0-dev.51") && !is_prerelease("v1.1.0") &&
+          !is_prerelease("ExtendedShops-Setup-1.1.0.exe"));
+    // how the .asi stores its own version (the setup reads it from builds copied in by hand)
+    CHECK(is_whole_version("1.1.0-dev.51") && is_whole_version("1.0.50"));
+    CHECK(!is_whole_version("1.0") && !is_whole_version("v1.0.0") && !is_whole_version("1.0.0.") &&
+          !is_whole_version("1.0.0-") && !is_whole_version("01.0.0") && !is_whole_version("1.0.0 "));
+}
+
+void release_answer_names_the_setup_and_its_hash()
+{
     // GitHub's answer, cut down: a brace and a "name" inside the notes must not confuse the reader.
     const std::string json =
         R"({"tag_name":"v1.0.45","name":"ExtendedShops 1.0.45","assets":[)"
@@ -384,6 +415,7 @@ int main()
     log_repeats_are_counted_not_written();
     log_codes_are_unique_and_named_for_their_area();
     log_files_split_rotate_and_summarise();
+    versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
     sha256_matches_the_known_values();
     release_notes_become_plain_lines();

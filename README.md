@@ -47,8 +47,8 @@
 <img src="docs/images/readme/section-installation.jpg" alt="Installation" width="100%">
 
 > [!WARNING]
-> **Back up your saves first.** The mod should not harm them, but you never know. The setup of the next release
-> (after 1.0.31) does it for you: it copies your saves into `%LOCALAPPDATA%\ExtendedShops\Save backups` before it
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup of release 1.1.0
+> does it for you: it copies your saves into `%LOCALAPPDATA%\ExtendedShops\Save backups` before it
 > installs. With an older setup or the zip, copy them somewhere safe yourself.
 
 1. **Download** `ExtendedShops-Setup-<version>.exe` from the [Releases page](https://github.com/iMex6K/ExtendedShops/releases).

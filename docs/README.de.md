@@ -48,7 +48,7 @@
 
 > [!WARNING]
 > **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
-> nächsten Releases (nach 1.0.31) macht das für dich: Es kopiert deine Spielstände vor der Installation nach
+> Releases 1.1.0 macht das für dich: Es kopiert deine Spielstände vor der Installation nach
 > `%LOCALAPPDATA%\ExtendedShops\Save backups`. Mit einem älteren Setup oder der Zip-Datei kopier sie selbst an einen
 > sicheren Ort.
 

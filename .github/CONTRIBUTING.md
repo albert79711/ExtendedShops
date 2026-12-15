@@ -57,8 +57,10 @@ say in the pull request what you tried there.
 - One topic per pull request, with what changed and how it was checked.
 - Keep `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and
   add a line to `docs/CHANGELOG.md` for anything a player notices.
-- The version is `kVersion` in `src/plugin/plugin_main.cpp`: raise its last number for a change that ships (not for
-  docs, CI or tools only); merge the newest `main` first, numbers only go up. Player-visible changes go under
+- Versions follow [Semantic Versioning](https://semver.org). The version is `kVersion` in
+  `src/plugin/plugin_main.cpp`: between releases it is a test build, the coming release plus `-dev.N`
+  (`1.1.0-dev.51`). Raise N by one for a change that ships (not for docs, CI or tools only); merge the newest `main`
+  first, numbers only go up (in SemVer order: `1.1.0-dev.51` < `1.1.0`). Only a release sets `MAJOR.MINOR.PATCH`. Player-visible changes go under
   `[Unreleased]` in `docs/CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) groups, a short
   Highlights list on top).
   Releases are made by the maintainer only.
