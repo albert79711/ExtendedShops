@@ -29,25 +29,25 @@ std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still sw
 std::atomic<int> g_pause_foreign{0};
 
 // dev.171 (Nico 2026-12-15: "Sort styles" opened the side panel but the pause menu stayed): a tool chosen in the
-// window opened from the pause row is used in the game, so the pause menu is left as the player would leave it: one
-// Esc press once the window is closed and the pause menu has its keys again. The tool starts when the game runs
-// (MISC::_GET_PAUSE_STATE_FLAGS 0, as the game's scripts read it), so the Esc never reaches its panel.
-constexpr uint64_t kPauseFlags = 0x720E1FEEB8C2F549ull; // MISC::_GET_PAUSE_STATE_FLAGS() -> int, > 0 while paused
-constexpr uint64_t kEscAfterCloseMs = 450, kEscAgainMs = 800, kLeaveGiveUpMs = 3000;
+// window opened from the pause row is used in the game, so the pause menu must go. dev.171/172 sent an Esc key
+// (SendInput): the game does not take injected keys (Vodka log 20:14: 2 Esc sent, still paused after 3 s; Nico 20:15
+// "schliessen klappt nicht, oeffnen auch nicht"). dev.176 closes the pause menu as a UI app instead: the pause menu
+// is UI app 0x8646B488 (the game's scripts ask UIAPPS::_UIAPP_GET_HANDLE_BY_HASH(0x8646B488) whether it is open),
+// and UIAPPS::_CLOSE_ALL_UIAPPS closes every open UI app (VISE's game_ui notes the same). The tool starts when the
+// game runs (MISC::_GET_PAUSE_STATE_FLAGS 0, as the game's scripts read it). No native opens the pause menu again,
+// so a closed tool brings back the mod's window alone, with its own pause look.
+constexpr uint64_t kPauseFlags = 0x720E1FEEB8C2F549ull;     // MISC::_GET_PAUSE_STATE_FLAGS() -> int, > 0 while paused
+constexpr uint64_t kCloseAllUiApps = 0xDCF3A5ED52848F08ull; // UIAPPS::_CLOSE_ALL_UIAPPS()
+constexpr uint64_t kCloseAfterMs = 450, kCloseAgainMs = 800, kLeaveGiveUpMs = 3000;
 void (*g_after_leave)() = nullptr; // the tool waiting for the game to run again; plugin thread
 uint64_t g_leave_since = 0;        // window closed for the tool (0: nothing waits)
-int g_esc_sent = 0;
+int g_close_calls = 0;
 
-// dev.172 (Nico 2026-12-15: closing the tool should land "wieder im Pausenmenue sowie unserem Menue in dem
-// Menuepunkt in dem man auch gewesen ist"): where the tool was started from, to go back there when it is closed.
-bool g_tool_over_pause = false;        // the window was open over the pause menu
-int g_tool_page = -1;                  // the window's page (each page keeps its cursor row while closed)
+// dev.172 (Nico 2026-12-15: closing the tool should land "wieder ... in unserem Menue in dem Menuepunkt in dem man
+// auch gewesen ist"): the window's page when the tool started, to open it there again when the tool is closed.
+int g_tool_page = -1;                  // each page keeps its cursor row while the window is closed
 std::atomic<bool> g_back_asked{false}; // the tool was closed (script thread): back to the window
-uint64_t g_back_since = 0;             // plugin thread: when the way back began (0: not begun)
-int g_back_esc = 0;
-uint64_t g_paused_since = 0;
 bool g_page_to_restore = false;
-constexpr uint64_t kBackEscAfterMs = 350, kMenuBuiltMs = 350;
 
 void ask_back_to_window() { g_back_asked = true; }
 
@@ -57,19 +57,8 @@ bool game_paused(const vise::Host& host)
     return extshops::invoke_marked(host, "plugin", kPauseFlags, call) == VISE_OK && call.return_i32() > 0;
 }
 
-void send_escape();
-
-// The window opened over the pause menu exactly as the row's own select opens it (the row holds the pause commands).
-void open_window_over_pause_menu()
-{
-    g_pause_select_at = GetTickCount64();
-    g_pause_owned = true;
-    extshops::gui_open_over_pause_menu();
-}
-
-// Plugin thread, every frame: a tool started from the window was closed. Over the pause menu: Esc opens it again
-// (the game must be running first), then the window opens over it; else the window opens at once. Then its page.
-void back_to_window_tick(const vise::Host& host)
+// Plugin thread, every frame: a tool started from the window was closed: the window opens again on its page.
+void back_to_window_tick()
 {
     if (g_page_to_restore && extshops::gui_is_open()) {
         g_page_to_restore = false;
@@ -77,67 +66,11 @@ void back_to_window_tick(const vise::Host& host)
         log_line("menu window: back on page " + std::to_string(g_tool_page) + " after the tool");
         return;
     }
-    if (!g_back_asked.load())
+    if (!g_back_asked.exchange(false))
         return;
-    const uint64_t now = GetTickCount64();
-    if (!g_back_since) {
-        g_back_since = now;
-        g_back_esc = 0;
-        g_paused_since = 0;
-    }
-    const uint64_t waited = now - g_back_since;
-    const auto done = [&](bool over_pause) {
-        g_back_asked = false;
-        g_back_since = 0;
-        g_page_to_restore = g_tool_page >= 0;
-        if (over_pause)
-            open_window_over_pause_menu();
-        else
-            extshops::gui_open(false);
-        log_line(std::string("menu window: opened again after the tool") +
-                 (over_pause ? " over the pause menu (" + std::to_string(g_back_esc) + " Esc, " +
-                                   std::to_string(waited) + " ms)"
-                             : (g_tool_over_pause ? " without the pause menu (it did not open in 3 s)" : "")));
-    };
-    if (!g_tool_over_pause) {
-        done(false);
-        return;
-    }
-    if (waited < kBackEscAfterMs)
-        return; // random mode goes off first, so its panel does not take the Esc
-    if (game_paused(host)) {
-        if (!g_paused_since)
-            g_paused_since = now;
-        if (now - g_paused_since >= kMenuBuiltMs)
-            done(true); // the pause menu is up and built: the window over it
-        return;
-    }
-    if (waited > kLeaveGiveUpMs) {
-        done(false);
-        return;
-    }
-    if (g_back_esc == 0 || (g_back_esc == 1 && waited > kBackEscAfterMs + kEscAgainMs)) {
-        send_escape();
-        ++g_back_esc;
-    }
-}
-
-void send_escape()
-{
-    if (GetForegroundWindow() == nullptr)
-        return;
-    DWORD pid = 0;
-    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
-    if (pid != GetCurrentProcessId())
-        return; // never type into another program
-    INPUT in[2] = {};
-    for (INPUT& i : in) {
-        i.type = INPUT_KEYBOARD;
-        i.ki.wVk = VK_ESCAPE;
-        i.ki.wScan = static_cast<WORD>(MapVirtualKeyW(VK_ESCAPE, MAPVK_VK_TO_VSC));
-    }
-    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
-    SendInput(2, in, sizeof(INPUT));
+    g_page_to_restore = g_tool_page >= 0;
+    extshops::gui_open(false);
+    log_line("menu window: opened again after the tool");
 }
 
 // Plugin thread, every frame: leaves the pause menu for a waiting tool, then starts it.
@@ -146,21 +79,23 @@ void leave_pause_menu_tick(const vise::Host& host)
     if (!g_after_leave || extshops::gui_is_open())
         return;
     const uint64_t waited = GetTickCount64() - g_leave_since;
-    if (waited < kEscAfterCloseMs)
-        return; // the pause menu still ignores the press that closed the window
+    if (waited < kCloseAfterMs)
+        return; // the pause menu still has the press that closed the window
     const bool paused = game_paused(host);
     if (!paused || waited > kLeaveGiveUpMs) {
         log_line(std::string("pause menu: ") + (paused ? "still paused after 3 s, the tool starts anyway"
-                                                       : "left for the tool (" + std::to_string(g_esc_sent) + " Esc, " +
-                                                             std::to_string(waited) + " ms)"));
+                                                       : "left for the tool (" + std::to_string(g_close_calls) +
+                                                             " close calls, " + std::to_string(waited) + " ms)"));
         void (*then)() = g_after_leave;
         g_after_leave = nullptr;
         then();
         return;
     }
-    if (g_esc_sent == 0 || (g_esc_sent == 1 && waited > kEscAfterCloseMs + kEscAgainMs)) {
-        send_escape();
-        ++g_esc_sent;
+    if (g_close_calls == 0 || (g_close_calls == 1 && waited > kCloseAfterMs + kCloseAgainMs)) {
+        vise::NativeCall call;
+        const vise_status_t st = extshops::invoke_marked(host, "plugin", kCloseAllUiApps, call);
+        ++g_close_calls;
+        log_line(std::string("pause menu: UIAPPS::_CLOSE_ALL_UIAPPS for the tool (") + vise_status_name(st) + ")");
     }
 }
 
@@ -216,7 +151,6 @@ void register_pause_entry(const vise_host_api_v1* host)
 void close_window_into_game(void (*then)())
 {
     const bool over_pause = g_pause_owned.load() && vise_handle_valid(g_pause_entry);
-    g_tool_over_pause = over_pause;
     g_tool_page = extshops::gui_page();
     extshops::kept_styles_on_menu_check_closed(&ask_back_to_window);
     extshops::gui_close();
@@ -226,7 +160,7 @@ void close_window_into_game(void (*then)())
     }
     g_after_leave = then;
     g_leave_since = GetTickCount64();
-    g_esc_sent = 0;
+    g_close_calls = 0;
 }
 
 // Plugin thread, every frame (after gui_tick).
@@ -234,7 +168,7 @@ void pause_entry_tick()
 {
     const vise::Host h(g_host);
     leave_pause_menu_tick(h);
-    back_to_window_tick(h); // also without a pause row (VISE before 0.5.0): back to the window opened from VISE
+    back_to_window_tick(); // also without a pause row (VISE before 0.5.0)
     if (!vise_handle_valid(g_pause_entry))
         return;
     static bool page_active = false, was_open = false;
