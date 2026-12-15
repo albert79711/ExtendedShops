@@ -112,6 +112,9 @@
   [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
   `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
   `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
+  Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
+  (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything
+  read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.
   At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
   the release notes are that section.
 - A release is made only when the maintainer says so: `release.yml` (manual, a draft by default), the maintainer

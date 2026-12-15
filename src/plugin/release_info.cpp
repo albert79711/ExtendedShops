@@ -313,4 +313,20 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
     return out;
 }
 
+RestartNeed restart_need(const std::string& notes)
+{
+    std::string lower;
+    for (char c : notes)
+        lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    size_t p = lower.find("restart needed");
+    if (p == std::string::npos)
+        return RestartNeed::Unknown;
+    p = lower.find_first_not_of(" :*_", p + 14); // "**Restart needed:** yes" too
+    if (p != std::string::npos && lower.compare(p, 3, "yes") == 0)
+        return RestartNeed::Yes;
+    if (p != std::string::npos && lower.compare(p, 2, "no") == 0)
+        return RestartNeed::No;
+    return RestartNeed::Unknown;
+}
+
 } // namespace extshops

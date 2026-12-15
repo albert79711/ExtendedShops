@@ -38,8 +38,9 @@ struct UpdateState {
     std::string version;        // "1.0.45"
     unsigned long long got = 0; // Downloading: bytes so far
     unsigned long long total = 0;
-    std::string problem;     // Failed: one line for the menu
-    bool hot_reload = false; // an update can be installed while the game runs
+    std::string problem;        // Failed: one line for the menu
+    bool hot_reload = false;    // an update can be installed while the game runs
+    bool needs_restart = false; // the release says "Restart needed: yes": installed when the game closes
 };
 
 // Plugin start: `folder` is plugins\ExtendedShops\ (with the slash). Picks up a downloaded or waiting update from an
@@ -68,7 +69,8 @@ void auto_update_download();
 void auto_update_start();
 // Installs the downloaded update now: the Setup writes the files while the game runs and VISE swaps in the new copy
 // (Nico 2026-12-15 "Ja auch hotreload"). Failed: the backup is put back (UPD-W08). Without VISE's plugin watch it
-// falls back to auto_update_install_when_game_closes.
+// falls back to auto_update_install_when_game_closes, and so does a release whose notes say "Restart needed: yes"
+// (Nico 2026-12-15: the release decides).
 void auto_update_install_now();
 // Plugin thread, every frame: follows a Setup that installs now.
 void auto_update_tick();

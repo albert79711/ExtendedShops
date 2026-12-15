@@ -264,6 +264,9 @@ void release_answer_names_the_setup_and_its_hash()
 
 void release_notes_become_plain_lines()
 {
+    CHECK(restart_need("### Highlights\n\n- a\n\nRestart needed: yes\n") == RestartNeed::Yes);
+    CHECK(restart_need("**Restart needed:** No") == RestartNeed::No);
+    CHECK(restart_need("nothing said") == RestartNeed::Unknown);
     const std::string json =
         R"({"body":"## What's new\r\n\r\n- **Bold** and [a link](https://x) ä \"q\"\n| a | b |\n<!-- hidden -->\n"})";
     const std::string notes = json_text(json, "body");

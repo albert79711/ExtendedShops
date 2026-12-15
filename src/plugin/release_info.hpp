@@ -24,6 +24,11 @@ std::string json_text(const std::string& body, const char* key);
 // links keep their text. Code blocks are kept as they are.
 std::vector<std::string> release_notes_lines(const std::string& markdown, size_t width);
 
+// Whether a release needs a game restart, from the line "Restart needed: yes" / "no" in its notes (each version of
+// docs/CHANGELOG.md has one under its Highlights). Unknown when the notes do not say.
+enum class RestartNeed { Unknown, Yes, No };
+RestartNeed restart_need(const std::string& notes);
+
 // The Setup of a release as GitHub lists it among the release's files ("assets").
 struct SetupAsset {
     std::string name;   // ExtendedShops-Setup-1.0.44.exe

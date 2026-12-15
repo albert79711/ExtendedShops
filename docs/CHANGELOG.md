@@ -15,17 +15,19 @@ matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases
 - NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; less stutter in NPC tabs.
 
+Restart needed: yes
+
 ### Added
 
 - **Updates in game.** When a newer release is out, at game start a popup in the mod's window asks: **Start update**,
   **Later** (asks again next start) or **Open changelog** (the release notes, inside the game). **Start update**
   downloads the setup, checks it against the SHA-256 GitHub lists for it (a mismatch deletes it), copies your present
   files to `plugins\ExtendedShops\update\backup-<version>` and installs right away: the mod reloads by itself, no
-  restart. If the install fails, your old files are put back. Without VISE's plugin watch it installs when you close the
-  game instead. About > Updates has the same buttons (also "Install when the game closes"). While you play the mod
-  checks again every 30 minutes (`update_check_minutes`) and only shows a small message that points to the menu.
-  **Download new versions at game start** (off at first, also in the first-start setup) fetches it on its own;
-  installing always waits for your pick.
+  restart. If the install fails, your old files are put back. Without VISE's plugin watch, or when the release says
+  "Restart needed: yes", it installs when you close the game instead. About > Updates has the same buttons (also
+  "Install when the game closes"). While you play the mod checks again every 30 minutes (`update_check_minutes`) and
+  only shows a small message that points to the menu. **Download new versions at game start** (off at first, also in the
+  first-start setup) fetches it on its own; installing always waits for your pick.
 - For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
   (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
   searched with `tools/logq.py`. See `docs/logging.md`.

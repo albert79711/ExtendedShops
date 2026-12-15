@@ -395,6 +395,12 @@ extshops::GuiPage update_popup_page()
               "styles and saves stay; your present files and saves are backed up first.";
     page.rows.push_back(t);
     page.rows.push_back(section_row("Version " + u.version));
+    page.rows.push_back(info_row("Restart needed", u.needs_restart ? "yes, installs when you close the game"
+                                                   : u.hot_reload  ? "no, installs while you play"
+                                                                   : "installs when you close the game"));
+    page.rows.back().focus = true;
+    page.rows.back().help = "The release says whether it can be swapped in while the game runs (\"Restart needed\" in "
+                            "its notes); without VISE's plugin watch every update waits for the game to close.";
     switch (u.stage) {
     case extshops::UpdateStage::Downloading: {
         extshops::GuiRow r;
@@ -422,14 +428,16 @@ extshops::GuiPage update_popup_page()
         [[fallthrough]];
     default:
         page.rows.push_back(action_row("upd_start", "Start update",
-                                       u.hot_reload ? "Downloads the Setup from this mod's GitHub releases, checks it "
-                                                      "against GitHub's SHA-256 and installs it now: the mod reloads "
-                                                      "by itself, no restart needed. Your files are backed up first; "
-                                                      "if it fails they are put back."
-                                                    : "Downloads the Setup from this mod's GitHub releases, checks it "
-                                                      "against GitHub's SHA-256 and installs it when you close the "
-                                                      "game (VISE's plugin watch is off, so it cannot swap now)."));
-        if (u.hot_reload && u.stage == extshops::UpdateStage::Downloaded)
+                                       u.hot_reload && !u.needs_restart
+                                           ? "Downloads the Setup from this mod's GitHub releases, checks it "
+                                             "against GitHub's SHA-256 and installs it now: the mod reloads "
+                                             "by itself, no restart needed. Your files are backed up first; "
+                                             "if it fails they are put back."
+                                           : "Downloads the Setup from this mod's GitHub releases, checks it "
+                                             "against GitHub's SHA-256 and installs it when you close the "
+                                             "game (this release needs a restart, or VISE's plugin watch is "
+                                             "off)."));
+        if (u.hot_reload && !u.needs_restart && u.stage == extshops::UpdateStage::Downloaded)
             page.rows.push_back(action_row("update_install", "Install when the game closes instead",
                                            "The Setup waits in the background and installs once you close the "
                                            "game."));
@@ -490,7 +498,7 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
         page.rows.push_back(info_row("Version " + u.version, "installing, the mod reloads by itself"));
         break;
     case extshops::UpdateStage::Downloaded:
-        if (u.hot_reload)
+        if (u.hot_reload && !u.needs_restart)
             page.rows.push_back(action_row("update_install_now", "Install version " + u.version + " now",
                                            "Checks the downloaded Setup again, backs up the present files and "
                                            "installs while you play: the mod reloads by itself. If it fails, the "
