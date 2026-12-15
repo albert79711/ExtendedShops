@@ -1,15 +1,19 @@
 # ExtendedShops installer: where to look for GTA VI runners.
 #
-# This list is built into the installer. The installer also reads
-#   1. runners.txt next to the installer .exe (if there is one), and
-#   2. the newest copy of this file on GitHub (main branch), when it is online,
-# and uses every line from all of them. So a new runner or path added here reaches
-# installers that are already out there, without a new release.
+# This list is built into the installer. The installer also reads, in this order,
+#   1. the newest copy of this file on GitHub (main branch), when it is online, and
+#   2. runners.txt next to the installer .exe (if there is one; "Runner settings" on the
+#      Runner folders page writes a starter file there and opens it in Notepad),
+# and uses every line from all of them; a later line wins. So a new runner or path added
+# here reaches installers that are already out there, without a new release, and a player
+# can change any runner in their own file without a new setup.
 #
 # Lines (one per line, # starts a comment):
-#   runner <file.exe> <Name shown in the list>
+#   runner <file.exe> <Name shown in the list> | tested | saves <folder>
 #       A runner program. ExtendedShops goes into the "plugins" folder next to it,
-#       where VISE (xinput1_4.dll + vise_core.dll) also has to be.
+#       where VISE (xinput1_4.dll + vise_core.dll) also has to be. The options after |
+#       are optional: tested / untested, saves = this runner's save folder (see "saves").
+#       A second line for the same .exe renames it and adds its options.
 #   look <folder>
 #       A folder to look in. Allowed in it:
 #         %LOCALAPPDATA%, %APPDATA%, %USERPROFILE%, ... (any environment variable)
@@ -25,8 +29,8 @@
 #       %LOCALAPPDATA%\ExtendedShops\Save backups before every install (the newest 3 stay).
 #       <runner> = the runner's folder, <exe> = its program name without .exe.
 #       A folder counts when it holds <title id>\saves (larp: data\7952987A\saves + storage).
-#   tested <file.exe>
-#       The mod is known to work with this runner. Others show "Untested, should work".
+#   tested <file.exe>   /   untested <file.exe>
+#       The mod is known to work with this runner (or not). Others show "Untested".
 #
 # A "runner" name may hold * and ? (larp*.exe = every program whose name starts with larp).
 # Exact names win over patterns. Besides the names here, a folder counts as a runner folder

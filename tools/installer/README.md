@@ -89,10 +89,19 @@ The mod's files are built into the .exe, so it is a single download.
 path; the format is explained at the top of the file. The installer uses, all together:
 
 1. the copy built into the .exe,
-2. a `runners.txt` next to the installer .exe, if there is one,
-3. the newest `runners.txt` on the `main` branch of this repository (fetched with a short timeout).
+2. the newest `runners.txt` on the `main` branch of this repository (fetched with a short timeout),
+3. a `runners.txt` next to the installer .exe, if there is one. Its lines are read last, so they win.
 
-So a path added here on `main` reaches installers that are already downloaded. Runners that are running right
+So a path added here on `main` reaches installers that are already downloaded.
+
+### Changing runners without a new build
+
+A runner line takes options: `runner vodka.exe Vodka | tested | saves %LOCALAPPDATA%\larp\data` (`untested` works
+too; a second line for the same .exe renames it and adds options). To change a runner on your own PC, click
+**Runner settings (runners.txt)** at the bottom left of the Runner folders page: it writes a starter `runners.txt`
+with examples next to the setup .exe (if there is none yet) and opens it in Notepad. Save it and press
+**Search again**. To change it for every player, edit `tools/installer/runners.txt` on `main` (the GitHub web editor
+is enough): installers that are already out there read it at their next start. Runners that are running right
 now are always found.
 
 Besides exact names, `runners.txt` holds name patterns (`runner larp*.exe Larp fork`, the same ones VISE's own

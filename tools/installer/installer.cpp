@@ -290,7 +290,8 @@ struct RunnerList {
     std::vector<std::wstring> subs;
     std::vector<std::wstring> skips;  // lower-case patterns of programs that are never the runner (launchers)
     std::vector<std::wstring> saves;  // where runners keep their saves (<runner>, <exe>, %ENV%)
-    std::set<std::wstring> tested;    // lower-case exe names the mod is known to work with
+    std::set<std::wstring> tested;    // lower-case exe names or patterns the mod is known to work with
+    std::vector<std::pair<std::wstring, std::wstring>> runner_saves;  // "runner ... | saves <folder>": exe, folder
     std::vector<std::pair<std::wstring, std::wstring>> conflicts;  // conflicts.txt: path pattern, why it is a problem
 
     void add_text(const std::string& text) {
@@ -310,16 +311,13 @@ struct RunnerList {
             std::wstring kind = lower(line.substr(0, sp));
             std::wstring rest = trim(line.substr(sp));
             if (kind == L"runner") {
-                size_t sp2 = rest.find_first_of(L" \t");
-                std::wstring exe = lower(sp2 == std::wstring::npos ? rest : rest.substr(0, sp2));
-                std::wstring name = sp2 == std::wstring::npos ? exe : trim(rest.substr(sp2));
-                bool known = false;
-                for (auto& e : exes) known |= e.first == exe;
-                if (!known) exes.emplace_back(exe, name);
+                add_runner(rest);
             } else if (kind == L"look") {
                 if (std::find(looks.begin(), looks.end(), rest) == looks.end()) looks.push_back(rest);
             } else if (kind == L"tested") {
                 tested.insert(lower(rest));
+            } else if (kind == L"untested") {
+                tested.erase(lower(rest));
             } else if (kind == L"sub") {
                 if (std::find(subs.begin(), subs.end(), rest) == subs.end()) subs.push_back(rest);
             } else if (kind == L"skip") {
@@ -334,6 +332,51 @@ struct RunnerList {
                 if (!known && !path.empty() && path.find(L"..") == std::wstring::npos) conflicts.emplace_back(path, why);
             }
         }
+    }
+
+    // "runner <exe> <Name> | tested | saves <folder>": the options after | are optional. A later line for the
+    // same exe changes its name and adds its options, so a runners.txt next to the installer can change a runner
+    // that is built in.
+    void add_runner(const std::wstring& line) {
+        std::vector<std::wstring> parts;
+        for (size_t at = 0;;) {
+            size_t bar = line.find(L'|', at);
+            parts.push_back(trim(line.substr(at, bar == std::wstring::npos ? std::wstring::npos : bar - at)));
+            if (bar == std::wstring::npos) break;
+            at = bar + 1;
+        }
+        size_t sp = parts[0].find_first_of(L" \t");
+        std::wstring exe = lower(sp == std::wstring::npos ? parts[0] : parts[0].substr(0, sp));
+        std::wstring name = sp == std::wstring::npos ? exe : trim(parts[0].substr(sp));
+        if (exe.empty()) return;
+        bool known = false;
+        for (auto& e : exes)
+            if (e.first == exe) {
+                known = true;
+                if (sp != std::wstring::npos) e.second = name;
+            }
+        if (!known) exes.emplace_back(exe, name);
+        for (size_t i = 1; i < parts.size(); ++i) {
+            std::wstring opt = lower(parts[i].substr(0, parts[i].find_first_of(L" \t")));
+            std::wstring arg = parts[i].size() > opt.size() ? trim(parts[i].substr(opt.size())) : std::wstring();
+            if (opt == L"tested") tested.insert(exe);
+            else if (opt == L"untested") tested.erase(exe);
+            else if (opt == L"saves" && !arg.empty()) runner_saves.emplace_back(exe, arg);
+        }
+    }
+
+    bool is_tested(const std::wstring& exe_lower) const {
+        for (auto& t : tested)
+            if (wildcard_match(t.c_str(), exe_lower.c_str())) return true;
+        return false;
+    }
+
+    // The "saves" places for one runner: the general ones, then the ones given on its own runner line.
+    std::vector<std::wstring> saves_for(const std::wstring& exe_lower) const {
+        std::vector<std::wstring> out = saves;
+        for (auto& [pattern, folder] : runner_saves)
+            if (!exe_lower.empty() && wildcard_match(pattern.c_str(), exe_lower.c_str())) out.push_back(folder);
+        return out;
     }
 
     bool is_pattern(const std::wstring& e) const { return e.find_first_of(L"*?") != std::wstring::npos; }
@@ -583,7 +626,7 @@ private:
         r.name = name ? *name : !exe.empty() ? file_stem(exe) : n.substr(n.find_last_of(L'\\') + 1);
         r.source = source;
         r.running = running;
-        r.tested = list_.tested.count(lower(exe)) > 0;
+        r.tested = !exe.empty() && list_.is_tested(lower(exe));
         found_.push_back(r);
     }
 
@@ -741,15 +784,16 @@ private:
     ULONGLONG start_ = 0;
 };
 
-// runners.txt and conflicts.txt, each built in, next to the installer and the newest copy on GitHub.
+// runners.txt and conflicts.txt, each built in, the newest copy on GitHub and the one next to the installer.
 RunnerList build_runner_list(bool online) {
     RunnerList list;
     for (auto [id, file, url, marker] : {std::tuple{IDR_RUNNERS, L"runners.txt", kRunnersUrlPath, "runner "},
                                          std::tuple{IDR_CONFLICTS, L"conflicts.txt", kConflictsUrlPath, "conflict "}}) {
+        // the player's own file last, so its lines win (a runner set to tested, its save folder, a new name)
         list.add_text(load_resource(id));
+        if (online) list.add_text(fetch_online_list(url, marker));
         std::string local = read_file(join(exe_dir(), file), 256 * 1024);
         if (!local.empty()) list.add_text(local);
-        if (online) list.add_text(fetch_online_list(url, marker));
     }
     return list;
 }
@@ -1136,7 +1180,7 @@ std::vector<std::wstring> save_titles(const std::wstring& data) {
 // The save folders (larp's "data" folders) this runner may use: every "saves" line that exists and holds saves.
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
-    for (std::wstring line : list.saves) {
+    for (std::wstring line : list.saves_for(lower(r.exe))) {
         auto put = [&](const std::wstring& key, const std::wstring& value) {
             for (size_t at; (at = line.find(key)) != std::wstring::npos;) line.replace(at, key.size(), value);
         };
@@ -1618,6 +1662,7 @@ enum HotId {
     HOT_KEEP_TOGGLE,
     HOT_REMOVE_VISE_TOGGLE,
     HOT_BACKUPS,
+    HOT_OWN_RUNNERS,
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
@@ -2092,6 +2137,8 @@ void draw_sidebar(Graphics& gc, float H) {
     // Quiet links at the bottom.
     float ly = H - g.s(24) - g.s(32);
     link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
+    if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.txt: tested, save folders, names
+        link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Runner settings (runners.txt)", HOT_OWN_RUNNERS);
 }
 
 // ---- pages ----
@@ -2735,6 +2782,43 @@ void redraw() { InvalidateRect(g.hwnd, nullptr, FALSE); }
 
 // ---- actions ----
 
+// The player's own runners.txt next to the installer: its lines are read last, so they change the built-in
+// list. "Runner settings" writes this starter file when there is none and opens it in Notepad.
+const char* const kOwnRunnersTemplate =
+    "# Your own runner settings for the ExtendedShops setup.\r\n"
+    "# This file sits next to the setup program. The setup reads it after its built-in list, so a line here\r\n"
+    "# changes or adds to that list. Save the file, then press \"Search again\" in the setup.\r\n"
+    "# The full list with every line type: https://github.com/iMex6K/ExtendedShops/blob/main/tools/installer/runners.txt\r\n"
+    "#\r\n"
+    "# A runner, with options after | (all optional):\r\n"
+    "#   runner <program.exe> <Name shown> | tested | saves <folder with the save data>\r\n"
+    "#     tested   = shown as tested instead of \"Untested\"   (untested = the other way round)\r\n"
+    "#     saves    = where this runner keeps its saves; the setup backs them up before each install.\r\n"
+    "#                The folder holds <title id>\\saves, e.g. %LOCALAPPDATA%\\larp\\data\r\n"
+    "#                <runner> = the runner's folder, <exe> = its program name without .exe\r\n"
+    "# More places to search:   look <folder>      (* = any folder name, ?:\\ = every drive)\r\n"
+    "# A program that is never the runner:   skip <program.exe>\r\n"
+    "#\r\n"
+    "# Examples (remove the # in front to use one):\r\n"
+    "# runner vodka.exe Vodka | tested | saves %LOCALAPPDATA%\\larp\\data\r\n"
+    "# runner whiskey.exe Whiskey | tested\r\n"
+    "# runner myfork.exe My fork | saves <runner>\\..\\data\r\n"
+    "# look D:\\Spiele\\*\r\n";
+
+void open_own_runner_list(HWND owner) {
+    std::wstring file = join(exe_dir(), L"runners.txt");
+    if (!file_exists(file)) {
+        std::wstring err;
+        if (!write_file_atomic(file, kOwnRunnersTemplate, std::strlen(kOwnRunnersTemplate), err)) {
+            MessageBoxW(owner, (L"Could not write " + file + L"\n" + err + L"\n\nMove the setup into a folder of yours (Desktop, "
+                                L"Downloads) and try again.").c_str(), L"ExtendedShops", MB_OK | MB_ICONWARNING);
+            return;
+        }
+    }
+    ShellExecuteW(owner, L"open", L"notepad.exe", (L"\"" + file + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+
 void start_scan() {
     if (g.scanning) return;
     g.scanning = true;
@@ -2991,6 +3075,7 @@ void on_click(int id) {
     case HOT_VISE_TOGGLE: g.install_vise = !g.install_vise; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
+    case HOT_OWN_RUNNERS: open_own_runner_list(g.hwnd); break;
     case HOT_BACKUPS: {
         std::wstring dir = backup_root();
         if (!dir.empty() && make_dirs(dir)) ShellExecuteW(g.hwnd, L"open", dir.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
