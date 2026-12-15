@@ -2,6 +2,7 @@
 // plugins\ExtendedShops\data\ (see recorder.hpp). Rows are only added: a row already in a file is not written again,
 // in this game start or a later one.
 #include "dev/recorder_internal.hpp"
+#include "game/mod_files.hpp"
 
 #include <windows.h>
 
@@ -70,7 +71,8 @@ DataFile g_items{L"items.tsv",
 DataFile g_properties{L"kit_properties.tsv", "item\tproperty\tanswer\tcells\tcharacter\tgame\tmod\tseen", 4, {}, false};
 DataFile g_texts{L"texts.tsv", "label\twords\titem\tcharacter\tgame\tmod\tseen", 2, {}, false};
 
-std::wstring data_folder() { return settings().folder + L"data\\"; }
+// dev\ (1.1.0; before: data\, which now holds the player's files)
+std::wstring data_folder() { return mod_place(ModPlace::Dev); }
 
 std::string key_of(const std::string& row, size_t columns)
 {

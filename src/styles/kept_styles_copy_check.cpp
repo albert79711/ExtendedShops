@@ -11,6 +11,8 @@
 // corrections go to category_fixes.txt (shop/category_fixes.hpp), which the shop tabs read at the next game start.
 #include "styles/kept_styles_internal.hpp"
 
+#include "game/mod_files.hpp"
+
 #include "generated/appearance_items.hpp"
 #include "generated/hair_duplicates.hpp"
 #include "generated/identical_styles.hpp"
@@ -99,7 +101,6 @@ constexpr uint64_t kPlayStepMs = 1500; // dev.108 (Nico: "schneller durchkommen"
 constexpr uint64_t kWornPollMs = 250;  // how often the worn check reads the ped while the style is coming
 constexpr uint64_t kWornWaitMs = 4000; // after this it says "not worn"
 std::atomic<int> g_copy_gen{0};        // the panel draws again when it changes
-std::wstring g_folder;                 // plugins\ExtendedShops\ (from the random look's backup file)
 // Started from the mod window (kept_styles_start_check): 1 copy check, 2 sort, asked at g_start_asked_at; the
 // script thread starts it once the window is closed and random mode's first roll is on.
 std::atomic<int> g_start_asked{0};
@@ -597,7 +598,7 @@ void put_on_shown_style()
     g_copy_gen.fetch_add(1);
 }
 
-std::wstring summary_file() { return g_folder + L"copy_check.txt"; }
+std::wstring summary_file() { return mod_file(ModPlace::Data, L"copy_check.txt"); }
 
 // The summary: every group with its verdict, so Nico can send one file (written anew after each verdict).
 void write_summary()
@@ -866,8 +867,6 @@ void copy_check_start(bool sort)
         return;
     }
     copy_log("start asked");
-    const std::wstring backup = backup_file();
-    g_folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
     // Fix categories are made anew each time: the corrections of last time moved styles to other kinds.
     if (g_groups.empty() || sort || g_sorting) {
         const uint64_t since = GetTickCount64();
@@ -1121,8 +1120,7 @@ void copy_check_self_test_tick()
         if (!dev_triggers() || now < next_look)
             return;
         next_look = now + 2000;
-        const std::wstring backup = backup_file();
-        const std::wstring folder = backup.substr(0, backup.find_last_of(L"\\/") + 1);
+        const std::wstring folder = mod_folder(); // developer request files stay at the top
         // sort_check.request: the same with Fix categories (one style filed under the next kind and back again)
         std::wstring request = folder + L"copy_check.request";
         sorting = GetFileAttributesW(request.c_str()) == INVALID_FILE_ATTRIBUTES;

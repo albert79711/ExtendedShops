@@ -47,6 +47,9 @@ say in the pull request what you tried there.
 - Every thread of the mod can be told to stop and is waited for at the unload with a time limit
   (`join_thread_within`); no detached threads.
 - Test triggers (`*.request` files) only work with `developer=1`.
+- Files the mod writes go into the folders of `game/mod_files.hpp` (`data\`, `converter\`, `cache\`, `reports\`,
+  `dev\`); at the top of `plugins\ExtendedShops\` only the ini, the main log, the Setup's files and `*.request`. A
+  file that used to live elsewhere gets a line in `plugin/folder_migration.cpp`, which moves it at the start.
 - Developer tools beside a feature only run with `developer=1` and are described in their own page under `docs/`,
   not in the guide or the changelog.
 - Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`.

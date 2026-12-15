@@ -1,6 +1,8 @@
 // Developer research on booked styles (dev.75+): where each booked item sits in the inventory (under the shops'
 // appearance parent or not), and the test of refused tattoos put on alone (tattoo_alone.request).
 #include "styles/kept_styles_internal.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 
@@ -110,8 +112,7 @@ TattooTest g_tattoo_test;
 
 std::vector<uint32_t> read_request_kits(const wchar_t* name)
 {
-    const size_t slash = g_file.find_last_of(L"\\/");
-    const std::wstring path = (slash == std::wstring::npos ? std::wstring() : g_file.substr(0, slash + 1)) + name;
+    const std::wstring path = mod_folder() + name; // developer request files stay at the top
     std::vector<uint32_t> kits;
     std::FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)

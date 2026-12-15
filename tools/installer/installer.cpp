@@ -1517,6 +1517,28 @@ bool report_backup(const BackupResult& b, Report report) {
     return true;
 }
 
+// Program files an earlier version put where this one no longer has them (1.1.0: esconvert.exe and
+// convert_models.txt moved into plugins\ExtendedShops\converter\): only what the old installed.txt lists under
+// plugins\ExtendedShops\ and this payload does not carry. A file in use (the converter running) stays; the mod
+// drops it at its next start.
+template <class Report>
+void drop_files_moved_in_this_version(const std::wstring& runner_dir, Report report) {
+    std::string listed = read_file(join(runner_dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
+    for (size_t at = 0; at < listed.size();) {
+        size_t nl = listed.find('\n', at);
+        std::string line = listed.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
+        at = nl == std::string::npos ? listed.size() : nl + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        if (line.rfind("file ", 0) != 0 || line.find("..") != std::string::npos) continue;
+        std::wstring rel = widen(line.substr(5));
+        if (lower(rel).rfind(L"plugins\\extendedshops\\", 0) != 0) continue;
+        bool still_shipped = false;
+        for (const auto& f : g_payload) still_shipped = still_shipped || lower(f.rel) == lower(rel);
+        if (still_shipped) continue;
+        if (DeleteFileW(join(runner_dir, rel).c_str())) report(InstallStep{true, L"Old place of " + rel + L" cleared"});
+    }
+}
+
 template <class Report>
 bool install_into(Runner r, bool want_vise, const RunnerList& list, std::set<std::wstring>& backed_up, BackupResult& backup,
                   Report report) {
@@ -1544,6 +1566,7 @@ bool install_into(Runner r, bool want_vise, const RunnerList& list, std::set<std
             }
         }
     }
+    drop_files_moved_in_this_version(r.dir, report);
     bool files_ok = true;
     // The .asi goes last: with VISE's plugin watch the running game reloads it at once, and its pictures and
     // tools must already be the new ones by then.
@@ -1739,6 +1762,8 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
         // Only the mod's own program files and logs; the player's files stay. Which files: what this program
         // carries, what installed.txt lists, and the usual set (for builds copied in by hand).
         std::vector<std::wstring> files = {L"plugins\\ExtendedShops\\logo.png", L"plugins\\ExtendedShops\\symbol.png",
+                                           L"plugins\\ExtendedShops\\converter\\convert_models.txt",
+                                           L"plugins\\ExtendedShops\\converter\\esconvert.exe",
                                            L"plugins\\ExtendedShops\\convert_models.txt", L"plugins\\ExtendedShops\\esconvert.exe"};
         for (const auto& f : g_payload) files.push_back(f.rel);
         std::string listed = read_file(join(r.dir, L"plugins\\ExtendedShops\\installed.txt"), 1 << 16);
@@ -1769,6 +1794,7 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
             } while (FindNextFileW(h, &fd));
             FindClose(h);
         }
+        RemoveDirectoryW(join(r.dir, L"plugins\\ExtendedShops\\converter").c_str());  // only when empty
         std::wstring own = join(r.dir, L"plugins\\ExtendedShops");
         if (dir_exists(own) && !RemoveDirectoryW(own.c_str()))  // only goes when nothing of the player's is left
             report(InstallStep{true, L"Kept your settings and lists in plugins\\ExtendedShops"});

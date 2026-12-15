@@ -32,9 +32,10 @@ if [[ ! -f "$payload/plugins/ExtendedShops.asi" ]]; then
     cp "$root/assets/logo/logo_256.png" "$payload/plugins/ExtendedShops/logo.png"
     cp "$root/assets/symbol/symbol.png" "$payload/plugins/ExtendedShops/symbol.png"
     if [[ -d "$root/assets/vise-scripts" ]]; then mkdir -p "$payload/scripts"; cp -r "$root/assets/vise-scripts/." "$payload/scripts/"; fi
-    [[ -f "$root/assets/convert/convert_models.txt" ]] && cp "$root/assets/convert/convert_models.txt" "$payload/plugins/ExtendedShops/"
+    mkdir -p "$payload/plugins/ExtendedShops/converter"
+    [[ -f "$root/assets/convert/convert_models.txt" ]] && cp "$root/assets/convert/convert_models.txt" "$payload/plugins/ExtendedShops/converter/"
     for exe in "$root/build/esconvert.exe" "$root/tools/esconvert/target/x86_64-pc-windows-gnu/release/esconvert.exe"; do
-        if [[ -f "$exe" ]]; then cp "$exe" "$payload/plugins/ExtendedShops/"; break; fi
+        if [[ -f "$exe" ]]; then cp "$exe" "$payload/plugins/ExtendedShops/converter/"; break; fi
     done
 fi
 

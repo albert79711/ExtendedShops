@@ -1,6 +1,6 @@
 #pragma once
 // Style converter (0.32.13x): NPC hair, piercings and grillz made for the other body are converted from the
-// user's own game files by esconvert.exe (tools/esconvert) into plugins\ExtendedShops\converted\, in the
+// user's own game files by esconvert.exe (tools/esconvert) into plugins\ExtendedShops\converter\converted\ (1.1.0), in the
 // background at low priority; body_fit streams them under the original model names (see body_fit.cpp, Repl).
 #include <cstdint>
 #include <string>
@@ -20,6 +20,7 @@ bool convert_sizes_real(); // counts/sizes from the last complete run (else the 
 bool convert_kind_wanted(int kind);
 void convert_set_kind(int kind, bool on);
 bool convert_running();
+bool esconvert_running_elsewhere();     // an esconvert of this or an earlier copy of the mod is at work
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
 void convert_wipe(bool redo); // Deletes every fitted style (files at the next start); redo = convert anew at once

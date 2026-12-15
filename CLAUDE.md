@@ -28,6 +28,12 @@
     Some scripts read the game's own files (for example `tools/gen_identical_styles.py` reads
     `character_kits_streamed.zmt`); a readable list of what such a script found goes to `docs/styles/`.
 - Includes name the module: `#include "game/game_calls.hpp"`. A unit's own header comes first.
+- The player's folder `plugins\ExtendedShops\` (1.1.0): at the top only the ini, `ExtendedShops.log`, the Setup's
+  files and the developer's `*.request` files; every other file the mod writes gets its place through
+  `game/mod_files.hpp` (`data\` what the player made, `converter\` the converter and everything beside its list,
+  `cache\` what the mod learned and can learn again, `reports\` what is written to be read or sent, `dev\`
+  developer output; `logs\`, `update\` as before). A file an earlier version wrote elsewhere gets its line in
+  `plugin/folder_migration.cpp`, which moves it at the start (never deletes the player's files).
 - `tests/` tests, `tools/` generators, the installer and the search of recordings (`logq.py`), `docs/` the guide
   (source of the wiki) and pictures, `assets/` what ships beside the .asi, `third_party/` other people's code with
   its licence.
@@ -102,7 +108,7 @@
   `[Developer] update_test_folder`, `plugin/update_test_source.hpp`, `tools/make_update_test.py`,
   `docs/update-test.md`); the same flow and checks, only the source differs.
 - The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
-  scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
+  scenes (Ctrl+F9 or `scene.request`) and shop tile data (`dev\*.tsv`); `tools/logq.py` searches it
   (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)
   instead of a log of its own.
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
@@ -156,7 +162,7 @@
   `Fixed`, `Security` in that order, one entry per change, written for players. An entry is one short line (a bold
   topic and what changed, no causes, numbers only where they matter): the game shows the notes full screen and a
   player skims them (Nico 2026-12-15); details belong in the guide. Each section opens with
-  `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
+  `### Highlights`, three to six short lines of what matters most; keep it current with each entry. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything
   read once per game). The mod's auto-update reads that line (`plugin/release_info.cpp`); when unsure, say yes.

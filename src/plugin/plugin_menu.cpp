@@ -1,5 +1,6 @@
 // The mod's own menu window: its pages and rows, what a changed row does, and the settings written back to the ini.
 #include "plugin/plugin_internal.hpp"
+#include "game/mod_files.hpp"
 
 namespace es_plugin {
 
@@ -192,7 +193,7 @@ bool g_convert_on_finish = false; // the setup's preset wants the styles fitted:
 
 bool converted_files_present()
 {
-    FILE* f = _wfopen((g_dir + L"converted.txt").c_str(), L"r");
+    FILE* f = _wfopen((extshops::mod_place(extshops::ModPlace::Converter) + L"converted.txt").c_str(), L"r");
     if (!f)
         return false;
     char line[128] = {};
@@ -800,13 +801,19 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                        "Nothing is sent by the mod: drag the zip into the form (or paste it), write what happened "
                        "and submit. You need a GitHub account."));
         about.rows.push_back(
+            action_row("open_mod_folder", "Open the mod folder",
+                       "Opens plugins\\ExtendedShops in Explorer: the settings (ExtendedShops.ini) and the main log at "
+                       "the top, your kept styles, sorting and cameras in data\\, the fitted styles in converter\\, "
+                       "what the mod learned from the game in cache\\ (made again when deleted), reports and exports "
+                       "in reports\\, the logs in logs\\."));
+        about.rows.push_back(
             action_row("mod_info", "Show mod info and settings",
                        "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
                        "(also written to ExtendedShops.log for bug reports)."));
         about.rows.push_back(
             toggle_row("worn", "Worn styles panel",
                        "A panel at the right edge lists every style you wear (name, number, kind). Also "
-                       "written to ExtendedShops_worn_styles.txt for bug reports.",
+                       "written to reports\\ExtendedShops_worn_styles.txt for bug reports.",
                        g_info_worn_on.load(), false));
         about.rows.back().recommended.clear();
         about.rows.back().changed = false;
@@ -817,7 +824,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         if (s.developer) {
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data",
-                                            "Writes ExtendedShops_dump.txt for the generators in tools/."));
+                                            "Writes dev\\ExtendedShops_dump.txt for the generators in tools/."));
             about.rows.push_back(
                 action_row("dev_update_popup", "Show the update popup now",
                            "Opens the update popup at once, as at game start, also after a hot reload or "
@@ -964,8 +971,8 @@ void write_problem_report()
     r += std::string("Conversion running: ") + (extshops::convert_running() ? "yes" : "no") + "\n\n";
     r += "== Switches ==\n" + extshops::describe_switches(s) + "\n";
     r += "== ExtendedShops.ini ==\n" + file_tail(g_ini, 64 * 1024) + "\n";
-    r += "== Worn styles (last written list) ==\n" + file_tail(g_dir + L"ExtendedShops_worn_styles.txt", 32 * 1024) +
-         "\n";
+    r += "== Worn styles (last written list) ==\n" +
+         file_tail(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"), 32 * 1024) + "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== logs\\summary.txt ==\n" + file_tail(extshops::log_folder() + L"summary.txt", 16 * 1024) + "\n";
     pack_problem_report(r, now);
@@ -1181,6 +1188,11 @@ void gui_do(const extshops::GuiInput& in)
         menu_message("Checking for updates ...", "update-now");
     } else if (id == "report") {
         write_problem_report();
+    } else if (id == "open_mod_folder") {
+        // without the last backslash: before the closing quote it would escape it
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"\"" + g_dir.substr(0, g_dir.size() - 1) + L"\"").c_str(),
+                      nullptr, SW_SHOWNORMAL);
+        log_line("menu window: mod folder opened");
     } else if (id == "mod_info") {
         const std::string lines = mod_info_lines();
         log_line("mod info:\n" + lines);
@@ -1282,7 +1294,8 @@ void gui_main_tick(double dt)
         static double read = 0.0;
         if ((read += dt) >= 0.5) {
             read = 0.0;
-            if (FILE* f = _wfopen((g_dir + L"convert_progress.txt").c_str(), L"r")) {
+            if (FILE* f = _wfopen(
+                    (extshops::mod_place(extshops::ModPlace::Converter) + L"convert_progress.txt").c_str(), L"r")) {
                 unsigned done = 0, total = 0;
                 unsigned long long bytes = 0;
                 char st[64] = {};

@@ -151,7 +151,7 @@ for r in csv.DictReader(open(os.path.join(repo, "docs/styles/style_rigs.csv"))):
     h = mmh3.hash64(r["model name"].lower(), 0, signed=False)[0]
     if h in models and int(r["kit"], 16) not in kits:
         kits[int(r["kit"], 16)] = models[h]
-# Kits whose model the mod saw in the running game (plugins\\ExtendedShops\\hair_kit_models.txt, collected in
+# Kits whose model the mod saw in the running game (plugins\\ExtendedShops\\cache\\hair_kit_models.txt, collected in
 # docs/styles/hair_kit_models.txt): the barber's tabs by hair kind sort every NPC hairstyle by this table, also the
 # ones that are not in the kit store when the menu is made.
 for line in open(os.path.join(repo, "docs/styles/hair_kit_models.txt")):

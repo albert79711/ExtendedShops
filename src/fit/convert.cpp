@@ -1,5 +1,7 @@
 #include <filesystem>
 #include "fit/convert.hpp"
+
+#include "game/mod_files.hpp"
 #include "game/thread_stop.hpp"
 #include "game/log.hpp"
 #include "game/state_file.hpp"
@@ -168,13 +170,15 @@ std::wstring find_game(uintptr_t base)
 // Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt.
 HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
 {
-    const std::wstring exe = g_dir + L"esconvert.exe";
+    // The Setup's files: in converter\ (1.1.0), at the top in a folder an earlier version left untidied
+    const std::wstring exe = mod_file(ModPlace::Converter, L"esconvert.exe");
     if (!exists(exe)) {
         log("esconvert.exe is missing in " + narrow(g_dir));
         return nullptr;
     }
     std::wstring cmd = L"\"" + exe + L"\" --game \"" + g_game.substr(0, g_game.size() - 1) + L"\" --out \"" +
-                       g_dir.substr(0, g_dir.size() - 1) + L"\" --list \"" + g_dir + L"convert_models.txt\" " + extra;
+                       g_dir.substr(0, g_dir.size() - 1) + L"\" --list \"" +
+                       mod_file(ModPlace::Converter, L"convert_models.txt") + L"\" " + extra;
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
     HANDLE err = CreateFileW((g_dir + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(),
                              GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -312,7 +316,7 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
                                  g_ini.c_str());
         g_bytes[k] = _wcstoui64(b, nullptr, 10);
     }
-    if (FILE* f = _wfopen((g_dir + L"convert_models.txt").c_str(), L"r")) {
+    if (FILE* f = _wfopen(mod_file(ModPlace::Converter, L"convert_models.txt").c_str(), L"r")) {
         char line[400];
         while (fgets(line, sizeof line, f)) {
             char name[300], kind[32];
@@ -361,7 +365,6 @@ void convert_set_kind(int k, bool on)
 }
 bool convert_running() { return g_proc != nullptr; }
 
-bool esconvert_running_elsewhere();
 void convert_start(bool fresh)
 {
     if (g_proc || esconvert_running_elsewhere()) {
@@ -544,7 +547,6 @@ static std::wstring all_kinds()
         k += (k.empty() ? L"" : L",") + std::wstring(kKindKey[i]);
     return k;
 }
-bool esconvert_running_elsewhere();
 // a short run for the reported styles only (no full conversion running)
 static void start_priority_run()
 {
@@ -788,14 +790,14 @@ void convert_tick(double dt)
         }
     }
     // test triggers (developer=1 only, dev_triggers.hpp)
-    if (dev_triggers() && exists(g_dir + L"convert.request")) {
+    if (dev_triggers() && exists(mod_folder() + L"convert.request")) {
         // optional content: the kinds to convert ("grillz,piercings"), else the chosen ones
         char kinds[128] = {};
-        if (FILE* f = _wfopen((g_dir + L"convert.request").c_str(), L"r")) {
+        if (FILE* f = _wfopen((mod_folder() + L"convert.request").c_str(), L"r")) {
             fgets(kinds, sizeof kinds, f);
             fclose(f);
         }
-        DeleteFileW((g_dir + L"convert.request").c_str());
+        DeleteFileW((mod_folder() + L"convert.request").c_str());
         bool saved[kConvKinds];
         const bool given = strlen(kinds) > 2;
         for (int k = 0; k < kConvKinds; ++k) {
@@ -809,13 +811,13 @@ void convert_tick(double dt)
                 g_want[k] = saved[k];
     }
     // developer (0.32.199): esconvert.request holds extra arguments for a research run (e.g. --findkits findkits.txt)
-    if (dev_triggers() && exists(g_dir + L"esconvert.request")) {
+    if (dev_triggers() && exists(mod_folder() + L"esconvert.request")) {
         wchar_t extra[512] = {};
-        if (FILE* f = _wfopen((g_dir + L"esconvert.request").c_str(), L"r")) {
+        if (FILE* f = _wfopen((mod_folder() + L"esconvert.request").c_str(), L"r")) {
             fgetws(extra, 511, f);
             fclose(f);
         }
-        DeleteFileW((g_dir + L"esconvert.request").c_str());
+        DeleteFileW((mod_folder() + L"esconvert.request").c_str());
         std::wstring e = extra;
         while (!e.empty() && (e.back() == L'\n' || e.back() == L'\r'))
             e.pop_back();
@@ -826,8 +828,8 @@ void convert_tick(double dt)
             log("research run of esconvert started: " + narrow(e));
         }
     }
-    if (dev_triggers() && exists(g_dir + L"convert_measure.request")) {
-        DeleteFileW((g_dir + L"convert_measure.request").c_str());
+    if (dev_triggers() && exists(mod_folder() + L"convert_measure.request")) {
+        DeleteFileW((mod_folder() + L"convert_measure.request").c_str());
         g_game = find_game(g_base);
         log("game folder " + narrow(g_game));
         for (int k = 0; k < kConvKinds; ++k)

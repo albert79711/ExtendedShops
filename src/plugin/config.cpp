@@ -93,7 +93,7 @@ constexpr Switch kSwitches[] = {
     {L"book_npc_styles", L"book_npc_hair", &RuleSettings::book_npc_styles,
      "1: a bought NPC style goes into the inventory like a real one, so the game keeps it on."},
     {L"redress_after_load", nullptr, &RuleSettings::redress_after_load,
-     "1: the mod also remembers bought NPC styles itself (KeptStyles.txt) and puts them back on after a saved\n"
+     "1: the mod also remembers bought NPC styles itself (data\\KeptStyles.txt) and puts them back on after a saved\n"
      ";    game was loaded."},
     {L"npc_outfits", nullptr, &RuleSettings::npc_outfits,
      "1: loads one outfit of an NPC model when a style it holds is shown in a shop or worn (the game only has\n"

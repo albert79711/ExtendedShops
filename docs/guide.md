@@ -90,8 +90,8 @@ how it works inside. For the short version, see the [README](../README.md).
    bin\plugins\ExtendedShops.asi                 the mod, loaded by VISE
    bin\plugins\ExtendedShops\logo.png            picture for the tiles of NPC styles
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
-   bin\plugins\ExtendedShops\esconvert.exe       the converter that fits styles to your body
-   bin\plugins\ExtendedShops\convert_models.txt  the list of models it converts
+   bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body
+   bin\plugins\ExtendedShops\converter\convert_models.txt  the list of models it converts
    bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
    bin\scripts\ExtendedShops\pause_icon.png      its picture
    ```
@@ -380,7 +380,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
 | **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
-| **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
+| **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), **Open the mod folder**, mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
 Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
 to the other one. The column not in use is drawn faded.
@@ -524,7 +524,9 @@ in [`assets/logo`](../assets/logo).
 
 ### Files
 
-All in `bin\plugins\ExtendedShops\`:
+All in `bin\plugins\ExtendedShops\`. At the top only the settings, the main log and the setup's files; the rest is in
+folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versions there, nothing is deleted).
+**About > Open the mod folder** in the mod's window opens it.
 
 <details>
 <summary><b>All files</b></summary>
@@ -534,18 +536,13 @@ All in `bin\plugins\ExtendedShops\`:
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
-| `install_check_seen.txt` | The clashing mods the install check has already told you about (each is told once) |
-| `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
-| `TattooCameras.txt` | The cameras you picked for NPC tattoos |
-| `catalog.txt` | Shop lists and items the mod learned while you played |
-| `RandomLookBackup.txt`, `UnderwearBackup.txt` | Your own look while the random look or underwear mode is on, so it comes back even after a crash |
-| `UnderwearLook.txt` | The underwear sets for the random look |
-| `esconvert.exe`, `convert_models.txt` | The converter and the list of models it converts |
-| `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
-| `reported_styles.txt` | Styles you reported as looking wrong |
-| `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong) and the folder `converted\` with the fitted copies |
+| folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
+| folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
-| `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Your sorting from the Sort & check page: styles moved to another tab, styles checked for copies, the export of both |
+| folder `dev\` | Only with `developer=1`: dumps and tables of the developer tools |
+| `before-1.1.0\` in a folder | Only when the update to 1.1.0 found a file twice (the old one at the top and a newer one in its folder): the old one is kept there. Nothing in it is used; delete it when everything works |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
@@ -660,7 +657,7 @@ How to decide:
   ponytail under **Ponytails**.
 - Not sure? Press <kbd>A</kbd> on the tab it is in and go on. A wrong move does more harm than none.
 
-Your moves are saved at once in `category_fixes.txt` beside the ini. The shops show them **after a game restart**.
+Your moves are saved at once in `data\category_fixes.txt`. The shops show them **after a game restart**.
 
 ### Find styles that look the same
 
@@ -685,14 +682,14 @@ In **U1** and **U2** each row is one colour: mark every colour that looks differ
 (**All others same**). <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> / <kbd>PgUp</kbd> <kbd>PgDn</kbd>
 moves the style shown one place up or down, so that similar styles stand side by side.
 
-Your answers are saved in `copy_check.txt` beside the ini. Of a group you called the same, the shops list only the
+Your answers are saved in `data\copy_check.txt`. Of a group you called the same, the shops list only the
 first style **from the next game start**, in every tab (a style of the game always stays). The Sort & check page
 shows how far you got ("12 of 485 groups checked").
 
 ### Send in your sorting
 
 1. On the Sort & check page press **Export my sorting**. It writes both lists into one file,
-   `plugins\ExtendedShops\exports\ExtendedShops_sorting_<date>_<time>.txt`, and opens the folder with the file marked.
+   `plugins\ExtendedShops\reports\exports\ExtendedShops_sorting_<date>_<time>.txt`, and opens the folder with the file marked.
    The file holds only the styles' keys and names, your answers and the mod's version, nothing about you or your PC.
 2. [Open a new issue on GitHub](https://github.com/iMex6K/ExtendedShops/issues/new) (a free GitHub account is
    needed), title it *Sorting export*, drag the file into the text box and submit. Add a line if a style caught your
@@ -770,6 +767,7 @@ scripts in `tools/`).
 | File | Purpose |
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
+| `folder_migration.cpp`, `mod_files.cpp` | Where the mod's files live (`data\`, `converter\`, `cache\`, `reports\`, `dev\`) and moving the files of versions before 1.1.0 there at the start |
 | `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `logs\reload.log` |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
 | `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp`, `markdown.cpp`, `notes_view.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in); the changelog full screen, read and laid out like GitHub's release page |
@@ -780,9 +778,9 @@ scripts in `tools/`).
 | `native_aliases.cpp` | NPC style keys in the item natives, purchase and preview watch, other look mods |
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
-| `category_fixes.cpp` | Kinds corrected by hand (`category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
-| `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `copy_check.txt`; a kept copy counts as its original |
-| `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
+| `category_fixes.cpp` | Kinds corrected by hand (`data\category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
+| `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `data\copy_check.txt`; a kept copy counts as its original |
+| `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`reports\shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
@@ -797,7 +795,7 @@ scripts in `tools/`).
 | `plugin_style_tools_page.cpp` | The Sort & check page: starts Sort styles and Find copies, their progress, the export |
 | `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
-| `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
+| `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `data\TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `game_call_mark.cpp`, `thread_stop.cpp` | The last game call (named at a crash, a hang and the unload); stopping the mod's threads at an unload with a time limit |
 | `process_end.cpp` | Tells a normal close of the game from a crash (hook on the process end), so converted styles stay on after a close |
@@ -806,7 +804,7 @@ scripts in `tools/`).
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
 | `style_dump.cpp`, `character_kit_scan.cpp`, `ui_research.cpp`, `hook_times.cpp` | Developer tools (only with `developer=1`) |
-| `recorder.cpp`, `recorder_scene.cpp`, `recorder_data.cpp`, `recorder_filter.cpp`, `recorder_internal.hpp`, `tools/logq.py` | Developer recorder (only with `developer=1`): the game's native calls with their triggers, scenes (<kbd>Ctrl</kbd>+<kbd>F9</kbd>), shop tile data in `data\`; `logq.py` searches it |
+| `recorder.cpp`, `recorder_scene.cpp`, `recorder_data.cpp`, `recorder_filter.cpp`, `recorder_internal.hpp`, `tools/logq.py` | Developer recorder (only with `developer=1`): the game's native calls with their triggers, scenes (<kbd>Ctrl</kbd>+<kbd>F9</kbd>), shop tile data in `dev\`; `logq.py` searches it |
 | `*_items.hpp`, `virtual_*.hpp`, `catalog_seed.hpp`, `alias_sites.hpp`, `npc_kit_models.hpp`, `npc_kit_categories.hpp`, `added_styles.hpp`, `hair_duplicates.hpp`, `identical_styles.hpp`, `tattoo_poses.hpp` | Generated tables (see `tools/`) |
 
 </details>
