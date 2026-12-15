@@ -204,4 +204,39 @@ void tattoo_alone_tick()
     }
 }
 
+// Developer: plugins\ExtendedShops\remove_item.request with item keys (hex): each is taken out of the played
+// character's inventory (_REMOVE_INVENTORY_ITEM_BY_GUID), 1.5 s later the log says what the inventory holds. Answers
+// whether a removed style can leave the inventory like a tattoo the game replaces (dev.87).
+void remove_item_probe_tick()
+{
+    static uint64_t last = 0, check_at = 0;
+    static uint32_t inventory = 0;
+    static std::vector<uint32_t> items;
+    const uint64_t now = GetTickCount64();
+    if (check_at && now >= check_at) {
+        check_at = 0;
+        for (const uint32_t item : items)
+            log("remove probe: %08X in inventory %08X 1.5 s later: count %u, equipped %d", item, inventory,
+                inventory_item_count(inventory, item), inventory_item_equipped(inventory, item));
+        items.clear();
+    }
+    if (!dev_triggers() || now - last < 2000)
+        return;
+    last = now;
+    std::vector<uint32_t> asked = read_request_kits(L"remove_item.request");
+    if (asked.empty())
+        return;
+    inventory = inventory_of_model(g_player_model.load());
+    for (const uint32_t item : asked) {
+        int64_t answer = -1;
+        const uint32_t before = inventory_item_count(inventory, item);
+        const bool sent = remove_inventory_item(inventory, item, &answer);
+        log("remove probe: %08X in inventory %08X (count %u): %s (answer %llX)", item, inventory, before,
+            sent ? "the game was asked to remove it" : "not held or call missing",
+            static_cast<unsigned long long>(answer));
+    }
+    items = asked;
+    check_at = now + 1500;
+}
+
 } // namespace extshops

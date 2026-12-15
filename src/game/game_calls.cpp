@@ -328,6 +328,7 @@ enum BookingCall : size_t {
     kItemsForSlot,
     kChildrenInSlotCount,
     kChildInSlot,
+    kRemoveItemByGuid,
     kBookingCallCount
 };
 constexpr NativeSite kBookingSites[kBookingCallCount] = {
@@ -336,6 +337,7 @@ constexpr NativeSite kBookingSites[kBookingCallCount] = {
     {"INVENTORY::_GET_ALL_INVENTORY_ITEMS_FOR_SLOT", 0x700BF7CCD29D042Bull, 0x03E849D0u},
     {"INVENTORY::INVENTORY_GET_CHILDREN_IN_SLOT_COUNT", 0x60C53ABAFCC11B47ull, 0x03E8A0D0u},
     {"INVENTORY::_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM", 0x4DA0A53541FEDA8Eull, 0x03E8A130u},
+    {"INVENTORY::_REMOVE_INVENTORY_ITEM_BY_GUID", 0x3785B81DE362C478ull, 0x04A8BFA0u},
 };
 Handler g_booking_handlers[kBookingCallCount] = {};
 
@@ -460,6 +462,22 @@ std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const 
             children.push_back(record);
     }
     return children;
+}
+
+// Takes the item's instance out of the inventory the way the scripts drop an item:
+// _REMOVE_INVENTORY_ITEM_BY_GUID(inventory, guid*) -> request (shared.cs func_21A3D4). A tattoo the game replaces
+// leaves the inventory too (count 0), so a removed style should. Research first (dev.87, remove_item.request).
+bool remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer)
+{
+    if (game_answer)
+        *game_answer = -1;
+    uint64_t guid[2], res[4];
+    if (!inventory_calls_ready() || !guid_of_item(inventory, item, guid) ||
+        !call_booking(kRemoveItemByGuid, {inventory, reinterpret_cast<uint64_t>(&guid[0])}, res))
+        return false;
+    if (game_answer)
+        *game_answer = static_cast<int64_t>(static_cast<int32_t>(res[0]));
+    return true;
 }
 
 BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer,

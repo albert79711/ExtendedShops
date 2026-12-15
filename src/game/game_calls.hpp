@@ -107,6 +107,8 @@ struct BookPlace {
 // Every entry _GET_ALL_INVENTORY_ITEMS_FOR_SLOT lists for the item (several slots or other items may come).
 std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like);
 bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place); // the first own one
+// Research (dev.87): takes the item's instance out of the inventory; false when it is not held or the call is missing.
+bool remove_inventory_item(uint32_t inventory, uint32_t item, int64_t* game_answer = nullptr);
 // Research: the 64-byte records of what a slot under a parent holds.
 std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const uint64_t (&parent)[2], uint32_t slot);
 // `place`: book into that place (the shops' way, the item can be worn); nullptr: by the pathset.
