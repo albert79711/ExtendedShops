@@ -598,9 +598,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
 - **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
   game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
-- **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
-  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-hairstyle fix above.
+- **Beards next to NPCs:** now and then a beard can still sit wrong (upper lip, chin) when an NPC a bit further away
+  wears the same beard. A fix is planned for a later update.
 - **Make-up tick after buying:** when you buy a make-up of another kind, the tick can stay on your old make-up until
   the menu is drawn again (for example when you move on), because the game knows only one worn make-up at a time.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
