@@ -469,7 +469,7 @@ namespace {
 void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
 {
     static uint64_t next = 0;
-    static size_t last_hash = 0;
+    static size_t last_hash[2] = {}; // per ped: only a changed look is written (dev.157: the player's every 1.5 s)
     static const uint64_t kit_type_probe = native_of(host, "MISC::_GET_KIT_TYPE");
     if (shop_menu_open() && GetTickCount64() >= next && kit_type_probe) {
         next = GetTickCount64() + 1500;
@@ -483,10 +483,9 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
             size_t h = static_cast<size_t>(who) * 7919u;
             for (uint32_t k : on)
                 h = h * 1000003u ^ k;
-            if (h == last_hash)
+            if (h == last_hash[who])
                 continue;
-            if (who == 0)
-                last_hash = h;
+            last_hash[who] = h;
             std::string line;
             for (uint32_t k : on) {
                 vise::NativeCall c;
