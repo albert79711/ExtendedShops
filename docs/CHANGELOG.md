@@ -92,6 +92,9 @@ Restart needed: yes
   barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+- When both characters have the same hairstyle (or other style), the one you play no longer wears the version
+  fitted to the other character's head: Jason's own French Crop after **Remove Mod Hairstyles** sat on him as if it
+  was made for Lucia while she kept the same cut.
 - The NPC hair colour tabs (by colour family) hold the same colours every time a barber is opened; a colour
   stood in two tabs or none before, depending on what the game had loaded. 36 more colours have a fixed family.
 - 26 NPC body tattoos of two kinds no studio sells (Alligator, Cherub) were in no tab; they are under the torso now.

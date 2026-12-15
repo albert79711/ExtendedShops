@@ -74,6 +74,7 @@ bool body_fit_any_stuck();
 std::string body_fit_stuck_text(); // "N slots: <hash/type> ..." for the log
 std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>& kits); // The other character's ped
 bool body_fit_companion_any_stuck();
+bool body_fit_companion_shares_slots(); // The other character holds a slot the played character needs
 // Kept styles of the other character (companion) and of the played one, every few seconds
 void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::vector<uint32_t>& own);
 bool body_fit_companion_refit(); // Parts of a kit the other character wears changed: dress that ped again

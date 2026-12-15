@@ -3004,8 +3004,9 @@ void book_parked_styles_back(uint32_t model, const std::vector<uint32_t>& held_w
 bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
 {
     static std::vector<uint32_t> parked;
-    static std::vector<uint32_t> stand_in; // the own hairstyle worn while a parked hairstyle is off
-    static std::vector<uint32_t> held;     // the parked styles the inventory held when they went off
+    static std::vector<uint32_t> stand_in;   // the own hairstyle worn while a parked hairstyle is off
+    static std::vector<uint32_t> held;       // the parked styles the inventory held when they went off
+    static std::vector<uint32_t> own_parked; // parked styles that are the own hairstyle (go back though not kept)
     static uint64_t parked_at = 0, looked = 0;
     static uint32_t parked_model = 0;
     static std::unordered_map<uint32_t, int> park_tries;
@@ -3025,6 +3026,9 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                                   : "shop");
         set_parked(parked_model, {});
         book_parked_styles_back(parked_model, held);
+        if (parked_model == model) // the own hairstyle is no kept style: the look check would not bring it back
+            g_put_on_extra.insert(g_put_on_extra.end(), own_parked.begin(), own_parked.end());
+        own_parked.clear();
         parked.clear();
     }
     if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
@@ -3058,6 +3062,16 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 // few rolls). Her own hairstyle stands in until the parked one goes on again.
                 if (std::any_of(parked.begin(), parked.end(), [](uint32_t k) { return is_hair_kit(k); }))
                     stand_in = own_hair_to_put_back(model);
+                // 1.1.0-dev.120: the parked style may be the own hairstyle itself (Jason's French Crop after Remove
+                // Mod Hairstyles, its slot still held the file fitted to Lucia's head): standing in for itself would
+                // keep the slot loaded. It goes back on with the parked styles instead.
+                own_parked.clear();
+                std::erase_if(stand_in, [&](uint32_t k) {
+                    if (std::find(parked.begin(), parked.end(), k) == parked.end())
+                        return false;
+                    own_parked.push_back(k);
+                    return true;
+                });
                 g_put_on_extra.insert(g_put_on_extra.end(), stand_in.begin(), stand_in.end());
                 log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of "
                     "their models (%s)%s",
@@ -3082,7 +3096,9 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 std::lock_guard<SafeMutex> g(g_mutex);
                 const auto it = g_kept.find(parked_model);
                 for (uint32_t kit : parked)
-                    if (it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end())
+                    if ((it != g_kept.end() &&
+                         std::find(it->second.begin(), it->second.end(), kit) != it->second.end()) ||
+                        std::find(own_parked.begin(), own_parked.end(), kit) != own_parked.end())
                         (kit_in_store_now(kit) ? wanted : waiting).push_back(kit);
             }
             if (!waiting.empty() && now - parked_at < 30000) {
@@ -3245,7 +3261,10 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
         ctries_of_switch = g_switches.load(std::memory_order_relaxed);
         ctries.clear();
     }
-    if (comp_ok && g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && !g_companion_due) {
+    // 1.1.0-dev.120: also in a shop when that ped holds a model the played character wears or looks at (one slot
+    // for both: the barber showed Jason's French Crop with the file fitted to Lucia's head while she kept it too)
+    if (comp_ok && g_state == Dress::Idle && (!shop_menu_open() || body_fit_companion_shares_slots()) &&
+        !g_in_loading && !g_companion_due) {
         if (cparked.empty() && now - clooked > 3000) {
             clooked = now;
             std::vector<uint32_t> theirs;

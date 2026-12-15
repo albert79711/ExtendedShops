@@ -1707,7 +1707,51 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
 }
 namespace {
 bool g_comp_refit = false;
+// g_mx held. A model has one slot for everyone: a model the played character keeps, wears or looks at in a shop
+// stays with the played character's file, also when the other character keeps the same kit. 1.1.0-dev.120 (Nico
+// 15:25 local 12-15): only the played character's KEPT styles counted; Jason's own game hairstyle (French Crop
+// A0803A27, put on by Remove Mod Hairstyles) is not kept, Lucia keeps the same kit, so its slot streamed the file
+// fitted to her head and Jason wore that.
+std::unordered_set<uint64_t> models_the_played_character_needs()
+{
+    std::vector<uint32_t> kits = g_need_kept_own;
+    kits.insert(kits.end(), g_need_worn.begin(), g_need_worn.end());
+    for (const auto& [kit, at] : g_need_prev)
+        kits.push_back(kit);
+    std::unordered_set<uint64_t> out;
+    for (size_t q : repl_of_kits(kits, 0))
+        out.insert(g_repl[q].hash);
+    return out;
 }
+size_t drop_models_the_played_character_needs(std::unordered_set<size_t>& comp)
+{
+    if (comp.empty())
+        return 0;
+    const std::unordered_set<uint64_t> mine = models_the_played_character_needs();
+    return std::erase_if(comp, [&](size_t q) { return mine.count(g_repl[q].hash) != 0; });
+}
+// g_mx held: the played character just put on or looked at a kit; slots it shares with the other character's
+// styles go back to the played character's file at once (not only at the next 5 s companion update)
+void give_shared_slots_to_played_character(uint32_t kit)
+{
+    const size_t n = drop_models_the_played_character_needs(g_comp);
+    if (!n)
+        return;
+    g_pass_redo = true;
+    if (g_log) {
+        char which[32] = "";
+        if (kit)
+            std::snprintf(which, sizeof which, " (kit %08X)", kit);
+        char line[240];
+        std::snprintf(
+            line, sizeof line,
+            "body fit: %zu parts the other character's styles share with the played character's look%s stream "
+            "the played character's files",
+            n, which);
+        g_log(line);
+    }
+}
+} // namespace
 bool body_fit_companion_refit()
 {
     std::lock_guard<std::mutex> l(g_mx);
@@ -1731,14 +1775,7 @@ void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::
     }
     const int other_rig = g_rig == 1 ? 2 : 1;
     std::unordered_set<size_t> comp = repl_of_kits(other, other_rig);
-    if (!comp.empty()) {
-        // a model the played character keeps as well stays with the played character's file
-        std::unordered_set<uint64_t> mine;
-        for (size_t q : repl_of_kits(own, 0))
-            mine.insert(g_repl[q].hash);
-        for (auto it = comp.begin(); it != comp.end();)
-            it = mine.count(g_repl[*it].hash) ? comp.erase(it) : std::next(it);
-    }
+    drop_models_the_played_character_needs(comp);
     // The other character's kits made for the played body (Jason's female box braids 8722E103 while
     // Lucia is played): their parts follow their own body too (hidden head poly of the other body), once their
     // slots stream that character's files
@@ -1889,8 +1926,22 @@ std::string body_fit_stuck_text()
 // character (g_comp) but are loaded with another shape (loaded before the swap, or the file was fitted anew)
 namespace {
 std::vector<size_t> g_cstuck_idx;
+// The other character's style shares a model with what the played character needs (dropped from g_comp) and its
+// slot is still loaded with the file fitted for the other character: that ped has to let go before the slot swaps
+bool comp_shares(size_t q)
+{
+    if (q >= g_repl.size() || g_comp.count(q))
+        return false;
+    const Repl& r = g_repl[q];
+    if (!r.ours || r.rig == g_rig || r.failed || r.never)
+        return false;
+    const uint32_t str = str_of(r.hash, r.type);
+    return str != 0xFFFFFFFF && slot_loaded(str);
+}
 bool comp_holds(size_t q)
 {
+    if (comp_shares(q))
+        return true;
     if (q >= g_repl.size() || !g_comp.count(q))
         return false;
     const Repl& r = g_repl[q];
@@ -1905,7 +1956,7 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
     std::vector<uint32_t> out;
     std::lock_guard<std::mutex> l(g_mx);
     g_cstuck_idx.clear();
-    if (!g_base || g_repl.empty() || !g_rig || g_comp.empty())
+    if (!g_base || g_repl.empty() || !g_rig)
         return out;
     bool any = false;
     for (size_t q : g_comp)
@@ -1913,6 +1964,8 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
             any = true;
             break;
         }
+    for (size_t q = 0; !any && q < g_repl.size(); ++q)
+        any = g_repl[q].ours && g_repl[q].rig != g_rig && comp_shares(q);
     if (!any)
         return out; // the usual case, cheap
     const int other_rig = g_rig == 1 ? 2 : 1;
@@ -1927,6 +1980,16 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
             out.push_back(kit);
     }
     return out;
+}
+bool body_fit_companion_shares_slots()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base || g_repl.empty() || !g_rig)
+        return false;
+    for (size_t q = 0; q < g_repl.size(); ++q)
+        if (g_repl[q].ours && g_repl[q].rig != g_rig && comp_shares(q))
+            return true;
+    return false;
 }
 bool body_fit_companion_any_stuck()
 {
@@ -2316,6 +2379,7 @@ void body_fit_on_preview(uint32_t kit)
         need_add_kit(g_need, kit, g_rig);
         if (g_need.size() != before)
             g_need_dirty = true;
+        give_shared_slots_to_played_character(kit);
     }
     swap_kit_now(kit);
     if (g_preview_queue.size() < 64)
@@ -2649,6 +2713,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             if (worn != g_need_worn || !g_need_ready) {
                 g_need_worn = std::move(worn);
                 need_rebuild();
+                give_shared_slots_to_played_character(0);
             }
         }
         need_save();
