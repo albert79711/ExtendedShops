@@ -13,63 +13,63 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- **Automatic updates:** the mod checks for new versions at game start and installs them while you play.
-- **Compatibility:** mod styles are saved like the game's own items, so other mods and the shops can change your look without the mod undoing it.
-- **Optimized NPC styles:** about 860 new NPC styles, 336 duplicates removed, and every type in its own shop tab.
-- **Style sorting:** players can move wrongly sorted styles and mark duplicates in the mod menu, and exported results go into the next update.
-- **Improved conversion:** hair, beards and grillz of the other character now fit Jason's and Lucia's heads.
-- **Setup:** detects many more runners and backs up your saves before installing.
+- **Automatic updates** in game
+- **Compatible with other mods:** styles saved like game items
+- **Optimized NPC styles:** about 860 new, 336 duplicates removed, own tab per type
+- **Style sorting** in the mod menu, players' results go into updates
+- **Improved conversion** of hair, beards and grillz
+- **Setup** finds more runners, backs up saves
 
 Restart needed: yes
 
 ### Added
 
-- **Automatic updates:** a popup at game start offers Start update, Later or Open changelog; downloads are checked against GitHub's SHA-256.
-- **New NPC styles:** about 860 beards, moustaches, beard and hair colours, make-ups, nails and tattoos.
-- **Sort & check page:** move NPC styles into the right tab, mark duplicates and export your results.
-- **Status and Logs pages:** show what the mod is doing, this session's errors and the log files.
-- **Install page:** shows whether the mod is installed correctly, and if not, why.
-- **Setup:** backs up your saves, checks every runner folder and detects more larp forks.
-- **Logs:** a separate file for each part of the mod, an error code for every warning and error, and a summary per session.
-- **Crash reports** show what the mod was doing when the game crashed.
-- **Open the mod folder** button on the About page.
+- **Automatic updates** with SHA-256 check
+- **About 860 NPC styles:** beards, moustaches, colours, make-ups, nails, tattoos
+- **Sort & check page:** sort styles, mark duplicates, export
+- **Status and Logs pages**
+- **Install page:** checks the installation
+- **Setup:** save backup, more runners and larp forks
+- **Logs:** one file per area, error codes, session summary
+- **Crash reports** name the last action
+- **Open mod folder** button on the About page
 
 ### Changed
 
-- **Saving:** mod styles are stored in the save like the game's own items, and the mod no longer puts them back when another mod or a shop changes your look.
-- **Shop tabs:** NPC hair by length and style, make-up, nails, piercings, beards and colours each have their own tab.
-- **Barber hair tabs:** NPC hairstyles are sorted by their main hair and the game's own length, so far fewer end up in the wrong tab.
-- **NPC make-up:** lipstick, eyeshadow, eyeliner, blush and other make-ups can be worn together.
-- **Duplicates removed:** 336 NPC styles that looked exactly like another style are gone, checked in game.
-- **Mod menu:** fewer tabs, two columns, buttons at the top.
-- **Remove Mod Styles** at the barber has one tile each for hair, beards and make-up.
-- **Report a problem** packs all logs into one zip and opens the GitHub bug report form.
-- **Mod folder:** only the settings and the main log stay at the top; the rest moves into `data`, `converter`, `cache` and `reports` at the first start.
-- Version numbers follow [Semantic Versioning](https://semver.org).
-- Log files from older versions are deleted, and the logs are quieter when nothing happens.
+- **Saving:** styles stored like game items, no more reapplying
+- **Shop tabs per type:** hair by length and style, make-up, nails, piercings, beards, colours
+- **Barber hair tabs:** better sorting by length
+- **NPC make-ups** can be combined
+- **336 duplicate NPC styles** removed
+- **Mod menu:** fewer tabs, two columns, buttons on top
+- **Remove Mod Styles:** one tile each for hair, beards, make-up
+- **Report a problem:** all logs in one zip, opens the GitHub bug form
+- **Mod folder** sorted into subfolders at first start
+- **Versions** follow [Semantic Versioning](https://semver.org)
+- **Logs:** old files deleted, less noise
 
 ### Fixed
 
-- **NPCs near the barber** keep their clothes when the mod changes their hairstyle.
-- **Hairstyle previews:** browsing no longer freezes the picture briefly, and NPC styles that were not loaded yet show almost at once.
-- **Beards on Lucia** no longer sit too high, clip into her neck or show as a bar over the lip.
-- **Floating hair plates** and hair strands in the face of the other character are fixed.
-- **Hair of the other character** sits on the scalp, also right after buying it at the barber.
-- **NPC Hairstyle 245 on Jason:** the short braids no longer hang in his face.
-- **Grillz** sit over the teeth again, and three invisible NPC grillz now show.
-- **Same style on Jason and Lucia:** each character wears the version fitted to their own head.
-- **Bald moments** after starting the game, loading a save or a long preview of an NPC hairstyle are fixed.
-- **Shops** no longer buy a tile on their own.
-- **Removing a style** only removes it from the current save, not from all saves.
-- **Remove Mod Styles** previews only show and remove their own type of style.
-- **Brow and lash make-ups** no longer draw a line across Jason's cheek.
-- **Tattoo studio:** tied-back hair and beards no longer flicker between tiles.
-- **447 NPC moustache colours** are back at the barber.
-- **Other look mods** such as Modmee no longer conflict with this mod.
-- **Stutter** after starting the game, loading a save, in shop tabs and between tiles is reduced.
-- **Hot reload** keeps ticks, badges and the open shop menu, and no longer waits on stuck background tasks.
-- **Crashes** when a converted file is missing or after a game update are fixed.
-- **Controller:** the hold button of the mod's combos (R3, L3, View / Share) works again.
+- NPCs near the barber losing their clothes
+- Freezes and slow loading in hairstyle previews
+- Lucia's beards too high, in the neck or as a bar over the lip
+- Floating hair plates and strands in the face
+- Other character's hair not on the scalp
+- NPC Hairstyle 245 on Jason: braids in the face
+- Grillz not over the teeth, three invisible NPC grillz
+- Jason and Lucia sharing one fitted version of a style
+- Bald moments after start, load or long previews
+- Shops buying tiles on their own
+- Removing a style affecting all saves
+- Remove Mod Styles previews showing other types
+- Brow and lash make-ups drawing a line across Jason's cheek
+- Hair and beard flicker between tattoo studio tiles
+- 447 NPC moustache colours missing at the barber
+- Conflicts with other look mods (e.g. Modmee)
+- Stutter after start or load and in shop tabs
+- Hot reload losing ticks, badges and the open menu
+- Crashes on missing converted files or after game updates
+- Controller hold button (R3, L3, View / Share) not working
 
 ## [1.0.31] - 2026-12-14
 
