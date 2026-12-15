@@ -162,12 +162,13 @@ void pad_thread_main()
             combo_used = false;
         uint16_t want = 0;
         if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
-            // The hold button itself reaches the game until a combo button joins it (before 1.0.33 R3 never
-            // reached the game at all); the combo buttons are hidden as long as it is held.
+            // The hold button itself reaches the game until a combo button joins it (before 1.0.33 it never
+            // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
+            // while it is held, not the whole D-pad.
+            const bool random_on = g_random_on.load(std::memory_order_relaxed);
             const uint16_t combo = static_cast<uint16_t>(
-                0x000F | o.pad_toggle |
-                (g_random_on.load(std::memory_order_relaxed) ? (o.pad_style | o.pad_underwear) : 0));
-            if (pressed & (combo | o.pad_report))
+                o.pad_toggle | (random_on ? (o.pad_hide | o.pad_style | o.pad_underwear) : o.pad_report));
+            if (pressed & combo)
                 combo_used = true;
             want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
             if (pressed & o.pad_toggle)
