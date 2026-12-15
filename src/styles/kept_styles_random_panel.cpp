@@ -63,7 +63,7 @@ bool game_has_focus()
 
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[11] = {};
+    static bool was[13] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -85,7 +85,7 @@ void keyboard_keys(WORD pad_now)
         toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
     }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
-    const bool now[11] = {down(VK_UP) && !(pad_now & 0x0001),
+    const bool now[13] = {down(VK_UP) && !(pad_now & 0x0001),
                           down(VK_DOWN) && !(pad_now & 0x0002),
                           down(VK_LEFT) && !(pad_now & 0x0004),
                           down(VK_RIGHT) && !(pad_now & 0x0008),
@@ -95,7 +95,9 @@ void keyboard_keys(WORD pad_now)
                           down(VK_ESCAPE),
                           down('H') && !down(VK_CONTROL),
                           down(VK_DELETE),
-                          down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed)};
+                          down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed),
+                          down(VK_PRIOR) && g_copy_check.load(std::memory_order_relaxed),
+                          down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed)};
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -135,6 +137,8 @@ void keyboard_keys(WORD pad_now)
             g_pad_events.fetch_or(2048); // Delete takes the category off
         if (edge(10) && menu)
             g_pad_events.fetch_or(4096); // Space: copy check play / pause
+        if ((edge(11) || edge(12)) && menu)
+            g_pad_events.fetch_or(edge(11) ? 8192 : 16384); // Page up / down: copy check moves the style shown
     }
     std::copy(std::begin(now), std::end(now), std::begin(was));
 }
@@ -228,6 +232,8 @@ void pad_thread_main()
                 want = 0xF7FF;
             if (menu && (pressed & 0x8000) && g_copy_check.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(4096); // Y / triangle: copy check play / pause
+            else if (menu && (pressed & 0x0300) && g_copy_check.load(std::memory_order_relaxed))
+                g_pad_events.fetch_or((pressed & 0x0100) ? 8192 : 16384); // LB / RB: copy check moves the style
             else if (menu && (pressed & 0x4000))
                 g_pad_events.fetch_or(2048); // X / square takes the category off
             else if (menu && (pressed & 0x2000))
