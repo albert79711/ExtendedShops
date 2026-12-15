@@ -1122,7 +1122,6 @@ bool show_remove_tile_look(EntityHandle ped, uint32_t model)
     PendingTileLook look;
     if (!ped.valid() || !model || !take_tile_look_of_burst(look))
         return false;
-    std::vector<uint32_t> back;
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
         // The shop shows the tile again every half second: its styles are off already (they read as not worn
@@ -1130,24 +1129,18 @@ bool show_remove_tile_look(EntityHandle ped, uint32_t model)
         if (look.tile == g_preview_tile)
             return false;
         g_preview_tile = look.tile;
-        for (uint32_t kit : g_preview_off)
-            if (std::find(look.take.begin(), look.take.end(), kit) == look.take.end())
-                back.push_back(kit);
+        // What the tile before took off and this one does not went back through this tile's look
+        // (on_preview_without_kept): only this tile's kits are off now.
         g_preview_off = look.take;
     }
     if (g_options.developer)
-        log("dev: remove tile %08X shown (look %08X): %zu kits off the player, %zu of the tile before back on",
-            look.tile, look.coll, look.take.size(), back.size());
+        log("dev: remove tile %08X shown (look %08X): %zu kits off the player", look.tile, look.coll, look.take.size());
     g_dressing = true;
     for (uint32_t kit : look.take)
         take_style_off_ped(ped, kit);
     g_dressing = false;
-    if (back.empty() || g_state != Dress::Idle)
-        return false;
-    g_take_off = look.take;
-    g_put_on_extra = back;
-    start_dressing(ped, model, true);
-    return true;
+    (void)model;
+    return false;
 }
 
 namespace {
@@ -1201,6 +1194,20 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         remove_collection_item(coll, kit);
     for (uint32_t kit : keep_out)
         remove_collection_item(coll, kit);
+    // 1.1.0-dev.122 (Nico 2026-12-15 16:14: the game lagged going from tile to tile): what the tile looked at before
+    // took off the player and this one does not goes back through this look, which the shop puts on the player
+    // anyway. Before, the whole player was dressed anew at every switch (a full look load each time).
+    {
+        std::vector<uint32_t> back;
+        {
+            std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+            for (uint32_t kit : g_preview_off)
+                if (std::find(keep_out.begin(), keep_out.end(), kit) == keep_out.end())
+                    back.push_back(kit);
+        }
+        for (uint32_t kit : back)
+            insert_kit(coll, kit);
+    }
     // Without the mod's hairstyle the preview showed the character bald: the own hair the tile gives back is in it
     if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair))) {
         const auto hairstyle = [&](uint32_t k) {
