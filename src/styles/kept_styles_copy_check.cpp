@@ -26,6 +26,7 @@
 #include "ui/overlay_toast.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdarg>
 #include <cstring>
 #include <ctime>
@@ -709,19 +710,44 @@ void move_shown_style(bool up)
     g_copy_gen.fetch_add(1);
 }
 
-// Fix categories: the style shown is filed under the next (or the one before) kind of its list. It stays in the
-// group shown until the next start, marked with where it went; the shop tabs take it at the next game start.
-void move_to_other_category(bool forward)
+// Fix categories (Nico 2026-12-15: moving by next / previous kind was "zu schwer / unuebersichtlich"): the kinds of
+// the list stand in the panel, up / down picks one, A files the style shown under it and the next style comes on.
+// The cursor starts on the kind the style is filed under whenever another style is shown.
+uint32_t g_cursor_kit = 0; // the style the cursor was put on for
+uint8_t g_kind_cursor = 0;
+
+uint8_t kind_cursor(const CopyGroup& g)
+{
+    const uint32_t kit = member_key(g, g_member);
+    if (g_cursor_kit != kit) {
+        g_cursor_kit = kit;
+        g_kind_cursor = shown_category(g.list, kit, true);
+    }
+    return g_kind_cursor;
+}
+
+void move_kind_cursor(bool down)
+{
+    const CopyGroup& g = g_groups[g_group];
+    g_kind_cursor = next_category(g.list, kind_cursor(g), down);
+    play_sound_cue(down ? SoundCue::Down : SoundCue::Up);
+    g_copy_gen.fetch_add(1);
+}
+
+// Files the style shown under `to` (its own kind leaves no correction). It stays in the group shown until the next
+// start, marked with where it went; the shop tabs take it at the next game start.
+void file_shown_style(uint8_t to)
 {
     const CopyGroup& g = g_groups[g_group];
     const uint32_t kit = member_key(g, g_member);
     const uint8_t own = shown_category(g.list, kit, false);
-    const uint8_t to = next_category(g.list, shown_category(g.list, kit, true), forward);
+    const uint8_t was = shown_category(g.list, kit, true);
     // `own` as shown: a hair colour of no known family is in "Other", so a move back there leaves no correction.
     set_category_fix(g.list, kit, to, own);
-    copy_log("%s: %08X filed under %s (the mod's own: %s), %zu corrections", group_label(g).c_str(), kit,
-             category_name(g.list, to), category_name(g.list, own), category_fix_count());
-    play_sound_cue(forward ? SoundCue::Up : SoundCue::Down);
+    if (to != was)
+        copy_log("%s: %08X filed under %s (the mod's own: %s), %zu corrections", group_label(g).c_str(), kit,
+                 category_name(g.list, to), category_name(g.list, own), category_fix_count());
+    play_sound_cue(to != was ? SoundCue::On : SoundCue::Tick);
     g_copy_gen.fetch_add(1);
 }
 
@@ -821,14 +847,50 @@ const char* copy_check_title() { return g_sorting ? "Fix categories" : "Copy che
 
 namespace {
 
-// The lines over the styles in Fix categories: where the style shown is filed, and what a correction needs.
-std::string sort_status(const CopyGroup& g)
+// A button's name on the pad or keyboard in use.
+std::string key_name(bool keyboard, const char* key, const char* pad, const char* ps_pad)
+{
+    return keyboard ? key : playstation_pad() ? ps_pad : pad;
+}
+
+std::string upper(std::string text)
+{
+    for (char& c : text)
+        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+    return text;
+}
+
+// Fix categories' panel: the kind open now in large letters, the style shown, then the kinds of the list to pick from.
+std::string sort_panel(const CopyGroup& g, bool keyboard)
 {
     const uint32_t kit = member_key(g, g_member);
     const uint8_t now = shown_category(g.list, kit, true), own = shown_category(g.list, kit, false);
-    std::string text = std::string("~+Filed under: ") + category_name(g.list, now) + "\n";
-    if (now != own)
-        text += std::string("~-The mod's own: ") + category_name(g.list, own) + "\n";
+    const uint8_t cursor = kind_cursor(g);
+    std::string text = std::string("~-") + fix_list_name(g.list) + "\n";
+    text += "~+" + upper(category_name(g.list, g.kind)) + "\n";
+    text += "~-Style " + std::to_string(g_member + 1) + " of " + std::to_string(member_count(g)) + ": " +
+            member_name(g, g_member) + "\n";
+    if (!g_note.empty())
+        text += "~-" + g_note + "\n";
+    if (g_playing)
+        text += "~+\xE2\x96\xB6 Playing\n";
+    text += "-\n";
+    for (uint8_t v = 0; v < category_value_count(g.list); ++v) {
+        if (!category_name(g.list, v))
+            continue;
+        const std::string tag = v == now   ? (now != own ? "filed here (fixed)" : "filed here")
+                                : v == own ? "mod's own"
+                                           : "";
+        text += "[" + std::string(v == cursor ? "1" : "0") + (v == now ? "c" : "o") + "|" + category_name(g.list, v) +
+                "|" + tag + "\n";
+    }
+    text += "-\n";
+    text += ">" + key_name(keyboard, "Enter", "A", "Cross") + "|" +
+            (cursor == now ? "Right kind, next style" : std::string("Move to ") + category_name(g.list, cursor)) + "\n";
+    text += ">\xE2\x86\x91 \xE2\x86\x93|Pick the kind\n>\xE2\x86\x90 \xE2\x86\x92|Other style\n";
+    text += ">" + key_name(keyboard, "PgUp PgDn", "LB RB", "L1 R1") + "|Open another kind\n";
+    text += ">" + key_name(keyboard, "Space", "Y", "Triangle") + (g_playing ? "|Pause\n" : "|Play through\n");
+    text += ">" + key_name(keyboard, "Esc", "B", "Circle") + "|Back to the random look\n";
     text += "~-" + std::to_string(category_fix_count()) + " corrections \xC2\xB7 shops show them after a restart\n";
     return text;
 }
@@ -840,6 +902,8 @@ std::string copy_check_panel(bool keyboard)
     if (g_groups.empty())
         return {};
     const CopyGroup& g = g_groups[g_group];
+    if (g.sort)
+        return sort_panel(g, keyboard);
     size_t done = 0;
     for (const auto& [n, v] : g_verdicts)
         done += v == Verdict::Open ? 0 : 1;
@@ -848,16 +912,12 @@ std::string copy_check_panel(bool keyboard)
     // Short lines and a window of the list (Nico 2026-12-15: with U1's 165 rows the lines under it were off screen)
     std::string text = "~+" + group_label(g) + " \xC2\xB7 " + kind_of(g) + " \xC2\xB7 " + std::to_string(g_group + 1) +
                        "/" + std::to_string(g_groups.size()) + "\n";
-    if (g.sort) {
-        text += sort_status(g);
-    } else {
-        text += std::string("~") +
-                (v == Verdict::Open   ? "-Not checked yet"
-                 : v == Verdict::Same ? "+Same"
-                                      : "+Different") +
-                "\n";
-        text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
-    }
+    text += std::string("~") +
+            (v == Verdict::Open   ? "-Not checked yet"
+             : v == Verdict::Same ? "+Same"
+                                  : "+Different") +
+            "\n";
+    text += "~-" + std::to_string(done) + " of " + std::to_string(g_groups.size()) + " groups checked\n";
     if (is_bundle(g))
         text += "~-" + std::to_string(g_outliers.size()) + " outliers\n";
     if (!g_note.empty())
@@ -882,8 +942,8 @@ std::string copy_check_panel(bool keyboard)
         text += "=\xE2\x80\xA6 " + std::to_string(count - last) + " more below\n";
     text += "-\n";
     const bool bundle = is_bundle(g);
-    const char* same = g.sort ? "Next kind" : bundle ? "All others same" : "Same";
-    const char* different = g.sort ? "Kind before" : bundle ? "Outlier (again: undo)" : "Different";
+    const char* same = bundle ? "All others same" : "Same";
+    const char* different = bundle ? "Outlier (again: undo)" : "Different";
     const bool ps = playstation_pad();
     text += ">\xE2\x86\x90 \xE2\x86\x92|Switch style\n>\xE2\x86\x91 \xE2\x86\x93|Other group\n>" +
             std::string(keyboard ? "Enter"
@@ -995,8 +1055,12 @@ void copy_check_self_test_tick()
         copy_check_event(2);
         copy_log("self test: next style asked");
         if (sorting) {
-            copy_check_event(1024); // filed under the next kind ...
-            copy_check_event(2048); // ... and back: no correction is left
+            const CopyGroup& g = g_groups[g_group];
+            const uint32_t kit = member_key(g, g_member);
+            const uint8_t was = shown_category(g.list, kit, true);
+            move_kind_cursor(true);
+            file_shown_style(kind_cursor(g)); // filed under the next kind ...
+            file_shown_style(was);            // ... and back: no correction is left
             copy_log("self test: moved to the next kind and back, %zu corrections", category_fix_count());
         }
         step = 3;
@@ -1053,6 +1117,27 @@ void copy_check_tick()
     g_copy_gen.fetch_add(1);
 }
 
+namespace {
+
+// Fix categories' own buttons; false: the button does what it does in the copy check (style, play).
+bool sort_event(uint32_t ev)
+{
+    if (ev & 1024) { // A: filed under the kind picked, then the next style
+        file_shown_style(kind_cursor(g_groups[g_group]));
+        step_member(true);
+    } else if (ev & (8 | 16)) {
+        move_kind_cursor((ev & 16) != 0);
+    } else if (ev & (8192 | 16384)) {
+        go_to_group(g_group + ((ev & 8192) ? g_groups.size() - 1 : 1));
+        play_sound_cue(SoundCue::Tick);
+    } else {
+        return (ev & (2 | 4 | 4096)) == 0; // X and the rest: nothing
+    }
+    return true;
+}
+
+} // namespace
+
 bool copy_check_event(uint32_t ev)
 {
     if (!g_copy_check.load() || g_groups.empty())
@@ -1063,9 +1148,9 @@ bool copy_check_event(uint32_t ev)
         g_random_include_gen.fetch_add(1);
         return true;
     }
-    if ((ev & (1024 | 2048)) && g_groups[g_group].sort)
-        move_to_other_category((ev & 1024) != 0);
-    else if (ev & 1024)
+    if (g_groups[g_group].sort && sort_event(ev))
+        return true;
+    if (ev & 1024)
         give_verdict(Verdict::Same);
     else if ((ev & 2048) && is_bundle(g_groups[g_group]))
         toggle_outlier();
