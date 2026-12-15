@@ -1,11 +1,13 @@
 // ExtendedShops - downloads a newer release's Setup and installs it when the game closes (1.0.44, Nico 2026-12-15).
 //
 // The update check (update_check.cpp) finds a newer release on GitHub and hands its answer here. Then:
+//   0. At game start a popup in the mod window asks: "Start update" (download, then step 2), "Later" (asks again at
+//      the next start) or "Open changelog" (the release notes, inside the game).
 //   1. Download: with [ExtendedShops] auto_update=1 at once in the background, else when the player picks
-//      "Download version X" in the mod window (About > Updates). Only from this mod's own GitHub releases, HTTPS only,
+//      "Start update" or "Download version X" in the mod window (About > Updates). Only from this mod's own GitHub releases, HTTPS only,
 //      into plugins\ExtendedShops\update\. The file must have the size and the SHA-256 that GitHub lists for it
 //      (the asset's "digest"); a release without that hash or any difference deletes the file (UPD-E01, UPD-W05).
-//   2. Install: only when the player picks "Install version X when the game closes" in the mod window. The hash is
+//   2. Install: only when the player picks "Start update" or "Install version X when the game closes". The hash is
 //      checked again, the mod's present files are copied to update\backup-<this version>\, and the Setup starts with
 //      "--update-after <game pid>": it waits without a window until the game has closed, then installs into this
 //      runner folder (as the Setup's own --install: saves backed up, settings kept) and writes update\install.log.
@@ -15,6 +17,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -41,11 +44,20 @@ void auto_update_configure(const std::wstring& folder, const std::string& versio
 void auto_update_set_download_at_start(bool on);
 bool auto_update_downloads_at_start();
 
-// The update check's thread: the latest release (its JSON) is newer than this build.
-void auto_update_offer(const std::string& release_json);
+// The update check's thread: the latest release (its JSON) is newer than this build. `at_start`: the check of the
+// game start, whose answer asks the player in a popup (true returned: the popup will ask, no other message needed).
+bool auto_update_offer(const std::string& release_json, bool at_start);
+
+// The popup (Nico 2026-12-15: never update on its own, ask in game with "Start update", "Later", "Open changelog"):
+// true once per game start when a newer version is known or waits downloaded; the mod window shows it.
+bool auto_update_take_popup();
+// The newest release's notes, as lines for the window's text view (release_info.hpp), and its version.
+std::vector<std::string> auto_update_notes();
 
 // The mod window's actions; each answers in the small window.
 void auto_update_download();
+// "Start update": downloads if needed, then installs when the game closes.
+void auto_update_start();
 void auto_update_install_when_game_closes();
 void auto_update_cancel();
 

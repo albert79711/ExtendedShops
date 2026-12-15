@@ -16,7 +16,8 @@
 ## Where things go
 - `src/<module>/`, one folder per module. A new file goes into the module it belongs to; a new folder only for a new
   module.
-  - `plugin/` entry point, ini, the mod's menu pages, update check
+  - `plugin/` entry point, ini, the mod's menu pages, update check and auto-update (`auto_update`, `release_info`,
+    `web_get`)
   - `shop/` what the shops list and sell: hooks on the shop natives, tabs, item tables, texts, marks
   - `styles/` bought styles and their life: kept styles, random look, hair variants, tattoo camera, NPC outfits
   - `fit/` fitting styles to the body, the converter's side in the mod
@@ -64,6 +65,9 @@
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
 - Never drop a feature or content to get around a bug.
 - Test triggers (`*.request` files) only work with `developer=1` (`dev/dev_triggers.hpp`).
+- Network: only HTTPS through `plugin/web_get.hpp`. A download is checked against the SHA-256 GitHub lists for the
+  release asset (`game/sha256.hpp`) and nothing runs without the player's pick in the mod window. The Setup's
+  `--update-after <pid> <folder> <log>` is what the auto-update starts: keep it working in `tools/installer`.
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).

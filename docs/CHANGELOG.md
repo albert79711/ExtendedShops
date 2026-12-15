@@ -8,11 +8,12 @@ Every released version gets a section here and a matching entry under
 
 ### Added
 
-- **Updates from the mod's menu.** About > Updates can download a newer release's setup and install it when you
-  close the game: the file is checked against the SHA-256 GitHub lists for it (a mismatch deletes it), your present
+- **Updates in game.** When a newer release is out, a popup in the mod's window asks at game start: **Start
+  update**, **Later** (asks again next start) or **Open changelog** (the release notes, inside the game). The update
+  installs when you close the game: the file is checked against the SHA-256 GitHub lists for it (a mismatch deletes it), your present
   files are copied to `plugins\ExtendedShops\update\backup-<version>` first, and the next start says whether the
-  update worked. **Download new versions at game start** (off at first, also in the first-start setup) fetches it on
-  its own; installing always waits for your pick.
+  update worked. About > Updates has the same buttons. **Download new versions at game start** (off at first, also in
+  the first-start setup) fetches it on its own; installing always waits for your pick.
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
   is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go

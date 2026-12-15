@@ -89,12 +89,12 @@ DWORD WINAPI worker(void*)
         std::string shown = tag;
         if (!shown.empty() && (shown[0] == 'v' || shown[0] == 'V'))
             shown.erase(0, 1);
-        const std::string where = auto_update_downloads_at_start()
-                                      ? ": downloading it, then pause menu > ExtendedShops > About to install"
-                                      : ": pause menu > ExtendedShops > About to download and install";
-        notify(Notice::Problem, "update", "Version " + shown + " is available (you have " + g_version + ")" + where);
-        tell("Version " + shown + " is available (you have " + g_version + ")" + where);
-        auto_update_offer(body);
+        // At game start the popup in the mod window asks (auto_update.hpp); only without it a message.
+        if (!auto_update_offer(body, !g_manual.load()))
+            notify(Notice::Problem, "update",
+                   "Version " + shown + " is available (you have " + g_version +
+                       "): pause menu > ExtendedShops > About");
+        tell("Version " + shown + " is available (you have " + g_version + "): see Updates below");
     } else {
         tell("ExtendedShops is up to date (" + g_version + ", latest release " + tag + ")");
     }

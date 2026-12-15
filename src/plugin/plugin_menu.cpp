@@ -377,6 +377,58 @@ std::string random_pad_text()
     return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first;
 }
 
+// The update popup (Nico 2026-12-15: ask in game, never update on its own): the first page of the mod window while it
+// is up, with what the player can do now. "Later" asks again at the next game start.
+bool g_update_popup = false;
+
+extshops::GuiPage update_popup_page()
+{
+    const extshops::UpdateState u = extshops::auto_update_state();
+    extshops::GuiPage page{"Update",
+                           "Version " + u.version + " of ExtendedShops is available (you have " +
+                               std::string(kVersion) + ").",
+                           {}};
+    extshops::GuiRow t;
+    t.kind = extshops::GuiKind::Text;
+    t.label = "The update installs when you close the game: the Setup waits in the background. Your settings, kept "
+              "styles and saves stay; your present files and saves are backed up first.";
+    page.rows.push_back(t);
+    page.rows.push_back(section_row("Version " + u.version));
+    switch (u.stage) {
+    case extshops::UpdateStage::Downloading: {
+        extshops::GuiRow r;
+        r.kind = extshops::GuiKind::Progress;
+        r.label = "Downloading";
+        char sizes[64];
+        std::snprintf(sizes, sizeof sizes, "%.1f of %.1f MB", u.got / 1048576.0, u.total / 1048576.0);
+        r.value = sizes;
+        r.progress = u.total ? static_cast<int>(u.got * 1000 / u.total) : 0;
+        page.rows.push_back(r);
+        break;
+    }
+    case extshops::UpdateStage::Armed:
+        page.rows.push_back(info_row("Update started", "installs when you close the game"));
+        page.rows.push_back(
+            action_row("update_cancel", "Cancel the update", "The waiting Setup is ended; nothing is changed."));
+        break;
+    case extshops::UpdateStage::Failed:
+        page.rows.push_back(info_row("Last try", "did not work"));
+        page.rows.back().focus = true;
+        page.rows.back().help = "Why: " + u.problem + ". Details in logs\\update.log.";
+        [[fallthrough]];
+    default:
+        page.rows.push_back(action_row("upd_start", "Start update",
+                                       "Downloads the Setup from this mod's GitHub releases, checks it against "
+                                       "GitHub's SHA-256 and installs it when you close the game."));
+        break;
+    }
+    page.rows.push_back(action_row("upd_later", u.stage == extshops::UpdateStage::Armed ? "Close" : "Later",
+                                   "Closes this window. Without \"Start update\" you are asked again at the next "
+                                   "game start; About > Updates has the same buttons."));
+    page.rows.push_back(action_row("upd_notes", "Open changelog", "What is new in version " + u.version + "."));
+    return page;
+}
+
 // The Updates rows: the two switches, then what can be done with a newer release right now (auto_update.hpp).
 void add_update_rows(extshops::GuiPage& page, bool setup)
 {
@@ -444,6 +496,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     const extshops::RuleSettings& s = g_rules.settings();
     const extshops::RuleSettings def;
     std::vector<GuiPage> pages;
+    if (g_update_popup && !setup)
+        pages.push_back(update_popup_page());
 
     {
         // The presets as four pictures side by side, name and points on the picture
@@ -870,6 +924,7 @@ void gui_do(const extshops::GuiInput& in)
     const int dir = in.dir;
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
     if (id == "__closed") {
+        g_update_popup = false;
         // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
             finish_setup();
@@ -1012,6 +1067,16 @@ void gui_do(const extshops::GuiInput& in)
         const bool on = flip(extshops::auto_update_downloads_at_start());
         extshops::auto_update_set_download_at_start(on);
         ini_write(L"ExtendedShops", L"auto_update", on ? L"1" : L"0");
+    } else if (id == "upd_start") {
+        extshops::auto_update_start();
+    } else if (id == "upd_later") {
+        log_update("auto-update: popup: later");
+        extshops::gui_close();
+    } else if (id == "upd_notes") {
+        std::string text;
+        for (const std::string& line : extshops::auto_update_notes())
+            text += line + "\n";
+        extshops::gui_show_info("What's new in version " + extshops::auto_update_state().version, text);
     } else if (id == "update_get") {
         extshops::auto_update_download();
     } else if (id == "update_install") {
@@ -1050,6 +1115,24 @@ void gui_do(const extshops::GuiInput& in)
     g_gui_build_wait = 0.0; // show the change at once
 }
 
+// A newer version known at game start: the update popup, a few seconds after the player is in the game and only when
+// no shop menu or window is open.
+void ask_about_update(const vise::Host& host, double dt)
+{
+    static double in_game = 0.0;
+    if (!g_setup_done || extshops::gui_is_open() || extshops::shop_menu_open() || !extshops::player_in_game(host)) {
+        in_game = 0.0;
+        return;
+    }
+    if ((in_game += dt) < 6.0 || !extshops::auto_update_take_popup())
+        return;
+    log_update("auto-update: popup shown");
+    g_update_popup = true;
+    g_gui_build_wait = 0.0;
+    extshops::gui_open(false);
+    extshops::gui_set_page(0);
+}
+
 } // namespace
 
 // Plugin thread, every frame.
@@ -1074,6 +1157,7 @@ void gui_main_tick(double dt)
             }
         }
     }
+    ask_about_update(host, dt);
     const bool vise_open = g_menu_ext && g_menu_ext->size >= sizeof(vise_menu_ext_v1) && g_menu_ext->is_menu_open &&
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))

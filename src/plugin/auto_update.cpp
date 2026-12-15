@@ -46,8 +46,11 @@ struct Update {
     std::string version; // this build
     bool download_at_start = false;
     UpdateState state;
-    SetupAsset asset;        // the newer release's Setup (Offered and later)
-    std::wstring setup_file; // Downloaded / Armed: the checked file
+    SetupAsset asset;                    // the newer release's Setup (Offered and later)
+    std::wstring setup_file;             // Downloaded / Armed: the checked file
+    std::string notes;                   // the release's notes (Markdown)
+    bool install_after_download = false; // "Start update" before the file was here
+    bool popup = false;                  // ask in the mod window once the player is in the game
 };
 
 SafeMutex g_lock;
@@ -199,6 +202,10 @@ DWORD WINAPI download_worker(void*)
     const std::wstring file = update_folder() + wide(asset.name);
     log("downloading " + asset.url + " (" + std::to_string(asset.size) + " bytes)");
     if (!download_and_check(asset, file, agent)) {
+        {
+            std::lock_guard<SafeMutex> g(g_lock);
+            g_update.install_after_download = false;
+        }
         if (!g_abort.stopped())
             notify(Notice::Problem, "update-failed", "Update " + version + " was not downloaded: see logs\\update.log");
         return 0;
@@ -210,8 +217,17 @@ DWORD WINAPI download_worker(void*)
         g_update.state.stage = UpdateStage::Downloaded;
         g_update.state.problem.clear();
     }
-    notify(Notice::Problem, "update-ready",
-           "Version " + version + " is downloaded and checked. Install it: pause menu > ExtendedShops > About");
+    bool install = false;
+    {
+        std::lock_guard<SafeMutex> g(g_lock);
+        install = g_update.install_after_download;
+        g_update.install_after_download = false;
+    }
+    if (install)
+        auto_update_install_when_game_closes();
+    else
+        notify(Notice::Problem, "update-ready",
+               "Version " + version + " is downloaded and checked. Install it: pause menu > ExtendedShops > About");
     return 0;
 }
 
@@ -399,6 +415,7 @@ void pick_up_download()
     g_update.asset.url = value_in(downloaded_list(), "url");
     g_update.setup_file = file;
     g_update.state = {UpdateStage::Downloaded, version, 0, 0, {}};
+    g_update.popup = true; // "Later" last time: asked again
     log("version " + version + " is downloaded and waits for \"Install when the game closes\"");
 }
 
@@ -464,32 +481,71 @@ bool auto_update_downloads_at_start()
     return g_update.download_at_start;
 }
 
-void auto_update_offer(const std::string& release_json)
+bool auto_update_offer(const std::string& release_json, bool at_start)
 {
     SetupAsset asset;
     if (!find_setup_asset(release_json, asset)) {
         log("the newest release has no Setup to download");
-        return;
+        return false;
     }
     const std::string version = version_of_setup(asset.name);
     bool download = false;
     {
         std::lock_guard<SafeMutex> g(g_lock);
+        g_update.notes = json_text(release_json, "body");
         const UpdateStage stage = g_update.state.stage;
         if ((stage == UpdateStage::Downloaded || stage == UpdateStage::Armed) &&
             compare_versions(g_update.state.version, version) >= 0)
-            return; // that one is already here
+            return stage == UpdateStage::Downloaded && at_start; // that one is already here (its popup is set)
         if (stage == UpdateStage::Downloading || stage == UpdateStage::Armed)
-            return; // never two at once; a newer one comes at the next start
+            return false; // never two at once; a newer one comes at the next start
         g_update.asset = asset;
         g_update.state = {UpdateStage::Offered, version, 0, asset.size, {}};
         download = g_update.download_at_start;
+        g_update.popup = at_start;
     }
     log("offered: " + asset.name + " (" + std::to_string(asset.size) + " bytes, SHA-256 " +
         (asset.sha256.empty() ? std::string("not listed") : asset.sha256) + ")" +
         (download ? ", downloading (auto_update=1)" : ""));
     if (download)
         start_download(false);
+    return at_start;
+}
+
+bool auto_update_take_popup()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    const bool ask = g_update.popup && (g_update.state.stage == UpdateStage::Offered ||
+                                        g_update.state.stage == UpdateStage::Downloading ||
+                                        g_update.state.stage == UpdateStage::Downloaded);
+    g_update.popup = false;
+    return ask;
+}
+
+std::vector<std::string> auto_update_notes()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    if (g_update.notes.empty())
+        return {"\tThe release notes were not loaded in this session: \"Check for updates now\" on the About page "
+                "loads them."};
+    return release_notes_lines(g_update.notes, 92);
+}
+
+void auto_update_start()
+{
+    UpdateStage stage;
+    {
+        std::lock_guard<SafeMutex> g(g_lock);
+        stage = g_update.state.stage;
+        if (stage == UpdateStage::Offered || stage == UpdateStage::Failed || stage == UpdateStage::Downloading)
+            g_update.install_after_download = true;
+    }
+    if (stage == UpdateStage::Downloaded)
+        auto_update_install_when_game_closes();
+    else if (stage == UpdateStage::Offered || stage == UpdateStage::Failed)
+        start_download(true);
+    else if (stage == UpdateStage::Downloading)
+        answer("Downloading ... the update installs when you close the game");
 }
 
 void auto_update_download() { start_download(true); }

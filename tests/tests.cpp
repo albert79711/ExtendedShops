@@ -261,6 +261,21 @@ void release_answer_names_the_setup_and_its_hash()
     CHECK(find_setup_asset(no_digest, none) && none.sha256.empty());
 }
 
+void release_notes_become_plain_lines()
+{
+    const std::string json =
+        R"({"body":"## What's new\r\n\r\n- **Bold** and [a link](https://x) ä \"q\"\n| a | b |\n<!-- hidden -->\n"})";
+    const std::string notes = json_text(json, "body");
+    CHECK(notes.find("\xC3\xA4 \"q\"") != std::string::npos);
+    const std::vector<std::string> lines = release_notes_lines(notes, 20);
+    CHECK(!lines.empty() && lines[0] == "What's new");
+    CHECK(lines.size() >= 3 && lines[1].rfind("\t\xE2\x80\xA2 Bold and a", 0) == 0);
+    for (const std::string& l : lines) {
+        CHECK(l.find('|') == std::string::npos && l.find("hidden") == std::string::npos);
+        CHECK(l.size() <= 21 + 2); // the tab, the bullet's extra bytes
+    }
+}
+
 void sha256_matches_the_known_values()
 {
     Sha256 empty;
@@ -295,6 +310,7 @@ int main()
     log_files_split_rotate_and_summarise();
     release_answer_names_the_setup_and_its_hash();
     sha256_matches_the_known_values();
+    release_notes_become_plain_lines();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

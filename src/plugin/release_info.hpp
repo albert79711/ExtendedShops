@@ -4,6 +4,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 namespace extshops {
 
@@ -14,6 +15,14 @@ bool has_version_number(const std::string& text);
 
 // The value of "key":"..." in the JSON body (plain string values only, which is all a tag or URL is).
 std::string json_string(const std::string& body, const char* key);
+
+// The full value of "key":"..." with its escapes undone (\n, \", \uXXXX ...): a release's notes.
+std::string json_text(const std::string& body, const char* key);
+
+// A release's notes (Markdown) as lines for the mod window's text view, at most `width` characters each: headings
+// as they are, every other line starts with a tab (plain text). Tables, pictures and HTML comments are left out,
+// links keep their text.
+std::vector<std::string> release_notes_lines(const std::string& markdown, size_t width);
 
 // The Setup of a release as GitHub lists it among the release's files ("assets").
 struct SetupAsset {
