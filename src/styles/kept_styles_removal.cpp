@@ -550,7 +550,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         {
             std::unordered_set<uint32_t> have(items.begin(), items.end());
             const auto add = [&](uint32_t kit) {
-                if (!is_reset_item(kit) && have.insert(kit).second)
+                if (!is_reset_item(kit) && !is_base_face_kit(kit) && have.insert(kit).second)
                     items.push_back(kit);
             };
             for (uint32_t kit : kept)
@@ -633,7 +633,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         if (ped_worn_kits(ped, on, parts)) {
             const std::unordered_set<uint32_t> worn(on.begin(), on.end());
             const auto add = [&](uint32_t kit) {
-                if (is_reset_item(kit) || !worn.count(kit) ||
+                if (is_reset_item(kit) || is_base_face_kit(kit) || !worn.count(kit) ||
                     std::find(g_take_off.begin(), g_take_off.end(), kit) != g_take_off.end())
                     return;
                 g_take_off.push_back(kit);
@@ -703,7 +703,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         // "Applied"): a removed NPC style stays out of the looks until it is bought again, like a used-up make-up.
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         for (uint32_t kit : g_take_off)
-            if (is_virtual_item(kit) && !is_reset_item(kit))
+            if (is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
                 g_removed_in_shop.insert(kit);
     }
     g_removed_styles = g_take_off;
