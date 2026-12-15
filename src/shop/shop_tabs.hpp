@@ -103,6 +103,8 @@ bool items_below(uintptr_t image_base, uint32_t shop_type, uint32_t row, std::ve
                  std::vector<uint32_t>& nodes);
 // Takes a node the mod added out of its list again (the tree keeps its other nodes in order). Script thread.
 bool remove_node(uintptr_t image_base, uint32_t shop_type, uint32_t key);
+// Moves a node to the end of its list. Script thread.
+bool move_node_to_end(uintptr_t image_base, uint32_t shop_type, uint32_t key);
 
 // Gives `shop_type` the nodes only `other_type` has (the same shop for the other character): empty nodes of the
 // same key at the same place, behind the shop's own. Lucia's barber gets Facial Hair Style, Facial Hair Color and
