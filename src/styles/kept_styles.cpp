@@ -3767,21 +3767,6 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
     g_worn_makeup_due = now;
 }
 
-// The shop menu draws a tile's tick when it binds the tile (at a purchase and when the player moves): a worn mark
-// the mod gives a moment later (the purchase's passes, or after a dressing took it) stayed undrawn until the player
-// moved on (Nico 18:19, dev.143: eyeshadow bought, marked worn 2 s later, no tick). Once the asked mark is there,
-// one hop right and back binds the tiles again; at most once in 5 s, as the hop's previews dress the ped again.
-namespace {
-std::atomic<uint32_t> g_redraw_when_worn{0};
-std::atomic<uint64_t> g_redraw_asked_ms{0};
-} // namespace
-
-void redraw_ticks_once_worn(uint32_t item)
-{
-    g_redraw_when_worn = item;
-    g_redraw_asked_ms = GetTickCount64();
-}
-
 // Every dressing of the player (the shop's after a purchase, the mod's own) marks the last make-up it puts on as worn,
 // and the inventory keeps one worn make-up: one of another category took the mark, and the tick, from the one bought
 // (log 18:04:01: brow make-up 8BC68198 over lipstick 061AD6FE). After such a dressing the wanted one gets it back.
@@ -3807,33 +3792,8 @@ void give_wanted_makeup_its_worn_mark(uint32_t model)
         return;
     int64_t answer = -1;
     const bool asked = put_on_inventory_item(inv, wanted, &answer);
-    if (asked)
-        redraw_ticks_once_worn(wanted);
     log("make-up %08X gets the inventory's worn mark back after a dressing (%s, the game answered %lld)", wanted,
         asked ? "asked" : "not asked", static_cast<long long>(answer));
-}
-
-void redraw_shop_ticks_after_worn_mark(uint32_t model)
-{
-    const uint32_t item = g_redraw_when_worn.load(std::memory_order_relaxed);
-    if (!item)
-        return;
-    const uint64_t now = GetTickCount64();
-    if (now - g_redraw_asked_ms.load(std::memory_order_relaxed) > 3000 || !shop_menu_open()) {
-        g_redraw_when_worn = 0;
-        return;
-    }
-    const uint32_t inv = inventory_of_model(model);
-    if (!inv || !inventory_item_worn(inv, item))
-        return;
-    g_redraw_when_worn = 0;
-    static uint64_t last_hop = 0;
-    if (last_hop && now - last_hop < 5000)
-        return;
-    last_hop = now;
-    menu_rehop();
-    log("make-up or nails %08X carries the worn mark now: shop menu moved one tile right and back to draw its tick",
-        item);
 }
 
 // In passes 0.7 s apart (the game works its inventory requests off between frames): first the older ones
@@ -3909,8 +3869,6 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
         bool asked = false;
         if (!others && !worn && inventory_item_count(inv, mark))
             asked = put_on_inventory_item(inv, mark, &answer);
-        if (asked)
-            redraw_ticks_once_worn(mark);
         log("NPC make-up or nails, pass %d: %08X bought last is %s in the inventory, %d older ones still worn%s (the "
             "game answered %lld)",
             pass, mark, worn ? "marked worn" : "not marked worn", others, asked ? ", asked to be worn" : "",
@@ -4347,7 +4305,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
     mark_bought_makeup_or_nails_worn(ped, model);
     mark_makeup_of_looked_at_category_worn(model);
     give_wanted_makeup_its_worn_mark(model);
-    redraw_shop_ticks_after_worn_mark(model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;
