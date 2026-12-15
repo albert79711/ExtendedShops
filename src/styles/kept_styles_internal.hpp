@@ -319,6 +319,8 @@ struct RemoveFilter {
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// Logs the item's count 1.5 s after the mod used it up (the use record), from the removals' check.
+void watch_used_up_count(uint32_t inventory, uint32_t item);
 extern std::atomic<uint32_t> g_help_remove_asked;
 uint32_t inventory_of_model(uint32_t model);
 // kept_styles_booking_place.cpp (developer): where booked items sit in the inventory; the tattoo_alone.request test.

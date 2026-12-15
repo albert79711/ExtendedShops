@@ -71,6 +71,9 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- Removing an NPC style in a shop, or buying another one in its place, now takes it out of the save you play, as
+  the game does with its own items. Your other saves keep what they hold: before, a style removed or replaced in one
+  save was gone from every save.
 - No more short bald moments: at a game start the NPC styles are renewed in one step (Jason was bald for about 1.5 s,
   the other character standing by for over 3 s), and when a loaded save does not hold your bought NPC hairstyle, your
   own hairstyle goes on with the rest of the look instead of 4 to 8 seconds later.

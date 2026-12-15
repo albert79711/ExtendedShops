@@ -124,8 +124,8 @@ void log_used_up_styles()
         if (now < c.at)
             return false;
         const uint32_t held = inventory_item_count(c.inventory, c.item);
-        log("the mod's styles removed in a shop: %08X in inventory %08X after the use record: count %u%s", c.item,
-            c.inventory, held, held ? " (STILL HELD)" : " (out of this save)");
+        log("used up: %08X in inventory %08X after the use record: count %u%s", c.item, c.inventory, held,
+            held ? " (STILL HELD)" : " (out of this save)");
         return true;
     });
 }
@@ -139,6 +139,11 @@ namespace {
 uint64_t g_removal_check_at = 0;
 
 } // namespace
+
+void watch_used_up_count(uint32_t inventory, uint32_t item)
+{
+    g_use_up_checks.push_back({inventory, item, GetTickCount64() + 1500});
+}
 
 void check_removals()
 {
@@ -455,7 +460,7 @@ bool use_up_removed_style(uint32_t inventory, uint32_t item)
         warn(LogArea::Styles, "STYL-W10", "removed style %08X could not be taken out of inventory %08X", item,
              inventory);
     else
-        g_use_up_checks.push_back({inventory, item, GetTickCount64() + 1500});
+        watch_used_up_count(inventory, item);
     return asked;
 }
 

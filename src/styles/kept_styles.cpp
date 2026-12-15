@@ -264,7 +264,7 @@ uint64_t g_mark_ms = 0;
 
 int g_mark_pass = 0;
 
-std::vector<uint32_t> g_use_up; // NPC make-ups and nails a newer one replaced (guarded by g_mutex)
+std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 
 uint32_t g_use_up_model = 0;
 
@@ -325,15 +325,28 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
                                   }),
                    kits.end());
     }
+    // dev.90: a purchase's replaced NPC styles leave this save's inventory as a replaced game tattoo does (count 0,
+    // take_off_replaced_styles); they leave the kept list now so no dressing puts them back meanwhile, and come back
+    // onto it once used up, for the saves that still hold them.
+    const auto replaced_by_purchase = [&](uint32_t k) {
+        if (!rolled && std::find(g_use_up.begin(), g_use_up.end(), k) == g_use_up.end()) {
+            g_use_up.push_back(k);
+            g_use_up_model = model;
+            g_use_up_ms = GetTickCount64() + 1500;
+        }
+        return true;
+    };
     if (slot)
-        kits.erase(std::remove_if(kits.begin(), kits.end(), [&](uint32_t k) { return k != kit && slot_of(k) == slot; }),
-                   kits.end());
+        kits.erase(
+            std::remove_if(kits.begin(), kits.end(),
+                           [&](uint32_t k) { return k != kit && slot_of(k) == slot && replaced_by_purchase(k); }),
+            kits.end());
     // A game hairstyle has no slot of the mod's (not in the appearance table), yet it takes the hair slot like any
     // other: the kept NPC hairstyle goes, or the next dressing would put it back over the one just bought.
     if (is_game_hairstyle(kit))
-        std::erase_if(kits, [](uint32_t k) {
+        std::erase_if(kits, [&](uint32_t k) {
             AppearanceItem o{};
-            return describe(k, o) && o.group == StyleGroup::Hair && o.sub_page == 0;
+            return describe(k, o) && o.group == StyleGroup::Hair && o.sub_page == 0 && replaced_by_purchase(k);
         });
     if (npc && std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter)
         kits.push_back(kit);
@@ -3322,7 +3335,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
     }
 }
 
-void take_off_replaced_makeup_and_nails(EntityHandle ped, uint32_t model)
+void take_off_replaced_styles(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> old_ones;
     {
@@ -3332,22 +3345,33 @@ void take_off_replaced_makeup_and_nails(EntityHandle ped, uint32_t model)
         else if (!g_use_up.empty() && g_use_up_model != model)
             g_use_up.clear();
     }
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     for (uint32_t kit : old_ones) {
         const uint32_t had = inv ? inventory_item_count(inv, kit) : 0;
-        // Not used up by the mod: the game's native takes a record, not an instance id, and the call of
-        // 0.27.54 with the wrong argument stopped the game (2026-12-11 21:40).
-        const bool used = false;
+        // Make-ups and nails are used up by the purchase's own passes (mark_bought_makeup); every other replaced
+        // NPC style here, with the game's use record, as the game takes out a replaced tattoo (dev.90).
+        AppearanceItem a{};
+        const bool look_kind = describe(kit, a) && (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails);
+        const bool used = had && !look_kind && is_virtual_item(kit) && use_up_inventory_item(inv, kit);
         g_dressing = true;
         take_style_off_ped(ped, kit);
         g_dressing = false;
-        log("NPC make-up or nails %08X replaced by a newer purchase: inventory held %u, %s (now %u), taken off the "
-            "player",
-            kit, had,
-            used  ? "used up like the barber's remove does"
-            : had ? "left in the inventory"
-                  : "nothing to use up",
-            inv ? inventory_item_count(inv, kit) : 0);
+        if (used) {
+            // Out of this save only: back on the kept list for the saves that still hold it (filter_by_save).
+            std::lock_guard<SafeMutex> g(g_mutex);
+            auto& kits = g_kept[model];
+            if (std::find(kits.begin(), kits.end(), kit) == kits.end() && kits.size() < kMaxKeptPerCharacter) {
+                kits.push_back(kit);
+                g_dirty = true;
+            }
+        }
+        log("NPC style %08X replaced by a newer purchase: inventory held %u, %s, taken off the player", kit, had,
+            used        ? "taken out of this save with the game's use record"
+            : look_kind ? "make-up or nails: used up by the purchase's passes"
+            : had       ? "left in the inventory (use record type not known)"
+                        : "nothing to take out");
+        if (used)
+            watch_used_up_count(inv, kit);
     }
 }
 
@@ -3956,7 +3980,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
     note_other_characters_ped(host, model);
-    take_off_replaced_makeup_and_nails(ped, model);
+    take_off_replaced_styles(ped, model);
     clear_styles_the_shop_used_up(ped);
     take_off_unbought_previews(ped, model);
     remember_own_hairstyle(ped, model);
