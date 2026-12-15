@@ -186,7 +186,9 @@ void list_other_mods()
         g_report.mods.push_back(
             InstallFinding{true, n, "plain .asi", "VISE loaded it but does not call it: it works on its own."});
     for (const std::string& line : vise.errors)
-        g_report.mods.push_back(InstallFinding{false, "vise.log error", line, "An error VISE wrote while loading."});
+        g_report.mods.push_back(InstallFinding{false, "vise.log error", line,
+                                               "An error line in vise.log, written by VISE or one of its plugins (also "
+                                               "later in the game, not only at loading)."});
     for (const std::string& file : files_matching("plugins", "*.asi")) {
         if (lower(file) == "plugins\\extendedshops.asi")
             continue;
