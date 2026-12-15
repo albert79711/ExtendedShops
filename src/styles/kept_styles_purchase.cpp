@@ -629,6 +629,10 @@ void before_look_kits_fetched(uint32_t coll)
             static_cast<unsigned long long>(age), in, n ? "no other NPC style of its kind in it" : "left as it is", n);
 }
 
+// Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
+// looks the preview hook never saw (dev.136 log: the look-kits hook did not fire for them, hair and beard came back).
+void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll); }
+
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (ped_lo != g_player_lo.load(std::memory_order_relaxed) || ped_hi != g_player_hi.load(std::memory_order_relaxed))

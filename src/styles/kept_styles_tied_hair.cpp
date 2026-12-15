@@ -75,9 +75,24 @@ std::atomic<bool> g_tie_hair_keys{false};
 
 namespace {
 
-// A tile of Head & Neck / Back / Piercings has the focus: the hair is tied back from the first tile on, not while the
-// zone rows are browsed (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened).
-bool tie_zone_open() { return studio_head_neck_open() && studio_tile_focused(); }
+std::atomic<uint64_t> g_tie_zone_ms{0}; // when the hair last counted as tied by the zone
+
+// Head & Neck / Back / Piercings: the hair is tied back from the first tile on, not while the zone rows are browsed
+// (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
+// lists are open, the tabs and menus between the tiles included, and a moment where another list was asked does not
+// untie it: the zone counts as left after 1.5 s without it (Nico 18:07, dev.136: hair and beard flashed in between
+// tiles and menus; log 17:51:30 / 38.9 / 47.7: untied and tied again within 0.6 s while a tile kept the focus).
+bool tie_zone_open()
+{
+    const uint64_t now = GetTickCount64();
+    const uint64_t last = g_tie_zone_ms.load(std::memory_order_relaxed);
+    const bool latched = last && now - last < 1500;
+    if (studio_head_neck_open() && (latched || studio_tile_focused())) {
+        g_tie_zone_ms.store(now, std::memory_order_relaxed);
+        return true;
+    }
+    return latched;
+}
 
 bool g_hair_off_player = false; // The mod took the own hair off the player for a studio preview
 
@@ -248,10 +263,8 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
         return false;
     }
     const bool was = g_dressing.exchange(true);
-    for (uint32_t k : off) {
+    for (uint32_t k : off)
         remove_collection_item(coll, k);
-        remove_kit_from_ped(who, k);
-    }
     for (uint32_t k : want)
         insert_kit(coll, k);
     const bool taken = load_outfit_collection(coll);
@@ -260,11 +273,14 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
         release_outfit_collection(coll);
         return false;
     }
+    // The old hair leaves the ped right before this look is applied, not now: a ped without hair until the look loads
+    // showed as a flash of a bald head (Nico 2026-12-15 18:07).
     g_coll = coll;
     g_dress_ped = who;
     g_waited = 0.0;
     g_dress_quiet = true;
     g_state = Dress::Loading;
+    take_off_when_look_applies(off);
     return true;
 }
 
@@ -543,10 +559,8 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             log("tied-back hair still on the player after 4 tries: left as it is (a game restart or the barber helps)");
         return;
     }
-    const bool was = g_dressing.exchange(true);
-    for (uint32_t k : worn)
-        remove_kit_from_ped(ped, k);
-    g_dressing = was;
+    // The tied kits leave in the same look that brings the own hair back: taken off the ped first, the head was bare
+    // until that look was applied (Nico 2026-12-15 18:07: bald for a moment when standing up).
     g_take_off.insert(g_take_off.end(), worn.begin(), worn.end());
     const std::vector<uint32_t> beard = take_beard_note(model);
     real.insert(real.end(), beard.begin(), beard.end());
@@ -554,6 +568,8 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     log("tied-back hair of Head & Neck was on the player (%zu kits): taken off, %zu kits of the own hair put back on",
         worn.size(), real.size());
     start_dressing(ped, model, true);
+    if (g_state == Dress::Loading)
+        take_off_when_look_applies(worn);
 }
 
 // The characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC

@@ -191,6 +191,8 @@ extern std::atomic<bool> g_restore_asked;
 extern void (*g_random_state_changed)(bool on, bool loop);
 extern bool g_kit_probe_running;
 extern std::vector<uint32_t> g_take_off;
+// Kits taken off the ped right before the look being loaded is applied (script thread, a dressing loading)
+void take_off_when_look_applies(const std::vector<uint32_t>& kits);
 extern std::vector<uint32_t> g_put_on_extra;
 extern std::atomic<bool> g_no_store;
 extern std::atomic<int> g_random_include_gen;

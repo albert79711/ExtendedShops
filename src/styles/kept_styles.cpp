@@ -610,6 +610,11 @@ std::vector<uint32_t> g_renew_now;                                    // of the 
 
 } // namespace
 
+void take_off_when_look_applies(const std::vector<uint32_t>& kits)
+{
+    g_renew_now.insert(g_renew_now.end(), kits.begin(), kits.end());
+}
+
 EntityHandle g_dress_ped{};
 
 namespace {
