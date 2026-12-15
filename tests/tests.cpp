@@ -9,6 +9,7 @@
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
+#include "plugin/update_test_source.hpp"
 #include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
@@ -281,6 +282,10 @@ void versions_are_ordered_by_semver()
     CHECK(compare_versions("1.1.0", "1.1.1-dev.61") < 0);
     CHECK(compare_versions("1.1.1-dev.61", "1.1.1") < 0);
     CHECK(compare_versions("1.1.0-dev.51", "1.1.0-dev.51") == 0);
+    // the update test's package sits just above the build it tests (docs/update-test.md)
+    CHECK(compare_versions("1.1.0-dev.158.1", "1.1.0-dev.158") > 0);
+    CHECK(compare_versions("1.1.0-dev.158.1", "1.1.0-dev.159") < 0);
+    CHECK(compare_versions("ExtendedShops-Setup-1.1.0-dev.158.1.exe", "1.1.0-dev.158.1") == 0);
     CHECK(compare_versions("1.1.0+build.7", "1.1.0") == 0); // build metadata does not count
     // semver.org's own example of the order (rule 11.4)
     const char* order[] = {"1.0.0-alpha",  "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
@@ -323,6 +328,39 @@ void release_answer_names_the_setup_and_its_hash()
     CHECK(!find_setup_asset(R"({"tag_name":"v1","assets":[{"name":"ExtendedShops-1.zip"}]})", none));
     const std::string no_digest = R"({"assets":[{"name":"ExtendedShops-Setup-1.0.45.exe","size":5}]})";
     CHECK(find_setup_asset(no_digest, none) && none.sha256.empty());
+}
+
+void update_test_source_reads_only_its_folder()
+{
+    const std::wstring folder = temp_folder() + L"update_test\\";
+    CreateDirectoryW(folder.c_str(), nullptr);
+    DeleteFileW((folder + L"release.json").c_str());
+    update_test_source_set(folder.substr(0, folder.size() - 1)); // without the closing backslash
+    CHECK(update_test_source_on() && update_test_source_folder() == folder);
+    std::string body;
+    WebAnswer a = read_test_release(body, 1024);
+    CHECK(a.ok && a.status == 404 && body.empty()); // missing: like GitHub without a release
+    const std::string json = R"({"tag_name":"v1.1.0-dev.158.1"})";
+    if (std::FILE* f = _wfopen((folder + L"release.json").c_str(), L"wb")) {
+        std::fwrite(json.data(), 1, json.size(), f);
+        std::fclose(f);
+    }
+    a = read_test_release(body, 1024);
+    CHECK(a.ok && a.status == 200 && body == json);
+    WebAbort abort;
+    std::string got;
+    const auto sink = [&](const char* data, size_t size) {
+        got.append(data, size);
+        return true;
+    };
+    a = read_test_setup("release.json", abort, sink);
+    CHECK(a.ok && a.status == 200 && got == json);
+    got.clear();
+    CHECK(!read_test_setup("..\\release.json", abort, sink).ok && got.empty()); // never outside the folder
+    CHECK(!read_test_setup("C:\\Windows\\win.ini", abort, sink).ok && got.empty());
+    CHECK(read_test_setup("missing.exe", abort, sink).status == 404);
+    update_test_source_set({});
+    CHECK(!update_test_source_on());
 }
 
 void release_notes_become_plain_lines()
@@ -474,6 +512,7 @@ int main()
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();
+    update_test_source_reads_only_its_folder();
     sha256_matches_the_known_values();
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
