@@ -18,7 +18,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.0-dev.102";
+constexpr const char* kVersion = "1.1.0-dev.108";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -699,14 +699,18 @@ void VISE_CALL on_tick(void*, double dt)
         extshops::hair_variants_tick(vise::Host(g_host));
     extshops::tick_step("store checks, logo");
     note_unlisted_hair_nearby(npc_styles, dt);
+    extshops::tick_step("shop list coverage");
     write_shop_list_coverage(s, dt);
+    extshops::tick_step("load path check");
     check_load_paths(npc_styles, dt);
     if (s.developer && g_skeleton_probe) {
         extshops::tick_step("skeleton probe");
         extshops::skeleton_probe_tick(g_image_base, dt, &log_dev);
     }
+    extshops::tick_step("logo");
     load_logo_once_in_game(s, dt);
     watch_logo(s, dt);
+    extshops::tick_step("self tests, start messages");
     self_test_own_window(dt);
     self_test_message_cards(s, dt);
     redraw_shop_menu_after_reload(dt);

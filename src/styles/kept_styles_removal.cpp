@@ -31,7 +31,7 @@ void watch_shop_ped()
         g_shop_ped_alive_ms = now;
     } else if (const uint64_t alive = g_shop_ped_alive_ms.exchange(0)) {
         g_shop_ped_gone_ms = now;
-        g_bought_makeup = 0;
+        forget_bought_makeup();
         g_bought_nails = 0;
         if (g_grill_previewed.exchange(false))
             g_grill_check_due = true;
