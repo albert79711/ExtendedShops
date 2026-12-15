@@ -74,7 +74,8 @@ constexpr Switch kSwitches[] = {
     {L"compare_identical", nullptr, &RuleSettings::compare_identical,
      "1 (for sorting out copies): NPC styles whose kit data is identical to another style's stand together at the\n"
      ";    front of their NPC tab, every tile named with its group (NPC Nails 104 \xc2\xb7 D12, plus = Cherry Red\n"
-     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md. Restart."},
+     ";    Gel when a style the game sells has the same data). List: docs/styles/identical_styles.md. Restart.\n"
+     ";    Developer tool: only with developer=1."},
     {L"npc_kind_tabs", nullptr, &RuleSettings::npc_kind_tabs,
      "1: NPC hair colours and NPC make-up (barbers), NPC tattoos of each body zone and NPC piercings (tattoo\n"
      ";    studios) are in a tab of their own beside the game's tabs; 0: they are mixed into the game's tabs."},
@@ -240,6 +241,8 @@ RuleSettings load_settings(const std::wstring& ini_path, const std::wstring& old
     RuleSettings s;
     for (const Switch& sw : kSwitches)
         s.*sw.field = read_bool(ini_path, kSection, sw.key, s.*sw.field);
+    // A developer tool (Nico 2026-12-15: "nur fuer mich als DEV, in keinen Release"): only with developer=1.
+    s.compare_identical = s.compare_identical && s.developer;
     wchar_t groups[512] = {};
     GetPrivateProfileStringW(kSection, L"groups", kAllGroups, groups, static_cast<DWORD>(std::size(groups)),
                              ini_path.c_str());

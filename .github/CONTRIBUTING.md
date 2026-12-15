@@ -42,6 +42,8 @@ say in the pull request what you tried there.
 - Every thread of the mod can be told to stop and is waited for at the unload with a time limit
   (`join_thread_within`); no detached threads.
 - Test triggers (`*.request` files) only work with `developer=1`.
+- Developer tools beside a feature (the copy check) only run with `developer=1` and are described in their own
+  page under `docs/`, not in the guide or the changelog.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'

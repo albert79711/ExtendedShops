@@ -1,0 +1,43 @@
+# Copy check (developer tool)
+
+Not for players and not part of any release: it only runs with `developer=1` and `compare_identical=1` in
+`ExtendedShops.ini` (section `[ExtendedShops]`). It exists to decide, by eye, which NPC styles are useless copies
+before any of them is hidden. Once that list is made the tool can be taken out of the code again (keep it on a
+branch for later).
+
+## What it compares
+- **D groups**: NPC styles whose kit data is byte for byte the same as another style's
+  (`tools/gen_identical_styles.py` -> `src/generated/identical_styles.hpp`, list in
+  [styles/identical_styles.md](styles/identical_styles.md)). With `compare_identical=1` they also stand together at
+  the front of their NPC tab, each tile named with its group (`· D12`).
+- **U1 / U2**: one style of every beard colour group whose colour preset the game never sells, U1 the moustache
+  colours (page 6), U2 the beard colours (page 4), to compare across groups.
+- **H groups**: per 3D model, the game's hairstyle and the NPC hairstyles that use the same model (the hair
+  variants, `src/generated/hair_duplicates.hpp`). The game's hairstyle shown is one the character owns; one it does
+  not own cannot be worn and says so.
+
+## How to use it
+Random look panel -> **Check copies** (random mode on). Each style of the group goes on the character through the
+random look's own roll, so the look of before comes back when random mode ends and nothing is kept.
+
+| Pad | Keys | |
+|---|---|---|
+| left / right | arrows | next / previous style of the group |
+| up / down | arrows | other group |
+| A / Cross | Enter | same (in U1/U2: every group of the list but the outliers same) |
+| X / Square | Del | different (in U1/U2: mark the style shown as an outlier, again to undo) |
+| Y / Triangle | Space | play the group round and round (2.5 s each once worn), again to pause |
+| B / Circle | Esc | back to the random look |
+
+- About a second after each switch the panel says whether the style is really worn and whether another style of
+  the check of that kind is still on; the others of its kind come off before each switch.
+- Beard and moustache colours: when the character wears no beard (for a beard colour) or no moustache (for a
+  moustache colour), the first NPC beard / moustache goes on with the colour and stays for the next ones. Wear the
+  beard you want to compare on before starting and it is kept.
+- The camera turns to the face for everything but tattoos and nails; grillz open the mouth; tattoos are shown in
+  underwear (switched off again when the check leaves tattoos, unless it was on before).
+
+## Files
+- `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of
+  U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.
+- What the check does goes to `logs\random.log`, lines starting with `copy check`.
