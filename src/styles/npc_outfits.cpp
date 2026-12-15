@@ -668,17 +668,24 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     const bool given_back = held_models() != held_before;
 
     size_t count = 0, all = 0, face = 0, face_all = 0, asked = 0, given_up = 0, waiting = 0;
+    // The quick rounds between the full ones (outfits asked for a few at a time) take a model whose kits were
+    // all in the store at the last count as still complete: up to 250 game calls less per model and round.
+    static bool complete[kModels];
+    static uint16_t face_kits[kModels];
     for (size_t i = 0; i < kModels; ++i) {
         const NpcKitModel& m = kNpcKitModels[i];
         const bool first = g_first[i].exchange(0, std::memory_order_relaxed) != 0;
-        if (!needed(i, wishes, now_ms))
+        if (!needed(i, wishes, now_ms)) {
+            // dev.182: "complete" outlived the outfit. Given back, its kits left the store, but the next wish
+            // (a tile, the tile looked at) was skipped in the quick rounds as complete and waited for a full
+            // round, 3 models per 2 s: NPC Hairstyle 168 (248C8001) showed the game's hair for 5.5 s (Vodka
+            // 2026-12-15 21:01:58 looked at, 21:02:03 asked, 21:02:05 there)
+            complete[i] = false;
             continue;
-        // The quick rounds between the full ones (outfits asked for a few at a time) take a model whose kits were
-        // all in the store at the last count as still complete: up to 250 game calls less per model and round.
-        static bool complete[kModels];
-        static uint16_t face_kits[kModels];
+        }
         all += m.kit_count;
-        if (!full_round && complete[i]) {
+        // Only an outfit the mod holds keeps its kits: kits another outfit brought (an NPC nearby) can leave
+        if (!full_round && complete[i] && !g_held[i].empty()) {
             count += m.kit_count;
             face_all += face_kits[i];
             face += face_kits[i];

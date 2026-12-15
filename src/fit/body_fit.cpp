@@ -3,6 +3,7 @@
 
 #include "fit/body_fit_guard.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "shop/item_tables.hpp"
@@ -359,11 +360,28 @@ bool never_swap(const char* path)
 }
 std::vector<Repl> g_repl;
 std::string g_dir_utf8;
+// The slots of each model and body in list order, rebuilt when the list changes. dev.182: replaced_now and
+// listed_for walked all ~13,700 lines for every part of every kit; a refit of the worn and previewed kits after a
+// hairstyle preview asked them thousands of times and held one frame 130-180 ms (Vodka log 2026-12-15 21:03).
+std::unordered_map<uint64_t, std::vector<uint32_t>> g_repl_of_model;
+size_t g_repl_of_model_n = size_t(-1);
+const std::vector<uint32_t>* repl_slots_of(uint64_t model, int rig)
+{
+    if (g_repl_of_model_n != g_repl.size()) {
+        g_repl_of_model_n = g_repl.size();
+        g_repl_of_model.clear();
+        for (size_t q = 0; q < g_repl.size(); ++q)
+            g_repl_of_model[(g_repl[q].hash << 2) ^ g_repl[q].rig].push_back(uint32_t(q));
+    }
+    const auto it = g_repl_of_model.find((model << 2) ^ uint64_t(rig));
+    return it == g_repl_of_model.end() ? nullptr : &it->second;
+}
 bool replaced_now(uint64_t model, int rig)
 {
-    for (const Repl& r : g_repl)
-        if (r.hash == model && r.rig == rig)
-            return r.ours;
+    if (const std::vector<uint32_t>* slots = repl_slots_of(model, rig))
+        for (uint32_t q : *slots)
+            if (g_repl[q].hash == model && g_repl[q].rig == rig)
+                return g_repl[q].ours;
     return false;
 }
 // A file fitted to the played character's own head from a style made for the SAME body (an mr1 beard
@@ -392,10 +410,13 @@ bool listed_for(uint64_t model, int rig)
     }
     if (!g_listed.count((model << 2) ^ uint64_t(rig)))
         return false;
-    for (const Repl& r : g_repl)
-        if (r.hash == model && r.rig == rig && !r.never && !r.failed &&
-            !same_body_file(r)) // a file that failed to open does not count
-            return true;
+    if (const std::vector<uint32_t>* slots = repl_slots_of(model, rig))
+        for (uint32_t q : *slots) {
+            const Repl& r = g_repl[q];
+            if (r.hash == model && r.rig == rig && !r.never && !r.failed &&
+                !same_body_file(r)) // a file that failed to open does not count
+                return true;
+        }
     return false;
 }
 bool slot_loaded(uint32_t str)
@@ -1315,6 +1336,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
         }
     g_repl.clear();
     g_listed_n = size_t(-1);
+    g_repl_of_model_n = size_t(-1);
     g_need.clear();
     g_need_ready = false; // indices change: rebuilt from the kits at the next tick
     g_repl_cursor = 0;
@@ -2583,8 +2605,14 @@ void body_fit_on_preview(uint32_t kit)
     // tick came after the load, the wrong brows showed until something dressed the preview again (Nico 2026-12-15
     // 16:44 "they correct themselves after a while, not at once"). The tick still dresses a worn kit again.
     if (g_rig && g_base && kit && !g_done.count(kit)) {
-        if (!kit_record(kit))
+        // dev.182: the index is made anew at most every 250 ms here. A tab switch puts ~1,350 kits into previews
+        // (Vodka 2026-12-15 21:02:17: 25 ms in the mod's part); every kit whose outfit had not brought it yet walked
+        // the whole kit store again. A kit still missing is queued, and the tick fits it with a fresh index.
+        static uint64_t indexed_at = 0;
+        if (!kit_record(kit) && GetTickCount64() - indexed_at >= 250) {
+            indexed_at = GetTickCount64();
             build_index();
+        }
         if (kit_record(kit)) {
             g_done.insert(kit);
             if (fit_kit(kit, g_rig) > 0 && g_preview_fitted.size() < 64)
@@ -2897,6 +2925,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     // fitted here, the player kept the look dressed with the old parts (no re-dress was asked) - remembered and
     // dressed again below once it is seen on the player
     static std::vector<uint32_t> preview_changed;
+    tick_step("look: refit: previewed kits"); // dev.182: the refit held frames 130-180 ms, steps name the part
     if (!g_preview_queue.empty()) {
         build_index();
         for (uint32_t kit : g_preview_queue)
@@ -2911,6 +2940,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             preview_changed.size() < 256)
             preview_changed.push_back(kit);
     g_preview_fitted.clear();
+    tick_step("look: refit: slots");
     if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
         // a pass that ran over several ticks (0.32.184) ended with replacements: the 2 s tick dresses again
         g_pass_redo = true;
@@ -2920,6 +2950,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     if (since < 2.0 || g_repl_cursor)
         return reload;
     since = 0.0;
+    tick_step("look: refit: wanted slots, saves");
     {
         // The wanted slots follow what the player wears (need_rebuild asks a pass when it changed)
         std::vector<uint32_t> worn, wparts;
@@ -2935,13 +2966,16 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         kit_parts_save();
     }
     std::vector<uint32_t> patched_before;
+    tick_step("look: refit: slots pass");
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself.
         // All patches are taken back and made anew right below; only a worn kit that stands differently after
         // that is dressed again (fit_needs_dressing).
         patched_before = kits_with_patches();
+        tick_step("look: refit: parts back");
         undo_all();
     }
+    tick_step("look: refit: worn kits");
     std::vector<uint32_t> kits, parts;
     if (!ped.valid() || !ped_worn_kits(ped, kits, parts)) {
         fit_again(patched_before, rig);
@@ -2955,6 +2989,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     // The shop's preview kits were patched too and are not worn: fitted again in the same tick, or the preview
     // drew the female brows/lashes until the shop showed the kit anew (dev.128 log 16:47:29: "13 of 13 parts back
     // to the game's models" 0.4 s after every preview, Nico 16:51 "still takes a while")
+    tick_step("look: refit: kits fitted again");
     fit_again(patched_before, rig);
     for (uint32_t kit : preview_changed)
         if (std::find(kits.begin(), kits.end(), kit) != kits.end() &&

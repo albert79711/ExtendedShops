@@ -2553,14 +2553,27 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         }
         return;
     }
+    // dev.182: the peds nearby are read a few per round under a time budget (~2 ms), the list made anew once all
+    // were read. Read all at once, one round held a frame up to 24 ms in a busy street (Vodka 2026-12-15 21:00,
+    // tick step "look: face, NPC guard").
+    static std::vector<EntityHandle> peds;
+    static size_t next_ped = 0;
     static uint64_t last = 0;
     const uint64_t now = GetTickCount64();
-    if (now - last < 500)
-        return;
-    last = now;
-    std::vector<EntityHandle> peds;
-    if (!nearby_peds(player, peds))
-        return;
+    bool new_list = false;
+    if (next_ped >= peds.size()) {
+        if (now - last < 500)
+            return;
+        last = now;
+        peds.clear();
+        next_ped = 0;
+        if (!nearby_peds(player, peds))
+            return;
+        new_list = true;
+    }
+    LARGE_INTEGER slice_from, slice_freq;
+    QueryPerformanceCounter(&slice_from);
+    QueryPerformanceFrequency(&slice_freq);
     uint32_t comp_model = 0;
     const EntityHandle comp = companion_ped(comp_model);
     // What the guard sees, per minute (Nico's testing rule: the log must show it works without an NPC case). Said for
@@ -2568,8 +2581,10 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
     static uint64_t said_at = 0;
     static bool said_once = false;
     static size_t seen_peds = 0, seen_other = 0, seen_clash = 0, scans = 0;
-    ++scans;
-    seen_peds += peds.size();
+    if (new_list) {
+        ++scans;
+        seen_peds += peds.size();
+    }
     if (now - said_at > 60000) {
         const bool worth_saying = said_at && (!said_once || seen_clash > 0);
         said_once = said_once || worth_saying;
@@ -2580,7 +2595,11 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         said_at = now;
         scans = seen_peds = seen_other = seen_clash = 0;
     }
-    for (const EntityHandle& ped : peds) {
+    while (next_ped < peds.size()) {
+        if (LARGE_INTEGER t; QueryPerformanceCounter(&t),
+                             double(t.QuadPart - slice_from.QuadPart) * 1000.0 / double(slice_freq.QuadPart) > 2.0)
+            break; // the rest in the next round
+        const EntityHandle ped = peds[next_ped++];
         if (ped == player || ped == comp)
             continue;
         const uint32_t m = entity_model(host, ped);
@@ -3058,6 +3077,7 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
     for (uint32_t kit : body_fit_tick(ped, model, dt))
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
+    tick_step("look: refit: dress again, park");
     if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
         for (uint32_t kit : due)
             take_style_off_ped(ped, kit);
