@@ -68,7 +68,14 @@
 - No new global where a parameter or a struct of the unit does; no new thread without a way to stop and join it.
 - Shop items follow the game's own flow (buy, mark, save, remove). No separate paths of the mod's own.
 - Never drop a feature or content to get around a bug.
-- Test triggers (`*.request` files) only work with `developer=1` (`dev/dev_triggers.hpp`).
+- Test triggers (`*.request` files), `dev/` tools and Debug/Trace logs only work with `developer=1`
+  (`dev/dev_triggers.hpp`). The `developer` default in `shop/style_rules.hpp` stays `false`: `release.yml` checks it.
+- A game function is tried in the running game first (call it, read the result from the ped or the log); only then
+  does it go into a menu or a step. New shop tabs or menu entries need a fresh game start (the tree is read once).
+- Messages to the player go through `ui/notify.hpp` (the mod's own small window), never a full-screen box. A new
+  setting goes into the mod's menu (`ui/mod_gui.cpp`) and the ini table "Switches" in `docs/guide.md`.
+- Hot reload: VISE shuts the old copy down, then loads the new one. Hooks come back by themselves, memory does not:
+  state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
 - Network: only HTTPS through `plugin/web_get.hpp`. A download is checked against the SHA-256 GitHub lists for the
   release asset (`game/sha256.hpp`) and nothing runs without the player's pick in the mod window. The Setup's
   `--update-after <pid> <folder> <log>` is what the auto-update starts: keep it working in `tools/installer`.
@@ -84,14 +91,36 @@
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
-- Everything logs through `game/log.hpp`: a level (Error, Warn, Info; Debug and Trace only with `developer=1`), an
-  area (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error,
-  a fixed code from `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its own file
-  in `plugins\ExtendedShops\logs\`; `ExtendedShops.log` holds the header, the core and every warning and error.
+- Everything logs through `game/log.hpp`: a level (Error, Warn, Info; Debug and Trace only with `developer=1`), an area
+  (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error, a fixed
+  code from `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its
+  own file in `plugins\ExtendedShops\logs\`; `ExtendedShops.log` holds the header, the core and every warning and error.
   A unit takes its area's sink (`log_text<LogArea::...>` or `log_shop`, `log_styles` ... in `plugin_internal.hpp`).
 - A new system or feature gets an area of its own when none fits (a new `LogArea`, its name in `log.cpp`), so a fault
   is found by reading one small file. Rotation, the archive and the mod window's Logs tab pick a new area up by
   themselves; a log file written outside the logger goes beside the ini as `<name>.log` and the Logs tab lists it.
+
+## Versions and releases
+- Every change that ships raises the last number of `kVersion`; a change to docs, CI or tools only does not. Several
+  branches run at once: merge the newest `main` first, numbers only go up, and a build is never put over one with a
+  higher number. On a `kVersion` merge conflict keep one line with the new, higher number.
+- What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, in the format of
+  [Keep a Changelog](https://keepachangelog.com/en/1.1.0/): groups `Added`, `Changed`, `Deprecated`, `Removed`,
+  `Fixed`, `Security` in that order, one entry per change, written for players. Each section opens with
+  `### Highlights`, three to five short lines of what matters most; keep it current with each entry. No emojis.
+  At a release the section becomes `## [X.Y.Z] - YYYY-MM-DD` and gets its compare link at the bottom of the file;
+  the release notes are that section.
+- A release is made only when the maintainer says so: `release.yml` (manual, a draft by default), the maintainer
+  publishes it, `virustotal.yml` adds the scan results to the notes on the tag.
+
+## Converter and installer
+- `tools/esconvert`: raise `RULES_M` / `RULES_H` / `RULES_A` when a change affects every unit of that kind, add a
+  `FIXES` line when it affects some, and raise `CONVERTER_BUILD` whenever the converter changes, or players keep
+  their old converted files (the comment above `RULES_M` in `src/main.rs`).
+- `tools/installer`: the payload is the release folder (`build.yml` / `release.yml` "Assemble release folder"); a new
+  file shipped beside the .asi is added there and to the uninstaller's fixed list for builds copied in by hand
+  (installed files are removed from `installed.txt`). `runners.ini` (runners, save folders) is read from `main` at
+  install time, so a change there reaches players at once; `conflicts.ini` lists mods known to get in the way.
 
 ## Changing a lot at once
 - Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a
@@ -101,4 +130,11 @@
 
 ## Keeping the rest in step
 - `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` say what the mod does; the module table in
-  `docs/guide.md` follows the files; `.github/CONTRIBUTING.md` repeats the rules above for people.
+  `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
+  `.github/CONTRIBUTING.md` repeats the rules above for people.
+- Known issues are listed in the README and in the guide (both languages): change all four together.
+- The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
+  the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
+- A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md` or the guide's tables.
+- No names of outside contributors in code, commits, the changelog or the docs.
+- This file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
