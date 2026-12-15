@@ -1475,6 +1475,8 @@ void log_booked_counts(const BookJob& job)
         line += w;
     }
     log("booking: what inventory %08X holds now (style:count, w = worn):%s", job.inventory, line.c_str());
+    if (g_options.developer)
+        log_item_places(job.inventory, job.asked);
 }
 
 // The add record's type is the scripts' own type object (type_D21B3990DF027728 in the decompiled scripts): it holds
@@ -1769,8 +1771,10 @@ void book_one_style(BookJob& job, uint32_t item)
     }
     int64_t answer = -1;
     const uint32_t place_like = virtual_template(item);
-    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
-    log("booking: %08X (placed like %08X) into inventory %08X: %s (answer %llX)", item, place_like, job.inventory,
+    const BookPlace* place = appearance_place(job.inventory);
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer, place);
+    log("booking: %08X (%s %08X) into inventory %08X: %s (answer %llX)", item,
+        place ? "in the appearance slot, else placed like" : "placed like", place_like, job.inventory,
         step == BookItem::Asked       ? "the game was asked to add it"
         : step == BookItem::NoPathset ? "the item database names no place for it"
                                       : "calls or record type missing",
@@ -2221,6 +2225,7 @@ void note_loading_change(bool loading)
         note_add_record_type(0);
         g_type_search = TypeSearch{};
         forget_styles_left_off();
+        forget_appearance_place(); // the loaded save's inventory: its parent is read again
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
@@ -3489,6 +3494,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     check_removals();
     inv_probe_tick();
     book_probe_tick();
+    tattoo_alone_tick();
     book_next_style();
     tick_step("random look panel");
     random_pad_tick(host);
