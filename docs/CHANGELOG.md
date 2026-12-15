@@ -9,6 +9,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
 ### Highlights
 
 - Updates in game: a popup offers new versions, they install while you play.
@@ -160,7 +162,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...v1.1.0
 [1.0.31]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.22...v1.0.31
 [1.0.22]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.21...v1.0.22
 [1.0.21]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.20...v1.0.21
