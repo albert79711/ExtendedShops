@@ -4216,6 +4216,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     watch_out_item_tick();
     tick_step("body fit swap");
     body_fit_swap_tick();
+    tick_step("shop priority walk");
+    shop_priority_walk_tick(host);
     if (g_since_watch < 0.5)
         return;
     g_since_watch = 0.0;

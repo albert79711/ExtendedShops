@@ -60,6 +60,9 @@ bool auto_update_offer(const std::string& release_json, bool at_start);
 // The popup (Nico 2026-12-15: never update on its own, ask in game with "Start update", "Later", "Open changelog"):
 // true once per game start when a newer version is known or waits downloaded; the mod window shows it.
 bool auto_update_take_popup();
+// Developer only ("Show the update popup now", Nico 2026-12-15): the popup again, also after a hot reload or "Later".
+// True: a newer version is known and the next auto_update_take_popup() asks; false: start a check, its offer asks.
+bool auto_update_force_popup();
 // The newest release's notes, as lines for the window's text view (release_info.hpp), and its version.
 std::vector<std::string> auto_update_notes();
 // The same notes as they are (Markdown), for the full-screen changelog; empty when they were not loaded.

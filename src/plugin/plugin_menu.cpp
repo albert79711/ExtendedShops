@@ -381,6 +381,8 @@ std::string random_pad_text()
 // The update popup (Nico 2026-12-15: ask in game, never update on its own): the first page of the mod window while it
 // is up, with what the player can do now. "Later" asks again at the next game start.
 bool g_update_popup = false;
+// Developer "Show the update popup now": the popup opens as soon as the offer is known, even with the window open.
+bool g_update_popup_forced = false;
 
 // "Open changelog": the notes full screen as on GitHub; there X / square or Tab opens the release page itself.
 extshops::GuiRow changelog_row(const std::string& version)
@@ -816,6 +818,11 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
             about.rows.push_back(section_row("Developer"));
             about.rows.push_back(action_row("dev_dump", "Write style data",
                                             "Writes ExtendedShops_dump.txt for the generators in tools/."));
+            about.rows.push_back(
+                action_row("dev_update_popup", "Show the update popup now",
+                           "Opens the update popup at once, as at game start, also after a hot reload or "
+                           "\"Later\". Checks for updates first when none is known yet (with "
+                           "[Developer] update_test_folder: the test package)."));
         }
         pages.push_back(std::move(about));
     }
@@ -1182,6 +1189,13 @@ void gui_do(const extshops::GuiInput& in)
         on_worn_styles(nullptr, flip(g_info_worn_on.load()) ? 1 : 0);
     } else if (id == "dev_dump") {
         g_dump_requested = true;
+    } else if (id == "dev_update_popup") {
+        g_update_popup_forced = true;
+        if (!extshops::auto_update_force_popup()) {
+            menu_message("Checking for updates, the popup opens when one is found ...", "update");
+            extshops::update_check_now(kVersion, &log_update);
+        }
+        log_update("auto-update: popup asked for from the developer menu");
     } else if (id == "help_all") {
         extshops::kept_styles_help_remove(0xFFu);
         log_line("menu window: help: remove all styles of the mod");
@@ -1202,6 +1216,16 @@ void gui_do(const extshops::GuiInput& in)
 void ask_about_update(const vise::Host& host, double dt)
 {
     extshops::auto_update_tick();
+    if (g_update_popup_forced && extshops::auto_update_take_popup()) {
+        g_update_popup_forced = false;
+        log_update("auto-update: popup shown (developer menu)");
+        g_update_popup = true;
+        g_gui_build_wait = 0.0;
+        if (!extshops::gui_is_open())
+            extshops::gui_open(false);
+        extshops::gui_set_page(0);
+        return;
+    }
     static double since_check = 0.0; // the quiet check again while playing ([ExtendedShops] update_check_minutes)
     if (g_check_updates && g_update_check_minutes > 0 && (since_check += dt) >= g_update_check_minutes * 60.0) {
         since_check = 0.0;

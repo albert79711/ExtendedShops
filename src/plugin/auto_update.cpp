@@ -56,6 +56,7 @@ struct Update {
     bool install_after_download = false;        // "Start update" before the file was here
     bool popup = false;                         // ask in the mod window once the player is in the game
     std::string asked;                          // the version the popup asked about ("Later": not again this session)
+    bool force_popup = false;                   // developer "Show the update popup now": the next offer asks at once
     bool hot_reload = false;             // VISE swaps in a new .asi while the game runs (this copy runs from .vise-hot)
     HANDLE installer = nullptr;          // Installing: the Setup that writes the files now
     std::wstring backup;                 // Installing: where the old files are
@@ -596,7 +597,8 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         g_update.asset = asset;
         g_update.state = {UpdateStage::Offered, version, 0, asset.size, {}};
         download = g_update.download_at_start;
-        g_update.popup = at_start && g_update.asked != version;
+        g_update.popup = (at_start && g_update.asked != version) || g_update.force_popup;
+        g_update.force_popup = false;
     }
     log("offered: " + asset.name + " (" + std::to_string(asset.size) + " bytes, SHA-256 " +
         (asset.sha256.empty() ? std::string("not listed") : asset.sha256) + ")" +
@@ -616,6 +618,18 @@ bool auto_update_take_popup()
     if (ask)
         g_update.asked = g_update.state.version;
     return ask;
+}
+
+bool auto_update_force_popup()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    const UpdateStage stage = g_update.state.stage;
+    if (stage == UpdateStage::Offered || stage == UpdateStage::Downloading || stage == UpdateStage::Downloaded) {
+        g_update.popup = true;
+        return true;
+    }
+    g_update.force_popup = true; // the check the caller starts now brings the offer
+    return false;
 }
 
 std::vector<std::string> auto_update_notes()

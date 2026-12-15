@@ -38,3 +38,7 @@ mod asks GitHub as always. Empty the key after the test.
 
 The check asks once per game session (a hot reload does not ask again); "Check for updates now" on the mod window's
 About page asks at once.
+
+The popup comes once per game start. To see it again without a restart (after a hot reload or "Later"), use "Show the
+update popup now" in the Developer part of the About page (developer=1 only): it opens the popup at once, and checks
+first when no newer version is known yet.
