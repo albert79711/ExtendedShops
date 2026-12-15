@@ -985,6 +985,10 @@ void render(const State& s)
             for (int i = first; i < n && i < first + vis; ++i) {
                 const std::string& line = s.info_lines[i];
                 const int ly = area_y + (i - first) * line_h;
+                if (!line.empty() && line[0] == '\t') { // plain text (release notes), no columns
+                    p.text(lf, kText, bx + u * 3, ly + u / 2, wide(line.substr(1)));
+                    continue;
+                }
                 size_t c = line.find(": "), skip = 2;
                 if (c == std::string::npos) {
                     c = line.find(" = ");

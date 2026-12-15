@@ -11,6 +11,9 @@
 //   --scan <out.txt>              write the runner folders that were found, one per line, and quit
 //   --install <folder> <log.txt> [--with-vise]
 //                                 back up saves, install into <folder> (a runner folder), check it, and quit
+//   --update-after <pid> <folder> <log.txt>
+//                                 wait without a window until process <pid> (the game) has ended, then --install
+//                                 (the mod's auto-update starts this once the player chose to install)
 //   --uninstall <folder> <log.txt> [--remove-settings] [--remove-vise]
 //                                 remove the mod (to the Recycle Bin) without a window, and quit
 //
@@ -3329,6 +3332,40 @@ void append_line(FILE* f, const std::wstring& s) {
     fwrite(u.data(), 1, u.size(), f);
 }
 
+// --install and --update-after: back up saves, install into `folder`, check it; the log ends with "done" or "failed".
+int install_from_cli(const std::wstring& folder, const std::wstring& log, bool with_vise) {
+    FILE* out = _wfopen(log.c_str(), L"wb");
+    if (!out) return 2;
+    RunnerList list = build_runner_list(false);
+    Runner r;
+    if (!Finder::resolve_pick(list, folder, r)) {
+        r.dir = normalize(folder);
+        r.name = L"folder";
+        read_status(r);
+    }
+    append_line(out, L"ExtendedShops " + std::wstring(kVersion) + L" -> " + r.dir);
+    auto line = [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : s.warn ? L"NOTE " : L"FAIL ") + s.text); };
+    std::set<std::wstring> backed_up;
+    BackupResult backup;
+    bool ok = install_into(r, with_vise, list, backed_up, backup, line);
+    append_line(out, L"-- check");
+    check_install(r, list, backup, line);
+    append_line(out, ok ? L"done" : L"failed");
+    fclose(out);
+    return ok ? 0 : 1;
+}
+
+// The mod's auto-update (src/plugin/auto_update.cpp) starts the Setup while the game runs, after the player chose
+// "Install when the game closes": it waits here, without a window, until that game process has ended, then installs.
+int update_after_game(DWORD pid, const std::wstring& folder, const std::wstring& log) {
+    if (HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
+        WaitForSingleObject(game, INFINITE);
+        CloseHandle(game);
+        Sleep(3000);  // the runner and VISE let go of the plugin files
+    }
+    return install_from_cli(folder, log, false);
+}
+
 int run_cli(int argc, wchar_t** argv) {
     std::wstring cmd = argv[1];
     if (cmd == L"--scan" && argc >= 3) {
@@ -3349,28 +3386,10 @@ int run_cli(int argc, wchar_t** argv) {
         fclose(out);
         return 0;
     }
-    if (cmd == L"--install" && argc >= 4) {
-        FILE* out = _wfopen(argv[3], L"wb");
-        if (!out) return 2;
-        RunnerList list = build_runner_list(false);
-        Runner r;
-        if (!Finder::resolve_pick(list, argv[2], r)) {
-            r.dir = normalize(argv[2]);
-            r.name = L"folder";
-            read_status(r);
-        }
-        append_line(out, L"ExtendedShops " + std::wstring(kVersion) + L" -> " + r.dir);
-        bool with_vise = argc >= 5 && std::wstring(argv[4]) == L"--with-vise";
-        auto line = [&](const InstallStep& s) { append_line(out, (s.ok ? L"ok   " : s.warn ? L"NOTE " : L"FAIL ") + s.text); };
-        std::set<std::wstring> backed_up;
-        BackupResult backup;
-        bool ok = install_into(r, with_vise, list, backed_up, backup, line);
-        append_line(out, L"-- check");
-        check_install(r, list, backup, line);
-        append_line(out, ok ? L"done" : L"failed");
-        fclose(out);
-        return ok ? 0 : 1;
-    }
+    if (cmd == L"--install" && argc >= 4)
+        return install_from_cli(argv[2], argv[3], argc >= 5 && std::wstring(argv[4]) == L"--with-vise");
+    if (cmd == L"--update-after" && argc >= 5)
+        return update_after_game(static_cast<DWORD>(wcstoul(argv[2], nullptr, 10)), argv[3], argv[4]);
     if (cmd == L"--uninstall" && argc >= 4) {
         FILE* out = _wfopen(argv[3], L"wb");
         if (!out) return 2;
@@ -3401,7 +3420,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
-                             std::wstring(argv[1]) == L"--uninstall");
+                             std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
     if (kIsUninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];
