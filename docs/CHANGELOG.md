@@ -4,8 +4,8 @@ What changed for players, newest first. The format follows [Keep a Changelog](ht
 Every released version gets a section here and a matching entry under
 [Releases](https://github.com/iMex6K/ExtendedShops/releases).
 
-Each section starts with a short list (`+` added, `-` removed, `~` changed or fixed, one short line each); the
-details follow below it.
+Each section starts with a short list in a `diff` block, one short line each: `+` added (green), `-` removed (red),
+`!` changed or fixed (orange). The details follow under ✨ Added, 🔧 Changed, 🐛 Fixed and 🗑️ Removed.
 
 ## Unreleased
 
@@ -13,14 +13,14 @@ details follow below it.
 + Status and Logs pages in the mod's menu; logs split per part, with codes and a summary
 + Setup backs up your saves, checks the install and finds more larp forks
 + Copy check for NPC styles with identical game data (ini compare_identical)
-~ NPC beards no longer reach into Lucia's neck and chin
-~ Controller hold button and Focus mode (L3 + R3) reach the game again
-~ Hot reload keeps the shop's ticks, Remove Makeup and badges
-~ Less stutter: NPC tabs, after loading a save, fewer background checks
-~ No crash from a missing converted file or after a game update
+! NPC beards no longer reach into Lucia's neck and chin
+! Controller hold button and Focus mode (L3 + R3) reach the game again
+! Hot reload keeps the shop's ticks, Remove Makeup and badges
+! Less stutter: NPC tabs, after loading a save, fewer background checks
+! No crash from a missing converted file or after a game update
 ```
 
-### Added
+### ✨ Added
 
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
@@ -49,7 +49,7 @@ details follow below it.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.
 
-### Fixed
+### 🐛 Fixed
 
 - Full beards and chin beards of NPC styles no longer reach into Lucia's neck and chin. The style converter took the
   throat and the underside of the jaw for the inside of the head and pushed beard hair in there instead of out (up

@@ -48,7 +48,7 @@ say in the pull request what you tried there.
   add a line to `docs/CHANGELOG.md` for anything a player notices.
 - The version is `kVersion` in `src/plugin/plugin_main.cpp`: raise its last number for a change that ships (not for
   docs, CI or tools only); merge the newest `main` first, numbers only go up. Player-visible changes go under
-  "Unreleased" in `docs/CHANGELOG.md`, with a line in the short `+` / `-` / `~` list at the top of the section.
+  "Unreleased" in `docs/CHANGELOG.md`, with a line in the short `+` / `-` / `!` list at the top of the section.
   Releases are made by the maintainer only.
 - Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
   `docs/guide*.md`; don't edit it by hand.
