@@ -967,6 +967,14 @@ void item_tables_tick(uintptr_t image_base)
     }
 }
 
+namespace {
+std::atomic<bool> g_piercing_metal_due{true}; // the first tick walks once
+} // namespace
+
+void npc_piercings_need_metal() { g_piercing_metal_due.store(true, std::memory_order_relaxed); }
+
+bool take_npc_piercings_metal_due() { return g_piercing_metal_due.exchange(false, std::memory_order_relaxed); }
+
 size_t give_npc_piercings_material(uintptr_t image_base, uint32_t material, size_t* in_store)
 {
     if (in_store)

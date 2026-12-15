@@ -3798,6 +3798,7 @@ void set_tattoo_camera_keys(bool on) { g_camera_keys.store(on, std::memory_order
 // The other character's ped the scripts dressed (standing by after a load), for the wheel portrait.
 void kept_style_kit_back(uint32_t kit)
 {
+    npc_piercings_need_metal(); // the store built its record anew: a kept NPC piercing has no metal again
     std::lock_guard<SafeMutex> g(g_kit_back_mutex);
     if (std::find(g_kit_back.begin(), g_kit_back.end(), kit) == g_kit_back.end())
         g_kit_back.push_back(kit);

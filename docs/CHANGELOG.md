@@ -37,6 +37,8 @@ Every released version gets a section here and a matching entry under
   game at the start.
 - A hot reload of the mod no longer leaves the outfits it had loaded in memory.
 - Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
+- NPC piercings get their silver only when one can be seen (a shop preview, a bought piercing put back on, a shop
+  tab's outfits loading) instead of on a timer.
 
 ## 1.0.31 - 2026-12-14
 
