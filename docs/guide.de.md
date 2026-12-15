@@ -585,6 +585,8 @@ Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Sei
 - **Gleiche Frisur bei Jason und Lucia:** tragen beide gleichzeitig dieselbe Frisur (eine NPC-Frisur oder eine des
   Spiels), sieht sie bei einer der beiden Figuren falsch aus, weil das Spiel nur eine angepasste Fassung einer Frisur
   hält.
+- **Bärte neben NPCs:** vereinzelt kann ein Bart noch falsch sitzen (Oberlippe, Kinn), wenn ein etwas weiter
+  entfernter NPC denselben Bart trägt. Ein Fix ist für ein späteres Update vorgemerkt.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
