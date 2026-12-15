@@ -41,6 +41,7 @@ Restart needed: yes
   U1 (moustache colours) and U2 (beard colours), put the colours the game never sells side by side across their
   groups; X there marks one that looks different. After each switch the panel shows whether the style is really worn;
   the other styles of that kind (a moustache colour beside a beard colour) come off first, so colours no longer stack.
+  Y (Space) plays the styles of a group one after the other until you pause.
 - The setup program backs up your saves before it installs or updates the mod (into
   `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
 - After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
@@ -77,6 +78,7 @@ Restart needed: yes
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 
 ### Fixed
+- The mod's install check no longer reports the mod file as misplaced after a hot reload.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per
