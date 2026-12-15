@@ -1,6 +1,7 @@
 #include "fit/body_fit_guard.hpp"
 
 #include "game/text.hpp"
+#include "game/log.hpp"
 #include "game/title_imports.hpp"
 
 #include <windows.h>
@@ -147,6 +148,8 @@ bool body_fit_guard_game_opens(const std::string& utf8_path)
         if (!g_test_state_logged) {
             g_test_state_logged = true;
             own_log("the game's CreateFileW was not found in its import table: converted files are not tested");
+            log_warn(LogArea::Fit, "FIT-W02",
+                     "the game's CreateFileW was not found in its import table: converted files are not tested");
         }
         return true;
     }
@@ -164,9 +167,10 @@ bool body_fit_guard_game_opens(const std::string& utf8_path)
     ++g_failed_files;
     own_log("the game cannot open " + utf8_path + " (error " + std::to_string(error) + "); " + host_view(path) +
             ": the slot keeps the game's own model");
-    if (g_failed_files == 1 && g_log)
-        g_log("body fit: the game cannot open a converted file: its slot keeps the game's own model (see "
-              "body_fit_files.log)");
+    if (g_failed_files <= 10) // every file is in body_fit_files.log; the first ten are enough here
+        log_error(LogArea::Fit, "FIT-E01",
+                  "the game cannot open a converted file: its slot keeps the game's own model (body_fit_files.log)",
+                  {{"file", utf8_path}, {"error", std::to_string(error)}, {"count", std::to_string(g_failed_files)}});
     return false;
 }
 

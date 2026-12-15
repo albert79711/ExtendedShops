@@ -1,4 +1,5 @@
 #include "styles/hair_variants.hpp"
+#include "game/log.hpp"
 
 #include "generated/hair_duplicates.hpp"
 #include "ui/input_device.hpp"
@@ -305,8 +306,8 @@ void hair_variants_tick(const vise::Host&)
             g_sent_key.send(kBack[g_hop.dir]);
         } else if (waited >= kWaitMs) {
             if (++g_hop.dir >= 2) {
-                if (g_log)
-                    g_log("hair variants: could not move the menu off the tile (end of the list both ways?)");
+                log_warn(LogArea::Shop, "SHOP-W03",
+                         "hair variants: could not move the menu off the tile (end of the list both ways?)");
                 g_hop.stage = 0;
                 return;
             }

@@ -38,6 +38,8 @@ say in the pull request what you tried there.
 - Game memory is only read after `readable()`; state files are written to `<name>.tmp` and then moved over the old
   file; shared state is guarded by `SafeMutex`.
 - Test triggers (`*.request` files) only work with `developer=1`.
+- Logging goes through `game/log.hpp`: a level, an area (one file each in `logs\`) and a fixed code from
+  `game/log_codes.hpp` for every warning and error (also listed in `docs/logging.md`).
 
 ## Pull requests
 

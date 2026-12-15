@@ -1,4 +1,5 @@
 #include "styles/worn_styles.hpp"
+#include "game/log.hpp"
 #include "dev/dev_triggers.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -304,8 +305,8 @@ void worn_styles_tick(const vise::Host& host, double dt)
         return;
     g_since_refresh = 0.0;
     if (!collect(host, asked)) {
-        if (asked && g_log)
-            g_log("worn: the player's look could not be read");
+        if (asked)
+            log_warn(LogArea::Styles, "STYL-W06", "worn: the player's look could not be read");
         return;
     }
     if (!g_on)

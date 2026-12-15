@@ -346,6 +346,8 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **NPC style conversion** | Which kinds are fitted to your body, start and progress, how to report a wrong style |
 | **Messages** | How many messages the mod shows and where (in a small window of the mod's own), button symbols, a check for new releases at game start |
 | **Help** | Take off all styles of the mod, or one kind, without a shop |
+| **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, the newest log lines |
+| **Logs** | The log files with their sizes, open the log folder, remove old logs, clear all logs |
 | **About** | Version, **Report a problem** (a report file for bug reports), worn styles panel, the first-start setup again, reset to the recommended settings |
 
 The bottom row shows the keys for the device you use:
@@ -481,7 +483,8 @@ All in `bin\plugins\ExtendedShops\`:
 | File | Purpose |
 |---|---|
 | `ExtendedShops.ini` | Settings |
-| `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session. **Please attach it to bug reports.** |
+| `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
+| folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`), `summary.txt` (counts and codes of the session), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | `KeptStyles.txt` | NPC styles you bought, per character (for putting them back on after loading) |
 | `TattooCameras.txt` | The cameras you picked for NPC tattoos |
 | `catalog.txt` | Shop lists and items the mod learned while you played |
@@ -495,6 +498,18 @@ All in `bin\plugins\ExtendedShops\`:
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
 
 </details>
+
+<a name="logs"></a>
+
+### Logs
+
+Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
+`INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
+`CONV-E01`; [logging.md](logging.md) lists them with their meaning and likely cause. The same line many times in a row
+is written once, followed by `same as above xN`. Logs rotate by themselves: a full file goes to `logs\archive\`, the last
+session's files are kept as `.previous.log`, and archived files are deleted after 14 days. The mod's menu shows them on
+the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (with
+`developer=1`: `all` or a list such as `styles,convert`), `archive_days`, `archive_mb`.
 
 <a name="other-mods"></a>
 
@@ -532,8 +547,8 @@ All in `bin\plugins\ExtendedShops\`:
 **Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of the log;
 nothing is sent). Attach it, or add by hand:
 
-1. `ExtendedShops.log` from `bin\plugins\ExtendedShops\` (after a crash also `ExtendedShops.previous.log`, since the
-   next start begins a new log) and `bin\vise.log`.
+1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
+   `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.
 2. The mod's version (first line of the log) and the other mods and scripts you use.
 3. What you did, what you expected, and a screenshot if it is about something you see.
 
@@ -603,6 +618,7 @@ scripts in `tools/`).
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
+| `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the Status and Logs pages |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `virtual_items.cpp` | Which NPC style borrows from which real item |
