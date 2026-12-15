@@ -913,6 +913,45 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
     g_dressing = was;
 }
 
+// 1.1.0-dev.135 (Nico 2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
+// not always one of the previews the mod filled: at 17:16:34.544 / 38.889 the game dressed with look 001D0052, which
+// no _INSERT_OUTFIT_COLLECTION_ITEM had touched, so it held the own hair and beard and hair_ensure had to take them
+// off again a moment later ("studio's ped gets 1DB87671, off: A0803A27 00B91C72" at 32.568, 35.790, 36.877). Every
+// look whose kits the game reads to dress a ped now gets the wanted hair first, like the previews.
+void tie_hair_in_look(uint32_t coll)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!coll || g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !shop_menu_open() ||
+        g_tied_model.load(std::memory_order_relaxed) != model || !outfit_calls_ready())
+        return;
+    if (!tied_hair_item(model)) {
+        own_hair_into_preview(coll, model);
+        return;
+    }
+    const std::vector<uint32_t> tied = tied_hair_kits(model);
+    is_hair_kit(0); // makes the list once
+    std::vector<uint32_t> out;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        out.assign(g_hair_kit_set.begin(), g_hair_kit_set.end());
+    }
+    const std::vector<uint32_t> beard = beard_kits_of(model);
+    out.insert(out.end(), beard.begin(), beard.end());
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : out)
+        if (std::find(tied.begin(), tied.end(), k) == tied.end())
+            remove_collection_item(coll, k);
+    for (uint32_t k : tied)
+        insert_kit(coll, k);
+    g_dressing = was;
+    static uint64_t told = 0;
+    if (GetTickCount64() - told > 60000) {
+        told = GetTickCount64();
+        log("tied-back hair: look %08X the game dresses a ped with got the tied hair, without the own hair and beard",
+            coll);
+    }
+}
+
 // The player pressed the switch (T / L3). The tick only cares for the character whose previews got the tied hair,
 // and a preview only notes that while the switch is on: switched on during a visit that began with it off, nothing
 // happened until the next tile (Nico 2026-12-14 13:29). The switch itself names the character now.
