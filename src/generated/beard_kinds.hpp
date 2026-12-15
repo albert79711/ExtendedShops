@@ -5,18 +5,29 @@
 
 namespace extshops {
 inline constexpr uint32_t kMoustacheKits[] = {
+    0x11AADAADu,
     0x2B4A68F0u,
     0x3088DDB9u,
+    0x3AFA90D1u,
     0x47C40C1Fu,
     0x4F4117B9u,
+    0x5B9DE46Cu,
     0x673142A6u,
+    0x6F454FAFu,
     0x745BE1EEu,
     0x7691E9BAu,
+    0x7BF39BA2u,
     0x92449DC7u,
     0x96434829u,
     0x9BED3340u,
     0xB7926862u,
+    0xB7B070C5u,
+    0xC2611007u,
+    0xD3A9B298u,
+    0xE8E55D0Eu,
     0xED24A192u,
     0xF7186995u,
+    0xF759A60Bu,
+    0xF81F7B83u,
 };
 } // namespace extshops

@@ -481,7 +481,15 @@ void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_
             cash = now;
         }
     }
-    for (uint32_t kit : kits) {
+    // 24 kept styles per round, the next ones in the next round (dev.92: all of them every 0.5 s held the tick up
+    // to 14 ms with ~170 kept styles).
+    static size_t next = 0;
+    if (next >= kits.size())
+        next = 0;
+    const size_t from = next;
+    next = std::min(kits.size(), from + 24);
+    for (size_t at = from; at < next; ++at) {
+        const uint32_t kit = kits[at];
         vise::NativeCall q;
         q.push_i32(static_cast<int32_t>(inventory));
         q.push_u32(kit);
@@ -3960,6 +3968,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_take_off.clear();
     }
     if (do_what_was_asked(host, ped, model))
+        return;
+    if (put_back_what_a_remove_preview_took(ped, model))
         return;
     if (convert_probe_step(ped, model, dt))
         return;

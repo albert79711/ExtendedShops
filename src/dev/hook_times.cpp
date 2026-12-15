@@ -9,8 +9,10 @@ namespace extshops {
 namespace {
 
 constexpr size_t kSlots = static_cast<size_t>(Timed::Count);
-constexpr const char* kNames[kSlots] = {"tick",        "item lists", "item lookups", "item natives", "unlock tests",
-                                        "text lookup", "UI data",    "menu binding", "pictures"};
+constexpr const char* kNames[kSlots] = {"tick",         "item lists",   "item lookups",
+                                        "item natives", "unlock tests", "text lookup",
+                                        "UI data",      "menu binding", "menu binding (mod's part)",
+                                        "pictures"};
 // Below this much time in one second the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
 constexpr double kWorthLoggingMs = 8.0;
 

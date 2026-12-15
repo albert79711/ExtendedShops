@@ -736,6 +736,7 @@ void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uin
     RemoveFilter f;
     f.groups = action->groups;
     f.all = reset_item_takes_all(tile);
+    f.barber_all = false; // 1.1.0-dev.92: the barber's tiles take one kind each (hair, beards, make-up with brows)
     // The character's own inventory: the one the game checked last can be the other character's (log 2026-12-14
     // 07:14:43: Lucia's random rolls asked Jason's inventory C0000003 after a load)
     remove_styles_of(host, ped, model, *action, f, tile, inventory_of_model(model), quiet);

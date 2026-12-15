@@ -8,6 +8,7 @@
 #include "generated/identical_styles.hpp"
 #include "styles/hair_variants.hpp"
 #include "generated/virtual_hair.hpp"
+#include "generated/added_styles.hpp"
 #include "generated/virtual_styles.hpp"
 
 #include <algorithm>
@@ -115,7 +116,9 @@ OwnText* late_text(uint32_t label)
     return nullptr;
 }
 
-const char* kind_name(StyleGroup group, uint8_t sub_page)
+} // namespace
+
+const char* style_kind_name(StyleGroup group, uint8_t sub_page)
 {
     switch (group) {
     case StyleGroup::Hair:
@@ -137,8 +140,6 @@ const char* kind_name(StyleGroup group, uint8_t sub_page)
     }
     return "NPC Style";
 }
-
-} // namespace
 
 uint32_t name_label_of(uint32_t npc_style) { return mix(npc_style); }
 uint32_t mod_name_label() { return kModNameLabel; }
@@ -196,10 +197,10 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
                                                     [&](const HairDuplicate& h) { return h.kit == kit; })
                                      : std::end(kHairDuplicates);
         if (dup != std::end(kHairDuplicates))
-            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", kind_name(StyleGroup::Hair, 0), number,
+            std::snprintf(name, sizeof name, "%s %zu \xC2\xB7 G%u", style_kind_name(StyleGroup::Hair, 0), number,
                           static_cast<unsigned>(dup->group));
         else
-            std::snprintf(name, sizeof name, "%s %zu%s", kind_name(StyleGroup::Hair, 0), number,
+            std::snprintf(name, sizeof name, "%s %zu%s", style_kind_name(StyleGroup::Hair, 0), number,
                           identical_suffix(identical, kit).c_str());
         const uint32_t count = hair_variant_count(kit);
         if (count > 1 && tile != kit) {
@@ -221,16 +222,20 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         size_t n;
     };
     std::vector<Counter> counters;
-    for (const AppearanceItem& v : kVirtualStyleKits) {
-        if (is_reset_item(v.hash))
-            continue; // named by the caller (item_texts_add)
-        const char* kind = kind_name(v.group, v.sub_page);
-        auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
-        if (it == counters.end())
-            it = counters.insert(counters.end(), {kind, 0});
-        std::snprintf(name, sizeof name, "%s %zu%s", kind, ++it->n, identical_suffix(identical, v.hash).c_str());
-        texts.push_back({mix(v.hash), name, {}});
-    }
+    // Styles added later (kAddedStyleKits) are numbered after the others of their kind, so no style changes the
+    // number players know it by.
+    for (const bool later : {false, true})
+        for (const AppearanceItem& v : kVirtualStyleKits) {
+            if (is_reset_item(v.hash) ||
+                std::binary_search(std::begin(kAddedStyleKits), std::end(kAddedStyleKits), v.hash) != later)
+                continue; // a reset tile is named by the caller (item_texts_add)
+            const char* kind = style_kind_name(v.group, v.sub_page);
+            auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
+            if (it == counters.end())
+                it = counters.insert(counters.end(), {kind, 0});
+            std::snprintf(name, sizeof name, "%s %zu%s", kind, ++it->n, identical_suffix(identical, v.hash).c_str());
+            texts.push_back({mix(v.hash), name, {}});
+        }
     std::sort(texts.begin(), texts.end(), [](const OwnText& a, const OwnText& b) { return a.label < b.label; });
     g_texts = std::move(texts);
     // Tiles with variants: their text points into a fixed buffer that hair_variants.cpp rewrites.

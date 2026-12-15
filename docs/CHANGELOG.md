@@ -14,10 +14,9 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
 - New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
-- The barber's NPC styles in tabs by kind: Short, Medium, Long and Dreads, beards and moustaches, hair colours by
-  colour family.
-- NPC beards no longer reach into Lucia's neck or sit too high on her face, and no hair plates float over heads; 447
-  NPC moustache colours are back in the barber.
+- About 860 more NPC styles in the shops, at the barber in tabs by kind (Short, Medium, Long, Dreads, beards,
+  moustaches, hair colours by colour family); NPC beards no longer reach into Lucia's neck, no hair plates float
+  over heads, 447 NPC moustache colours are back.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; no stutter or bald moments after
   a start, and other look mods (Modmee) are no longer fought.
 
@@ -25,6 +24,10 @@ Restart needed: yes
 
 ### Added
 
+- **About 860 more NPC styles.** The game keeps more styles in its own kit store than the mod knew, and some more
+  come with NPC models the mod already loads: 163 beards, 11 moustaches, 62 beard colours, 77 hair colours, 129
+  make-ups, 5 nails and 194 tattoos are now in the shops next to the other NPC styles of their kind (223 brows too,
+  with `npc_brows=1`). Every NPC style keeps the number in its name it had before; the new ones count on after them.
 - **Updates in game.** When a newer release is out, at game start a popup in the mod's window asks: **Start update**,
   **Later** (asks again next start) or **Open changelog** (the release notes, inside the game). **Start update**
   downloads the setup, checks it against the SHA-256 GitHub lists for it (a mismatch deletes it), copies your present
@@ -75,8 +78,14 @@ Restart needed: yes
   **Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**, **Red & Fantasy**, **Other Colors**.
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
+- The barber's **Remove Mod Styles** has one tile per kind now: **Remove Mod Hairstyles** (was "Remove all mod
+  styles", now hair only), **Remove Mod Beards** and **Remove Mod Make-up** (make-up and brows).
 
 ### Fixed
+- Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the
+  preview took off goes back on when you leave the shop.
+- Shop tabs and their tiles build up without small stutters: the mod no longer checks the whole kit store at once
+  while a tab's styles come in, and a check every few seconds no longer asks the game about every item each time.
 - Removing an NPC style in a shop, or buying another one in its place, now takes it out of the save you play, as
   the game does with its own items. Your other saves keep what they hold: before, a style removed or replaced in one
   save was gone from every save.
