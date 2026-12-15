@@ -2392,9 +2392,9 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 
 namespace {
 
-// 1.1.0-dev.101: a previewed style whose parts the game still held with the old shape while only the preview (the
-// player or the shop's ped) wore it. show_refitted_style_in_shop_preview takes it off, waits for the fitted files and
-// shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
+// 1.1.0-dev.101: a previewed style whose parts the game still held with the old shape (worn by the preview, or by an
+// NPC near that the NPC guard gives a stand-in). show_refitted_style_in_shop_preview takes it off, waits for the
+// fitted files and shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
 // body_fit_stuck_kits, and only while the dressing was idle.
 struct BusyPreview {
     uint32_t kit = 0;
@@ -2423,9 +2423,7 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
             peds.emplace_back("NPC", p);
     std::string who;
     std::vector<uint32_t> kits, parts;
-    const uint32_t player_model = entity_model(host, player);
     EntityHandle preview_wearer;
-    bool someone_else = false;
     for (const auto& [kind, ped] : peds) {
         if (!ped_worn_kits(ped, kits, parts))
             continue;
@@ -2437,16 +2435,15 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
                 const bool preview = ped == player || (std::strcmp(kind, "shop ped") == 0);
                 if (preview && kit == shown && (!preview_wearer.valid() || !(ped == player)))
                     preview_wearer = ped; // the shop's ped first: that is the one the barber shows
-                // The player and the shop's ped come again among the peds near, as "NPC" with the player's model
-                if (!preview && entity_model(host, ped) != player_model)
-                    someone_else = true;
             }
     }
     log("body fit: slots of kit %08X in use, worn by:%s (%zu peds read)", shown,
         who.empty() ? " nobody near (an NPC farther away, a request or the game's own cache)" : who.c_str(),
         peds.size());
-    if (someone_else || !shop_menu_open())
-        return; // while another ped wears it, taking it off the preview frees nothing
+    // 1.1.0-dev.104: also when an NPC near wears it. The NPC guard gives that NPC a stand-in within about 2 s (log
+    // 13:46:57-59: beard 7B5B5658 off the barber's NPC, its slots swapped), but the preview had kept the old shape.
+    if (!shop_menu_open())
+        return;
     g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player};
 }
 
