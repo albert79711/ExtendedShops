@@ -50,4 +50,12 @@ say in the pull request what you tried there.
 - One topic per pull request, with what changed and how it was checked.
 - Keep `README.md` / `docs/README.de.md` and `docs/guide.md` / `docs/guide.de.md` in step with what the mod does, and
   add a line to `docs/CHANGELOG.md` for anything a player notices.
-- The version is `kVersion` in `src/plugin/plugin_main.cpp`. Releases are made by the maintainer only.
+- The version is `kVersion` in `src/plugin/plugin_main.cpp`: raise its last number for a change that ships (not for
+  docs, CI or tools only); merge the newest `main` first, numbers only go up. Player-visible changes go under
+  `[Unreleased]` in `docs/CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) groups, a short
+  Highlights list on top).
+  Releases are made by the maintainer only.
+- Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
+  `docs/guide*.md`; don't edit it by hand.
+- Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`, see `tools/esconvert/src/main.rs`) so players'
+  styles are converted again.
