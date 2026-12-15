@@ -9,6 +9,7 @@
 
 #include <vise.hpp>
 
+#include <array>
 #include <cstring>
 #include <algorithm>
 #include <iterator>
@@ -321,11 +322,20 @@ bool use_up_inventory_item(uint32_t inventory, uint32_t item)
 // handlers nothing else stops working.
 namespace {
 
-enum BookingCall : size_t { kAddItemByGuid, kItemPathset, kItemsForSlot, kBookingCallCount };
+enum BookingCall : size_t {
+    kAddItemByGuid,
+    kItemPathset,
+    kItemsForSlot,
+    kChildrenInSlotCount,
+    kChildInSlot,
+    kBookingCallCount
+};
 constexpr NativeSite kBookingSites[kBookingCallCount] = {
     {"INVENTORY::_INVENTORY_ADD_ITEM_BY_GUID", 0x89A26B655BE4EE2Cull, 0x03E89270u},
     {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_PATHSET", 0xCEE738C70BBAD317ull, 0x03E8D6A0u},
     {"INVENTORY::_GET_ALL_INVENTORY_ITEMS_FOR_SLOT", 0x700BF7CCD29D042Bull, 0x03E849D0u},
+    {"INVENTORY::INVENTORY_GET_CHILDREN_IN_SLOT_COUNT", 0x60C53ABAFCC11B47ull, 0x03E8A0D0u},
+    {"INVENTORY::_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM", 0x4DA0A53541FEDA8Eull, 0x03E8A130u},
 };
 Handler g_booking_handlers[kBookingCallCount] = {};
 
@@ -426,6 +436,30 @@ bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, Bo
         }
     place = BookPlace{};
     return false;
+}
+
+// What a slot under a parent holds: INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent*, slot) and
+// _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out) with a 64-byte record (shared.cs
+// func_00F98A). Research: how the game holds several tattoos (dev.84).
+std::vector<std::array<uint8_t, 64>> children_in_slot(uint32_t inventory, const uint64_t (&parent)[2], uint32_t slot)
+{
+    std::vector<std::array<uint8_t, 64>> children;
+    uint64_t asked[2] = {parent[0], parent[1]}, res[4];
+    if (!call_booking(kChildrenInSlotCount, {inventory, reinterpret_cast<uint64_t>(&asked[0]), slot}, res))
+        return children;
+    const int count = std::min(static_cast<int>(static_cast<int32_t>(res[0])), 64);
+    for (int i = 0; i < count; ++i) {
+        alignas(8) std::array<uint8_t, 64> record{};
+        asked[0] = parent[0];
+        asked[1] = parent[1];
+        if (call_booking(kChildInSlot,
+                         {inventory, reinterpret_cast<uint64_t>(&asked[0]), slot, static_cast<uint64_t>(i),
+                          reinterpret_cast<uint64_t>(record.data())},
+                         res) &&
+            (res[0] & 0xFF))
+            children.push_back(record);
+    }
+    return children;
 }
 
 BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer,

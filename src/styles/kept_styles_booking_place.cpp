@@ -6,6 +6,8 @@
 
 #include <windows.h>
 
+#include <cstring>
+
 namespace extshops {
 
 namespace {
@@ -44,6 +46,32 @@ void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
             item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
             there ? guid_text(guid).c_str() : "none", booking_places_text(inventory, item).c_str(), like,
             like ? booking_places_text(inventory, like).c_str() : " -");
+    }
+}
+
+void log_slot_children(uint32_t inventory, const char* when)
+{
+    // The appearance parent is the parent every place the game lists names; the slots are the ones seen so far
+    // (1E13E02C: every tattoo, 68146FBF / C428C925 / 5F8D7725: styles the game's dressing booked).
+    BookPlace any;
+    if (!booking_place_of(inventory, 0x1828048Eu, 0x1828048Eu, any))
+        return;
+    for (const uint32_t slot : {0x1E13E02Cu, 0x68146FBFu, 0xC428C925u, 0x5F8D7725u}) {
+        const auto children = children_in_slot(inventory, any.parent, slot);
+        std::string line;
+        for (const auto& record : children) {
+            line += " [";
+            for (size_t i = 0; i < record.size(); i += 4) {
+                uint32_t v = 0;
+                std::memcpy(&v, record.data() + i, 4);
+                char b[12];
+                std::snprintf(b, sizeof b, i ? " %08X" : "%08X", v);
+                line += b;
+            }
+            line += "]";
+        }
+        log("inventory %08X %s: slot %08X under the appearance parent holds %zu:%s", inventory, when, slot,
+            children.size(), line.c_str());
     }
 }
 

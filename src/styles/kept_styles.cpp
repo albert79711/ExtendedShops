@@ -371,6 +371,8 @@ bool loading_screen_active(const vise::Host& host)
 
 // Developer diagnostics: how many of each kept style the player's inventory holds, logged when it changes. Shows
 // whether a bought NPC style is in the inventory before saving and after loading.
+std::atomic<bool> g_slots_after_load{false}; // developer: log the slots once after the next load
+
 void developer_watch_inventory(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading)
 {
     static std::map<uint32_t, int64_t> last;
@@ -713,6 +715,28 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
             inv, line.c_str(), " -- styles with count 0 are not put on (b = being booked back)");
+    }
+    // Developer research (dev.84): what the tattoo and style slots hold when a save was just loaded.
+    if (g_options.developer && g_slots_after_load.exchange(false)) {
+        log_slot_children(inv, "after a load");
+        // Which kept styles the game itself put on after the load, beside their mark and whether their kit was in
+        // the kit store (the game cannot put on an NPC kit that is not there).
+        const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed),
+                               g_player_hi.load(std::memory_order_relaxed)};
+        std::vector<uint32_t> on, parts;
+        if (ped.valid() && ped_worn_kits(ped, on, parts)) {
+            std::string state;
+            for (const uint32_t kit : kits) {
+                char part[40];
+                std::snprintf(part, sizeof part, " %08X:%u%s%s%s", kit, inventory_item_count(inv, kit),
+                              inventory_item_worn(inv, kit) ? "w" : "",
+                              std::find(on.begin(), on.end(), kit) != on.end() ? "p" : "",
+                              kit_in_store_now(kit) ? "" : "-");
+                state += part;
+            }
+            log("after a load, before the mod dresses (count, w worn, p on the player, - kit not in the store):%s",
+                state.c_str());
+        }
     }
     {
         std::lock_guard<SafeMutex> g(g_not_held_mutex);
@@ -1887,6 +1911,8 @@ void log_marked_styles_later(BookJob& job)
         line += w;
     }
     log("booking: 3 s after the worn marks were asked for, inventory %08X holds:%s", job.inventory, line.c_str());
+    if (g_options.developer)
+        log_slot_children(job.inventory, "after booking");
     // Developer: where the styles the game itself marked worn sit, beside the booked ones.
     if (g_options.developer) {
         const uint32_t model = job.inventory == 0xC0000003u ? kJasonModel : kLuciaModel;
@@ -2375,6 +2401,7 @@ void note_loading_change(bool loading)
         note_add_record_type(0);
         g_type_search = TypeSearch{};
         forget_styles_left_off();
+        g_slots_after_load = true;
     }
     if (!loading && was_loading)
         g_last_kit_ms.store(0, std::memory_order_relaxed); // nothing previewed during the load counts
