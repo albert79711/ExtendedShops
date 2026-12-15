@@ -20,6 +20,17 @@ std::string guid_text(const uint64_t (&g)[2])
 
 } // namespace
 
+std::string booking_places_text(uint32_t inventory, uint32_t item)
+{
+    std::string text;
+    for (const BookPlace& p : booking_places_of(inventory, item, virtual_template(item))) {
+        char b[96];
+        std::snprintf(b, sizeof b, " [%s %08X slot %08X x%u]", guid_text(p.parent).c_str(), p.item, p.slot, p.quantity);
+        text += b;
+    }
+    return text.empty() ? " none" : text;
+}
+
 void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
 {
     for (const uint32_t item : items) {
@@ -27,10 +38,10 @@ void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
         const bool placed = booking_place_of(inventory, item, virtual_template(item), place);
         uint64_t guid[2];
         const bool there = placed && inventory_guid_under(inventory, place.parent, item, place.slot, guid);
-        log("booking: place of %08X in inventory %08X: count %u, equipped %d, place the game names %s slot %08X: %s",
+        log("booking: place of %08X in inventory %08X: count %u, equipped %d, guid there %s, all places the game "
+            "lists:%s",
             item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
-            placed ? guid_text(place.parent).c_str() : "(none)", place.slot,
-            there ? guid_text(guid).c_str() : "not there");
+            there ? guid_text(guid).c_str() : "none", booking_places_text(inventory, item).c_str());
     }
 }
 

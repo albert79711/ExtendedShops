@@ -391,31 +391,40 @@ uint32_t booking_pathset(uint32_t item, uint32_t place_like)
 // instance (+0), the item (+0x10), the slot (+0x14) and the quantity (+0x18), also for an item the inventory does not
 // hold yet (watch lines 2026-12-12 23:30: beard D34B1C10 -> parent 80000000:459582302BBD3F, slot 1EEEB258; the
 // shop's own add record of beard 078C943A names that same parent and slot).
-bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place)
+std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like)
 {
-    place = BookPlace{};
+    std::vector<BookPlace> places;
     const uint32_t pathset = booking_pathset(item, place_like);
     uint64_t array = 0, res[4];
     if (!pathset ||
         !call_booking(kItemsForSlot, {inventory, item, pathset, 1, reinterpret_cast<uint64_t>(&array)}, res))
-        return false;
+        return places;
     const auto* head = reinterpret_cast<const uint64_t*>(array);
     if (array < 0x10000 || (array & 7) || !readable(head, 0x28) || static_cast<uint32_t>(head[2]) != 0x20)
-        return false;
-    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(head[1]), 16);
+        return places;
+    const uint32_t count = std::min<uint32_t>(static_cast<uint32_t>(head[1]), 32);
     for (uint32_t i = 0; i < count; ++i) {
         const auto* entry = reinterpret_cast<const uint8_t*>(array + 0x28 + i * 0x20);
         if (!readable(entry, 0x20))
-            return false;
-        uint32_t entry_item = 0, slot = 0;
-        std::memcpy(&entry_item, entry + 0x10, 4);
-        std::memcpy(&slot, entry + 0x14, 4);
-        if (entry_item != item || !slot || slot == 0xFFFFFFFFu)
-            continue;
+            break;
+        BookPlace place;
         std::memcpy(place.parent, entry, 16);
-        place.slot = slot;
-        return place.parent[0] != 0 || place.parent[1] != 0;
+        std::memcpy(&place.item, entry + 0x10, 4);
+        std::memcpy(&place.slot, entry + 0x14, 4);
+        std::memcpy(&place.quantity, entry + 0x18, 4);
+        places.push_back(place);
     }
+    return places;
+}
+
+bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place)
+{
+    for (const BookPlace& p : booking_places_of(inventory, item, place_like))
+        if (p.item == item && p.slot && p.slot != 0xFFFFFFFFu && (p.parent[0] || p.parent[1])) {
+            place = p;
+            return true;
+        }
+    place = BookPlace{};
     return false;
 }
 

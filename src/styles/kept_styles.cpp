@@ -1779,6 +1779,9 @@ void book_one_style(BookJob& job, uint32_t item)
     // Into the place the game itself gives the item, like a shop's purchase: only there can it be worn (the pathset
     // form held styles at count 1 that never got a worn mark, 2026-12-15). dev.77 named slot 05A6C39D there, which is
     // the purchase's own slot and not the item's: count 0.
+    if (g_options.developer)
+        log("booking: places the game lists for %08X before booking:%s", item,
+            booking_places_text(job.inventory, item).c_str());
     BookPlace place;
     const bool placed = booking_place_of(job.inventory, item, place_like, place);
     const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer, placed ? &place : nullptr);

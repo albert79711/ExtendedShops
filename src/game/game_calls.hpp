@@ -99,9 +99,13 @@ bool item_pathset_answer(uint32_t item, uint64_t (&answer)[4]);
 // The place the game itself gives the item (parent instance + slot), as the shops' put-in record names it.
 struct BookPlace {
     uint64_t parent[2] = {0, 0};
+    uint32_t item = 0;
     uint32_t slot = 0;
+    uint32_t quantity = 0;
 };
-bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place);
+// Every entry _GET_ALL_INVENTORY_ITEMS_FOR_SLOT lists for the item (several slots or other items may come).
+std::vector<BookPlace> booking_places_of(uint32_t inventory, uint32_t item, uint32_t place_like);
+bool booking_place_of(uint32_t inventory, uint32_t item, uint32_t place_like, BookPlace& place); // the first own one
 // `place`: book into that place (the shops' way, the item can be worn); nullptr: by the pathset.
 BookItem book_inventory_item(uint32_t inventory, uint32_t item, uint32_t place_like, int64_t* game_answer = nullptr,
                              const BookPlace* place = nullptr);
