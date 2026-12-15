@@ -3629,7 +3629,9 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
 {
     static uint32_t s_marked = 0;
     static uint64_t s_marked_ms = 0;
-    const uint32_t looked_at = last_previewed_kit();
+    // The tile the player is on (the first kit of the shop's newest preview); the kit put into a preview last can be
+    // a kept make-up of another category the look holds (log 15:04:57: the eyeshadow just bought lost its tick).
+    const uint32_t looked_at = g_focus_kit.load(std::memory_order_relaxed);
     AppearanceItem a{};
     if (!shop_menu_open() || !is_virtual_item(looked_at) || is_reset_item(looked_at) || !describe(looked_at, a) ||
         a.group != StyleGroup::Makeup || !use_up_ready())
@@ -4131,6 +4133,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_take_off.clear();
     }
     if (do_what_was_asked(host, ped, model))
+        return;
+    if (show_remove_tile_look(ped, model))
         return;
     if (put_back_what_a_remove_preview_took(ped, model))
         return;

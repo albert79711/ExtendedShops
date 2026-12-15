@@ -80,6 +80,7 @@ extern void (*g_log)(const std::string&);
 extern std::atomic<uint32_t> g_last_kit;
 extern std::atomic<uint64_t> g_last_kit_ms;
 extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
+extern std::atomic<uint32_t> g_focus_kit; // the tile the player is on in a style shop (kept_styles_purchase.cpp)
 // One style replaces another of its kind when bought: one hairstyle, one beard, one set of nails ... NPC make-ups
 // only replace one of their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the
 // appearance pages 11-17), so one of each can be worn at once (Nico 2026-12-15).
@@ -312,6 +313,7 @@ void forget_remove_tile_preview();
 // The character's own base brows / lashes kits for what the removed styles brought of those (kept_styles_removal.cpp)
 std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint32_t>& removed);
 bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model);
+bool show_remove_tile_look(EntityHandle ped, uint32_t model); // the remove tile looked at, on the player
 extern uint64_t g_compare_removal_at, g_watch_removed_until;
 void watch_removal(EntityHandle ped);
 
