@@ -19,12 +19,30 @@ Every released version gets a section here and a matching entry under
 - Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.
+- The setup program backs up your saves before it installs or updates the mod (into
+  `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
+- After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
+  and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
+- The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), by VISE's files in a folder, and by
+  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
+  Vodka show as untested.
+- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
+  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
+  or a folder to search, without a new setup.
 
 ### Fixed
 
 - The controller hold button of the mod's combos (R3, L3 or View / Share) no longer gets swallowed: the mod used to
   keep it from the game whenever it was held, so the game often missed the press. Now the game gets it unless a combo
   button is pressed with it. Focus mode (L3 + R3) works again, in the tattoo studio too.
+- Less stutter when an NPC tab opens in a shop: the NPC outfits its styles need load a few at a time, the tile
+  you are on first, instead of 13-15 in one frame.
+- No crash when a single converted file is missing or empty (a virus scanner, a full disk): that style keeps the
+  game's own model and is converted again.
+- After a game update the fitted (converted) styles switch themselves off with a message instead of crashing the
+  game at the start.
+- A hot reload of the mod no longer leaves the outfits it had loaded in memory.
+- Less work in the background every few seconds (price entries, black NPC piercings, the kit store check).
 
 ## 1.0.31 - 2026-12-14
 

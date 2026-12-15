@@ -141,7 +141,7 @@ void pad_thread_main()
     bool combo_used = false; // a combo button joined the held pad_hold (R3) during this hold
     bool l3_alone = false;   // L3 went down at the studio panel with no R3: the tie switch acts on its release
     while (!g_pad_stop.load(std::memory_order_relaxed)) {
-        Sleep(4);
+        Sleep(8); // 125 checks a second: a press lasts 30 ms or more (audit item 12, was 4 ms)
         input_device_press_tick();
         const RandomLookOptions o = g_random;
         PadState st{};
