@@ -2338,6 +2338,17 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 
 namespace {
 
+// 1.1.0-dev.99: a previewed style whose parts the game still held with the old shape while only the preview (the
+// player or the shop's ped) wore it. show_refitted_style_in_shop_preview takes it off, waits for the fitted files and
+// shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
+// body_fit_stuck_kits, and only while the dressing was idle.
+struct BusyPreview {
+    uint32_t kit = 0;
+    std::vector<size_t> slots;
+    EntityHandle wearer;
+};
+BusyPreview g_busy_preview;
+
 // 1.1.0-dev.57: who wears the slots a preview could not swap (the player, the shop's copy, the other character, an
 // NPC near): one line per report, so the next "pulled up beard" names its holder.
 void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
@@ -2358,6 +2369,9 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
             peds.emplace_back("NPC", p);
     std::string who;
     std::vector<uint32_t> kits, parts;
+    const uint32_t player_model = entity_model(host, player);
+    EntityHandle preview_wearer;
+    bool someone_else = false;
     for (const auto& [kind, ped] : peds) {
         if (!ped_worn_kits(ped, kits, parts))
             continue;
@@ -2366,11 +2380,20 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
                 char one[64];
                 std::snprintf(one, sizeof one, " %s %08X kit %08X;", kind, entity_model(host, ped), kit);
                 who += one;
+                const bool preview = ped == player || (std::strcmp(kind, "shop ped") == 0);
+                if (preview && kit == shown && (!preview_wearer.valid() || !(ped == player)))
+                    preview_wearer = ped; // the shop's ped first: that is the one the barber shows
+                // The player and the shop's ped come again among the peds near, as "NPC" with the player's model
+                if (!preview && entity_model(host, ped) != player_model)
+                    someone_else = true;
             }
     }
     log("body fit: slots of kit %08X in use, worn by:%s (%zu peds read)", shown,
         who.empty() ? " nobody near (an NPC farther away, a request or the game's own cache)" : who.c_str(),
         peds.size());
+    if (someone_else || !shop_menu_open())
+        return; // while another ped wears it, taking it off the preview frees nothing
+    g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player};
 }
 
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
@@ -3270,8 +3293,28 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
         tries_of_switch = g_switches.load(std::memory_order_relaxed);
         tries.clear(); // Per switch, not per session
     }
+    static std::vector<size_t> held_slots; // 1.1.0-dev.99: the busy slots of a held preview (empty: stuck kits)
     if (!shop_menu_open() || g_in_loading) {
         held.clear();
+        held_slots.clear();
+        g_busy_preview = {};
+    } else if (held.empty() && g_busy_preview.kit && ms_since_last_preview() >= 1500) {
+        // Not tied to an idle dressing: in a barber it was rarely idle while a tile was looked at
+        BusyPreview busy = std::move(g_busy_preview);
+        g_busy_preview = {};
+        const std::vector<uint32_t> looked_at = body_fit_last_previewed();
+        // Only while that tile is still the one looked at: a style already scrolled past is no longer shown
+        if (std::find(looked_at.begin(), looked_at.end(), busy.kit) != looked_at.end() && tries[busy.kit] < 2) {
+            ++tries[busy.kit];
+            held = {busy.kit};
+            held_slots = std::move(busy.slots);
+            held_at = now;
+            take_style_off_ped(busy.wearer, busy.kit);
+            npc_outfit_let_go(busy.kit, 6000);
+            log("body fit: the shop preview shows %08X with %zu parts the game still held with the old shape: taken "
+                "off the preview, shown again once the fitted files are in",
+                busy.kit, held_slots.size());
+        }
     } else if (held.empty()) {
         if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
             looked = now;
@@ -3302,13 +3345,14 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
                     held.size(), held[0]);
             }
         }
-    } else if (now - held_at > 1200 &&
-               ((!body_fit_any_stuck() && std::all_of(held.begin(), held.end(), kit_in_store_now)) ||
-                now - held_at > 10000)) {
+    } else if (const bool files_in = held_slots.empty() ? !body_fit_any_stuck() : body_fit_slots_swapped(held_slots);
+               now - held_at > 1200 &&
+               ((files_in && std::all_of(held.begin(), held.end(), kit_in_store_now)) || now - held_at > 10000)) {
         // 1.1.0-dev.71: also once the let-go NPC outfits brought the kits back (asked again after 6 s): a hop
         // before that showed a tile whose kit was not in the store
-        log("body fit: shop preview shown again (%s)", body_fit_any_stuck() ? "some slots still busy" : "new files in");
+        log("body fit: shop preview shown again (%s)", files_in ? "new files in" : "some slots still busy");
         held.clear();
+        held_slots.clear();
         looked = now;
         menu_rehop();
     }
