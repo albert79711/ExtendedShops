@@ -146,6 +146,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         note_focus_kit(coll, kit);
     if (AppearanceItem g{}; kit && describe(kit, g) && g.group == StyleGroup::Grills) {
         g_grill_previewed = true;
+    } else if (g.group == StyleGroup::Piercings && is_virtual_item(kit)) {
+        npc_piercings_need_metal(); // an NPC piercing in the preview: silver, not black
     } else if (kit && !is_virtual_item(kit)) {
         const auto* k = std::lower_bound(std::begin(kShopItemKinds), std::end(kShopItemKinds), kit,
                                          [](const ShopItemKind& e, uint32_t v) { return e.item < v; });
