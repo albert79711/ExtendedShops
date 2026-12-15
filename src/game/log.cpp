@@ -23,7 +23,7 @@ namespace {
 constexpr const char* kLevelNames[kLogLevelCount] = {"ERROR", "WARN", "INFO", "DEBUG", "TRACE"};
 
 constexpr const char* kAreaNames[kLogAreaCount] = {"core", "shop", "styles", "random", "convert",
-                                                   "fit",  "ui",   "update", "dev"};
+                                                   "fit",  "ui",   "update", "dev",    "reload"};
 
 // One lock for everything below; a plain critical section, so DllMain can try it without waiting.
 struct Lock {

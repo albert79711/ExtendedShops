@@ -7,7 +7,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
-#include <mutex>
 #include <sstream>
 
 namespace extshops {
@@ -24,9 +23,6 @@ struct HandoverBlock {
     uint64_t made_ms;
     char text[1];
 };
-
-std::wstring g_log_path;
-std::mutex g_log_mutex;
 
 } // namespace
 
@@ -109,31 +105,6 @@ Handover handover_take(bool* found)
     }
     VirtualFree(block, 0, MEM_RELEASE);
     return h;
-}
-
-void hot_reload_log_open(const std::wstring& dir)
-{
-    std::lock_guard<std::mutex> g(g_log_mutex);
-    CreateDirectoryW((dir + L"logs").c_str(), nullptr); // beside the logger's area files (game/log.hpp)
-    g_log_path = dir + L"logs\\hot_reload.log";
-    WIN32_FILE_ATTRIBUTE_DATA info{};
-    if (GetFileAttributesExW(g_log_path.c_str(), GetFileExInfoStandard, &info) && info.nFileSizeLow > 256 * 1024)
-        DeleteFileW(g_log_path.c_str());
-}
-
-void hot_reload_log(const std::string& line)
-{
-    std::lock_guard<std::mutex> g(g_log_mutex);
-    if (g_log_path.empty())
-        return;
-    FILE* f = _wfopen(g_log_path.c_str(), L"ab");
-    if (!f)
-        return;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    std::fprintf(f, "%04u-%02u-%02u %02u:%02u:%02u %s\r\n", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond,
-                 line.c_str());
-    std::fclose(f);
 }
 
 } // namespace extshops

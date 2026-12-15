@@ -598,7 +598,7 @@ scripts in `tools/`).
 | File | Purpose |
 |---|---|
 | `plugin_main.cpp` | Plugin entry, log, reading the ini, tick |
-| `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `hot_reload.log` |
+| `hot_reload.cpp` | What one copy of the mod hands to the next on a hot reload (the shop visit, labels), its own log `logs\reload.log` |
 | `plugin_menu.cpp`, `plugin_convert_page.cpp`, `plugin_pause_menu.cpp`, `plugin_random_settings.cpp`, `plugin_internal.hpp` | The pages of the mod's menu, the converter page, the pause menu row, the random look's settings; what these units share |
 | `mod_gui.cpp`, `overlay_toast.cpp`, `notify.cpp`, `input_device.cpp`, `ui_font.cpp` | The mod's own menu window, the small message window and side panels, input, their font (Roboto, built in) |
 | `config.cpp` | The ini |

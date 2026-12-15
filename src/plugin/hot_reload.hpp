@@ -8,8 +8,8 @@
 // module stays in memory (it pins itself), so the hand-over is a block of memory named in the process environment:
 // nothing on disk, nothing left behind by a game that is closed.
 //
-// The hand-over has its own log, plugins\ExtendedShops\logs\hot_reload.log: what was handed over and taken back on each
-// reload. The main log keeps one line per reload that points there.
+// The hand-over logs to its own area, plugins\ExtendedShops\logs\reload.log (game/log.hpp): what was handed over and
+// taken back on each reload. The main log keeps one line per reload that points there.
 #pragma once
 
 #include <cstdint>
@@ -33,9 +33,5 @@ Handover handover_from_text(const std::string& text);
 // empty when there is none or it is older than a minute, then `found` is false).
 void handover_leave(const Handover& h);
 Handover handover_take(bool* found);
-
-// The hand-over's own log (plugins\ExtendedShops\logs\hot_reload.log). Kept small: a file over 256 KB starts again.
-void hot_reload_log_open(const std::wstring& dir);
-void hot_reload_log(const std::string& line);
 
 } // namespace extshops
