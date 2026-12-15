@@ -705,12 +705,15 @@ bool repl_tick(int rig, double budget_ms = 15.0)
     g_repl_pass_on = false;
     return any;
 }
+bool all_parts_stream_converted(uint64_t model, int rig);
 // Brows and lashes made for the other body (a brow or lash make-up, an NPC Brows style, Lucia's own brows inside
 // the game's make-ups) stand in on the played character with that character's own brows / lashes. Their converted
 // files rarely get the slot: browsflat_fr1_000 (Lucia's brows, in most brow make-ups) and the common lash models
 // are worn by Lucia and by nearly every woman nearby, so the slot keeps the female file and Jason showed brow and
 // lash strands 9 cm low across nose and cheek (Nico 2026-12-15 15:08, log "kit 2E50B2E8 slots in use ... want
-// r2"). A slot that already streams the converted file keeps it (pair_for asks replaced_now first).
+// r2"). The fitted file is used only when the model AND all its strand parts stream it: the _full model alone often
+// got its slot while the strands (_base, _lod1, _lod2) stayed busy with the female shape (dev.121 log 16:38:24,
+// "6CD98656 left as it is (streams a converted file)" beside "slots in use: browsflat_fr1_000_short_m_base").
 const RigPair* own_face_piece_for(uint64_t model, int rig)
 {
     if (rig != 1 && rig != 2)
@@ -723,7 +726,7 @@ const RigPair* own_face_piece_for(uint64_t model, int rig)
                 other_body_piece[(f.model << 2) ^ uint64_t(f.body == 1 ? 2 : 1)] = f.flag;
     });
     const auto it = other_body_piece.find((model << 2) ^ uint64_t(rig));
-    if (it == other_body_piece.end())
+    if (it == other_body_piece.end() || all_parts_stream_converted(model, rig))
         return nullptr;
     // player_story000_01 = Jason's own pieces, _00 = Lucia's (the pairs of 0.32.184 in rig_pairs.hpp)
     static const RigPair kOwn[] = {
@@ -737,6 +740,8 @@ const RigPair* own_face_piece_for(uint64_t model, int rig)
 }
 const RigPair* pair_for(uint64_t model, int rig)
 {
+    if (const RigPair* own = own_face_piece_for(model, rig))
+        return own;
     if (replaced_now(model, rig))
         return nullptr; // the model itself streams the converted file
     for (const RigPair& p : g_converted)
@@ -759,7 +764,7 @@ const RigPair* pair_for(uint64_t model, int rig)
     for (const RigPair& p : kRigPairs)
         if (p.from == model && p.rig == rig)
             return &p;
-    return own_face_piece_for(model, rig);
+    return nullptr;
 }
 bool is_grill(uint64_t to) { return to == 0x9B29D574E588E437ull || to == 0x2767914AD41EAA07ull; }
 
@@ -2089,6 +2094,24 @@ void build_model_repl()
             if (it->second != q && g_repl[it->second].rig == r.rig)
                 list.push_back(it->second);
     }
+}
+// g_mx held: whether the model and every strand part of it stream the file fitted for this body
+bool all_parts_stream_converted(uint64_t model, int rig)
+{
+    if (g_model_repl_size != g_repl.size())
+        build_model_repl();
+    const auto it = g_model_repl.find(model);
+    if (it == g_model_repl.end())
+        return false;
+    bool any = false;
+    for (uint32_t q : it->second) {
+        if (q >= g_repl.size() || g_repl[q].rig != rig)
+            continue;
+        if (!g_repl[q].ours)
+            return false;
+        any = true;
+    }
+    return any;
 }
 // g_mx held: calls fn(model, Repl index) for every part model of a kit record and of its base kits (up to 3) that
 // has a converted file; fn returns true to stop.
