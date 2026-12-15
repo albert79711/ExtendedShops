@@ -84,8 +84,8 @@ say in the pull request what you tried there.
   `src/plugin/plugin_main.cpp`: between releases it is a test build, the coming release plus `-dev.N`
   (`1.1.0-dev.51`). Raise N by one for a change that ships (not for docs, CI or tools only); merge the newest `main`
   first, numbers only go up (in SemVer order: `1.1.0-dev.51` < `1.1.0`). Only a release sets `MAJOR.MINOR.PATCH`. Player-visible changes go under
-  `[Unreleased]` in `docs/CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/) groups, a short
-  Highlights list on top).
+  `[Unreleased]` in `docs/CHANGELOG.md` as patch notes: a short Highlights list on top, then groups by area and
+  `Bug Fixes` (see the 1.1.0 section).
   Releases are made by the maintainer only.
 - Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
   `docs/guide*.md`; don't edit it by hand.

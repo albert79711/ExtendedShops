@@ -2,7 +2,7 @@
 
 All notable changes for players are documented in this file.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
+Each version lists its highlights, then the changes by area and the bug fixes. This project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Every released version has a matching entry under
 [Releases](https://github.com/iMex6K/ExtendedShops/releases). Test builds between releases (`1.1.0-dev.N`) get no
 entry of their own: what they change waits under [Unreleased] for the next release.
