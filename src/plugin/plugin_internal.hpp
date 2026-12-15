@@ -31,6 +31,7 @@
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
 #include "plugin/start_message.hpp"
+#include "plugin/auto_update.hpp"
 #include "plugin/update_check.hpp"
 #include "dev/ui_research.hpp"
 #include "dev/style_dump.hpp"
@@ -157,6 +158,7 @@ extern bool g_setup_done;
 extern int g_notify_level;
 extern int g_notice_corner;
 extern bool g_check_updates;
+extern int g_update_check_minutes;
 extern int g_pad_symbols;
 extern double g_gui_build_wait;
 struct GuiSwitch {

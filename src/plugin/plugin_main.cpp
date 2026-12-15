@@ -161,6 +161,14 @@ std::wstring plugin_directory()
     return dir + L"ExtendedShops\\";
 }
 
+// VISE's plugin watch is on: this copy runs from plugins\.vise-hot\ and a new .asi is swapped in while the game runs.
+bool runs_from_hot_copy()
+{
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    return wcsstr(path, L"\\.vise-hot\\") != nullptr || wcsstr(path, L"\\.VISE-HOT\\") != nullptr;
+}
+
 // ---- learned catalog: plugins\ExtendedShops\catalog.txt -----------------------------------------------------------
 
 double g_since_catalog_save = 0.0;
@@ -984,12 +992,22 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp).
+// Once per game start, ask GitHub in the background whether a newer release exists (update_check.cpp); a newer one
+// can be downloaded and installed when the game closes (auto_update.cpp, [ExtendedShops] auto_update, off at first).
 void start_update_check()
 {
-    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", -1, g_ini.c_str())) == -1)
-        WritePrivateProfileStringW(L"ExtendedShops", L"check_updates", L"1", g_ini.c_str());
-    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0)
+    const struct {
+        const wchar_t* key;
+        const wchar_t* value;
+    } defaults[] = {{L"check_updates", L"1"}, {L"auto_update", L"0"}, {L"update_check_minutes", L"30"}};
+    for (const auto& d : defaults)
+        if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", d.key, -1, g_ini.c_str())) == -1)
+            WritePrivateProfileStringW(L"ExtendedShops", d.key, d.value, g_ini.c_str());
+    g_update_check_minutes = std::clamp(
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"update_check_minutes", 30, g_ini.c_str())), 0, 1440);
+    const bool download = GetPrivateProfileIntW(L"ExtendedShops", L"auto_update", 0, g_ini.c_str()) != 0;
+    extshops::auto_update_configure(g_dir, kVersion, download, runs_from_hot_copy());
+    if (GetPrivateProfileIntW(L"ExtendedShops", L"check_updates", 1, g_ini.c_str()) != 0 || download)
         extshops::update_check_start(kVersion, &log_update);
     else
         log_line("update check: off (check_updates=0)");
@@ -1187,6 +1205,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
         g_tick = {};
     }
     extshops::update_check_stop();
+    extshops::auto_update_stop(); // a Setup that waits for the game to close goes on waiting
     extshops::tick_watch_stop();
     extshops::input_device_detach_vise(host);
     if (vise_handle_valid(g_pause_entry)) {
