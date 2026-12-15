@@ -18,6 +18,20 @@
 #   sub <relative folder>
 #       Checked below every "look" folder too, for runners that keep their .exe in a
 #       subfolder (CNF-Larp: bin, Rust builds: target\release).
+#   skip <file.exe>
+#       Never a runner, even when a "runner" pattern fits (launchers, uninstallers).
+#   saves <folder>
+#       Where a runner may keep its saves. The installer copies them into
+#       %LOCALAPPDATA%\ExtendedShops\Save backups before every install (the newest 3 stay).
+#       <runner> = the runner's folder, <exe> = its program name without .exe.
+#       A folder counts when it holds <title id>\saves (larp: data\7952987A\saves + storage).
+#   tested <file.exe>
+#       The mod is known to work with this runner. Others show "Untested, should work".
+#
+# A "runner" name may hold * and ? (larp*.exe = every program whose name starts with larp).
+# Exact names win over patterns. Besides the names here, a folder counts as a runner folder
+# when VISE is in it (xinput1_4.dll + vise_core.dll), or when a big program in it loads
+# xinput1_4.dll and d3d12.dll the way every larp fork does.
 #
 # Runners that are running right now are always found, wherever they are.
 
@@ -44,6 +58,64 @@ runner xmem.exe          xmem
 runner xmem-win.exe      xmem
 runner vice.exe          Vice
 runner scarlett.exe      Scarlett
+runner whiskey.exe       Whiskey
+runner fatality.exe      Fatality
+runner vivid.exe         VIvid
+runner flint-vi.exe      Flint
+runner kestrel-next.exe  Kestrel Next
+runner yotikz.exe        Yotikz
+runner hyperport.exe     Hyperport
+runner vcrr.exe          VCRR
+runner palmline.exe      Palmline
+runner clancy.exe        Clancy
+runner tepes.exe         Tepes
+runner foolery-larp.exe  Thanos larp
+runner scarlettport.exe  Scarlett Port
+runner kovak.exe         Kovak
+runner darlinglucia.exe  DarlingLucia
+runner bandaid.exe       Bandaid
+runner ctavi.exe         CTAVI
+runner justcity.exe      JustCity
+runner leila.exe         Leila
+runner leonida.exe       Leonida
+runner port.exe          Port
+runner ravana.exe        Ravana
+runner revive-runtime.exe Revive
+runner sixmoon.exe       Sixmoon
+runner xcl.exe           XCL
+runner vice-tay.exe      Vice-Tay
+
+# --- Name patterns (VISE's installer uses the same ones); exact names above win ---
+runner larp*.exe         Larp fork
+runner cnf-larp*.exe     CNF-Larp
+runner aura*.exe         Aura
+runner scarlett*.exe     Scarlett
+runner thanos*.exe       Thanos
+runner kittygasm*.exe    Kittygasm
+runner dilih*.exe        DILIH
+runner jaxe*.exe         Jaxe
+runner sousa*.exe        Sousa
+runner vodka*.exe        Vodka fork
+runner gimzzy*.exe       GIMZZY
+runner gimmzy*.exe       GimmzyLARP
+runner minixs*.exe       Minixs
+runner minivi*.exe       MiniVI
+runner darner*.exe       Darner
+runner victory*.exe      VIctory fork
+runner oceandrive*.exe   Ocean Drive
+runner revictory*.exe    ReVIctory
+runner nvictory*.exe     nVIctory
+runner flint-vi*.exe     Flint
+
+# --- Never the runner itself ---
+skip *-launcher.exe
+skip *_launcher.exe
+skip *launcher.exe
+skip unins*.exe
+skip uninstall*.exe
+skip *-setup*.exe
+skip *crashhandler*.exe
+skip *crash_reporter*.exe
 
 # --- Subfolders checked below every folder ---
 sub bin
@@ -86,6 +158,16 @@ look ?:\Games\GTAVI-Files\*\runners\sources\*
 look ?:\Games\GTAVI-Files\*\runners\*
 look ?:\Modding\*
 look ?:\Emulators\*
+
+# --- Where runners keep their saves (backed up before every install) ---
+# LarpCity / CNF-Larp: <root>\data next to bin\. Vodka and larp builds: %LOCALAPPDATA%\larp\data.
+saves <runner>\data
+saves <runner>\..\data
+saves <runner>\..\..\data
+saves %LOCALAPPDATA%\larp\data
+saves %LOCALAPPDATA%\<exe>\data
+saves %APPDATA%\larp\data
+saves %APPDATA%\<exe>\data
 
 # --- Runners the mod is known to work with (others show "should work, untested") ---
 tested larp.exe

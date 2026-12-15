@@ -11,9 +11,27 @@ each with a line about a feature (click for the next one, the mouse on it holds 
 2. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
-   lines in runners.txt) or "Untested fork" (other larp forks) and whether the runner is running.
+   lines in runners.txt) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
    When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too.
-3. **Install**: copies the files and shows a line per file. Failed lines say what went wrong.
+3. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
+   Failed lines say what went wrong.
+4. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
+   the installer in place with the right size; the installed version; other mods known to get in the way
+   ([`conflicts.txt`](conflicts.txt)); the save backup; "untested" for runners other than LarpCity and Vodka.
+   Orange crosses keep the mod from working, orange "!" lines are notes. "Install log" goes back to step 3,
+   "Save backups" opens the backup folder.
+
+## Save backup
+
+Before anything is written into a runner folder, the installer copies that runner's saves to
+`%LOCALAPPDATA%\ExtendedShops\Save backups\<save folder> <hash>\<date time>\` (with a `from.txt` that says where
+they came from). Only the newest three backups of each save folder stay; older ones go to the Recycle Bin. Where a
+runner keeps its saves comes from the `saves` lines in [`runners.txt`](runners.txt): larp and its forks use
+`<data>\<title id>\saves` and `<data>\<title id>\storage` (both are copied), with `<data>` next to the runner
+(LarpCity, CNF-Larp: the folder above `bin`) or `%LOCALAPPDATA%\larp\data` (Vodka). Two runners that share one save
+folder get one backup per install run. If a backup fails (a save is in use), nothing is installed into that runner.
+If no saves are found, the install goes on and says in orange that no backup was made; the runner list shows
+"No saves found" before that.
 
 ## Look
 
@@ -77,6 +95,17 @@ path; the format is explained at the top of the file. The installer uses, all to
 So a path added here on `main` reaches installers that are already downloaded. Runners that are running right
 now are always found.
 
+Besides exact names, `runners.txt` holds name patterns (`runner larp*.exe Larp fork`, the same ones VISE's own
+installer uses) and `skip` lines for launchers. A pattern match only counts when the program loads `xinput1_4.dll`
+(so ASUS Aura's service is no "aura*" runner). A folder with no known name still counts when VISE is in it
+(`xinput1_4.dll` + `vise_core.dll`), or when a program of 1 MB or more there loads `xinput1_4.dll` and `d3d12.dll`,
+as every larp fork does. "Add folder" stays for everything else.
+
+## Conflicting mods: `conflicts.txt`
+
+[`conflicts.txt`](conflicts.txt) lists files that are known to get in the way (`conflict <file> | <why>`, the file
+name may hold `*` and `?`). It is read the same three ways as `runners.txt`. Only add what is known to clash.
+
 ## Building
 
 ```sh
@@ -92,6 +121,6 @@ The CI build (`.github/workflows/build.yml`) puts the installer into the build a
 
 ```
 ExtendedShops-Setup.exe --scan out.txt [--offline]   # list the runner folders it finds
-ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # install without a window
+ExtendedShops-Setup.exe --install <folder> log.txt [--with-vise]   # back up saves, install, check (no window)
 ExtendedShops-Setup.exe --uninstall <folder> log.txt [--remove-settings] [--remove-vise]
 ```

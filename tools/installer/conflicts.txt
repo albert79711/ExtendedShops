@@ -1,0 +1,23 @@
+# ExtendedShops installer: mods known to get in the way of ExtendedShops.
+#
+# After an install, the installer's check page looks for these files in the runner folder and
+# shows a note for each one it finds. Like runners.txt, this list is built into the installer,
+# read from a conflicts.txt next to the installer .exe, and fetched from the main branch on
+# GitHub, so a line added here reaches installers that are already out there.
+#
+# Lines (one per line, # starts a comment):
+#   conflict <file, relative to the runner folder> | <what is wrong, shown to the player>
+# The file name may hold * and ? (not the folder part). Only add what is known to clash.
+
+# The mod's old name: its loader fights ExtendedShops over the same shops.
+conflict plugins\AllStyles.asi | the mod's old name (AllStyles). Delete it: it changes the same shops
+conflict mods\AllStyles.asi | the mod's old name (AllStyles) in larp's own mods folder. Delete it
+
+# larp's own mods\ loader loads every .asi there, without VISE: a second copy of the mod, loaded too early.
+conflict mods\ExtendedShops*.asi | a copy in larp's mods folder. larp loads it without VISE, next to the real one. Delete it
+
+# Two copies in plugins\: VISE loads both and they fight over the same hooks.
+conflict plugins\ExtendedShops?*.asi | a second copy of the mod. VISE loads both. Delete it
+
+# ViceHook: the older loader. It needs xinput1_4.dll too, so it and VISE can't both run.
+conflict mods\ViceHook.dll | ViceHook, an older mod loader. It and VISE need the same xinput1_4.dll. Remove one
