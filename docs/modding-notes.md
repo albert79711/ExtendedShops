@@ -297,6 +297,20 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - The search asks `VirtualQuery` once per region: a query inside a large committed region looks through it to its
   end (several ms), which made the game stutter for minutes when it was asked per 64 KB step (dev.52).
 
+## Teeth and grillz
+
+- Every adult ped wears the same teeth: `teethmodular_fr1_000_regular_ws00_full` (female) and
+  `teethmodular_mr1_000_regular_ws00_full` (male), with `+hi` (about 3,600 vertices) and `+lo`; Jason and Lucia have no
+  teeth or mouth model of their own. The female teeth sit 2.2 mm farther back and 1.9 mm lower than the male ones moved
+  by the male-to-female head move.
+- Upper teeth hang on bone `B724BD57`, the lower ones on the jaw `B995B182`; single teeth have bones of their own. The
+  grillz use the same bones (`fr1_001` / `mr1_001` upper row only, `mr1_004` both rows), so a fit in the bind pose holds
+  when the mouth opens.
+- The four grill models (`teethaccsgrills_fr1_001`, `mr1_001`, `mr1_002`, `mr1_004`, `_regular_ws00_full`) lie on the
+  tooth surface itself: `mr1_002` and `mr1_004` are behind the tooth front in 20 and 30 of 100 places (up to 6 mm),
+  `fr1_001` and `mr1_001` up to 0.7 mm. The converter lays them over the wearer's teeth
+  (`tools/esconvert/src/teeth.rs`).
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).

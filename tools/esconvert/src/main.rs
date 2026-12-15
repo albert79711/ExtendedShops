@@ -14,6 +14,7 @@
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
 mod field;
+mod teeth;
 
 use anyhow::{bail, ensure, Context, Result};
 use field::{Field, V3};
@@ -49,7 +50,6 @@ impl<'a> Res<'a> {
 }
 
 type M4 = [[f64; 4]; 4];
-/// Grills sit a little behind the teeth after the skeleton move (Nico 2026-12-12): moved forward (the face looks to -y).
 /// Strand parts of a hair style: "<name without _full><suffix>", type 88 resources (SecMotionStore, version 0x6A).
 const HAIR_SUFFIXES: &str = include_str!("hair_suffixes.txt");
 const HEAD_BONE: u32 = 0x34C5_3E77; // SKEL_Head
@@ -95,8 +95,8 @@ fn f32_to_f16(v: f32) -> u16 {
 const RULES_M: u32 = 8; // 1.0.39: head normals oriented over the surface (beards were pushed into the neck); // (0.32.348: own-body face pieces are new units, keys m:3:/m:4:)
 const RULES_H: u32 = 11; // 1.0.39: head normals oriented over the surface; // 0.32.343: clearance above the skin kept; // 0.32.335: strand points pushed out of the played head; 0.32.342: "<part>_tubes" suffixes
 const RULES_A: u32 = 12; // 1.0.39: head normals oriented over the surface (inside test and push-out); // 0.32.343: clearance above the skin kept; // 0.32.342: clear q10 lead wins unless the part sinks 5 points more into that head; // 0.32.260: inside-the-head test; 0.32.335: push-out instead of leaving 4%-sunk parts
-const FIXES: &[(&str, u32)] = &[];
-const CONVERTER_BUILD: u32 = 1039;
+const FIXES: &[(&str, u32)] = &[("teethaccsgrills", 9)]; // 1.1.0-dev.72: grills laid over the played character's teeth (teeth.rs)
+const CONVERTER_BUILD: u32 = 1072;
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -156,14 +156,6 @@ fn retarget_strands(d: &mut [u8], virt: usize, t: &M4, fit: Option<&Field>) -> R
     Ok((before, after))
 }
 
-/// Grills: moved forward (-y) on top of the retarget, per model, so that their front lies about 3 mm in front
-/// of the female shop grill teethaccsgrills_fr1_001 (measured against it over the whole arch, 2026-12-12:
-/// mr1_002 and mr1_004 were only 0-2 mm in front at the sides, Nico saw teeth through).
-fn grill_nudge(n: &str) -> [f64; 3] {
-    if !n.starts_with("teethaccsgrills") { return [0.0; 3]; }
-    let y = if n.contains("_mr1_002") { -0.0055 } else if n.contains("_mr1_004") { -0.0050 } else { -0.003 };
-    [0.0, y, 0.0]
-}
 fn mul(a: &M4, b: &M4) -> M4 {
     let mut r = [[0.0; 4]; 4];
     for i in 0..4 { for j in 0..4 { for k in 0..4 { r[i][j] += a[i][k] * b[k][j]; } } }
@@ -244,8 +236,9 @@ fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32
 /// `fit` + `face`: vertices bound only to face-surface bones (or to bones the body skeletons lack) follow the
 /// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
 /// before and after.
-fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, nudge: [f64; 3],
-            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>)> {
+fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, teeth: Option<&teeth::Teeth>,
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>, Vec<u32>)> {
+    let mut all_bones: Vec<u32> = Vec::new();
     let mut all_before: Vec<V3> = Vec::new();
     let mut all_after: Vec<V3> = Vec::new();
     let mut fit_before: Vec<V3> = Vec::new();
@@ -310,6 +303,8 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] == 4).collect();
                     let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4).collect();
                     let mut np = vec![[0.0f64; 3]; n];
+                    // the bone each vertex hangs on most (upper teeth / jaw for a grill)
+                    let mut dom = vec![0u32; n];
                     let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
                     for v in 0..n {
                         let a = base + offs[0] + 8 * v;
@@ -323,12 +318,14 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                         let mut acc = [0.0f64; 3];
                         let mut wsum = 0.0;
                         let mut all_face = true;
+                        let mut wmax = 0.0;
                         for (ws, is) in wslots.iter().zip(islots.iter()) {
                             for c in 0..4 {
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
                                 let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
                                 let t = xs.get(j).unwrap_or(&head);
+                                if w > wmax && j < nb && bl != 0 { wmax = w; dom[v] = r.u32(bl, 4 * j)?; }
                                 all_face &= on_face.get(j).copied().unwrap_or(true);
                                 for col in 0..3 { acc[col] += w * (p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col]); }
                                 wsum += w;
@@ -343,18 +340,23 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                             let t = &head;
                             [0, 1, 2].map(|col| p[0] * t[0][col] + p[1] * t[1][col] + p[2] * t[2][col] + t[3][col])
                         };
-                        let out = [out0[0] + nudge[0], out0[1] + nudge[1], out0[2] + nudge[2]];
+                        all_before.push([p[0], p[1], p[2]]);
+                        np[v] = out0;
+                    }
+                    if n == 0 { continue; }
+                    // 1.1.0-dev.72: a grill is laid over the played character's teeth (see teeth.rs)
+                    if let Some(t) = teeth { t.push_out(&mut np, &dom); }
+                    all_bones.extend_from_slice(&dom);
+                    for (v, out) in np.iter().enumerate() {
+                        let p = all_before[all_before.len() - n + v];
                         for c in 0..3 {
                             shift_sum[c] += out[c] - p[c];
                             lo[c] = lo[c].min(out[c]);
                             hi[c] = hi[c].max(out[c]);
                         }
                         shift_n += 1;
-                        all_before.push([p[0], p[1], p[2]]);
-                        all_after.push(out);
-                        np[v] = out;
+                        all_after.push(*out);
                     }
-                    if n == 0 { continue; }
                     let maxq = [16777215.0, 16777215.0, 65535.0];
                     let mut nsc = [0f32; 3];
                     let mut lo32 = [0f32; 3];
@@ -395,7 +397,16 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
             }
         }
     }
-    Ok((verts, fit_before, fit_after, all_before, all_after))
+    Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
+}
+
+/// The vertices of a model as they are (every level of detail), e.g. the teeth a grill is laid over.
+/// With the bone each vertex hangs on most.
+fn model_points(d: &[u8], virt: usize) -> Result<(Vec<V3>, Vec<u32>)> {
+    let mut c = d.to_vec();
+    let none = HashMap::new();
+    let (_, _, _, p, _, b) = retarget(&mut c, virt, &none, &none, None, None, &Default::default(), &Default::default())?;
+    Ok((p, b))
 }
 
 /// 0.32.210 repair score of a converted part (styles reported in a shop): every point within 6 cm of the head it
@@ -493,14 +504,16 @@ fn main() {
 fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("retarget") {
-        // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> (male -> female)
+        // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> [m2f|f2m|f2f|m2m]
+        // [<decoded teeth zdd> <virt>]: moves a model between the bodies; with teeth given, a grill is laid over them
         let n = |i: usize| -> Result<usize> { Ok(args.get(i).context("argument missing")?.parse()?) };
         let mut d = std::fs::read(&args[2])?;
         let female = skeleton(&std::fs::read(&args[4])?, n(5)?)?;
         let male = skeleton(&std::fs::read(&args[6])?, n(7)?)?;
         let v = n(3)?;
-        let ny: f64 = std::env::var("ES_NUDGE_Y").ok().and_then(|x| x.parse().ok()).unwrap_or(0.0);
-        let (verts, ..) = retarget(&mut d, v, &male, &female, [0.0, ny, 0.0], None, &Default::default(), &Default::default())?;
+        let (from, to) = match args.get(9).map(String::as_str) { Some("f2m") => (&female, &male), Some("f2f") => (&female, &female), Some("m2m") => (&male, &male), _ => (&male, &female) };
+        let teeth = match args.get(10) { Some(p) => { let (t, b) = model_points(&std::fs::read(p)?, n(11)?)?; teeth::Teeth::new(&t, &b) }, None => None };
+        let (verts, ..) = retarget(&mut d, v, from, to, teeth.as_ref(), None, &Default::default(), &Default::default())?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -837,7 +850,8 @@ fn run() -> Result<()> {
     {
         let mut extra: Vec<(String, u8)> = Vec::new();
         for (n, b) in jobs.iter() {
-            let face = n.starts_with("beard") || n.starts_with("brows") || n.starts_with("lashes");
+            // 1.1.0-dev.72: grills too, laid over the own body's teeth (the game's grills sit partly behind them)
+            let face = n.starts_with("beard") || n.starts_with("brows") || n.starts_with("lashes") || n.starts_with("teethaccsgrills");
             if !face { continue; }
             let own = if *b == 1 { 3u8 } else if *b == 2 { 4u8 } else { continue };
             if !extra.iter().any(|(m, x)| m == n && *x == own) { extra.push((n.clone(), own)); }
@@ -940,6 +954,18 @@ fn run() -> Result<()> {
     };
     // body 1: male piece -> Lucia, 2: female -> Jason, 3: male -> Jason (own body), 4: female -> Lucia (own body)
     let fit_for = |body: u8| -> Option<&Field> { fits.as_ref().map(|(a, b, c, d)| match body { 1 => a, 2 => b, 3 => c, _ => d }) };
+    // 1.1.0-dev.72: the teeth a grill is laid over (rig 1 Lucia, 2 Jason: the teeth every adult ped of that body wears)
+    let teeth_of = |n: &str| -> Option<teeth::Teeth> {
+        let r = read(n).and_then(|(d, v)| model_points(&d, v));
+        match r { Ok((p, b)) => teeth::Teeth::new(&p, &b), Err(e) => { eprintln!("grills keep the skeleton move only ({n}: {e:#})"); None } }
+    };
+    // the close-up teeth (+hi, 3,600 vertices; the plain model has 1,359): the grill must cover what is seen up close
+    let teeth_f = teeth_of("teethmodular_fr1_000_regular_ws00_full+hi").or_else(|| teeth_of("teethmodular_fr1_000_regular_ws00_full"));
+    let teeth_m = teeth_of("teethmodular_mr1_000_regular_ws00_full+hi").or_else(|| teeth_of("teethmodular_mr1_000_regular_ws00_full"));
+    let grill_teeth = |n: &str, body: u8| -> Option<&teeth::Teeth> {
+        if !n.starts_with("teethaccsgrills") { return None; }
+        if body == 1 || body == 4 { teeth_f.as_ref() } else { teeth_m.as_ref() }
+    };
     // self-check: every converted part, measured against the played character's head (see field::check)
     let check = std::cell::RefCell::new(String::from("# esconvert self-check: <part> <body> <points> <p90 mm> <max mm> | head move only: <p90> <max> [OUTLIER = p90 over 4 mm]\n"));
     let check_line = |part: &str, body: u8, before: &[V3], after: &[V3], t: &M4| {
@@ -1117,7 +1143,7 @@ fn run() -> Result<()> {
                 for v in 0..4 {
                     let (fit, facev, rm) = match v { 1 => (Some(f), &face_all, remap), 2 => (None, &face, remap), 3 => (base_fit, &face, &no_remap), _ => (base_fit, &face, remap) };
                     let mut d = d0.clone();
-                    if let Ok((_, _, _, ab, aa)) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, facev, rm) { sc[v] = repair_score(f, &ab, &aa); }
+                    if let Ok((_, _, _, ab, aa, _)) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, rm) { sc[v] = repair_score(f, &ab, &aa); }
                 }
                 // the normal way unless another one is clearly better (1 mm)
                 variant = (1..4).filter(|&v| sc[v] + 1.0 < sc[0]).min_by(|&a, &b| sc[a].partial_cmp(&sc[b]).unwrap()).unwrap_or(0);
@@ -1137,11 +1163,11 @@ fn run() -> Result<()> {
             match index.get(&name64(&full)) { None => continue, Some(f) if arcs[f.arc].entries[f.entry].ty == Some(88) => continue, _ => {} }
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&full)?;
-                // grills sit on the teeth: skeleton move (teeth bones) + nudge, no surface fit
+                // grills sit on the teeth: skeleton move (teeth bones), laid over the played character's teeth, no surface fit
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
                 let remap = match *body { 1 => &remap_to_f, 2 => &remap_to_m, _ => &no_remap };
                 let (fit, facev, remap) = match variant { 1 => (fit_for(*body), &face_all, remap), 2 => (None, &face, remap), 3 => (fit, &face, &no_remap), _ => (fit, &face, remap) };
-                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_nudge(n), fit, facev, remap)?;
+                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, remap)?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
@@ -1288,7 +1314,7 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason, {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 13): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = String::from("# converted models (esconvert fit 14): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
