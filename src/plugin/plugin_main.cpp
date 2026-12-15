@@ -1035,7 +1035,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     open_log();
     extshops::log_watch_crashes();
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
-    extshops::hot_reload_log_open(g_dir);
 
     // plugins\AllStyles\AllStyles.ini: the settings of the mod's earlier name, taken over once.
     const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
