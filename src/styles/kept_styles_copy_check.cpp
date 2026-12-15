@@ -23,6 +23,7 @@
 #include "shop/virtual_items.hpp"
 #include "dev/dev_triggers.hpp"
 #include "styles/worn_styles.hpp"
+#include "ui/overlay_toast.hpp"
 
 #include <algorithm>
 #include <cstdarg>
@@ -72,9 +73,10 @@ std::set<uint16_t> g_moved;
 std::string g_note; // a line under the members (why a style is not shown)
 // Nico 2026-12-15: colours seemed not to change at once. About 1 s after a switch the player's kits are read:
 // is the style shown really worn, and is another style of the check still on?
-uint32_t g_expected = 0; // the style put on last (0: nothing to check)
-uint64_t g_check_at = 0; // GetTickCount64 when to read the kits
-std::string g_worn_line; // what the read found, shown in the panel
+uint32_t g_expected = 0;    // the style put on last (0: nothing to check)
+uint64_t g_check_at = 0;    // GetTickCount64 when to read the kits
+uint64_t g_check_until = 0; // the last read before the style counts as not worn
+std::string g_worn_line;    // what the read found, shown in the panel
 // What is checked now, for the camera and the open mouth (kept_styles_face_camera.cpp; -1: no check running).
 std::atomic<int> g_copy_what{-1};
 // Tattoos are seen in underwear (Nico 2026-12-15: "bei Tattoos die Kleidung ausblenden"); only what the check
@@ -87,10 +89,12 @@ std::vector<uint32_t> g_unowned_on; // kits of a game style not owned, put on th
 // Play (Nico 2026-12-15: "starten, es geht automatisch durch im Loop, Pause wenn sich einer ändert"): the styles of
 // the group shown go on one after the other, round and round, each for kPlayStepMs once it is worn.
 bool g_playing = false;
-uint64_t g_play_next = 0; // GetTickCount64 of the next step (0: wait for the worn check first)
-constexpr uint64_t kPlayStepMs = 2500;
-std::atomic<int> g_copy_gen{0}; // the panel draws again when it changes
-std::wstring g_folder;          // plugins\ExtendedShops\ (from the random look's backup file)
+uint64_t g_play_next = 0;              // GetTickCount64 of the next step (0: wait for the worn check first)
+constexpr uint64_t kPlayStepMs = 1500; // dev.108 (Nico: "schneller durchkommen"): was 2500
+constexpr uint64_t kWornPollMs = 250;  // how often the worn check reads the ped while the style is coming
+constexpr uint64_t kWornWaitMs = 4000; // after this it says "not worn"
+std::atomic<int> g_copy_gen{0};        // the panel draws again when it changes
+std::wstring g_folder;                 // plugins\ExtendedShops\ (from the random look's backup file)
 
 // The copy check's lines go to the random look's log (logs\random.log), each beginning with "copy check".
 std::string hex8(uint32_t k)
@@ -299,7 +303,9 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
         // their kind comes from the kit tables.
         uint32_t item = 0;
         StyleGroup group{};
-        if (is_virtual_hair(key))
+        // The game's own hairstyles are not in the appearance table either (Nico 2026-12-15: the H groups' game
+        // hairstyle was "not known" and never shown, and the game's camera came back for it)
+        if (is_virtual_hair(key) || is_game_hairstyle(key))
             group = StyleGroup::Hair;
         else if (!style_of_kit(key, item, group))
             return false;
@@ -451,6 +457,22 @@ uint32_t base_for_colour(uint32_t key)
     return base;
 }
 
+// The kind the camera frames: the shown style's, or, when it has none of its own (a style the mod does not know,
+// nails), the kind of the group's NPC styles, so every member of a group gets the same camera (Nico 2026-12-15:
+// "Kamera von Vanilla Sachen unterscheidet sich ... immer unsere").
+RandomWhat camera_what_of(const CopyGroup& g, RandomWhat what)
+{
+    if (what != RandomWhat::All)
+        return what;
+    for (const uint32_t kit : g.styles) {
+        RandomWhat other = RandomWhat::All;
+        bool beard = false;
+        if (what_of(kit, other, beard) && other != RandomWhat::All)
+            return other;
+    }
+    return what;
+}
+
 // Puts the style shown now on the player (random look's forced roll); a game style only when the character owns it.
 void put_on_shown_style()
 {
@@ -480,8 +502,8 @@ void put_on_shown_style()
         }
     }
     g_expected = 0;
-    g_worn_line = g_note.empty() ? "\xE2\x80\xA6 putting on" : "";
-    g_copy_what = static_cast<int>(what);
+    g_worn_line.clear();
+    g_copy_what = static_cast<int>(camera_what_of(g, what));
     uint32_t base = 0;
     if (g_note.empty()) {
         take_off_other_check_styles(key);
@@ -491,7 +513,13 @@ void put_on_shown_style()
         g_forced = base ? RolledLook{RandomWhat::Beard, true, {base, key}} : RolledLook{what, beard, {key}};
         g_random_asked = true;
         g_expected = key;
-        g_check_at = GetTickCount64() + 1000;
+        g_check_at = GetTickCount64() + kWornPollMs;
+        g_check_until = GetTickCount64() + kWornWaitMs;
+        overlay_center("Loading\xE2\x80\xA6", ""); // in the middle until the style is on (Nico 2026-12-15)
+    } else {
+        overlay_center_hide();
+        if (g_playing)
+            g_play_next = GetTickCount64() + kPlayStepMs; // nothing to wait for: the round goes on
     }
     if (base)
         copy_log("%08X goes on with it: a colour needs a beard / moustache to be seen", base);
@@ -762,6 +790,10 @@ void copy_check_start(bool sort)
     g_moved.clear();
     read_summary();
     g_copy_check = true;
+    // dev.108 (Nico: "schneller durchkommen"): each group plays round by itself from the start; A / X give the
+    // verdict at any moment, Y pauses
+    g_playing = true;
+    g_play_next = 0;
     copy_log("started: %zu groups, %zu checked before", g_groups.size(), g_verdicts.size());
     // The first group not checked yet
     size_t first = 0;
@@ -776,6 +808,7 @@ void copy_check_stop()
         return;
     g_copy_what = -1;
     g_playing = false;
+    overlay_center_hide();
     take_off_unowned_game_style();
     if (!g_sorting)
         write_summary();
@@ -986,22 +1019,33 @@ void copy_check_tick()
     if (!g_copy_check.load() || !g_expected || g_random_asked.load() || GetTickCount64() < g_check_at)
         return;
     const uint32_t key = g_expected;
-    g_expected = 0;
     const EntityHandle ped{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
     std::vector<uint32_t> on, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, on, parts)) {
+    const bool read = ped.valid() && ped_worn_kits(ped, on, parts);
+    const auto is_on = [&](uint32_t kit) { return std::find(on.begin(), on.end(), kit) != on.end(); };
+    // A game style not owned goes on as its kits: one of them on counts
+    const bool worn = read && (is_on(key) || std::any_of(g_unowned_on.begin(), g_unowned_on.end(), is_on));
+    // Read again every 250 ms until it is on, so "Loading" goes as soon as the style is there
+    if (!worn && GetTickCount64() < g_check_until) {
+        g_check_at = GetTickCount64() + kWornPollMs;
+        return;
+    }
+    g_expected = 0;
+    overlay_center_hide();
+    if (!read) {
         g_worn_line = "\xE2\x9A\xA0 Could not read";
         g_copy_gen.fetch_add(1);
         return;
     }
-    const bool worn = std::find(on.begin(), on.end(), key) != on.end();
     const std::vector<uint32_t> other = other_check_styles_worn(key, on); // the same kind only
     std::string others;
     for (const uint32_t k : other)
         others += " " + hex8(k);
     const size_t other_count = other.size();
-    g_worn_line = std::string(worn ? "\xE2\x9C\x93 Worn" : "\xE2\x9A\xA0 Not worn") +
-                  (other_count ? " \xC2\xB7 " + std::to_string(other_count) + " other on" : "");
+    // Only what is wrong stays in the panel; a style that is on needs no line
+    g_worn_line =
+        std::string(worn ? "" : "\xE2\x9A\xA0 Not worn") +
+        (other_count ? std::string(worn ? "" : " \xC2\xB7 ") + std::to_string(other_count) + " other on" : "");
     if (g_playing)
         g_play_next = GetTickCount64() + kPlayStepMs;
     copy_log("worn check %08X: %s, other styles of its kind in the check on:%s", key, worn ? "worn" : "NOT worn",
