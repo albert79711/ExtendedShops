@@ -114,7 +114,9 @@ Restart needed: yes
   beard too high). The shop showed a beard before the game had loaded its data, the game then loaded the unfitted
   shape, and the shop kept it for the whole visit. The mod now remembers which files each beard uses and switches
   them to the fitted shape at the first look; a beard that still shows the old shape is taken off the barber's
-  preview and shown again once the fitted shape is in.
+  preview and shown again once the fitted shape is in. This repair now also runs when only parts of the beard (its
+  far-away detail or its main file) still held the old shape, which the barber showed as a line across the nose or a
+  beard that moved apart when Lucia turned her head.
 
 - Heavy stutter for minutes after every game start and save load: the mod's search for the game's add record (used
   to save a kept random look) asked Windows about the same memory again for every step it took. It asks once per

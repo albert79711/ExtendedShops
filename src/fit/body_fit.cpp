@@ -2734,6 +2734,19 @@ bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots)
     return hit;
 }
 
+bool body_fit_slots_swapped(const std::vector<size_t>& slots)
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    if (!l.owns_lock() || !g_base)
+        return false;
+    return std::all_of(slots.begin(), slots.end(), [](size_t q) {
+        if (q >= g_repl.size())
+            return true;
+        const Repl& r = g_repl[q];
+        return r.failed || r.never || r.rig != g_rig || r.ours;
+    });
+}
+
 bool body_fit_kit_free(uint32_t kit)
 {
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
