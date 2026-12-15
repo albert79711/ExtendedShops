@@ -114,7 +114,8 @@ Handover handover_take(bool* found)
 void hot_reload_log_open(const std::wstring& dir)
 {
     std::lock_guard<std::mutex> g(g_log_mutex);
-    g_log_path = dir + L"hot_reload.log";
+    CreateDirectoryW((dir + L"logs").c_str(), nullptr); // beside the logger's area files (game/log.hpp)
+    g_log_path = dir + L"logs\\hot_reload.log";
     WIN32_FILE_ATTRIBUTE_DATA info{};
     if (GetFileAttributesExW(g_log_path.c_str(), GetFileExInfoStandard, &info) && info.nFileSizeLow > 256 * 1024)
         DeleteFileW(g_log_path.c_str());

@@ -178,8 +178,9 @@ void check_removals()
             continue;
         }
         if (since > 120.0) {
-            log("the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
-                it->item, since, it->asks);
+            warn(LogArea::Styles, "STYL-W04",
+                 "the mod's styles removed in a shop: item %08X: STILL WORN after %.0f s and %d requests, given up",
+                 it->item, since, it->asks);
             notify(Notice::Problem, "remove-failed", "A style could not be removed. Try again or reload the save.");
             it = g_removal_check.erase(it);
             continue;
