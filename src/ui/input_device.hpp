@@ -33,6 +33,10 @@ void input_device_game_tick(const vise_host_api_v1* host);
 InputDevice last_input_device();
 // The tattoo camera's tile hop sends synthetic arrow keys; they must not switch the panels to keyboard.
 void input_device_ignore_keys(unsigned ms);
+// Why a confirm the game's shop menu takes now did not come from the player: shortly after the mod's own synthetic
+// menu keys or after the click that only brought the game window back, with no pad A / Enter / Space / left click of
+// the player just before. Empty = nothing speaks against it (a press the polling missed counts as the player's).
+std::string input_device_unasked_confirm();
 // 0.32.125 (Nico: PlayStation symbols on a PlayStation pad): true when the pad symbols should be PlayStation's.
 // Neither the game (an Xbox build, Xbox prompts) nor LarpCity / Vodka have a setting for it, so: [Random]
 // pad_symbols = auto (a Sony pad, USB vendor 054C, is plugged in) | xbox | playstation. Implemented in pad_type.cpp.

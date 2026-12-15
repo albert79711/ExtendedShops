@@ -319,6 +319,8 @@ void add_reset_entry()
                 continue;
             const TabResult r = add_tab_after(g_game_base, type, behind, a.node);
             behind = a.node;
+            if (shop == ResetShop::Barber && r != TabResult::NotReady && r != TabResult::NotFound)
+                move_node_to_end(g_game_base, type, a.node); // last in the barber's main list
             ready = ready && r != TabResult::NotReady;
             if (g_log && r != TabResult::NotReady) {
                 char line[140];
@@ -342,19 +344,12 @@ void add_reset_entry()
 // start) and, for the second one, with remove_all_tiles on.
 std::vector<uint32_t> tiles_of_entry(const ResetAction& action, bool shown)
 {
-    // A barber's tile only when the player has a mod style of its kinds to take off (Nico 2026-12-15)
-    const auto has_something = [&](const ResetAction& a) {
-        return !shown || a.shop != ResetShop::Barber || player_has_mod_style_of(a.groups);
-    };
-    std::vector<uint32_t> keys;
-    if (has_something(action))
-        keys.push_back(action.item);
+    std::vector<uint32_t> keys{action.item};
     if (action.all_item &&
         (!shown || (g_rules->settings().remove_all_tiles && npc_style_has_own_ui_data(action.all_item))))
         keys.push_back(action.all_item);
     for (const ResetAction& a : kResetActions)
-        if (a.entry && a.entry == action.node && a.shop == action.shop &&
-            (!shown || (npc_style_has_own_ui_data(a.item) && has_something(a))))
+        if (a.entry && a.entry == action.node && a.shop == action.shop && (!shown || npc_style_has_own_ui_data(a.item)))
             keys.push_back(a.item);
     return keys;
 }
@@ -371,6 +366,7 @@ bool answer_reset_entry(NativeCallContext* c, uint32_t type, uint32_t node)
             action = &a;
     if (!action)
         return false;
+    g_reset_entry_listed_ms = GetTickCount64();
     struct EntryTiles {
         std::vector<SetEntry> all;   // every tile the entry can hold
         std::vector<SetEntry> shown; // those shown now; room for all of them, so its address never changes
@@ -595,9 +591,9 @@ namespace {
 
 bool is_moustache(uint32_t kit) { return category_of(FixList::Beard, kit, true) == 1; }
 
-// Whether an NPC style of the tab's group and pages belongs in this tab of its row. `unknown` is set for a hair colour
-// whose family is not known yet: it waits in the last family's tab until the list is made again.
-bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
+// Whether an NPC style of the tab's group and pages belongs in this tab of its row. Decided from the mod's tables
+// (and corrections) alone, so the tab holds the same styles whenever it is opened.
+bool fits_kind_tab(const NpcKindTab& t, uint32_t kit)
 {
     switch (t.filter) {
     case KindFilter::Beards:
@@ -605,9 +601,8 @@ bool fits_kind_tab(const NpcKindTab& t, uint32_t kit, bool& unknown)
     case KindFilter::Moustaches:
         return is_moustache(kit);
     case KindFilter::ColourFamily: {
-        const uint8_t family = hair_colour_family_of(kit);
-        if (!family)
-            unknown = true;
+        // A colour the mod's table has no family for stays in the last tab ("other") for good.
+        const uint8_t family = hair_colour_family_listed(kit);
         return family == t.value || (!family && t.value == kLastHairColourFamily);
     }
     case KindFilter::PiercingKind:
@@ -707,12 +702,10 @@ bool answer_npc_kind_tab(NativeCallContext* c, uint32_t type, uint32_t node)
                                             t->pages, other_models.empty() ? nullptr : &other_models)
                            : 0;
         if (t->filter != KindFilter::All) {
-            bool unknown = false;
             merged.erase(std::remove_if(merged.begin() + static_cast<std::ptrdiff_t>(own), merged.end(),
-                                        [&](const SetEntry& e) { return !fits_kind_tab(*t, e.item, unknown); }),
+                                        [&](const SetEntry& e) { return !fits_kind_tab(*t, e.item); }),
                          merged.end());
             added = merged.size() - own;
-            incomplete = incomplete || unknown; // made again once the kit store names the colour's family
         }
         if (wanted && own && head)
             added += add_face_tattoos(type, merged, have, faces);

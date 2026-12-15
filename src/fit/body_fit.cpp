@@ -30,13 +30,44 @@ namespace {
 
 constexpr uintptr_t kKitStoresRva = 0xAB566C0; // item_tables.cpp: 0x30 bytes per store
 constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
-// A material set the female grill model draws right with (kit 3B367C8F: fr1_001 with the male shop grill's set).
-constexpr uint64_t kGoodGrillMaterial[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
-
 uintptr_t g_base = 0;
 std::atomic<bool> g_on{true}, g_material{true};
-// Material sets (2nd hash of a part) each grill model is drawn with by the game's own kits. Another set (an NPC grill's,
-// made for a model of the other body) draws black: such a part gets kGoodGrillMaterial, which both models use.
+// Grill parts come in two kinds (character_kits_streamed.zmt, part words +0x10..+0x27 and +0x40):
+// - a real texture set of its model, drawn as it is;
+// - the game's palette set kGrillPaletteSet with a palette name at part +0x40 (kit_settings.zmt): such a part is
+//   coloured by the tint bytes of the kit record (+0x20). NPC Grillz 3B367C8F (fr1_001) and 9CB0EAB2 (mr1_001) are
+//   the game's templates of that kind with the tints unset (FF FF FF): worn as they are they draw nothing; the
+//   game's own grills are kits made from them that set f and the tints (2D949F89, 052BB0D0).
+constexpr uint64_t kGrillPaletteSet[3] = {0xD2288F458AC8C7E2ull, 0x13B3A5B916AC7F30ull, 0x8DC90D4805245ED9ull};
+struct GrillLook {
+    uint64_t model;
+    uint64_t real_set[3]; // a set of this model the game's kits use (another body's set draws black)
+    uint32_t palette;     // the palette its palette parts name
+    uint32_t tint_field;  // record +0x1C and +0x20 of a game kit made from its template
+    uint32_t tints;
+};
+constexpr GrillLook kGrillLooks[] = {
+    {0x9B29D574E588E437ull, // teethaccsgrills_fr1_001, template 3B367C8F, game kit 2D949F89
+     {0xDB74B93326BEAF3Full, 0xA78AABBDB5A0E71Cull, 0x0DD801279524C8B5ull},
+     0xC31870EDu,
+     0x2071BB12u,
+     0x003B1D3Bu},
+    {0x2767914AD41EAA07ull, // teethaccsgrills_mr1_001, template 9CB0EAB2, game kit 052BB0D0
+     {0x010BEF701CBAF3B7ull, 0xA52955A3D3F2EC50ull, 0x9C4A156D17A1BE32ull},
+     0xD23C8F39u,
+     0x2071BB12u,
+     0x003F1D3Bu},
+};
+const GrillLook* grill_look(uint64_t model)
+{
+    for (const GrillLook& g : kGrillLooks)
+        if (g.model == model)
+            return &g;
+    return nullptr;
+}
+bool is_palette_set(const uint64_t* set) { return !std::memcmp(set, kGrillPaletteSet, sizeof kGrillPaletteSet); }
+// Material sets (2nd hash of a part) each grill model is drawn with by the game's own kits. Another body's set
+// draws black: such a part gets the model's real set.
 constexpr uint64_t kFemaleGrillSets[] = {0xDB74B93326BEAF3Full, 0x6EB9DCFFA44D73E3ull, 0xD2288F458AC8C7E2ull};
 constexpr uint64_t kMaleGrillSets[] = {0x010BEF701CBAF3B7ull, 0xD2288F458AC8C7E2ull};
 bool set_works(uint64_t model, uint64_t material)
@@ -69,17 +100,20 @@ bool write_mem(uintptr_t at, const void* src, size_t n)
 }
 
 struct Patch {
-    uintptr_t at; // the part's model field (+8); 32 bytes: model, material, two more
+    // 32 bytes from `at`: a part's model field (+8: model, material set), a grill part's palette field (+0x40) or a
+    // kit record's tint field (+0x18)
+    uintptr_t at;
     uint64_t old[4];
     uint64_t mine[4];
     uint32_t kit;
 };
 std::mutex g_mx;
 std::vector<Patch> g_patches;
-bool g_list_skipped = false;           // converted.txt not used (cut-off conversion)
-int g_rig = 0;                         // body the patches are for (1 female, 2 male)
-std::vector<uint32_t> g_preview_queue; // kits a shop previewed, patched on the next tick
-std::unordered_set<uint32_t> g_done;   // kits already looked at for this body
+bool g_list_skipped = false;            // converted.txt not used (cut-off conversion)
+int g_rig = 0;                          // body the patches are for (1 female, 2 male)
+std::vector<uint32_t> g_preview_queue;  // kits a shop previewed, patched on the next tick
+std::vector<uint32_t> g_preview_fitted; // kits a shop previewed that were patched at once (parts changed)
+std::unordered_set<uint32_t> g_done;    // kits already looked at for this body
 
 // Records of the kits in store 0 (the one the game dresses from), read once per pass.
 std::unordered_map<uint32_t, uintptr_t> g_index;
@@ -128,6 +162,14 @@ bool is_converted(uint64_t model)
         if (p.to == model)
             return true;
     return false;
+}
+// The game model a converted model was made from (0 when it is none).
+uint64_t converted_from(uint64_t model)
+{
+    for (const RigPair& p : g_converted)
+        if (p.to == model)
+            return p.from;
+    return 0;
 }
 // Whether the zdd streaming module has a slot for a model hash (a converted file vise-vfs registered).
 // GetStreamingModuleByTypeId 0x55AEC90; module vtable +0x10 FindSlotFromHashKey(module, &idx, {kind 4, hash64}).
@@ -526,6 +568,47 @@ bool converted_file_there(Repl& r)
     return false;
 }
 
+// g_mx held: whether a slot should stream its converted file for the played body (rig)
+bool slot_wanted(size_t idx, int rig)
+{
+    const Repl& r = g_repl[idx];
+    return ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+}
+// 1.1.0-dev.126: a slot the copy before a hot reload (or a crash) left on a converted file it no longer wants.
+// The new copy starts with every slot "not ours", so an unwanted slot was never given its own file back: Jason's
+// French Crop kept streaming the file fitted to Lucia's head after each reload (log 16:20-16:35 local 12-15, no
+// "in use" line any more, the slot still pointed at her file). Asked once per slot; the file entry is looked up
+// only when the slot points away from its saved own file (cheap for the 13,000 slots that do not).
+void notice_file_left_on_by_old_copy(Repl& r)
+{
+    const uint32_t str = str_of(r.hash, r.type);
+    uint32_t h = 0;
+    if (str == 0xFFFFFFFF || !slot_handle(str, h))
+        return;
+    const uint32_t own = saved_own(r.hash);
+    if (!own || h == own) {
+        r.checked = true;
+        return;
+    }
+    const uint32_t raw = r.raw != 0xFFFF ? r.raw : raw_entry((g_dir_utf8 + r.path).c_str());
+    if (raw == 0xFFFF && g_early_thread)
+        return; // file entries may not be ready this early: asked again by the game thread's pass
+    r.checked = true;
+    if (raw == 0xFFFF || h != raw)
+        return;
+    r.raw = raw;
+    r.own = own;
+    r.ours = true; // repl_one gives the slot its own file back once the game lets go of it
+    static int told = 0;
+    if (g_log && ++told <= 20) {
+        char line[300];
+        std::snprintf(line, sizeof line,
+                      "body fit: model %016llX still streamed the converted file %s from before the reload: its own "
+                      "file goes back once the game lets go",
+                      (unsigned long long)r.hash, r.path.c_str());
+        g_log(line);
+    }
+}
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -543,7 +626,9 @@ bool repl_one(size_t idx, int rig)
                 r.ours = true;
         }
     }
-    const bool want = ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
+    const bool want = slot_wanted(idx, rig);
+    if (!want && !r.ours && !r.checked)
+        notice_file_left_on_by_old_copy(r);
     if (r.fresh && (r.failed || r.never || r.rig != rig)) {
         r.fresh = false;
     } else if (r.fresh && want == r.ours) {
@@ -662,8 +747,43 @@ bool repl_tick(int rig, double budget_ms = 15.0)
     g_repl_pass_on = false;
     return any;
 }
+bool all_parts_stream_converted(uint64_t model, int rig);
+// Brows and lashes made for the other body (a brow or lash make-up, an NPC Brows style, Lucia's own brows inside
+// the game's make-ups) stand in on the played character with that character's own brows / lashes. Their converted
+// files rarely get the slot: browsflat_fr1_000 (Lucia's brows, in most brow make-ups) and the common lash models
+// are worn by Lucia and by nearly every woman nearby, so the slot keeps the female file and Jason showed brow and
+// lash strands 9 cm low across nose and cheek (Nico 2026-12-15 15:08, log "kit 2E50B2E8 slots in use ... want
+// r2"). The fitted file is used only when the model AND all its strand parts stream it: the _full model alone often
+// got its slot while the strands (_base, _lod1, _lod2) stayed busy with the female shape (dev.121 log 16:38:24,
+// "6CD98656 left as it is (streams a converted file)" beside "slots in use: browsflat_fr1_000_short_m_base").
+const RigPair* own_face_piece_for(uint64_t model, int rig)
+{
+    if (rig != 1 && rig != 2)
+        return nullptr;
+    static std::unordered_map<uint64_t, uint8_t> other_body_piece; // model -> flag, for the body it is NOT made for
+    static std::once_flag built;
+    std::call_once(built, [] {
+        for (const FacePartModel& f : kFacePartModels)
+            if (f.body)
+                other_body_piece[(f.model << 2) ^ uint64_t(f.body == 1 ? 2 : 1)] = f.flag;
+    });
+    const auto it = other_body_piece.find((model << 2) ^ uint64_t(rig));
+    if (it == other_body_piece.end() || all_parts_stream_converted(model, rig))
+        return nullptr;
+    // player_story000_01 = Jason's own pieces, _00 = Lucia's (the pairs of 0.32.184 in rig_pairs.hpp)
+    static const RigPair kOwn[] = {
+        {0, 0xBF639A8546D0B208ull, 2}, // lashes -> player_story000_01_lashesnatural_mr1_000_full
+        {0, 0x349A49614E216AB8ull, 2}, // brows -> player_story000_01_browsflat_mr1_000_medium_m_full
+        {0, 0x8EDB7A29D80DED8Dull, 1}, // lashes -> player_story000_00_lashesnatural_fr1_000_full
+        {0, 0x45F1A7AE9D081E38ull, 1}, // brows -> player_story000_00_browsangle_fr1_000_medium_n_full
+    };
+    const int i = (rig == 2 ? 0 : 2) + (it->second == 2 ? 1 : 0);
+    return &kOwn[i];
+}
 const RigPair* pair_for(uint64_t model, int rig)
 {
+    if (const RigPair* own = own_face_piece_for(model, rig))
+        return own;
     if (replaced_now(model, rig))
         return nullptr; // the model itself streams the converted file
     for (const RigPair& p : g_converted)
@@ -689,6 +809,59 @@ const RigPair* pair_for(uint64_t model, int rig)
     return nullptr;
 }
 bool is_grill(uint64_t to) { return to == 0x9B29D574E588E437ull || to == 0x2767914AD41EAA07ull; }
+
+// g_mx held: writes 32 bytes at `at` and keeps the old ones for undo_all. Returns whether it wrote.
+bool patch_words(uintptr_t at, const uint64_t (&mine)[4], uint32_t kit)
+{
+    uint64_t old[4];
+    if (!copy(old, at, sizeof old) || !std::memcmp(old, mine, sizeof old) || !write_mem(at, mine, sizeof mine))
+        return false;
+    Patch pt{at, {}, {}, kit};
+    std::memcpy(pt.old, old, sizeof old);
+    std::memcpy(pt.mine, mine, sizeof mine);
+    g_patches.push_back(pt);
+    return true;
+}
+
+// A grill part about to be worn as `n` (model, material set): a set the model cannot draw becomes its real set; a
+// palette part names the palette of its model and gets the colour a game kit gives it when the worn kit leaves it
+// unset (NPC Grillz templates 3B367C8F / 9CB0EAB2 drew nothing, Nico 2026-12-15). Returns the patches it wrote.
+int fit_grill_look(uint32_t kit, uintptr_t at, uint64_t (&n)[4])
+{
+    const GrillLook* look = grill_look(n[0]); // null for a converted copy: it keeps its original's sets and palette
+    const GrillLook* source = look ? look : grill_look(converted_from(n[0]));
+    if (!source)
+        return 0;
+    if (!is_palette_set(n + 1)) {
+        if (look && !set_works(n[0], n[1]))
+            std::memcpy(n + 1, look->real_set, sizeof look->real_set);
+        return 0;
+    }
+    int wrote = 0;
+    uint64_t pal[4];
+    if (look && copy(pal, at + 0x38, sizeof pal) && uint32_t(pal[0]) != look->palette) {
+        pal[0] = (pal[0] & 0xFFFFFFFF00000000ull) | look->palette; // the other body's palette shows nothing
+        wrote += patch_words(at + 0x38, pal, kit);
+    }
+    const uintptr_t rec = kit_record(kit);
+    uint64_t r[4];
+    if (rec && copy(r, rec + 0x18, sizeof r) && (r[1] & 0xFFFFFFu) == 0xFFFFFFu) {
+        const GrillLook& tint = *source;
+        r[0] = (r[0] & 0xFFFFFFFFull) | (uint64_t(tint.tint_field) << 32);
+        r[1] = (r[1] & 0xFFFFFFFF00000000ull) | tint.tints;
+        if (patch_words(rec + 0x18, r, kit)) {
+            ++wrote;
+            if (g_log) {
+                char line[160];
+                std::snprintf(line, sizeof line,
+                              "body fit: kit %08X grill colour was unset: tints %06X (as the game's grills)", kit,
+                              tint.tints);
+                g_log(line);
+            }
+        }
+    }
+    return wrote;
+}
 
 // Points the kit's parts (and its base kits') at the body's models. Returns how many parts changed.
 int fit_kit(uint32_t kit, int rig)
@@ -751,11 +924,10 @@ int fit_kit(uint32_t kit, int rig)
                     g_log(line);
                 }
             }
-            // a grill already on this body's model (swapped by an earlier instance of the mod) whose material set
-            // that model cannot draw (black)
-            const uint64_t own_grill = rig == 1 ? 0x9B29D574E588E437ull : 0x2767914AD41EAA07ull;
-            const bool recolour = !p && g_material && v[0] == own_grill && !set_works(v[0], v[1]);
-            if (!p && !recolour) {
+            // a grill: its material set and colour are checked even when the model stays
+            const bool grill = g_material && (is_grill(v[0]) || is_grill(converted_from(v[0])) ||
+                                              (p && is_grill(p->to)) || (p && is_grill(converted_from(p->to))));
+            if (!p && !grill) {
                 // What the previewed/worn kits carry (to find the parts that still float), once per model
                 static std::unordered_set<uint64_t> seen;
                 if (g_log && dev_triggers() && v[0] && seen.size() < 400 && seen.insert(v[0]).second) {
@@ -768,16 +940,10 @@ int fit_kit(uint32_t kit, int rig)
                 continue;
             }
             uint64_t n[4] = {p ? p->to : v[0], v[1], v[2], v[3]};
-            if (g_material && is_grill(n[0]) && !is_converted(n[0]) && !set_works(n[0], n[1]))
-                std::memcpy(n + 1, kGoodGrillMaterial, sizeof kGoodGrillMaterial);
-            if (!std::memcmp(n, v, sizeof n))
+            if (grill)
+                changed += fit_grill_look(kit, at, n);
+            if (!patch_words(at, n, kit))
                 continue;
-            if (!write_mem(at, n, sizeof n))
-                continue;
-            Patch pt{at, {}, {}, kit};
-            std::memcpy(pt.old, v, sizeof v);
-            std::memcpy(pt.mine, n, sizeof n);
-            g_patches.push_back(pt);
             ++changed;
             if (g_log && changed == 1) {
                 char line[200];
@@ -833,6 +999,27 @@ bool fit_needs_dressing(uint32_t kit, int changed)
     return before.parts != fit_of_kit(kit);
 }
 
+std::vector<uint32_t> kits_with_patches()
+{
+    std::vector<uint32_t> kits;
+    for (const Patch& pt : g_patches)
+        if (std::find(kits.begin(), kits.end(), pt.kit) == kits.end())
+            kits.push_back(pt.kit);
+    return kits;
+}
+// g_mx held: kits whose patches were just taken back, fitted anew (a stand-in stays while its slot is busy)
+void fit_again(const std::vector<uint32_t>& kits, int rig)
+{
+    bool indexed = false;
+    for (uint32_t kit : kits)
+        if (g_done.insert(kit).second) {
+            if (!indexed) {
+                build_index();
+                indexed = true;
+            }
+            fit_kit(kit, rig);
+        }
+}
 void undo_all()
 {
     {
@@ -1677,7 +1864,57 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
 }
 namespace {
 bool g_comp_refit = false;
+// g_mx held. A model has one slot for everyone: a model the played character keeps, wears or looks at in a shop
+// stays with the played character's file, also when the other character keeps the same kit. 1.1.0-dev.120 (Nico
+// 15:25 local 12-15): only the played character's KEPT styles counted; Jason's own game hairstyle (French Crop
+// A0803A27, put on by Remove Mod Hairstyles) is not kept, Lucia keeps the same kit, so its slot streamed the file
+// fitted to her head and Jason wore that.
+std::unordered_set<uint64_t> models_the_played_character_needs()
+{
+    std::vector<uint32_t> kits = g_need_kept_own;
+    kits.insert(kits.end(), g_need_worn.begin(), g_need_worn.end());
+    for (const auto& [kit, at] : g_need_prev)
+        kits.push_back(kit);
+    std::unordered_set<uint64_t> out;
+    for (size_t q : repl_of_kits(kits, 0))
+        out.insert(g_repl[q].hash);
+    return out;
 }
+size_t drop_models_the_played_character_needs(std::unordered_set<size_t>& comp)
+{
+    if (comp.empty())
+        return 0;
+    const std::unordered_set<uint64_t> mine = models_the_played_character_needs();
+    return std::erase_if(comp, [&](size_t q) { return mine.count(g_repl[q].hash) != 0; });
+}
+// g_mx held: the played character just put on or looked at a kit; slots it shares with the other character's
+// styles go back to the played character's file at once (not only at the next 5 s companion update)
+void give_shared_slots_to_played_character(uint32_t kit, const std::unordered_set<uint64_t>* models = nullptr)
+{
+    if (g_comp.empty())
+        return;
+    // 1.1.0-dev.125 (Nico 2026-12-15 16:26: the barber lagged going from tile to tile; dev.124 hook times: 2.2 ms per
+    // kit the shop puts into a look): at a preview only the looked-at kit's models are new. Working out the models of
+    // every kept, worn and previewed kit of the session ran at each of the ~65 kits of each look.
+    const size_t n = models ? std::erase_if(g_comp, [&](size_t q) { return models->count(g_repl[q].hash) != 0; })
+                            : drop_models_the_played_character_needs(g_comp);
+    if (!n)
+        return;
+    g_pass_redo = true;
+    if (g_log) {
+        char which[32] = "";
+        if (kit)
+            std::snprintf(which, sizeof which, " (kit %08X)", kit);
+        char line[240];
+        std::snprintf(
+            line, sizeof line,
+            "body fit: %zu parts the other character's styles share with the played character's look%s stream "
+            "the played character's files",
+            n, which);
+        g_log(line);
+    }
+}
+} // namespace
 bool body_fit_companion_refit()
 {
     std::lock_guard<std::mutex> l(g_mx);
@@ -1701,14 +1938,7 @@ void body_fit_set_companion_kits(const std::vector<uint32_t>& other, const std::
     }
     const int other_rig = g_rig == 1 ? 2 : 1;
     std::unordered_set<size_t> comp = repl_of_kits(other, other_rig);
-    if (!comp.empty()) {
-        // a model the played character keeps as well stays with the played character's file
-        std::unordered_set<uint64_t> mine;
-        for (size_t q : repl_of_kits(own, 0))
-            mine.insert(g_repl[q].hash);
-        for (auto it = comp.begin(); it != comp.end();)
-            it = mine.count(g_repl[*it].hash) ? comp.erase(it) : std::next(it);
-    }
+    drop_models_the_played_character_needs(comp);
     // The other character's kits made for the played body (Jason's female box braids 8722E103 while
     // Lucia is played): their parts follow their own body too (hidden head poly of the other body), once their
     // slots stream that character's files
@@ -1859,8 +2089,22 @@ std::string body_fit_stuck_text()
 // character (g_comp) but are loaded with another shape (loaded before the swap, or the file was fitted anew)
 namespace {
 std::vector<size_t> g_cstuck_idx;
+// The other character's style shares a model with what the played character needs (dropped from g_comp) and its
+// slot is still loaded with the file fitted for the other character: that ped has to let go before the slot swaps
+bool comp_shares(size_t q)
+{
+    if (q >= g_repl.size() || g_comp.count(q))
+        return false;
+    const Repl& r = g_repl[q];
+    if (!r.ours || r.rig == g_rig || r.failed || r.never)
+        return false;
+    const uint32_t str = str_of(r.hash, r.type);
+    return str != 0xFFFFFFFF && slot_loaded(str);
+}
 bool comp_holds(size_t q)
 {
+    if (comp_shares(q))
+        return true;
     if (q >= g_repl.size() || !g_comp.count(q))
         return false;
     const Repl& r = g_repl[q];
@@ -1875,7 +2119,7 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
     std::vector<uint32_t> out;
     std::lock_guard<std::mutex> l(g_mx);
     g_cstuck_idx.clear();
-    if (!g_base || g_repl.empty() || !g_rig || g_comp.empty())
+    if (!g_base || g_repl.empty() || !g_rig)
         return out;
     bool any = false;
     for (size_t q : g_comp)
@@ -1883,6 +2127,8 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
             any = true;
             break;
         }
+    for (size_t q = 0; !any && q < g_repl.size(); ++q)
+        any = g_repl[q].ours && g_repl[q].rig != g_rig && comp_shares(q);
     if (!any)
         return out; // the usual case, cheap
     const int other_rig = g_rig == 1 ? 2 : 1;
@@ -1897,6 +2143,16 @@ std::vector<uint32_t> body_fit_companion_stuck_kits(const std::vector<uint32_t>&
             out.push_back(kit);
     }
     return out;
+}
+bool body_fit_companion_shares_slots()
+{
+    std::lock_guard<std::mutex> l(g_mx);
+    if (!g_base || g_repl.empty() || !g_rig)
+        return false;
+    for (size_t q = 0; q < g_repl.size(); ++q)
+        if (g_repl[q].ours && g_repl[q].rig != g_rig && comp_shares(q))
+            return true;
+    return false;
 }
 bool body_fit_companion_any_stuck()
 {
@@ -1947,6 +2203,24 @@ void build_model_repl()
             if (it->second != q && g_repl[it->second].rig == r.rig)
                 list.push_back(it->second);
     }
+}
+// g_mx held: whether the model and every strand part of it stream the file fitted for this body
+bool all_parts_stream_converted(uint64_t model, int rig)
+{
+    if (g_model_repl_size != g_repl.size())
+        build_model_repl();
+    const auto it = g_model_repl.find(model);
+    if (it == g_model_repl.end())
+        return false;
+    bool any = false;
+    for (uint32_t q : it->second) {
+        if (q >= g_repl.size() || g_repl[q].rig != rig)
+            continue;
+        if (!g_repl[q].ours)
+            return false;
+        any = true;
+    }
+    return any;
 }
 // g_mx held: calls fn(model, Repl index) for every part model of a kit record and of its base kits (up to 3) that
 // has a converted file; fn returns true to stop.
@@ -2286,8 +2560,30 @@ void body_fit_on_preview(uint32_t kit)
         need_add_kit(g_need, kit, g_rig);
         if (g_need.size() != before)
             g_need_dirty = true;
+        if (!g_comp.empty()) {
+            std::unordered_set<uint64_t> models;
+            each_repl_of_kit(kit, kit_record(kit), [&](uint64_t, uint32_t q) {
+                models.insert(g_repl[q].hash);
+                return false;
+            });
+            if (!models.empty())
+                give_shared_slots_to_played_character(kit, &models);
+        }
     }
     swap_kit_now(kit);
+    // Fitted here, while the shop builds the preview and before the look loads: a stand-in fitted only in the next
+    // tick came after the load, the wrong brows showed until something dressed the preview again (Nico 2026-12-15
+    // 16:44 "they correct themselves after a while, not at once"). The tick still dresses a worn kit again.
+    if (g_rig && g_base && kit && !g_done.count(kit)) {
+        if (!kit_record(kit))
+            build_index();
+        if (kit_record(kit)) {
+            g_done.insert(kit);
+            if (fit_kit(kit, g_rig) > 0 && g_preview_fitted.size() < 64)
+                g_preview_fitted.push_back(kit); // if the player wears it too, the tick dresses the player again
+            return;
+        }
+    }
     if (g_preview_queue.size() < 64)
         g_preview_queue.push_back(kit);
 }
@@ -2602,6 +2898,11 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
                 preview_changed.push_back(kit);
         g_preview_queue.clear();
     }
+    for (uint32_t kit : g_preview_fitted)
+        if (std::find(preview_changed.begin(), preview_changed.end(), kit) == preview_changed.end() &&
+            preview_changed.size() < 256)
+            preview_changed.push_back(kit);
+    g_preview_fitted.clear();
     if (g_repl_cursor && !g_repl.empty() && repl_tick(rig)) {
         // a pass that ran over several ticks (0.32.184) ended with replacements: the 2 s tick dresses again
         g_pass_redo = true;
@@ -2619,25 +2920,34 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
             if (worn != g_need_worn || !g_need_ready) {
                 g_need_worn = std::move(worn);
                 need_rebuild();
+                give_shared_slots_to_played_character(0);
             }
         }
         need_save();
         kit_parts_save();
     }
+    std::vector<uint32_t> patched_before;
     if (const bool redo = g_pass_redo; (g_pass_redo = false, !g_repl.empty() && repl_tick(rig)) || redo) {
         // kits fitted with the other body's stand-in model while the slot was busy: back to the model itself.
         // All patches are taken back and made anew right below; only a worn kit that stands differently after
         // that is dressed again (fit_needs_dressing).
+        patched_before = kits_with_patches();
         undo_all();
     }
     std::vector<uint32_t> kits, parts;
-    if (!ped.valid() || !ped_worn_kits(ped, kits, parts))
+    if (!ped.valid() || !ped_worn_kits(ped, kits, parts)) {
+        fit_again(patched_before, rig);
         return reload;
+    }
     bool indexed = false;
     for (uint32_t kit : kits)
         if (g_done.insert(kit).second &&
             ((indexed || (build_index(), indexed = true)), fit_needs_dressing(kit, fit_kit(kit, rig))))
             reload.push_back(kit);
+    // The shop's preview kits were patched too and are not worn: fitted again in the same tick, or the preview
+    // drew the female brows/lashes until the shop showed the kit anew (dev.128 log 16:47:29: "13 of 13 parts back
+    // to the game's models" 0.4 s after every preview, Nico 16:51 "still takes a while")
+    fit_again(patched_before, rig);
     for (uint32_t kit : preview_changed)
         if (std::find(kits.begin(), kits.end(), kit) != kits.end() &&
             std::find(reload.begin(), reload.end(), kit) == reload.end())
@@ -2742,8 +3052,10 @@ bool body_fit_slots_swapped(const std::vector<size_t>& slots)
     return std::all_of(slots.begin(), slots.end(), [](size_t q) {
         if (q >= g_repl.size())
             return true;
+        // 1.1.0-dev.123: a slot of the other body's file is done once it is OFF (it counted as done at once, so a
+        // held preview of Jason's French Crop was shown again after 1.5 s with the file fitted to Lucia's head)
         const Repl& r = g_repl[q];
-        return r.failed || r.never || r.rig != g_rig || r.ours;
+        return r.failed || r.never || slot_wanted(q, g_rig) == r.ours;
     });
 }
 

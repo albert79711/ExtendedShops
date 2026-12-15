@@ -1011,6 +1011,18 @@ void renew_worn_kits_fitted_now(const std::vector<uint32_t>& on_ped, const std::
 // 2026-12-15 09:14:19 and 09:44:03: kept 7CD918D8 count 0). The own hairstyle goes into this same load instead.
 bool kept_hair_left_out(uint32_t model, const std::vector<uint32_t>& kits);
 
+void leave_out_what_tied_hair_hides(uint32_t model, std::vector<uint32_t>& kits, std::vector<uint32_t>& put_extra)
+{
+    size_t out = 0;
+    for (std::vector<uint32_t>* list : {&kits, &put_extra})
+        out += std::erase_if(*list, [&](uint32_t k) { return tied_hair_hides_kit(model, k); });
+    static uint64_t told = 0;
+    if (out && GetTickCount64() - told > 60000) {
+        told = GetTickCount64();
+        log("dressing: %zu hair/beard kits left out while the hair is tied back in the studio", out);
+    }
+}
+
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -1046,6 +1058,8 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     for (uint32_t k : owed_hair_kits(model))
         if (std::find(put_extra.begin(), put_extra.end(), k) == put_extra.end())
             put_extra.push_back(k);
+    // While the hair is tied back in the studio, the hair and beard it hides stay off (kept_styles_tied_hair.cpp)
+    leave_out_what_tied_hair_hides(model, kits, put_extra);
     size_t taken_off = 0;
     g_dressing = true;
     struct OtherChar {
@@ -2400,6 +2414,9 @@ struct BusyPreview {
     uint32_t kit = 0;
     std::vector<size_t> slots;
     EntityHandle wearer;
+    // 1.1.0-dev.123: the other character's ped wears a kit on the same slots (Lucia keeps Jason's own French Crop
+    // A0803A27): it must let go as well, or the slot keeps the file fitted to her head
+    uint32_t other_character_kit = 0;
 };
 BusyPreview g_busy_preview;
 
@@ -2424,6 +2441,7 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     std::string who;
     std::vector<uint32_t> kits, parts;
     EntityHandle preview_wearer;
+    uint32_t other_character_kit = 0;
     for (const auto& [kind, ped] : peds) {
         if (!ped_worn_kits(ped, kits, parts))
             continue;
@@ -2432,6 +2450,8 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
                 char one[64];
                 std::snprintf(one, sizeof one, " %s %08X kit %08X;", kind, entity_model(host, ped), kit);
                 who += one;
+                if (std::strcmp(kind, "other character") == 0 && !other_character_kit)
+                    other_character_kit = kit;
                 const bool preview = ped == player || (std::strcmp(kind, "shop ped") == 0);
                 if (preview && kit == shown && (!preview_wearer.valid() || !(ped == player)))
                     preview_wearer = ped; // the shop's ped first: that is the one the barber shows
@@ -2444,7 +2464,7 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     // 13:46:57-59: beard 7B5B5658 off the barber's NPC, its slots swapped), but the preview had kept the old shape.
     if (!shop_menu_open())
         return;
-    g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player};
+    g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player, other_character_kit};
 }
 
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
@@ -3004,8 +3024,9 @@ void book_parked_styles_back(uint32_t model, const std::vector<uint32_t>& held_w
 bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
 {
     static std::vector<uint32_t> parked;
-    static std::vector<uint32_t> stand_in; // the own hairstyle worn while a parked hairstyle is off
-    static std::vector<uint32_t> held;     // the parked styles the inventory held when they went off
+    static std::vector<uint32_t> stand_in;   // the own hairstyle worn while a parked hairstyle is off
+    static std::vector<uint32_t> held;       // the parked styles the inventory held when they went off
+    static std::vector<uint32_t> own_parked; // parked styles that are the own hairstyle (go back though not kept)
     static uint64_t parked_at = 0, looked = 0;
     static uint32_t parked_model = 0;
     static std::unordered_map<uint32_t, int> park_tries;
@@ -3025,6 +3046,9 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                                   : "shop");
         set_parked(parked_model, {});
         book_parked_styles_back(parked_model, held);
+        if (parked_model == model) // the own hairstyle is no kept style: the look check would not bring it back
+            g_put_on_extra.insert(g_put_on_extra.end(), own_parked.begin(), own_parked.end());
+        own_parked.clear();
         parked.clear();
     }
     if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && ms_since_last_preview() >= 6000) {
@@ -3058,6 +3082,16 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 // few rolls). Her own hairstyle stands in until the parked one goes on again.
                 if (std::any_of(parked.begin(), parked.end(), [](uint32_t k) { return is_hair_kit(k); }))
                     stand_in = own_hair_to_put_back(model);
+                // 1.1.0-dev.120: the parked style may be the own hairstyle itself (Jason's French Crop after Remove
+                // Mod Hairstyles, its slot still held the file fitted to Lucia's head): standing in for itself would
+                // keep the slot loaded. It goes back on with the parked styles instead.
+                own_parked.clear();
+                std::erase_if(stand_in, [&](uint32_t k) {
+                    if (std::find(parked.begin(), parked.end(), k) == parked.end())
+                        return false;
+                    own_parked.push_back(k);
+                    return true;
+                });
                 g_put_on_extra.insert(g_put_on_extra.end(), stand_in.begin(), stand_in.end());
                 log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of "
                     "their models (%s)%s",
@@ -3082,7 +3116,9 @@ bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
                 std::lock_guard<SafeMutex> g(g_mutex);
                 const auto it = g_kept.find(parked_model);
                 for (uint32_t kit : parked)
-                    if (it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end())
+                    if ((it != g_kept.end() &&
+                         std::find(it->second.begin(), it->second.end(), kit) != it->second.end()) ||
+                        std::find(own_parked.begin(), own_parked.end(), kit) != own_parked.end())
                         (kit_in_store_now(kit) ? wanted : waiting).push_back(kit);
             }
             if (!waiting.empty() && now - parked_at < 30000) {
@@ -3245,7 +3281,10 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
         ctries_of_switch = g_switches.load(std::memory_order_relaxed);
         ctries.clear();
     }
-    if (comp_ok && g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && !g_companion_due) {
+    // 1.1.0-dev.120: also in a shop when that ped holds a model the played character wears or looks at (one slot
+    // for both: the barber showed Jason's French Crop with the file fitted to Lucia's head while she kept it too)
+    if (comp_ok && g_state == Dress::Idle && (!shop_menu_open() || body_fit_companion_shares_slots()) &&
+        !g_in_loading && !g_companion_due) {
         if (cparked.empty() && now - clooked > 3000) {
             clooked = now;
             std::vector<uint32_t> theirs;
@@ -3343,6 +3382,19 @@ void tell_body_fit_both_characters_styles(uint32_t model)
 // its repair / conversion finished (Nico 23:27: "the new versions are not put on the shop ped"). The held
 // styles come off the preview; once the game let go of the slots (or after 8 s) the menu hops off the tile
 // and back, and the shop shows the style anew with the new file. At most twice per style and session.
+// The other character's ped wears a kit on the slots a preview needs: it lets go, and its next dressing (in about
+// 4 s) puts the kept style back on, then with the played character's file (a model has one slot for both)
+bool take_shared_style_off_other_character(uint32_t kit)
+{
+    if (!kit || !g_companion.valid())
+        return false;
+    take_style_off_ped(g_companion, kit);
+    npc_outfit_let_go(kit, 6000);
+    g_companion_due = GetTickCount64() + 4000;
+    g_companion_tries = std::max(g_companion_tries, 1);
+    return true;
+}
+
 void show_refitted_style_in_shop_preview(EntityHandle ped)
 {
     static std::vector<uint32_t> held;
@@ -3372,9 +3424,12 @@ void show_refitted_style_in_shop_preview(EntityHandle ped)
             held_at = now;
             take_style_off_ped(busy.wearer, busy.kit);
             npc_outfit_let_go(busy.kit, 6000);
+            const bool off_other = take_shared_style_off_other_character(busy.other_character_kit);
             log("body fit: the shop preview shows %08X with %zu parts the game still held with the old shape: taken "
-                "off the preview, shown again once the fitted files are in",
-                busy.kit, held_slots.size());
+                "off the preview%s, shown again once the fitted files are in",
+                busy.kit, held_slots.size(),
+                off_other ? " and off the other character's ped (same model, it gets the played character's file)"
+                          : "");
         }
     } else if (held.empty()) {
         if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
@@ -3631,6 +3686,13 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
     static uint64_t s_marked_ms = 0;
     // The tile the player is on (the first kit of the shop's newest preview); the kit put into a preview last can be
     // a kept make-up of another category the look holds (log 15:04:57: the eyeshadow just bought lost its tick).
+    // Only a tile the player moved to after the last purchase: right after one the shop builds its looks anew, the
+    // worn look first, and a kept make-up of another category came first there (log 16:54:32: the eyeshadow just
+    // bought lost the worn mark, and its tick, to the lipstick).
+    static uint64_t s_focus_done = 0;
+    const uint64_t focus_ms = g_focus_ms.load(std::memory_order_relaxed);
+    if (focus_ms == s_focus_done || focus_ms < g_bought_look_ms.load(std::memory_order_relaxed) + 3000)
+        return;
     const uint32_t looked_at = g_focus_kit.load(std::memory_order_relaxed);
     AppearanceItem a{};
     if (!shop_menu_open() || !is_virtual_item(looked_at) || is_reset_item(looked_at) || !describe(looked_at, a) ||
@@ -3652,6 +3714,7 @@ void mark_makeup_of_looked_at_category_worn(uint32_t model)
         return;
     s_marked = worn_of_page;
     s_marked_ms = now;
+    s_focus_done = focus_ms;
     if (inventory_item_count(inv, worn_of_page) == 0 || inventory_item_worn(inv, worn_of_page))
         return;
     int64_t answer = -1;
@@ -4535,7 +4598,17 @@ void kept_styles_set_loop_seconds(int seconds)
     log("random look: loop every %d s", g_random.loop_seconds);
 }
 
-void kept_styles_shutdown() { pad_thread_stop(); }
+void kept_styles_shutdown()
+{
+    pad_thread_stop();
+    // 1.1.0-dev.121 (log 2026-12-15 15:37: a hot reload one second after a purchase lost it from the list, the next
+    // copy read the file of before): the list is written every 2 s, so a change not written yet is written now.
+    std::lock_guard<SafeMutex> g(g_mutex);
+    if (g_dirty) {
+        g_dirty = false;
+        save_locked();
+    }
+}
 
 std::vector<uint32_t> kept_style_kits()
 {

@@ -1,6 +1,7 @@
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
 #include <unordered_map>
+#include <unordered_set>
 
 namespace extshops {
 
@@ -700,6 +701,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 g_removed_in_shop.insert(kit);
     }
     g_removed_styles = g_take_off;
+    note_owned_styles_changed();
     if (!quiet)
         trace_item_natives(45000);
     log("the mod's styles removed in a shop: %zu styles taken off the player", g_take_off.size());
@@ -811,40 +813,90 @@ void kept_styles_help_remove(uint32_t ask) { g_help_remove_asked.fetch_or(ask | 
 
 namespace extshops {
 
-// 1.1.0-dev.113 (Nico 2026-12-15): a barber's remove tile is only shown when the player owns a mod style of its
-// kinds. Asked of the inventory at most every 1.5 s per kind, not at every redraw of the list.
-bool player_has_mod_style_of(uint32_t groups)
+std::atomic<uint32_t> g_owned_styles_changed{0};
+
+void note_owned_styles_changed() { g_owned_styles_changed.fetch_add(1, std::memory_order_relaxed); }
+
+// 1.1.0-dev.121 (Nico 2026-12-15: bought a mod hairstyle, Remove Mod Hairstyles stayed "Sold Out"; the previews of
+// the remove tiles took other kinds off or missed a style bought in the same visit): one answer to "which of the
+// mod's styles of a tile's kinds does the character own", for the tile's Sold Out, its preview and its purchase
+// alike. Owned = on the mod's list, or held in the inventory (the game books a bought NPC style like its own items,
+// so a purchase counts at once, even before the mod's list is written), or the other character's style the shop
+// sells to this one and the inventory holds. Asked again after every purchase or removal, else every 30 s.
+std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
-    if (!inv || !inventory_calls_ready())
-        return true; // not known yet: shown
+    uint32_t inventory = inventory_of_model(model);
+    if (!inventory)
+        inventory = g_inventory.load(std::memory_order_relaxed);
     struct Answer {
-        uint32_t model = 0;
-        bool has = true;
+        uint32_t changed = 0;
         uint64_t at = 0;
+        std::vector<uint32_t> styles;
     };
     static SafeMutex mutex;
-    static std::unordered_map<uint32_t, Answer> answers;
+    static std::unordered_map<uint64_t, Answer> answers;
+    const uint64_t key = (uint64_t(model) << 32) ^ (uint64_t(action.item) << 1) ^ (all ? 1u : 0u);
+    const uint32_t changed = g_owned_styles_changed.load(std::memory_order_relaxed);
     const uint64_t now = GetTickCount64();
     {
         std::lock_guard<SafeMutex> g(mutex);
-        if (const auto it = answers.find(groups);
-            it != answers.end() && it->second.model == model && now - it->second.at < 1500)
-            return it->second.has;
+        if (const auto it = answers.find(key);
+            it != answers.end() && it->second.changed == changed && now - it->second.at < 30000)
+            return it->second.styles;
     }
-    std::vector<uint32_t> kits;
+    RemoveFilter f;
+    f.groups = action.groups;
+    f.all = all;
+    f.barber_all = false; // each barber tile takes its own kind only
+    std::vector<uint32_t> styles;
+    std::unordered_set<uint32_t> seen;
+    const auto add = [&](uint32_t key_or_kit) {
+        if (!is_reset_item(key_or_kit) && seen.insert(key_or_kit).second)
+            styles.push_back(key_or_kit);
+    };
+    std::unordered_set<uint32_t> taken_off; // removed earlier but still in the inventory (the "off" list)
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_kept.find(model); it != g_kept.end())
-            kits = it->second;
+            for (uint32_t kit : it->second)
+                if (f.match(kit))
+                    add(kit);
+        if (const auto it = g_off.find(model); it != g_off.end())
+            taken_off.insert(it->second.begin(), it->second.end());
     }
-    const bool has = std::any_of(kits.begin(), kits.end(), [&](uint32_t kit) {
-        return style_is_of(kit, groups) && inventory_item_count(inv, kit) > 0;
-    });
+    if (inventory && inventory_calls_ready()) {
+        const auto held = [&](uint32_t item) {
+            if (!seen.count(item) && !taken_off.count(item) && inventory_item_count(inventory, item))
+                add(item);
+        };
+        for (uint32_t item : other_characters_styles_of_this_character(action.shop))
+            if (action.shop == ResetShop::Barber ? f.match_barber(item) : f.match(item))
+                held(item);
+        if (f.hairstyles())
+            for (uint32_t kit : kVirtualHairKits)
+                held(kit);
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (f.match(a.hash))
+                held(a.hash);
+        if (all)
+            for (const AppearanceItem& a : kAppearanceItems)
+                if (f.match(a.hash))
+                    held(a.hash);
+    }
     std::lock_guard<SafeMutex> g(mutex);
-    answers[groups] = {model, has, now};
-    return has;
+    if (answers.size() > 32)
+        answers.clear();
+    answers[key] = {changed, now, styles};
+    return styles;
+}
+
+bool player_owns_mod_style_for_tile(uint32_t tile)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const ResetAction* action = reset_action_of_item(tile);
+    if (!model || !action || !inventory_of_model(model) || !inventory_calls_ready())
+        return true; // not known yet: shown
+    return !owned_mod_styles_of(model, *action, reset_item_takes_all(tile)).empty();
 }
 
 } // namespace extshops

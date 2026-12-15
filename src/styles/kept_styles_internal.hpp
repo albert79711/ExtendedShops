@@ -80,7 +80,9 @@ extern void (*g_log)(const std::string&);
 extern std::atomic<uint32_t> g_last_kit;
 extern std::atomic<uint64_t> g_last_kit_ms;
 extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
-extern std::atomic<uint32_t> g_focus_kit; // the tile the player is on in a style shop (kept_styles_purchase.cpp)
+extern std::atomic<uint32_t> g_focus_kit;
+extern std::atomic<uint64_t>
+    g_focus_ms; // when the player came onto that tile // the tile the player is on in a style shop (kept_styles_purchase.cpp)
 // One style replaces another of its kind when bought: one hairstyle, one beard, one set of nails ... NPC make-ups
 // only replace one of their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the
 // appearance pages 11-17), so one of each can be worn at once (Nico 2026-12-15).
@@ -273,6 +275,7 @@ constexpr uint64_t kTiedVisitMs = 60000; // the tied hair counts as "in use" thi
 extern std::atomic<int> g_tie_hair_switch;
 extern std::atomic<bool> g_tie_hair_keys;
 bool tied_hair_in_use();
+bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
@@ -339,6 +342,10 @@ struct RemoveFilter {
     }
 };
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet = false);
+// The mod's styles of a remove tile's kinds the character owns (keys; for NPC styles key == kit): the one list the
+// tile's Sold Out, preview and purchase go by. Asked anew after note_owned_styles_changed (a purchase, a removal).
+std::vector<uint32_t> owned_mod_styles_of(uint32_t model, const ResetAction& action, bool all);
+void note_owned_styles_changed();
 // Logs the item's count 1.5 s after the mod used it up (the use record), from the removals' check.
 void watch_used_up_count(uint32_t inventory, uint32_t item);
 extern std::atomic<uint32_t> g_help_remove_asked;

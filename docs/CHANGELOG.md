@@ -87,10 +87,30 @@ Restart needed: yes
 - Version numbers follow [Semantic Versioning](https://semver.org): this release is 1.1.0 because it adds features.
   Test builds between releases are named like `1.1.0-dev.51`; the update check and the setup never offer them.
 - The barber's **Remove Mod Styles** has one tile per kind now: **Remove Mod Hairstyles** (was "Remove all mod
-  styles", now hair only), **Remove Mod Beards** and **Remove Mod Make-up** (make-up and brows). A tile only shows
-  when you own a mod style of its kind.
+  styles", now hair only), **Remove Mod Beards** and **Remove Mod Make-up** (make-up and brows). A tile reads "Sold Out"
+  while you own no mod style of its kind. The entry stands last in the
+  barber's list, and Jason's Makeup follows Creative Styles as at Lucia's barber.
 
 ### Fixed
+
+- Tattoo studio, hair tied back: the beard no longer flashes in at every tile, the own hair no longer flashes away
+  with the switch off, and the own hair and beard come back right after the visit instead of up to two minutes later.
+- Brow and lash make-ups (the game's and NPC ones) on Jason no longer draw a stroke across his cheek: while Lucia or
+  people nearby wear the same brows or lashes, Jason shows his own instead, right in the shop preview.
+- A shop no longer buys the tile you are looking at by itself: a purchase the game starts without your button press,
+  right after the mod redrew the menu or after a click that only brought the game window back, is refused and costs
+  nothing.
+- Going from tile to tile at the barber no longer makes the game stutter.
+- The barber's **Remove Mod Hairstyles**, **Remove Mod Beards** and **Remove Mod Make-up** tiles each go by one list
+  of what you own of their kind: a style bought in the same visit makes its tile buyable at once (no more "Sold
+  Out"), and each tile's preview takes off only its own kind, including styles bought a moment ago.
+- A style bought just before the game closed or the mod was swapped in by hot reload is no longer forgotten.
+- When both characters have the same hairstyle (or other style), the one you play no longer wears the version
+  fitted to the other character's head: Jason's own French Crop after **Remove Mod Hairstyles** sat on him as if it
+  was made for Lucia while she kept the same cut, also after an update swapped in while the game runs.
+- The NPC hair colour tabs (by colour family) hold the same colours every time a barber is opened; a colour
+  stood in two tabs or none before, depending on what the game had loaded. 36 more colours have a fixed family.
+- 26 NPC body tattoos of two kinds no studio sells (Alligator, Cherub) were in no tab; they are under the torso now.
 - Only looking at a tile of **Remove Mod Styles** without buying it no longer leaves your hairstyle off: what the
   preview took off goes back on when you leave the shop. The preview of each tile shows only its own kind taken off
   (your own hairstyle in place of the mod's), and removing make-up or brows gives back the character's own brows.
@@ -107,6 +127,8 @@ Restart needed: yes
 - Other mods that change your look (for example the Modmee Character Editor) are no longer fought: ExtendedShops no
   longer checks every few seconds whether its styles are still on and puts them back; it dresses only when a save is
   loaded, the character is switched or you buy a style. A look the game or another mod gives you afterwards stays.
+- Three NPC grillz that showed nothing in the tattoo studio are visible now: two of them get the colour of the
+  game's own grillz, and one lost its look on Jason when it was moved over from Lucia.
 - Grillz no longer sit partly behind the teeth: the style converter lays every grill over the teeth of the character
   who wears it, a little in front of them, also the game's own grillz (Lucia's shop grill, Jason's), which partly
   lay inside the teeth. Converted grillz no longer float a few millimetres in front of the mouth. The grillz are

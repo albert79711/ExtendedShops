@@ -199,14 +199,18 @@ void set_beard_off_item(uint32_t item); // The game's shave item on the NPC bear
 // hair_colour_family_of takes a correction made by hand (shop/category_fixes.hpp) first; _unfixed does not.
 uint8_t hair_colour_family_of(uint32_t kit);
 uint8_t hair_colour_family_unfixed(uint32_t kit);
+// The family the shop's colour tabs file a hair colour under: the correction, else the mod's table, else 0. Never
+// what the kit store says now: a tab must hold the same colours whenever it is opened (dev.113: "other" and "red &
+// fantasy" held 114 to 127 and 137 to 148 colours as kits came and went, 17 colours stood in two tabs).
+uint8_t hair_colour_family_listed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
 bool other_mod_changes_look();
-bool shop_menu_open_for_guard();               // Shop ped still there since the last preview (15 min)
-bool shop_menu_open();                         // a style shop's menu is open (its own ped is there)
-bool player_has_mod_style_of(uint32_t groups); // owns a mod style of these kinds (barber remove tiles)
-bool shop_closed_since_preview();              // The shop's ped left after the last preview
+bool shop_menu_open_for_guard();                    // Shop ped still there since the last preview (15 min)
+bool shop_menu_open();                              // a style shop's menu is open (its own ped is there)
+bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
+bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();

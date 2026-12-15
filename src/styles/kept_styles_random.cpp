@@ -128,6 +128,17 @@ uint8_t hair_colour_family_unfixed(uint32_t kit) { return hair_colour_family(kit
 
 uint8_t hair_colour_family_of(uint32_t kit) { return category_of(FixList::HairColour, kit, true); }
 
+uint8_t hair_colour_family_listed(uint32_t kit)
+{
+    uint8_t family = 0;
+    if (category_fix(FixList::HairColour, kit, family))
+        return family;
+    const HairColourFamily* const end = std::end(kHairColourFamilies);
+    const HairColourFamily* const it = std::lower_bound(
+        std::begin(kHairColourFamilies), end, kit, [](const HairColourFamily& c, uint32_t k) { return c.kit < k; });
+    return it != end && it->kit == kit ? it->family : 0;
+}
+
 std::atomic<int> g_lucia_beard_change{-1};
 
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.

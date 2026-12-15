@@ -37,6 +37,9 @@
 #include <vector>
 
 namespace extshops {
+
+std::atomic<uint64_t> g_reset_entry_listed_ms{0};
+
 namespace {
 
 constexpr size_t kSites = std::size(kAliasSites);
@@ -228,6 +231,34 @@ bool (*g_purchase_fix)(uint32_t) = nullptr;
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
+
+// The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003); the menu's own checks at
+// highlighting carry 1 or 2 in the high half.
+bool is_purchase_check(const NativeCallContext* c)
+{
+    return (c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u);
+}
+
+// 1.1.0-dev.127 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
+// started purchases with its menu's confirm but no press of the player, each time shortly after the mod's own
+// arrow-key hop or the click that only brought the window back (input_device_unasked_confirm). Such a purchase is
+// refused with the game's own "not unlocked for purchase" answer: nothing is paid or booked, the player presses again.
+// Every other purchase, and anything outside a style shop (picked-up cash and loot, issue 150), is left alone.
+bool refuse_purchase_nobody_asked_for(NativeCallContext* c)
+{
+    if (!is_purchase_check(c) || !shop_menu_open())
+        return false;
+    const std::string why = input_device_unasked_confirm();
+    if (why.empty())
+        return false;
+    c->result[0] = 0xB1362542u;
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 50)
+        log_warn(LogArea::Shop, "SHOP-W05",
+                 "a purchase the shop started without a press was refused, nothing paid or booked (" + why +
+                     "; presses: " + input_device_recent(3000) + ")");
+    return true;
+}
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
@@ -834,6 +865,7 @@ void detour(NativeCallContext* c)
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer kit_timer(Timed::PreviewKit);
         on_preview_kit(low(c->args[1]));
         recorder_trigger("preview", low(c->args[1]));
         // An NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
@@ -850,7 +882,10 @@ void detour(NativeCallContext* c)
     // The tile that takes the mod's styles off has no kit: its preview is the look without the kept NPC styles.
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag &&
         is_reset_item(low(c->args[1]))) {
-        on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        {
+            const HookTimer remove_timer(Timed::RemoveTilePreview);
+            on_preview_without_kept(low(c->args[0]), low(c->args[1]));
+        }
         if (c->result)
             c->result[0] = 1;
         return;
@@ -864,9 +899,22 @@ void detour(NativeCallContext* c)
             // Clean Shaven tile, it never read "Applied").
             t_kit_asked = low(c->args[1]);
             c->result[0] = 1;
+            // 1.1.0-dev.117 (Nico 2026-12-15: a barber tile with nothing to take off should read "Sold Out"): while
+            // the menu makes the entry's list the tile is there; asked later (the tile is looked at or bought) it
+            // is not when the player owns no mod style of its kinds, and the menu calls it sold out.
+            const ResetAction* action = reset_action_of_item(low(c->args[1]));
+            const bool listing = GetTickCount64() - g_reset_entry_listed_ms.load(std::memory_order_relaxed) < 500;
+            if (action && action->shop == ResetShop::Barber && !listing &&
+                !player_owns_mod_style_for_tile(low(c->args[1])))
+                c->result[0] = 0;
             static std::atomic<int> lines{0};
-            if (g_dev_log && lines.fetch_add(1) < 10)
-                g_dev_log("dev: remove tile: its kit was asked for and answered as there");
+            if (g_dev_log && lines.fetch_add(1) < 60) {
+                char line[140];
+                std::snprintf(line, sizeof line, "dev: remove tile %08X: its kit was asked for%s -> %s",
+                              low(c->args[1]), listing ? " (list being made)" : "",
+                              c->result[0] ? "there" : "not there (Sold Out)");
+                g_dev_log(line);
+            }
             return;
         }
         if (c->arg_count >= 2 && c->args)
@@ -1082,6 +1130,11 @@ void detour(NativeCallContext* c)
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
         t_reset_tile_checked = 0;
         call_with_alias(I, c);
+        if (refuse_purchase_nobody_asked_for(c)) {
+            t_reset_tile_checked = 0; // a remove tile's work is not done either
+            on_purchase_checked(1);
+            return;
+        }
         if (const uint32_t tile = t_reset_tile_checked) {
             t_reset_tile_checked = 0;
             if (g_dev_log)
@@ -1094,7 +1147,7 @@ void detour(NativeCallContext* c)
         }
         // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003; the menu's own
         // checks at highlighting carry 1 or 2 in the high half): the purchase black box is written (developer).
-        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u)) {
+        if (is_purchase_check(c)) {
             wide_trace_purchase_started("purchase started (presses: " + input_device_recent(5000) + ")");
             if (g_dev_log)
                 trace_item_natives(20000); // what the purchase changes (research, developer)
@@ -1157,8 +1210,10 @@ void detour(NativeCallContext* c)
     call_with_alias(I, c);
     if (watched)
         log_watched_call(I, c, watched);
-    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag)
+    if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
+        const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
+    }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).

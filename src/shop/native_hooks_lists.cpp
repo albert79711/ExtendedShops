@@ -269,6 +269,26 @@ const std::vector<size_t>& npc_style_order()
 
 } // namespace
 
+namespace {
+
+// Kit categories of body tattoos no studio sells (their only game items, Alligator and Cherub, are "no shop" items),
+// so no row has a model of that kind and their 26 NPC tattoos stood in no tab (shop_coverage.txt, 1.1.0-dev.113).
+// The kit data names no zone (the pose position is shared with arm and back tattoos); they go with the torso's most
+// common kind: Alligator shares a property value only torso tattoos have, and the torso has Cherub & Masks.
+uint32_t row_category_of(uint32_t category)
+{
+    constexpr uint32_t kTorsoCategory = 0x16AF092Eu;
+    switch (category) {
+    case 0xD5CF893Bu: // Alligator's
+    case 0xB3024C9Fu: // Cherub's
+        return kTorsoCategory;
+    default:
+        return category;
+    }
+}
+
+} // namespace
+
 size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, size_t own, uint32_t node,
                       uint32_t studio, bool& incomplete, int whole_group, uint64_t whole_pages,
                       const std::vector<SetEntry>* more_models)
@@ -331,7 +351,7 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         // zone), so NPC styles go by kind only.
         const SetEntry* model = nullptr;
         if (cat) {
-            const auto m = model_of.find(style_slot(cat, nullptr));
+            const auto m = model_of.find(style_slot(row_category_of(cat), nullptr));
             if (m != model_of.end())
                 model = &m->second;
         }
