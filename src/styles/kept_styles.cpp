@@ -1444,7 +1444,10 @@ struct BookJob {
     uint32_t inventory = 0;
     std::vector<uint32_t> items;
     std::vector<uint32_t> asked;
-    std::vector<uint32_t> placed; // booked into the place the game names (parent + slot), checked at check_at
+    // Styles booked into a place (parent + slot), checked at check_at, with the places still to try when the game
+    // did not take one.
+    std::unordered_map<uint32_t, std::vector<BookPlace>> placed;
+    std::vector<uint32_t> used_slots; // slots this job booked into: one worn item per slot
     uint64_t next_at = 0;
     uint64_t check_at = 0;
     // The equip request is worked off later: what the marked styles read a few seconds on (dev.80; the line at the
@@ -1769,6 +1772,66 @@ void search_add_record_type_step(bool styles_waiting)
     }
 }
 
+namespace {
+
+// The places to try for a style, best first. A slot holds one worn item (dev.82: nine NPC tattoos asked one after the
+// other in slot 1E13E02C, each was worn until the next one came), and the game lists that one shared slot for every
+// NPC tattoo, while its own dressing gave NPC styles the slot of a game item (68146FBF, C428C925). So first the slot
+// of the item the style copies (its template), then the style's own listed place; a slot this job already used goes
+// last.
+std::vector<BookPlace> places_to_try(const BookJob& job, uint32_t item, uint32_t place_like)
+{
+    std::vector<BookPlace> places;
+    BookPlace p;
+    if (place_like && booking_place_of(job.inventory, place_like, place_like, p)) {
+        p.item = item;
+        places.push_back(p);
+    }
+    if (booking_place_of(job.inventory, item, place_like, p) &&
+        std::none_of(places.begin(), places.end(), [&](const BookPlace& q) { return q.slot == p.slot; }))
+        places.push_back(p);
+    std::stable_partition(places.begin(), places.end(), [&](const BookPlace& q) {
+        return std::find(job.used_slots.begin(), job.used_slots.end(), q.slot) == job.used_slots.end();
+    });
+    return places;
+}
+
+void log_booking(const BookJob& job, uint32_t item, const BookPlace* place, BookItem step, int64_t answer)
+{
+    char where[96] = "by its pathset";
+    if (place)
+        std::snprintf(
+            where, sizeof where, "into %llX:%llX slot %08X%s", static_cast<unsigned long long>(place->parent[0]),
+            static_cast<unsigned long long>(place->parent[1]), place->slot,
+            std::count(job.used_slots.begin(), job.used_slots.end(), place->slot) > 1 ? " (slot used twice)" : "");
+    log("booking: %08X (placed like %08X) into inventory %08X %s: %s (answer %llX)", item, virtual_template(item),
+        job.inventory, where,
+        step == BookItem::Asked       ? "the game was asked to add it"
+        : step == BookItem::NoPathset ? "the item database names no place for it"
+                                      : "calls or record type missing",
+        static_cast<unsigned long long>(answer));
+}
+
+// Books the style into the first of its places; the rest wait for the check. False when no place was asked.
+bool book_into_next_place(BookJob& job, uint32_t item, std::vector<BookPlace> places)
+{
+    while (!places.empty()) {
+        const BookPlace place = places.front();
+        places.erase(places.begin());
+        int64_t answer = -1;
+        const BookItem step = book_inventory_item(job.inventory, item, virtual_template(item), &answer, &place);
+        job.used_slots.push_back(place.slot);
+        log_booking(job, item, &place, step, answer);
+        if (step == BookItem::Asked) {
+            job.placed[item] = std::move(places);
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void book_one_style(BookJob& job, uint32_t item)
 {
     const uint32_t before = inventory_item_count(job.inventory, item);
@@ -1776,48 +1839,41 @@ void book_one_style(BookJob& job, uint32_t item)
         log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
         return;
     }
-    int64_t answer = -1;
     const uint32_t place_like = virtual_template(item);
-    // Into the place the game itself gives the item, like a shop's purchase: only there can it be worn (the pathset
-    // form held styles at count 1 that never got a worn mark, 2026-12-15). dev.77 named slot 05A6C39D there, which is
-    // the purchase's own slot and not the item's: count 0.
+    // Into a place like a shop's purchase: only there can it be worn (the pathset form held styles at count 1 that
+    // never got a worn mark, 2026-12-15).
     if (g_options.developer)
-        log("booking: places the game lists for %08X before booking:%s", item,
-            booking_places_text(job.inventory, item).c_str());
-    BookPlace place;
-    const bool placed = booking_place_of(job.inventory, item, place_like, place);
-    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer, placed ? &place : nullptr);
-    char where[80] = "by its pathset (the game names no place)";
-    if (placed)
-        std::snprintf(where, sizeof where, "into %llX:%llX slot %08X", static_cast<unsigned long long>(place.parent[0]),
-                      static_cast<unsigned long long>(place.parent[1]), place.slot);
-    log("booking: %08X (placed like %08X) into inventory %08X %s: %s (answer %llX)", item, place_like, job.inventory,
-        where,
-        step == BookItem::Asked       ? "the game was asked to add it"
-        : step == BookItem::NoPathset ? "the item database names no place for it"
-                                      : "calls or record type missing",
-        static_cast<unsigned long long>(answer));
+        log("booking: places the game lists for %08X:%s, for its template %08X:%s", item,
+            booking_places_text(job.inventory, item).c_str(), place_like,
+            place_like ? booking_places_text(job.inventory, place_like).c_str() : " -");
     job.asked.push_back(item);
-    if (placed && step == BookItem::Asked)
-        job.placed.push_back(item);
+    if (book_into_next_place(job, item, places_to_try(job, item, place_like)))
+        return;
+    int64_t answer = -1;
+    const BookItem step = book_inventory_item(job.inventory, item, place_like, &answer);
+    log_booking(job, item, nullptr, step, answer);
 }
 
-// A style the game did not take into the place it named is booked by its pathset after all, so it is held at least
-// (the save keeps it). Logged as a warning: the place should always work. True when one was booked again.
-bool book_unplaced_styles_by_pathset(BookJob& job)
+// A style the game did not take into its place is booked into the next one, at the end by its pathset, so it is held
+// at least (the save keeps it). The pathset is a warning: a place should always work. True when one was booked again.
+bool book_unplaced_styles_again(BookJob& job)
 {
     bool again = false;
-    for (const uint32_t item : job.placed) {
+    auto placed = std::move(job.placed);
+    job.placed.clear();
+    for (auto& [item, rest] : placed) {
         if (inventory_item_count(job.inventory, item))
+            continue;
+        again = true;
+        log("booking: %08X was not taken into that place", item);
+        if (book_into_next_place(job, item, std::move(rest)))
             continue;
         int64_t answer = -1;
         const BookItem step = book_inventory_item(job.inventory, item, virtual_template(item), &answer);
         warn(LogArea::Styles, "STYL-W08",
-             "booking: %08X not taken into the place the game named, booked by its pathset (%s, answer %llX)", item,
+             "booking: %08X not taken into any place the game named, booked by its pathset (%s, answer %llX)", item,
              step == BookItem::Asked ? "asked" : "not possible", static_cast<unsigned long long>(answer));
-        again = true;
     }
-    job.placed.clear();
     return again;
 }
 
@@ -1885,11 +1941,12 @@ void book_next_style()
     BookJob& job = g_book_job;
     const uint64_t now = GetTickCount64();
     if (job.check_at && now >= job.check_at) {
-        if (book_unplaced_styles_by_pathset(job)) {
+        if (book_unplaced_styles_again(job)) {
             job.check_at = now + 1500;
             return;
         }
         job.check_at = 0;
+        job.used_slots.clear();
         log_booked_counts(job);
         job.to_mark.insert(job.to_mark.end(), job.asked.begin(), job.asked.end());
         job.mark_at = now;

@@ -38,10 +38,12 @@ void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
         const bool placed = booking_place_of(inventory, item, virtual_template(item), place);
         uint64_t guid[2];
         const bool there = placed && inventory_guid_under(inventory, place.parent, item, place.slot, guid);
+        const uint32_t like = virtual_template(item);
         log("booking: place of %08X in inventory %08X: count %u, equipped %d, guid there %s, all places the game "
-            "lists:%s",
+            "lists:%s, for its template %08X:%s",
             item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
-            there ? guid_text(guid).c_str() : "none", booking_places_text(inventory, item).c_str());
+            there ? guid_text(guid).c_str() : "none", booking_places_text(inventory, item).c_str(), like,
+            like ? booking_places_text(inventory, like).c_str() : " -");
     }
 }
 
