@@ -15,12 +15,16 @@ namespace {
 
 using CreateFileWFn = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 using CloseHandleFn = BOOL(WINAPI*)(HANDLE);
+using CreateFile2Fn = HANDLE(WINAPI*)(LPCWSTR, DWORD, DWORD, DWORD, void*);
 
 std::mutex g_mx;
 std::wstring g_dir;
 void (*g_log)(const std::string&) = nullptr;
 CreateFileWFn g_title_create = nullptr;
 CloseHandleFn g_title_close = nullptr;
+// dev.66: on Vodka every session logged FIT-W02 (no CreateFileW in the title's imports); a title built for the
+// Xbox GDK may open files with CreateFile2 instead, so that one is taken when CreateFileW is missing.
+CreateFile2Fn g_title_create2 = nullptr;
 bool g_marker_written = false;
 bool g_test_state_logged = false;
 int g_failed_files = 0;
@@ -67,6 +71,8 @@ void write_text(const std::wstring& path, const std::string& text)
 void find_title_file_calls(uintptr_t image_base)
 {
     g_title_create = reinterpret_cast<CreateFileWFn>(title_import(image_base, "CreateFileW"));
+    g_title_create2 =
+        g_title_create ? nullptr : reinterpret_cast<CreateFile2Fn>(title_import(image_base, "CreateFile2"));
     g_title_close = reinterpret_cast<CloseHandleFn>(title_import(image_base, "CloseHandle"));
 }
 
@@ -154,18 +160,23 @@ void body_fit_guard_clear_pause()
 bool body_fit_guard_game_opens(const std::string& utf8_path)
 {
     std::lock_guard<std::mutex> l(g_mx);
-    if (!g_title_create) {
+    if (!g_title_create && !g_title_create2) {
         if (!g_test_state_logged) {
             g_test_state_logged = true;
-            own_log("the game's CreateFileW was not found in its import table: converted files are not tested");
+            own_log(
+                "the game's CreateFileW and CreateFile2 were not found in its import table: converted files are not "
+                "tested");
             log_warn(LogArea::Fit, "FIT-W02",
-                     "the game's CreateFileW was not found in its import table: converted files are not tested");
+                     "the game's CreateFileW and CreateFile2 were not found in its import table: converted files are "
+                     "not tested");
         }
         return true;
     }
     const std::wstring path = wide(utf8_path);
     SetLastError(0);
-    const HANDLE h = g_title_create(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+    const HANDLE h =
+        g_title_create ? g_title_create(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr)
+                       : g_title_create2(path.c_str(), GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, nullptr);
     const DWORD error = GetLastError();
     if (h != INVALID_HANDLE_VALUE && h != nullptr) {
         if (g_title_close)

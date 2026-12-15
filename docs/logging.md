@@ -109,7 +109,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
 | `FIT-W01` | converted styles are off for this start: the last session ended while they were on | a crash in the last session | `src/plugin/plugin_main.cpp` |
-| `FIT-W02` | the game's file opening was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
+| `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |

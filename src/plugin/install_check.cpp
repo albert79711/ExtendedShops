@@ -122,7 +122,14 @@ void check_vise()
 void check_own_files()
 {
     const std::wstring expected = lower(g_setup.runner_dir + L"plugins\\ExtendedShops.asi");
-    const bool in_place = lower(g_setup.module) == expected;
+    // After a hot reload VISE runs a copy beside it, plugins\ExtendedShops.<n>.<n>.asi (dev.66: that was reported
+    // as "loaded from another place").
+    const std::wstring module = lower(g_setup.module);
+    const std::wstring copy_prefix = lower(g_setup.runner_dir + L"plugins\\ExtendedShops.");
+    const bool hot_reload_copy = module.rfind(copy_prefix, 0) == 0 && module.size() > copy_prefix.size() + 4 &&
+                                 module.compare(module.size() - 4, 4, L".asi") == 0 &&
+                                 module.find(L'\\', copy_prefix.size()) == std::wstring::npos;
+    const bool in_place = module == expected || hot_reload_copy;
     add_check(in_place, "ExtendedShops.asi", in_place ? "in plugins\\" : narrow(g_setup.module),
               in_place ? "The mod itself, loaded by VISE from the plugins folder."
                        : "The mod was loaded from another place than plugins\\ExtendedShops.asi beside the runner. "

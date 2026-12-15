@@ -46,9 +46,14 @@ size_t g_group = 0, g_member = 0; // the group and the style of it shown now
 std::string g_note;               // a line under the members (why a style is not shown)
 // Nico 2026-12-15: colours seemed not to change at once. About 1 s after a switch the player's kits are read:
 // is the style shown really worn, and is another style of the check still on?
-uint32_t g_expected = 0;        // the style put on last (0: nothing to check)
-uint64_t g_check_at = 0;        // GetTickCount64 when to read the kits
-std::string g_worn_line;        // what the read found, shown in the panel
+uint32_t g_expected = 0; // the style put on last (0: nothing to check)
+uint64_t g_check_at = 0; // GetTickCount64 when to read the kits
+std::string g_worn_line; // what the read found, shown in the panel
+// Play (Nico 2026-12-15: "starten, es geht automatisch durch im Loop, Pause wenn sich einer ändert"): the styles of
+// the group shown go on one after the other, round and round, each for kPlayStepMs once it is worn.
+bool g_playing = false;
+uint64_t g_play_next = 0; // GetTickCount64 of the next step (0: wait for the worn check first)
+constexpr uint64_t kPlayStepMs = 2500;
 std::atomic<int> g_copy_gen{0}; // the panel draws again when it changes
 std::wstring g_folder;          // plugins\ExtendedShops\ (from the random look's backup file)
 
@@ -486,6 +491,8 @@ std::string copy_check_panel(bool keyboard)
         text += "~-" + std::to_string(g_outliers.size()) + " outliers\n";
     if (!g_note.empty())
         text += "~-" + g_note + "\n";
+    if (g_playing)
+        text += "~+\xE2\x96\xB6 Playing\n";
     if (!g_worn_line.empty())
         text += "~" + std::string(g_worn_line.rfind("\xE2\x9C\x93", 0) == 0 ? "+" : "-") + g_worn_line + "\n";
     text += "-\n";
@@ -519,12 +526,40 @@ std::string copy_check_panel(bool keyboard)
             (keyboard ? "Esc"
              : ps     ? "Circle"
                       : "B") +
-            "|Back to the random look\n";
+            "|Back to the random look\n>" +
+            (keyboard ? "Space"
+             : ps     ? "Triangle"
+                      : "Y") +
+            (g_playing ? "|Pause\n" : "|Play through the group\n");
     return text;
 }
 
+namespace {
+
+// The next (or the one before) style of the group shown goes on.
+void step_member(bool forward)
+{
+    if (g_groups.empty())
+        return;
+    const size_t n = member_count(g_groups[g_group]);
+    g_member = (g_member + (forward ? 1 : n - 1)) % n;
+    put_on_shown_style();
+}
+
+void play_tick()
+{
+    if (!g_playing || !g_play_next || GetTickCount64() < g_play_next)
+        return;
+    g_play_next = 0;
+    step_member(true);
+}
+
+} // namespace
+
 void copy_check_tick()
 {
+    if (g_copy_check.load())
+        play_tick();
     if (!g_copy_check.load() || !g_expected || g_random_asked.load() || GetTickCount64() < g_check_at)
         return;
     const uint32_t key = g_expected;
@@ -544,6 +579,8 @@ void copy_check_tick()
     const size_t other_count = other.size();
     g_worn_line = std::string(worn ? "\xE2\x9C\x93 Worn" : "\xE2\x9A\xA0 Not worn") +
                   (other_count ? " \xC2\xB7 " + std::to_string(other_count) + " other on" : "");
+    if (g_playing)
+        g_play_next = GetTickCount64() + kPlayStepMs;
     copy_log("worn check %08X: %s, other styles of its kind in the check on:%s", key, worn ? "worn" : "NOT worn",
              others.empty() ? " none" : others.c_str());
     g_copy_gen.fetch_add(1);
@@ -568,11 +605,15 @@ bool copy_check_event(uint32_t ev)
     else if (ev & (8 | 16)) {
         go_to_group(g_group + ((ev & 8) ? g_groups.size() - 1 : 1));
         play_sound_cue(SoundCue::Tick);
+    } else if (ev & 4096) {
+        g_playing = !g_playing;
+        g_play_next = g_playing ? GetTickCount64() + 300 : 0;
+        copy_log("%s", g_playing ? "playing" : "paused");
+        play_sound_cue(g_playing ? SoundCue::On : SoundCue::Off);
+        g_copy_gen.fetch_add(1);
     } else if (ev & (2 | 4)) {
-        const size_t n = member_count(g_groups[g_group]);
-        g_member = (g_member + ((ev & 2) ? 1 : n - 1)) % n;
+        step_member((ev & 2) != 0);
         play_sound_cue((ev & 2) ? SoundCue::Up : SoundCue::Down);
-        put_on_shown_style();
     }
     return true; // every other button does nothing while the check runs
 }
