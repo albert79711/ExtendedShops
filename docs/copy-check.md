@@ -27,7 +27,7 @@ random look's own roll, so the look of before comes back when random mode ends a
 | A / Cross | Enter | same (in U1/U2: every group of the list but the outliers same) |
 | X / Square | Del | different (in U1/U2: mark the style shown as an outlier, again to undo) |
 | Y / Triangle | Space | play the group round and round (2.5 s each once worn), again to pause |
-| LB / RB (L1 / R1) | Page up / down | move the NPC style shown one place up / down in its group (not in U1/U2; the game's style stays first) |
+| LB / RB (L1 / R1) | Page up / down | move the NPC style shown one place up / down in its group or list, U1/U2 included (the game's style stays first) |
 | B / Circle | Esc | back to the random look |
 
 - About a second after each switch the panel says whether the style is really worn and whether another style of

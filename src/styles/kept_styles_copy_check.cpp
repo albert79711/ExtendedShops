@@ -621,6 +621,8 @@ void read_moved(const char* line)
             g_moved.insert(static_cast<uint16_t>(kHairGroupBase + n));
         else if (std::sscanf(at + 1, "D%u", &n) == 1 && n && n < kHairGroupBase)
             g_moved.insert(static_cast<uint16_t>(n));
+        else if (!std::strncmp(at + 1, "U1", 2) || !std::strncmp(at + 1, "U2", 2))
+            g_moved.insert(at[2] == '1' ? kMoustacheBundle : kBeardBundle);
     }
 }
 
@@ -642,6 +644,7 @@ void read_summary()
                     g_outliers.insert(static_cast<uint16_t>(n));
         } else if (!std::strncmp(line, "U1 ", 3) || !std::strncmp(line, "U2 ", 3)) {
             const uint16_t bundle = line[1] == '1' ? kMoustacheBundle : kBeardBundle;
+            take_order_from_line(bundle, line);
             if (std::sscanf(line + 3, "%15s", word) == 1 && !std::strcmp(word, "same"))
                 g_verdicts[bundle] = Verdict::Same;
             else if (!std::strcmp(word, "different"))
@@ -695,11 +698,12 @@ void toggle_outlier()
     g_copy_gen.fetch_add(1);
 }
 
-// The NPC style shown in a group (not a list U1 / U2) moves one place up or down; the game's style stays first.
+// The NPC style shown moves one place up or down, also in U1 / U2 (Nico 2026-12-15: there it did nothing); the
+// game's style stays first.
 bool can_move_shown_style()
 {
     const CopyGroup& g = g_groups[g_group];
-    return !g.sort && !is_bundle(g) && g.styles.size() > 1 && (!g.game_item || g_member > 0);
+    return !g.sort && g.styles.size() > 1 && (!g.game_item || g_member > 0);
 }
 
 void move_shown_style(bool up)
