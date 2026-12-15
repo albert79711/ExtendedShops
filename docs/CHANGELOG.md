@@ -78,6 +78,10 @@ Restart needed: yes
 
 ### Changed
 
+- **Quiet logs while nothing happens.** The switch wheel portrait of the other character is no longer asked for
+  twice a second when the game refuses it, the NPC guard writes its minute summary only for the first minute and
+  minutes with a clash, and the developer timing lines appear only for a slow second. Shop visits write far fewer
+  repeated research lines.
 - **One of each look.** 336 NPC styles whose game data is the very same as another style are gone from the
   shops (239 beard and moustache colours, 93 hair colours, 4 hairstyles; the list is in `docs/styles/proven_copies.md`).
   Where the game sells the same look, the game's style stays. A copy you bought or kept before counts as the style it
