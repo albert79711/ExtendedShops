@@ -1,6 +1,8 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+
+#include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
 namespace extshops::shop_hooks {
@@ -451,6 +453,9 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
     r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                              &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
+    ++r.wanted;
+    // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
+    r.installed += hook_process_end(r.details);
     ++r.wanted;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);

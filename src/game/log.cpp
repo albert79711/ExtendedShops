@@ -78,6 +78,7 @@ constexpr size_t kLatestKept = 200;
 double g_since_summary = 0.0, g_since_repeats = 0.0;
 bool g_summary_due = false; // a warning or error came: the summary is written within a second
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
+std::atomic<bool> g_crash_seen{false}; // on_crash ran in this session
 
 std::wstring logs_dir() { return g_settings.folder + L"logs\\"; }
 std::wstring archive_dir() { return logs_dir() + L"archive\\"; }
@@ -576,7 +577,7 @@ void log_close(bool clean)
     g_open = false;
 }
 
-void log_game_ends()
+void log_game_ends(const char* how, bool clean)
 {
     if (!TryEnterCriticalSection(&g_lock.cs))
         return;
@@ -585,14 +586,20 @@ void log_game_ends()
         time_now(t);
         LogFile& f = g_files[0];
         flush_repeat(f);
-        write_raw(f, std::string(t) + " | INFO  | core    | -        | the game is closing: ExtendedShops ends");
+        write_raw(f, std::string(t) + " | INFO  | core    | -        | the game is closing: ExtendedShops ends" +
+                         (how && *how ? std::string(" (") + how + ")" : std::string()));
         for (LogFile& file : g_files)
             if (file.handle != INVALID_HANDLE_VALUE)
                 FlushFileBuffers(file.handle);
-        write_summary((std::string("clean at ") + std::string(t, 8) + " (game closed)").c_str());
+        if (clean)
+            write_summary((std::string("clean at ") + std::string(t, 8) + " (game closed)").c_str());
+        else
+            write_summary((std::string("process ended at ") + std::string(t, 8) + ": " + (how ? how : "")).c_str());
     }
     LeaveCriticalSection(&g_lock.cs);
 }
+
+bool log_crash_seen() { return g_crash_seen.load(); }
 
 // ---- a crash ------------------------------------------------------------------------------------------------------
 
@@ -602,6 +609,7 @@ namespace {
 // and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
 LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
 {
+    g_crash_seen.store(true);
     if (e && e->ExceptionRecord && TryEnterCriticalSection(&g_lock.cs)) {
         if (g_open) {
             const void* at = e->ExceptionRecord->ExceptionAddress;

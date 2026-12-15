@@ -1462,15 +1462,22 @@ void remember_add_record_type()
     }
 }
 
-bool take_remembered_add_record_type()
+// The address written by remember_add_record_type (0: none yet).
+uint64_t remembered_add_record_type_address()
 {
     std::FILE* f = _wfopen(add_record_type_path().c_str(), L"r");
     if (!f)
-        return false;
+        return 0;
     unsigned long long type = 0;
     const bool read = std::fscanf(f, "%llx", &type) == 1;
     std::fclose(f);
-    if (!read || !is_add_record_type(type))
+    return read ? type : 0;
+}
+
+bool take_remembered_add_record_type()
+{
+    const uint64_t type = remembered_add_record_type_address();
+    if (!type || !is_add_record_type(type))
         return false;
     log("booking: add record type %llX of an earlier load found again by its hash", type);
     note_add_record_type(type);
@@ -1487,7 +1494,40 @@ struct TypeSearch {
     int rounds = 0;
     uint64_t done_ms = 0;
     bool past_usual_place = false; // the quick look below found nothing: the whole memory is read
+    // The first look: the 2 MB blocks of the allocation the type was in last time (dev.56). 0: not started yet.
+    uintptr_t block_next = 0, block_end = 0;
+    bool past_blocks = false;
+    // The region `next` is in, asked of Windows once (dev.53): VirtualQuery inside a large committed region looks
+    // through it to its end, so asking again for every step cost several ms each and the game stuttered for minutes
+    // after every start (~0.8 s of every second in the tick, Vodka 2026-12-15 07:46).
+    uintptr_t region_end = 0;
+    bool region_wanted = false;
 };
+
+// Moves the walk into the region `search.next` lies in, asking Windows only when it left the last one. False once
+// there is no more memory to walk.
+bool enter_region(TypeSearch& search)
+{
+    if (search.next < search.region_end)
+        return true;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi))
+        return false;
+    search.region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    search.region_wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
+    return true;
+}
+
+// The type test of is_add_record_type on a copy read with ReadProcessMemory: no VirtualQuery per place, and memory
+// the game frees meanwhile gives an error, not a crash.
+bool add_record_type_at(uintptr_t p)
+{
+    uint64_t cell[6];
+    SIZE_T got = 0;
+    return ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(p), cell, sizeof cell, &got) &&
+           got == sizeof cell && cell[0] == 0 && cell[2] == kAddRecordTypeHash && (cell[4] >> 32) == (p >> 32) &&
+           (cell[5] >> 32) == (p >> 32);
+}
 
 TypeSearch g_type_search;
 
@@ -1510,23 +1550,69 @@ double ms_since(const LARGE_INTEGER& from)
 // place in every block (~65,000 short checks instead of reading ~4 GB); the full read stays as the fallback.
 constexpr uintptr_t kTypeBlock = 0x10000, kTypeOffsetInBlock = 0x8228;
 
+// The type lies in one large allocation of the game's script memory that keeps its place: 1D00000000 on Vodka
+// (type probe 2026-12-15 08:08, type at 1D12A08228 = allocation +12A08228), and every address seen is 0x8228 into a
+// 2 MB block of it (1D0E608228, 1D12A08228, 1D13208228). So the first look tries that place in each 2 MB block of the
+// allocation the remembered address lies in: a few hundred reads instead of a walk through all memory. Moved types
+// (a save load, the next start) stay in the same allocation.
+constexpr uintptr_t kTypeBigBlock = 0x200000;
+
+bool start_block_look(TypeSearch& search)
+{
+    const uint64_t remembered = remembered_add_record_type_address();
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!remembered || !VirtualQuery(reinterpret_cast<void*>(remembered), &mbi, sizeof mbi) ||
+        mbi.State != MEM_COMMIT || !mbi.AllocationBase)
+        return false;
+    search.block_next = reinterpret_cast<uintptr_t>(mbi.AllocationBase) + kTypeOffsetInBlock;
+    // The allocation's end: its regions one after the other until one belongs to another allocation
+    uintptr_t at = reinterpret_cast<uintptr_t>(mbi.AllocationBase);
+    for (int regions = 0; regions < 4096; ++regions) {
+        MEMORY_BASIC_INFORMATION r{};
+        if (!VirtualQuery(reinterpret_cast<void*>(at), &r, sizeof r) || r.AllocationBase != mbi.AllocationBase)
+            break;
+        at = reinterpret_cast<uintptr_t>(r.BaseAddress) + r.RegionSize;
+    }
+    search.block_end = at;
+    return search.block_end > search.block_next;
+}
+
+// One step of the look into the remembered allocation; true while it goes on (or found the type).
+bool look_in_remembered_blocks(TypeSearch& search, const LARGE_INTEGER& started, double budget_ms)
+{
+    if (!search.block_next && !start_block_look(search))
+        return false;
+    while (ms_since(started) < budget_ms) {
+        if (search.block_next + 6 * sizeof(uint64_t) > search.block_end)
+            return false;
+        const uintptr_t candidate = search.block_next;
+        search.block_next += kTypeBigBlock;
+        if (add_record_type_at(candidate) && is_add_record_type(candidate)) {
+            note_add_record_type(candidate);
+            search.done = true;
+            log("booking: add record type %llX found in the allocation of the last one (%llu ms)",
+                static_cast<unsigned long long>(candidate),
+                static_cast<unsigned long long>(GetTickCount64() - search.started_ms));
+            return true;
+        }
+    }
+    return true;
+}
+
 // One step of the quick walk; true while it goes on (or found the type), false once it went through all memory.
 bool look_at_usual_place(TypeSearch& search, const LARGE_INTEGER& started, double budget_ms)
 {
     while (ms_since(started) < budget_ms) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi))
+        if (!enter_region(search))
             return false;
-        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
         uintptr_t candidate = (search.next & ~(kTypeBlock - 1)) + kTypeOffsetInBlock;
         if (candidate < search.next)
             candidate += kTypeBlock;
-        const bool wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
-        if (!wanted || candidate + 6 * sizeof(uint64_t) > region_end) {
-            search.next = region_end;
+        if (!search.region_wanted || candidate + 6 * sizeof(uint64_t) > search.region_end) {
+            search.next = search.region_end;
             continue;
         }
-        if (is_add_record_type(candidate)) {
+        if (add_record_type_at(candidate) && is_add_record_type(candidate)) {
             note_add_record_type(candidate);
             search.done = true;
             log("booking: add record type %llX found at its usual place in a block (%llu ms)",
@@ -1550,7 +1636,9 @@ void search_add_record_type_step(bool styles_waiting)
     if (search.done) {
         if (search.rounds >= 3 || GetTickCount64() - search.done_ms < 60000)
             return;
-        search = TypeSearch{0x10000, false, 0, 0, search.rounds, 0};
+        const int rounds = search.rounds;
+        search = TypeSearch{};
+        search.rounds = rounds;
     }
     if (!search.started_ms) {
         ++search.rounds;
@@ -1570,18 +1658,25 @@ void search_add_record_type_step(bool styles_waiting)
     const size_t most_chunks = styles_waiting ? 64 : 8;
     LARGE_INTEGER started;
     QueryPerformanceCounter(&started);
+    if (!search.past_blocks) {
+        if (look_in_remembered_blocks(search, started, budget_ms))
+            return;
+        search.past_blocks = true;
+        log("booking: add record type not in the allocation of the last one: looking in every block");
+        return;
+    }
     if (!search.past_usual_place) {
         if (look_at_usual_place(search, started, budget_ms))
             return;
         search.past_usual_place = true;
         search.next = 0x10000;
+        search.region_end = 0;
         log("booking: add record type not at its usual place: reading the game's memory");
         return;
     }
     static std::vector<uint64_t> buffer(kChunk / sizeof(uint64_t));
     for (size_t chunks = 0; chunks < most_chunks && ms_since(started) < budget_ms;) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (search.next >= 0x7FFFFFFF0000ull || !VirtualQuery(reinterpret_cast<void*>(search.next), &mbi, sizeof mbi)) {
+        if (!enter_region(search)) {
             search.done = true;
             search.done_ms = GetTickCount64();
             warn(LogArea::Styles, "STYL-W02",
@@ -1589,13 +1684,11 @@ void search_add_record_type_step(bool styles_waiting)
                  search.scanned_bytes >> 20, search.rounds);
             return;
         }
-        const uintptr_t region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-        const bool wanted = mbi.State == MEM_COMMIT && mbi.Type == MEM_PRIVATE && mbi.Protect == PAGE_READWRITE;
-        if (!wanted) {
-            search.next = region_end;
+        if (!search.region_wanted) {
+            search.next = search.region_end;
             continue;
         }
-        const size_t bytes = std::min<size_t>(kChunk, region_end - search.next);
+        const size_t bytes = std::min<size_t>(kChunk, search.region_end - search.next);
         SIZE_T got = 0;
         if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(search.next), buffer.data(), bytes, &got)) {
             for (size_t i = 2; i < got / sizeof(uint64_t); ++i)
@@ -1861,6 +1954,41 @@ uint32_t model_of_npc_wearing(const vise::Host& host, uint32_t kit)
 }
 
 namespace {
+
+// 1.1.0-dev.57: who wears the slots a preview could not swap (the player, the shop's copy, the other character, an
+// NPC near): one line per report, so the next "pulled up beard" names its holder.
+void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
+{
+    uint32_t shown = 0;
+    std::vector<size_t> slots;
+    if (!player.valid() || !body_fit_take_busy_report(shown, slots) || slots.empty())
+        return;
+    std::vector<std::pair<const char*, EntityHandle>> peds{{"player", player}};
+    if (const EntityHandle copy = shop_ped(); copy.valid() && !(copy == player))
+        peds.emplace_back("shop ped", copy);
+    uint32_t comp_model = 0;
+    if (const EntityHandle comp = companion_ped(comp_model); comp.valid())
+        peds.emplace_back("other character", comp);
+    std::vector<EntityHandle> close_by;
+    if (nearby_peds(player, close_by))
+        for (const EntityHandle& p : close_by)
+            peds.emplace_back("NPC", p);
+    std::string who;
+    std::vector<uint32_t> kits, parts;
+    for (const auto& [kind, ped] : peds) {
+        if (!ped_worn_kits(ped, kits, parts))
+            continue;
+        for (uint32_t kit : kits)
+            if (body_fit_kit_uses_slots(kit, slots)) {
+                char one[64];
+                std::snprintf(one, sizeof one, " %s %08X kit %08X;", kind, entity_model(host, ped), kit);
+                who += one;
+            }
+    }
+    log("body fit: slots of kit %08X in use, worn by:%s (%zu peds read)", shown,
+        who.empty() ? " nobody near (an NPC farther away, a request or the game's own cache)" : who.c_str(),
+        peds.size());
+}
 
 void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 {
@@ -3465,6 +3593,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         base_face_tick(ped, model);
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
+    if (!g_in_loading)
+        report_who_holds_busy_slots(host, ped);
     note_other_characters_ped(host, model);
     take_off_replaced_makeup_and_nails(ped, model);
     clear_styles_the_shop_used_up(ped);

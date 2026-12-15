@@ -414,7 +414,7 @@ Changes in the ini are read at the next game start.
 | `other_studio_zones` | 1 | An NPC tattoo of a kind only the other character's studio sells still goes into the right zone tab |
 | `piercing_metal` | 1 | NPC piercings, which come without a metal (black in the studio), are silver |
 | `compare_hair` | 0 | For sorting out duplicates: NPC hairstyle tabs sorted by 3D model, tiles named with their group. Needs a game restart |
-| `compare_identical` | 0 | For sorting out copies: NPC styles whose kit data is identical to another style's stand together at the front of their tab, tiles named with the group (`· D12`, plus `= <name>` when a style the game sells has the same data). List: [identical_styles.md](styles/identical_styles.md). Also adds **Check copies** on top of the random look panel: each group's styles put on you in turn (left / right), groups up / down, A same, X different; verdicts go to `copy_check.txt`, the look comes back when random mode ends. Needs a game restart |
+| `compare_identical` | 0 | For sorting out copies: NPC styles whose kit data is identical to another style's stand together at the front of their tab, tiles named with the group (`· D12`, plus `= <name>` when a style the game sells has the same data). List: [identical_styles.md](styles/identical_styles.md). Also adds **Check copies** on top of the random look panel: each group's styles put on you in turn (left / right), groups up / down, A same, X different; the first list, U1, holds one style of each beard colour group whose colour the game never sells, to compare across groups (A there marks every one of those groups same); verdicts go to `copy_check.txt`, the look comes back when random mode ends. Needs a game restart |
 | `prices` | 1 | An NPC style costs what the shop item it is based on costs. 0: NPC styles are free. The game's own styles keep their prices |
 | `price_range` | 0 | Experimental. With prices on, an NPC style costs what one fixed game style of the same kind costs, so prices differ |
 | `npc_outfits` | 1 | Loads one outfit of an NPC model when one of its styles is shown in a shop or worn, so the style is there. `0`: only the face tattoos' outfits |
@@ -656,6 +656,7 @@ scripts in `tools/`).
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `TattooCameras.txt`) |
 | `safe_lock.cpp` | Locks that log instead of hanging when a hook is entered twice |
 | `game_call_mark.cpp`, `thread_stop.cpp` | The last game call (named at a crash, a hang and the unload); stopping the mod's threads at an unload with a time limit |
+| `process_end.cpp` | Tells a normal close of the game from a crash (hook on the process end), so converted styles stay on after a close |
 | `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the Status and Logs pages |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |

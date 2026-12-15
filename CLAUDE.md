@@ -90,8 +90,15 @@
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
 - A search through the game's memory never runs whole in one tick: it walks a little per tick under a time budget
   (`search_add_record_type_step`: ~1 ms while nothing waits on it), and a place known from earlier logs is tried
-  first, checked by a hash, before the full walk. A research probe for such things lives in `dev/` and runs only with
-  `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
+  first, checked by a hash, before the full walk. Such a walk asks `VirtualQuery` once per region and remembers where
+  the region ends (inside a large region one query costs milliseconds: a query per step made the game stutter for
+  minutes, dev.53); single places in it are read with `ReadProcessMemory`. A research probe for such things lives in
+  `dev/` and runs only with `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
+- How the session ended is told by `game/process_end.hpp` (hook on NtTerminateProcess: runners end the game without
+  the DLL detach) and the log's exception filter. A guard that must survive a crash (the body fit marker) is taken
+  away at a close and kept at a crash; never treat "no clean unload" alone as a crash.
+- A line that can come for every item of a list (kits, tiles, styles) is written once per item or as one summary,
+  never once per call; research lines like that are Debug (`dev:`), so the Status page shows what matters.
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - No try/catch or SEH around game calls: it only hides a crash. A call into the game goes through a wrapper that

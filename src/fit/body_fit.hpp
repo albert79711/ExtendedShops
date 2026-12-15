@@ -80,6 +80,10 @@ bool body_fit_companion_refit(); // Parts of a kit the other character wears cha
 uint64_t body_fit_kit_clash(uint32_t kit, int body);
 // No model of the kit streams a converted file now and none is wanted by a character's style (a safe stand-in)
 bool body_fit_kit_free(uint32_t kit);
+// The slots of the last previewed kit the game would not let go (indices into the converted list), once
+bool body_fit_take_busy_report(uint32_t& kit, std::vector<size_t>& slots);
+// A part model of the kit (or its base kits) or one of its strand parts is one of these slots
+bool body_fit_kit_uses_slots(uint32_t kit, const std::vector<size_t>& slots);
 void body_fit_shutdown(); // puts the game's own models back // a shop previews a kit: point it at the played body's model first
 
 } // namespace extshops
