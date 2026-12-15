@@ -224,6 +224,7 @@ void step(const char* fmt, A... a)
 extern bool g_dress_quiet;
 bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
+bool is_base_face_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
 void take_style_off_ped(EntityHandle ped, uint32_t item);

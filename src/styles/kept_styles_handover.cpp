@@ -88,7 +88,8 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         for (uint64_t kit : removed)
-            g_removed_in_shop.insert(static_cast<uint32_t>(kit));
+            if (!is_base_face_kit(static_cast<uint32_t>(kit)))
+                g_removed_in_shop.insert(static_cast<uint32_t>(kit));
     }
     const std::vector<uint64_t>& previewed = list("previewed");
     {

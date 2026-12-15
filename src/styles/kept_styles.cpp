@@ -290,6 +290,8 @@ void load_locked()
         }
         if (std::sscanf(line, "off %x %x", &model, &kit) == 2 && model && kit) {
             kit = kept_in_place_of_copy(kit);
+            if (is_base_face_kit(kit))
+                continue; // written by 1.1.1 and older after a remove tile, see is_base_face_kit
             auto& kits = g_off[model];
             if (kits.size() < 4 * kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
@@ -999,6 +1001,12 @@ bool is_base_lash_kit(uint32_t k) { return k == 0x1C25D5E8 || k == 0x5D08BCE5 ||
 
 bool is_base_brow_kit(uint32_t k) { return k == 0xF63C8256 || k == 0x025F155A || k == 0x2E50B2E8 || k == 0xAACA11B0; }
 
+// The characters' own brows and lashes. Lucia's base brows 2E50B2E8 are also a kit of the NPC make-up tables, so a
+// remove tile took them as "an NPC style worn without the mod's list" and put them on the "off" list: every later
+// dressing took her brows off again, also after the next load (player report 1.1.0, 2026-12-16). They are never a
+// style the mod removes or keeps off.
+bool is_base_face_kit(uint32_t k) { return is_base_brow_kit(k) || is_base_lash_kit(k); }
+
 // 1 = some kit of the list other than a base kit brings lashes, 2 = brows
 uint8_t style_face_parts(const std::vector<uint32_t>& kits)
 {
@@ -1308,6 +1316,8 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model)
     if (kits.empty() || !ped_worn_kits(ped, on, parts))
         return worn;
     for (uint32_t kit : kits) {
+        if (is_base_face_kit(kit))
+            continue;
         bool is_on = wears(on, parts, kit);
         for (uint32_t real : kits_of_item(kit))
             is_on = is_on || wears(on, parts, real);

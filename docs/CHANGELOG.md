@@ -12,6 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - Buying locked and NPC styles works next to mods that use the same game function
+- Lucia keeps her eyebrows after removing make-up
 
 Restart needed: no
 
@@ -20,6 +21,7 @@ Restart needed: no
 - **Shops**
   - Fixed purchases of locked styles and NPC styles failing, and the Remove tiles not working, when another mod was
     installed that hooks the same game function
+  - Fixed Lucia losing her eyebrows for good after a Remove tile in the make-up tabs
 - **General**
   - The warning about failed hooks now says what does not work
 
