@@ -38,7 +38,8 @@
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
   that declares only what more than one of them uses: `kept_styles*` (ten units), `plugin_*` (namespace `es_plugin`),
-  `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
+  `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
+  `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
 - What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
 
@@ -74,8 +75,8 @@
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
 - Everything logs through `game/log.hpp`: a level (Error, Warn, Info; Debug and Trace only with `developer=1`), an
-  area (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error, a fixed code from
-  `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its own file
+  area (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error,
+  a fixed code from `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its own file
   in `plugins\ExtendedShops\logs\`; `ExtendedShops.log` holds the header, the core and every warning and error.
   A unit takes its area's sink (`log_text<LogArea::...>` or `log_shop`, `log_styles` ... in `plugin_internal.hpp`).
 - A new system or feature gets an area of its own when none fits (a new `LogArea`, its name in `log.cpp`), so a fault
