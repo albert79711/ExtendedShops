@@ -532,6 +532,41 @@ bool slot_wanted(size_t idx, int rig)
     const Repl& r = g_repl[idx];
     return ((rig == r.rig && needed(idx)) || (rig && g_comp.count(idx))) && !r.failed && !r.never;
 }
+// 1.1.0-dev.126: a slot the copy before a hot reload (or a crash) left on a converted file it no longer wants.
+// The new copy starts with every slot "not ours", so an unwanted slot was never given its own file back: Jason's
+// French Crop kept streaming the file fitted to Lucia's head after each reload (log 16:20-16:35 local 12-15, no
+// "in use" line any more, the slot still pointed at her file). Asked once per slot; the file entry is looked up
+// only when the slot points away from its saved own file (cheap for the 13,000 slots that do not).
+void notice_file_left_on_by_old_copy(Repl& r)
+{
+    const uint32_t str = str_of(r.hash, r.type);
+    uint32_t h = 0;
+    if (str == 0xFFFFFFFF || !slot_handle(str, h))
+        return;
+    const uint32_t own = saved_own(r.hash);
+    if (!own || h == own) {
+        r.checked = true;
+        return;
+    }
+    const uint32_t raw = r.raw != 0xFFFF ? r.raw : raw_entry((g_dir_utf8 + r.path).c_str());
+    if (raw == 0xFFFF && g_early_thread)
+        return; // file entries may not be ready this early: asked again by the game thread's pass
+    r.checked = true;
+    if (raw == 0xFFFF || h != raw)
+        return;
+    r.raw = raw;
+    r.own = own;
+    r.ours = true; // repl_one gives the slot its own file back once the game lets go of it
+    static int told = 0;
+    if (g_log && ++told <= 20) {
+        char line[300];
+        std::snprintf(line, sizeof line,
+                      "body fit: model %016llX still streamed the converted file %s from before the reload: its own "
+                      "file goes back once the game lets go",
+                      (unsigned long long)r.hash, r.path.c_str());
+        g_log(line);
+    }
+}
 // One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
@@ -550,6 +585,8 @@ bool repl_one(size_t idx, int rig)
         }
     }
     const bool want = slot_wanted(idx, rig);
+    if (!want && !r.ours && !r.checked)
+        notice_file_left_on_by_old_copy(r);
     if (r.fresh && (r.failed || r.never || r.rig != rig)) {
         r.fresh = false;
     } else if (r.fresh && want == r.ours) {
