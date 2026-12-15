@@ -124,6 +124,9 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   sitzen an der falschen Stelle.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
+- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
+  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
+  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
 - **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
   ist unterwegs.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
