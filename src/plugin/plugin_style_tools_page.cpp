@@ -133,8 +133,8 @@ extshops::GuiPage style_tools_page()
         const std::string progress = copy_check_progress();
         extshops::GuiRow r = info_row("Groups checked", progress.empty() ? "Not started yet" : progress);
         r.focus = true;
-        r.help = "Kept in plugins\\ExtendedShops\\copy_check.txt. Styles found to be the same can be shown only once "
-                 "in the shops in a later version.";
+        r.help = "Kept in plugins\\ExtendedShops\\copy_check.txt. Of styles you mark as the same, the shops show "
+                 "only one, in every tab, after a game restart.";
         page.rows.push_back(std::move(r));
     }
 
