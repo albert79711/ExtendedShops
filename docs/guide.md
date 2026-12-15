@@ -373,8 +373,8 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
 | **About** | Version, **Report a problem** (a report file for bug reports), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
-Most pages have two columns: up / down go through the left column, then the right one; left / right on a button
-change the column (on a switch or a choice they change the value).
+Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
+to the other one. The column not in use is drawn faded.
 
 **Status** and **Logs** come with release 1.1.0.
 
@@ -386,6 +386,7 @@ The bottom row shows the keys for the device you use:
 | Change value | D-pad left / right | <kbd>←</kbd> <kbd>→</kbd> |
 | Confirm | <kbd>A</kbd> / <kbd>✕</kbd> | <kbd>Enter</kbd> |
 | Switch tab | <kbd>LB</kbd> <kbd>RB</kbd> / <kbd>L1</kbd> <kbd>R1</kbd> | <kbd>Q</kbd> <kbd>E</kbd> |
+| Switch column | <kbd>X</kbd> / <kbd>□</kbd> | <kbd>Tab</kbd> |
 | Back | <kbd>B</kbd> / <kbd>○</kbd> | <kbd>Esc</kbd> |
 
 #### Sort & check
