@@ -7,6 +7,7 @@
 // "wide_trace.request" beside the ini starts a run: for `baseline` seconds (default 15, the file may hold
 // "<baseline> <watch>") every native used is only noted, then for `watch` seconds (default 120) the FIRST call of every
 // native not seen in the baseline is logged with its arguments and the second it came at. No file, no logging.
+// The developer recorder (dev/recorder.hpp) gets the game's calls of these natives through the same hooks.
 #pragma once
 
 #include <cstdint>

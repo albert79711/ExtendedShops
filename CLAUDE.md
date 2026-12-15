@@ -22,13 +22,14 @@
   - `fit/` fitting styles to the body, the converter's side in the mod
   - `ui/` the mod's own window, messages, input, sounds
   - `game/` access to the game and small helpers everything uses (game calls, memory checks, locks, text, state files)
-  - `dev/` research and developer tools (traces, dumps, probes, hook timing, test triggers)
+  - `dev/` research and developer tools (traces, dumps, probes, hook timing, test triggers, the recorder `recorder*`)
   - `generated/` tables written by the scripts in `tools/`: change the script, never the table; not formatted by hand
     Some scripts read the game's own files (for example `tools/gen_identical_styles.py` reads
     `character_kits_streamed.zmt`); a readable list of what such a script found goes to `docs/styles/`.
 - Includes name the module: `#include "game/game_calls.hpp"`. A unit's own header comes first.
-- `tests/` tests, `tools/` generators and the installer, `docs/` the guide (source of the wiki) and pictures,
-  `assets/` what ships beside the .asi, `third_party/` other people's code with its licence.
+- `tests/` tests, `tools/` generators, the installer and the search of recordings (`logq.py`), `docs/` the guide
+  (source of the wiki) and pictures, `assets/` what ships beside the .asi, `third_party/` other people's code with
+  its licence.
 - The repository's first page stays short: only what a tool looks for there lies beside `README.md` (`build.sh`,
   `CMakeLists.txt`, `LICENSE`, the dot files). Anything else goes into a folder.
 - A picture, script or file nothing uses any more is deleted in the same change that stops using it.
@@ -38,8 +39,9 @@
   `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
-  that declares only what more than one of them uses: `kept_styles*` (twelve units), `plugin_*` (namespace `es_plugin`),
-  `native_hooks*` (namespace `extshops::shop_hooks`). A function or variable only one unit needs lives in that unit's
+  that declares only what more than one of them uses: `kept_styles*` (twelve units), `plugin_*` (namespace
+  `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
+  `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
 - What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
 
@@ -73,15 +75,23 @@
   setting goes into the mod's menu (`ui/mod_gui.cpp`) and the ini table "Switches" in `docs/guide.md`.
 - Hot reload: VISE shuts the old copy down, then loads the new one. Hooks come back by themselves, memory does not:
   state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
+- The developer recorder (`dev/recorder.hpp`, developer=1 only) records the game's native calls with their triggers,
+  scenes (Ctrl+F9 or `scene.request`) and shop tile data (`data\*.tsv`); `tools/logq.py` searches it
+  (`docs/logging.md`). A new hook that sees something worth keeping reports it there (`recorder_trigger`, ...)
+  instead of a log of its own. The type probe (`dev/type_probe.cpp`) is to move into it later.
 - State files go through `game/state_file.hpp` (written to `<name>.tmp`, then moved over the old file).
+- A search through the game's memory never runs whole in one tick: it walks a little per tick under a time budget
+  (`search_add_record_type_step`: ~1 ms while nothing waits on it), and a place known from earlier logs is tried
+  first, checked by a hash, before the full walk. A research probe for such things lives in `dev/` and runs only with
+  `developer=1` (`dev/type_probe.cpp`); what it proves goes into `docs/modding-notes.md`.
 - Game memory is only read after `readable()` (`game/game_image.hpp`); text goes through `narrow()` / `wide()`
   (`game/text.hpp`); shared state is guarded by `SafeMutex` (`game/safe_lock.hpp`).
 - Comments say why, in plain words; a version number only where it helps to find the log of that change.
 - Everything logs through `game/log.hpp`: a level (Error, Warn, Info; Debug and Trace only with `developer=1`), an area
-  (core, shop, styles, random, convert, fit, ui, update, dev, reload) and, for every warning and error, a fixed code
-  from `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its own
-  file in `plugins\ExtendedShops\logs\`; `ExtendedShops.log` holds the header, the core and every warning and error. A
-  unit takes its area's sink (`log_text<LogArea::...>` or `log_shop`, `log_styles` ... in `plugin_internal.hpp`).
+  (core, shop, styles, random, convert, fit, ui, update, dev, reload, record) and, for every warning and error, a fixed
+  code from `game/log_codes.hpp` (add a new number there and in `docs/logging.md`; never reuse one). Each area has its
+  own file in `plugins\ExtendedShops\logs\`; `ExtendedShops.log` holds the header, the core and every warning and error.
+  A unit takes its area's sink (`log_text<LogArea::...>` or `log_shop`, `log_styles` ... in `plugin_internal.hpp`).
 - A new system or feature gets an area of its own when none fits (a new `LogArea`, its name in `log.cpp`), so a fault
   is found by reading one small file. Rotation, the archive and the mod window's Logs tab pick a new area up by
   themselves; a log file written outside the logger goes beside the ini as `<name>.log` and the Logs tab lists it.

@@ -45,6 +45,7 @@
 #include "styles/worn_styles.hpp"
 #include "dev/wheel_probe.hpp"
 #include "dev/wide_trace.hpp"
+#include "dev/recorder.hpp"
 #include "styles/portrait_refresh.hpp"
 #include <vise.hpp>
 #include <atomic>
