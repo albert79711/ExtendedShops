@@ -573,6 +573,7 @@ int underwear_set_count();
 
 // An own menu in the panel. D-pad up / down moves, X switches the row; ticks show the state.
 enum class MenuRow : uint8_t {
+    CopyCheck,
     Randomize,
     Save,
     Previous,
@@ -659,5 +660,15 @@ void kept_styles_keep_random_look();
 void kept_styles_random_style_next();
 const char* kept_styles_random_style_name();
 void kept_styles_set_random_tag(int i, bool on);
+
+// ---- 1.0.37: copy check (kept_styles_copy_check.cpp) ----------------------------------------------------------
+// Inside random mode: the groups of NPC styles with identical kit data one by one, each style put on in turn
+// (left / right), groups up / down, verdicts same / different into copy_check.txt. Nothing of it is kept.
+extern std::atomic<bool> g_copy_check;
+void copy_check_start(); // random mode must be on
+void copy_check_stop();
+int copy_check_generation();                 // changes whenever the panel must be drawn again
+std::string copy_check_panel(bool keyboard); // the side panel's text while the check runs
+bool copy_check_event(uint32_t ev);          // a pad / key event (random panel bits); true: the check took it
 
 } // namespace extshops

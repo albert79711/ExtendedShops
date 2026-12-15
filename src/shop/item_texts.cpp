@@ -72,7 +72,7 @@ std::string identical_suffix(const IdenticalGroups& groups, uint32_t kit)
         return {};
     char text[64];
     std::snprintf(text, sizeof text, " \xC2\xB7 D%u%s%s", static_cast<unsigned>(it->second->group),
-                  it->second->game_item ? " = " : "", it->second->game_item ? it->second->game_item : "");
+                  it->second->game_name ? " = " : "", it->second->game_name ? it->second->game_name : "");
     return text;
 }
 

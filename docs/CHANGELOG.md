@@ -10,7 +10,9 @@ Every released version gets a section here and a matching entry under
 
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
-  is taken out. Nothing is hidden.
+  is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
+  on your character one after the other (left / right), up / down change the group, A says same and X different;
+  the verdicts are written to `copy_check.txt`. Your look comes back when random mode ends.
 
 ### Fixed
 

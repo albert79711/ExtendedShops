@@ -178,13 +178,14 @@ with open(os.path.join(src, "identical_styles.hpp"), "w") as f:
     f.write("// compare_identical. Identical data does not prove an identical look: a look in game decides.\n")
     f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
     f.write("struct IdenticalStyle {\n    uint32_t kit;\n    uint16_t group; // 1..: the same data\n"
-            "    const char* game_item; // the game's style with the same data, or nullptr\n};\n\n")
+            "    uint32_t game_item;    // the game's style with the same data, or 0\n"
+            "    const char* game_name; // its name, or nullptr\n};\n\n")
     f.write("// In group order, so a list built from it puts every group together.\n")
     f.write("inline constexpr IdenticalStyle kIdenticalStyles[] = {\n")
     for gi, (_, _, styles, game) in enumerate(groups, 1):
         name = '"%s"' % shop[game].replace("\\", "\\\\").replace('"', '\\"') if game else "nullptr"
         for k in styles:
-            f.write("    {0x%08Xu, %d, %s},\n" % (k, gi, name))
+            f.write("    {0x%08Xu, %d, 0x%08Xu, %s},\n" % (k, gi, game or 0, name))
     f.write("};\n\n} // namespace extshops\n")
 
 compared = Counter(kind(k) for k in npc if k in records)
