@@ -76,6 +76,14 @@ and lists every kind of the list; the cursor starts on the kind the style shown 
 - `sort_check.request` beside the ini runs it without the pad: started, one step, the style moved to the next kind
   and back (no correction left), ended (lines `copy check: self test` in `logs\random.log`).
 
+## The copies the mod removes (developer=1)
+- Sort & check page, right column, row "Check the copies the mod removes" (only with `developer=1`): the same panel,
+  but only the proven copies of `generated/proven_copies.hpp` (beard and moustache colours, hair colours, a few
+  hairstyles). One group `R<n>` per style that stays, that style first (the game's when it is one), then its copies
+  marked `(removed)`; groups ordered by kind. Shown even though the shops leave them out; players keep them out.
+- A = same, X = different, Y plays the group; verdicts go to `removed_copies_check.txt` beside the ini (not into
+  `copy_check.txt`). A "different" there means the copy must go back into the mod (generator).
+
 ## Files
 - `copy_check.txt` beside the ini: every group with its verdict (`same`, `different`, `open`) and the outliers of
   U1/U2. Read back when the check starts, so nothing is lost; delete it (or keep only its first line) to start over.
