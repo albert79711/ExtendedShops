@@ -78,6 +78,12 @@ Restart needed: yes
 
 ### Changed
 
+- **One of each look.** 384 NPC styles whose game data shows the very same look as another style are gone from the
+  shops (239 beard and moustache colours, 93 hair colours, 52 hairstyles; the list is in `docs/styles/proven_copies.md`).
+  Where the game sells the same look, the game's style stays. A copy you bought or kept before counts as the style it
+  copies, so nothing disappears from your character. Groups you call "the same" in Sort & check are cut down to one
+  style the same way, in every tab, from the next game start. 15 more hairstyles moved to the tab of their siblings
+  (same 3D model), and 138 NPC beard and moustache colours are sorted by the game colour they use.
 - **The mod's menu is tidier.** Fewer tabs and nothing hidden at the bottom: most pages now have two columns, with
   the buttons at the top (left / right on a button changes the column). Messages moved to Settings, the install
   check to Status; Help is now **Remove styles**, NPC style conversion is now **Conversion**.

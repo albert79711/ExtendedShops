@@ -399,11 +399,14 @@ back when you press <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd>.
   tab at a time. Pick the right tab with up / down and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>: the next
   style goes on by itself. Saved at once in `category_fixes.txt`; the shops show it after a game restart.
 - **Find styles that look the same**: styles with the same game data, one group at a time. Switch through them with
-  left / right, then answer: the same, or different. Saved in `copy_check.txt`; it picks up where you stopped.
+  left / right, then answer: the same, or different. Saved in `copy_check.txt`; it picks up where you stopped. From
+  the next game start the shops list only the first style of a group you called the same, in every tab (the game's
+  own style stays when it is one of them).
 - **Export my sorting**: both lists in one file in `plugins\ExtendedShops\exports`. Send it to the mod's author
   (GitHub issue or Discord): your sorting can become the default for every player. The mod sends nothing itself.
 
-The mod already ships the sorting players sent in; a style you move yourself follows your choice. All buttons of
+The mod already ships the sorting players sent in; a style you move yourself follows your choice. Styles whose game
+data proves the same look as another style (384 hair and beard colours and hairstyles) are already left out. All buttons of
 both tools: [copy-check.md](copy-check.md).
 
 ### Switches
@@ -675,6 +678,7 @@ scripts in `tools/`).
 | `item_tables.cpp` | Copies template entries into the item tables for every NPC style |
 | `item_texts.cpp`, `item_marks.cpp` | Names, badge and source line of the mod's items |
 | `category_fixes.cpp` | Kinds corrected by hand (`category_fixes.txt`, made with Sort styles, [copy-check.md](copy-check.md), and the shipped `generated/default_category_fixes.hpp` from `tools/gen_default_category_fixes.py`): which tab of a row lists an NPC style |
+| `style_copies.cpp` | Copies left out of the shops: the proven ones (`generated/proven_copies.hpp` from `tools/gen_identical_styles.py`, [styles/proven_copies.md](styles/proven_copies.md)) and the groups marked the same in `copy_check.txt`; a kept copy counts as its original |
 | `list_coverage.cpp` | Developer check: which NPC styles the shop lists held this session (`shop_coverage.txt`, [list-coverage.md](list-coverage.md)) |
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |

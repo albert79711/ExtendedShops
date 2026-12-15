@@ -448,9 +448,9 @@ void copies_leave_one_style_of_each_look()
     if (!f)
         return;
     std::fputs("# ExtendedShops copy check\n"
-                    "U1 same Moustache colours, not sold: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20\n"
-                    "D340 same Nails: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20 | 331C43CE NPC Nails 35\n"
-                    "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
+               "U1 same Moustache colours, not sold: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20\n"
+               "D340 same Nails: 100FFEBA NPC Nails 9 | 207B02A2 NPC Nails 20 | 331C43CE NPC Nails 35\n"
+               "D341 different Nails: 16C86965 NPC Nails 10 | 2E8DF06D NPC Nails 29\n",
                f);
     std::fclose(f);
     extshops::style_copies_load(file, nullptr);

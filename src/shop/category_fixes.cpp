@@ -4,6 +4,8 @@
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 #include "generated/default_category_fixes.hpp"
+#include "generated/facial_colour_families.hpp"
+#include "generated/hair_duplicates.hpp"
 #include "generated/hair_types.hpp"
 #include "generated/style_kinds.hpp"
 #include "styles/kept_styles.hpp"
@@ -15,7 +17,9 @@
 #include <iterator>
 #include <map>
 #include <mutex>
+#include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace extshops {
 
@@ -152,6 +156,15 @@ uint8_t style_kind(const StyleKind (&table)[N], uint32_t kit)
     return it != table + N && it->kit == kit ? it->kind : 0;
 }
 
+// The colour family of an NPC beard or moustache colour that names a colour the game sells, 0 (not sorted) else.
+uint8_t facial_colour_family(uint32_t kit)
+{
+    const FacialColourFamily* const end = std::end(kFacialColourFamilies);
+    const FacialColourFamily* const it = std::lower_bound(
+        std::begin(kFacialColourFamilies), end, kit, [](const FacialColourFamily& f, uint32_t k) { return f.kit < k; });
+    return it != end && it->kit == kit ? it->family : 0;
+}
+
 // The mod's own hair kind (index in kNpcHairKindTabs): dreads, else the style (braids ... mohawk), else the length.
 uint8_t own_hair_kind(uint32_t kit)
 {
@@ -181,9 +194,46 @@ uint8_t data_category(FixList list, uint32_t kit)
         return style_kind(kPiercingKinds, kit);
     case FixList::MoustacheColour:
     case FixList::BeardColour:
-        return 0; // not sorted yet: no table knows their colour
+        return facial_colour_family(kit);
     }
     return 0;
+}
+
+// The NPC hairstyles of the same 3D model as `kit` (generated/hair_duplicates.hpp), without `kit`.
+std::vector<uint32_t> same_model_hairstyles(uint32_t kit)
+{
+    std::vector<uint32_t> out;
+    const auto it = std::find_if(std::begin(kHairDuplicates), std::end(kHairDuplicates),
+                                 [&](const HairDuplicate& h) { return h.kit == kit; });
+    if (it != std::end(kHairDuplicates))
+        for (const HairDuplicate& h : kHairDuplicates)
+            if (h.group == it->group && !h.shop_item && h.kit != kit)
+                out.push_back(h.kit);
+    return out;
+}
+
+// A shipped correction of a hairstyle holds for every NPC hairstyle of its 3D model: one model has one length and
+// style, and its variants stay one tile in one tab (Nico sorted single hairstyles; their siblings stayed behind).
+bool shipped_fix_of_same_model(uint32_t kit, uint8_t& value)
+{
+    if (g_defaults.empty())
+        return false;                               // not read yet: nothing to remember
+    static std::unordered_map<uint32_t, int> cache; // kit -> kind, -1 none; under g_mutex
+    const auto known = cache.find(kit);
+    if (known != cache.end()) {
+        value = static_cast<uint8_t>(known->second);
+        return known->second >= 0;
+    }
+    int found = -1;
+    for (uint32_t other : same_model_hairstyles(kit))
+        if (const auto it = g_defaults.find({static_cast<uint8_t>(FixList::Hairstyle), other});
+            it != g_defaults.end()) {
+            found = it->second;
+            break;
+        }
+    cache.emplace(kit, found);
+    value = static_cast<uint8_t>(found);
+    return found >= 0;
 }
 
 // The mod's own kind: a correction it ships, else the game's data. Under g_mutex.
@@ -191,6 +241,8 @@ uint8_t own_category(FixList list, uint32_t kit)
 {
     if (const auto it = g_defaults.find({static_cast<uint8_t>(list), kit}); it != g_defaults.end())
         return it->second;
+    if (uint8_t value = 0; list == FixList::Hairstyle && shipped_fix_of_same_model(kit, value))
+        return value;
     return data_category(list, kit);
 }
 

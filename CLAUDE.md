@@ -81,6 +81,10 @@
   not part of a release. (The copy check started as one; since dev.150 it is the players' Sort & check page.)
 - Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`
   (`generated/default_category_fixes.hpp`), never by editing the table.
+- A style that looks exactly like another is offered once (`shop/style_copies.hpp`): proven copies leave the mod
+  through `tools/gen_identical_styles.py` (`generated/proven_copies.hpp`, only where the data proves the look), groups
+  marked "same" in `copy_check.txt` are cut to their first style, a game item always stays. Code that offers or rolls
+  NPC styles skips `is_left_out_copy`; the style tables keep the copies so every style keeps its number.
 - A game function is tried in the running game first (call it, read the result from the ped or the log); only then
   does it go into a menu or a step. New shop tabs or menu entries need a fresh game start (the tree is read once).
 - Messages to the player go through `ui/notify.hpp` (the mod's own small window), never a full-screen box. A new

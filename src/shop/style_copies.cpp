@@ -107,8 +107,8 @@ void style_copies_load(const std::wstring& copy_check_file, void (*log)(const st
         g_marked = std::move(marked);
     }
     if (log)
-        log("style copies: " + std::to_string(std::size(kProvenCopies)) +
-            " proven copies left out, " + std::to_string(n) + " marked as copies in copy_check.txt hidden");
+        log("style copies: " + std::to_string(std::size(kProvenCopies)) + " proven copies left out, " +
+            std::to_string(n) + " marked as copies in copy_check.txt hidden");
 }
 
 } // namespace extshops
