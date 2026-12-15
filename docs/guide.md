@@ -52,7 +52,8 @@ how it works inside. For the short version, see the [README](../README.md).
 
 > [!TIP]
 > **Easiest way:** run `ExtendedShops-Setup-<version>.exe` from the [latest release](https://github.com/iMex6K/ExtendedShops/releases/latest). It finds your runner folders by
-> itself (or lets you pick one), installs VISE if you want, copies the files and adds an uninstaller. See
+> itself (or lets you pick one), backs up your saves first, installs VISE if you want, copies the files, adds an
+> uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
 
 > [!NOTE]

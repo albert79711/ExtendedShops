@@ -13,6 +13,16 @@ Every released version gets a section here and a matching entry under
   is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
   on your character one after the other (left / right), up / down change the group, A says same and X different;
   the verdicts are written to `copy_check.txt`. Your look comes back when random mode ends.
+- The setup program backs up your saves before it installs or updates the mod (into
+  `%LOCALAPPDATA%\ExtendedShops\Save backups`, the newest three stay). When it finds no saves, it says so plainly.
+- After the install the setup checks each runner folder: VISE there and new enough, all of the mod's files in place,
+  and other mods known to get in the way (a second copy of the mod, the old AllStyles, ViceHook).
+- The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), by VISE's files in a folder, and by
+  the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
+  Vodka show as untested.
+- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
+  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
+  or a folder to search, without a new setup.
 
 ### Fixed
 

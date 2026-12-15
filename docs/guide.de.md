@@ -52,7 +52,8 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 
 > [!TIP]
 > **Am einfachsten:** `ExtendedShops-Setup-<version>.exe` aus dem [neuesten Release](https://github.com/iMex6K/ExtendedShops/releases/latest) starten. Es findet deine Runner-Ordner
-> selbst (oder du wählst einen aus), installiert auf Wunsch VISE, kopiert die Dateien und legt einen Uninstaller an.
+> selbst (oder du wählst einen aus), sichert zuerst deine Spielstände, installiert auf Wunsch VISE, kopiert die
+> Dateien, legt einen Uninstaller an und prüft danach den Ordner (VISE, die Dateien der Mod, bekannte störende Mods).
 > Siehe [tools/installer](../tools/installer/README.md). Die Schritte unten sind dasselbe von Hand.
 
 > [!NOTE]
