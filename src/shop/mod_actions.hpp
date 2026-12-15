@@ -1,8 +1,8 @@
 // ExtendedShops - the shops' own menu entry that takes the mod's styles off again.
 //
-// The barbers get one more entry in their main list (behind Facial Hair Color) for hair, beards, brows and
-// make-up; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz; the nail salon, whose
-// menu has tabs only, a tab behind its last. Each holds one tile.
+// The barbers get one more entry in their main list (behind Facial Hair Color) with three tiles: hairstyles, beards,
+// make-up and brows; the tattoo studios three beside Grillz: one each for tattoos, piercings and grillz; the nail
+// salon, whose menu has tabs only, a tab behind its last.
 // Highlighting the tile previews the player without the mod's styles of those kinds; buying it takes them off the
 // character: NPC styles leave the mod's list, the other character's styles stay owned but are unequipped (the
 // game never takes a style out of an inventory), and the player is dressed without them. Nothing is booked or paid.
@@ -29,15 +29,15 @@ struct ResetAction {
     uint32_t groups; // bit per StyleGroup: the kinds of styles it takes off
     ResetShop shop;
     uint32_t all_item = 0; // a second tile that takes every style of those kinds off, the game's own included
+    uint32_t entry = 0;    // without a node of its own: the entry whose list it stands in, behind that entry's tiles
 };
 
 constexpr uint32_t group_bit(StyleGroup g) { return 1u << static_cast<unsigned>(g); }
 
 inline constexpr ResetAction kResetActions[] = {
-    {0xE57D5A30u, 0xE57D5A31u,
-     group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) | group_bit(StyleGroup::Brows) |
-         group_bit(StyleGroup::Makeup),
-     ResetShop::Barber},
+    // 1.1.0-dev.92 (Nico 2026-12-15: beards and make-up separately, the tile becomes Remove Mod Hairstyles): the
+    // barber's first tile takes hair only; beards and make-up have tiles of their own in its entry (rows below).
+    {0xE57D5A30u, 0xE57D5A31u, group_bit(StyleGroup::Hair), ResetShop::Barber},
     {0xE57D5A38u, 0xE57D5A32u, group_bit(StyleGroup::Tattoos), ResetShop::Studio, 0xE57D5A3Cu},
     {0xE57D5A39u, 0xE57D5A33u, group_bit(StyleGroup::Piercings), ResetShop::Studio, 0xE57D5A3Du},
     {0xE57D5A3Au, 0xE57D5A36u, group_bit(StyleGroup::Grills), ResetShop::Studio},
@@ -45,6 +45,8 @@ inline constexpr ResetAction kResetActions[] = {
     // 0.32.196 (Nico 20:22: no way to take an NPC beard off in the beard menu, Lucia's game has no shave tile):
     // no menu entry of its own (node 0), the tile stands first in the barbers' NPC beard tab.
     {0u, 0xE57D5A3Eu, group_bit(StyleGroup::FacialHair), ResetShop::Barber},
+    {0u, 0xE57D5A3Fu, group_bit(StyleGroup::FacialHair), ResetShop::Barber, 0u, 0xE57D5A30u},
+    {0u, 0xE57D5A40u, group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows), ResetShop::Barber, 0u, 0xE57D5A30u},
 };
 inline constexpr uint32_t kBeardOffTile = 0xE57D5A3Eu;
 inline constexpr uint32_t kBarberOffTile = 0xE57D5A31u; // Remove Mod Styles in the barbers' main list

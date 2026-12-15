@@ -329,12 +329,12 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 </p>
 
 Am schnellsten geht es im Menü des Mods: **Help** nimmt alle Styles des Mods oder eine Art sofort ab, ohne Shop. Die
-Shops haben außerdem eigene Menüpunkte des Mods mit je einer Kachel (`remove_entry=0` schaltet sie ab dem nächsten
+Shops haben außerdem eigene Menüpunkte des Mods mit Kacheln zum Abnehmen (`remove_entry=0` schaltet sie ab dem nächsten
 Spielstart ab):
 
 | Shop | Menüpunkt | Nimmt ab |
 |---|---|---|
-| Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | Haare, Bärte, Brauen und Make-up |
+| Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | je Kachel eine Art: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (Make-up und Brauen) |
 | Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art; Tattoos und Piercings haben eine zweite Kachel, die **alle** abnimmt, auch die des Spiels |
 | Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
@@ -436,7 +436,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `npc_tiles_always` | 1 | Die Shop-Menüs listen jeden NPC-Style von Anfang an, auch solange sein NPC-Outfit noch nicht geladen ist; das Outfit wird geladen, wenn die Kachel gezeigt wird |
 | `book_npc_styles` | 1 | Ein gekaufter NPC-Style kommt wie ein echter ins Inventar |
 | `redress_after_load` | 1 | Der Mod merkt sich gekaufte NPC-Styles selbst und zieht sie nach dem Laden wieder an |
-| `remove_entry` | 1 | Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Haare, Bärte, Brauen, Make-up) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
+| `remove_entry` | 1 | Menüpunkte, die die Styles des Mods von der aktuellen Figur wieder entfernen, einer beim Friseur (Kacheln für Frisuren, Bärte, Make-up mit Brauen) und drei im Tattoostudio (Tattoos, Piercings, Grillz) |
 | `remove_all_tiles` | 1 | Mit `remove_entry`: **Remove Mod Tattoos** und **Remove Mod Piercings** bekommen eine zweite Kachel, die jedes Tattoo bzw. Piercing abnimmt, auch die des Spiels (sie bleiben im Inventar) |
 | `remove_nails_entry` | 1 | Mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
 | `remove_alert` | 0 | Im Test: die Meldung nach dem Entfernen ist der Hinweisbildschirm des Spiels mit Knopf statt einer Meldungskarte |
@@ -491,7 +491,8 @@ Zufalls-Look-Panel sind englisch.
 | `variants_tab` | `Variants` (Tab der Frisuren-Varianten) |
 | `own_tab` | `Standard` (Tab der Artikel des Spiels in Facial Hair Color und Grillz) |
 | `jason_tab`, `lucia_tab` | `Jason`, `Lucia` |
-| `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt beim Friseur), `Remove all mod styles` (seine Kachel) |
+| `remove_entry`, `remove_tile` | `Remove Mod Styles` (Menüpunkt beim Friseur), `Remove Mod Hairstyles` (seine erste Kachel) |
+| `remove_beards_tile`, `remove_makeup_tile` | `Remove Mod Beards`, `Remove Mod Make-up` (seine anderen Kacheln) |
 | `remove_tattoos`, `remove_piercings`, `remove_grillz` | `Remove Mod Tattoos`, `Remove Mod Piercings`, `Remove Mod Grillz` (Menüpunkte im Tattoostudio) |
 | `remove_nails` | `Remove Mod Nails` (Reiter im Nagelstudio) |
 | `remove_all_tattoos`, `remove_all_piercings` | `Remove All Tattoos`, `Remove All Piercings` (die zweiten Kacheln) |
