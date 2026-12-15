@@ -22,5 +22,7 @@ void tattoo_camera_load(const std::wstring& file, void (*log)(const std::string&
 void tattoo_camera_set_title(const std::string& title);
 // Every tick (game thread).
 void tattoo_camera_tick(const vise::Host& host);
+// Whether a tile (not a zone row) of the tattoo studio has the focus now.
+bool studio_tile_focused();
 
 } // namespace extshops
