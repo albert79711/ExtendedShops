@@ -341,6 +341,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         const uint32_t kit = kVirtualStyleKits[i].hash;
         if (is_reset_item(kit))
             continue; // only in the mod's own menu entry
+        if (is_left_out_copy(kit))
+            continue; // the style it copies is listed (shop/style_copies.hpp)
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;
@@ -491,7 +493,7 @@ size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::uno
     const SetEntry model = merged.front();
     size_t added = 0;
     for (uint32_t kit : faces) {
-        if (!have.insert(kit).second)
+        if (is_left_out_copy(kit) || !have.insert(kit).second)
             continue;
         set_style_template_by_kit(kit, model.item);
         set_pose_stand_in(studio, kit, face_pose_item(studio));
@@ -696,6 +698,8 @@ void answer_set_entries(NativeCallContext* c)
             // Hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
             // them (hair_variants.cpp).
             auto wanted = [&](uint32_t kit) {
+                if (is_left_out_copy(kit))
+                    return false;
                 // With the game's own variant groups the grouped hairstyles are in the group nodes only.
                 if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
                     return false;

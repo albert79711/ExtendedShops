@@ -17,6 +17,7 @@
 #include "generated/hair_types.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/category_fixes.hpp"
+#include "shop/style_copies.hpp"
 #include "shop/mod_actions.hpp"
 #include "game/log.hpp"
 #include "shop/item_texts.hpp"
@@ -160,7 +161,8 @@ void add_hair_variant_groups(std::vector<CopyGroup>& out)
 {
     std::map<uint16_t, std::pair<std::vector<uint32_t>, std::vector<uint32_t>>> models; // game, NPC
     for (const HairDuplicate& h : kHairDuplicates)
-        (h.shop_item ? models[h.group].first : models[h.group].second).push_back(h.kit);
+        if (!is_proven_copy(h.kit)) // out of the mod: nothing left to check
+            (h.shop_item ? models[h.group].first : models[h.group].second).push_back(h.kit);
     for (const auto& [model, kits] : models) {
         if (kits.first.empty() || kits.second.empty())
             continue;
@@ -176,6 +178,8 @@ std::vector<CopyGroup> copy_groups()
     out[0].number = kMoustacheBundle;
     out[1].number = kBeardBundle;
     for (const IdenticalStyle& s : kIdenticalStyles) {
+        if (is_proven_copy(s.kit))
+            continue; // out of the mod (shop/style_copies.hpp): its group keeps the style it copies
         if (out.size() == 2 || out.back().number != s.group) {
             // dev.92: most groups have no game style (game_name nullptr); a std::string made from nullptr throws, and
             // that throw ended the mod's whole tick (vise.log "plugin tick faulted ... 0xC00000FF") since dev.68
@@ -186,7 +190,11 @@ std::vector<CopyGroup> copy_groups()
         }
         out.back().styles.push_back(s.kit);
     }
-    for (int i = 1; i >= 0; --i)
+    // A group left with one style after its proven copies went out has nothing to compare (the bundles stay).
+    std::erase_if(out, [](const CopyGroup& g) {
+        return g.number != kMoustacheBundle && g.number != kBeardBundle && g.styles.size() + (g.game_item ? 1 : 0) < 2;
+    });
+    for (int i = 1; i >= 0; --i) // the bundles stay at the front
         if (out[static_cast<size_t>(i)].styles.empty())
             out.erase(out.begin() + i);
     add_hair_variant_groups(out);
@@ -227,13 +235,13 @@ std::vector<uint32_t> styles_of_list(FixList list)
     std::vector<uint32_t> out;
     if (list == FixList::Hairstyle) {
         for (const HairKitType& h : kHairKitTypes)
-            if (is_virtual_hair(h.kit))
+            if (is_virtual_hair(h.kit) && !is_proven_copy(h.kit))
                 out.push_back(h.kit);
         return out;
     }
     for (const AppearanceItem& a : kVirtualStyleKits) {
         const bool wanted = list_holds(list, a);
-        if (wanted && !is_reset_item(a.hash))
+        if (wanted && !is_reset_item(a.hash) && !is_proven_copy(a.hash))
             out.push_back(a.hash);
     }
     return out;

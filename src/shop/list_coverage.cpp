@@ -7,6 +7,7 @@
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/style_copies.hpp"
 #include "styles/hair_variants.hpp"
 
 #include <windows.h>
@@ -73,6 +74,8 @@ std::map<std::string, KindRow> count_kinds(const ListCoverageSwitches& s, std::v
     std::map<std::string, KindRow> rows;
     KindRow& hair = rows[kind_of(StyleGroup::Hair, 0)];
     for (uint32_t kit : kVirtualHairKits) {
+        if (is_left_out_copy(kit))
+            continue; // never listed on purpose (shop/style_copies.hpp)
         ++hair.known;
         hair.in_store += kit_in_store_now(kit) ? 1 : 0;
         if (hair_listed(kit))
@@ -81,6 +84,8 @@ std::map<std::string, KindRow> count_kinds(const ListCoverageSwitches& s, std::v
             hair.missing.push_back(kit);
     }
     for (const AppearanceItem& a : kVirtualStyleKits) {
+        if (is_left_out_copy(a.hash))
+            continue;
         KindRow& row = rows[kind_of(a.group, a.sub_page)];
         ++row.known;
         row.in_store += kit_in_store_now(a.hash) ? 1 : 0;
@@ -99,7 +104,7 @@ std::map<std::string, KindRow> count_kinds(const ListCoverageSwitches& s, std::v
     for (const AppearanceItem& a : kVirtualStyleKits) {
         const std::string kind = kind_of(a.group, a.sub_page);
         const KindRow& row = rows[kind];
-        if (g_listed.count(a.hash))
+        if (g_listed.count(a.hash) || is_left_out_copy(a.hash))
             continue;
         std::snprintf(line, sizeof line, "%08X  %s  %s", a.hash, kind.c_str(), reason_not_listed(a, row, s));
         missing_lines.emplace_back(line);

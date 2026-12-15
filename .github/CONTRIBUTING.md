@@ -50,6 +50,8 @@ say in the pull request what you tried there.
 - Developer tools beside a feature only run with `developer=1` and are described in their own page under `docs/`,
   not in the guide or the changelog.
 - Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`.
+- A look is offered once: proven copies leave the mod through `tools/gen_identical_styles.py`, groups marked the same
+  in the copy check are cut to their first style; code that offers NPC styles skips `is_left_out_copy`.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'

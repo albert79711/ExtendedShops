@@ -4,6 +4,7 @@
 
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "shop/style_copies.hpp"
 
 namespace extshops {
 
@@ -245,6 +246,22 @@ void save_locked()
         MoveFileExW(tmp.c_str(), g_file.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
+// A kept style that is now a copy left out of the shops (shop/style_copies.hpp) is kept as the style it copies: the
+// same look, and the one the shops list (the file is written with it at the next change).
+uint32_t kept_in_place_of_copy(uint32_t kit)
+{
+    const uint32_t original = original_of_copy(kit);
+    if (!original)
+        return kit;
+    g_dirty = true;
+    if (g_log) {
+        char line[96];
+        std::snprintf(line, sizeof line, "kept NPC styles: %08X is a copy, kept as %08X", kit, original);
+        g_log(line);
+    }
+    return original;
+}
+
 void load_locked()
 {
     g_kept.clear();
@@ -270,12 +287,14 @@ void load_locked()
             continue;
         }
         if (std::sscanf(line, "off %x %x", &model, &kit) == 2 && model && kit) {
+            kit = kept_in_place_of_copy(kit);
             auto& kits = g_off[model];
             if (kits.size() < 4 * kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
             continue;
         }
         if (line[0] != ';' && std::sscanf(line, "%x %x", &model, &kit) == 2 && model && is_virtual_item(kit)) {
+            kit = kept_in_place_of_copy(kit);
             auto& kits = g_kept[model];
             if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);

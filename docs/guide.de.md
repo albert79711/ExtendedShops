@@ -412,12 +412,14 @@ zurück, wenn du <kbd>B</kbd> / <kbd>○</kbd> / <kbd>Esc</kbd> drückst.
   einem Neustart des Spiels.
 - **Find styles that look the same**: Styles mit gleichen Spieldaten, eine Gruppe nach der anderen. Mit links / rechts
   durchschalten, dann antworten: gleich oder verschieden. Gespeichert in `copy_check.txt`; es geht dort weiter, wo du
-  aufgehört hast.
+  aufgehört hast. Ab dem nächsten Spielstart zeigen die Shops von einer Gruppe, die du gleich genannt hast, nur noch
+  den ersten Style, in allen Tabs (ist ein Style des Spiels dabei, bleibt der).
 - **Export my sorting**: beide Listen in einer Datei in `plugins\ExtendedShops\exports`. Schick sie dem Autor des Mods
   (GitHub-Issue oder Discord): deine Sortierung kann für alle Spieler zum Standard werden. Der Mod selbst sendet nichts.
 
 Der Mod bringt die Sortierungen, die Spieler eingeschickt haben, schon mit; ein Style, den du selbst verschiebst, folgt
-deiner Wahl. Alle Tasten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
+deiner Wahl. Styles, deren Spieldaten denselben Look wie ein anderer Style beweisen (336 Haar- und Bartfarben und
+Frisuren), sind schon herausgenommen. Alle Tasten beider Werkzeuge: [copy-check.md](copy-check.md) (Englisch).
 
 ### Schalter
 
