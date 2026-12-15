@@ -23,7 +23,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.1";
+constexpr const char* kVersion = "1.1.2-dev.197";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1208,6 +1208,20 @@ void write_log_header(const vise_host_api_v1* host, const extshops::RuleSettings
     });
 }
 
+// Tells the player and the log that hooks are missing, and what does not work without them where that is known.
+// The usual cause is another mod on the same game function, so the message says so.
+void warn_about_failed_hooks(const extshops::HookReport& r)
+{
+    const std::string count =
+        std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) + " hooks failed";
+    const std::string what = r.not_working.empty() ? "some features are off" : "not working: " + r.not_working;
+    extshops::notify(extshops::Notice::Problem, "hooks",
+                     count + ", another mod may be in the way. " + what + " (see ExtendedShops.log)");
+    host_log(VISE_LOG_WARN, "CORE-W01",
+             std::to_string(r.installed) + " of " + std::to_string(r.wanted) + " hooks installed, " + what +
+                 "; the lines above name the hook, another mod on the same game code is the usual cause");
+}
+
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
@@ -1324,13 +1338,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     if (g_hooked && s.enabled && s.npc_styles && s.book_npc_styles)
         extshops::start_item_tables(g_image_base, &log_shop);
     if (r.installed != r.wanted)
-        extshops::notify(extshops::Notice::Problem, "hooks",
-                         std::to_string(r.wanted - r.installed) + " of " + std::to_string(r.wanted) +
-                             " hooks failed: some features are off (see ExtendedShops.log)");
-    if (r.installed != r.wanted)
-        host_log(VISE_LOG_WARN, "CORE-W01",
-                 std::to_string(r.installed) + " of " + std::to_string(r.wanted) +
-                     " hooks installed, see ExtendedShops.log");
+        warn_about_failed_hooks(r);
 
     take_over_from_copy_before();
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);

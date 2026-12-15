@@ -83,7 +83,7 @@ The same table is in `src/game/log_codes.hpp`.
 |---|---|---|---|
 | `CORE-E01` | the game is not the version the mod was made for: the mod stays off | a game update or a runner with another game build | `src/plugin/plugin_main.cpp` |
 | `CORE-E02` | the game crashed (an exception nobody handled); the line names the module and offset | the module named: ExtendedShops.asi = the mod, the game's exe = often a style or file the game cannot handle | `src/game/log.cpp` |
-| `CORE-W01` | not every hook could be put in place: some features are off | another mod hooks the same game code, or a game update moved it | `src/shop/native_hooks.cpp` |
+| `CORE-W01` | not every hook could be put in place: some features are off (the line names what, where the mod knows it) | another mod hooks the same game code in a way the mod cannot follow, or a game update moved it; the hook lines above it name the hook | `src/shop/native_hooks.cpp` |
 | `CORE-W02` | VISE refused the mod's tick: settings window and messages do not run | VISE too old or failing | `src/plugin/plugin_main.cpp` |
 | `CORE-W03` | the last game session did not end normally | the game crashed or was killed (Task Manager) | `src/game/log.cpp` |
 | `CORE-W04` | the mod's tick ran longer than 3 s: the game waited for it | a slow step (named in the line) or a lock held by another thread | `src/game/safe_lock.cpp` |
