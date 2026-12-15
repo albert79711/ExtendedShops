@@ -14,8 +14,8 @@ Every released version gets a section here and a matching entry under
 - Logs are split by part of the mod: `ExtendedShops.log` keeps the header (version, runner, game, character,
   settings), the core and every warning and error; each part writes its own file in the new folder `logs`. Every
   warning and error has a fixed code (listed in `docs/logging.md`), the same line many times in a row is written
-  once with a count, and `logs\summary.txt` counts each session's lines and codes and says if the last session ended
-  in a crash.
+  once with a count, and `logs\summary.txt` counts each session's lines and codes. It is written when the game
+  closes and also at a crash (with where it crashed); a crash it could not see is named at the next start.
 - Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.

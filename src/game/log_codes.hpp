@@ -17,6 +17,9 @@ struct LogCode {
 inline constexpr LogCode kLogCodes[] = {
     {"CORE-E01", "the game is not the version the mod was made for: the mod stays off",
      "a game update or a runner with another game build", "plugin/plugin_main.cpp"},
+    {"CORE-E02", "the game crashed (an exception nobody handled); the line names the module and offset",
+     "the module named: ExtendedShops.asi = the mod, the game's exe = often a style or file the game cannot handle",
+     "game/log.cpp"},
     {"CORE-W01", "not every hook could be put in place: some features are off",
      "another mod hooks the same game code, or a game update moved it", "shop/native_hooks.cpp"},
     {"CORE-W02", "VISE refused the mod's tick: settings window and messages do not run", "VISE too old or failing",

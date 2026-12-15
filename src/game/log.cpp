@@ -74,6 +74,8 @@ std::map<std::string, CodeSeen> g_codes;
 std::deque<LogEntry> g_latest; // newest at the back
 constexpr size_t kLatestKept = 200;
 double g_since_summary = 0.0, g_since_repeats = 0.0;
+bool g_summary_due = false; // a warning or error came: the summary is written within a second
+LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
 
 std::wstring logs_dir() { return g_settings.folder + L"logs\\"; }
 std::wstring archive_dir() { return logs_dir() + L"archive\\"; }
@@ -582,6 +584,65 @@ void log_game_ends()
     LeaveCriticalSection(&g_lock.cs);
 }
 
+// ---- a crash ------------------------------------------------------------------------------------------------------
+
+namespace {
+
+// Windows calls this when the game crashes (no handler took the exception): the crash goes into ExtendedShops.log
+// and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
+LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
+{
+    if (e && e->ExceptionRecord && TryEnterCriticalSection(&g_lock.cs)) {
+        if (g_open) {
+            const void* at = e->ExceptionRecord->ExceptionAddress;
+            HMODULE module = nullptr;
+            char name[MAX_PATH] = "?";
+            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                   static_cast<LPCSTR>(at), &module) &&
+                module) {
+                char path[MAX_PATH] = {};
+                GetModuleFileNameA(module, path, MAX_PATH);
+                const char* slash = std::strrchr(path, '\\');
+                std::snprintf(name, sizeof name, "%s", slash ? slash + 1 : path);
+            }
+            char where[400];
+            std::snprintf(
+                where, sizeof where, "exception %08lX at %s+0x%llX",
+                static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode), name,
+                static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)));
+            char t[16];
+            time_now(t);
+            LogFile& f = g_files[0];
+            flush_repeat(f);
+            write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where);
+            ++g_counts[0];
+            ++g_area_counts[0][0];
+            CodeSeen& c = g_codes["CORE-E02"];
+            if (!c.count++)
+                c.first = std::string(t, 8);
+            c.last = std::string(t, 8);
+            for (LogFile& file : g_files)
+                if (file.handle != INVALID_HANDLE_VALUE)
+                    FlushFileBuffers(file.handle);
+            write_summary(("crash at " + std::string(t, 8) + ": " + where).c_str());
+        }
+        LeaveCriticalSection(&g_lock.cs);
+    }
+    return g_previous_filter ? g_previous_filter(e) : EXCEPTION_CONTINUE_SEARCH;
+}
+
+} // namespace
+
+void log_watch_crashes()
+{
+    static bool on = false;
+    if (on)
+        return;
+    on = true;
+    g_previous_filter = SetUnhandledExceptionFilter(&on_crash);
+}
+
 // ---- writing -------------------------------------------------------------------------------------------------------
 
 void log_write(LogLevel level, LogArea area, const char* code, const std::string& text,
@@ -600,6 +661,8 @@ void log_write(LogLevel level, LogArea area, const char* code, const std::string
     write_line(index, time, rest);
     if (index != 0 && level <= LogLevel::Warn)
         write_line(0, time, rest);
+    if (level <= LogLevel::Warn)
+        g_summary_due = true;
 }
 
 void log_text_line(LogArea area, const std::string& text)
@@ -612,13 +675,17 @@ void log_tick(double dt)
 {
     g_since_repeats += dt;
     g_since_summary += dt;
-    if (g_since_repeats < 5.0)
+    if (g_since_repeats < 1.0)
         return;
-    g_since_repeats = 0.0;
     Held held;
-    for (LogFile& f : g_files)
-        flush_repeat(f);
-    if (g_since_summary >= 30.0) {
+    if (g_since_repeats >= 5.0) {
+        g_since_repeats = 0.0;
+        for (LogFile& f : g_files)
+            flush_repeat(f);
+    }
+    // every 30 s, and soon after a warning or error: a crash then finds the summary at most a second old
+    if (g_since_summary >= 30.0 || g_summary_due) {
+        g_summary_due = false;
         g_since_summary = 0.0;
         char t[16];
         time_now(t);

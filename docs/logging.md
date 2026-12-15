@@ -6,7 +6,7 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 |---|---|
 | `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
 | `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev` |
-| `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended |
+| `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset) |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before |
 | `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB |
 
@@ -44,6 +44,7 @@ The same table is in `src/game/log_codes.hpp`.
 | Code | Meaning | Likely cause | Written in |
 |---|---|---|---|
 | `CORE-E01` | the game is not the version the mod was made for: the mod stays off | a game update or a runner with another game build | `src/plugin/plugin_main.cpp` |
+| `CORE-E02` | the game crashed (an exception nobody handled); the line names the module and offset | the module named: ExtendedShops.asi = the mod, the game's exe = often a style or file the game cannot handle | `src/game/log.cpp` |
 | `CORE-W01` | not every hook could be put in place: some features are off | another mod hooks the same game code, or a game update moved it | `src/shop/native_hooks.cpp` |
 | `CORE-W02` | VISE refused the mod's tick: settings window and messages do not run | VISE too old or failing | `src/plugin/plugin_main.cpp` |
 | `CORE-W03` | the last game session did not end normally | the game crashed or was killed (Task Manager) | `src/game/log.cpp` |
