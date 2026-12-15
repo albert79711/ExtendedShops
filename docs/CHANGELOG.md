@@ -15,8 +15,9 @@ Every released version gets a section here and a matching entry under
 - The setup finds more larp forks: by name patterns (larp*, victory*, vodka* ...), by VISE's files in a folder, and by
   the program itself (one that loads xinput1_4.dll and d3d12.dll like every fork). Runners other than LarpCity and
   Vodka show as untested.
-- "Runner settings (runners.txt)" on the setup's Runner folders page opens your own runner list in Notepad: mark a
-  runner as tested, tell the setup where its saves are, rename it or add a folder to search, without a new setup.
+- "Runner settings (runners.ini)" on the setup's Runner folders page opens your own runner list in Notepad, an
+  ini file with one [section] per runner: mark a runner as tested, tell the setup where its saves are, add a runner
+  or a folder to search, without a new setup.
 
 ### Fixed
 

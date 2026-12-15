@@ -10,14 +10,14 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    that settings are kept.
 2. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
-   (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested`
-   lines in runners.txt) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
+   (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
+   in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
    When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too.
 3. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
    Failed lines say what went wrong.
 4. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
    the installer in place with the right size; the installed version; other mods known to get in the way
-   ([`conflicts.txt`](conflicts.txt)); the save backup; "untested" for runners other than LarpCity and Vodka.
+   ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
    Orange crosses keep the mod from working, orange "!" lines are notes. "Install log" goes back to step 3,
    "Save backups" opens the backup folder.
 
@@ -26,7 +26,7 @@ each with a line about a feature (click for the next one, the mouse on it holds 
 Before anything is written into a runner folder, the installer copies that runner's saves to
 `%LOCALAPPDATA%\ExtendedShops\Save backups\<save folder> <hash>\<date time>\` (with a `from.txt` that says where
 they came from). Only the newest three backups of each save folder stay; older ones go to the Recycle Bin. Where a
-runner keeps its saves comes from the `saves` lines in [`runners.txt`](runners.txt): larp and its forks use
+runner keeps its saves comes from `saves` and `[Save folders]` in [`runners.ini`](runners.ini): larp and its forks use
 `<data>\<title id>\saves` and `<data>\<title id>\storage` (both are copied), with `<data>` next to the runner
 (LarpCity, CNF-Larp: the folder above `bin`) or `%LOCALAPPDATA%\larp\data` (Vodka). Two runners that share one save
 folder get one backup per install run. If a backup fails (a save is in use), nothing is installed into that runner.
@@ -83,37 +83,51 @@ The mod's files are built into the .exe, so it is a single download.
   up the new build by itself.
 - Warns before it replaces a **newer** ExtendedShops with an older one, and leaves those folders unticked.
 
-## Finding runners: `runners.txt`
+## Finding runners: `runners.ini`
 
-[`runners.txt`](runners.txt) is the list of runner programs and folders to look in. Edit it to add a runner or a
-path; the format is explained at the top of the file. The installer uses, all together:
+[`runners.ini`](runners.ini) is the list of runners, where to look for them and where their saves are. It reads
+like any game's ini file, one `[section]` per runner:
+
+```ini
+[Vodka]
+program = vodka.exe                     ; the runner's program, * and ? allowed (larp*.exe)
+tested  = yes                           ; "Tested" in the setup; no or left out: "Untested"
+saves   = %LOCALAPPDATA%\larp\data      ; its save folder, backed up before each install
+```
+
+A key may appear more than once (two programs, two save folders). Three sections are special: `[Search]`
+(`folder =` places to look, `subfolder =` looked at below each of them), `[Save folders]` (`folder =` save places
+for every runner) and `[Ignore]` (`program =` launchers and tools that are never the runner). Folders may use
+`%LOCALAPPDATA%` and other Windows variables, `?:\` (every drive), `*` (any folder name), `<runner>` (the runner's
+own folder) and `<exe>` (its program name without .exe). The top of the file explains it again for people.
+
+The installer reads, in this order:
 
 1. the copy built into the .exe,
-2. the newest `runners.txt` on the `main` branch of this repository (fetched with a short timeout),
-3. a `runners.txt` next to the installer .exe, if there is one. Its lines are read last, so they win.
+2. the newest `runners.ini` on the `main` branch of this repository (fetched with a short timeout),
+3. a `runners.ini` next to the installer .exe, if there is one.
 
-So a path added here on `main` reaches installers that are already downloaded.
+A section with the name of one read before changes that runner: `tested` is replaced, programs and save folders
+are added. So `[Whiskey]` + `tested = yes` in the third file is enough to mark Whiskey as tested.
 
 ### Changing runners without a new build
 
-A runner line takes options: `runner vodka.exe Vodka | tested | saves %LOCALAPPDATA%\larp\data` (`untested` works
-too; a second line for the same .exe renames it and adds options). To change a runner on your own PC, click
-**Runner settings (runners.txt)** at the bottom left of the Runner folders page: it writes a starter `runners.txt`
-with examples next to the setup .exe (if there is none yet) and opens it in Notepad. Save it and press
-**Search again**. To change it for every player, edit `tools/installer/runners.txt` on `main` (the GitHub web editor
-is enough): installers that are already out there read it at their next start. Runners that are running right
-now are always found.
+On your own PC: click **Runner settings (runners.ini)** at the bottom left of the Runner folders page. It writes a
+starter `runners.ini` with commented examples next to the setup .exe (if there is none yet) and opens it in Notepad.
+Save it and press **Search again**. For every player: edit `tools/installer/runners.ini` on `main` (the GitHub web
+editor is enough); installers that are already out there read it at their next start.
 
-Besides exact names, `runners.txt` holds name patterns (`runner larp*.exe Larp fork`, the same ones VISE's own
-installer uses) and `skip` lines for launchers. A pattern match only counts when the program loads `xinput1_4.dll`
-(so ASUS Aura's service is no "aura*" runner). A folder with no known name still counts when VISE is in it
-(`xinput1_4.dll` + `vise_core.dll`), or when a program of 1 MB or more there loads `xinput1_4.dll` and `d3d12.dll`,
-as every larp fork does. "Add folder" stays for everything else.
+Besides exact names, the list holds name patterns (`program = larp*.exe`, the same ones VISE's own installer uses).
+A pattern match only counts when the program loads `xinput1_4.dll` (so ASUS Aura's service is no "aura*" runner).
+A folder with no known name still counts when VISE is in it (`xinput1_4.dll` + `vise_core.dll`), or when a program
+of 1 MB or more there loads `xinput1_4.dll` and `d3d12.dll`, as every larp fork does. Runners that are running right
+now are always found. "Add folder" stays for everything else.
 
-## Conflicting mods: `conflicts.txt`
+## Conflicting mods: `conflicts.ini`
 
-[`conflicts.txt`](conflicts.txt) lists files that are known to get in the way (`conflict <file> | <why>`, the file
-name may hold `*` and `?`). It is read the same three ways as `runners.txt`. Only add what is known to clash.
+[`conflicts.ini`](conflicts.ini) lists files known to get in the way, one `[section]` per problem with `file =`
+(relative to the runner folder, `*` and `?` allowed in the file name) and `why =` (what the player reads on the
+Check page). It is read the same three ways as `runners.ini`. Only add what is known to clash.
 
 ## Building
 

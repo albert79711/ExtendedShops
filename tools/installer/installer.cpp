@@ -1,8 +1,8 @@
 // ExtendedShops installer.
 //
 // One window, five steps: what gets installed, what the mod does, where to install (runner folders found
-// on their own from runners.txt, or picked by hand), the install itself (saves backed up first) and a check of
-// each folder afterwards (VISE, the files, mods from conflicts.txt). The mod's files are built into
+// on their own from runners.ini, or picked by hand), the install itself (saves backed up first) and a check of
+// each folder afterwards (VISE, the files, mods from conflicts.ini). The mod's files are built into
 // this .exe (resource "PAYLOAD", made by pack_payload.py) and copied next to the runner's .exe, so a runner
 // folder gets plugins\ExtendedShops.asi and plugins\ExtendedShops\...  Files the mod writes itself
 // (ExtendedShops.ini, logs, lists) are never in the payload, so an update keeps the player's settings.
@@ -59,8 +59,8 @@ namespace {
 
 const wchar_t* const kVersion = L"" ES_VERSION;
 const wchar_t* const kRunnersUrlHost = L"raw.githubusercontent.com";
-const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/runners.txt";
-const wchar_t* const kConflictsUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/conflicts.txt";
+const wchar_t* const kRunnersUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/runners.ini";
+const wchar_t* const kConflictsUrlPath = L"/iMex6K/ExtendedShops/main/tools/installer/conflicts.ini";
 const wchar_t* const kViseUrl = L"https://github.com/letilav0/VISE/releases/latest";
 const wchar_t* const kSaveWarning =
     L"Before you remove it: in the game, take off every mod style (barber: Remove Mod Styles) and save. A save made "
@@ -281,105 +281,142 @@ bool load_payload() {
 }
 
 // ---------------------------------------------------------------------------------------------------------
-// Runner list (runners.txt) and folder search
+// Runner list (runners.ini, conflicts.ini) and folder search
 // ---------------------------------------------------------------------------------------------------------
 
-struct RunnerList {
-    std::vector<std::pair<std::wstring, std::wstring>> exes;  // lower-case exe name or pattern (larp*.exe), shown name
-    std::vector<std::wstring> looks;
-    std::vector<std::wstring> subs;
-    std::vector<std::wstring> skips;  // lower-case patterns of programs that are never the runner (launchers)
-    std::vector<std::wstring> saves;  // where runners keep their saves (<runner>, <exe>, %ENV%)
-    std::set<std::wstring> tested;    // lower-case exe names or patterns the mod is known to work with
-    std::vector<std::pair<std::wstring, std::wstring>> runner_saves;  // "runner ... | saves <folder>": exe, folder
-    std::vector<std::pair<std::wstring, std::wstring>> conflicts;  // conflicts.txt: path pattern, why it is a problem
+// One [section] of an ini-style list: its name and its "key = value" lines in order (a key may repeat).
+// Lines starting with ; or # are notes.
+struct IniSection {
+    std::wstring name;
+    std::vector<std::pair<std::wstring, std::wstring>> values;  // lower-case key, value
 
+    std::vector<std::wstring> all(const wchar_t* key) const {
+        std::vector<std::wstring> out;
+        for (auto& [k, v] : values)
+            if (k == key && !v.empty()) out.push_back(v);
+        return out;
+    }
+    bool has(const wchar_t* key) const { return !all(key).empty(); }
+};
+
+std::vector<IniSection> parse_ini(const std::string& text) {
+    std::vector<IniSection> out;
+    std::wstring all = widen(text);
+    for (size_t start = 0; start <= all.size();) {
+        size_t end = all.find(L'\n', start);
+        if (end == std::wstring::npos) end = all.size();
+        std::wstring line = trim(all.substr(start, end - start));
+        start = end + 1;
+        if (line.empty() || line[0] == L';' || line[0] == L'#') continue;
+        if (line.front() == L'[' && line.back() == L']') {
+            out.push_back(IniSection{trim(line.substr(1, line.size() - 2)), {}});
+            continue;
+        }
+        size_t eq = line.find(L'=');
+        if (eq == std::wstring::npos || out.empty()) continue;
+        out.back().values.emplace_back(lower(trim(line.substr(0, eq))), trim(line.substr(eq + 1)));
+    }
+    return out;
+}
+
+bool is_yes(const std::wstring& v) {
+    std::wstring l = lower(v);
+    return l == L"yes" || l == L"true" || l == L"1" || l == L"on" || l == L"ja";
+}
+
+// A runner from runners.ini: [Name] with its programs, whether it is tested and its own save folders.
+struct RunnerKind {
+    std::wstring name;
+    std::vector<std::wstring> programs;  // lower case, may hold * and ?
+    bool tested = false;
+    std::vector<std::wstring> saves;
+};
+
+// A problem from conflicts.ini: [Name] with its files and what the player reads.
+struct Conflict {
+    std::wstring name;
+    std::vector<std::wstring> files;
+    std::wstring why;
+};
+
+struct RunnerList {
+    std::vector<RunnerKind> kinds;
+    std::vector<std::wstring> looks;  // [Search] folder
+    std::vector<std::wstring> subs;   // [Search] subfolder
+    std::vector<std::wstring> skips;  // [Ignore] program, lower case
+    std::vector<std::wstring> saves;  // [Save folders] folder (<runner>, <exe>, %ENV%)
+    std::vector<Conflict> conflicts;  // conflicts.ini
+
+    // Reads one runners.ini or conflicts.ini. A section with the name of one read before changes that one:
+    // its lines replace "tested" and "why" and add programs, save folders and files. So the copy next to the
+    // setup can change a built-in runner with just "[Vodka]" and "tested = no".
     void add_text(const std::string& text) {
-        std::wstring all = widen(text);
-        size_t start = 0;
-        while (start <= all.size()) {
-            size_t end = all.find(L'\n', start);
-            if (end == std::wstring::npos) end = all.size();
-            std::wstring line = all.substr(start, end - start);
-            start = end + 1;
-            size_t hash = line.find(L'#');
-            if (hash != std::wstring::npos) line.resize(hash);
-            line = trim(line);
-            if (line.empty()) continue;
-            size_t sp = line.find_first_of(L" \t");
-            if (sp == std::wstring::npos) continue;
-            std::wstring kind = lower(line.substr(0, sp));
-            std::wstring rest = trim(line.substr(sp));
-            if (kind == L"runner") {
-                add_runner(rest);
-            } else if (kind == L"look") {
-                if (std::find(looks.begin(), looks.end(), rest) == looks.end()) looks.push_back(rest);
-            } else if (kind == L"tested") {
-                tested.insert(lower(rest));
-            } else if (kind == L"untested") {
-                tested.erase(lower(rest));
-            } else if (kind == L"sub") {
-                if (std::find(subs.begin(), subs.end(), rest) == subs.end()) subs.push_back(rest);
-            } else if (kind == L"skip") {
-                if (std::find(skips.begin(), skips.end(), lower(rest)) == skips.end()) skips.push_back(lower(rest));
-            } else if (kind == L"saves") {
-                if (std::find(saves.begin(), saves.end(), rest) == saves.end()) saves.push_back(rest);
-            } else if (kind == L"conflict") {
-                size_t bar = rest.find(L'|');
-                std::wstring path = trim(rest.substr(0, bar)), why = bar == std::wstring::npos ? L"" : trim(rest.substr(bar + 1));
-                bool known = false;
-                for (auto& c : conflicts) known |= lower(c.first) == lower(path);
-                if (!known && !path.empty() && path.find(L"..") == std::wstring::npos) conflicts.emplace_back(path, why);
+        auto add_unique = [](std::vector<std::wstring>& to, const std::wstring& v) {
+            if (std::find(to.begin(), to.end(), v) == to.end()) to.push_back(v);
+        };
+        for (const auto& sec : parse_ini(text)) {
+            std::wstring key = lower(sec.name);
+            if (key == L"search") {
+                for (auto& v : sec.all(L"folder")) add_unique(looks, v);
+                for (auto& v : sec.all(L"subfolder")) add_unique(subs, v);
+            } else if (key == L"ignore") {
+                for (auto& v : sec.all(L"program")) add_unique(skips, lower(v));
+            } else if (key == L"save folders") {
+                for (auto& v : sec.all(L"folder")) add_unique(saves, v);
+            } else if (sec.has(L"file") || conflict_named(key)) {
+                Conflict* c = conflict_named(key);
+                if (!c) c = &conflicts.emplace_back(Conflict{sec.name, {}, {}});
+                for (auto& f : sec.all(L"file"))
+                    if (f.find(L"..") == std::wstring::npos) add_unique(c->files, f);
+                if (sec.has(L"why")) c->why = sec.all(L"why").back();
+            } else {
+                RunnerKind* k = kind_named(key);
+                if (!k && !sec.has(L"program")) continue;  // a change for a runner nobody listed
+                if (!k) k = &kinds.emplace_back(RunnerKind{sec.name, {}, false, {}});
+                for (auto& v : sec.all(L"program")) add_unique(k->programs, lower(v));
+                if (sec.has(L"tested")) k->tested = is_yes(sec.all(L"tested").back());
+                for (auto& v : sec.all(L"saves")) add_unique(k->saves, v);
             }
         }
     }
 
-    // "runner <exe> <Name> | tested | saves <folder>": the options after | are optional. A later line for the
-    // same exe changes its name and adds its options, so a runners.txt next to the installer can change a runner
-    // that is built in.
-    void add_runner(const std::wstring& line) {
-        std::vector<std::wstring> parts;
-        for (size_t at = 0;;) {
-            size_t bar = line.find(L'|', at);
-            parts.push_back(trim(line.substr(at, bar == std::wstring::npos ? std::wstring::npos : bar - at)));
-            if (bar == std::wstring::npos) break;
-            at = bar + 1;
-        }
-        size_t sp = parts[0].find_first_of(L" \t");
-        std::wstring exe = lower(sp == std::wstring::npos ? parts[0] : parts[0].substr(0, sp));
-        std::wstring name = sp == std::wstring::npos ? exe : trim(parts[0].substr(sp));
-        if (exe.empty()) return;
-        bool known = false;
-        for (auto& e : exes)
-            if (e.first == exe) {
-                known = true;
-                if (sp != std::wstring::npos) e.second = name;
-            }
-        if (!known) exes.emplace_back(exe, name);
-        for (size_t i = 1; i < parts.size(); ++i) {
-            std::wstring opt = lower(parts[i].substr(0, parts[i].find_first_of(L" \t")));
-            std::wstring arg = parts[i].size() > opt.size() ? trim(parts[i].substr(opt.size())) : std::wstring();
-            if (opt == L"tested") tested.insert(exe);
-            else if (opt == L"untested") tested.erase(exe);
-            else if (opt == L"saves" && !arg.empty()) runner_saves.emplace_back(exe, arg);
-        }
+    RunnerKind* kind_named(const std::wstring& name_lower) {
+        for (auto& k : kinds)
+            if (lower(k.name) == name_lower) return &k;
+        return nullptr;
+    }
+    Conflict* conflict_named(const std::wstring& name_lower) {
+        for (auto& c : conflicts)
+            if (lower(c.name) == name_lower) return &c;
+        return nullptr;
+    }
+
+    // The runner `exe_lower` belongs to: an exact program name first (in list order), then a name with *.
+    // Null when it is none, or a program from [Ignore] (launchers).
+    const RunnerKind* kind_of(const std::wstring& exe_lower) const {
+        if (exe_lower.empty() || skipped(exe_lower)) return nullptr;
+        for (auto& k : kinds)
+            for (auto& p : k.programs)
+                if (!is_pattern(p) && p == exe_lower) return &k;
+        for (auto& k : kinds)
+            for (auto& p : k.programs)
+                if (is_pattern(p) && wildcard_match(p.c_str(), exe_lower.c_str())) return &k;
+        return nullptr;
     }
 
     bool is_tested(const std::wstring& exe_lower) const {
-        for (auto& t : tested)
-            if (wildcard_match(t.c_str(), exe_lower.c_str())) return true;
-        return false;
+        const RunnerKind* k = kind_of(exe_lower);
+        return k && k->tested;
     }
 
-    // The "saves" places for one runner: the general ones, then the ones given on its own runner line.
+    // Where one runner may keep its saves: [Save folders], then the runner's own "saves" lines.
     std::vector<std::wstring> saves_for(const std::wstring& exe_lower) const {
         std::vector<std::wstring> out = saves;
-        for (auto& [pattern, folder] : runner_saves)
-            if (!exe_lower.empty() && wildcard_match(pattern.c_str(), exe_lower.c_str())) out.push_back(folder);
+        if (const RunnerKind* k = kind_of(exe_lower)) out.insert(out.end(), k->saves.begin(), k->saves.end());
         return out;
     }
 
-    bool is_pattern(const std::wstring& e) const { return e.find_first_of(L"*?") != std::wstring::npos; }
+    static bool is_pattern(const std::wstring& e) { return e.find_first_of(L"*?") != std::wstring::npos; }
 
     bool skipped(const std::wstring& exe_lower) const {
         for (auto& p : skips)
@@ -387,21 +424,26 @@ struct RunnerList {
         return false;
     }
 
-    // How well `exe_lower` fits the list: exact names first (in list order), then name patterns; SIZE_MAX = not
-    // a runner. A launcher that matches a "skip" line is never one.
+    // How well `exe_lower` fits the list: 0 = an exact program name, 1 = a name with *, SIZE_MAX = no runner.
     size_t rank_of(const std::wstring& exe_lower) const {
-        if (skipped(exe_lower)) return SIZE_MAX;
-        for (size_t i = 0; i < exes.size(); ++i)
-            if (!is_pattern(exes[i].first) && exes[i].first == exe_lower) return i;
-        for (size_t i = 0; i < exes.size(); ++i)
-            if (is_pattern(exes[i].first) && wildcard_match(exes[i].first.c_str(), exe_lower.c_str())) return exes.size() + i;
-        return SIZE_MAX;
+        const RunnerKind* k = kind_of(exe_lower);
+        if (!k) return SIZE_MAX;
+        for (auto& p : k->programs)
+            if (p == exe_lower) return 0;
+        return 1;
+    }
+
+    bool is_exact(size_t rank) const { return rank == 0; }
+
+    size_t program_count() const {
+        size_t n = 0;
+        for (auto& k : kinds) n += k.programs.size();
+        return n;
     }
 
     const std::wstring* name_of(const std::wstring& exe_lower) const {
-        size_t r = rank_of(exe_lower);
-        if (r == SIZE_MAX) return nullptr;
-        return &exes[r < exes.size() ? r : r - exes.size()].second;
+        const RunnerKind* k = kind_of(exe_lower);
+        return k ? &k->name : nullptr;
     }
 };
 
@@ -453,8 +495,8 @@ struct Runner {
     bool allstyles = false;   // the old AllStyles.asi is still there
     bool running = false;
     bool checked = false;
-    bool tested = false;      // the mod is known to work with this runner (runners.txt "tested")
-    bool no_saves = false;    // no saves in any "saves" place of runners.txt: the install can't back them up
+    bool tested = false;      // the mod is known to work with this runner (runners.ini "tested = yes")
+    bool no_saves = false;    // no saves in any "saves" place of runners.ini: the install can't back them up
 };
 
 // The mod's version as stored in its .asi: a lone "0.32.158"-style string (nothing else in the file looks like
@@ -626,7 +668,7 @@ private:
         r.name = name ? *name : !exe.empty() ? file_stem(exe) : n.substr(n.find_last_of(L'\\') + 1);
         r.source = source;
         r.running = running;
-        r.tested = !exe.empty() && list_.is_tested(lower(exe));
+        r.tested = list_.is_tested(lower(exe));
         found_.push_back(r);
     }
 
@@ -654,7 +696,7 @@ private:
     // A name pattern (aura*.exe) also fits programs that are no runner at all (ASUS Aura's service): those
     // only count when they load xinput1_4.dll, the file VISE puts beside a runner.
     bool fits_pattern_match(const std::wstring& path, size_t rank) const {
-        if (rank < list_.exes.size()) return true;  // an exact name
+        if (list_.is_exact(rank)) return true;
         auto imports = pe_imports(path);
         return std::find(imports.begin(), imports.end(), "xinput1_4.dll") != imports.end();
     }
@@ -784,11 +826,11 @@ private:
     ULONGLONG start_ = 0;
 };
 
-// runners.txt and conflicts.txt, each built in, the newest copy on GitHub and the one next to the installer.
+// runners.ini and conflicts.ini, each built in, the newest copy on GitHub and the one next to the installer.
 RunnerList build_runner_list(bool online) {
     RunnerList list;
-    for (auto [id, file, url, marker] : {std::tuple{IDR_RUNNERS, L"runners.txt", kRunnersUrlPath, "runner "},
-                                         std::tuple{IDR_CONFLICTS, L"conflicts.txt", kConflictsUrlPath, "conflict "}}) {
+    for (auto [id, file, url, marker] : {std::tuple{IDR_RUNNERS, L"runners.ini", kRunnersUrlPath, "program"},
+                                         std::tuple{IDR_CONFLICTS, L"conflicts.ini", kConflictsUrlPath, "file"}}) {
         // the player's own file last, so its lines win (a runner set to tested, its save folder, a new name)
         list.add_text(load_resource(id));
         if (online) list.add_text(fetch_online_list(url, marker));
@@ -1149,7 +1191,7 @@ struct InstallStep {
 // ---------------------------------------------------------------------------------------------------------
 // Save backup. Before the mod goes into a runner, the runner's saves are copied into
 // %LOCALAPPDATA%\ExtendedShops\Save backups\<save folder>\<date time>\, and only the newest three stay.
-// Where runners keep saves comes from the "saves" lines in runners.txt; larp and its forks use
+// Where runners keep saves comes from the "saves" lines and [Save folders] in runners.ini; larp and its forks use
 // <data>\<title id>\saves and <data>\<title id>\storage (both are needed to bring a save back).
 // ---------------------------------------------------------------------------------------------------------
 
@@ -1460,7 +1502,7 @@ bool install_into(Runner r, bool want_vise, const RunnerList& list, std::set<std
 // Install check: after the files are in, look at the folder again the way the game will see it.
 // ---------------------------------------------------------------------------------------------------------
 
-// Files in `dir` that match a conflicts.txt pattern ("mods\\ExtendedShops.asi", "plugins\\ExtendedShops?*.asi").
+// Files in `dir` that match a conflicts.ini pattern ("mods\\ExtendedShops.asi", "plugins\\ExtendedShops?*.asi").
 // The name is matched here as well, because FindFirstFile also matches the old 8.3 short names.
 std::vector<std::wstring> conflict_matches(const std::wstring& dir, const std::wstring& pattern) {
     std::vector<std::wstring> out;
@@ -1501,13 +1543,16 @@ void check_install(Runner r, const RunnerList& list, const BackupResult& backup,
     else report(InstallStep{false, L"The folder reports ExtendedShops " + (r.es_version.empty() ? std::wstring(L"(none)") : widen(r.es_version)) +
                                        L", not " + kVersion});
 
-    // Other mods known to get in the way (conflicts.txt).
+    // Other mods known to get in the way (conflicts.ini).
     int found = 0;
-    for (const auto& [pattern, why] : list.conflicts)
-        for (const auto& rel : conflict_matches(r.dir, pattern)) {
-            ++found;
-            report(InstallStep{false, rel + L": " + (why.empty() ? std::wstring(L"known to clash with ExtendedShops") : why), true});
-        }
+    std::set<std::wstring> said;  // one note per file, even when two sections name it
+    for (const auto& c : list.conflicts)
+        for (const auto& pattern : c.files)
+            for (const auto& rel : conflict_matches(r.dir, pattern)) {
+                if (!said.insert(lower(rel)).second) continue;
+                ++found;
+                report(InstallStep{false, rel + L": " + (c.why.empty() ? std::wstring(L"known to clash with ExtendedShops") : c.why), true});
+            }
     if (!found) report(InstallStep{true, L"No known conflicting mods in this runner folder"});
 
     if (backup.none_found) report(InstallStep{false, L"No save backup: no saves were found in the usual places", true});
@@ -2137,8 +2182,8 @@ void draw_sidebar(Graphics& gc, float H) {
     // Quiet links at the bottom.
     float ly = H - g.s(24) - g.s(32);
     link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
-    if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.txt: tested, save folders, names
-        link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Runner settings (runners.txt)", HOT_OWN_RUNNERS);
+    if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.ini: tested, save folders, names
+        link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
 }
 
 // ---- pages ----
@@ -2782,31 +2827,49 @@ void redraw() { InvalidateRect(g.hwnd, nullptr, FALSE); }
 
 // ---- actions ----
 
-// The player's own runners.txt next to the installer: its lines are read last, so they change the built-in
+// The player's own runners.ini next to the installer: its lines are read last, so they change the built-in
 // list. "Runner settings" writes this starter file when there is none and opens it in Notepad.
 const char* const kOwnRunnersTemplate =
-    "# Your own runner settings for the ExtendedShops setup.\r\n"
-    "# This file sits next to the setup program. The setup reads it after its built-in list, so a line here\r\n"
-    "# changes or adds to that list. Save the file, then press \"Search again\" in the setup.\r\n"
-    "# The full list with every line type: https://github.com/iMex6K/ExtendedShops/blob/main/tools/installer/runners.txt\r\n"
-    "#\r\n"
-    "# A runner, with options after | (all optional):\r\n"
-    "#   runner <program.exe> <Name shown> | tested | saves <folder with the save data>\r\n"
-    "#     tested   = shown as tested instead of \"Untested\"   (untested = the other way round)\r\n"
-    "#     saves    = where this runner keeps its saves; the setup backs them up before each install.\r\n"
-    "#                The folder holds <title id>\\saves, e.g. %LOCALAPPDATA%\\larp\\data\r\n"
-    "#                <runner> = the runner's folder, <exe> = its program name without .exe\r\n"
-    "# More places to search:   look <folder>      (* = any folder name, ?:\\ = every drive)\r\n"
-    "# A program that is never the runner:   skip <program.exe>\r\n"
-    "#\r\n"
-    "# Examples (remove the # in front to use one):\r\n"
-    "# runner vodka.exe Vodka | tested | saves %LOCALAPPDATA%\\larp\\data\r\n"
-    "# runner whiskey.exe Whiskey | tested\r\n"
-    "# runner myfork.exe My fork | saves <runner>\\..\\data\r\n"
-    "# look D:\\Spiele\\*\r\n";
+    "; Your own runner settings for the ExtendedShops setup.\r\n"
+    ";\r\n"
+    "; This file sits next to the setup program. The setup reads it after its built-in list, so what you\r\n"
+    "; write here changes or adds to that list. Save the file, then press \"Search again\" in the setup.\r\n"
+    "; Lines starting with ; are notes. Remove the ; in front of a line to use it.\r\n"
+    "; The full built-in list: https://github.com/iMex6K/ExtendedShops/blob/main/tools/installer/runners.ini\r\n"
+    ";\r\n"
+    "; One [section] per runner. The [name] is shown in the setup. Use the same name as in the built-in\r\n"
+    "; list to change that runner (LarpCity, Vodka, Whiskey, VIctory ...).\r\n"
+    ";\r\n"
+    ";   program = the runner's program (vodka.exe). * and ? are allowed: larp*.exe\r\n"
+    ";   tested  = yes  -> shown as \"Tested\"     no -> \"Untested\"\r\n"
+    ";   saves   = the folder with this runner's saves. The setup backs them up before each install.\r\n"
+    ";             It holds <title id>\\saves, e.g. %LOCALAPPDATA%\\larp\\data\r\n"
+    ";             <runner> = the runner's own folder, e.g. <runner>\\..\\data\r\n"
+    "\r\n"
+    "; Mark a built-in runner as tested:\r\n"
+    ";[Whiskey]\r\n"
+    ";tested = yes\r\n"
+    "\r\n"
+    "; Tell the setup where a runner keeps its saves:\r\n"
+    ";[Vodka]\r\n"
+    ";saves = %LOCALAPPDATA%\\larp\\data\r\n"
+    "\r\n"
+    "; A runner the setup does not know yet:\r\n"
+    ";[My fork]\r\n"
+    ";program = myfork.exe\r\n"
+    ";tested  = yes\r\n"
+    ";saves   = <runner>\\..\\data\r\n"
+    "\r\n"
+    "; More folders to search (* = any folder name, ?:\\ = every drive):\r\n"
+    ";[Search]\r\n"
+    ";folder = D:\\Spiele\\*\r\n"
+    "\r\n"
+    "; Programs that are never the runner:\r\n"
+    ";[Ignore]\r\n"
+    ";program = mytool.exe\r\n";
 
 void open_own_runner_list(HWND owner) {
-    std::wstring file = join(exe_dir(), L"runners.txt");
+    std::wstring file = join(exe_dir(), L"runners.ini");
     if (!file_exists(file)) {
         std::wstring err;
         if (!write_file_atomic(file, kOwnRunnersTemplate, std::strlen(kOwnRunnersTemplate), err)) {
@@ -3273,7 +3336,7 @@ int run_cli(int argc, wchar_t** argv) {
         if (!out) return 2;
         RunnerList list = build_runner_list(argc < 4 || std::wstring(argv[3]) != L"--offline");
         append_line(out, L"# conflicts " + std::to_wstring(list.conflicts.size()) + L", save places " + std::to_wstring(list.saves.size()));
-        append_line(out, L"# runner exes " + std::to_wstring(list.exes.size()) + L", looks " +
+        append_line(out, L"# runners " + std::to_wstring(list.kinds.size()) + L", programs " + std::to_wstring(list.program_count()) + L", looks " +
                              std::to_wstring(list.looks.size()) + L", subs " + std::to_wstring(list.subs.size()));
         Finder f(list);
         for (const auto& r : f.run()) {
