@@ -231,6 +231,34 @@ bool (*g_purchase_fix)(uint32_t) = nullptr;
 thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
+
+// The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003); the menu's own checks at
+// highlighting carry 1 or 2 in the high half.
+bool is_purchase_check(const NativeCallContext* c)
+{
+    return (c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u);
+}
+
+// 1.1.0-dev.126 (Nico 2026-12-15: "tiles are bought by themselves when I stay on them"): in a style shop the game
+// started purchases with its menu's confirm but no press of the player, each time shortly after the mod's own
+// arrow-key hop or the click that only brought the window back (input_device_unasked_confirm). Such a purchase is
+// refused with the game's own "not unlocked for purchase" answer: nothing is paid or booked, the player presses again.
+// Every other purchase, and anything outside a style shop (picked-up cash and loot, issue 150), is left alone.
+bool refuse_purchase_nobody_asked_for(NativeCallContext* c)
+{
+    if (!is_purchase_check(c) || !shop_menu_open())
+        return false;
+    const std::string why = input_device_unasked_confirm();
+    if (why.empty())
+        return false;
+    c->result[0] = 0xB1362542u;
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 50)
+        log_warn(LogArea::Shop, "SHOP-W05",
+                 "a purchase the shop started without a press was refused, nothing paid or booked (" + why +
+                     "; presses: " + input_device_recent(3000) + ")");
+    return true;
+}
 uint64_t with_low(uint64_t v, uint32_t key) { return (v & 0xFFFFFFFF00000000ull) | key; }
 
 // Calls the game's handler with `key` in place of the low half of argument 0.
@@ -1102,6 +1130,11 @@ void detour(NativeCallContext* c)
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
         t_reset_tile_checked = 0;
         call_with_alias(I, c);
+        if (refuse_purchase_nobody_asked_for(c)) {
+            t_reset_tile_checked = 0; // a remove tile's work is not done either
+            on_purchase_checked(1);
+            return;
+        }
         if (const uint32_t tile = t_reset_tile_checked) {
             t_reset_tile_checked = 0;
             if (g_dev_log)
@@ -1114,7 +1147,7 @@ void detour(NativeCallContext* c)
         }
         // The check inside a purchase's transaction names the bare inventory (C0000002 / C0000003; the menu's own
         // checks at highlighting carry 1 or 2 in the high half): the purchase black box is written (developer).
-        if ((c->args[0] >> 32) == 0 && (low(c->args[0]) == 0xC0000002u || low(c->args[0]) == 0xC0000003u)) {
+        if (is_purchase_check(c)) {
             wide_trace_purchase_started("purchase started (presses: " + input_device_recent(5000) + ")");
             if (g_dev_log)
                 trace_item_natives(20000); // what the purchase changes (research, developer)
