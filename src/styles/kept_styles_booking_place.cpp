@@ -41,11 +41,16 @@ void log_item_places(uint32_t inventory, const std::vector<uint32_t>& items)
         uint64_t guid[2];
         const bool there = placed && inventory_guid_under(inventory, place.parent, item, place.slot, guid);
         const uint32_t like = virtual_template(item);
-        log("booking: place of %08X in inventory %08X: count %u, equipped %d, guid there %s, all places the game "
-            "lists:%s, for its template %08X:%s",
-            item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
-            there ? guid_text(guid).c_str() : "none", booking_places_text(inventory, item).c_str(), like,
-            like ? booking_places_text(inventory, like).c_str() : " -");
+        char head[160];
+        std::snprintf(head, sizeof head,
+                      "booking: place of %08X in inventory %08X: count %u, equipped %d, guid there %s, places listed:",
+                      item, inventory, inventory_item_count(inventory, item), inventory_item_equipped(inventory, item),
+                      there ? guid_text(guid).c_str() : "none");
+        char tail[40];
+        std::snprintf(tail, sizeof tail, ", for its template %08X:", like);
+        if (g_log)
+            g_log(head + booking_places_text(inventory, item) + tail +
+                  (like ? booking_places_text(inventory, like) : std::string(" -")));
     }
 }
 
@@ -70,8 +75,12 @@ void log_slot_children(uint32_t inventory, const char* when)
             }
             line += "]";
         }
-        log("inventory %08X %s: slot %08X under the appearance parent holds %zu:%s", inventory, when, slot,
-            children.size(), line.c_str());
+        char head[120];
+        std::snprintf(head, sizeof head,
+                      "inventory %08X %s: slot %08X under the appearance parent holds %zu:", inventory, when, slot,
+                      children.size());
+        if (g_log)
+            g_log(head + line);
     }
 }
 
