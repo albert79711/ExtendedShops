@@ -295,36 +295,38 @@ void sha256_matches_the_known_values()
     CHECK(sha256_from_text("sha256:BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD") ==
           "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     CHECK(sha256_from_text("sha1:abc").empty());
-    void recorder_keeps_events_and_mutes_chatty_natives()
-    {
-        RecorderFilter f(4);
-        // first call: an event; the same native every frame after it: not
-        CHECK(f.judge(0, 5000, true, 7, 0) == RecorderVerdict::Event);
-        CHECK(f.judge(0, 5016, true, 7, 0) == RecorderVerdict::Skip);
-        // a small answer that changed: an event; a big one (a pointer) that changed: not
-        CHECK(f.judge(0, 5032, true, 8, 0) == RecorderVerdict::Event);
-        CHECK(f.judge(1, 5000, true, 0x7FF600001000ull, 0) == RecorderVerdict::Event);
-        CHECK(f.judge(1, 5016, true, 0x7FF600002000ull, 0) == RecorderVerdict::Skip);
-        // quiet for more than a second: an event again
-        CHECK(f.judge(1, 6100, true, 0x7FF600003000ull, 0) == RecorderVerdict::Event);
-        // in a scene the first call of every native is kept, once per scene
-        CHECK(f.judge(1, 6116, true, 0x7FF600004000ull, 3) == RecorderVerdict::FirstInScene);
-        CHECK(f.judge(1, 6132, true, 0x7FF600005000ull, 3) == RecorderVerdict::Skip);
-        CHECK(f.judge(1, 6148, true, 0x7FF600006000ull, 4) == RecorderVerdict::FirstInScene);
-        // a native whose answer flips every frame is muted once it passes the limit, then skipped
-        int events = 0, muted = 0;
-        for (uint64_t i = 0; i < 200; ++i) {
-            const RecorderVerdict v = f.judge(2, 20000 + i * 16, true, i % 2, 0);
-            events += v == RecorderVerdict::Event;
-            muted += v == RecorderVerdict::Muted;
-        }
-        CHECK(events == static_cast<int>(RecorderFilter::kMostEventsPerWindow));
-        CHECK(muted == 1);
-        CHECK(f.judge(2, 20000 + 200 * 16 + RecorderFilter::kMuteMs, true, 5, 0) == RecorderVerdict::Event);
-        CHECK(f.judge(9, 1000, true, 0, 0) == RecorderVerdict::Skip); // no such slot
-        CHECK(RecorderFilter::is_math_native("MISC::_VECTOR_ADD"));
-        CHECK(!RecorderFilter::is_math_native("PED::GET_PED_DRAWABLE"));
+}
+
+void recorder_keeps_events_and_mutes_chatty_natives()
+{
+    RecorderFilter f(4);
+    // first call: an event; the same native every frame after it: not
+    CHECK(f.judge(0, 5000, true, 7, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(0, 5016, true, 7, 0) == RecorderVerdict::Skip);
+    // a small answer that changed: an event; a big one (a pointer) that changed: not
+    CHECK(f.judge(0, 5032, true, 8, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5000, true, 0x7FF600001000ull, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(1, 5016, true, 0x7FF600002000ull, 0) == RecorderVerdict::Skip);
+    // quiet for more than a second: an event again
+    CHECK(f.judge(1, 6100, true, 0x7FF600003000ull, 0) == RecorderVerdict::Event);
+    // in a scene the first call of every native is kept, once per scene
+    CHECK(f.judge(1, 6116, true, 0x7FF600004000ull, 3) == RecorderVerdict::FirstInScene);
+    CHECK(f.judge(1, 6132, true, 0x7FF600005000ull, 3) == RecorderVerdict::Skip);
+    CHECK(f.judge(1, 6148, true, 0x7FF600006000ull, 4) == RecorderVerdict::FirstInScene);
+    // a native whose answer flips every frame is muted once it passes the limit, then skipped
+    int events = 0, muted = 0;
+    for (uint64_t i = 0; i < 200; ++i) {
+        const RecorderVerdict v = f.judge(2, 20000 + i * 16, true, i % 2, 0);
+        events += v == RecorderVerdict::Event;
+        muted += v == RecorderVerdict::Muted;
     }
+    CHECK(events == static_cast<int>(RecorderFilter::kMostEventsPerWindow));
+    CHECK(muted == 1);
+    CHECK(f.judge(2, 20000 + 200 * 16 + RecorderFilter::kMuteMs, true, 5, 0) == RecorderVerdict::Event);
+    CHECK(f.judge(9, 1000, true, 0, 0) == RecorderVerdict::Skip); // no such slot
+    CHECK(RecorderFilter::is_math_native("MISC::_VECTOR_ADD"));
+    CHECK(!RecorderFilter::is_math_native("PED::GET_PED_DRAWABLE"));
+}
 
 } // namespace
 
