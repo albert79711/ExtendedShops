@@ -371,7 +371,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see below) |
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
 | **Logs** | Open the log folder, remove old logs, clear all logs; the log files with their sizes |
-| **About** | Version, **Report a problem** (a report file for bug reports), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
+| **About** | Version, **Report a problem on GitHub** (logs as a zip, opens the bug report form), mod info, worn styles panel, reset to the recommended settings; updates (check now, download, install) |
 
 Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
 to the other one. The column not in use is drawn faded.
@@ -548,7 +548,7 @@ All in `bin\plugins\ExtendedShops\`:
 | `esconvert.exe`, `convert_models.txt` | The converter and the list of models it converts |
 | `converted.txt`, `convert_*.txt`, folder `converted\` | What the converter fitted, its progress and its errors, and the fitted copies |
 | `reported_styles.txt` | Styles you reported as looking wrong |
-| `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
+| `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Written from the About page, for bug reports |
 | `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Your sorting from the Sort & check page: styles moved to another tab, styles checked for copies, the export of both |
 | `logo.png`, `symbol.png` | Tile picture and symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | From the setup program: the list of installed files and the uninstaller |
@@ -616,8 +616,13 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
-**Report a problem** writes a report file into `plugins\ExtendedShops\reports\` (version, runner, settings, worn styles, the end of
-`vise.log`, `summary.txt`, the end of `ExtendedShops.log` and of every part's log; nothing is sent). Attach it, or add by hand:
+**Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,
+runner, settings, worn styles, the end of `vise.log`) and every log of this and the last session (`ExtendedShops.log`,
+`logs\*.log`, `summary.txt`, the `.previous` files; the archive stays home). Your Windows user name in paths and the
+computer name are replaced by `<user>` and `<pc>`. Then the bug report form opens in your browser (version, runner and
+start already filled in), the folder opens with the zip marked, and the zip is on the clipboard. The mod sends nothing:
+drag the zip into the form (or paste it with Ctrl+V), write what happened and submit. A web address cannot carry a file,
+and GitHub takes attachments only from your signed-in browser. Without the menu, add by hand:
 
 1. `ExtendedShops.log` and the folder `logs` from `bin\plugins\ExtendedShops\` (after a crash also the
    `.previous.log` files, since the next start begins new logs) and `bin\vise.log`.

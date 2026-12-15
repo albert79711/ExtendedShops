@@ -382,7 +382,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe unten) |
 | **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |
 | **Logs** | Log-Ordner öffnen, alte Logs entfernen, alle Logs leeren; die Log-Dateien mit ihrer Größe |
-| **About** | Version, **Report a problem** (Berichtsdatei für Fehlerberichte), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
+| **About** | Version, **Report a problem on GitHub** (Logs als Zip, öffnet das Fehlerformular), Mod-Info, Panel mit getragenen Styles, alles auf die empfohlenen Werte zurücksetzen; Updates (jetzt prüfen, laden, installieren) |
 
 Die meisten Seiten haben zwei Spalten: hoch / runter bewegen innerhalb einer Spalte, <kbd>X</kbd> / <kbd>□</kbd> oder
 <kbd>Tab</kbd> wechselt in die andere. Die Spalte, die gerade nicht benutzt wird, ist blasser.
@@ -563,7 +563,7 @@ Alle in `bin\plugins\ExtendedShops\`:
 | `esconvert.exe`, `convert_models.txt` | Der Konverter und die Liste der Modelle, die er umwandelt |
 | `converted.txt`, `convert_*.txt`, Ordner `converted\` | Was der Konverter angepasst hat, sein Fortschritt und seine Fehler, und die angepassten Kopien |
 | `reported_styles.txt` | Styles, die du als falsch gemeldet hast |
-| `reports\ExtendedShops_report_<time>.txt`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
+| `reports\ExtendedShops_report_<time>.zip`, `ExtendedShops_worn_styles.txt` | Von der About-Seite geschrieben, für Fehlerberichte |
 | `category_fixes.txt`, `copy_check.txt`, `exports\ExtendedShops_sorting_<time>.txt` | Deine Sortierung von der Seite Sort & check: in andere Tabs verschobene Styles, auf Kopien geprüfte Styles, der Export von beidem |
 | `logo.png`, `symbol.png` | Kachelbild und Symbol |
 | `installed.txt`, `Uninstall ExtendedShops.exe` | Vom Setup-Programm: die Liste der installierten Dateien und der Uninstaller |
@@ -639,9 +639,15 @@ Dateien werden nach 14 Tagen gelöscht. Das Menü des Mods zeigt sie auf der Sei
 > Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
 > bekannt und hängen vom Style ab.
 
-[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods schreibt **About** →
-**Report a problem** eine Berichtsdatei nach `plugins\ExtendedShops\reports\` (Version, Runner, Einstellungen, getragene Styles, das Ende
-der `vise.log`, `summary.txt`, das Ende von `ExtendedShops.log` und von jedem Teil-Log; es wird nichts gesendet). Häng sie an, oder leg von Hand dazu:
+[Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **About** →
+**Report a problem on GitHub** `reports\ExtendedShops_report_<Zeit>.zip` in `plugins\ExtendedShops\`: `report.txt` (Version, Runner,
+Einstellungen, getragene Styles, das Ende der `vise.log`) und alle Logs dieser und der letzten Sitzung (`ExtendedShops.log`,
+`logs\*.log`, `summary.txt`, die `.previous`-Dateien; das Archiv bleibt daheim). Dein Windows-Benutzername in Pfaden und
+der Computername werden durch `<user>` und `<pc>` ersetzt. Dann öffnet sich das Fehlerformular im Browser (Version,
+Runner und Start schon ausgefüllt), der Ordner mit der markierten Zip, und die Zip liegt in der Zwischenablage. Der Mod
+sendet nichts: zieh die Zip ins Formular (oder füg sie mit Strg+V ein), schreib, was passiert ist, und sende ab. Eine
+Webadresse kann keine Datei mitnehmen, und GitHub nimmt Anhänge nur aus deinem angemeldeten Browser. Ohne das Menü leg
+von Hand dazu:
 
 1. `ExtendedShops.log` und den Ordner `logs` aus `bin\plugins\ExtendedShops\` (nach einem Absturz auch die
    `.previous.log`-Dateien, weil der nächste Start neue Logs beginnt) und `bin\vise.log`.

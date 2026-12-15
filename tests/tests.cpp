@@ -18,6 +18,7 @@
 #include "game/sha256.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
+#include "game/zip_file.hpp"
 
 #include <windows.h>
 
@@ -499,6 +500,26 @@ void copies_leave_one_style_of_each_look()
     CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
 }
 
+// The problem report's zip (plugin/plugin_report.cpp): CRC-32 as zip wants it, text shrinks, the archive's frame
+void zip_holds_its_files()
+{
+    using namespace extshops;
+    CHECK(crc32_of("123456789") == 0xCBF43926u);
+    CHECK(crc32_of("") == 0u);
+    std::string log;
+    for (int i = 0; i < 2000; ++i)
+        log += "12:00:00.000 | INFO  | shop  | -        | tile " + std::to_string(i % 37) + " drawn\n";
+    CHECK(deflate_fixed(log).size() * 4 < log.size());
+    CHECK(deflate_fixed("").size() == 2); // header and end of block only
+    const std::string zip = zip_archive({{"report.txt", "hello"}, {"logs/shop.log", log}}, {2026, 12, 15, 19, 30, 10});
+    CHECK(zip.compare(0, 4, "PK\x03\x04") == 0);
+    const size_t end = zip.size() - 22;
+    CHECK(zip.compare(end, 4, "PK\x05\x06") == 0);
+    CHECK(static_cast<unsigned char>(zip[end + 10]) == 2); // two entries
+    CHECK(zip.find("logs/shop.log") != std::string::npos);
+    CHECK(zip.size() < log.size() / 3);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -518,6 +539,7 @@ int main()
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
+    zip_holds_its_files();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

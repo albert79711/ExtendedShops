@@ -769,11 +769,13 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         const bool all = extshops::npc_outfits_loaded(&styles);
         about.rows.push_back(info_row("NPC styles loaded", std::to_string(styles) + (all ? " (all)" : "")));
         about.rows.push_back(
-            action_row("report", "Report a problem: write a report file",
-                       "Writes a report into plugins\\ExtendedShops\\reports (one file per report, older ones "
-                       "stay) and opens that folder: version, game and runner, settings, worn styles and the "
-                       "end of the log. Nothing is sent: write what happened at the top and attach the file to "
-                       "your report (GitHub issue, Discord ...)."));
+            action_row("report", "Report a problem on GitHub",
+                       "Packs a zip into plugins\\ExtendedShops\\reports: a report (version, game and runner, "
+                       "settings, worn styles) and the mod's logs of this and the last session. Your Windows user "
+                       "name in paths and the computer name are replaced. Then the bug report form on GitHub opens "
+                       "in your browser, the folder opens with the zip marked, and the zip is on the clipboard. "
+                       "Nothing is sent by the mod: drag the zip into the form (or paste it), write what happened "
+                       "and submit. You need a GitHub account."));
         about.rows.push_back(
             action_row("mod_info", "Show mod info and settings",
                        "Opens a window with the version, game, folder, loaded NPC styles and every ini switch "
@@ -870,7 +872,9 @@ int step_in(const int* steps, int n, int now, int dir)
     return steps[std::clamp(i + dir, 0, n - 1)];
 }
 
-// A file the player attaches to a bug report; nothing is sent anywhere.
+} // namespace
+
+// The end of a file for the problem report (plugin_report.cpp packs it); nothing is sent anywhere.
 std::string file_tail(const std::wstring& path, size_t max_bytes)
 {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
@@ -898,6 +902,8 @@ std::string file_tail(const std::wstring& path, size_t max_bytes)
     return out;
 }
 
+namespace {
+
 void write_problem_report()
 {
     const extshops::RuleSettings& s = g_rules.settings();
@@ -915,7 +921,8 @@ void write_problem_report()
     const int preset = matching_preset();
     std::string r;
     r += "ExtendedShops problem report\n============================\n\n";
-    r += "WHAT HAPPENED? (please write it here: what you did, what you expected, what you saw instead)\n\n\n\n";
+    r += "Please write what happened in the GitHub issue (what you did, what you expected, what you saw instead).\n";
+    r += "The log files are in this zip beside this file; user names in paths are replaced by <user>.\n\n";
     r += "----------------------------------------------------------------------------------------------\n";
     r += std::string("Written: ") + when + "\n";
     r += std::string("ExtendedShops: ") + kVersion + (g_info_hot_loaded ? " (hot reload)" : "") + "\n";
@@ -933,30 +940,7 @@ void write_problem_report()
          "\n";
     r += "== vise.log (end) ==\n" + file_tail(exe_dir + L"vise.log", 24 * 1024) + "\n";
     r += "== logs\\summary.txt ==\n" + file_tail(extshops::log_folder() + L"summary.txt", 16 * 1024) + "\n";
-    r += "== ExtendedShops.log (end) ==\n" + file_tail(g_dir + L"ExtendedShops.log", 200 * 1024) + "\n";
-    // every part's own log since 1.0.35 (game/log.hpp)
-    for (const extshops::LogFileInfo& f : extshops::log_files())
-        if (f.current && f.name.rfind("logs\\", 0) == 0 && f.name.size() > 4 &&
-            f.name.compare(f.name.size() - 4, 4, ".log") == 0)
-            r += "== " + f.name + " (end) ==\n" + file_tail(f.path, 64 * 1024) + "\n";
-    // A folder of its own, one file per report, and the folder opens with the new file marked
-    const std::wstring folder = g_dir + L"reports\\";
-    CreateDirectoryW(folder.c_str(), nullptr);
-    wchar_t stamp[64];
-    swprintf(stamp, 64, L"%04u-%02u-%02u_%02u%02u%02u", now.wYear, now.wMonth, now.wDay, now.wHour, now.wMinute,
-             now.wSecond);
-    const std::wstring path = folder + L"ExtendedShops_report_" + stamp + L".txt";
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    if (!f) {
-        menu_message("The report file could not be written", "report");
-        return;
-    }
-    fwrite(r.data(), 1, r.size(), f);
-    fclose(f);
-    log_line("menu window: problem report written (" + std::to_string(r.size() / 1024) + " KB)");
-    menu_message("Report saved in plugins\\ExtendedShops\\reports. Nothing was sent: attach it to your report",
-                 "report");
-    ShellExecuteW(nullptr, L"open", L"explorer.exe", (L"/select,\"" + path + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+    pack_problem_report(r, now);
 }
 
 void finish_setup()

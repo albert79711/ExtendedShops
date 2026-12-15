@@ -462,8 +462,8 @@ const wchar_t* const kTips[] = {
     L"A style looks wrong or will not go away? The Remove styles tab takes the mod's styles off at once, no shop "
     L"needed.",
     L"Every shop has tiles to remove the mod's styles of that kind again.",
-    L"Something broken? About > \"Report a problem\" writes a file with everything needed for a bug report. Nothing is "
-    L"sent.",
+    L"Something broken? About > \"Report a problem on GitHub\" packs the logs into a zip and opens the bug report "
+    L"form. Nothing is sent until you submit it.",
     L"Presets are only a start: every switch on the Settings tab can be changed at any time.",
     L"The conversion fits NPC styles to Jason's and Lucia's bodies. It runs once in the background while you play.",
 };

@@ -34,7 +34,7 @@ target_link_options(ExtendedShops PRIVATE -static -static-libgcc -static-libstdc
 
 enable_testing()
 add_executable(es_tests tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/plugin/config.cpp
-    src/plugin/install_check_lists.cpp)
+    src/plugin/install_check_lists.cpp src/game/zip_file.cpp)
 target_include_directories(es_tests PRIVATE src)
 target_compile_definitions(es_tests PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX _WIN32_WINNT=0x0A00)
 target_compile_options(es_tests PRIVATE -Wall -Wextra -Wa,-I${CMAKE_SOURCE_DIR})

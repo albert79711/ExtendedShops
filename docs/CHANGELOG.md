@@ -78,6 +78,11 @@ Restart needed: yes
 
 ### Changed
 
+- **Report a problem opens a GitHub issue.** About → **Report a problem on GitHub** now packs a report and every
+  log of this and the last session into one zip (your Windows user name in paths and the computer name are
+  replaced), opens the bug report form in your browser with version and runner filled in, and opens the folder
+  with the zip marked; the zip is also on the clipboard. Drag or paste it into the form and submit. The mod itself
+  sends nothing.
 - **Quiet logs while nothing happens.** The switch wheel portrait of the other character is no longer asked for
   twice a second when the game refuses it, the NPC guard writes its minute summary only for the first minute and
   minutes with a clash, and the developer timing lines appear only for a slow second. Shop visits write far fewer

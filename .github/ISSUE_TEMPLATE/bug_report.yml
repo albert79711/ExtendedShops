@@ -1,13 +1,15 @@
 name: Bug report
 description: Something in ExtendedShops does not work as it should
+title: "[Bug]: "
 labels: [bug]
 body:
   - type: markdown
     attributes:
       value: |
         Look at [Known issues](https://github.com/iMex6K/ExtendedShops#known-issues) first.
-        Quickest way: in the mod's menu, **About → Report a problem** writes a report file into
-        `plugins\ExtendedShops\reports\` (nothing is sent). Attach it below.
+        Quickest way: in the mod's menu, **About → Report a problem on GitHub** packs the logs into a zip in
+        `plugins\ExtendedShops\reports\` and opens this form with version and runner filled in. Drag the zip into
+        the last field below.
   - type: input
     id: version
     attributes:
@@ -75,10 +77,11 @@ body:
   - type: textarea
     id: files
     attributes:
-      label: Report, log and screenshots
+      label: Report zip and screenshots
       description: >
-        Drag files in here: the report file from plugins\ExtendedShops\reports\, ExtendedShops.log from
-        plugins\ExtendedShops\ (after a crash also ExtendedShops.previous.log), and a screenshot if it is about
-        something you see.
+        Drag files in here: the zip from plugins\ExtendedShops\reports\ (About → Report a problem on GitHub; the
+        folder opens with it marked, and it is on the clipboard for Ctrl+V), and a screenshot if it is about something
+        you see. Without the mod's menu: ExtendedShops.log and the logs folder from plugins\ExtendedShops\ (after a
+        crash also the .previous.log files).
     validations:
       required: true
