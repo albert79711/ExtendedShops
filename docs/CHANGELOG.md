@@ -1,26 +1,10 @@
 # Changelog
 
 What changed for players, newest first. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Each version starts with "In short": one short line per change in a `diff` block, `+` added, `-` removed, `~` changed
-or fixed; the details follow below it.
 Every released version gets a section here and a matching entry under
 [Releases](https://github.com/iMex6K/ExtendedShops/releases).
 
 ## Unreleased
-
-### In short
-
-```diff
-+ Update popup in game: Start update, Later, Open changelog; installs when the game closes
-+ Setup backs up your saves first and checks each runner folder after the install
-+ Setup finds more larp forks; own runner list (runners.ini)
-+ Status and Logs pages in the mod's menu; one log per part of the mod
-+ ini compare_identical: identical NPC styles side by side, to check copies
-~ Fewer stutters (NPC tabs, after loading, background work)
-~ Hot reload keeps the shop's ticks, badges and loaded outfits
-~ The controller hold button of the mod's combos is no longer swallowed
-~ Beards no longer reach into Lucia's neck; no crash from a missing converted file or after a game update
-```
 
 ### Added
 
@@ -30,6 +14,9 @@ Every released version gets a section here and a matching entry under
   files are copied to `plugins\ExtendedShops\update\backup-<version>` first, and the next start says whether the
   update worked. About > Updates has the same buttons. **Download new versions at game start** (off at first, also in
   the first-start setup) fetches it on its own; installing always waits for your pick.
+- For developers only (`developer=1`; players never see or run it): a recorder of what the game does while you play
+  (native calls with what triggered them, scenes marked with Ctrl+F9, the data of every shop tile highlighted),
+  searched with `tools/logq.py`. See `docs/logging.md`.
 - ini `compare_identical` (off by default): NPC styles whose game data is identical to another style's stand
   together at the front of their tab, each tile named with its group, so copies can be checked by eye before any
   is taken out. Nothing is hidden. With it on, the random look panel gets **Check copies**: each group's styles go
@@ -80,7 +67,8 @@ Every released version gets a section here and a matching entry under
   tab's outfits loading) instead of on a timer.
 - Less stutter for about ten seconds after the world comes up and after every save load: the mod's background
   search for the inventory's add record (needed to save a kept random look) now takes at most about a millisecond
-  of each frame, more only while styles wait to be booked. Reported by an outside contributor.
+  of each frame, more only while styles wait to be booked, and it first looks only where the game usually keeps
+  it, so it is found within a second or two instead of ten. Reported by an outside contributor.
 
 ## 1.0.31 - 2026-12-14
 

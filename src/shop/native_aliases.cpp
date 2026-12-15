@@ -5,6 +5,7 @@
 #include "ui/input_device.hpp"
 #include "styles/hair_variants.hpp"
 #include "dev/wide_trace.hpp"
+#include "dev/recorder.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -237,33 +238,39 @@ void call_as(size_t site, NativeCallContext* c, uint32_t key)
     c->args[0] = original;
 }
 
+// The cells a kit property's answer points at (argument 2 holds a pointer to them); how many could be read.
+int read_property_cells(const NativeCallContext* c, uint64_t (&cells)[8])
+{
+    const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
+    if (!out || !readable(out, 8))
+        return 0;
+    const auto* at = reinterpret_cast<const uint64_t*>(*out);
+    if (!at || !readable(at, sizeof cells))
+        return 0;
+    std::memcpy(cells, at, sizeof cells);
+    return 8;
+}
+
 // Research (camera of the NPC face tattoos): what the game learns from a kit's properties, once per kit, property
-// and answer. The studio picks a tattoo's pose and camera from them.
+// and answer. The studio picks a tattoo's pose and camera from them. The developer recorder keeps them per tile.
 void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
 {
-    if (!g_dev_log || c->arg_count < 3 || !c->result)
+    if ((!g_dev_log && !recorder_on()) || c->arg_count < 3 || !c->result)
         return;
-    const auto readable = [](const void* p, size_t n) {
-        MEMORY_BASIC_INFORMATION mbi{};
-        if (!VirtualQuery(p, &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||
-            (mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)))
-            return false;
-        return reinterpret_cast<uintptr_t>(p) + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-    };
+    uint64_t cells[8] = {};
+    const int cell_count = read_property_cells(c, cells);
+    recorder_kit_property(key, low(c->args[1]), *c->result, cells, cell_count);
+    if (!g_dev_log)
+        return;
     char line[400];
     int n = std::snprintf(
         line, sizeof line, "dev: kit property %08X of %08X%s (asked as %08X) -> %llX:", low(c->args[1]), key,
         is_virtual_item(key) ? " (NPC style)" : "", asked_as, static_cast<unsigned long long>(*c->result));
     uint64_t sum = (uint64_t(key) << 32) ^ low(c->args[1]) ^ (uint64_t(asked_as) << 13);
-    const auto* out = reinterpret_cast<const uint64_t*>(c->args[2]);
-    if (out && readable(out, 8)) {
-        const auto* cells = reinterpret_cast<const uint64_t*>(*out);
-        if (cells && readable(cells, 8 * 8))
-            for (int i = 0; i < 8 && n < 360; ++i) {
-                n += std::snprintf(line + n, sizeof line - static_cast<size_t>(n), " %llX",
-                                   static_cast<unsigned long long>(cells[i]));
-                sum = sum * 1099511628211ull ^ cells[i];
-            }
+    for (int i = 0; i < cell_count && n < 360; ++i) {
+        n += std::snprintf(line + n, sizeof line - static_cast<size_t>(n), " %llX",
+                           static_cast<unsigned long long>(cells[i]));
+        sum = sum * 1099511628211ull ^ cells[i];
     }
     static SafeMutex mutex;
     static std::unordered_map<uint64_t, int> seen;
@@ -726,7 +733,7 @@ template <size_t I>
 void detour(NativeCallContext* c)
 {
     void* const caller = __builtin_return_address(0);
-    if (wide_trace_running() || wide_trace_purchase_box())
+    if (wide_trace_running() || wide_trace_purchase_box() || recorder_on())
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     const HookTimer timer(Timed::ItemNatives);
     if (g_trace_until.load(std::memory_order_relaxed) &&
@@ -742,6 +749,7 @@ void detour(NativeCallContext* c)
         before_look_kits_fetched(low(c->args[0]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         on_preview_kit(low(c->args[1]));
+        recorder_trigger("preview", low(c->args[1]));
         // An NPC hairstyle tile that stands for its 3D model group puts in the variant picked last (the
         // game's own calls only; the mod's own dressing puts in exactly what it names).
         // LarpCity / Vodka call natives from code outside the game's image, so only the mod's own calls

@@ -621,6 +621,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::wheel_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
+    extshops::tick_step("recorder");
+    extshops::recorder_tick(vise::Host(g_host), dt);
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::game_dump_tick(dt);
@@ -759,6 +761,16 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
         extshops::item_texts_add(tab, extshops::load_text(g_ini, L"own_tab", L"Standard"));
 }
 
+// developer=1 only: the recorder of the game's native calls, shop tile data and scenes (dev/recorder.hpp)
+void configure_recorder(const extshops::RuleSettings& s)
+{
+    extshops::RecorderSettings r = extshops::recorder_settings_from_ini(g_ini, s.developer);
+    r.folder = g_dir;
+    r.mod_version = kVersion;
+    r.game_version = "1.0.2.1";
+    extshops::recorder_configure(r);
+}
+
 void read_developer_switches()
 {
     g_self_test = GetPrivateProfileIntW(L"Developer", L"self_test", 0, g_ini.c_str());
@@ -802,8 +814,9 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
+    // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir) || purchase_box);
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) !=
@@ -1068,6 +1081,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
     extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);
     extshops::set_npc_style_prices(s.prices, s.price_range);
+    configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
     extshops::kept_styles_configure(kept_options(s), g_dir + L"KeptStyles.txt", &log_styles);

@@ -9,12 +9,23 @@
 
 #include <vise.hpp>
 
+#include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
+
+struct AppearanceItem;
 
 void worn_styles_configure(const std::wstring& file, void (*log)(const std::string&));
 void worn_styles_set(bool on);                            // the menu's toggle (any thread): the panel on/off
 void worn_styles_tick(const vise::Host& host, double dt); // VISE tick (script thread)
+
+// Shared with the developer recorder (dev/recorder*.cpp):
+// The kits and parts on the player's ped now (script thread); model: the ped's model hash. False while there is none.
+bool player_worn_kits(const vise::Host& host, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts,
+                      uint32_t* model = nullptr);
+std::string style_kind_text(const AppearanceItem& a);     // "Hairstyle", "Beard color", "Tattoo" ...
+std::string style_name_of(uint32_t item, bool npc_style); // the shop's name of an item (the mod's for an NPC style)
 
 } // namespace extshops

@@ -21,7 +21,7 @@ std::string json_text(const std::string& body, const char* key);
 
 // A release's notes (Markdown) as lines for the mod window's text view, at most `width` characters each: headings
 // as they are, every other line starts with a tab (plain text). Tables, pictures and HTML comments are left out,
-// links keep their text. Under an "In short" heading every line keeps its + - ~ mark (CHANGELOG.md's summary).
+// links keep their text. Code blocks are kept as they are.
 std::vector<std::string> release_notes_lines(const std::string& markdown, size_t width);
 
 // The Setup of a release as GitHub lists it among the release's files ("assets").

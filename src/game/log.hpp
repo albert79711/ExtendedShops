@@ -7,7 +7,7 @@
 //   plugins\ExtendedShops\ExtendedShops.log    the session's header, every line of the area "core" and every warning
 //                                              and error of every area (with its area, so the area's file is known)
 //   plugins\ExtendedShops\logs\<area>.log      everything of one area (shop, styles, random, convert, fit, ui,
-//                                              update, dev) at the levels switched on
+//                                              update, dev, reload, record) at the levels switched on
 //   plugins\ExtendedShops\logs\summary.txt     per game start: counts per level and area, codes seen, how the last
 //                                              session ended; rewritten every 30 s and at the end
 //
@@ -37,9 +37,9 @@ namespace extshops {
 
 enum class LogLevel : unsigned char { Error, Warn, Info, Debug, Trace };
 
-enum class LogArea : unsigned char { Core, Shop, Styles, Random, Convert, Fit, Ui, Update, Dev, Reload };
+enum class LogArea : unsigned char { Core, Shop, Styles, Random, Convert, Fit, Ui, Update, Dev, Reload, Record };
 
-constexpr int kLogAreaCount = 10;
+constexpr int kLogAreaCount = 11;
 
 constexpr int kLogLevelCount = 5;
 

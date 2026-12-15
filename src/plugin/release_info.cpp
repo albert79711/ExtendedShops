@@ -261,7 +261,7 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
         paragraph.clear();
         indent.clear();
     };
-    bool in_comment = false, in_short = false, in_code = false;
+    bool in_comment = false, in_code = false;
     size_t at = 0;
     while (at <= markdown.size()) {
         size_t nl = markdown.find('\n', at);
@@ -295,12 +295,6 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
             const size_t text = line.find_first_not_of("# ", lead);
             if (text != std::string::npos)
                 out.push_back(without_markup(line.substr(text)));
-            in_short = text != std::string::npos && _stricmp(line.c_str() + text, "In short") == 0;
-            continue;
-        }
-        if (in_short) { // the summary keeps its + - ~ marks, one line each
-            flush();
-            add_wrapped(out, without_markup(line.substr(lead)), width, "  ");
             continue;
         }
         const std::string text = without_markup(line.substr(lead));
