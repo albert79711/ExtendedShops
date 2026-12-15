@@ -221,6 +221,14 @@ impl Field {
         if s >= depth { return *q; }
         [q[0] + (depth - s) * n[0], q[1] + (depth - s) * n[1], q[2] + (depth - s) * n[2]]
     }
+    /// 1.1.0-dev.188: the move along the target head's normal that brings q to `depth` above its skin (+ out,
+    /// - in), both ways; zero when the target head is more than 6 cm away.
+    pub fn to_clearance(&self, q: &V3, depth: f64) -> V3 {
+        let Some(&(j, _)) = knn(&self.dgrid, &self.dst, q, 1).first() else { return [0.0; 3] };
+        let (v, n) = (self.dst[j], self.dnorm[j]);
+        let s = (q[0] - v[0]) * n[0] + (q[1] - v[1]) * n[1] + (q[2] - v[2]) * n[2];
+        [(depth - s) * n[0], (depth - s) * n[1], (depth - s) * n[2]]
+    }
     /// Same against the target head (after the fit).
     pub fn dst_inside(&self, pts: &[V3], depth: f64) -> f64 { inside(&self.dgrid, &self.dst, &self.dnorm, pts, depth) }
 }
@@ -401,5 +409,34 @@ mod tests {
         for q in &p { for k in 0..3 { cen[k] += q[k] / p.len() as f64; } }
         let old_wrong = p.iter().zip(&truth).filter(|(q, b)| (0..3).map(|k| (q[k] - cen[k]) * b[k]).sum::<f64>() < 0.0).count();
         assert!(old_wrong > 100, "old rule wrong on {old_wrong}");
+    }
+
+    /// Two balls on one centre (10 cm made for, 9 cm played), paired point by point: a point 1 cm above the big
+    /// ball, moved to the small one, is brought back to 1 cm above it, along the normal only.
+    #[test]
+    fn clearance_is_kept_on_a_smaller_head() {
+        let ball = |r: f64| -> Head {
+            let (mut pos, mut keys) = (Vec::new(), Vec::new());
+            for i in 1..40 { // no poles: 60 points in one place have no plane
+                let th = std::f64::consts::PI * i as f64 / 40.0;
+                for j in 0..60 {
+                    let ph = 2.0 * std::f64::consts::PI * j as f64 / 60.0;
+                    pos.push([r * th.sin() * ph.cos(), r * th.sin() * ph.sin(), 0.6 + r * th.cos()]);
+                    keys.push(vec![i as u8, j as u8]);
+                }
+            }
+            Head { pos, keys }
+        };
+        let f = Field::new(&ball(0.10), &ball(0.09), [0.0; 3]).unwrap();
+        // 1 cm above the big ball, half way up its side; the root's move alone leaves it 2 cm over the small one
+        let d = [0.5f64.sqrt(), 0.0, 0.5f64.sqrt()];
+        let at = |r: f64| [r * d[0], 0.0, 0.6 + r * d[2]];
+        let own = f.src_signed(&at(0.11)).unwrap();
+        assert!((own - 0.01).abs() < 0.001, "own {own}");
+        let moved = at(0.11);
+        let c = f.to_clearance(&moved, own);
+        let q = [moved[0] + c[0], moved[1] + c[1], moved[2] + c[2]];
+        let want = at(0.10);
+        for k in 0..3 { assert!((q[k] - want[k]).abs() < 0.002, "q {q:?} want {want:?}"); }
     }
 }
