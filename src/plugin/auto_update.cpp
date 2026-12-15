@@ -51,6 +51,11 @@ struct Update {
     std::string notes;                   // the release's notes (Markdown)
     bool install_after_download = false; // "Start update" before the file was here
     bool popup = false;                  // ask in the mod window once the player is in the game
+    std::string asked;                   // the version the popup asked about ("Later": not again this session)
+    bool hot_reload = false;             // VISE swaps in a new .asi while the game runs (this copy runs from .vise-hot)
+    HANDLE installer = nullptr;          // Installing: the Setup that writes the files now
+    std::wstring backup;                 // Installing: where the old files are
+    unsigned long long installed_ms = 0; // Installing: the Setup ended well at this time
 };
 
 SafeMutex g_lock;
@@ -224,7 +229,7 @@ DWORD WINAPI download_worker(void*)
         g_update.install_after_download = false;
     }
     if (install)
-        auto_update_install_when_game_closes();
+        auto_update_install_now();
     else
         notify(Notice::Problem, "update-ready",
                "Version " + version + " is downloaded and checked. Install it: pause menu > ExtendedShops > About");
@@ -298,16 +303,11 @@ void drop_old_backups()
     }
 }
 
-// Starts the Setup so that it waits for this game to close. The runner may keep the game in a job that ends every
-// process of the game when the game ends: the Setup leaves that job where Windows allows it.
-bool start_waiting_setup(const std::wstring& setup, DWORD& pid)
+// Starts the Setup with `args`. The runner may keep the game in a job that ends every process of the game when the
+// game ends: the Setup leaves that job where Windows allows it. `process`: the Setup's handle is kept (else closed).
+bool start_setup(const std::wstring& setup, const std::wstring& args, DWORD& pid, HANDLE* process)
 {
-    // No slash before a closing quote: Windows would read \" as a quote inside the argument.
-    std::wstring runner = g_update.runner;
-    while (!runner.empty() && runner.back() == L'\\')
-        runner.pop_back();
-    std::wstring cmd = L"\"" + setup + L"\" --update-after " + std::to_wstring(GetCurrentProcessId()) + L" \"" +
-                       runner + L"\" \"" + install_log() + L"\"";
+    std::wstring cmd = L"\"" + setup + L"\" " + args;
     STARTUPINFOW si{};
     si.cb = sizeof si;
     PROCESS_INFORMATION pi{};
@@ -326,8 +326,69 @@ bool start_waiting_setup(const std::wstring& setup, DWORD& pid)
     }
     pid = pi.dwProcessId;
     CloseHandle(pi.hThread);
-    CloseHandle(pi.hProcess);
+    if (process)
+        *process = pi.hProcess;
+    else
+        CloseHandle(pi.hProcess);
     return true;
+}
+
+// The runner folder and the update log as the Setup's arguments. No slash before a closing quote: Windows would
+// read \" as a quote inside the argument.
+std::wstring folder_and_log_arguments()
+{
+    std::wstring runner = g_update.runner;
+    while (!runner.empty() && runner.back() == L'\\')
+        runner.pop_back();
+    return L"\"" + runner + L"\" \"" + install_log() + L"\"";
+}
+
+void write_pending(const char* mode, DWORD pid)
+{
+    if (std::FILE* f = open_new_version(pending_list())) {
+        std::fprintf(f, "version %s\nfrom %s\nmode %s\npid %lu\nfile %s\n", g_update.state.version.c_str(),
+                     g_update.version.c_str(), mode, static_cast<unsigned long>(pid),
+                     narrow(g_update.setup_file).c_str());
+        put_new_version(f, pending_list());
+    }
+}
+
+// Before any install: the downloaded file is checked again (it has waited on disk) and the present files are copied
+// to update\backup-<this version>\. False: nothing was changed (the reason is in the menu and the log).
+bool check_and_back_up(std::wstring& backup)
+{
+    if (sha256_of_file(g_update.setup_file) != g_update.asset.sha256 || g_update.asset.sha256.empty()) {
+        log_error(LogArea::Update, "UPD-E01", "auto-update: the downloaded Setup changed on disk, deleted",
+                  {{"file", narrow(g_update.setup_file)}});
+        DeleteFileW(g_update.setup_file.c_str());
+        DeleteFileW(downloaded_list().c_str());
+        g_update.state.stage = UpdateStage::Failed;
+        g_update.state.problem = "the downloaded file changed on disk and was deleted: download it again";
+        answer("Update not installed: the file changed on disk. Download it again.");
+        return false;
+    }
+    backup = update_folder() + L"backup-" + wide(g_update.version) + L"\\";
+    CreateDirectoryW(backup.c_str(), nullptr);
+    if (!copy_into_backup(backup)) {
+        g_update.state.stage = UpdateStage::Failed;
+        g_update.state.problem = "the present files could not be backed up, nothing was changed";
+        answer("Update not installed: the present files could not be backed up");
+        return false;
+    }
+    drop_old_backups();
+    DeleteFileW(install_log().c_str());
+    return true;
+}
+
+// A Setup that installed while the game runs ended with an error: the backup goes back (the .asi last, so VISE swaps
+// in the old version only once everything else is in place).
+void put_backup_back(const std::wstring& backup)
+{
+    for (size_t i = std::size(kBackupFiles); i-- > 0;) {
+        const std::wstring from = backup + kBackupFiles[i], to = g_update.runner + kBackupFiles[i];
+        if (exists(from) && !CopyFileW(from.c_str(), to.c_str(), FALSE))
+            log("could not put back " + narrow(kBackupFiles[i]) + " (error " + std::to_string(GetLastError()) + ")");
+    }
 }
 
 // The process `pid` is still running from `file` (pids are reused, so the path counts).
@@ -374,19 +435,31 @@ void pick_up_pending()
         return;
     const std::wstring setup = wide(value_in(pending_list(), "file"));
     const DWORD pid = static_cast<DWORD>(std::strtoul(value_in(pending_list(), "pid").c_str(), nullptr, 10));
-    if (pid && process_runs_file(pid, setup)) {
+    const bool now = value_in(pending_list(), "mode") == "now";
+    const bool reached = compare_versions(g_update.version, version) >= 0;
+    if (now && !reached && pid && process_runs_file(pid, setup)) {
+        // reloaded while the Setup still installs: this copy follows it as the last one did
+        g_update.state = {UpdateStage::Installing, version, 0, 0, {}};
+        g_update.setup_file = setup;
+        g_update.installer = OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        g_update.backup = update_folder() + L"backup-" + wide(g_update.version) + L"\\";
+        log("version " + version + " is being installed now (Setup pid " + std::to_string(pid) + ")");
+        return;
+    }
+    if (!now && pid && process_runs_file(pid, setup)) {
         g_update.state = {UpdateStage::Armed, version, 0, 0, {}};
         g_update.setup_file = setup;
         log("version " + version + " still waits for the game to close (Setup pid " + std::to_string(pid) + ")");
         return;
     }
     const std::string result = last_line_of(install_log());
-    if (compare_versions(g_update.version, version) >= 0) {
+    if (reached) {
         log("updated from " + value_in(pending_list(), "from") + " to " + g_update.version +
-            " (Setup: " + (result.empty() ? "no log" : result) + ")");
-        notify(Notice::Problem, "update-done", "Updated to version " + g_update.version);
+            (now ? " while the game runs" : "") + " (Setup: " + (result.empty() ? "no log" : result) + ")");
+        notify(Notice::Problem, "update-done",
+               "Updated to version " + g_update.version + (now ? ": no restart needed" : ""));
     } else {
-        log_warn(LogArea::Update, "UPD-W07", "auto-update: the update was not installed while the game was closed",
+        log_warn(LogArea::Update, "UPD-W07", "auto-update: the chosen update was not installed",
                  {{"version", version}, {"setup", result.empty() ? "did not run" : result}});
         notify(Notice::Problem, "update-failed",
                "Update " + version + " was not installed: see plugins\\ExtendedShops\\update\\install.log");
@@ -398,7 +471,7 @@ void pick_up_pending()
 // Setup goes.
 void pick_up_download()
 {
-    if (g_update.state.stage == UpdateStage::Armed)
+    if (g_update.state.stage == UpdateStage::Armed || g_update.state.stage == UpdateStage::Installing)
         return;
     const std::string version = value_in(downloaded_list(), "version");
     if (version.empty())
@@ -458,9 +531,11 @@ void start_download(bool from_menu)
 
 } // namespace
 
-void auto_update_configure(const std::wstring& folder, const std::string& version, bool download_at_start)
+void auto_update_configure(const std::wstring& folder, const std::string& version, bool download_at_start,
+                           bool hot_reload)
 {
     std::lock_guard<SafeMutex> g(g_lock);
+    g_update.hot_reload = hot_reload;
     g_update.folder = folder;
     g_update.runner = parent_of(parent_of(folder));
     g_update.version = version;
@@ -494,15 +569,15 @@ bool auto_update_offer(const std::string& release_json, bool at_start)
         std::lock_guard<SafeMutex> g(g_lock);
         g_update.notes = json_text(release_json, "body");
         const UpdateStage stage = g_update.state.stage;
-        if ((stage == UpdateStage::Downloaded || stage == UpdateStage::Armed) &&
+        if ((stage == UpdateStage::Downloaded || stage == UpdateStage::Armed || stage == UpdateStage::Installing) &&
             compare_versions(g_update.state.version, version) >= 0)
-            return stage == UpdateStage::Downloaded && at_start; // that one is already here (its popup is set)
-        if (stage == UpdateStage::Downloading || stage == UpdateStage::Armed)
+            return at_start; // that one is already here; its popup asks or has asked
+        if (stage == UpdateStage::Downloading || stage == UpdateStage::Armed || stage == UpdateStage::Installing)
             return false; // never two at once; a newer one comes at the next start
         g_update.asset = asset;
         g_update.state = {UpdateStage::Offered, version, 0, asset.size, {}};
         download = g_update.download_at_start;
-        g_update.popup = at_start;
+        g_update.popup = at_start && g_update.asked != version;
     }
     log("offered: " + asset.name + " (" + std::to_string(asset.size) + " bytes, SHA-256 " +
         (asset.sha256.empty() ? std::string("not listed") : asset.sha256) + ")" +
@@ -519,6 +594,8 @@ bool auto_update_take_popup()
                                         g_update.state.stage == UpdateStage::Downloading ||
                                         g_update.state.stage == UpdateStage::Downloaded);
     g_update.popup = false;
+    if (ask)
+        g_update.asked = g_update.state.version;
     return ask;
 }
 
@@ -541,7 +618,7 @@ void auto_update_start()
             g_update.install_after_download = true;
     }
     if (stage == UpdateStage::Downloaded)
-        auto_update_install_when_game_closes();
+        auto_update_install_now();
     else if (stage == UpdateStage::Offered || stage == UpdateStage::Failed)
         start_download(true);
     else if (stage == UpdateStage::Downloading)
@@ -555,44 +632,95 @@ void auto_update_install_when_game_closes()
     std::lock_guard<SafeMutex> g(g_lock);
     if (g_update.state.stage != UpdateStage::Downloaded)
         return;
-    const std::string version = g_update.state.version;
-    // The file has waited on disk: checked again right before it runs.
-    if (sha256_of_file(g_update.setup_file) != g_update.asset.sha256 || g_update.asset.sha256.empty()) {
-        log_error(LogArea::Update, "UPD-E01", "auto-update: the downloaded Setup changed on disk, deleted",
-                  {{"file", narrow(g_update.setup_file)}});
-        DeleteFileW(g_update.setup_file.c_str());
-        DeleteFileW(downloaded_list().c_str());
-        g_update.state.stage = UpdateStage::Failed;
-        g_update.state.problem = "the downloaded file changed on disk and was deleted: download it again";
-        answer("Update not installed: the file changed on disk. Download it again.");
+    std::wstring backup;
+    if (!check_and_back_up(backup))
         return;
-    }
-    const std::wstring backup = update_folder() + L"backup-" + wide(g_update.version) + L"\\";
-    CreateDirectoryW(backup.c_str(), nullptr);
-    if (!copy_into_backup(backup)) {
-        g_update.state.stage = UpdateStage::Failed;
-        g_update.state.problem = "the present files could not be backed up, nothing was changed";
-        answer("Update not installed: the present files could not be backed up");
-        return;
-    }
-    drop_old_backups();
-    DeleteFileW(install_log().c_str());
     DWORD pid = 0;
-    if (!start_waiting_setup(g_update.setup_file, pid)) {
+    if (!start_setup(g_update.setup_file,
+                     L"--update-after " + std::to_wstring(GetCurrentProcessId()) + L" " + folder_and_log_arguments(),
+                     pid, nullptr)) {
         g_update.state.stage = UpdateStage::Failed;
         g_update.state.problem = "the Setup could not be started";
         answer("Update not installed: the Setup could not be started");
         return;
     }
-    if (std::FILE* f = open_new_version(pending_list())) {
-        std::fprintf(f, "version %s\nfrom %s\npid %lu\nfile %s\n", version.c_str(), g_update.version.c_str(),
-                     static_cast<unsigned long>(pid), narrow(g_update.setup_file).c_str());
-        put_new_version(f, pending_list());
-    }
+    write_pending("exit", pid);
     g_update.state.stage = UpdateStage::Armed;
+    const std::string version = g_update.state.version;
     log("version " + version + " installs when the game closes (Setup pid " + std::to_string(pid) + "), backup of " +
         g_update.version + " in " + narrow(backup));
     answer("Version " + version + " installs when you close the game. Backup: plugins\\ExtendedShops\\update");
+}
+
+void auto_update_install_now()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    if (g_update.state.stage != UpdateStage::Downloaded)
+        return;
+    if (!g_update.hot_reload) {
+        log("hot reload is off (VISE enable_plugin_watch): installing when the game closes instead");
+        auto_update_install_when_game_closes();
+        return;
+    }
+    std::wstring backup;
+    if (!check_and_back_up(backup))
+        return;
+    DWORD pid = 0;
+    HANDLE process = nullptr;
+    if (!start_setup(g_update.setup_file, L"--install " + folder_and_log_arguments(), pid, &process)) {
+        g_update.state.stage = UpdateStage::Failed;
+        g_update.state.problem = "the Setup could not be started";
+        answer("Update not installed: the Setup could not be started");
+        return;
+    }
+    write_pending("now", pid);
+    g_update.installer = process;
+    g_update.backup = backup;
+    g_update.installed_ms = 0;
+    g_update.state.stage = UpdateStage::Installing;
+    log("version " + g_update.state.version + " installs now (Setup pid " + std::to_string(pid) +
+        "), VISE swaps it in when the files are there; backup of " + g_update.version + " in " + narrow(backup));
+    answer("Installing version " + g_update.state.version + " ... the mod reloads by itself");
+}
+
+void auto_update_tick()
+{
+    std::lock_guard<SafeMutex> g(g_lock);
+    if (g_update.state.stage != UpdateStage::Installing)
+        return;
+    if (g_update.installer) {
+        if (WaitForSingleObject(g_update.installer, 0) != WAIT_OBJECT_0)
+            return;
+        DWORD code = 1;
+        GetExitCodeProcess(g_update.installer, &code);
+        CloseHandle(g_update.installer);
+        g_update.installer = nullptr;
+        if (code != 0) {
+            const std::string last = last_line_of(install_log());
+            log_warn(LogArea::Update, "UPD-W08",
+                     "auto-update: the install while the game runs failed, old files put back",
+                     {{"version", g_update.state.version}, {"exit", std::to_string(code)}, {"setup", last}});
+            put_backup_back(g_update.backup);
+            DeleteFileW(pending_list().c_str());
+            g_update.state.stage = UpdateStage::Failed;
+            g_update.state.problem =
+                "the Setup could not install it, your old files were put back (update\\install.log)";
+            notify(Notice::Problem, "update-failed",
+                   "Update " + g_update.state.version + " failed: your old version was put back");
+            return;
+        }
+        g_update.installed_ms = GetTickCount64();
+        log("Setup finished (" + last_line_of(install_log()) + "), waiting for VISE to swap in the new version");
+        return;
+    }
+    // VISE normally swaps the copy within seconds, which ends this copy; still here after that: a restart finishes it.
+    if (g_update.installed_ms && GetTickCount64() - g_update.installed_ms > 30000) {
+        g_update.installed_ms = 0;
+        log_warn(LogArea::Update, "UPD-W09", "auto-update: installed, but VISE did not swap in the new version",
+                 {{"version", g_update.state.version}});
+        notify(Notice::Problem, "update-restart",
+               "Version " + g_update.state.version + " is installed: restart the game to use it");
+    }
 }
 
 void auto_update_cancel()
@@ -617,6 +745,7 @@ UpdateState auto_update_state()
 {
     std::lock_guard<SafeMutex> g(g_lock);
     UpdateState s = g_update.state;
+    s.hot_reload = g_update.hot_reload;
     if (s.stage == UpdateStage::Downloading)
         s.got = g_got.load();
     return s;

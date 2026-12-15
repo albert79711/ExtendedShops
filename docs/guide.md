@@ -441,7 +441,8 @@ Changes in the ini are read at the next game start.
 | `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. A message that fitted styles are off is always a box to close with OK |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
-| `check_updates` | 1 | Asks GitHub once per game start whether a newer release exists |
+| `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, Open changelog), later in the game only a small message points to About > Updates |
+| `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
 | `npc_guard` | 1 | An NPC of the other body never shows a style file fitted for your character: it gets a matching style of its own body |

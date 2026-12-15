@@ -16,6 +16,9 @@ void update_check_start(const std::string& version, void (*log)(const std::strin
 // Plugin shutdown: aborts a running request and waits for the thread (the DLL may be unloaded right after).
 // From the menu, now (also after a check this session); every outcome in the small window.
 void update_check_now(const std::string& version, void (*log)(const std::string&));
+// While playing (Nico 2026-12-15): the same quiet check again, every update_check_minutes (default 30) from
+// plugin_menu.cpp. A newer version found then gets a small message, never the popup.
+void update_check_again(const std::string& version, void (*log)(const std::string&));
 void update_check_stop();
 
 } // namespace extshops

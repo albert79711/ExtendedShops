@@ -25,6 +25,29 @@ bool npc_styles_on() { return settings().enabled && settings().npc_styles; }
 
 std::string no_note() { return {}; }
 
+// What the auto-update is doing (auto_update.hpp).
+std::string update_note()
+{
+    const extshops::UpdateState u = extshops::auto_update_state();
+    switch (u.stage) {
+    case extshops::UpdateStage::None:
+        return "up to date as far as known";
+    case extshops::UpdateStage::Offered:
+        return u.version + " available";
+    case extshops::UpdateStage::Downloading:
+        return "downloading " + u.version;
+    case extshops::UpdateStage::Downloaded:
+        return u.version + " downloaded and checked";
+    case extshops::UpdateStage::Armed:
+        return u.version + " installs when the game closes";
+    case extshops::UpdateStage::Installing:
+        return "installing " + u.version;
+    case extshops::UpdateStage::Failed:
+        return u.version + ": " + u.problem;
+    }
+    return {};
+}
+
 const Service kServices[] = {
     {"Shops", "",
      "The hooks on the game's shop code: they put the mod's styles into the barbers, tattoo studios and nail salons.",
@@ -50,8 +73,11 @@ const Service kServices[] = {
      [] { return npc_styles_on() && settings().hair_variant_tiles; }, &no_note},
     {"Wheel portrait", "wheel portrait", "Keeps the character switch wheel's portraits up to date.",
      [] { return true; }, &no_note},
-    {"Update check", "", "Asks GitHub once per game start whether a newer release exists.",
-     [] { return g_check_updates; }, &no_note},
+    {"Updates", "",
+     "Asks GitHub at game start (popup) and every update_check_minutes while playing (a small message) whether a newer "
+     "release exists; a newer one is offered in a popup and "
+     "installed only when you pick it (logs\\update.log).",
+     [] { return g_check_updates || extshops::auto_update_downloads_at_start(); }, &update_note},
 };
 
 std::string seconds_ago(uint64_t ms)

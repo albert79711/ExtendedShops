@@ -25,6 +25,7 @@ std::string g_version;
 void (*g_log)(const std::string&) = nullptr;
 HANDLE g_thread = nullptr;
 WebAbort g_abort;                  // shutdown cuts a running request short
+std::atomic<bool> g_again{false};  // the check while playing: a newer version only gets the small message
 std::atomic<bool> g_manual{false}; // "Check for updates now" in the menu: every outcome gets a message
 
 void tell(const std::string& line)
@@ -59,7 +60,9 @@ DWORD WINAPI worker(void*)
     DWORD status = 0;
     const DWORD t0 = GetTickCount();
     if (!fetch(body, status)) {
-        if (!g_abort.stopped())
+        if (g_again.load()) // offline for a while: one warning per session is enough
+            log("GitHub not reachable (error " + std::to_string(GetLastError()) + "), next try later");
+        else if (!g_abort.stopped())
             log_warn(LogArea::Update, "UPD-W01", "update check: GitHub not reachable (offline or timeout), skipped",
                      {{"error", std::to_string(GetLastError())}});
         if (!g_abort.stopped())
@@ -90,7 +93,12 @@ DWORD WINAPI worker(void*)
         if (!shown.empty() && (shown[0] == 'v' || shown[0] == 'V'))
             shown.erase(0, 1);
         // At game start the popup in the mod window asks (auto_update.hpp); only without it a message.
-        if (!auto_update_offer(body, !g_manual.load()))
+        // Only the check at game start asks in the popup (Nico 2026-12-15: a popup later in the game annoys); later
+        // checks give one small message per version.
+        static std::string told; // while playing: one message per version
+        const bool quiet = g_again.load() && told == tag;
+        told = tag;
+        if (!auto_update_offer(body, !g_manual.load() && !g_again.load()) && !quiet)
             notify(Notice::Problem, "update",
                    "Version " + shown + " is available (you have " + g_version +
                        "): pause menu > ExtendedShops > About");
@@ -118,8 +126,26 @@ void update_check_start(const std::string& version, void (*log_fn)(const std::st
         log_warn(LogArea::Update, "UPD-W03", "update check: could not start the thread");
 }
 
+void update_check_again(const std::string& version, void (*log_fn)(const std::string&))
+{
+    g_version = version;
+    g_log = log_fn;
+    if (g_thread) {
+        if (WaitForSingleObject(g_thread, 0) != WAIT_OBJECT_0)
+            return; // one is running
+        CloseHandle(g_thread);
+        g_thread = nullptr;
+    }
+    g_manual = false;
+    g_again = true;
+    g_abort.reset();
+    log("asked again while playing");
+    g_thread = CreateThread(nullptr, 0, &worker, nullptr, 0, nullptr);
+}
+
 void update_check_now(const std::string& version, void (*log_fn)(const std::string&))
 {
+    g_again = false;
     g_version = version;
     g_log = log_fn;
     if (g_thread) {

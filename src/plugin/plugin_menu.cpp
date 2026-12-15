@@ -110,7 +110,8 @@ int g_notify_level = 2; // [ExtendedShops] notifications
 
 int g_notice_corner = 0; // [ExtendedShops] notice_corner
 
-bool g_check_updates = true; // [ExtendedShops] check_updates
+bool g_check_updates = true;     // [ExtendedShops] check_updates
+int g_update_check_minutes = 30; // [ExtendedShops] update_check_minutes: again while playing (0 = only at start)
 
 int g_pad_symbols = 0; // [Random] pad_symbols: 0 auto, 1 xbox, 2 playstation
 
@@ -406,6 +407,9 @@ extshops::GuiPage update_popup_page()
         page.rows.push_back(r);
         break;
     }
+    case extshops::UpdateStage::Installing:
+        page.rows.push_back(info_row("Installing", "the mod reloads by itself in a moment"));
+        break;
     case extshops::UpdateStage::Armed:
         page.rows.push_back(info_row("Update started", "installs when you close the game"));
         page.rows.push_back(
@@ -418,8 +422,17 @@ extshops::GuiPage update_popup_page()
         [[fallthrough]];
     default:
         page.rows.push_back(action_row("upd_start", "Start update",
-                                       "Downloads the Setup from this mod's GitHub releases, checks it against "
-                                       "GitHub's SHA-256 and installs it when you close the game."));
+                                       u.hot_reload ? "Downloads the Setup from this mod's GitHub releases, checks it "
+                                                      "against GitHub's SHA-256 and installs it now: the mod reloads "
+                                                      "by itself, no restart needed. Your files are backed up first; "
+                                                      "if it fails they are put back."
+                                                    : "Downloads the Setup from this mod's GitHub releases, checks it "
+                                                      "against GitHub's SHA-256 and installs it when you close the "
+                                                      "game (VISE's plugin watch is off, so it cannot swap now)."));
+        if (u.hot_reload && u.stage == extshops::UpdateStage::Downloaded)
+            page.rows.push_back(action_row("update_install", "Install when the game closes instead",
+                                           "The Setup waits in the background and installs once you close the "
+                                           "game."));
         break;
     }
     page.rows.push_back(action_row("upd_later", u.stage == extshops::UpdateStage::Armed ? "Close" : "Later",
@@ -473,7 +486,15 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
         page.rows.push_back(r);
         break;
     }
+    case extshops::UpdateStage::Installing:
+        page.rows.push_back(info_row("Version " + u.version, "installing, the mod reloads by itself"));
+        break;
     case extshops::UpdateStage::Downloaded:
+        if (u.hot_reload)
+            page.rows.push_back(action_row("update_install_now", "Install version " + u.version + " now",
+                                           "Checks the downloaded Setup again, backs up the present files and "
+                                           "installs while you play: the mod reloads by itself. If it fails, the "
+                                           "old files are put back."));
         page.rows.push_back(action_row(
             "update_install", "Install version " + u.version + " when the game closes",
             "Checks the downloaded Setup again, copies the present files to plugins\\ExtendedShops\\update\\backup-" +
@@ -1068,7 +1089,10 @@ void gui_do(const extshops::GuiInput& in)
         extshops::auto_update_set_download_at_start(on);
         ini_write(L"ExtendedShops", L"auto_update", on ? L"1" : L"0");
     } else if (id == "upd_start") {
-        extshops::auto_update_start();
+        if (extshops::shop_menu_open())
+            menu_message("Leave the shop first, then start the update", "update-now");
+        else
+            extshops::auto_update_start();
     } else if (id == "upd_later") {
         log_update("auto-update: popup: later");
         extshops::gui_close();
@@ -1079,6 +1103,11 @@ void gui_do(const extshops::GuiInput& in)
         extshops::gui_show_info("What's new in version " + extshops::auto_update_state().version, text);
     } else if (id == "update_get") {
         extshops::auto_update_download();
+    } else if (id == "update_install_now") {
+        if (extshops::shop_menu_open())
+            menu_message("Leave the shop first, then install the update", "update-now");
+        else
+            extshops::auto_update_install_now();
     } else if (id == "update_install") {
         extshops::auto_update_install_when_game_closes();
     } else if (id == "update_cancel") {
@@ -1119,6 +1148,12 @@ void gui_do(const extshops::GuiInput& in)
 // no shop menu or window is open.
 void ask_about_update(const vise::Host& host, double dt)
 {
+    extshops::auto_update_tick();
+    static double since_check = 0.0; // the quiet check again while playing ([ExtendedShops] update_check_minutes)
+    if (g_check_updates && g_update_check_minutes > 0 && (since_check += dt) >= g_update_check_minutes * 60.0) {
+        since_check = 0.0;
+        extshops::update_check_again(kVersion, &log_update);
+    }
     static double in_game = 0.0;
     if (!g_setup_done || extshops::gui_is_open() || extshops::shop_menu_open() || !extshops::player_in_game(host)) {
         in_game = 0.0;
