@@ -126,12 +126,9 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Gleiche Frisur bei Jason und Lucia:** tragen beide gleichzeitig dieselbe Frisur (eine NPC-Frisur oder eine des
-  Spiels), sieht sie bei einer der beiden Figuren falsch aus, weil das Spiel nur eine angepasste Fassung einer Frisur
-  hält.
 - **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
   bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
-  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für die gleiche Frisur oben.
+  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
 - **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren

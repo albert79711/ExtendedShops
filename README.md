@@ -126,11 +126,9 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Same hairstyle on Jason and Lucia:** if both wear the same hairstyle at the same time (an NPC one or one of the
-  game's), it looks wrong on one of them, since the game keeps only one fitted version of a hairstyle.
 - **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
   can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-hairstyle fix above.
+  everyone. A fix is planned for a coming update, together with the same-style fix below.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
 - **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
   wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
