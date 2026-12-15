@@ -65,3 +65,5 @@ say in the pull request what you tried there.
   `docs/guide*.md`; don't edit it by hand.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`, see `tools/esconvert/src/main.rs`) so players'
   styles are converted again.
+- Mods known to clash are listed once, in `tools/installer/conflicts.ini`: the setup reads it, and the mod has it built
+  in for its Install page (`src/plugin/install_check_lists.cpp`). Never copy the list.

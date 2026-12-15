@@ -1,11 +1,13 @@
 // Tests of the units that need no game: text, state files, the ini, the logger, the hot reload hand-over, the
-// recorder's filter, the release answer and SHA-256 of the auto-update. Built by tests/run.sh with the same compiler as
-// the mod and run on Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
+// recorder's filter, the release answer and SHA-256 of the auto-update, the install check's lists. Built by
+// tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check prints its line; the
+// exit code is the number of failures.
 #include "check.hpp"
 
 #include "dev/recorder_filter.hpp"
 #include "plugin/config.hpp"
 #include "plugin/hot_reload.hpp"
+#include "plugin/install_check.hpp"
 #include "plugin/release_info.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -169,7 +171,7 @@ void log_repeats_are_counted_not_written()
 void log_codes_are_unique_and_named_for_their_area()
 {
     CHECK(log_archive_name(L"styles.log", 2026, 12, 15, 5, 12, 3) == L"styles-20261215-051203.log");
-    static const char* prefixes[] = {"CORE-", "SHOP-", "STYL-", "RAND-", "CONV-", "FIT-", "UI-", "UPD-"};
+    static const char* prefixes[] = {"CORE-", "SHOP-", "STYL-", "RAND-", "CONV-", "FIT-", "UI-", "UPD-", "INST-"};
     for (size_t i = 0; i < std::size(kLogCodes); ++i) {
         const std::string code = kLogCodes[i].code;
         bool known = false;
@@ -330,6 +332,45 @@ void recorder_keeps_events_and_mutes_chatty_natives()
 
 } // namespace
 
+void install_check_reads_the_setups_lists()
+{
+    const std::vector<ConflictRule> rules = parse_conflict_rules("; a note\n"
+                                                                 "[Old copy]\n"
+                                                                 "file = plugins\\Old.asi\n"
+                                                                 "file = mods\\Old.asi\n"
+                                                                 "why  = an old copy\n"
+                                                                 "[No files]\n"
+                                                                 "why = never shown\n"
+                                                                 "[old copy]\n"
+                                                                 "file = plugins\\Older.asi\r\n");
+    CHECK(rules.size() == 1); // the section without files is left out, the later one of the same name wins
+    CHECK(rules[0].files.size() == 1 && rules[0].files[0] == "plugins\\Older.asi");
+    CHECK(rules[0].why.empty());
+    // the built-in copy is the setup's file and names the old name of the mod
+    const std::vector<ConflictRule> built_in = parse_conflict_rules(built_in_conflict_rules());
+    bool old_name = false;
+    for (const ConflictRule& r : built_in)
+        for (const std::string& f : r.files)
+            old_name = old_name || f == "plugins\\AllStyles.asi";
+    CHECK(old_name);
+
+    CHECK(file_name_matches("ExtendedShops?*.asi", "ExtendedShops (2).asi"));
+    CHECK(file_name_matches("ExtendedShops?*.asi", "extendedshops-1.0.4.ASI"));
+    CHECK(!file_name_matches("ExtendedShops?*.asi", "ExtendedShops.asi")); // the mod itself is not a second copy
+    CHECK(file_name_matches("ExtendedShops*.asi", "ExtendedShops.asi"));
+    CHECK(!file_name_matches("ViceHook.dll", "ViceHook.dll.off"));
+
+    const ViseLogPlugins v = read_vise_log_plugins("[06:00:01] [INFO] loaded plugin 'ExtendedShops'\r\n"
+                                                   "[06:00:01] [INFO] loaded plugin 'vise-menu'\n"
+                                                   "[06:00:01] [INFO] loaded plain ASI 'vi_vignette.asi' (no "
+                                                   "vise_plugin_init, so VISE keeps it loaded)\n"
+                                                   "[06:00:02] [ERROR] could not load 'broken.asi'\n"
+                                                   "[06:10:00] [INFO] reloaded plugin 'ExtendedShops'\n");
+    CHECK(v.loaded.size() == 2 && v.loaded[0] == "ExtendedShops" && v.loaded[1] == "vise-menu");
+    CHECK(v.plain.size() == 1 && v.plain[0] == "vi_vignette.asi");
+    CHECK(v.errors.size() == 1);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -344,6 +385,7 @@ int main()
     sha256_matches_the_known_values();
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
+    install_check_reads_the_setups_lists();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

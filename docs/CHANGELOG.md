@@ -10,7 +10,7 @@ matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases
 ### Highlights
 
 - Update popup in game: Start update installs while you play (hot reload), checked against GitHub's SHA-256.
-- New Status and Logs pages in the mod's menu; logs split per part, with codes and a summary.
+- New Status, Logs and Install pages in the mod's menu; logs split per part, with codes and a summary.
 - The setup backs up your saves, checks the install and finds more larp forks.
 - NPC beards no longer reach into Lucia's neck and chin; 447 NPC moustache colours are back in the barber.
 - Hot reload keeps ticks, Remove Makeup and badges and redraws an open shop menu; less stutter in NPC tabs.
@@ -55,6 +55,10 @@ matching entry under [Releases](https://github.com/iMex6K/ExtendedShops/releases
 - Logs look after themselves: full files and older sessions go to `logs\archive`, which is emptied after 14 days.
   Ini section `[Log]` sets the level and, with `developer=1`, debug and trace lines per part.
 - **Report a problem** adds the summary and every part's log to the report file.
+- A new **Install** page in the mod's menu says whether the mod is installed so that it runs, or why not: VISE there
+  and new enough, the mod's files in place, the fitted styles' files all there, mods known to get in the way (the
+  same list the setup uses), and the other mods VISE and the runner loaded. The same goes to `logs\install_check.txt`
+  for bug reports. A mod known to get in the way is also told once in a message you click away.
 
 ### Fixed
 

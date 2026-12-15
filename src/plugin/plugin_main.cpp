@@ -15,7 +15,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.0.48";
+constexpr const char* kVersion = "1.0.49";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -659,6 +659,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::game_dump_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
+    extshops::tick_step("install check");
+    extshops::install_check_tick();
     refresh_convert_page_sizes();
     extshops::tick_step("messages");
     extshops::notify_tick(vise::Host(g_host), dt,
@@ -1013,6 +1015,24 @@ void start_update_check()
         log_line("update check: off (check_updates=0)");
 }
 
+// 1.0.49: is the mod installed so that it runs? (install_check.cpp; the menu's Install page, logs\install_check.txt)
+void start_install_check()
+{
+    extshops::InstallCheckSetup setup;
+    const std::wstring plugins = g_dir.substr(0, g_dir.size() - std::wstring(L"ExtendedShops\\").size());
+    setup.runner_dir = plugins.substr(0, plugins.size() - std::wstring(L"plugins\\").size());
+    setup.mod_dir = g_dir;
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    const std::wstring file(path);
+    // A hot reload runs from VISE's copy in plugins\.vise-hot\: the file it was copied from is the one in plugins\ itself
+    setup.module = plugins + file.substr(file.find_last_of(L"\\/") + 1);
+    setup.version = kVersion;
+    setup.fitting_on = g_body_fit != 0;
+    setup.alert = [](const std::string& text) { extshops::notify_alert("install_conflict", text); };
+    extshops::install_check_configure(setup);
+}
+
 // Hot reload (hot_reload.hpp): what this copy learnt by watching the game goes to the next copy.
 void hand_over_to_next_copy()
 {
@@ -1167,6 +1187,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_notices(s);
     configure_own_menu();
     start_update_check();
+    start_install_check();
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_shop);
     extshops::wide_trace_arm_focus(g_dir);
     log_line(r.details);

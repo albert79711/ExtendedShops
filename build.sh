@@ -50,6 +50,10 @@ for src in src/*/*.cpp; do
         for f in $(sed -e 's/^[^:]*://' -e 's/\\$//' "$dep"); do
             if [[ ! -e "$f" || "$f" -nt "$obj" ]]; then stale=1; break; fi
         done
+        # files built in with .incbin (install_check_lists.cpp: tools/installer/conflicts.ini)
+        for f in $(sed -n 's/.*\.incbin \\"\([^\\]*\)\\".*/\1/p' "$src"); do
+            if [[ "$f" -nt "$obj" ]]; then stale=1; fi
+        done
     fi
     [[ $stale == 1 ]] && TODO+=("$src")
 done
