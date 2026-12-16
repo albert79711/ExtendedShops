@@ -399,11 +399,15 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
   alone (dev.406) did not keep them on, nor did the shown-slot list (407), the colour (408), all properties of
   `11E6C54D` or palette names 0 (probe dev.409). With the whole record of `5E8B3D38` the template stayed on all six
-  peds. What that record lacks: the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68,
-  entries keyed e.g. `C4225827`) and the store's field +0x54 (`BA3CD19D` on `9CB0EAB2` in memory, 0 in the file and
-  on `5E8B3D38`). Part choice maps are on the parts of the 1271 kits other kits are made from and on no other kit.
-  The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their records own parts
-  without the choice maps, +0x54 0 and the colour of the game's grill made from them (1.1.3-dev.423).
+  peds. Taking away the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
+  kits other kits are made from) and the store's field +0x54, with the real grill's properties and colour, was still
+  not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
+  palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
+  kits other kits are made from use it, the kits made from them name real materials. With the materials of
+  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs; parts lying in the mod's own
+  memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
+  records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
+  game's grill made from them (1.1.3-dev.492).
 
 ## The ped pool (2026-12-15, dev.167)
 

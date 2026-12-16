@@ -8,7 +8,6 @@
 #include "fit/copies_internal.hpp"
 #include "fit/copies.hpp"
 
-#include "dev/template_probe.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
@@ -363,7 +362,6 @@ void detour_look_build(void* look)
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uint8_t* kit_object)
 {
     GameCallMark mark("fit", "copies: fill kit object");
-    template_probe_note_fill(kit);
     uint32_t own = 0;
     if (t_look)
         if (const CopyList* list = list_now(); list && !list->models.empty())

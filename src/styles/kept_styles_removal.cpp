@@ -41,6 +41,13 @@ void watch_shop_ped()
         g_shop_ped_gone_ms = now;
         forget_bought_makeup();
         forget_bought_nails();
+        {
+            // Styles the shop removed stay out of its looks for this visit only: one removed earlier and worn again
+            // later (the random look, the Help page) was left out of every preview after (Nico 2026-12-16 16:43:
+            // the hair colour missing in the Remove Mod Make-up tile's preview).
+            std::lock_guard<SafeMutex> g(g_removed_mutex);
+            g_removed_in_shop.clear();
+        }
         if (g_grill_previewed.exchange(false))
             g_grill_check_due = true;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
@@ -374,6 +381,16 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     std::vector<uint32_t>& known = g_own_hair[model];
     if (known == hair)
         return;
+    if (!known.empty() && is_tied_back_hairstyle(model, hair)) {
+        static uint64_t told = 0;
+        if (now - told > 60000) {
+            told = now;
+            log("own hairstyle of model %08X: the tied-back hairstyle of the tattoo studio is worn, the own one "
+                "remembered before stays",
+                model);
+        }
+        return;
+    }
     known = hair;
     g_dirty = true;
     std::string words;
@@ -421,6 +438,27 @@ std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
     if (where)
         *where = "the character's short hairstyle of the game (no own hairstyle seen yet)";
     return kits;
+}
+
+// Hot reload: the own hair a barber removal still owes to the look (model, ms left, kits)
+void owed_hair_hand_over(std::vector<uint64_t>& out)
+{
+    const uint64_t now = GetTickCount64();
+    if (!g_owed_hair.model || now >= g_owed_hair.until)
+        return;
+    out.push_back(g_owed_hair.model);
+    out.push_back(g_owed_hair.until - now);
+    out.insert(out.end(), g_owed_hair.kits.begin(), g_owed_hair.kits.end());
+}
+
+size_t owed_hair_take_over(const std::vector<uint64_t>& in)
+{
+    if (in.size() < 3)
+        return 0;
+    g_owed_hair.model = static_cast<uint32_t>(in[0]);
+    g_owed_hair.until = GetTickCount64() + std::min<uint64_t>(in[1], 60000);
+    g_owed_hair.kits.assign(in.begin() + 2, in.end());
+    return g_owed_hair.kits.size();
 }
 
 std::vector<uint32_t> owed_hair_kits(uint32_t model)
@@ -728,10 +766,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         // 0.32.240 (log 09:01:35: after Clean Shaven the shop's script put the NPC beard 0054A8C3 into its looks
         // again - the item stays in the inventory at count 1 - so the shop's ped wore it and its tile kept
         // "Applied"): a removed NPC style stays out of the looks until it is bought again, like a used-up make-up.
+        // Only a removal in a shop's menu: the list is for the visit the removal happened in.
         std::lock_guard<SafeMutex> g(g_removed_mutex);
-        for (uint32_t kit : g_take_off)
-            if (is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
-                g_removed_in_shop.insert(kit);
+        if (shop_menu_open())
+            for (uint32_t kit : g_take_off)
+                if (is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
+                    g_removed_in_shop.insert(kit);
     }
     g_removed_styles = g_take_off;
     note_owned_styles_changed();

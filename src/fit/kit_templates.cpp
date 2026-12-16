@@ -29,18 +29,23 @@ namespace {
 // kit with such parts off every ped. The probe of 2026-12-16 (dev.409, copies loop on Jason, Lucia and four NPCs)
 // narrowed it down: with the whole record of 5E8B3D38 (made from 3B367C8F) the template stayed on all six peds;
 // kittype garment, the shown-slot list, the other properties, the colour or palette names 0 alone did not help.
-// Left out with the record copy were the part lists and the store's field +0x54 (BA3CD19D on 9CB0EAB2, 0 on
-// 5E8B3D38): both are made as on the game's grill.
+// Without the part lists and +0x54 (dev.423), with the real grill's properties and colour too, they still went
+// missing. What decided it (dev.441, 2026-12-16 16:45): the parts' materials. Templates draw with the palette set
+// D2288F45 / 13B3A5B9 / 8DC90D48 and a palette name (+0x40), which only the 601 kits other kits are made from use;
+// with the materials of the game's grill made from it in each slot, both templates stayed on Jason and four NPCs.
+// So the template wears the materials of its game grill; the store's field +0x54 is made as on that grill.
 constexpr size_t kPartSize = 184, kChoicesAt = 0x60, kChoicesSize = 16, kMaxParts = 32;
+constexpr size_t kMaterialsAt = 0x10, kMaterialsSize = 24, kPaletteNameAt = 0x40;
 constexpr size_t kStoreFieldAt = 0x54;
 
 struct TemplateKit {
     uint32_t kit;
+    uint32_t made_from_it; // the game's grill made from the template (5E8B3D38, 11E6C54D): its materials
     uint32_t colour_field; // record +0x1C of the game's grill made from it (2D949F89, 052BB0D0)
     uint32_t tints;        // record +0x20, three bytes
 };
-constexpr TemplateKit kTemplateKits[] = {{0x3B367C8Fu, 0x2071BB12u, 0x003B1D3Bu},
-                                         {0x9CB0EAB2u, 0x2071BB12u, 0x003F1D3Bu}};
+constexpr TemplateKit kTemplateKits[] = {{0x3B367C8Fu, 0x5E8B3D38u, 0x2071BB12u, 0x003B1D3Bu},
+                                         {0x9CB0EAB2u, 0x11E6C54Du, 0x2071BB12u, 0x003F1D3Bu}};
 constexpr size_t kTemplateCount = sizeof kTemplateKits / sizeof kTemplateKits[0];
 
 struct Template {
@@ -73,16 +78,45 @@ bool has_choice_lists(const std::vector<uint8_t>& parts, uint32_t count)
     return false;
 }
 
-// A copy of the template's parts without their choice lists; false while the record cannot be read or its parts
-// have none (a hot reload: the old copy's parts).
-bool make_parts(uintptr_t rec, Template& t)
+// The parts of the game's grill made from the template (read once, in the store).
+bool read_parts_of(uint32_t kit, std::vector<uint8_t>& out, uint32_t& count)
+{
+    const uintptr_t rec = body_fit_kit_store_record(kit);
+    uint64_t parts = 0;
+    if (!rec || !read(rec + 8, &count, 4) || !read(rec + 0x10, &parts, 8) || !parts || !count || count > kMaxParts)
+        return false;
+    out.resize(size_t(count) * kPartSize);
+    return read(parts, out.data(), out.size());
+}
+
+// Each part takes the materials and palette name of the grill's part in the same slot (its first part where it has
+// none: every part of a grill shows the same model).
+void take_materials_of_grill(uint8_t* parts, uint32_t count, const std::vector<uint8_t>& grill, uint32_t grill_count)
+{
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t* const part = parts + size_t(i) * kPartSize;
+        const uint8_t* from = grill.data();
+        for (uint32_t j = 0; j < grill_count; ++j)
+            if (std::memcmp(grill.data() + size_t(j) * kPartSize, part, 4) == 0)
+                from = grill.data() + size_t(j) * kPartSize;
+        std::memcpy(part + kMaterialsAt, from + kMaterialsAt, kMaterialsSize);
+        std::memcpy(part + kPaletteNameAt, from + kPaletteNameAt, 4);
+    }
+}
+
+// A copy of the template's parts without their choice lists, in the materials of its game grill; false while the
+// records cannot be read or the parts have no choice lists (a hot reload: the old copy's parts).
+bool make_parts(uintptr_t rec, const TemplateKit& k, Template& t)
 {
     uint32_t count = 0;
     uint64_t parts = 0;
     if (!read(rec + 8, &count, 4) || !read(rec + 0x10, &parts, 8) || !parts || !count || count > kMaxParts)
         return false;
     std::vector<uint8_t> old(size_t(count) * kPartSize);
-    if (!read(parts, old.data(), old.size()) || !has_choice_lists(old, count))
+    std::vector<uint8_t> grill;
+    uint32_t grill_count = 0;
+    if (!read(parts, old.data(), old.size()) || !has_choice_lists(old, count) ||
+        !read_parts_of(k.made_from_it, grill, grill_count))
         return false;
     uint8_t* const block = lasting(old.size());
     if (!block)
@@ -90,6 +124,7 @@ bool make_parts(uintptr_t rec, Template& t)
     std::memcpy(block, old.data(), old.size());
     for (uint32_t i = 0; i < count; ++i)
         std::memset(block + size_t(i) * kPartSize + kChoicesAt, 0, kChoicesSize);
+    take_materials_of_grill(block, count, grill, grill_count);
     t.parts = block;
     t.part_count = count;
     t.store_parts = parts;
@@ -124,8 +159,8 @@ void keep_template_wearable(const TemplateKit& k, Template& t)
         return;
     colour_template(rec, k);
     if (t.parts && parts != t.store_parts)
-        return; // ours, or another tool's (dev/template_probe)
-    if (!t.parts && !make_parts(rec, t))
+        return; // ours already
+    if (!t.parts && !make_parts(rec, k, t))
         return;
     point_record_at(rec, t);
     if (t.told)
@@ -133,9 +168,9 @@ void keep_template_wearable(const TemplateKit& k, Template& t)
     t.told = true;
     char line[200];
     std::snprintf(line, sizeof line,
-                  "kit %08X is a template: its %u parts without the template's choice lists, colour tints %06X (as "
-                  "the game's grill made from it)",
-                  k.kit, unsigned(t.part_count), unsigned(k.tints));
+                  "kit %08X is a template: its %u parts in the materials of the game's grill %08X made from it, "
+                  "without the template's choice lists, colour tints %06X",
+                  k.kit, unsigned(t.part_count), unsigned(k.made_from_it), unsigned(k.tints));
     log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
 }
 
