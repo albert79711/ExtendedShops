@@ -198,6 +198,10 @@ void on_purchase_item_lookup(uint32_t kit); // the transaction code looked an NP
 // _ADD_/_APPLY_INVENTORY_ITEM_TO_PED ran. `other_mod`: the module that called it when that was neither the game
 // nor this mod, else null.
 void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
+// A native that puts a look on a ped (or takes kits off one) ran: when its arguments name the player and the mod is
+// not dressing, the event is noted for the "why did the bought styles leave the look" line
+// (kept_styles_look_loss.cpp). `by`: another mod's file name, null for the game. Any thread, no game calls.
+void on_player_look_call(const char* native, const uint64_t* args, int count, const char* by);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look

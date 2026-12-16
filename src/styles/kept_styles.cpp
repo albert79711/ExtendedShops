@@ -1262,8 +1262,6 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_dress_why = why;
 }
 
-namespace {
-
 // The kept styles the player does not wear right now (none when all are on or it cannot be told). Asked only at an
 // event: a moment after the mod dressed the player, or after a shop dressed the player again.
 std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model)
@@ -1290,8 +1288,6 @@ std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model)
     }
     return missing;
 }
-
-} // namespace
 
 // A style comes off the ped by its kits; for a real shop item those are not the item's key.
 void take_style_off_ped(EntityHandle ped, uint32_t item)
@@ -1409,8 +1405,10 @@ void poll_dressing(double dt)
         const bool player = g_dress_ped.lo == g_player_lo.load(std::memory_order_relaxed) &&
                             g_dress_ped.hi == g_player_hi.load(std::memory_order_relaxed);
         g_verify_at = ok && player ? GetTickCount64() + 400 : 0;
-        if (ok && player)
+        if (ok && player) {
             g_look_event_ms = GetTickCount64();
+            note_player_look_event("the mod's own dressing", "the mod");
+        }
         finish_dressing();
         return;
     }
@@ -4399,6 +4397,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (g_options.outfit_repair && ped.valid() && !loading && model)
         repair_other_characters_outfit(model);
     tell_player_map_cell(host, ped, loading);
+    {
+        SlowPart t("lost styles");
+        explain_lost_styles(host, ped, model, loading);
+    }
     // Every 2 s, not every 0.5 s: one round held the tick up to 21 ms (dev.96), a hitch Nico felt as shop lag.
     if (static uint64_t last = 0; g_options.developer && (loading || GetTickCount64() - last >= 2000)) {
         last = GetTickCount64();

@@ -47,6 +47,27 @@ Handler g_orig[kSites] = {};
 bool g_alias[kSites] = {};         // the first argument may be an item key
 bool g_modifier_site[kSites] = {}; // ..._GET_ITEM_PRICE_MODIFIERS
 bool g_cost_site[kSites] = {};     // answers what an item costs
+bool g_look_site[kSites] = {};     // puts a look on a ped or takes kits off one (kept_styles_look_loss.cpp)
+
+// The natives the game's scripts change a ped's look with: dressing from the inventory (shops, wardrobe, after a
+// load), scene outfits built from the ped's base or stored outfit (MISC::_FORCE_APPLY_OUTFIT_..., shared script
+// func_75FA62; a sleep or a mission outfit is a guess, not proven), presets and kits taken off.
+bool is_look_site(const char* name)
+{
+    static constexpr const char* kLookSites[] = {
+        "INVENTORY::_ADD_INVENTORY_ITEM_TO_PED",
+        "INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED",
+        "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED",
+        "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED",
+        "PED::_SET_PRESET_OUTFIT_FOR_PED",
+        "PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS",
+        "PED::_REMOVE_OUTFIT_KIT_FROM_PED",
+    };
+    for (const char* site : kLookSites)
+        if (std::strcmp(name, site) == 0)
+            return true;
+    return false;
+}
 std::atomic<bool> g_npc_prices{true};
 std::atomic<bool> g_price_range{false};
 // A shop item with nothing but one cash price (a beard), and one that costs nothing (salon nails): what an NPC
@@ -1221,6 +1242,9 @@ void detour(NativeCallContext* c)
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
+    // Every native that changes what a ped wears: an event for the "why did the bought styles leave" line.
+    if (g_look_site[I] && c->arg_count > 0 && c->args && !is_own_code(caller))
+        on_player_look_call(kAliasSites[I].name, c->args, c->arg_count, other_caller(caller));
 }
 
 template <size_t... I>
@@ -1249,6 +1273,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             starts_with(name, "ITEMDATABASE::") || starts_with(name, "INVENTORY::") || starts_with(name, "UNLOCK::");
         g_cost_site[i] = std::strstr(name, "ACQUIRE_COST") != nullptr || std::strstr(name, "SHOP_COST") != nullptr;
         g_modifier_site[i] = std::strstr(name, "_GET_ITEM_PRICE_MODIFIERS") != nullptr;
+        g_look_site[i] = is_look_site(name);
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
             g_fillout_item_info = i;
         else if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME") == 0)
