@@ -662,8 +662,7 @@ void scan_look_for_body(uintptr_t at)
 void detour_look_build(void* look)
 {
     GameCallMark mark("dev", "ped context: look build");
-    if (g_look_body_on.load(std::memory_order_relaxed))
-        scan_look_for_body(reinterpret_cast<uintptr_t>(look));
+
     if (g_ped_context_on.load(std::memory_order_relaxed)) {
         g_look_calls.fetch_add(1, std::memory_order_relaxed);
         const uintptr_t at = reinterpret_cast<uintptr_t>(look);
@@ -681,6 +680,9 @@ void detour_look_build(void* look)
     t_look_object = look;
     g_orig_look_build(look);
     t_look_object = before;
+    // dev.238: read after the build (at its start the object was still empty, dev.237)
+    if (g_look_body_on.load(std::memory_order_relaxed))
+        scan_look_for_body(reinterpret_cast<uintptr_t>(look));
 }
 
 std::atomic<uint64_t> g_context_hash{0};
