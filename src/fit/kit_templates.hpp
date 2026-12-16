@@ -11,9 +11,9 @@
 
 namespace extshops {
 
-// Gives the mod's template kits what the game's grills made from them have: parts without the template's choice
-// lists, and their colour. Once they are in the kit store and again whenever the store wrote the record anew. Two
-// record reads every 2 s. Game thread.
+// Gives the mod's template kits what the game's grills made from them have: parts in their materials, without
+// the template's choice lists, and their colour. Once they are in the kit store and again whenever the store wrote
+// the record anew. Two record reads every 2 s. Game thread.
 void make_template_kits_wearable();
 
 } // namespace extshops

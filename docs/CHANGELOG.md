@@ -71,11 +71,13 @@ Restart needed: yes
   - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
   - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
+  - Fixed a style that was removed once and worn again later (such as a hair colour) missing from shop previews
   - Fixed a removed NPC make-up staying in the save
   - Fixed styles staying on when two remove tiles were used one right after the other
   - Fixed NPCs in the street losing clothes or their head after a visit to the barber
   - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
   - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
+  - Fixed the tied-back hair of the tattoo studio, or styles a remove tile preview took off, staying that way when the mod updated itself during a shop visit
 - **Mod Menu**
   - Fixed the random look taking off the character's own eyebrows
   - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window
