@@ -1197,6 +1197,29 @@ bool is_listed_kit(uint32_t kit)
 // look's items at each full build, so the game kit comes back there by itself.
 std::atomic<uint32_t> g_kit_list_swapped{0}, g_kit_list_not_found{0};
 
+// dev.308: still bald with list and kit object swapped (dev.303-307), while the own kit worn directly drew at once
+// (09:13). The look's items (u32 count at +0x350, inline pointers from +0x358 to blocks of 16 entries of 8 bytes:
+// u8 kind, u8, u8 flags, u8, u32 item; 0x2791BB0 matches kind-4 items against the kit list) still name the game
+// item, and that is the last difference to wearing the own kit directly.
+std::atomic<uint32_t> g_look_items_swapped{0};
+
+void swap_look_items(uint8_t* look, uint32_t kit, uint32_t own)
+{
+    const uint32_t count = *reinterpret_cast<uint32_t*>(look + 0x350);
+    if (!count || count > 16 * 16)
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t* const block = *reinterpret_cast<uint8_t**>(look + 0x358 + size_t(i >> 4) * 8);
+        if (!block || !readable(block, 0x80, true))
+            return;
+        uint8_t* const entry = block + size_t(i & 15) * 8;
+        if (entry[0] == 4 && *reinterpret_cast<uint32_t*>(entry + 4) == kit) {
+            *reinterpret_cast<uint32_t*>(entry + 4) = own;
+            g_look_items_swapped.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+}
+
 void swap_look_list_entry(uint32_t kit, uint32_t part, uint32_t own)
 {
     if (!t_look_object)
@@ -1213,6 +1236,7 @@ void swap_look_list_entry(uint32_t kit, uint32_t part, uint32_t own)
         if (entry[0] == kit && entry[2] == part) {
             entry[0] = own;
             g_kit_list_swapped.fetch_add(1, std::memory_order_relaxed);
+            swap_look_items(look, kit, own);
             return;
         }
     }
@@ -1309,8 +1333,8 @@ void kit_swap_tick()
             std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
     const uint32_t ls = g_kit_list_swapped.exchange(0), ln = g_kit_list_not_found.exchange(0);
     if (ls || ln)
-        log("kit swap: look list entries swapped to the own kit: " + std::to_string(ls) +
-            ", not found: " + std::to_string(ln));
+        log("kit swap: look list entries swapped to the own kit: " + std::to_string(ls) + ", not found: " +
+            std::to_string(ln) + "; look items swapped: " + std::to_string(g_look_items_swapped.exchange(0)));
     log_kit_fills_seen();
 }
 
