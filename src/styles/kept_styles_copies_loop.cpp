@@ -117,6 +117,21 @@ void choose_loop_npcs(const vise::Host& host, EntityHandle player, LoopTest& t)
 
 void log_line(const std::string& text) { log("%s", text.c_str()); }
 
+// After a hot reload the mod knows the other character only once it was seen again: looked for among the peds
+// nearby (dev.363 test: Lucia stood beside Jason, the test did not know her)
+void find_other_character(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    const uint32_t other = model == 0x1545B75Du ? 0x3F959856u : 0x1545B75Du;
+    std::vector<EntityHandle> around;
+    nearby_peds(player, around);
+    for (const EntityHandle& ped : around)
+        if (!(ped == player) && entity_model(host, ped) == other) {
+            g_companion = ped;
+            log("copies loop: the other character found among the peds nearby");
+            return;
+        }
+}
+
 // The player and the other character, with the look each has now
 void choose_loop_characters(EntityHandle player, uint32_t model, LoopTest& t)
 {
@@ -251,6 +266,8 @@ void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t
         // NPCs appear in front of the player and the other character stands beside them, so the player sees all
         if (!spawn_test_peds_step(host, player, 4, &log_line) && now - t.since < 40000)
             return;
+        if (!g_companion.valid() || g_companion == player)
+            find_other_character(host, player, model);
         if (g_companion.valid() && !(g_companion == player))
             log("copies loop: the other character %s", bring_ped_beside(host, g_companion, player)
                                                            ? "stands beside the player"

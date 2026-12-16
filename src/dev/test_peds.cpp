@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 // How a script creates a ped in this game (script task token, task pin, strong handles) was worked out by the VISE
@@ -161,6 +162,7 @@ struct TestPed {
     uint64_t holder[4] = {};
     uint32_t strong = 0;
     EntityHandle ped;
+    vise::Vec3 at{};
 };
 
 std::vector<TestPed> g_peds;
@@ -197,16 +199,39 @@ bool exists(const vise::Host& host, EntityHandle e)
     return invoke_marked(host, "dev", kDoesEntityExist, c) == VISE_OK && c.return_bool();
 }
 
-// The place `forward` m in front of and `side` m beside `ped`
+float heading_of(const vise::Host& host, EntityHandle ped);
+
+vise::Vec3 coords_of(const vise::Host& host, EntityHandle e)
+{
+    vise::NativeCall c;
+    c.push_handle(native_handle(e));
+    c.push_bool(true);
+    return invoke_marked(host, "dev", kGetEntityCoords, c) == VISE_OK ? c.return_vec3() : vise::Vec3{};
+}
+
+// The place `forward` m in front of and `side` m to the right of `ped`, from its position and heading (dev.363:
+// GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS put the NPCs where the player did not see them)
 bool place_near(const vise::Host& host, EntityHandle ped, float side, float forward, vise::Vec3& at)
+{
+    const vise::Vec3 from = coords_of(host, ped);
+    if (from.x == 0.0f && from.y == 0.0f && from.z == 0.0f)
+        return false;
+    const float h = heading_of(host, ped) * 3.14159265f / 180.0f;
+    at = {from.x + side * std::cos(h) - forward * std::sin(h), from.y + side * std::sin(h) + forward * std::cos(h),
+          from.z};
+    return true;
+}
+
+bool put_at(const vise::Host& host, EntityHandle ped, vise::Vec3 at)
 {
     vise::NativeCall c;
     c.push_handle(native_handle(ped));
-    c.push_vec3({side, forward, 0.0f});
-    if (invoke_marked(host, "dev", kOffsetInWorld, c) != VISE_OK)
-        return false;
-    at = c.return_vec3();
-    return true;
+    c.push_vec3(at);
+    c.push_bool(false);
+    c.push_bool(false);
+    c.push_bool(false);
+    c.push_bool(true);
+    return invoke_marked(host, "dev", kSetEntityCoords, c) == VISE_OK;
 }
 
 float heading_of(const vise::Host& host, EntityHandle ped)
@@ -332,6 +357,7 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
                 }
                 return false;
             }
+            p.at = at;
             p.step = Step::Spawning;
             p.since = now;
             return false;
@@ -343,10 +369,15 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
             call_with_model(host, kModelNoLongerNeeded, model);
             if (r == 1) {
                 call_with_flags(host, kSetMissionEntity, p.ped, {true, true});
+                put_at(host, p.ped, p.at);
                 call_with_flags(host, kBlockEvents, p.ped, {true});
                 call_with_flags(host, kFreezeEntity, p.ped, {true});
                 p.step = Step::Done;
-                say(log, i, "spawned in front of the player");
+                const vise::Vec3 got = coords_of(host, p.ped), me = coords_of(host, player);
+                char where[160];
+                snprintf(where, sizeof where, "spawned at %.1f %.1f %.1f (player at %.1f %.1f %.1f)", got.x, got.y,
+                         got.z, me.x, me.y, me.z);
+                say(log, i, where);
             } else {
                 p.step = Step::Failed; // a task still running stays pinned: letting it go corrupts the script heap
                 say(log, i, "not spawned: the game refused it");
@@ -386,16 +417,7 @@ void remove_test_peds(const vise::Host& host)
 bool bring_ped_beside(const vise::Host& host, EntityHandle ped, EntityHandle player)
 {
     vise::Vec3 at{};
-    if (!ped.valid() || !place_near(host, player, 1.5f, 0.0f, at))
-        return false;
-    vise::NativeCall c;
-    c.push_handle(native_handle(ped));
-    c.push_vec3(at);
-    c.push_bool(false);
-    c.push_bool(false);
-    c.push_bool(false);
-    c.push_bool(true);
-    return invoke_marked(host, "dev", kSetEntityCoords, c) == VISE_OK;
+    return ped.valid() && place_near(host, player, 1.5f, 0.0f, at) && put_at(host, ped, at);
 }
 
 } // namespace extshops
