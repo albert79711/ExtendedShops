@@ -13,6 +13,8 @@ window and makes one situation of the mod's pictures in the game; the scene stay
 | Next hairstyle and colour | A random NPC hairstyle and NPC hair colour, another one at each press |
 | Green afro | The afro with the NPC hair colour Green `88C2987D` |
 | End the scene | Takes the scene's styles off, both characters get the look they had before, the spawned NPCs are deleted |
+| Pose | Left / right picks one of ten of the game's own scenarios (arms crossed, flirty, selfies, smoking, cheering, dancing ...), select plays it on your character and, in the two "Same style" scenes, on the other character too; "None" ends it (`TASK_START_SCENARIO_IN_PLACE_HASH`, as the game's scripts start `stand_generic`; `CLEAR_PED_TASKS`) |
+| Mouth open | Your character keeps the mouth open: the barber's facial clip the random look plays for grillz |
 | Show a sample message | The mod's small message window with the hot reload text |
 
 How it works (`src/styles/kept_styles_shots.cpp`): the characters' looks are saved first; each ped is dressed through
@@ -28,3 +30,17 @@ would stay.
 `logs\shots.log` names every scene with its kits and, two seconds after the dressing, which of them each ped wears
 (`scene: Lucia: 804836C5 on; C845A4DF MISSING;`). The small window says when a scene is on, and how many styles are
 missing.
+
+Poses and the open mouth end with **End the scene**. A pose also ends when you move.
+
+## Expressions: the anim probe
+
+The names of the game's facial moods and expressions are in no script or list we have. With `developer=1` and
+`[Developer] anim_probe=1` in the ini (default 0; it switches the wide trace's hooks on, so the game runs a little
+slower), every different call of the game's own code to `PED::PLAY_FACIAL_ANIM`, `PED::_SET_PLAYER_FACIAL_MOOD`,
+`PED::_PUSH_MOOD_ON_PED`, `PED::_PUSH_TEMPORARY_MOOD_ON_PED`, `ENTITY::IS_ENTITY_PLAYING_ANIM`,
+`STREAMING::REQUEST_ANIM_DICT` and `TASK::TASK_START_SCENARIO_IN_PLACE_HASH` is written once to
+`plugins\ExtendedShops\dev\anim_seen.tsv` (time, native, the arguments that name clip, dictionary, mood or
+scenario, in hex); `logs\shots.log` counts them. Play a while with it on (phone calls, cutscenes, shops, NPCs
+talking), then the clips found are tried on the player; those that show an expression become a choice on this
+page. The probe is removed once it has given its answer.

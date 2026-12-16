@@ -155,7 +155,15 @@ enum class ShotScene { SameStyle, SameStyleGroup, Makeup, FaceTattoo, NextLook, 
 void kept_styles_start_shot_scene(ShotScene scene);
 void kept_styles_end_shot_scene();
 std::string kept_styles_shot_scene_name(); // the scene held now, "" when none
-void kept_styles_underwear(bool on);       // underwear only: clothes off (saved), off = clothes back (0.32.65)
+// Poses (the game's scenarios) for the player and, while a scene holds them, the other character; 0 is "None".
+int kept_styles_shot_pose_count();
+const char* kept_styles_shot_pose_name(int pose);
+void kept_styles_set_shot_pose(int pose); // done in the tick
+int kept_styles_shot_pose();              // the pose on now
+// The player's mouth held open (the barber's facial clip, as for grillz in the random look) until switched off.
+void kept_styles_set_shot_mouth(bool open);
+bool kept_styles_shot_mouth();
+void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();

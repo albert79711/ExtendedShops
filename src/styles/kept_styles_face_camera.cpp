@@ -216,7 +216,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     }
 }
 
-// 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop). The shop plays a facial clip from its
+// 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop; dev.431 also for the Screenshots page). The shop plays a facial clip from its
 // dictionary (shared.cs func_31A285 / func_20BDD7): intro once, then the loop whenever nothing of it plays, the outro
 // at the end. Female dictionary 5AAF78B4 (C133C6BC, 7431C6D6, 5E1165D5), male 151CF4DB (5C84FC6C, 67EA706D, 02CC121D).
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
@@ -238,9 +238,11 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         c.push_u32(dict);
         return invoke_marked(host, "styles", play, c) == VISE_OK;
     };
-    const bool want = g_random.grill_mouth && g_random_on.load() && in_game && ped.valid() && !shop_menu_open() &&
-                      static_cast<RandomWhat>(copy_check_what() >= 0 ? copy_check_what() : g_random_what.load()) ==
-                          RandomWhat::Grillz;
+    const bool grillz_rolled =
+        g_random.grill_mouth && g_random_on.load() &&
+        static_cast<RandomWhat>(copy_check_what() >= 0 ? copy_check_what() : g_random_what.load()) ==
+            RandomWhat::Grillz;
+    const bool want = (grillz_rolled || shot_mouth_wanted()) && in_game && ped.valid() && !shop_menu_open();
     if (!want) {
         if (open) {
             open = false;

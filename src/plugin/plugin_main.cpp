@@ -20,6 +20,7 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
+#include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
 
 #include <algorithm>
@@ -27,7 +28,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.423";
+constexpr const char* kVersion = "1.1.3-dev.431";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -714,6 +715,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
     extshops::recorder_tick(vise::Host(g_host), dt);
+    extshops::anim_probe_tick();
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
@@ -946,9 +948,14 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
+    // Research probe of the game's expressions and animations (dev/anim_probe.hpp), through the wide trace's hooks
+    extshops::anim_probe_configure(g_rules.settings().developer &&
+                                       GetPrivateProfileIntW(L"Developer", L"anim_probe", 0, g_ini.c_str()) != 0,
+                                   extshops::mod_file(extshops::ModPlace::Dev, L"anim_seen.tsv"), &log_shots);
     // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on() ||
+                             extshops::anim_probe_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;

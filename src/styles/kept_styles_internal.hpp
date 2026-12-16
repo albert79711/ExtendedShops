@@ -247,6 +247,7 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
 bool has_no_inventory_place(uint32_t inventory, uint32_t item);
 void book_kept_styles_of(uint32_t model); // kept_styles.cpp: as a kept random look, what the inventory lacks
 void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+bool shot_mouth_wanted(); // kept_styles_shots.cpp: the Screenshots page holds the mouth open
 void shot_scenes_tick(const vise::Host& host, EntityHandle player,
                       uint32_t model); // developer=1, kept_styles_shots.cpp
 // kept_styles_test_dressing.cpp: the dressing the developer tests share (copies loop, screenshot scenes).

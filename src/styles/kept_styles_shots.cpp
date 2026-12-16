@@ -7,6 +7,7 @@
 
 #include "dev/dev_triggers.hpp"
 #include "dev/test_peds.hpp"
+#include "game/game_call_mark.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -45,6 +46,31 @@ constexpr SceneKind kScenes[] = {
 };
 static_assert(std::size(kScenes) == static_cast<size_t>(ShotScene::Count));
 
+// Poses: the game's own scenarios, started where the ped stands (as the game's scripts do with stand_generic,
+// shared.cs: TASK_START_SCENARIO_IN_PLACE_HASH(ped, hash, -1, ...)). The hash is joaat of the scenario's name; the
+// names come from the scenario list of gta6-runtime-hashes (docs/THIRD_PARTY_NOTICES.md).
+struct Pose {
+    const char* name;
+    uint32_t scenario;
+};
+constexpr Pose kPoses[] = {
+    {"None", 0},
+    {"Arms crossed", 0x240964F6u},       // stand_armscrossed
+    {"Arms crossed, gang", 0x209CE39Du}, // stand_armscrossed_gangvibe
+    {"Standing, gang", 0x5C7082E0u},     // stand_generic_gangvibe
+    {"Flirty", 0x08F52994u},             // stand_flirty
+    {"Mirror selfie", 0x4902EAC8u},      // stand_mirror_selfie
+    {"Phone selfie", 0x966B6182u},       // stand_cellphone_camera_selfie
+    {"Smoking, gang", 0x9C6DD335u},      // stand_smoke_gangvibe
+    {"Cheering", 0x739EC644u},           // stand_cheer
+    {"Dancing, hip hop", 0x24B4D1A8u},   // stand_dance_hiphop_low
+    {"Dancing, latin", 0xC698A304u},     // stand_dance_latin_sexy_low
+};
+constexpr int kNoPose = -1;
+std::atomic<int> g_pose_request{kNoPose}; // a pose (index into kPoses) asked from the menu
+std::atomic<int> g_pose_on{0};
+std::atomic<bool> g_mouth_open{false};
+
 constexpr int kEndRequest = 100;
 std::atomic<int> g_request{-1};  // a scene (ShotScene) or kEndRequest, asked from the menu (any thread)
 std::atomic<int> g_scene_on{-1}; // the scene held now, for the menu
@@ -55,6 +81,7 @@ struct ShotPed {
     EntityHandle ped;
     std::string who;
     uint32_t saved = 0; // the look before the scene (the two characters only)
+    bool character = false;
 };
 
 struct ShotState {
@@ -210,19 +237,19 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
     if (kind.npcs > 0 && !spawn_test_peds_step(host, player, kind.npcs, &log_shots) && now - s.since < 40000)
         return false;
     const bool jason = model == kJasonModel;
-    s.peds.push_back({player, jason ? "Jason" : "Lucia", save_test_look(player)});
+    s.peds.push_back({player, jason ? "Jason" : "Lucia", save_test_look(player), true});
     if (kind.other_character) {
         if ((!g_companion.valid() || g_companion == player) && !find_other_character(host, player, model))
             log_shots("scene: the other character is not nearby (switch to them once, then back)");
         if (g_companion.valid() && !(g_companion == player)) {
             const bool beside = bring_ped_beside(host, g_companion, player);
             log_shot("scene: the other character %s", beside ? "stands beside the player" : "could not be moved");
-            s.peds.push_back({g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion)});
+            s.peds.push_back({g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion), true});
         }
     }
     int npc = 0;
     for (const EntityHandle& ped : test_peds(host))
-        s.peds.push_back({ped, "NPC " + std::to_string(++npc), 0});
+        s.peds.push_back({ped, "NPC " + std::to_string(++npc), 0, false});
     return true;
 }
 
@@ -296,8 +323,52 @@ void take_request(ShotState& s, uint64_t now)
     }
 }
 
+// The scenario on the ped, or (0) the ped's tasks cleared, which ends the one it plays
+void play_pose(const vise::Host& host, EntityHandle ped, uint32_t scenario)
+{
+    static const uint64_t start = native_of(host, "TASK::TASK_START_SCENARIO_IN_PLACE_HASH"),
+                          clear = native_of(host, "TASK::CLEAR_PED_TASKS");
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    if (!scenario) {
+        c.push_bool(true); // as the game's scripts call it: (ped, 1, 0)
+        c.push_bool(false);
+        if (clear)
+            invoke_marked(host, "styles", clear, c);
+        return;
+    }
+    c.push_u32(scenario);
+    c.push_i32(-1);    // as long as it is not ended
+    c.push_bool(true); // with the way in
+    c.push_bool(false);
+    c.push_f32(-1.0f);
+    c.push_bool(false);
+    if (start)
+        invoke_marked(host, "styles", start, c);
+}
+
+// The pose asked from the menu, on the player and on the other character while a scene holds them
+void take_pose_request(const vise::Host& host, EntityHandle player, const ShotState& s)
+{
+    const int asked = g_pose_request.exchange(kNoPose);
+    if (asked == kNoPose || asked >= static_cast<int>(std::size(kPoses)))
+        return;
+    const Pose& pose = kPoses[asked];
+    play_pose(host, player, pose.scenario);
+    for (const ShotPed& p : s.peds)
+        if (p.character && !(p.ped == player))
+            play_pose(host, p.ped, pose.scenario);
+    g_pose_on = asked;
+    log_shot("pose: %s (scenario %08X)", pose.name, pose.scenario);
+}
+
 void end_scene(const vise::Host& host, ShotState& s, uint64_t now)
 {
+    if (g_pose_on.exchange(0) != 0)
+        for (const ShotPed& p : s.peds)
+            if (p.character)
+                play_pose(host, p.ped, 0);
+    g_mouth_open = false;
     remove_test_peds(host);
     log_shots("scene: ended, both characters have their look from before, the spawned NPCs are gone");
     const int next = s.pending;
@@ -310,6 +381,21 @@ void end_scene(const vise::Host& host, ShotState& s, uint64_t now)
 } // namespace
 
 void kept_styles_start_shot_scene(ShotScene scene) { g_request = static_cast<int>(scene); }
+
+int kept_styles_shot_pose_count() { return static_cast<int>(std::size(kPoses)); }
+const char* kept_styles_shot_pose_name(int pose)
+{
+    return pose >= 0 && pose < kept_styles_shot_pose_count() ? kPoses[pose].name : "";
+}
+void kept_styles_set_shot_pose(int pose) { g_pose_request = pose; }
+int kept_styles_shot_pose() { return g_pose_on.load(); }
+void kept_styles_set_shot_mouth(bool open)
+{
+    g_mouth_open = open;
+    log_shots(open ? "mouth: open" : "mouth: closed");
+}
+bool kept_styles_shot_mouth() { return g_mouth_open.load(); }
+bool shot_mouth_wanted() { return g_mouth_open.load(std::memory_order_relaxed); }
 void kept_styles_end_shot_scene() { g_request = kEndRequest; }
 
 std::string kept_styles_shot_scene_name()
@@ -324,6 +410,7 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
         return;
     ShotState& s = g_shot;
     const uint64_t now = GetTickCount64();
+    take_pose_request(host, player, s);
     switch (s.step) {
     case ShotStep::Off:
     case ShotStep::Hold:

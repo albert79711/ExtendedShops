@@ -43,6 +43,36 @@ constexpr SceneButton kSceneButtons[] = {
      [] { extshops::kept_styles_start_shot_scene(ShotScene::GreenAfro); }},
 };
 
+// The pose picked with left / right; played when the row is pressed
+int g_pose_pick = 1;
+
+void play_picked_pose() { extshops::kept_styles_set_shot_pose(g_pose_pick); }
+void stop_pose() { extshops::kept_styles_set_shot_pose(0); }
+
+extshops::GuiRow pose_row()
+{
+    extshops::GuiRow r;
+    r.kind = extshops::GuiKind::Choice;
+    r.id = "shot_pose";
+    r.label = "Pose";
+    r.value = extshops::kept_styles_shot_pose_name(g_pose_pick);
+    r.help = "Left / right picks a pose of the game's own, select plays it on your character and, in the two "
+             "\"Same style\" scenes, on the other character too. Moving ends it; \"None\" ends it at once.";
+    return r;
+}
+
+extshops::GuiRow mouth_row()
+{
+    extshops::GuiRow r;
+    r.kind = extshops::GuiKind::Toggle;
+    r.id = "shot_mouth";
+    r.label = "Mouth open";
+    r.on = extshops::kept_styles_shot_mouth();
+    r.help = "Your character keeps the mouth open, as at the barber's grillz tab: for grillz pictures. Off again "
+             "here or with \"End the scene\".";
+    return r;
+}
+
 void show_sample_message()
 {
     extshops::notify(extshops::Notice::Action, "shot_sample",
@@ -76,6 +106,17 @@ extshops::GuiPage shots_page()
     page.rows.push_back(action_row("shot_end", "End the scene",
                                    "Takes the scene's styles off, gives both characters the look they had before and "
                                    "removes the NPCs it spawned."));
+    page.rows.push_back(section_row("Pose and face"));
+    page.rows.push_back(pose_row());
+    page.rows.push_back(mouth_row());
+    {
+        const int on = extshops::kept_styles_shot_pose();
+        extshops::GuiRow r = info_row("Pose now", on > 0 ? extshops::kept_styles_shot_pose_name(on) : "None");
+        r.focus = true;
+        r.help = "Expressions such as a smile are not in yet: the game's own are being searched for "
+                 "([Developer] anim_probe=1, docs/screenshot-scenes.md).";
+        page.rows.push_back(std::move(r));
+    }
     page.rows.push_back(section_row("Menus"));
     page.rows.push_back(
         action_row("shot_message", "Show a sample message",
@@ -92,6 +133,20 @@ bool shots_page_do(const extshops::GuiInput& in)
             close_window_into_game(b.start);
             return true;
         }
+    if (in.id == "shot_pose") {
+        const int count = extshops::kept_styles_shot_pose_count();
+        if (in.dir != 0) {
+            g_pose_pick = (g_pose_pick + in.dir + count) % count;
+            return true;
+        }
+        log_line(std::string("menu window: pose ") + extshops::kept_styles_shot_pose_name(g_pose_pick));
+        close_window_into_game(g_pose_pick == 0 ? &stop_pose : &play_picked_pose);
+        return true;
+    }
+    if (in.id == "shot_mouth") {
+        extshops::kept_styles_set_shot_mouth(in.dir == 0 ? !extshops::kept_styles_shot_mouth() : in.dir > 0);
+        return true;
+    }
     if (in.id == "shot_end")
         close_window_into_game(&extshops::kept_styles_end_shot_scene);
     else if (in.id == "shot_message")
