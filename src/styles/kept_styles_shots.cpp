@@ -11,6 +11,7 @@
 #include "generated/npc_kit_models.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/mod_actions.hpp"
+#include "styles/npc_outfits.hpp"
 
 #include <windows.h>
 
@@ -90,6 +91,8 @@ struct ShotPed {
     // (Nico 13:34: the NPCs were always naked; dressed at once, the copy of their look held no clothes yet)
     size_t worn_count = 0;
     uint64_t worn_changed_at = 0, first_seen = 0;
+    LookLoad load;     // each ped's look loads at the same time as the others' (dev.452)
+    bool done = false; // dressed (or put back) in the step that runs
 };
 
 struct ShotState {
@@ -98,11 +101,10 @@ struct ShotState {
     int pending = -1; // a scene asked while another one ends
     std::vector<uint32_t> kits;
     std::vector<ShotPed> peds;
-    size_t next = 0;
-    LookLoad load;
     uint64_t since = 0;
     uint64_t kits_wait_from = 0; // the dressing waits from then for the scene's kits to be in the kit store
-    int body = 0;                // the played character's: 1 female (Lucia), 2 male (Jason)
+    bool kits_ready = false;
+    int body = 0; // the played character's: 1 female (Lucia), 2 male (Jason)
 };
 ShotState g_shot;
 
@@ -263,6 +265,15 @@ bool same_peds(const ShotState& s, int scene)
     return now.other_character == next.other_character && now.npcs == 0 && next.npcs == 0;
 }
 
+// Every ped is dressed (or put back) anew in the step that starts
+void start_dressing_step(ShotState& s)
+{
+    for (ShotPed& p : s.peds) {
+        p.done = false;
+        p.load = LookLoad{};
+    }
+}
+
 // Takes the scene's styles off the two characters: putting a look on only adds kits, so a style the next look lacks
 // would stay. The spawned NPCs are deleted at the end instead (see same_peds).
 void take_scene_styles_off(const ShotState& s)
@@ -278,7 +289,12 @@ void begin_scene(ShotState& s, int scene, uint64_t now)
     s.scene = scene;
     s.kits = kits_of_scene(scene, s.body);
     s.kits_wait_from = 0;
-    s.next = 0;
+    s.kits_ready = false;
+    // a rolled style not in the kit store is asked for at once; the dressing waits for it (scene_kits_in_store)
+    for (uint32_t kit : s.kits)
+        if (!kit_in_store_now(kit))
+            npc_outfit_wanted_first(kit);
+    start_dressing_step(s);
     s.since = now;
     log_shot("scene: %s, styles%s", kScenes[scene].name, hex_list(s.kits).c_str());
     if (s.kits.empty()) {
@@ -310,6 +326,16 @@ void log_worn_non_styles(EntityHandle ped, const char* who)
     log_shot("dev: %s wears besides styles, kit(category):%s", who, text.c_str());
 }
 
+ShotPed scene_ped(EntityHandle ped, std::string who, uint32_t saved, bool character)
+{
+    ShotPed p;
+    p.ped = ped;
+    p.who = std::move(who);
+    p.saved = saved;
+    p.character = character;
+    return p;
+}
+
 // The player, the other character beside them and the NPCs in front, each character with the look it has now
 bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t model, ShotState& s, uint64_t now)
 {
@@ -317,7 +343,7 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
     if (kind.npcs > 0 && !spawn_test_peds_step(host, player, kind.npcs, &log_shots) && now - s.since < 40000)
         return false;
     const bool jason = model == kJasonModel;
-    s.peds.push_back({player, jason ? "Jason" : "Lucia", save_test_look(player), true});
+    s.peds.push_back(scene_ped(player, jason ? "Jason" : "Lucia", save_test_look(player), true));
     log_worn_non_styles(player, jason ? "Jason" : "Lucia");
     if (kind.other_character) {
         if ((!g_companion.valid() || g_companion == player) && !find_other_character(host, player, model))
@@ -325,13 +351,13 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
         if (g_companion.valid() && !(g_companion == player)) {
             const bool beside = bring_ped_beside(host, g_companion, player);
             log_shot("scene: the other character %s", beside ? "stands beside the player" : "could not be moved");
-            s.peds.push_back({g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion), true});
+            s.peds.push_back(scene_ped(g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion), true));
             log_worn_non_styles(g_companion, jason ? "Lucia" : "Jason");
         }
     }
     int npc = 0;
     for (const EntityHandle& ped : test_peds(host))
-        s.peds.push_back({ped, "NPC " + std::to_string(++npc), 0, false});
+        s.peds.push_back(scene_ped(ped, "NPC " + std::to_string(++npc), 0, false));
     return true;
 }
 
@@ -367,29 +393,35 @@ bool scene_kits_in_store(ShotState& s)
 
 bool dress_scene_peds(ShotState& s, bool put_back)
 {
-    if (!put_back && s.next == 0 && !s.load.coll && !scene_kits_in_store(s))
-        return false;
-    while (s.next < s.peds.size()) {
-        ShotPed& p = s.peds[s.next];
+    if (!put_back && !s.kits_ready) {
+        if (!scene_kits_in_store(s))
+            return false;
+        s.kits_ready = true;
+    }
+    bool all_done = true;
+    for (ShotPed& p : s.peds) {
+        if (p.done)
+            continue;
         if (put_back && !p.saved) {
-            ++s.next;
+            p.done = true;
             continue;
         }
-        if (!put_back && !s.load.coll && !npc_dressed_by_game(p) && !p.character)
-            return false;
-        const LookLoadResult r = look_load_step(s.load, p.ped, p.saved, s.kits, put_back);
+        all_done = false;
+        // a spawned NPC waits for its clothes; the characters' worn count is only noted
+        if (!put_back && !p.load.coll && !npc_dressed_by_game(p) && !p.character)
+            continue;
+        const LookLoadResult r = look_load_step(p.load, p.ped, p.saved, s.kits, put_back);
         if (r == LookLoadResult::Busy)
-            return false;
+            continue;
         if (r == LookLoadResult::Refused || r == LookLoadResult::Failed)
             log_shot("scene: %s: %s", p.who.c_str(),
                      r == LookLoadResult::Refused ? "the game did not take the look (5 tries)"
                                                   : "the look did not load within 8 s");
-        if (r == LookLoadResult::Applied && !put_back && !s.load.left_out.empty())
-            log_shot("scene: %s: the look did not take%s", p.who.c_str(), hex_list(s.load.left_out).c_str());
-        ++s.next;
-        return false;
+        if (r == LookLoadResult::Applied && !put_back && !p.load.left_out.empty())
+            log_shot("scene: %s: the look did not take%s", p.who.c_str(), hex_list(p.load.left_out).c_str());
+        p.done = true;
     }
-    return true;
+    return all_done;
 }
 
 // Which of the scene's styles each ped wears, a moment after the dressing
@@ -556,7 +588,7 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
         return;
     case ShotStep::TakeOff:
         take_scene_styles_off(s);
-        s.next = 0;
+        start_dressing_step(s);
         s.step = ShotStep::PutBack;
         return;
     case ShotStep::PutBack:

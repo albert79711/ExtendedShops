@@ -28,7 +28,9 @@ the next one or **End the scene**. The panel's top lines say which scene and pos
 | Mouth open | Your character keeps the mouth open: the barber's facial clip the random look plays for grillz |
 | Show a sample message | The mod's small message window with the hot reload text |
 
-How it works (`src/styles/kept_styles_shots.cpp`): the characters' looks are saved first; each ped is dressed through
+How it works (`src/styles/kept_styles_shots.cpp`): the characters' looks are saved first; a rolled style not in the
+game's kit store is asked for at once and the dressing waits for it (at most 10 s). The four NPCs spawn at the same time,
+and all peds are dressed at the same time, each through
 a copy of its look with the scene's kits in it (the dressing the copies loop uses, `kept_styles_test_dressing.cpp`).
 A scene with the same characters and no NPCs only swaps the styles (the old ones are taken off first, since putting a
 look on only adds kits; a kit the game does not take for a body is left out and named in the log). Any other scene,

@@ -349,11 +349,16 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
     if (g_peds.size() != size_t(count))
         g_peds.resize(size_t(count));
     const uint64_t now = GetTickCount64();
+    // dev.452 (Nico: the scene took 28 s): every NPC goes its own steps in the same ticks, not one after another
+    bool all_there = true;
     for (size_t i = 0; i < g_peds.size(); ++i) {
         TestPed& p = g_peds[i];
         if (!p.model)
             p.model = random_npc_model(i % 2 == 0);
         const uint64_t model = p.model;
+        if (p.step == Step::Done || p.step == Step::Failed)
+            continue;
+        all_there = false;
         switch (p.step) {
         case Step::Done:
         case Step::Failed:
@@ -362,14 +367,14 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
             call_with_model(host, kRequestModel, model);
             p.step = Step::Model;
             p.since = now;
-            return false;
+            continue;
         case Step::Model: {
             if (!model_loaded(host, model)) {
                 if (now - p.since > 15000) {
                     p.step = Step::Failed;
                     say(log, i, "not spawned: its model did not load");
                 }
-                return false;
+                continue;
             }
             // a half circle 2.5 m in front of the player, facing the player
             const float angle = (-60.0f + 120.0f * float(i) / float(std::max(1, count - 1))) * 3.14159265f / 180.0f;
@@ -381,17 +386,17 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
                     p.step = Step::Failed;
                     say(log, i, ("not spawned: " + why).c_str());
                 }
-                return false;
+                continue;
             }
             p.at = at;
             p.step = Step::Spawning;
             p.since = now;
-            return false;
+            continue;
         }
         case Step::Spawning: {
             const int r = poll(base, p);
             if (r == 0 && now - p.since < 10000)
-                return false;
+                continue;
             call_with_model(host, kModelNoLongerNeeded, model);
             if (r == 1) {
                 call_with_flags(host, kSetMissionEntity, p.ped, {true, true});
@@ -408,11 +413,11 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
                 p.step = Step::Failed; // a task still running stays pinned: letting it go corrupts the script heap
                 say(log, i, "not spawned: the game refused it");
             }
-            return false;
+            continue;
         }
         }
     }
-    return true;
+    return all_there;
 }
 
 std::vector<EntityHandle> test_peds(const vise::Host& host)
