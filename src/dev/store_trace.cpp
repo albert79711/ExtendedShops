@@ -198,7 +198,7 @@ void tell_hits(bool all)
     }
     g_busy.clear(std::memory_order_release);
     for (const Hit& h : copy) {
-        char line[400];
+        char line[500];
         int at = 0;
         if (h.what == 1)
             at = snprintf(line, sizeof line, "Find %016llX -> index %08X", static_cast<unsigned long long>(h.key),
@@ -624,9 +624,11 @@ struct LookBodySeen {
     uint32_t jason[4] = {}, lucia[4] = {}; // offsets (+4 so 0 means none)
     uint64_t words[4] = {};                // +0xB0 .. +0xC8
     uint8_t store = 0;                     // +0x10C
+    uint32_t french_crop = 0;              // offset+4 of kit A0803A27 in the object (the test hair)
+    uint64_t at_ms = 0;
     std::atomic<bool> ready{false};
 };
-std::array<LookBodySeen, 48> g_look_bodies;
+std::array<LookBodySeen, 400> g_look_bodies;
 std::atomic<bool> g_look_body_on{false};
 size_t g_look_bodies_told = 0;
 
@@ -649,11 +651,14 @@ void scan_look_for_body(uintptr_t at)
                 s.jason[nj++] = uint32_t(o + 4);
             if (v == 0x3F959856u && nl < 4)
                 s.lucia[nl++] = uint32_t(o + 4);
+            if (v == 0xA0803A27u && !s.french_crop)
+                s.french_crop = uint32_t(o + 4);
         }
         if (got >= 0x110) {
             std::memcpy(s.words, b.data() + 0xB0, sizeof s.words);
             s.store = b[0x10C];
         }
+        s.at_ms = GetTickCount64();
         s.ready = true;
         return;
     }
@@ -889,13 +894,14 @@ void look_body_tick()
     for (; g_look_bodies_told < g_look_bodies.size() && g_look_bodies[g_look_bodies_told].ready.load();
          ++g_look_bodies_told) {
         const LookBodySeen& s = g_look_bodies[g_look_bodies_told];
-        char line[400];
+        char line[500];
         snprintf(line, sizeof line,
                  "look body: look %llX: Jason's model at +%X +%X +%X, Lucia's at +%X +%X +%X (0 = none, offset+4); "
-                 "+B0 %016llX %016llX %016llX %016llX, +10C %u",
+                 "+B0 %016llX %016llX %016llX %016llX, +10C %u, French Crop at +%X, %llu ms ago",
                  (unsigned long long)s.look.load(), s.jason[0], s.jason[1], s.jason[2], s.lucia[0], s.lucia[1],
                  s.lucia[2], (unsigned long long)s.words[0], (unsigned long long)s.words[1],
-                 (unsigned long long)s.words[2], (unsigned long long)s.words[3], s.store);
+                 (unsigned long long)s.words[2], (unsigned long long)s.words[3], s.store, s.french_crop,
+                 (unsigned long long)(GetTickCount64() - s.at_ms));
         log(line);
     }
     if (g_look_bodies_told == g_look_bodies.size() && g_look_body_on) {
