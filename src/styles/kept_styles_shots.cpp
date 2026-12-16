@@ -94,6 +94,8 @@ struct ShotPed {
     LookLoad load;           // each ped's look loads at the same time as the others' (dev.452)
     bool done = false;       // dressed (or put back) in the step that runs
     uint64_t dressed_ms = 0; // from the press to the look being on, for the log
+    uint32_t model = 0;      // the two characters only: whose inventory the game books the scene's styles into
+    std::vector<uint32_t> inventory_before; // styles the inventory wore before the scene
 };
 
 struct ShotState {
@@ -277,8 +279,11 @@ void start_dressing_step(ShotState& s)
 
 // Takes the scene's styles off the two characters: putting a look on only adds kits, so a style the next look lacks
 // would stay. The spawned NPCs are deleted at the end instead (see same_peds).
+void take_scene_styles_out_of_inventories(const ShotState& s);
+
 void take_scene_styles_off(const ShotState& s)
 {
+    take_scene_styles_out_of_inventories(s);
     for (const ShotPed& p : s.peds)
         if (p.character)
             for (uint32_t kit : s.kits)
@@ -327,14 +332,38 @@ void log_worn_non_styles(EntityHandle ped, const char* who)
     log_shot("dev: %s wears besides styles, kit(category):%s", who, text.c_str());
 }
 
-ShotPed scene_ped(EntityHandle ped, std::string who, uint32_t saved, bool character)
+ShotPed scene_ped(EntityHandle ped, std::string who, uint32_t saved, uint32_t character_model)
 {
     ShotPed p;
     p.ped = ped;
     p.who = std::move(who);
     p.saved = saved;
-    p.character = character;
+    p.character = character_model != 0;
+    p.model = character_model;
+    if (const uint32_t inventory = character_model ? inventory_of_model(character_model) : 0)
+        p.inventory_before = inventory_worn_styles(inventory, kRandomGroups);
     return p;
+}
+
+// The game books a style the mod dresses a character in as worn in its inventory and dresses it from there again
+// (Vodka 15:15: the scene's brows FEA19074 stayed in Lucia's inventory after the scene and went on again). The
+// scene's styles the inventory did not wear before are taken off it again.
+void take_scene_styles_out_of_inventories(const ShotState& s)
+{
+    for (const ShotPed& p : s.peds) {
+        const uint32_t inventory = p.model ? inventory_of_model(p.model) : 0;
+        if (!inventory || !inventory_calls_ready())
+            continue;
+        std::vector<uint32_t> taken;
+        for (uint32_t item : inventory_worn_styles(inventory, kRandomGroups))
+            if (std::find(s.kits.begin(), s.kits.end(), item) != s.kits.end() &&
+                std::find(p.inventory_before.begin(), p.inventory_before.end(), item) == p.inventory_before.end() &&
+                take_off_inventory_item(inventory, item) == TakeOff::Asked)
+                taken.push_back(item);
+        if (!taken.empty())
+            log_shot("scene: %s: the game had booked%s into the inventory, taken off it again", p.who.c_str(),
+                     hex_list(taken).c_str());
+    }
 }
 
 // The player, the other character beside them and the NPCs in front, each character with the look it has now
@@ -344,7 +373,7 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
     if (kind.npcs > 0 && !spawn_test_peds_step(host, player, kind.npcs, &log_shots) && now - s.since < 40000)
         return false;
     const bool jason = model == kJasonModel;
-    s.peds.push_back(scene_ped(player, jason ? "Jason" : "Lucia", save_test_look(player), true));
+    s.peds.push_back(scene_ped(player, jason ? "Jason" : "Lucia", save_test_look(player), model));
     log_worn_non_styles(player, jason ? "Jason" : "Lucia");
     if (kind.other_character) {
         if ((!g_companion.valid() || g_companion == player) && !find_other_character(host, player, model))
@@ -352,13 +381,14 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
         if (g_companion.valid() && !(g_companion == player)) {
             const bool beside = bring_ped_beside(host, g_companion, player);
             log_shot("scene: the other character %s", beside ? "stands beside the player" : "could not be moved");
-            s.peds.push_back(scene_ped(g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion), true));
+            s.peds.push_back(scene_ped(g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion),
+                                       jason ? kLuciaModel : kJasonModel));
             log_worn_non_styles(g_companion, jason ? "Lucia" : "Jason");
         }
     }
     int npc = 0;
     for (const EntityHandle& ped : test_peds(host))
-        s.peds.push_back(scene_ped(ped, "NPC " + std::to_string(++npc), 0, false));
+        s.peds.push_back(scene_ped(ped, "NPC " + std::to_string(++npc), 0, 0));
     return true;
 }
 
