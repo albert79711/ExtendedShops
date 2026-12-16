@@ -907,6 +907,7 @@ using ResolveKit = uint64_t (*)(uint8_t*, void*, void*, void*, void*, void*, voi
 ResolveKit g_orig_resolve_kit = nullptr;
 struct KitSwap {
     uint32_t kit = 0, female = 0, male = 0;
+    bool keep = false; // dev.243: the kit object keeps the own kit after the call (is it read again later?)
 };
 std::array<KitSwap, 64> g_kit_swaps{};
 std::atomic<size_t> g_kit_swap_count{0};
@@ -914,6 +915,8 @@ std::atomic<uint32_t> g_kit_swapped_female{0}, g_kit_swapped_male{0}, g_kit_swap
 std::atomic<uint64_t> g_kit_swap_other_key{0};
 std::atomic<uint32_t> g_kit_swap_from_build{0};
 std::atomic<uintptr_t> g_kit_swap_first{0}, g_kit_swap_build{0}; // research: the first argument and the build's look
+std::atomic<uint32_t> g_kit_swap_store{
+    0}; // research: the kit store the call looks the kit up in (first argument +0x10C)
 
 uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8,
                             void* a9, uint8_t* kit_object, uint64_t a11)
@@ -921,6 +924,7 @@ uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a
     GameCallMark mark("dev", "kit swap: resolve kit");
     const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
     uint32_t own = 0, kit = 0;
+    bool keep = false;
     if (n && kit_object && look) {
         kit = *reinterpret_cast<uint32_t*>(kit_object + 0x50);
         for (size_t i = 0; i < n; ++i)
@@ -930,6 +934,8 @@ uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a
                 uint64_t key = *reinterpret_cast<uint64_t*>(look + 0xB0);
                 g_kit_swap_first.store(reinterpret_cast<uintptr_t>(look), std::memory_order_relaxed);
                 g_kit_swap_build.store(reinterpret_cast<uintptr_t>(t_look_object), std::memory_order_relaxed);
+                g_kit_swap_store.store(look[0x10C], std::memory_order_relaxed);
+                keep = g_kit_swaps[i].keep;
                 if (!key && t_look_object) {
                     key = *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0);
                     g_kit_swap_from_build.fetch_add(1, std::memory_order_relaxed);
@@ -951,7 +957,8 @@ uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a
         return g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
     *reinterpret_cast<uint32_t*>(kit_object + 0x50) = own;
     const uint64_t r = g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
-    *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
+    if (!keep)
+        *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
     return r;
 }
 
@@ -959,11 +966,20 @@ void kit_swap_tick()
 {
     const std::wstring path = g_dir + L"kit_swap.request";
     if (FILE* f = _wfopen(path.c_str(), L"r")) {
-        unsigned kit = 0, female = 0, male = 0;
         size_t n = g_kit_swap_count.load();
-        while (n < g_kit_swaps.size() && fscanf(f, "%x %x %x", &kit, &female, &male) == 3) {
-            g_kit_swaps[n] = {kit, female, male};
-            g_kit_swap_count.store(++n, std::memory_order_release);
+        char text[128];
+        while (n < g_kit_swaps.size() && fgets(text, sizeof text, f)) {
+            unsigned kit = 0, female = 0, male = 0;
+            char word[16] = {};
+            if (sscanf(text, "%x %x %x %15s", &kit, &female, &male, word) < 3)
+                continue;
+            // a kit already listed is changed in place, so "keep" can be switched on without a reload
+            size_t i = 0;
+            while (i < n && g_kit_swaps[i].kit != kit)
+                ++i;
+            g_kit_swaps[i] = {kit, female, male, strcmp(word, "keep") == 0};
+            if (i == n)
+                g_kit_swap_count.store(++n, std::memory_order_release);
         }
         fclose(f);
         DeleteFileW(path.c_str());
@@ -987,9 +1003,10 @@ void kit_swap_tick()
         char line[400];
         snprintf(line, sizeof line,
                  "kit swap: own kits resolved for %u female and %u male looks; %u looks of another body (key %016llX); "
-                 "%u keys from the build's look object (last first argument %llX, build look %llX)",
+                 "%u keys from the build's look object (last first argument %llX, build look %llX, kit store %u)",
                  f, m, x, (unsigned long long)g_kit_swap_other_key.load(), g_kit_swap_from_build.exchange(0),
-                 (unsigned long long)g_kit_swap_first.load(), (unsigned long long)g_kit_swap_build.load());
+                 (unsigned long long)g_kit_swap_first.load(), (unsigned long long)g_kit_swap_build.load(),
+                 g_kit_swap_store.load());
         log(line);
     }
 }
