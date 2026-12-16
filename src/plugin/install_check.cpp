@@ -25,8 +25,9 @@ constexpr double kBudgetMs = 1.0;
 InstallCheckSetup g_setup;
 InstallReport g_report;
 
-// The walk: 0 = not started, 1 = the folder (one tick), 2 = fitted files, 3 = done
+// The walk: 0 = not started, 1 = the folder (one check per tick, g_folder_step), 2 = fitted files, 3 = done
 int g_stage = 0;
+size_t g_folder_step = 0;
 std::vector<std::wstring> g_fitted; // files converted.txt names, relative to its folder (converter\\)
 size_t g_fitted_at = 0, g_fitted_missing = 0;
 std::wstring g_first_missing;
@@ -366,16 +367,18 @@ void install_check_start()
 {
     g_report = InstallReport{};
     g_stage = 1;
+    g_folder_step = 0;
 }
 
 void install_check_tick()
 {
     if (g_stage == 1) {
-        check_vise();
-        check_own_files();
-        check_conflicts();
-        list_other_mods();
-        read_fitted_list();
+        // one check per tick: all five in one tick held a frame 14-22 ms at every start (1.1.3-dev.251)
+        constexpr void (*kFolderChecks[])() = {check_vise, check_own_files, check_conflicts, list_other_mods,
+                                               read_fitted_list};
+        kFolderChecks[g_folder_step++]();
+        if (g_folder_step < std::size(kFolderChecks))
+            return;
         g_stage = 2;
     } else if (g_stage == 2) {
         check_fitted_files_step();

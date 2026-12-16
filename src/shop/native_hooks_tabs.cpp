@@ -519,6 +519,7 @@ void detour_subsets(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", "detour_subsets");
     const HookTimer timer(Timed::ItemLists);
+    const HookTimer tabs_timer(Timed::ItemListsTabs);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
     prepare_shop_trees();

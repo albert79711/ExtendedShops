@@ -32,6 +32,7 @@ struct Walk {
     size_t at = 0;
     bool listed = false;
     size_t worn_by = 0, read = 0;
+    double list_ms = 0.0, slowest_ms = 0.0; // the pool read and the slowest ped (the walk's tick step reached 17 ms)
 };
 
 std::optional<Walk> g_walk;
@@ -121,10 +122,19 @@ void warn_once_ped_pool_unread(const uint32_t (&size_read)[2])
 void walk_step(const vise::Host& host, EntityHandle player, uint32_t model)
 {
     Walk& w = *g_walk;
+    LARGE_INTEGER freq{}, start{}, now{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&start);
+    const auto ms_since = [&](const LARGE_INTEGER& from) {
+        QueryPerformanceCounter(&now);
+        return double(now.QuadPart - from.QuadPart) * 1000.0 / double(freq.QuadPart);
+    };
     if (!w.listed) {
         w.listed = true;
         uint32_t size_read[2] = {0, 0};
-        if (!peds_in_pool_of(player, w.peds, size_read)) {
+        const bool listed = peds_in_pool_of(player, w.peds, size_read);
+        w.list_ms = ms_since(start);
+        if (!listed) {
             warn_once_ped_pool_unread(size_read);
             g_walk.reset();
             return;
@@ -137,20 +147,19 @@ void walk_step(const vise::Host& host, EntityHandle player, uint32_t model)
         }
         return;
     }
-    LARGE_INTEGER freq{}, start{}, now{};
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&start);
     while (w.at < w.peds.size()) {
         const EntityHandle ped = w.peds[w.at++];
+        LARGE_INTEGER visit{};
+        QueryPerformanceCounter(&visit);
         if (!(ped == player))
             free_parts_held_by(host, ped, player, model, w);
-        QueryPerformanceCounter(&now);
-        if ((now.QuadPart - start.QuadPart) * 1000 >= freq.QuadPart)
+        w.slowest_ms = std::max(w.slowest_ms, ms_since(visit));
+        if (ms_since(start) >= 1.0)
             return;
     }
     log("shop priority: kit %08X looked at with %zu parts held with the old shape: %zu peds read, %zu kits of NPCs "
-        "on them taken off",
-        w.kit, w.slots.size(), w.read, w.worn_by);
+        "on them taken off (pool read %.1f ms, slowest ped %.1f ms)",
+        w.kit, w.slots.size(), w.read, w.worn_by, w.list_ms, w.slowest_ms);
     g_walk.reset();
 }
 

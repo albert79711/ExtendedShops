@@ -1511,16 +1511,26 @@ void store_trace_tick(double dt)
 {
     if (!g_base || !dev_triggers())
         return;
-    hash_scan_tick();
-    page_watch_tick(dt);
-    copy_entries_tick();
-    registry_lookup_tick();
-    model_data_tick();
-    ped_context_tick(dt);
-    look_body_tick();
-    kit_swap_tick();
+    // 1.1.3-dev.251: the request files are looked for twice a second, not every frame (seven file opens a frame
+    // cost ~27 ms a second with developer=1); a running scan or watch goes on every frame.
+    static double since_files = 0.0;
+    const bool files_due = (since_files += dt) >= 0.5;
+    if (files_due)
+        since_files = 0.0;
+    if (files_due || g_scanning)
+        hash_scan_tick();
+    if (files_due || g_handler)
+        page_watch_tick(g_handler ? dt : 0.5);
+    if (files_due) {
+        copy_entries_tick();
+        registry_lookup_tick();
+        model_data_tick();
+        ped_context_tick(0.5);
+        look_body_tick();
+        kit_swap_tick();
+    }
     if (!g_running) {
-        if (read_request())
+        if (files_due && read_request())
             start_trace();
         return;
     }

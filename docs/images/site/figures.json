@@ -1,26 +1,26 @@
 {
   "hero": {
-    "left": 0.489,
-    "width": 0.3025
+    "left": 0.3533,
+    "width": 0.2896
   },
   "features": {
-    "left": 0.394,
-    "width": 0.4925
+    "left": 0.3075,
+    "width": 0.3937
   },
   "screenshots": {
-    "left": 0.4845,
-    "width": 0.3111
+    "left": 0.3758,
+    "width": 0.2554
   },
   "presets": {
-    "left": 0.4906,
-    "width": 0.299
+    "left": 0.33,
+    "width": 0.4008
   },
   "install": {
-    "left": 0.4399,
-    "width": 0.401
+    "left": 0.3433,
+    "width": 0.3217
   },
   "help": {
-    "left": 0.4076,
-    "width": 0.4657
+    "left": 0.2383,
+    "width": 0.5188
   }
 }
