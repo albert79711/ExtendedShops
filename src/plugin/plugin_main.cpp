@@ -24,7 +24,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.341";
+constexpr const char* kVersion = "1.1.3-dev.361";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -237,9 +237,6 @@ void menu_message(const std::string& line, const std::string& key)
 namespace {
 
 bool g_hot_reloaded = false; // Loaded again into a running game (Nico: say when it is ready again)
-
-// [Developer] skeleton_probe (0.32.20, default 1 with developer=1): logs the player's skeleton parts (grill/hair fit research)
-bool g_skeleton_probe = true;
 
 namespace {
 
@@ -738,10 +735,6 @@ void VISE_CALL on_tick(void*, double dt)
     write_shop_list_coverage(s, dt);
     extshops::tick_step("load path check");
     check_load_paths(npc_styles, dt);
-    if (s.developer && g_skeleton_probe) {
-        extshops::tick_step("skeleton probe");
-        extshops::skeleton_probe_tick(g_image_base, dt, &log_dev);
-    }
     extshops::tick_step("logo");
     load_logo_once_in_game(s, dt);
     watch_logo(s, dt);
@@ -951,8 +944,6 @@ void read_developer_switches()
                              extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
-    g_skeleton_probe = GetPrivateProfileIntW(L"Developer", L"skeleton_probe", 0, g_ini.c_str()) !=
-                       0; // 0.32.189+: off by default (research done)
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
 }
 
@@ -1384,7 +1375,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
     extshops::store_trace_stop();
     extshops::character_kit_scan_stop();
-    extshops::skeleton_probe_stop();
     extshops::
         body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::gui_stop();

@@ -61,7 +61,7 @@ uint64_t style_slot(uint32_t cat, const AppearanceItem* a)
     return (uint64_t(cat) << 8) | (zoned ? a->sub_page : 0xFFu);
 }
 
-// Z-ROX group and page of an item, for kinds whose pages tell the kinds apart (beards vs. beard colours ...).
+// Group and page of an item, for kinds whose pages tell the kinds apart (beards vs. beard colours ...).
 // Tattoo pages do not match the shop's zones and piercings have no pages, so those go by kit category only.
 uint32_t page_slot(const AppearanceItem* a)
 {
@@ -70,8 +70,8 @@ uint32_t page_slot(const AppearanceItem* a)
     return 0x10000u | (static_cast<uint32_t>(a->group) << 8) | a->sub_page;
 }
 
-// Shop lists whose items are not in the Z-ROX table (and whose kits the kit store often does not hold), with the
-// Z-ROX pages of their kind. Node keys and labels from catalog_shop_sp and idb_shop_menu (barber, Facial Hair Style
+// Shop lists whose items are not in the appearance table (and whose kits the kit store often does not hold), with the
+// pages of their kind. Node keys and labels from catalog_shop_sp and idb_shop_menu (barber, Facial Hair Style
 // / Standard and Facial Hair Color).
 struct NodeKind {
     uint32_t node;
@@ -140,7 +140,7 @@ bool category_kind(uint32_t category, PriceKind& kind)
             if (!cat)
                 continue;
             ++g_category_kind_items;
-            // The Z-ROX appearance table knows how the shops file an item (shop_items.csv calls the beard and
+            // The appearance table knows how the shops file an item (shop_items.csv calls the beard and
             // moustache colours of 435C1AA9 / 9B1A6338 "creative hair": 0.29.12's guard kept 906 good styles out).
             // A creative hair item the table does not know says nothing about its category: the five game items
             // of 9B1A6338 are such, and made it "hairstyle", so the guard kept all 447 NPC moustache colours
@@ -204,7 +204,7 @@ void want_list_outfit(const AppearanceItem& style)
 }
 
 // Adds the NPC styles of the categories this node's items have; returns how many. Kit categories stream in late,
-// so where they are not known yet (for the list's items or the NPC style), the Z-ROX group and page decide, and
+// so where they are not known yet (for the list's items or the NPC style), the group and page decide, and
 // `incomplete` tells the caller to put the list together again next time.
 // The camera and pose of a tattoo come from a position value of its kit; NPC tattoos have none and borrow a game
 // tattoo's. Of the game tattoos of the same kind (kit category) in the list (or the other studio's of that row), the

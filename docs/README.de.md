@@ -169,7 +169,7 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
 
-<sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. [GPL-3.0](../LICENSE) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
+<sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. [PolyForm Strict 1.0.0](../LICENSE): kostenlos spielen, Quellcode lesen; [Nutzungsbedingungen](TERMS.de.md) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.
 Nicht mit Rockstar Games oder Take-Two verbunden oder von ihnen unterstützt. GTA und Grand Theft Auto sind Marken von
 Take-Two Interactive.</sub>

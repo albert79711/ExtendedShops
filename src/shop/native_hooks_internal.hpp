@@ -129,7 +129,7 @@ struct NpcKindTab {
     bool studio;    // a tattoo studio's row, else a barber's
     bool at_end;    // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
     int group;      // every NPC style of this StyleGroup goes into the tab ...
-    uint64_t pages; // ... of these Z-ROX pages (bit per page); group -1: what fits the row's own items
+    uint64_t pages; // ... of these style pages (bit per page); group -1: what fits the row's own items
     const char* name;
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
     uint32_t after = 0;   // the tab goes behind this one (a tab of the same row listed before it), not by at_end

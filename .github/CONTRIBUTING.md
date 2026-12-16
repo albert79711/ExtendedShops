@@ -75,6 +75,13 @@ say in the pull request what you tried there.
 - What the game does while you test (native calls, scenes, shop tile data) is recorded with `developer=1`
   (`src/dev/recorder.hpp`); search it with `tools/logq.py`.
 
+## Licence of contributions
+
+ExtendedShops is under the [PolyForm Strict License 1.0.0](../LICENSE) ([terms of use](../docs/TERMS.md)). By opening
+a pull request you agree that the maintainer may use, change and publish your contribution as part of ExtendedShops
+under its licence, now and in later versions. Please add no code or data under GPL or another licence that would
+make the whole mod take that licence, and nothing copied from a mod whose licence forbids reuse.
+
 ## Pull requests
 
 - One topic per pull request, with what changed and how it was checked.

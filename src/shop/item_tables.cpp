@@ -211,7 +211,7 @@ std::wstring g_kit_dump_path; // empty: no dump
 uint64_t g_first_try_ms = 0;
 
 // Developer aid (gen_virtual_styles.py input): every kit in the game's kit store (store 0, the one MISC::_GET_KIT_CATEGORY reads) with its
-// category, to find NPC styles the Z-ROX table does not list (e.g. gang face tattoos). Store array at RVA
+// category, to find NPC styles the appearance table does not list (e.g. gang face tattoos). Store array at RVA
 // 0xAB566C0 (0x30 bytes per store): +0x10 records (0x58 bytes, category at +0x18), +0x18 group count,
 // +0x20 groups (0xD0 bytes: 16 control bytes, 16 slots {u32 hash, u32 record index, u32}), +0x28 ready.
 constexpr uintptr_t kKitStoresRva = 0xAB566C0;

@@ -164,7 +164,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
-<sub>Made by iMex6K, built with the help of Claude. [GPL-3.0](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
+<sub>Made by iMex6K, built with the help of Claude. [PolyForm Strict 1.0.0](LICENSE): free to play, source to read; [terms of use](docs/TERMS.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not
 affiliated with or endorsed by Rockstar Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two
 Interactive.</sub>

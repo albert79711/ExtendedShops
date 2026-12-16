@@ -15,12 +15,16 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC fingernails and toenails can be worn at the same time
 - The game loads the last save at the start again
 - Remove Makeup at the barber removes only the make-up of the open tab
+- New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
 
 Restart needed: yes
 
 ### General
 
 - The log says why bought styles left the character's look and what put them back on
+- ExtendedShops is now under the PolyForm Strict License 1.0.0, see the terms of use (`docs/TERMS.md`); 1.1.2 and
+  older stay under GPL-3.0
+- The style tables now come from the game's own kit categories
 
 ### Shops
 
