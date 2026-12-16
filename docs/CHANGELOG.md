@@ -9,6 +9,16 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- The Setup updates itself to the newest version
+
+Restart needed: no
+
+### Updates and Setup
+
+- The Setup checks GitHub for a newer Setup at the start and offers to update itself
+
 ## [1.1.2] - 2026-12-15
 
 ### Highlights

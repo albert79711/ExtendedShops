@@ -21,6 +21,25 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    Orange crosses keep the mod from working, orange "!" lines are notes. "Install log" goes back to step 3,
    "Save backups" opens the backup folder.
 
+## Newer setup
+
+At the start the installer asks GitHub for the newest release (`releases/latest`: no pre-releases, no drafts). When
+that is a higher version than its own (SemVer order, `src/game/semver.hpp`) and lists an
+`ExtendedShops-Setup-X.Y.Z.exe`, a popup in the middle of the window offers it, once per run:
+"Setup X.Y.Z is available", the release's Highlights, "Release notes" (the release page), **Cancel** and **Update**.
+Update downloads the new setup next to this one (or to `%LOCALAPPDATA%\ExtendedShops\Setup` when that folder can't be
+written), checks its size and SHA-256 against GitHub's `digest` for the file (only from
+`github.com/iMex6K/ExtendedShops/releases/download/`, as the mod's auto-update), starts it with
+`--updated-from <old version>` and closes. A failed download or a wrong checksum deletes the file and says so; the
+player can try again or go on with this setup. Without internet nothing is shown. Install pressed before GitHub has
+answered waits for it up to 5 seconds. No check in the uninstaller, in the command line modes, after an update
+(`--updated-from`), with `--no-update-check` or `/skipupdate`, or with this in a `runners.ini` next to the setup:
+
+```ini
+[Setup]
+update_check = no
+```
+
 ## Save backup
 
 Before anything is written into a runner folder, the installer copies that runner's saves to
