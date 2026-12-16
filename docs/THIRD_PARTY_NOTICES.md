@@ -19,7 +19,7 @@ Methods, hashes and offsets were found with help from:
 
 ## Anton font
 
-`assets/logo/fonts/Anton-Regular.woff2`, Copyright 2020 The Anton Project Authors, SIL Open Font License 1.1 (`assets/logo/fonts/Anton-OFL.txt`). Used only to draw the logo.
+`assets/logo/fonts/Anton-Regular.woff2`, Copyright 2020 The Anton Project Authors, SIL Open Font License 1.1 (`assets/logo/fonts/Anton-OFL.txt`). Used to draw the logo and, as a TrueType copy, in the Setup.
 
 ## Optional logo fonts
 
@@ -28,6 +28,13 @@ Methods, hashes and offsets were found with help from:
 ## Roboto font
 
 `assets/fonts/Roboto-Regular.ttf`, `Roboto-Medium.ttf`, `Roboto-Bold.ttf`: Roboto, Copyright 2015 Google Inc., Apache License 2.0 (`assets/fonts/Roboto-LICENSE.txt`). The mod's own windows (menu, random look panel, messages) are drawn in Roboto. The files are built into `ExtendedShops.asi` (`tools/gen_ui_font.py` writes `src/generated/ui_font_data.hpp`) and loaded for the game's process only; nothing is installed on the PC. Changed for the mod: a few symbols Roboto does not have (arrows, tick, cross, warning sign, triangles, circle, square) are added from DejaVu Sans, and hinting is added with ttfautohint so that small text is crisp in Windows.
+
+## Fonts of the Setup
+
+`tools/installer/fonts/`: Roboto Regular, Medium and Bold (Apache License 2.0, `Roboto-LICENSE.txt`), Anton (SIL Open
+Font License 1.1, `Anton-OFL.txt`) and Permanent Marker (Font Diner, Apache License 2.0, `PermanentMarker-LICENSE.txt`),
+cut to Latin letters by `tools/installer/make_look.py`. They are built into the Setup and the uninstaller and read
+from there while they run; nothing is installed on the PC.
 
 ## DejaVu Sans
 

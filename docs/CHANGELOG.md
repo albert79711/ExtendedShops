@@ -29,6 +29,7 @@ Restart needed: yes
 ### Updates and Setup
 
 - The Setup checks GitHub for a newer Setup at the start and offers to update itself
+- The Setup and the uninstaller have the look of the mod's page: its logo, titles and buttons
 
 ### Bug Fixes
 
