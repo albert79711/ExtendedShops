@@ -382,12 +382,14 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   game's templates with tints `FF FF FF` (unset) and draw nothing when worn alone; the game's own grills are kits
   made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
   kit, base, part count twice, parts pointer, category, +0x1C, tints.
-- Kit property `2D497CDB` (joaat `kittype`, record +0x30 entries of 24 bytes: key, count at +8, value array at
-  +16) is `3AA5D196` (`garment`) on the kits the game puts on and `F68E1EC3` on 103 templates its own kits are made
-  from. The look build leaves a template out on every ped: copies loop test 1.1.3-dev.401 put `3B367C8F` and
-  `9CB0EAB2` on Jason and four NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them)
-  stayed on. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` points their entry's
-  value at an own `garment` (the game's value array may be shared).
+- Kit properties: record +0x30 points to entries of 24 bytes sorted by key (key, 0, u32 count twice, pointer to
+  u32 values), +0x38 two u16 counts. `2D497CDB` (joaat `kittype`) is `3AA5D196` (`garment`) on the kits the game
+  puts on and `F68E1EC3` on 103 templates its own kits are made from; `1C65C1AA` lists the part slots a kit shows
+  (`5E8B3D38`, made from `3B367C8F`, lists the template's five part slots); templates have none. The look build
+  leaves a template out on every ped: copies loop test 1.1.3-dev.401 put `3B367C8F` and `9CB0EAB2` on Jason and four
+  NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
+  alone (dev.406) did not keep them on. The two templates are the only ones in the mod's tables;
+  `fit/kit_templates.cpp` gives their records own properties (kittype `garment`, all part slots shown).
 
 ## The ped pool (2026-12-15, dev.167)
 
