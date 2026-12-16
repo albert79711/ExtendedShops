@@ -288,6 +288,26 @@ void begin_scene(ShotState& s, int scene, uint64_t now)
     s.step = s.peds.empty() ? ShotStep::Gather : ShotStep::Dress;
 }
 
+// The worn kits of a character that are no style of the mod's tables (clothes, glasses, hats ...) with their kit
+// categories, once per character and scene: to find the glasses kit Nico wants off or changed in the scenes
+// (dev.442; the whole scene tool is developer=1 only)
+void log_worn_non_styles(EntityHandle ped, const char* who)
+{
+    std::vector<uint32_t> worn, parts;
+    if (!ped_worn_kits(ped, worn, parts))
+        return;
+    std::string text;
+    for (uint32_t kit : worn) {
+        AppearanceItem a{};
+        if (describe(kit, a))
+            continue;
+        char one[32];
+        std::snprintf(one, sizeof one, " %08X(%08X)", kit, kit_category(kit));
+        text += one;
+    }
+    log_shot("dev: %s wears besides styles, kit(category):%s", who, text.c_str());
+}
+
 // The player, the other character beside them and the NPCs in front, each character with the look it has now
 bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t model, ShotState& s, uint64_t now)
 {
@@ -296,6 +316,7 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
         return false;
     const bool jason = model == kJasonModel;
     s.peds.push_back({player, jason ? "Jason" : "Lucia", save_test_look(player), true});
+    log_worn_non_styles(player, jason ? "Jason" : "Lucia");
     if (kind.other_character) {
         if ((!g_companion.valid() || g_companion == player) && !find_other_character(host, player, model))
             log_shots("scene: the other character is not nearby (switch to them once, then back)");
