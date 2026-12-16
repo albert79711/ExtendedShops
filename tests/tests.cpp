@@ -1,10 +1,11 @@
 // Tests of the units that need no game: text, state files, the ini, the logger and the last game call, the hot
 // reload hand-over, the recorder's filter, the release answer and SHA-256 of the auto-update, the install check's
-// lists. Built by tests/run.sh with the same compiler as the mod and run on Windows or under Wine. A failed check
-// prints its line; the exit code is the number of failures.
+// lists, the body fit guard's crash reading. Built by tests/run.sh with the same compiler as the mod and run on
+// Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
 #include "dev/recorder_filter.hpp"
+#include "fit/body_fit_crash.hpp"
 #include "plugin/config.hpp"
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
@@ -753,6 +754,60 @@ void converter_files_move_together_or_stay()
     CHECK(read_text_of(f + L"converter\\kit_parts.txt") == "parts");
 }
 
+void body_fit_crash_tells_a_converted_file_from_elsewhere()
+{
+    // a clean close leaves no marker
+    CHECK(read_body_fit_crash("").end == BodyFitEnd::Clean);
+    CHECK(body_fit_end_message(read_body_fit_crash("")).empty());
+    // the session was ended without a close or a crash the mod saw
+    const BodyFitCrash unclear = read_body_fit_crash("switched on 2026-12-16 10:00:00");
+    CHECK(unclear.end == BodyFitEnd::Unclear);
+    CHECK(body_fit_end_message(unclear).find("stay on") != std::string::npos);
+    // a crash 2 s after a converted file went on
+    const std::string soon = "switched on 2026-12-16 10:00:00\r\n" +
+                             body_fit_crash_line(2000, "exception 80000003 at GTA6.exe+0x1234",
+                                                 "styles: native 0x1 on thread 7, came back") +
+                             "\r\n";
+    const BodyFitCrash loading = read_body_fit_crash(soon);
+    CHECK(loading.end == BodyFitEnd::ConvertedFile);
+    CHECK(loading.ms_since_converted_file == 2000);
+    CHECK(loading.where == "exception 80000003 at GTA6.exe+0x1234");
+    const std::string loading_text = body_fit_end_message(loading);
+    CHECK(loading_text.find("while it was loading a converted style") != std::string::npos);
+    CHECK(loading_text.find("in GTA6.exe") != std::string::npos);
+    CHECK(loading_text.find("Use the game's own model for this body first") != std::string::npos);
+    // ten minutes later, in the mod's tick: they stay on, and the message names the call
+    const BodyFitCrash later = read_body_fit_crash(
+        body_fit_crash_line(600000, "exception C0000005 at ExtendedShops.asi+0x99",
+                            "styles: native 0x0000000000ABCDEF on thread 9 (the crashing thread), still running"));
+    CHECK(later.end == BodyFitEnd::Elsewhere);
+    const std::string later_text = body_fit_end_message(later);
+    CHECK(later_text.find("not while loading a converted style") != std::string::npos);
+    CHECK(later_text.find("styles: native 0x0000000000ABCDEF") != std::string::npos);
+    CHECK(later_text.find("Use the game's own model") == std::string::npos);
+    // inside one of the mod's converted-file hooks: counts as loading one, however long after the switch
+    const BodyFitCrash in_hook = read_body_fit_crash(
+        body_fit_crash_line(600000, "exception C0000005 at GTA6.exe+0x10",
+                            "fit: copies: model data on thread 4 (the crashing thread), still running"));
+    CHECK(in_hook.end == BodyFitEnd::ConvertedFile);
+    // the same hook mark on another thread says nothing about this crash
+    CHECK(read_body_fit_crash(body_fit_crash_line(600000, "exception C0000005 at GTA6.exe+0x10",
+                                                  "fit: copies: model data on thread 4, still running"))
+              .end == BodyFitEnd::Elsewhere);
+    // no converted file was switched on: the exit code alone, never the converted files' fault
+    const BodyFitCrash exit_code =
+        read_body_fit_crash(body_fit_crash_line(-1, "the game ends its process, exit code C0000409", "none"));
+    CHECK(exit_code.end == BodyFitEnd::Elsewhere && exit_code.ms_since_converted_file == -1);
+    // the pause file's reason goes both ways, and a later start of the same version says why they are still off
+    for (BodyFitEnd end : {BodyFitEnd::ConvertedFile, BodyFitEnd::UnclearAgain})
+        CHECK(body_fit_end_from_name(body_fit_end_name(end)) == end);
+    BodyFitCrash still;
+    still.end = BodyFitEnd::StillPaused;
+    still.paused_because = BodyFitEnd::UnclearAgain;
+    CHECK(body_fit_end_message(still).find("two game sessions") != std::string::npos);
+    CHECK(body_fit_end_log_line(loading).find("2000 ms") != std::string::npos);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -778,6 +833,7 @@ int main()
     zip_holds_its_files();
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
+    body_fit_crash_tells_a_converted_file_from_elsewhere();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

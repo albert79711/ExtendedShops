@@ -303,6 +303,10 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 - **Du wählst, was umgewandelt wird:** Frisuren, Piercings, Grillz sowie Make-up, Brauen, Nägel und Bärte
 - **Falschen Style melden:** ein Style, der noch falsch aussieht, lässt sich im Shop melden (<kbd>R3</kbd> +
   Steuerkreuz runter oder <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd>); er wird dann sorgfältiger neu angepasst
+- **Nach einem Absturz:** stürzt das Spiel ab, während es einen umgewandelten Style lädt, schaltet der nächste Start
+  die umgewandelten Styles für diese Mod-Version ab und sagt das im kleinen Fenster. Wieder einschalten im
+  Mod-Fenster unter Conversion, "Use the game's own model for this body first"; die nächste Mod-Version schaltet sie
+  auch wieder ein. Ein Absturz an anderer Stelle lässt sie an, und das Fenster sagt, wo er passiert ist
 
 ### Zufalls-Look
 
@@ -551,7 +555,7 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
 | Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat) |
-| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `convert_models.txt` (die Modelle, die er umwandelt), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `reported_styles.txt` (Styles, die du als falsch gemeldet hast) und der Ordner `converted\` mit den angepassten Kopien |
+| Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `convert_models.txt` (die Modelle, die er umwandelt), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, Sitzungen ohne erkanntes Ende) und der Ordner `converted\` mit den angepassten Kopien |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, ...). Wird neu angelegt, wenn du ihn löschst |
 | Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der About-Seite, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Sort & check |
 | Ordner `update\` | Das Update im Spiel: das geladene Setup, sein Installations-Log und `backup-<Version>\` (deine Dateien vor dem Update) |

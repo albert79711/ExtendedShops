@@ -137,9 +137,10 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W02` | measuring a kind of style failed | see convert_measure_errors.txt | `src/fit/convert.cpp` |
 | `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
-| `FIT-W01` | converted styles are off for this start: the last session ended while they were on | a crash in the last session | `src/plugin/plugin_main.cpp` |
+| `FIT-W01` | converted styles are off for this version: the last session crashed while a converted file was loading | a crash while the game loaded a converted file (up to 30 s after the mod switched one on, or inside one of the mod's converted-file hooks), or two sessions in a row that ended without a close or crash the mod saw | `src/plugin/plugin_main.cpp` |
 | `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
 | `FIT-W03` | a copy of a converted style for the other character could not be registered: that character shows the game's own model of it | the original model has no entry in the game's asset list, or the game did not take the file | `src/fit/copies.cpp` |
+| `FIT-W04` | the last session crashed or ended unseen, not while a converted file was loading: converted styles stay on | a crash elsewhere in the game or the mod, or the game was ended from outside (the second such unseen end in a row gives FIT-W01) | `src/plugin/plugin_main.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |

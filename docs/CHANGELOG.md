@@ -29,6 +29,8 @@ Restart needed: yes
 - A style fitted to the other character's body is now its own copy: Jason, Lucia and NPCs wearing the same hairstyle,
   beard, brows or lashes each show the version for their own body
 - The converter runs once after the update to make these copies
+- After a crash, converted styles are switched off only if the game crashed while loading one; the message says what
+  happened and how to switch them on again
 
 ### Shops
 

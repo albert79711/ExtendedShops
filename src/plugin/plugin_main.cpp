@@ -8,6 +8,7 @@
 
 #include "fit/copies.hpp"
 #include "fit/body_fit_guard.hpp"
+#include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "game/mod_files.hpp"
 #include "game/process_end.hpp"
@@ -26,7 +27,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.375";
+constexpr const char* kVersion = "1.1.3-dev.391";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -794,6 +795,8 @@ void on_game_process_ends(uint32_t exit_code)
                   close ? "" : ": counted as a crash");
     if (close)
         extshops::body_fit_guard_game_closed();
+    else // a crash the exception filter did not see still gets its line (the filter's own line comes first)
+        extshops::body_fit_guard_note_crash(how, extshops::last_game_call_text().c_str());
     extshops::log_game_ends(how, close);
 }
 
@@ -1002,8 +1005,10 @@ void configure_layout_research(const extshops::RuleSettings& s)
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
 // game has one (grills, some piercings and hairstyles)
-// 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) leaves body fit
+// 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) left body fit
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
+// 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
+// session is told in the small window with what happened, and a pause says how to switch them on again.
 void pause_body_fit_after_a_crash()
 {
     const std::wstring dir = extshops::mod_place(extshops::ModPlace::Converter);
@@ -1011,20 +1016,20 @@ void pause_body_fit_after_a_crash()
         extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
         return;
     }
-    const auto last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
-    if (last == extshops::LastBodyFitSession::Fine || g_body_fit == 0)
+    const extshops::BodyFitCrash last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
+    if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
+    const std::string line = extshops::body_fit_end_log_line(last);
+    const std::string message = extshops::body_fit_end_message(last);
+    if (!extshops::body_fit_end_pauses(last.end)) {
+        extshops::log_warn(extshops::LogArea::Fit, "FIT-W04", "body fit: " + line);
+        extshops::notify(extshops::Notice::Problem, "body_fit_last_end", message);
+        return;
+    }
     g_body_fit = 0;
     extshops::body_fit_set(false);
-    extshops::log_warn(extshops::LogArea::Fit, "FIT-W01",
-                       last == extshops::LastBodyFitSession::EndedInCrash
-                           ? "body fit: off for now: the last session ended while converted styles were on (see "
-                             "body_fit_files.log)"
-                           : "body fit: still off after a session that ended while converted styles were on (see "
-                             "body_fit_files.log)");
-    extshops::notify_alert("body_fit_paused",
-                           "Converted styles are off for now: the last game session ended while they were on. To try "
-                           "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
+    extshops::log_warn(extshops::LogArea::Fit, "FIT-W01", "body fit: " + line);
+    extshops::notify_alert("body_fit_paused", message);
 }
 
 void configure_body_fit_and_converter()
@@ -1245,6 +1250,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     open_log();
     report_tidied_mod_folder(tidied);
     extshops::log_watch_crashes();
+    extshops::log_on_crash(&extshops::body_fit_guard_note_crash);
     extshops::process_end_set_handler(&on_game_process_ends);
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
 
