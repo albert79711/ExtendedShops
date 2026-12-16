@@ -56,7 +56,10 @@ rcdefs=(-I. -DES_VER_STR="\\\"$version\\\"" -DES_VER_COMMA="${v1:-0},${v2:-0},${
 cxxflags=(-O2 -std=c++20 -Wall -Wextra -municode -mwindows -DUNICODE -D_UNICODE -I"$root/src" -DES_VERSION="\"$version\"")
 # the Setup's own update reads GitHub's release answer with the mod's code (release_info, sha256)
 shared=("$root/src/plugin/release_info.cpp" "$root/src/game/sha256.cpp")
-libs=(-static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lmsimg32)
+# PE header as Microsoft's linker writes it for an app: terminal-server aware and a debug directory (build id);
+# scanners' models learned from such files, and a header that looks unusual counts against a file there.
+ldflags=(-Wl,--tsaware -Wl,--build-id)
+libs=("${ldflags[@]}" -static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lmsimg32)
 # 1. the uninstaller (no mod files inside); the installer writes it next to the mod
 "$WINDRES" "${rcdefs[@]}" -DES_UNINSTALLER installer.rc -O coff -o build/installer/uninstall.res
 "$CXX" "${cxxflags[@]}" -DES_UNINSTALLER installer.cpp "${shared[@]}" build/installer/uninstall.res -o build/installer/uninstall.exe "${libs[@]}"
