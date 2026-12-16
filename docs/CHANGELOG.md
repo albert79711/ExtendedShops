@@ -9,6 +9,17 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- NPC fingernails and toenails can be worn at the same time
+
+Restart needed: no
+
+### Shops
+
+- Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
+  fingernails
+
 ## [1.1.2] - 2026-12-15
 
 ### Highlights
