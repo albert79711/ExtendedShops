@@ -20,6 +20,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - New look for the mod menu, its panels and messages
 - Remove Makeup at the barber only removes the make-up of the open tab
 - The Setup updates itself
+- 80 new grillz in bright colours
 
 Restart needed: yes
 
@@ -41,6 +42,7 @@ Restart needed: yes
 
 ### Shops
 
+- Added 80 grillz: every grill design of the game in White, Gunmetal, Orange, Pink, Cyan, Lime, Red and Beige
 - Remove Makeup at the barber only shows in a make-up tab while that tab has a make-up on, and only removes that one
 - After Remove Makeup the tile shows the character without the make-up until you leave the tile
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace

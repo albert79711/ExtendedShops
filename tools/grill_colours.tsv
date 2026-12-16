@@ -1,0 +1,86 @@
+# The mod's own grill colours (tools/gen_grill_colours.py writes src/generated/grill_colours.hpp from this list).
+# number (never given again: kit name E57D6000 + number)<TAB>game grill<TAB>tint bytes of zones 1 2 3 (00-3F)<TAB>name
+# in the shops<TAB>1 = developer only
+# Every design of the game's grills (Lucia's from 5E8B3D38, Jason's from 11E6C54D) with all three zones in one of the
+# palette colours Nico picked from the palette test of 1.1.3-dev.499 (numbers 1024-1151, taken out again). The palette
+# holds shades of these colours only; other colours would need textures of the mod's own.
+1	14A3ED98	060606	White Panels	0
+2	14A3ED98	0C0C0C	Gunmetal Panels	0
+3	14A3ED98	181818	Orange Panels	0
+4	14A3ED98	1E1E1E	Pink Panels	0
+5	14A3ED98	212121	Cyan Panels	0
+6	14A3ED98	242424	Lime Panels	0
+7	14A3ED98	3A3A3A	Red Panels	0
+8	14A3ED98	3B3B3B	Beige Panels	0
+9	E267091F	060606	White Bejeweled	0
+10	E267091F	0C0C0C	Gunmetal Bejeweled	0
+11	E267091F	181818	Orange Bejeweled	0
+12	E267091F	1E1E1E	Pink Bejeweled	0
+13	E267091F	212121	Cyan Bejeweled	0
+14	E267091F	242424	Lime Bejeweled	0
+15	E267091F	3A3A3A	Red Bejeweled	0
+16	E267091F	3B3B3B	Beige Bejeweled	0
+17	F33AAAC6	060606	White Window Frame	0
+18	F33AAAC6	0C0C0C	Gunmetal Window Frame	0
+19	F33AAAC6	181818	Orange Window Frame	0
+20	F33AAAC6	1E1E1E	Pink Window Frame	0
+21	F33AAAC6	212121	Cyan Window Frame	0
+22	F33AAAC6	242424	Lime Window Frame	0
+23	F33AAAC6	3A3A3A	Red Window Frame	0
+24	F33AAAC6	3B3B3B	Beige Window Frame	0
+25	492B56B6	060606	White Canine Panels	0
+26	492B56B6	0C0C0C	Gunmetal Canine Panels	0
+27	492B56B6	181818	Orange Canine Panels	0
+28	492B56B6	1E1E1E	Pink Canine Panels	0
+29	492B56B6	212121	Cyan Canine Panels	0
+30	492B56B6	242424	Lime Canine Panels	0
+31	492B56B6	3A3A3A	Red Canine Panels	0
+32	492B56B6	3B3B3B	Beige Canine Panels	0
+33	2D949F89	060606	White Gem Bejeweled	0
+34	2D949F89	0C0C0C	Gunmetal Gem Bejeweled	0
+35	2D949F89	181818	Orange Gem Bejeweled	0
+36	2D949F89	1E1E1E	Pink Gem Bejeweled	0
+37	2D949F89	212121	Cyan Gem Bejeweled	0
+38	2D949F89	242424	Lime Gem Bejeweled	0
+39	2D949F89	3A3A3A	Red Gem Bejeweled	0
+40	2D949F89	3B3B3B	Beige Gem Bejeweled	0
+41	27DAF62E	060606	White Panels	0
+42	27DAF62E	0C0C0C	Gunmetal Panels	0
+43	27DAF62E	181818	Orange Panels	0
+44	27DAF62E	1E1E1E	Pink Panels	0
+45	27DAF62E	212121	Cyan Panels	0
+46	27DAF62E	242424	Lime Panels	0
+47	27DAF62E	3A3A3A	Red Panels	0
+48	27DAF62E	3B3B3B	Beige Panels	0
+49	3FC7A60F	060606	White Bejeweled	0
+50	3FC7A60F	0C0C0C	Gunmetal Bejeweled	0
+51	3FC7A60F	181818	Orange Bejeweled	0
+52	3FC7A60F	1E1E1E	Pink Bejeweled	0
+53	3FC7A60F	212121	Cyan Bejeweled	0
+54	3FC7A60F	242424	Lime Bejeweled	0
+55	3FC7A60F	3A3A3A	Red Bejeweled	0
+56	3FC7A60F	3B3B3B	Beige Bejeweled	0
+57	AD01C06A	060606	White Window Frame	0
+58	AD01C06A	0C0C0C	Gunmetal Window Frame	0
+59	AD01C06A	181818	Orange Window Frame	0
+60	AD01C06A	1E1E1E	Pink Window Frame	0
+61	AD01C06A	212121	Cyan Window Frame	0
+62	AD01C06A	242424	Lime Window Frame	0
+63	AD01C06A	3A3A3A	Red Window Frame	0
+64	AD01C06A	3B3B3B	Beige Window Frame	0
+65	B29F0BB8	060606	White Canine Panels	0
+66	B29F0BB8	0C0C0C	Gunmetal Canine Panels	0
+67	B29F0BB8	181818	Orange Canine Panels	0
+68	B29F0BB8	1E1E1E	Pink Canine Panels	0
+69	B29F0BB8	212121	Cyan Canine Panels	0
+70	B29F0BB8	242424	Lime Canine Panels	0
+71	B29F0BB8	3A3A3A	Red Canine Panels	0
+72	B29F0BB8	3B3B3B	Beige Canine Panels	0
+73	052BB0D0	060606	White Gem Bejeweled	0
+74	052BB0D0	0C0C0C	Gunmetal Gem Bejeweled	0
+75	052BB0D0	181818	Orange Gem Bejeweled	0
+76	052BB0D0	1E1E1E	Pink Gem Bejeweled	0
+77	052BB0D0	212121	Cyan Gem Bejeweled	0
+78	052BB0D0	242424	Lime Gem Bejeweled	0
+79	052BB0D0	3A3A3A	Red Gem Bejeweled	0
+80	052BB0D0	3B3B3B	Beige Gem Bejeweled	0

@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "game/safe_lock.hpp"
 #include "shop/item_texts.hpp"
+#include "fit/grill_colours.hpp"
 #include "shop/mod_actions.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -255,6 +256,11 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
             if (is_reset_item(v.hash) ||
                 std::binary_search(std::begin(kAddedStyleKits), std::end(kAddedStyleKits), v.hash) != later)
                 continue; // a reset tile is named by the caller (item_texts_add)
+            if (const GrillColour* c = grill_colour_of(v.hash)) {
+                if (!later)
+                    texts.push_back({mix(v.hash), c->name, {}}); // named, not numbered: no NPC style changes number
+                continue;
+            }
             const char* kind = style_kind_name(v.group, v.sub_page);
             auto it = std::find_if(counters.begin(), counters.end(), [&](const Counter& c) { return c.kind == kind; });
             if (it == counters.end())

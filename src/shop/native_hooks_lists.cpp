@@ -7,6 +7,7 @@
 // What a shop list holds: the game's items of a menu node plus the other character's and the NPC styles, the spread
 // of the mod's styles over the shops, and which items a tattoo camera can borrow.
 #include "shop/native_hooks_internal.hpp"
+#include "fit/grill_colours.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "generated/identical_styles.hpp"
@@ -347,6 +348,8 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         const uint32_t kit = kVirtualStyleKits[i].hash;
         if (is_reset_item(kit))
             continue; // only in the mod's own menu entry
+        if (is_hidden_grill_colour(kit))
+            continue; // a palette test colour: developer=1 only
         if (is_left_out_copy(kit))
             continue; // the style it copies is listed (shop/style_copies.hpp)
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&

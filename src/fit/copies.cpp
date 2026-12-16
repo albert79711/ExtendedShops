@@ -312,27 +312,6 @@ const CopyEntry* CopyList::ready_model(uint64_t model, int rig) const
     return &models[it->second];
 }
 
-uint8_t* lasting_bytes(size_t size)
-{
-    static SafeMutex mutex;
-    static uint8_t* block = nullptr;
-    static size_t used = 0, room = 0;
-    std::lock_guard<SafeMutex> g(mutex);
-    size = (size + 15) & ~size_t(15);
-    if (used + size > room) {
-        room = std::max<size_t>(0x40000, size);
-        block = static_cast<uint8_t*>(VirtualAlloc(nullptr, room, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-        used = 0;
-        if (!block) {
-            room = 0;
-            return nullptr;
-        }
-    }
-    uint8_t* const at = block + used;
-    used += size;
-    return at;
-}
-
 } // namespace extshops::copies_parts
 
 namespace extshops {
