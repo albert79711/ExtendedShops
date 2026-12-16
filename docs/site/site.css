@@ -44,10 +44,12 @@
   .column { @apply mx-auto max-w-7xl px-3 sm:px-5; }
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
      front of it and reaching above the band */
-  .scene { @apply relative; }
+  .scene { @apply relative [overflow-x:clip]; }
   .scene { --bgw: 170%; --scale: .9; }
+  @media (width >= 80rem) { .scene:not(.scene-hero) { --scale: .7; } }
   .scene-hero { --bgw: 210%; }
   @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .78; } }
+  @media (width >= 48rem) { .scene-hero { --shift: .2; } }
   @media (prefers-reduced-motion: no-preference) {
     .scene { animation: drift-phone 40s ease-in-out infinite alternate; }
     @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 70s; } }
@@ -58,7 +60,7 @@
     translate: 0 var(--bg-y, 0); transition: translate .25s ease-out; }
   /* --left and --width: where the person stood, 0..1 of the picture's width (build_site.py, figures.json) */
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
-    left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--width) * (1 - var(--scale)) / 2));
+    left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--shift, 0) + var(--width) * (1 - var(--scale)) / 2));
     width: calc(var(--bgw) * var(--width) * var(--scale));
     translate: 0 var(--fig-y, 0); transition: translate .25s ease-out; }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
@@ -74,8 +76,12 @@
   .facts li + li::before { content: "/"; @apply mr-5 text-pink-500; }
   /* the navy edge at the foot of every scene, slanted like the band: the person's screenshot never shows its end */
   .scene-cut { @apply absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28 bg-ground [clip-path:polygon(0_40%,100%_0,100%_100%,0_100%)]; }
-  /* what follows a scene starts over its person's lower half */
+  /* what follows a scene starts over its person's lower half; after a section's scene it reaches far up, so the page
+     reads as three layers: the picture, the person, the content */
   .over-scene { @apply relative z-[7] mt-6 md:-mt-36; }
+  .over-person { @apply md:-mt-[16vw]; }
+  /* a section's title sits on the picture above where the content starts */
+  .scene-title { @apply absolute inset-x-0 bottom-[22%] z-10 md:bottom-[calc(16vw+3rem)]; }
   .title-chip { @apply inline-block -skew-x-6; }
   .title-chip .section-title { @apply text-3xl md:text-6xl text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
@@ -129,8 +135,18 @@
     md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; }
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
-  /* a picture that opens full screen on a click */
-  .zoom { @apply cursor-zoom-in; }
+  /* a picture that opens full screen on a click, and the hint that says so under the pointer */
+  .zoom { @apply cursor-zoom-in transition-[filter] duration-200; }
+  .zoom-wrap { @apply relative; }
+  .zoom-wrap:hover .zoom { @apply brightness-110; }
+  .zoom-hint { @apply pointer-events-none absolute right-3 top-3 z-[4] flex items-center gap-1.5 bg-ground/85 px-2.5 py-1 text-sm
+    font-medium text-white opacity-0 transition-opacity duration-200; }
+  .zoom-wrap:hover .zoom-hint { @apply opacity-100; }
+  /* the hero's in-game pictures: stacked, the shown one fades in */
+  .slider { @apply relative aspect-video overflow-hidden shadow-2xl shadow-black/50 [clip-path:polygon(0_4%,100%_0,100%_96%,0_100%)]; }
+  .slider img { @apply absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-700; }
+  .slider img.on { @apply opacity-100; }
+  .slider-label { @apply absolute left-3 top-4 z-[3] -skew-x-6 bg-ground px-3 py-1 text-sm font-medium text-white; }
   .tab { @apply py-4 text-[15px] font-medium text-zinc-300 border-b-2 border-transparent hover:text-white hover:border-pink-600; }
   .tab.on { @apply text-white border-pink-600; }
   .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }

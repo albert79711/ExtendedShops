@@ -43,9 +43,9 @@
     <div class="band aspect-[1/1] md:aspect-[12/5]">
       <img src="images/site/hero-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:hero}};--left:.56"><img src="images/site/hero-figure.webp" alt="Lucia with NPC face tattoos"></div>
-    <!-- the title card sits on the band, between the picture and the person; the person stands to the right of her
-         place in the screenshot (--left), so the title has room where the picture is darkened -->
+    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" alt="Lucia with NPC face tattoos"></div>
+    <!-- the title card sits on the band, between the picture and the person; on wide screens the person stands to the right
+         of her place in the screenshot (--shift), so the title has room where the picture is darkened -->
     <div class="absolute inset-x-0 top-[16%] z-[3] hidden md:block">
       <div class="column">
         <p class="kicker">A mod for GTA VI</p>
@@ -59,7 +59,7 @@
   <div class="column">
   <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-16 w-auto logo-on-band">
     <p class="tagline tagline-small">All of Leonida's styles<span>in its own shops</span></p></div>
-  <div class="over-scene grid gap-6 lg:grid-cols-[1fr_22rem] items-start">
+  <div class="over-scene grid gap-6 lg:grid-cols-[1fr_26rem] items-start">
     <div class="card p-6 md:p-7">
       <p class="text-lg text-zinc-300 max-w-2xl">Hairstyles, tattoos, piercings, make-up, nails and grillz: Jason and Lucia
         can buy each other's styles and more than 5,000 that only NPCs wore. At the barber, the tattoo studio and the nail
@@ -71,6 +71,17 @@
         <span class="text-sm text-zinc-500">Free and open source</span>
       </div>
     </div>
+    <div class="flex flex-col gap-6">
+      <!-- in-game pictures, one after the other -->
+      <div class="slider" aria-label="In-game pictures">
+        <img class="zoom on" src="screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber">
+        <img class="zoom" src="screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber" loading="lazy">
+        <img class="zoom" src="screenshots/hair-variants.jpg" alt="Hair variants on one tile" loading="lazy">
+        <img class="zoom" src="screenshots/tattoo-camera.jpg" alt="An NPC face tattoo" loading="lazy">
+        <img class="zoom" src="screenshots/nails.jpg" alt="NPC nails" loading="lazy">
+        <img class="zoom" src="screenshots/grillz.jpg" alt="NPC grillz" loading="lazy">
+        <span class="slider-label">In game</span>
+      </div>
     <aside class="note text-sm">
       <p class="text-pink-500 font-medium">Needs</p>
       <ul class="dot-list mt-2 space-y-1.5 text-zinc-300">
@@ -79,6 +90,7 @@
         <li><a href="https://github.com/letilav0/VISE">VISE</a> 0.5.0 or newer (the setup installs it)</li>
       </ul>
     </aside>
+    </div>
   </div>
   </div>
 </header>
@@ -103,17 +115,17 @@
 <!-- Features: the README's feature cards in three chapters -->
 <section id="features" class="pt-12">
   <div class="scene pt-10 md:pt-24">
-    <div class="band aspect-[4/3] md:aspect-[2/1]">
+    <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/features-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
-    <div class="absolute inset-x-0 bottom-[22%] md:bottom-[30%] z-10">
+    <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2></div>
         <p class="lead-on-scene">More to buy, fitted to Jason and Lucia, set up your way</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
-  <div class="column over-scene">
+  <div class="column over-scene over-person">
   <p class="lead md:hidden">More to buy, fitted to Jason and Lucia, set up your way</p>
   <!-- three chapters: pictures with their text on them, then a short list -->
   <header class="chapter chapter-first"><span class="chapter-no">1</span><div><h3 class="chapter-title">More to buy</h3>
@@ -200,17 +212,17 @@
 <!-- Screenshots: the README's eight tiles and the random look loop -->
 <section id="screenshots" class="pt-20">
   <div class="scene pt-10 md:pt-24">
-    <div class="band aspect-[4/3] md:aspect-[2/1]">
+    <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/screenshots-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" alt="Lucia with long NPC curls" loading="lazy"></div>
-    <div class="absolute inset-x-0 bottom-[22%] md:bottom-[30%] z-10">
+    <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2></div>
         <p class="lead-on-scene">The styles sit in the menus you already know</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
-  <div class="column over-scene">
+  <div class="column over-scene over-person">
   <p class="lead md:hidden">The styles sit in the menus you already know</p>
   <div class="rail" tabindex="0" aria-label="Screenshots, scroll sideways">
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/barber-npc-tab.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>The NPCs tab at the barber, NPC Hairstyle 455 on Jason</p></figcaption></div></figure>
@@ -229,17 +241,17 @@
 <!-- Presets: drawn like the menu's Start page, a figure over the blurred ground, Complete lit -->
 <section id="presets" class="pt-20">
   <div class="scene pt-10 md:pt-24">
-    <div class="band aspect-[4/3] md:aspect-[2/1]">
+    <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/presets-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" alt="Lucia with long orange NPC hair" loading="lazy"></div>
-    <div class="absolute inset-x-0 bottom-[22%] md:bottom-[30%] z-10">
+    <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2></div>
         <p class="lead-on-scene">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
-  <div class="column over-scene">
+  <div class="column over-scene over-person">
   <p class="lead md:hidden">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p>
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     <div class="card grayscale hover:grayscale-0 transition-[filter]">
@@ -279,17 +291,17 @@
 <!-- Install in three steps -->
 <section id="install" class="pt-20">
   <div class="scene pt-10 md:pt-24">
-    <div class="band aspect-[4/3] md:aspect-[2/1]">
+    <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/install-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" alt="Jason with long NPC braids" loading="lazy"></div>
-    <div class="absolute inset-x-0 bottom-[22%] md:bottom-[30%] z-10">
+    <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
         <p class="lead-on-scene">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
-  <div class="column over-scene">
+  <div class="column over-scene over-person">
   <p class="lead md:hidden">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p>
   <ol class="grid gap-4 md:grid-cols-3">
     <li class="card p-6"><span class="key">1</span><h3 class="mt-3 text-lg font-semibold">Download</h3>
@@ -339,17 +351,17 @@
 <!-- Help -->
 <section id="help" class="pt-20">
   <div class="scene pt-10 md:pt-24">
-    <div class="band aspect-[4/3] md:aspect-[2/1]">
+    <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/help-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
-    <div class="absolute inset-x-0 bottom-[22%] md:bottom-[30%] z-10">
+    <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2></div>
         <p class="lead-on-scene">Something wrong? The mod packs what we need to find it</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
-  <div class="column over-scene">
+  <div class="column over-scene over-person">
   <p class="lead md:hidden">Something wrong? The mod packs what we need to find it</p>
   <div class="grid gap-4 md:grid-cols-3">
     <div class="plain"><h3 class="text-lg font-semibold">Found a bug?</h3>
@@ -368,7 +380,7 @@
 </section>
 </main>
 
-<footer class="mt-20 border-t border-zinc-800">
+<footer class="relative z-10 mt-20 border-t border-zinc-800 bg-ground">
   <div class="mx-auto max-w-7xl px-3 sm:px-5 pt-10"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-12 w-auto opacity-90"></div>
   <p class="mx-auto max-w-7xl px-3 sm:px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
     <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">GPL-3.0</a>. Single-player mod. No game files
@@ -436,6 +448,26 @@
     addEventListener("scroll", ask, { passive: true });
     addEventListener("resize", ask);
     draw();
+  }
+
+  // the hero's in-game pictures change every few seconds (not for people who asked for less motion)
+  const slides = [...document.querySelectorAll(".slider img")];
+  if (slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let shown = 0;
+    setInterval(() => {
+      slides[shown].classList.remove("on");
+      shown = (shown + 1) % slides.length;
+      slides[shown].classList.add("on");
+    }, 4000);
+  }
+
+  // every picture that opens full screen says so when the pointer is on it
+  for (const img of document.querySelectorAll("img.zoom")) {
+    const hint = document.createElement("span");
+    hint.className = "zoom-hint";
+    hint.innerHTML = '<svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>Full screen';
+    img.parentElement.classList.add("zoom-wrap");
+    if (!img.parentElement.querySelector(".zoom-hint")) img.parentElement.append(hint);
   }
 
   // full screen view of the pictures
