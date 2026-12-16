@@ -74,6 +74,15 @@ bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
     const std::wstring file = mod_folder() + L"inventory_test.request";
     if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES)
         return false;
+    // Kit keys in the file (hex) name the character's own mod styles to put back at the end; without them the mod's
+    // list at the start counts (a test cut short by a hot reload left its styles on that list).
+    std::vector<uint32_t> own;
+    if (FILE* f = _wfopen(file.c_str(), L"r")) {
+        unsigned k = 0;
+        while (std::fscanf(f, " %x", &k) == 1)
+            own.push_back(k);
+        std::fclose(f);
+    }
     DeleteFileW(file.c_str());
     t = InventoryTest{};
     t.model = model;
@@ -87,6 +96,8 @@ bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
         if (const auto it = g_kept.find(model); it != g_kept.end())
             t.kept_before = it->second;
     }
+    if (!own.empty())
+        t.kept_before = own; // the remove tiles take the other test styles off with the new ones
     for (uint32_t k : t.kept_before)
         if (style_on_ped(player, k))
             t.on_before.push_back(k);
@@ -218,7 +229,7 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
         if (now - t.since < 15000 || now < t.next_look || g_state != Dress::Idle)
             return;
         t.next_look = now + 5000;
-        if (!check_test_styles(player, t, true, "after the purchase", now - t.since >= 60000))
+        if (!check_test_styles(player, t, true, "after the purchase", now - t.since >= 60000) && now - t.since < 60000)
             return;
         remove_with_every_tile(host, player, model);
         t.step = InventoryStep::Removed;
@@ -228,7 +239,7 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
         if (now - t.since < 10000 || now < t.next_look || g_state != Dress::Idle)
             return;
         t.next_look = now + 5000;
-        if (!check_test_styles(player, t, false, "after the removal", now - t.since >= 40000))
+        if (!check_test_styles(player, t, false, "after the removal", now - t.since >= 40000) && now - t.since < 40000)
             return;
         put_own_styles_back(t);
         t.step = InventoryStep::PutBack;

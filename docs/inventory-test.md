@@ -1,7 +1,8 @@
 # Inventory test (developer)
 
 Only with `developer=1`. An empty file `inventory_test.request` beside the ini starts it while the player stands
-outside a shop menu. It answers whether the mod's systems can put a bought NPC style on, keep it in the save's
+outside a shop menu. Kit keys in the file (hex, separated by spaces or lines) name the character's own mod styles
+to put back at the end; without them the mod's list at the start counts. It answers whether the mod's systems can put a bought NPC style on, keep it in the save's
 inventory and take it off again, for every kind of style.
 
 1. One NPC style of each kind the character does not own (hair, beard, brows, make-up, nails, tattoo, grill,
