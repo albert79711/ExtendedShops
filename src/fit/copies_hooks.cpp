@@ -489,6 +489,18 @@ int copies_hook(uintptr_t image_base, std::string& details)
     return placed;
 }
 
+int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2])
+{
+    // Only the own kits this copy of the mod made (a map lookup): looks of a copy before a hot reload are built anew
+    // by the next dressing. Removals and dressings call this for every kit they touch.
+    int n = 0;
+    std::lock_guard<SafeMutex> g(g_own_mutex);
+    for (int rig = 1; rig <= 2; ++rig)
+        if (const auto it = g_own_names.find(own_kit_hash(kit, rig)); it != g_own_names.end() && it->second == kit)
+            own[n++] = it->first;
+    return n;
+}
+
 uint32_t copies_game_kit_of(uint32_t kit)
 {
     {

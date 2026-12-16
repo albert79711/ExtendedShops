@@ -38,6 +38,8 @@ void copies_tick();
 std::vector<uint32_t> copies_take_ready();
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
+// A game kit -> the own kits of the mod that stand for it in looks (up to two, one per body). Any thread.
+int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2]);
 // The mod shuts down (hot reload or the game closing): the counters go to the log.
 void copies_shutdown();
 
