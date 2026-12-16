@@ -184,6 +184,9 @@
   install time, so a change there reaches players at once; `conflicts.ini` lists mods known to get in the way. The
   mod has `conflicts.ini` built in for its Install page (`.incbin` in `plugin/install_check_lists.cpp`; `build.sh`
   compiles a file again when a file it `.incbin`s changed): one list for both, never a copy.
+- The Setup and the uninstaller start no hidden shell to do a job Windows' API does (no `cmd ... del`, no
+  `powershell -Command`), stay unpacked and unobfuscated and keep their version info complete: virus scanners count
+  those patterns (`docs/false-positives.md`, with the texts for false-positive reports).
 
 ## Changing a lot at once
 - Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a
