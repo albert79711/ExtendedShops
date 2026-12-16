@@ -23,6 +23,7 @@ import sys
 
 import cv2
 import numpy as np
+import onnxruntime as ort
 from PIL import Image, ImageFilter, ImageOps
 from rembg import new_session, remove
 from scipy import ndimage
@@ -40,7 +41,6 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
         (1.0, (254, 214, 160))]
 
 # name: (screenshot, colour stops, part of the screenshot kept (x0, y0, x1, y1), 0..1: no HUD, no logo corner)
-# What stood half behind the person is filled in with it (CUT_WITH_PERSON), or the fill leaves half of it standing.
 SCENES = {
     "hero": ("site-jason-purple.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
     "features": ("site-lucia-pink-jacket.jpg", DUSK, (0.0, 0.0, 0.72, 1.0)),
@@ -49,9 +49,10 @@ SCENES = {
     "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
     "help": ("site-jason-street.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
 }
-# name: boxes (x0, y0, x1, y1) of the kept part, 0..1, filled in together with the person
-CUT_WITH_PERSON = {
-    "hero": [(0.37, 0.53, 0.47, 0.68)],  # the van behind Jason's arm
+# name: (screenshot, part kept) of another place behind the scene's person, where its own place does not fill in
+# cleanly (Jason stood half in front of a van and a sign); its person is filled in and the scene's person stands there
+OTHER_BACKGROUND = {
+    "hero": ("site-lucia-balcony.jpg", (0.0, 0.0, 0.9, 1.0)),
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
@@ -74,14 +75,11 @@ def person_mask(picture, session):
 SHADE = 0.8  # how dark the filled-in place gets at its middle: a hint of the person's shadow on the picture
 
 
-def without_person(picture, alpha, boxes=()):
+def without_person(picture, alpha):
     """Fills the person's place with the picture beside it, moved over by the place's width (a wall, a street or palms
     go on as they were), with soft seams. The picture pans behind the person, who stands smaller than in the
     screenshot, so the filled-in place shows beside them and must look like more of the same place, not a smear."""
     hole = cv2.dilate((alpha > 20).astype(np.uint8) * 255, np.ones((41, 41), np.uint8))
-    h, w = hole.shape
-    for x0, y0, x1, y1 in boxes:
-        hole[round(y0 * h):round(y1 * h), round(x0 * w):round(x1 * w)] = 255
     image = np.array(picture).astype(np.float32)
     xs = np.where(hole.any(0))[0]
     shift = int(xs[-1] - xs[0]) + 40
@@ -126,28 +124,41 @@ def page_background(empty):
     Image.fromarray(mapped.astype(np.uint8)).save(os.path.join(OUT, "page-bg.webp"), quality=80)
 
 
-def make_scene(name, session):
-    shot, stops, keep = SCENES[name]
+def kept_part(shot, keep):
     picture = Image.open(os.path.join(SHOTS, shot)).convert("RGB")
     w, h = picture.size
     picture = picture.crop((int(keep[0] * w), int(keep[1] * h), int(keep[2] * w), int(keep[3] * h)))
-    picture = picture.resize((WIDTH, round(picture.size[1] * WIDTH / picture.size[0])), Image.LANCZOS)
+    return picture.resize((WIDTH, round(picture.size[1] * WIDTH / picture.size[0])), Image.LANCZOS)
+
+
+def make_scene(name, session):
+    shot, stops, keep = SCENES[name]
+    picture = kept_part(shot, keep)
     alpha = person_mask(picture, session)
-    empty, hole = without_person(picture, alpha, CUT_WITH_PERSON.get(name, ()))
-    shaded(toned(empty, stops), hole).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
-    if name == PAGE_BACKGROUND:
-        page_background(empty)
     figure = picture.copy()
     figure.putalpha(Image.fromarray(alpha))
     box = figure.getbbox()
+    left = box[0]
+    if name in OTHER_BACKGROUND:
+        picture = kept_part(*OTHER_BACKGROUND[name])
+        alpha = person_mask(picture, session)
+        place = Image.fromarray(alpha).getbbox()
+        # the scene's person stands centred on the filled-in place, so it covers the seams
+        left = min(max((place[0] + place[2] - (box[2] - box[0])) // 2, 0), WIDTH - (box[2] - box[0]))
+    empty, hole = without_person(picture, alpha)
+    shaded(toned(empty, stops), hole).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
+    if name == PAGE_BACKGROUND:
+        page_background(empty)
     figure.crop(box).save(os.path.join(OUT, f"{name}-figure.webp"), quality=88)
     print(f"{name}: {shot}, figure {box}")
-    return {"left": round(box[0] / WIDTH, 4), "width": round((box[2] - box[0]) / WIDTH, 4)}
+    return {"left": round(left / WIDTH, 4), "width": round((box[2] - box[0]) / WIDTH, 4)}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    session = new_session("birefnet-portrait")
+    options = ort.SessionOptions()
+    options.enable_cpu_mem_arena = False  # without it a second picture in one run doubles the memory (two per scene)
+    session = new_session("birefnet-portrait", sess_opts=options)
     places = os.path.join(OUT, "figures.json")
     centres = json.load(open(places)) if os.path.isfile(places) else {}
     for name in sys.argv[1:] or SCENES:
