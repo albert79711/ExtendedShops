@@ -73,6 +73,15 @@
       ]
     },
     {
+      "file": "upcoming",
+      "title_en": "Upcoming features",
+      "title_de": "Geplante Funktionen",
+      "scene": [
+        "features",
+        1.1
+      ]
+    },
+    {
       "file": "bug",
       "title_en": "Found a bug?",
       "title_de": "Fehler gefunden?",

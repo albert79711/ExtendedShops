@@ -27,6 +27,7 @@
   <a href="#funktionen">Funktionen</a> ·
   <a href="#screenshots">Bilder</a> ·
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
+  <a href="#geplant">Geplant</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
   <a href="https://imex6k.github.io/ExtendedShops/">Webseite</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki/Startseite">Wiki</a> ·
@@ -128,6 +129,16 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
 - **Lucias Grill an Jason:** ein Grill von Lucia, den du für Jason kaufst, kann unsichtbar bleiben.
+
+<a name="geplant"></a>
+
+<img src="images/readme/section-upcoming.de.jpg" alt="Geplante Funktionen" width="100%">
+
+Geplant, noch nicht im Mod. Ohne Termin, und Pläne können sich ändern.
+
+- **NPC-Kleidung in den Kleidungsgeschäften:** die Kleidung der NPCs zu kaufen in den normalen Kleidungsgeschäften
+  des Spiels, entweder alles in jedem Geschäft, wie bei den Styles, oder zufällig auf die Geschäfte verteilt.
+- **Andere Spielermodelle:** läuft mit Mods, die Jason oder Lucia gegen ein anderes Modell tauschen.
 
 <a name="fehler-gefunden"></a>
 

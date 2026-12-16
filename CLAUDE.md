@@ -204,14 +204,16 @@
   `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` repeats the rules above for people.
 - Known issues are listed in the README and in the guide (both languages): change all four together.
+- Planned features stand in the README's "Upcoming features" (`README.md` / `docs/README.de.md`, both together), marked
+  as planned, without dates; the mod's page takes the English list. A feature that ships leaves the list.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
   in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
   toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
   own in `docs/images/site/logo/`, the numbers in their look come from `tools/gen_site_numbers.py`) is built by `pages.yml` with
-  `tools/build_site.py` on every push to `main`: version, highlights and known issues
-  come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
+  `tools/build_site.py` on every push to `main`: version, highlights, known issues
+  and upcoming features come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
   `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change
   together with the README's.
 - The README's and guide's pictures (banner, chapter banners, feature cards, download and page buttons) and the social preview
