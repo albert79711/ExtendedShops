@@ -247,6 +247,27 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
 bool has_no_inventory_place(uint32_t inventory, uint32_t item);
 void book_kept_styles_of(uint32_t model); // kept_styles.cpp: as a kept random look, what the inventory lacks
 void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+                      uint32_t model); // developer=1, kept_styles_shots.cpp
+// kept_styles_test_dressing.cpp: the dressing the developer tests share (copies loop, screenshot scenes).
+// One ped's look built, loaded and put on over several ticks.
+struct LookLoad {
+    uint32_t coll = 0;   // the look, loading
+    OutfitRequest req{}; // the game's load of it
+    bool have_req = false;
+    uint64_t since = 0;    // the load began
+    uint64_t retry_at = 0; // the game did not take a look: asked again from then on
+    int tries = 0;
+};
+enum class LookLoadResult { Busy, Applied, Failed, Refused };
+// The ped's look now as a collection to put back later (0: the game gave none).
+uint32_t save_test_look(EntityHandle ped);
+// One step: a copy of the ped's look with `kits` in it (their slot rivals out), or with `put_back` the look `saved`
+// (released and set to 0 once it is on). Busy until it is on (Applied), did not load within 8 s (Failed) or the game
+// refused it five times (Refused).
+LookLoadResult look_load_step(LookLoad& l, EntityHandle ped, uint32_t& saved, const std::vector<uint32_t>& kits,
+                              bool put_back);
+// Sets g_companion to the other character among the peds nearby; false when it is not there.
+bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t model);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
