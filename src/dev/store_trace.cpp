@@ -3,6 +3,7 @@
 #include "dev/dev_triggers.hpp"
 #include "fit/body_fit.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
 
 #include <windows.h>
 
@@ -1021,10 +1022,41 @@ bool is_listed_kit(uint32_t kit)
     return false;
 }
 
+// dev.303: Lucia stayed bald with the copy in her kit object (dev.302): the kit object then names the own kit (+0x30,
+// +0x50) while the look's kit list (look +0x190, u32 count at +0x18C, 24 B entries: +0 kit, +8 part) still names the
+// game kit, and when the own kit is worn directly (07:01) both name it. The list entry gets the own kit too, so every
+// later step of the look reads the same kit as when it is worn directly. 0x27756F0 writes the list anew from the
+// look's items at each full build, so the game kit comes back there by itself.
+std::atomic<uint32_t> g_kit_list_swapped{0}, g_kit_list_not_found{0};
+
+void swap_look_list_entry(uint32_t kit, uint32_t part, uint32_t own)
+{
+    if (!t_look_object)
+        return;
+    uint8_t* const look = static_cast<uint8_t*>(t_look_object);
+    const uint32_t count = *reinterpret_cast<uint32_t*>(look + 0x18C);
+    uint8_t* const list = *reinterpret_cast<uint8_t**>(look + 0x190);
+    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24, true)) {
+        g_kit_list_not_found.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t* const entry = reinterpret_cast<uint32_t*>(list + size_t(i) * 24);
+        if (entry[0] == kit && entry[2] == part) {
+            entry[0] = own;
+            g_kit_list_swapped.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+    }
+    g_kit_list_not_found.fetch_add(1, std::memory_order_relaxed);
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8_t* kit_object)
 {
     GameCallMark mark("dev", "kit swap: fill kit object");
     const uint32_t own = own_kit_for_build(kit);
+    if (own)
+        swap_look_list_entry(kit, a3, own);
     const uint64_t r = g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
     if (is_listed_kit(kit))
         note_kit_fill(own ? own : kit, a3, kit_object);
@@ -1107,6 +1139,10 @@ void kit_swap_tick()
     if (ff || fm || fx)
         log("kit swap: kit objects filled from own kits for " + std::to_string(ff) + " female and " +
             std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
+    const uint32_t ls = g_kit_list_swapped.exchange(0), ln = g_kit_list_not_found.exchange(0);
+    if (ls || ln)
+        log("kit swap: look list entries swapped to the own kit: " + std::to_string(ls) +
+            ", not found: " + std::to_string(ln));
     log_kit_fills_seen();
 }
 
