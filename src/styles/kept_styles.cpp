@@ -1147,6 +1147,62 @@ void leave_out_what_tied_hair_hides(uint32_t model, std::vector<uint32_t>& kits,
     }
 }
 
+// Whether the look draws brows of its own: the base brows kit, a style with brow models, or an NPC brows style that
+// has part models (some are only a colour or texture on the face, 776B20B8 / 72C83830).
+bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
+{
+    if (face & 2)
+        return true;
+    return std::any_of(look.begin(), look.end(), [](uint32_t k) {
+        AppearanceItem a{};
+        return is_base_brow_kit(k) ||
+               (describe(k, a) && a.group == StyleGroup::Brows && body_fit_kit_model_count(k) != 0);
+    });
+}
+
+// The character's own base brows and lashes in the look the mod loads: out where a style of the look brings its own
+// (two rows were drawn), back in where nothing in the look draws them.
+// dev.451 (Nico 2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
+// random look had taken them): base_face_tick put them back afterwards, only in the 12 s after a look event, every
+// 3 s and not within 30 s of a shop preview. Now the same load that takes the brow make-up off puts them on.
+size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
+{
+    const uint8_t face = style_face_parts(look);
+    size_t out = 0;
+    if (face)
+        for (uint32_t b :
+             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
+            if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
+                remove_collection_item(coll, b))
+                ++out;
+    if (out)
+        log("dressing: the look has a style with its own %s: %zu base kits left out",
+            face == 3  ? "lashes and brows"
+            : face & 1 ? "lashes"
+                       : "brows",
+            out);
+    // In a shop the mod's dressing copies the ped with the shop's preview on it: the shop's look is left as it is
+    if ((model != kJasonModel && model != kLuciaModel) || shop_menu_open())
+        return out;
+    const bool jason = model == kJasonModel;
+    const bool lashes = (face & 1) || std::any_of(look.begin(), look.end(), is_base_lash_kit);
+    std::vector<uint32_t> in;
+    if (!look_has_brows(look, face))
+        in.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+    if (!lashes)
+        in.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
+    size_t put = 0;
+    for (uint32_t k : in)
+        put += insert_kit(coll, k) ? 1 : 0;
+    if (put)
+        log("dressing: nothing in the look draws the own %s of %s: %zu base kits put in",
+            in.size() == 2 ? "brows and lashes"
+            : !lashes      ? "lashes"
+                           : "brows",
+            jason ? "Jason" : "Lucia", put);
+    return out + put;
+}
+
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -1291,19 +1347,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         look.insert(look.end(), put_extra.begin(), put_extra.end());
         std::erase_if(look,
                       [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
-        if (const uint8_t face = style_face_parts(look)) {
-            for (uint32_t b : {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au,
-                               0x2E50B2E8u, 0xAACA11B0u})
-                if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
-                    remove_collection_item(coll, b))
-                    ++face_out;
-            if (face_out)
-                log("dressing: the look has a style with its own %s: %zu base kits left out",
-                    face == 3  ? "lashes and brows"
-                    : face & 1 ? "lashes"
-                               : "brows",
-                    face_out);
-        }
+        face_out = fit_base_face_kits_to_look(coll, model, look);
     }
     step("styles in, load asked");
     if (!copied)
