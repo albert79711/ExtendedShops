@@ -39,6 +39,7 @@ Restart needed: yes
 - **Shops**
   - Fixed stutter while browsing styles whose look is still loading
   - Fixed a short freeze when looking at a style that NPCs nearby also wear
+  - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
 
 ## [1.1.2] - 2026-12-15
 
