@@ -762,6 +762,41 @@ std::vector<uint32_t> g_take_off;
 
 namespace {
 
+// Styles just taken off the player (script thread only). The game works a kit's removal off a moment later, so a
+// dressing in the same tick copied the ped with them still on and put them straight back: NPC brows stayed on Jason
+// after tile E57D5A90 (inventory test 2026-12-16 11:41:39, "8 base kits left out" for brows that were gone). Every
+// dressing of the next seconds leaves them out of its copy of the ped.
+struct JustTakenOff {
+    uint32_t model;
+    uint32_t kit;
+    uint64_t until;
+};
+std::vector<JustTakenOff> g_just_taken_off;
+constexpr uint64_t kTakenOffSettleMs = 5000;
+
+// The styles taken off `model` lately, for the dressing's list of kits to take out of the ped's copy
+void add_just_taken_off(uint32_t model, std::vector<uint32_t>& take_off)
+{
+    const uint64_t now = GetTickCount64();
+    std::erase_if(g_just_taken_off, [now](const JustTakenOff& j) { return j.until <= now; });
+    for (const JustTakenOff& j : g_just_taken_off)
+        if (j.model == model && std::find(take_off.begin(), take_off.end(), j.kit) == take_off.end())
+            take_off.push_back(j.kit);
+}
+
+} // namespace
+
+void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits)
+{
+    const uint64_t until = GetTickCount64() + kTakenOffSettleMs;
+    for (uint32_t kit : kits) {
+        std::erase_if(g_just_taken_off, [&](const JustTakenOff& j) { return j.model == model && j.kit == kit; });
+        g_just_taken_off.push_back({model, kit, until});
+    }
+}
+
+namespace {
+
 // Kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept
 // styles should the ped wear" answer leaves them out (filter_by_save). Before, the dressing that followed the
 // take-off put the kept style straight back into the same look, so the parking never took anything off.
@@ -1137,8 +1172,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         g_renew_on_apply.erase(it);
     }
     const bool hair_left_out = kept_hair_left_out(model, kits);
-    const std::vector<uint32_t> take_off = std::move(g_take_off);
+    std::vector<uint32_t> take_off = std::move(g_take_off);
     g_take_off.clear();
+    const size_t asked_off = take_off.size();
+    add_just_taken_off(model, take_off);
+    if (take_off.size() > asked_off)
+        step("%zu kits just taken off stay out of the ped's copy", take_off.size() - asked_off);
     std::vector<uint32_t> put_extra = std::move(g_put_on_extra);
     g_put_on_extra.clear();
     // The own hair a remove tile gave back goes into every look of the player for a while (the shop's own ped too)
@@ -3995,6 +4034,7 @@ void clear_styles_the_shop_used_up(EntityHandle ped)
                 stored ? "taken out of the character's stored outfit" : "the character's stored outfit is not known");
         }
         g_dressing = false;
+        note_just_taken_off(g_player_model.load(std::memory_order_relaxed), used);
         put_own_brows_and_lashes_back(ped, used);
     }
 }

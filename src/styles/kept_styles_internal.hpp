@@ -230,6 +230,9 @@ bool is_base_brow_kit(uint32_t k);
 bool is_base_face_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
+// Kits just taken off the player: dressings of the next seconds leave them out of their copy of the ped, which the
+// game has not worked the removal into yet. Script thread only.
+void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
