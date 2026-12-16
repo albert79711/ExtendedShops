@@ -148,7 +148,7 @@ bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
 // What the inventory and the player show of one test style
 struct StyleState {
     uint32_t count = 0;
-    bool worn = false, on = false, kept = false;
+    bool worn = false, on = false, kept = false, no_place = false;
 };
 
 StyleState state_of(EntityHandle player, const InventoryTest& t, uint32_t kit)
@@ -157,6 +157,7 @@ StyleState state_of(EntityHandle player, const InventoryTest& t, uint32_t kit)
     st.count = inventory_item_count(t.inventory, kit);
     st.worn = inventory_item_worn(t.inventory, kit);
     st.on = style_on_ped(player, kit);
+    st.no_place = has_no_inventory_place(t.inventory, kit);
     std::lock_guard<SafeMutex> g(g_mutex);
     const auto it = g_kept.find(t.model);
     st.kept = it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
@@ -165,7 +166,8 @@ StyleState state_of(EntityHandle player, const InventoryTest& t, uint32_t kit)
 
 bool is_right(const StyleState& st, bool want_on)
 {
-    return want_on ? (st.count > 0 && st.on && st.kept) : (!st.on && st.count == 0 && !st.kept);
+    // A style the game names no inventory place for (NPC brows, game brows alike) is kept by the mod's list alone
+    return want_on ? ((st.count > 0 || st.no_place) && st.on && st.kept) : (!st.on && st.count == 0 && !st.kept);
 }
 
 // Which of the style's kits the player wears (b = also a base face kit of the character)
@@ -179,8 +181,9 @@ std::string worn_kits_of_style(EntityHandle player, uint32_t style)
     kits.insert(kits.begin(), style);
     for (uint32_t k : kits)
         if (wears(on, parts, k)) {
-            char b[24];
-            std::snprintf(b, sizeof b, " %08X%s", k, is_base_face_kit(k) ? "b" : "");
+            const bool as_kit = std::find(on.begin(), on.end(), k) != on.end();
+            char b[32];
+            std::snprintf(b, sizeof b, " %08X%s%s", k, as_kit ? "" : "(part)", is_base_face_kit(k) ? "b" : "");
             text += b;
         }
     return text.empty() ? "none" : text;
