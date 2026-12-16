@@ -14,7 +14,7 @@ earlier versions came from the Z-ROX data). Its "re-apply the look after loading
 
 Methods, hashes and offsets were found with help from:
 
-- [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`); how a texture of one's own gets into the game's texture store and is answered as an asset (`picture_load` and the asset override in `core/src/game_ui.cpp`, `docs/ui/pictures.md`; used in `mod_picture.cpp`); how one of the game's message cards is built and posted (`docs/ui/hud.md`, the HUD part of `core/src/game_ui.cpp`; used in `hud_card.cpp`)
+- [VISE](https://github.com/letilav0/VISE) (MIT): the native map and verified signatures of build 1.0.2.1, and the game function behind `VISE::_LOAD_OUTFIT_COLLECTION` (used in `game_calls.cpp`); how a texture of one's own gets into the game's texture store and is answered as an asset (`picture_load` and the asset override in `core/src/game_ui.cpp`, `docs/ui/pictures.md`; used in `mod_picture.cpp`); how one of the game's message cards is built and posted (`docs/ui/hud.md`, the HUD part of `core/src/game_ui.cpp`; used in `hud_card.cpp`); how a script creates a ped (vise-menu "Spawn Any NPC": script task token, task pin, strong handles; used in `dev/test_peds.cpp`)
 - [shyncf-source/gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes) (item and text hashes)
 - the game's own data files (item database, shop menus, character kits), read with the tools in `tools/`
 
