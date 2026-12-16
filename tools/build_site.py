@@ -137,7 +137,7 @@ def copy_pictures(page, out):
     """Copies every images/..., screenshots/... the page or site.css names, from docs/."""
     with open(os.path.join(SITE, "site.css"), encoding="utf-8") as f:
         style = f.read()
-    names = set(re.findall(r"(?:images|screenshots)/[\w./-]+\.(?:jpg|png|gif|webp)", page + style))
+    names = set(re.findall(r"(?:images|screenshots)/[\w./-]+\.(?:jpg|png|gif|webp|svg)", page + style))
     for name in sorted(names):
         source = os.path.join(ROOT, "docs", name)
         if not os.path.isfile(source):
