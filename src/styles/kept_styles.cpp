@@ -4486,8 +4486,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     unmark_game_hair_beside_kept_hair(model);
     if (park_companions_styles_with_old_shape(host, model))
         return;
-    tick_step("look: body fit lists, shop ped");
+    tick_step("look: body fit lists");
     tell_body_fit_both_characters_styles(model);
+    tick_step("look: shop preview, shop ped, tied hair");
     show_refitted_style_in_shop_preview(ped, model);
     watch_shop_ped();
     tied_hair_tick(ped, model);

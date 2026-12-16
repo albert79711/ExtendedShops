@@ -23,7 +23,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.251";
+constexpr const char* kVersion = "1.1.3-dev.252";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -746,6 +746,7 @@ void VISE_CALL on_tick(void*, double dt)
     say_reload_is_done(dt);
     say_mod_is_loaded(s, dt);
     say_all_npc_styles_loaded(s, npc_styles, dt);
+    extshops::tick_step("dev research");
     dev_research_ui_colors(s, dt);
     dev_dump_ui_entries(s, dt);
 

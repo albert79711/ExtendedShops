@@ -529,6 +529,10 @@ std::string g_dir_utf8;
 // hairstyle preview asked them thousands of times and held one frame 130-180 ms (Vodka log 2026-12-15 21:03).
 std::unordered_map<uint64_t, std::vector<uint32_t>> g_repl_of_model;
 size_t g_repl_of_model_n = size_t(-1);
+// Every line's file stem with its index, sorted (repl_of_kits finds a kit's strand parts by name), rebuilt when the
+// list or a line's file changes.
+std::vector<std::pair<std::string, uint32_t>> g_repl_stems;
+size_t g_repl_stems_n = size_t(-1);
 const std::vector<uint32_t>* repl_slots_of(uint64_t model, int rig)
 {
     if (g_repl_of_model_n != g_repl.size()) {
@@ -1515,6 +1519,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
     g_repl.clear();
     g_listed_n = size_t(-1);
     g_repl_of_model_n = size_t(-1);
+    g_repl_stems_n = size_t(-1);
     g_need.clear();
     g_need_ready = false; // indices change: rebuilt from the kits at the next tick
     g_repl_cursor = 0;
@@ -1645,6 +1650,7 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
                 o.path = r.path;
                 o.raw = 0xFFFF;
                 g_model_repl_size = SIZE_MAX; // the model a strand part belongs to follows its file name
+                g_repl_stems_n = size_t(-1);
             }
             o.failed = false;
             o.fresh = true;
@@ -2023,11 +2029,25 @@ std::string stem_of(const std::string& path)
         n.resize(pl);
     return n;
 }
-// The Repl entries (models and their strand parts) of a list of kits
+// The Repl entries (models and their strand parts) of a list of kits. 1.1.3-dev.251: through the model index and the
+// sorted stems; it walked all ~13,700 lines once per part and again per line with a new string each, ~9 ms every
+// 5 s for the other character's styles (tick step "look: body fit lists, shop ped").
 std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int rig)
 {
     std::unordered_set<size_t> out;
     std::vector<std::string> bases;
+    const auto add_base = [&](uint64_t m, int slot_rig) {
+        if (const std::vector<uint32_t>* slots = repl_slots_of(m, slot_rig))
+            for (uint32_t q : *slots) {
+                const Repl& r = g_repl[q];
+                if (r.type != 4)
+                    continue;
+                std::string base = stem_of(r.path);
+                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+                    base.resize(base.size() - 5);
+                bases.push_back(std::move(base));
+            }
+    };
     for (uint32_t kit : kits) {
         const uintptr_t rec = kit_record(kit);
         uint32_t cnt = 0;
@@ -2038,30 +2058,28 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
             uint64_t m = 0;
             if (!rd(pp + size_t(i) * 184 + 8, m) || !m)
                 continue;
-            for (size_t q = 0; q < g_repl.size(); ++q) {
-                const Repl& r = g_repl[q];
-                if (r.hash != m || r.type != 4 || (rig && r.rig != rig))
-                    continue;
-                std::string base = stem_of(r.path);
-                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
-                    base.resize(base.size() - 5);
-                bases.push_back(base);
-            }
+            if (rig)
+                add_base(m, rig);
+            else
+                for (int any = 1; any <= 2; ++any) // the list has bodies 1 and 2 only
+                    add_base(m, any);
         }
     }
     if (bases.empty())
         return out;
-    for (size_t q = 0; q < g_repl.size(); ++q) {
-        const Repl& r = g_repl[q];
-        if (rig && r.rig != rig)
-            continue;
-        const std::string st = stem_of(r.path);
-        for (const std::string& b : bases)
-            if (st.compare(0, b.size(), b) == 0) {
-                out.insert(q);
-                break;
-            }
+    if (g_repl_stems_n != g_repl.size()) {
+        g_repl_stems_n = g_repl.size();
+        g_repl_stems.clear();
+        g_repl_stems.reserve(g_repl.size());
+        for (size_t q = 0; q < g_repl.size(); ++q)
+            g_repl_stems.emplace_back(stem_of(g_repl[q].path), uint32_t(q));
+        std::sort(g_repl_stems.begin(), g_repl_stems.end());
     }
+    for (const std::string& b : bases)
+        for (auto it = std::lower_bound(g_repl_stems.begin(), g_repl_stems.end(), std::make_pair(b, uint32_t(0)));
+             it != g_repl_stems.end() && it->first.compare(0, b.size(), b) == 0; ++it)
+            if (!rig || g_repl[it->second].rig == rig)
+                out.insert(it->second);
     return out;
 }
 namespace {
@@ -2765,6 +2783,19 @@ size_t body_fit_forget_shop_previews()
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
+    // 1.1.3-dev.252: while a look waits for a style's outfit the shop fills it again every frame, ~80 kits a frame
+    // (3,700 a second, 167 ms a second in the mod's part, Vodka 2026-12-16 07:43:53). A kit handled in the last
+    // 250 ms is left as it is; the first preview of a kit and the tick's passes do the work.
+    {
+        static std::unordered_map<uint32_t, uint64_t> handled;
+        const uint64_t now = GetTickCount64();
+        uint64_t& at = handled[kit];
+        if (at && now - at < 250)
+            return;
+        at = now;
+        if (handled.size() > 8192)
+            handled.clear();
+    }
     if (g_rig && g_need_ready) {
         // Wanted before the swap (repl_one only swaps wanted slots). Asked at every preview, not only the first:
         // a shop often shows a style before its NPC outfit brought the kit, and then its record (so its models) is
