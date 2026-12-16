@@ -626,6 +626,8 @@ struct LookBodySeen {
     uint8_t store = 0;                     // +0x10C
     uint32_t french_crop = 0;              // offset+4 of kit A0803A27 in the object (the test hair)
     uint64_t at_ms = 0;
+    char owner = 0;        // 'J' / 'L': a kit only that character wears hangs off the object
+    uint32_t owner_at = 0; // the pointer's offset
     std::atomic<bool> ready{false};
 };
 std::array<LookBodySeen, 400> g_look_bodies;
@@ -653,6 +655,30 @@ void scan_look_for_body(uintptr_t at)
                 s.lucia[nl++] = uint32_t(o + 4);
             if (v == 0xA0803A27u && !s.french_crop)
                 s.french_crop = uint32_t(o + 4);
+        }
+        // dev.240: the kit list hangs off the object: one pointer step, looking for a kit only Jason (B6FB7B39) or
+        // only Lucia (36E0CEE5, 4183C2DD) wears in this save
+        for (size_t o = 0; o + 8 <= got && o < 0x800 && !s.owner; o += 8) {
+            uint64_t p = 0;
+            std::memcpy(&p, b.data() + o, 8);
+            if (p < 0x10000 || p > 0x7FFFFFFFFFFF || (p & 3))
+                continue;
+            std::array<uint8_t, 0x600> c{};
+            SIZE_T n = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(p), c.data(), c.size(), &n))
+                continue;
+            for (size_t q = 0; q + 4 <= n; q += 4) {
+                uint32_t v = 0;
+                std::memcpy(&v, c.data() + q, 4);
+                if (v == 0xB6FB7B39u)
+                    s.owner = 'J';
+                else if (v == 0x36E0CEE5u || v == 0x4183C2DDu)
+                    s.owner = 'L';
+                if (s.owner) {
+                    s.owner_at = uint32_t(o);
+                    break;
+                }
+            }
         }
         if (got >= 0x110) {
             std::memcpy(s.words, b.data() + 0xB0, sizeof s.words);
@@ -885,6 +911,9 @@ void look_body_tick()
         for (LookBodySeen& s : g_look_bodies) {
             s.ready = false;
             s.look = 0;
+            s.owner = 0;
+            s.owner_at = 0;
+            s.french_crop = 0;
         }
         g_look_bodies_told = 0;
         g_look_body_on = true;
@@ -895,13 +924,14 @@ void look_body_tick()
          ++g_look_bodies_told) {
         const LookBodySeen& s = g_look_bodies[g_look_bodies_told];
         char line[500];
-        snprintf(line, sizeof line,
-                 "look body: look %llX: Jason's model at +%X +%X +%X, Lucia's at +%X +%X +%X (0 = none, offset+4); "
-                 "+B0 %016llX %016llX %016llX %016llX, +10C %u, French Crop at +%X, %llu ms ago",
-                 (unsigned long long)s.look.load(), s.jason[0], s.jason[1], s.jason[2], s.lucia[0], s.lucia[1],
-                 s.lucia[2], (unsigned long long)s.words[0], (unsigned long long)s.words[1],
-                 (unsigned long long)s.words[2], (unsigned long long)s.words[3], s.store, s.french_crop,
-                 (unsigned long long)(GetTickCount64() - s.at_ms));
+        snprintf(
+            line, sizeof line,
+            "look body: look %llX: Jason's model at +%X +%X +%X, Lucia's at +%X +%X +%X (0 = none, offset+4); "
+            "+B0 %016llX %016llX %016llX %016llX, +10C %u, French Crop at +%X, %llu ms ago, owner %c (pointer at +%X)",
+            (unsigned long long)s.look.load(), s.jason[0], s.jason[1], s.jason[2], s.lucia[0], s.lucia[1], s.lucia[2],
+            (unsigned long long)s.words[0], (unsigned long long)s.words[1], (unsigned long long)s.words[2],
+            (unsigned long long)s.words[3], s.store, s.french_crop, (unsigned long long)(GetTickCount64() - s.at_ms),
+            s.owner ? s.owner : '-', s.owner_at);
         log(line);
     }
     if (g_look_bodies_told == g_look_bodies.size() && g_look_body_on) {
