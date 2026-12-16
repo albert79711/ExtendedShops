@@ -130,7 +130,6 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
-- **Lucia's grill on Jason:** a grill of Lucia's bought for Jason can stay invisible.
 
 <a name="upcoming"></a>
 

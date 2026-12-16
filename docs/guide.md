@@ -621,7 +621,6 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
-- **Lucia's grill on Jason:** a grill of Lucia's bought for Jason can stay invisible.
 
 <a name="help-sorting"></a>
 
