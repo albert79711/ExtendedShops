@@ -27,6 +27,7 @@
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#known-issues">Known issues</a> ·
+  <a href="#upcoming">Upcoming</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
   <a href="https://imex6k.github.io/ExtendedShops/">Website</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
@@ -130,6 +131,16 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
 - **Lucia's grill on Jason:** a grill of Lucia's bought for Jason can stay invisible.
+
+<a name="upcoming"></a>
+
+<img src="docs/images/readme/section-upcoming.jpg" alt="Upcoming features" width="100%">
+
+Planned, not in the mod yet. No dates, and plans can change.
+
+- **NPC clothing in the clothing stores:** the NPCs' clothes for sale in the game's normal clothing stores, either
+  everything in every store, as with the styles, or spread across the stores at random.
+- **Other player models:** works with mods that swap Jason or Lucia for another model.
 
 <a name="found-a-bug"></a>
 
