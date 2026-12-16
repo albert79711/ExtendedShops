@@ -21,6 +21,10 @@ std::string json_text(const std::string& body, const char* key);
 // links keep their text. Code blocks are kept as they are.
 std::vector<std::string> release_notes_lines(const std::string& markdown, size_t width);
 
+// The lines under "### Highlights" in a release's notes (each version of docs/CHANGELOG.md has them), without
+// Markdown, at most `max_lines`: what the Setup's update offer lists.
+std::vector<std::string> release_highlights(const std::string& notes, size_t max_lines);
+
 // Whether a release needs a game restart, from the line "Restart needed: yes" / "no" in its notes (each version of
 // docs/CHANGELOG.md has one under its Highlights). Unknown when the notes do not say.
 enum class RestartNeed { Unknown, Yes, No };
