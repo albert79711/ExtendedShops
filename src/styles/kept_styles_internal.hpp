@@ -46,6 +46,7 @@
 #include <vise.hpp>
 #include <windows.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <atomic>
 #include <cstdio>
@@ -445,10 +446,11 @@ void check_random_wait();
 
 // ---- random mode: backup of the look before it, put back when the mode is switched off --------------------------
 
+// Brows since dev.498 (the random look rolls them; the character's own base brows are never counted as worn).
 constexpr uint32_t kRandomGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
-                                   group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
-                                   group_bit(StyleGroup::Piercings) | group_bit(StyleGroup::Nails) |
-                                   group_bit(StyleGroup::Grills);
+                                   group_bit(StyleGroup::Brows) | group_bit(StyleGroup::Makeup) |
+                                   group_bit(StyleGroup::Tattoos) | group_bit(StyleGroup::Piercings) |
+                                   group_bit(StyleGroup::Nails) | group_bit(StyleGroup::Grills);
 
 // What the random look strips before a roll (0.32.36): everything but hair, beard and brows.
 constexpr uint32_t kStripGroups = group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Tattoos) |
@@ -617,15 +619,36 @@ constexpr ThemeChoice kThemeChoices[] = {{"None", 0},
                                          {"Rockabilly", kThRockabilly},
                                          {"Raver", kThRaver},
                                          {"Biker", kThBiker}};
+// The make-up categories of the barber, as its tabs name them (appearance pages 11-17, kFirstMakeupLayerPage on).
+constexpr int kMakeupLayerCount = 7, kFirstMakeupLayerPage = 11;
+constexpr const char* kMakeupLayerNames[kMakeupLayerCount] = {"Lipstick",    "Eyeshadow", "Eyeliner",    "Blush",
+                                                              "Brow makeup", "Lashes",    "Other makeup"};
 struct StyleSettings {
     int tattoos = 2, face = 0, piercings = 2, makeup = -1, grill = 20, theme = 0; // makeup / grill percent, -1 = ini
+    // dev.498 (Nico: brows and make-up like in the shops): how often a look gets brows of another style instead of
+    // the character's own, and per make-up category how often it is part of a look that gets make-up (percent).
+    int brows = 30;
+    std::array<int, kMakeupLayerCount> layers = {50, 40, 35, 35, 15, 25, 10};
 };
 
-// The presets (same order as kStyleRecipes).
+// The presets (same order as kStyleRecipes). Layers: lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes,
+// other.
 constexpr StyleSettings kStylePresets[] = {
-    {0, 0, 0, 30, 0, 0},  {1, 0, 1, 50, 10, 0},  {2, 0, 2, -1, 20, 0},  {1, 0, 3, 100, 30, 1}, {3, 0, 3, 90, 40, 0},
-    {4, 0, 1, 60, 30, 0}, {3, 0, 5, 100, 50, 2}, {4, 0, 4, 100, 60, 0}, {5, 2, 2, 40, 90, 3},  {1, 0, 3, 100, 0, 4},
-    {3, 1, 2, 50, 70, 5}, {3, 0, 1, 100, 0, 6},  {1, 0, 4, 100, 10, 7}, {4, 0, 2, 30, 10, 8},  {6, 3, 1, 30, 20, 0},
+    {0, 0, 0, 30, 0, 0, 10, {30, 10, 10, 20, 0, 10, 0}},     // Clean
+    {1, 0, 1, 50, 10, 0, 20, {40, 20, 15, 30, 10, 15, 0}},   // Natural
+    {2, 0, 2, -1, 20, 0, 30, {50, 40, 35, 35, 15, 25, 10}},  // Balanced
+    {1, 0, 3, 100, 30, 1, 40, {90, 85, 70, 60, 30, 60, 15}}, // Glam
+    {3, 0, 3, 90, 40, 0, 40, {70, 70, 60, 40, 25, 40, 20}},  // Bold
+    {4, 0, 1, 60, 30, 0, 30, {40, 40, 45, 20, 15, 20, 10}},  // Inked
+    {3, 0, 5, 100, 50, 2, 45, {60, 80, 85, 15, 20, 30, 35}}, // Punk
+    {4, 0, 4, 100, 60, 0, 50, {70, 70, 70, 50, 30, 40, 40}}, // Wild
+    {5, 2, 2, 40, 90, 3, 35, {50, 30, 50, 20, 15, 20, 10}},  // Gang
+    {1, 0, 3, 100, 0, 4, 35, {85, 90, 60, 80, 25, 40, 20}},  // 80s
+    {3, 1, 2, 50, 70, 5, 35, {60, 40, 50, 30, 20, 30, 10}},  // Hip-hop
+    {3, 0, 1, 100, 0, 6, 30, {95, 40, 90, 40, 20, 50, 5}},   // Rockabilly
+    {1, 0, 4, 100, 10, 7, 45, {60, 90, 60, 50, 20, 30, 50}}, // Raver
+    {4, 0, 2, 30, 10, 8, 30, {30, 30, 50, 10, 10, 15, 10}},  // Biker
+    {6, 3, 1, 30, 20, 0, 30, {30, 30, 30, 20, 10, 15, 10}},  // Max ink
 };
 extern StyleSettings g_style_set;
 extern std::atomic<bool> g_style_custom;
@@ -698,6 +721,8 @@ enum class MenuRow : uint8_t {
     FaceTattoos,
     PiercingAmount,
     MakeupChance,
+    BrowsChance, // dev.498
+    MakeupLayer, // dev.498: tag = the make-up category (0 .. kMakeupLayerCount - 1)
     GrillChance,
     Theme,
     Section,
