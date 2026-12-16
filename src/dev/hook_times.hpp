@@ -23,6 +23,10 @@ enum class Timed {
     PreviewLook,       // the mod's part of a shop look's insert: on_preview_collection (after the game's insert)
     PreviewKit,        // the mod's part before the game's insert: on_preview_kit, hair variants
     RemoveTilePreview, // a remove tile's look (on_preview_without_kept)
+    ItemListsTabs,     // inside ItemLists: GET_ITEM_SUBSETS (a menu's tabs, the mod's tab tree)
+    ItemListsEntries,  // inside ItemLists: GET_ITEM_SET_ENTRIES (a tab's items)
+    MenuBindingTile,   // inside MenuBindingMod: a tile's picture and its style's kit wish
+    MenuBindingRound,  // inside MenuBindingMod: the 3 s round of tile counts and log lines
     Count
 };
 

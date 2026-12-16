@@ -118,7 +118,14 @@ std::unordered_set<uint32_t> g_done;    // kits already looked at for this body
 // Records of the kits in store 0 (the one the game dresses from), read once per pass.
 std::unordered_map<uint32_t, uintptr_t> g_index;
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
-void build_index() { build_index_into(g_index); }
+bool kit_probe_ok();
+uintptr_t probe_kit_record(uint32_t kit);
+// The whole index (~29,000 kits, 3-9 ms) is only built while the game's own probe is not known to work.
+void build_index()
+{
+    if (!kit_probe_ok())
+        build_index_into(g_index);
+}
 // Also without g_mx (the kit model dump runs on the main tick; g_mx there deadlocked with the dressing
 // thread that holds it while it waits for the game - the mod stopped at 22:08:56)
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
@@ -148,9 +155,110 @@ void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
 }
 uintptr_t kit_record(uint32_t kit)
 {
+    if (kit_probe_ok())
+        return probe_kit_record(kit);
     const auto it = g_index.find(kit);
     return it == g_index.end() ? 0 : it->second;
 }
+
+// One kit's record found the way the game finds it. Store 0 is a table of groups (16 control bytes, then 16 slots
+// {hash, record index, third}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
+// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251 (Nico
+// 2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
+// and once per kit of a list, 8-30 ms frames and 60-75 ms after a load.
+uintptr_t probe_kit_record(uint32_t kit)
+{
+    uintptr_t stores = 0, records = 0, ctrl = 0;
+    uint32_t groups = 0;
+    if (!g_base || !rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) ||
+        !rd(stores + 0x18, groups) || !rd(stores + 0x20, ctrl) || !groups || groups > (1u << 20) ||
+        (groups & (groups - 1)))
+        return 0;
+    for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && n < 256; g = (g + 1) & (groups - 1), ++n) {
+        uint8_t grp[0xD0];
+        if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
+            return 0;
+        bool free = false;
+        for (int i = 0; i < 16; ++i) {
+            free |= grp[i] == 0x80;
+            if (grp[i] & 0x80)
+                continue;
+            uint32_t h, idx;
+            std::memcpy(&h, grp + 0x10 + i * 12, 4);
+            if (h != kit)
+                continue;
+            std::memcpy(&idx, grp + 0x10 + i * 12 + 4, 4);
+            return records + size_t(idx) * 0x58;
+        }
+        if (free)
+            return 0;
+    }
+    return 0;
+}
+
+// Whether probe_kit_record agrees with the whole index: checked once against it (every 32nd kit, and as many
+// hashes that are not there) before the probe is used; a mismatch (the store can change while it is read) is
+// checked again at the next ask, three times at most, then the whole index stays in use for the session.
+bool kit_probe_ok()
+{
+    static std::atomic<int> state{0}; // 0 not checked yet, 1 agrees, 2 does not
+    static std::atomic<int> tries{0};
+    static std::mutex mx;
+    if (const int s = state.load(std::memory_order_acquire); s != 0)
+        return s == 1;
+    std::lock_guard<std::mutex> l(mx);
+    if (const int s = state.load(std::memory_order_acquire); s != 0)
+        return s == 1;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    if (index.size() < 1000)
+        return false; // the store is not filled yet: asked again next time
+    size_t checked = 0, wrong = 0, n = 0;
+    for (const auto& [kit, rec] : index) {
+        if (n++ % 32)
+            continue;
+        ++checked;
+        if (probe_kit_record(kit) != rec)
+            ++wrong;
+        const uint32_t absent = kit * 2654435761u + 0x9E3779B9u;
+        if (!index.count(absent) && probe_kit_record(absent) != 0)
+            ++wrong;
+    }
+    const bool ok = wrong == 0;
+    if (ok || tries.fetch_add(1) >= 2)
+        state.store(ok ? 1 : 2, std::memory_order_release);
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "body fit: kit lookup through the store's own search %s (%zu of %zu kits checked, %zu wrong)%s",
+                      ok ? "agrees with the whole index" : "does NOT agree with the whole index", checked * 2,
+                      index.size(), wrong,
+                      ok                 ? ""
+                      : tries.load() < 3 ? ": checked again"
+                                         : ": index kept");
+        g_log(line);
+    }
+    return ok;
+}
+// A few kits' records: the probe once it agrees, else one whole index for all asks of this object.
+class KitLookup {
+public:
+    uintptr_t operator()(uint32_t kit)
+    {
+        if (kit_probe_ok())
+            return probe_kit_record(kit);
+        if (!built_) {
+            build_index_into(index_);
+            built_ = true;
+        }
+        const auto it = index_.find(kit);
+        return it == index_.end() ? 0 : it->second;
+    }
+
+private:
+    std::unordered_map<uint32_t, uintptr_t> index_;
+    bool built_ = false;
+};
 
 // Models converted for the other body (files in mods\stream\ExtendedShops, list "converted.txt" beside the ini:
 // "<original hash> <converted hash> <rig 1|2>" per line). A converted model keeps its own material sets.
@@ -1704,22 +1812,16 @@ std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
     if (models.empty())
         for (const FacePartModel& f : kFacePartModels)
             models[f.model] = f.flag;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    bool indexed = false;
+    KitLookup kit_rec;
     for (size_t i = 0; i < kits.size(); ++i) {
         const auto c = cache.find(kits[i]);
         if (c != cache.end()) {
             out[i] = c->second;
             continue;
         }
-        if (!indexed) {
-            build_index_into(index);
-            indexed = true;
-        }
-        const auto it = index.find(kits[i]);
-        if (it == index.end())
+        uintptr_t rec = kit_rec(kits[i]);
+        if (!rec)
             continue; // not in the store now: asked again next time
-        uintptr_t rec = it->second;
         uint8_t flag = 0;
         for (int depth = 0; depth < 4 && rec; ++depth) {
             uint32_t cnt = 0, base = 0;
@@ -1737,8 +1839,7 @@ std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
             }
             if (!rd(rec + 4, base) || !base)
                 break;
-            const auto b = index.find(base);
-            rec = b == index.end() ? 0 : b->second;
+            rec = kit_rec(base);
         }
         if (cache.size() < 20000)
             cache[kits[i]] = flag;
@@ -1752,12 +1853,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     std::vector<uint64_t> out;
     if (!g_base)
         return out;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    auto kit_rec = [&](uint32_t k) -> uintptr_t {
-        const auto it = index.find(k);
-        return it == index.end() ? 0 : it->second;
-    };
+    KitLookup kit_rec;
     uintptr_t rec = kit_rec(kit);
     if (!rec) {
         // Asked for every style of a roll or a list, most of them unloaded on purpose (NPC styles come on demand):
@@ -1772,8 +1868,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
         }
         if (g_log && dev_triggers() && first) {
             char line[120];
-            snprintf(line, sizeof line, "dev: body fit: kit %08X is not in the kit store (%zu kits there)", kit,
-                     index.size());
+            snprintf(line, sizeof line, "dev: body fit: kit %08X is not in the kit store", kit);
             g_log(line);
         }
         return out;
@@ -1807,12 +1902,7 @@ int body_fit_kit_model_count(uint32_t kit)
     std::lock_guard<std::mutex> l(mx);
     if (const auto c = cache.find(kit); c != cache.end())
         return c->second;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    auto kit_rec = [&](uint32_t k) -> uintptr_t {
-        const auto it = index.find(k);
-        return it == index.end() ? 0 : it->second;
-    };
+    KitLookup kit_rec;
     const uintptr_t rec = kit_rec(kit);
     if (!rec)
         return -1;
@@ -1834,14 +1924,12 @@ bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
 {
     if (!g_base)
         return false;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    const auto it = index.find(kit);
-    if (it == index.end())
+    const uintptr_t rec = KitLookup()(kit);
+    if (!rec)
         return false;
     uintptr_t props = 0;
     uint16_t n = 0;
-    if (!rd(it->second + 0x30, props) || !rd(it->second + 0x38, n) || !props || !n || n > 64)
+    if (!rd(rec + 0x30, props) || !rd(rec + 0x38, n) || !props || !n || n > 64)
         return false;
     for (uint16_t i = 0; i < n; ++i) {
         const uintptr_t e = props + size_t(i) * 24;
