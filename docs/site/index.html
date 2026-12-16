@@ -28,6 +28,10 @@
 <svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="brush-pink" viewBox="0 0 588 36" preserveAspectRatio="none">
   <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#14112b" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-ink)"/>
   <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#ff4f87" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-color)"/>
+</symbol>
+<symbol id="brush-teal" viewBox="0 0 188 36" preserveAspectRatio="none">
+  <path d="M14 22 C62 8 126 6 174 14" fill="none" stroke="#14112b" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-ink)"/>
+  <path d="M14 22 C62 8 126 6 174 14" fill="none" stroke="#2fd6c9" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-color)"/>
 </symbol></svg>
 <!-- the hero's street, blurred and in the frame's navy, behind the whole page -->
 <div class="page-bg" aria-hidden="true"></div>
@@ -100,12 +104,12 @@
 
 <!-- the page's menu, drawn like GTA VI's pause menu: a dark panel on the left, the mark on top, a line icon per
      section, the section in view lit as a white bar that fades out to the right and slides along -->
-<a href="#" class="corner-logo" aria-label="ExtendedShops, to the top"><img src="images/site/logo/logo-sun.svg" alt="" class="small-logo"></a>
+<a href="#" class="corner-logo" aria-label="ExtendedShops, to the top"><img src="images/site/logo/es-stroke.svg" alt="" class="es-mark"><img src="images/site/logo/logo-sun.svg" alt="" class="small-logo"></a>
 <button class="side-open" type="button" aria-controls="side" aria-expanded="false" aria-label="Menu">
   <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
 </button>
 <nav id="side" class="side" aria-label="Sections">
-  <a href="#" class="side-head"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="small-logo"></a>
+  <a href="#" class="side-head"><img src="images/site/logo/es-stroke.svg" alt="" class="es-mark"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="small-logo"></a>
   <div class="side-list">
     <span class="side-light" aria-hidden="true"></span>
     <a class="side-item" href="#features"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Features</span></a>
@@ -116,6 +120,8 @@
     <a class="side-item" href="#known-issues"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg><span>Known issues</span></a>
     <a class="side-item" href="#faq"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.5M12 17v.01"/></svg><span>FAQ</span></a>
     <a class="side-item" href="#help"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg><span>Help</span></a>
+    <!-- like the mod's own row in the game's pause menu: it plays the loading screen again -->
+    <button class="side-item side-mod" type="button" data-replay-intro><img src="images/site/logo/es-icon-tile.svg" alt="" class="side-icon"><span>ExtendedShops</span></button>
   </div>
 </nav>
 
@@ -184,8 +190,8 @@
     </article>
   </div>
   <ul class="also">
-    <li class="plain"><h4 class="font-semibold">Next to other mods</h4><p class="mt-1 text-sm text-zinc-300">Looks from other mods stay as they are.</p></li>
-    <li class="plain"><h4 class="font-semibold">Sort the styles</h4><p class="mt-1 text-sm text-zinc-300">Move NPC styles to the right tab in the menu. Sorting sent in becomes the default.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Next to other mods<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">Looks from other mods stay as they are.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Sort the styles<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">Move NPC styles to the right tab in the menu. Sorting sent in becomes the default.</p></li>
   </ul>
   <header class="chapter"><img src="images/site/logo/number-3.svg" alt="3" class="chapter-no"><div><h3 class="chapter-title">Your way</h3>
     <p class="chapter-line">Try looks, set the rules, take it off again</p></div></header>
@@ -213,7 +219,7 @@
     </article>
   </div>
   <ul class="also">
-    <li class="plain"><h4 class="font-semibold">Updates in game</h4><p class="mt-1 text-sm text-zinc-300">At game start the mod says when a new release is out and installs it after you say yes.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Updates in game<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">At game start the mod says when a new release is out and installs it after you say yes.</p></li>
   </ul>
 </div>
 </section>
@@ -229,8 +235,8 @@
       <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">The styles sit in the menus you already know</p></div>
     </div>
-    <div class="rail-progress" aria-hidden="true"></div><!-- the rail's timer, along the cut, behind the pictures -->
     <div class="scene-cut"></div>
+    <div class="rail-progress" aria-hidden="true"></div><!-- the rail's timer, along the cut, behind the pictures -->
   </div>
   <div class="column over-scene over-person">
   <p class="lead md:hidden">The styles sit in the menus you already know</p>
@@ -299,11 +305,12 @@
     </div>
   </div>
   <div class="note mt-6 text-sm">
-    <p class="font-medium text-zinc-100">Not part of any preset, set in the mod's menu</p>
+    <p class="font-medium text-zinc-100">More features <span class="font-normal text-zinc-400">· in the mod's menu, with every preset</span></p>
     <ul class="mt-2 grid gap-x-8 gap-y-1.5 text-zinc-300 sm:grid-cols-2 lg:grid-cols-3 dot-list">
-      <li>Random look, its style presets and its keys</li><li>Which kinds of styles the mod adds</li>
-      <li>NPC brows at the barber</li><li>Hair variants on one tile or a tile each</li>
-      <li>Remove entries in the shops</li><li>Messages and the update check</li>
+      <li>Random look, with its own keys</li><li>Remove the mod's styles without a shop</li>
+      <li>Sort NPC styles and find look-alikes</li><li>Pick which kinds are fitted to your body</li>
+      <li>Messages: how many and where</li><li>Updates: check, download, install</li>
+      <li>Status, logs and a bug report in one click</li>
     </ul>
     <p class="mt-3 text-zinc-400">Every setting and ini switch: <a href="https://github.com/iMex6K/ExtendedShops/wiki/Settings">Settings in the wiki</a>.</p>
   </div>
@@ -404,16 +411,16 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">Something wrong? The mod packs what we need to find it</p>
   <div class="grid gap-4 md:grid-cols-3">
-    <div class="plain"><h3 class="text-lg font-semibold">Found a bug?</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Found a bug?<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">In the mod's menu, <b class="text-zinc-200">About → Report a problem on GitHub</b>
         packs your settings and logs into a zip and opens the bug form.</p>
       <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml">Open the bug form</a></div>
-    <div class="plain"><h3 class="text-lg font-semibold">Wiki</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Wiki<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">Installation, presets, every setting, other mods and how it works.</p>
       <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/wiki">Open the wiki</a></div>
-    <div class="plain"><h3 class="text-lg font-semibold">Source</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Source<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">Code, releases and the German README on GitHub.</p>
-      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a> <span class="text-zinc-600">·</span>
+      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a>
         <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/README.de.md">Deutsch</a></p></div>
   </div>
 </div>
@@ -599,6 +606,10 @@
     const show = (yes) => { side.classList.toggle("side-shown", yes); open.setAttribute("aria-expanded", String(yes)); };
     open.addEventListener("click", () => show(!side.classList.contains("side-shown")));
     items.forEach((i) => i.addEventListener("click", () => show(false)));
+    side.querySelector("[data-replay-intro]").addEventListener("click", () => {
+      try { sessionStorage.removeItem("intro-seen"); } catch (e) {}
+      location.replace(location.pathname);
+    });
     // a jump to a section stops about three lines above its person's head (or above its title where it has none)
     document.addEventListener("click", (e) => {
       const link = e.target.closest('a[href^="#"]');

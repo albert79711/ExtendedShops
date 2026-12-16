@@ -113,8 +113,13 @@
   /* a note beside the main content: sharp, translucent, a pink edge on the left; the HUD panel stays for main content */
   .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
   /* a link block with no box at all: a hairline on top and a short pink mark */
-  .plain { @apply on-picture relative border-t border-white/10 pt-5 text-zinc-100; }
-  .plain::before { content: ""; @apply absolute -top-2.5 -left-1 h-4 w-20 bg-[url(images/site/logo/stroke-teal-short.svg)] bg-contain bg-no-repeat; }
+  .plain { @apply on-picture relative text-zinc-100; }
+  /* its title over a short teal brush stroke as long as the title, like the section titles */
+  .plain-title { @apply relative isolate inline-block; }
+  .plain-title .brush { @apply -z-10; top: auto; bottom: -.18em; height: .5em; --brush-ink: .32em; --brush-color: .16em; }
+  /* its links as small pink plates: plain pink text on a picture is hard to read */
+  .plain a { @apply mr-2 inline-block -skew-x-12 bg-pink-600 px-3 py-1 font-semibold text-white [text-shadow:none] shadow-[3px_3px_0_#14112b]
+    transition-colors hover:bg-pink-500 hover:text-white; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with its text printed on the lower part */
@@ -150,15 +155,15 @@
   .rail.dragging .zoom { @apply cursor-grabbing; }
   .rail-box { @apply relative; }
   /* the rail's arrows stand on the edges of the column, beside the pictures */
-  .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
-    backdrop-blur-md transition-colors hover:bg-pink-600 hover:text-white; }
+  .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-pink-600 text-white
+    shadow-[4px_4px_0_#14112b] transition-colors hover:bg-pink-500 hover:text-white; }
   .rail-arrow svg { @apply skew-x-12; }
   /* on the column's edge, left of the pictures and clear of the side menu */
   .rail-prev { @apply left-0 md:-left-7; }
   .rail-next { @apply right-0 md:-right-7; }
   .rail-progress { @apply pointer-events-none absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28;
-    clip-path: polygon(0 40%, 100% 0, 100% 4px, 0 calc(40% + 4px));
-    background: linear-gradient(90deg, rgba(219, 39, 119, .85) var(--rail-p), rgba(255, 255, 255, .08) var(--rail-p)); }
+    clip-path: polygon(0 40%, 100% 0, 100% 5px, 0 calc(40% + 5px));
+    background: linear-gradient(90deg, #ff4f87 var(--rail-p), rgba(255, 255, 255, .12) var(--rail-p)); }
   /* a question of the FAQ: folded, a slanted plus, the answer under it */
   .faq { @apply bg-ground/70 backdrop-blur-md border-l-4 border-transparent open:border-pink-600 transition-colors; }
   .faq summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-zinc-100 hover:text-white; }
@@ -172,10 +177,10 @@
     font-family: "Anton", var(--font-sans); text-shadow: 0 2px 10px rgba(16, 17, 24, .85), 0 0 2px rgba(16, 17, 24, .9); }
   .control .key { @apply size-8 rounded-[5px] bg-white text-ground shadow-md shadow-black/40; }
   .control:hover .key { @apply bg-pink-500 text-white; }
-  /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
+  /* a screenshot's caption: a teal slanted label on the picture's top edge, in the logo's ES colour */
   .shot .feature-body::after { @apply hidden; }
-  .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
-    md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; }
+  .shot-label { @apply relative mt-3 text-sm font-medium text-[#2fd6c9] md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
+    md:-skew-x-6 md:bg-[#2fd6c9] md:px-4 md:py-2 md:text-[15px] md:text-[#14112b] md:shadow-[4px_4px_0_#14112b]; }
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click, and the hint that says so under the pointer */
@@ -204,18 +209,28 @@
   @media (width >= 48rem) and (width < 120rem) {
     .side:not(:hover, :focus-within) .side-item span { @apply opacity-0; }
     .side:not(:hover, :focus-within) .side-head img { @apply w-14; }
+    .side:not(:hover, :focus-within) .side-head .es-mark { @apply w-12; }
   }
   @media (width >= 120rem) {
     .side, .side:hover { @apply w-72 px-5 bg-[#1c1d27]/75; }
   }
-  .side-head { @apply mb-10 flex h-28 shrink-0 items-center; }
+  .side-head { @apply relative mb-10 flex h-28 shrink-0 items-center; }
   .side-head img { @apply h-auto w-48 max-w-none; }
   /* the big logo in small, top left: it comes in with a little bounce once the hero's logo has left the screen */
-  .small-logo { @apply pointer-events-none opacity-0 -translate-y-3 scale-50 -rotate-6;
-    transition: width .3s, opacity .25s ease-out, translate .55s cubic-bezier(.34,1.56,.64,1),
-      scale .55s cubic-bezier(.34,1.56,.64,1), rotate .55s cubic-bezier(.34,1.56,.64,1); }
+  .small-logo { @apply pointer-events-none opacity-0 -translate-y-3 scale-[.3] -rotate-12;
+    transition: width .3s, opacity .2s ease-out, translate .6s cubic-bezier(.34,1.56,.64,1),
+      scale .6s cubic-bezier(.34,1.56,.64,1), rotate .6s cubic-bezier(.34,1.56,.64,1); }
+  .hero-logo-gone .small-logo { transition-delay: 0s, .12s, .12s, .12s, .12s; }
   .hero-logo-gone .small-logo { @apply pointer-events-auto opacity-100 translate-y-0 scale-100 rotate-0; }
+  /* while the big logo is on screen the corner holds only the ES with its stroke; it gives way to the small logo */
+  .side-head .es-mark, .es-mark { @apply absolute left-0 top-1/2 w-28 -translate-y-1/2 max-w-none origin-left;
+    transition: width .3s, opacity .3s ease-out, scale .35s ease-in, rotate .35s ease-in, filter .3s; }
+  /* the swap: the ES is thrown back and blurs away, the logo drops in a moment later with a bounce; back the same */
+  .hero-logo-gone .es-mark { @apply pointer-events-none scale-[1.6] rotate-12 opacity-0 blur-sm; }
+  .es-mark { transition-delay: 0s, .1s, .1s, .1s, .1s; }
+  .hero-logo-gone .es-mark { transition-delay: 0s; }
   .corner-logo { @apply fixed left-3 top-3 z-40 w-28 md:hidden; }
+  .corner-logo .es-mark { @apply w-16 translate-y-0 top-0; }
   .corner-logo img { @apply w-full drop-shadow-[0_6px_14px_rgba(20,17,43,.5)]; }
   .side-list { @apply relative flex flex-col gap-2; }
   .side-light { @apply pointer-events-none absolute inset-x-0 top-0 opacity-0 transition-[transform,height,opacity] duration-300 ease-out;
