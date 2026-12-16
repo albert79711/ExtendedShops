@@ -118,7 +118,14 @@ std::unordered_set<uint32_t> g_done;    // kits already looked at for this body
 // Records of the kits in store 0 (the one the game dresses from), read once per pass.
 std::unordered_map<uint32_t, uintptr_t> g_index;
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
-void build_index() { build_index_into(g_index); }
+bool kit_probe_ok();
+uintptr_t probe_kit_record(uint32_t kit);
+// The whole index (~29,000 kits, 3-9 ms) is only built while the game's own probe is not known to work.
+void build_index()
+{
+    if (!kit_probe_ok())
+        build_index_into(g_index);
+}
 // Also without g_mx (the kit model dump runs on the main tick; g_mx there deadlocked with the dressing
 // thread that holds it while it waits for the game - the mod stopped at 22:08:56)
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
@@ -148,9 +155,110 @@ void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index)
 }
 uintptr_t kit_record(uint32_t kit)
 {
+    if (kit_probe_ok())
+        return probe_kit_record(kit);
     const auto it = g_index.find(kit);
     return it == g_index.end() ? 0 : it->second;
 }
+
+// One kit's record found the way the game finds it. Store 0 is a table of groups (16 control bytes, then 16 slots
+// {hash, record index, third}); the search starts at group (hash >> 7) & (groups - 1), goes on group by group and
+// ends at a group with a free control byte (0x80): a few reads instead of the whole index. 1.1.3-dev.251 (Nico
+// 2026-12-16: stutter in and out of shops): the index was built anew every 5 s for the other character's styles
+// and once per kit of a list, 8-30 ms frames and 60-75 ms after a load.
+uintptr_t probe_kit_record(uint32_t kit)
+{
+    uintptr_t stores = 0, records = 0, ctrl = 0;
+    uint32_t groups = 0;
+    if (!g_base || !rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) ||
+        !rd(stores + 0x18, groups) || !rd(stores + 0x20, ctrl) || !groups || groups > (1u << 20) ||
+        (groups & (groups - 1)))
+        return 0;
+    for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && n < 256; g = (g + 1) & (groups - 1), ++n) {
+        uint8_t grp[0xD0];
+        if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
+            return 0;
+        bool free = false;
+        for (int i = 0; i < 16; ++i) {
+            free |= grp[i] == 0x80;
+            if (grp[i] & 0x80)
+                continue;
+            uint32_t h, idx;
+            std::memcpy(&h, grp + 0x10 + i * 12, 4);
+            if (h != kit)
+                continue;
+            std::memcpy(&idx, grp + 0x10 + i * 12 + 4, 4);
+            return records + size_t(idx) * 0x58;
+        }
+        if (free)
+            return 0;
+    }
+    return 0;
+}
+
+// Whether probe_kit_record agrees with the whole index: checked once against it (every 32nd kit, and as many
+// hashes that are not there) before the probe is used; a mismatch (the store can change while it is read) is
+// checked again at the next ask, three times at most, then the whole index stays in use for the session.
+bool kit_probe_ok()
+{
+    static std::atomic<int> state{0}; // 0 not checked yet, 1 agrees, 2 does not
+    static std::atomic<int> tries{0};
+    static std::mutex mx;
+    if (const int s = state.load(std::memory_order_acquire); s != 0)
+        return s == 1;
+    std::lock_guard<std::mutex> l(mx);
+    if (const int s = state.load(std::memory_order_acquire); s != 0)
+        return s == 1;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    if (index.size() < 1000)
+        return false; // the store is not filled yet: asked again next time
+    size_t checked = 0, wrong = 0, n = 0;
+    for (const auto& [kit, rec] : index) {
+        if (n++ % 32)
+            continue;
+        ++checked;
+        if (probe_kit_record(kit) != rec)
+            ++wrong;
+        const uint32_t absent = kit * 2654435761u + 0x9E3779B9u;
+        if (!index.count(absent) && probe_kit_record(absent) != 0)
+            ++wrong;
+    }
+    const bool ok = wrong == 0;
+    if (ok || tries.fetch_add(1) >= 2)
+        state.store(ok ? 1 : 2, std::memory_order_release);
+    if (g_log) {
+        char line[200];
+        std::snprintf(line, sizeof line,
+                      "body fit: kit lookup through the store's own search %s (%zu of %zu kits checked, %zu wrong)%s",
+                      ok ? "agrees with the whole index" : "does NOT agree with the whole index", checked * 2,
+                      index.size(), wrong,
+                      ok                 ? ""
+                      : tries.load() < 3 ? ": checked again"
+                                         : ": index kept");
+        g_log(line);
+    }
+    return ok;
+}
+// A few kits' records: the probe once it agrees, else one whole index for all asks of this object.
+class KitLookup {
+public:
+    uintptr_t operator()(uint32_t kit)
+    {
+        if (kit_probe_ok())
+            return probe_kit_record(kit);
+        if (!built_) {
+            build_index_into(index_);
+            built_ = true;
+        }
+        const auto it = index_.find(kit);
+        return it == index_.end() ? 0 : it->second;
+    }
+
+private:
+    std::unordered_map<uint32_t, uintptr_t> index_;
+    bool built_ = false;
+};
 
 // Models converted for the other body (files in mods\stream\ExtendedShops, list "converted.txt" beside the ini:
 // "<original hash> <converted hash> <rig 1|2>" per line). A converted model keeps its own material sets.
@@ -241,9 +349,14 @@ std::string load_state(uint64_t hash)
 //   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
 //   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
 //   kitmodel <kit> <from>=<to>  the kit's parts with model <from> point at <to> (1.1.3 copy research)
-//   restore                    replaced slots get their own handles back, kitmodel parts their model
+//   ownkit <new> <kit> <from>=<to> [<own base>]  a new kit in store 0: the kit's record with own parts
+//                              (<from> -> <to>), or a variant of an own base kit made before
+//   restore                    replaced slots get their own handles back, kitmodel parts their model, own kits go
 std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
 std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
+std::vector<uintptr_t> g_own_kit_ctrl;                   // control bytes of own kits' slots (ownkit; 0x80 at restore)
+std::mutex g_own_kits_mx;                                // own kit -> the kit it copies (any thread asks)
+std::unordered_map<uint32_t, uint32_t> g_own_kits;
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
@@ -281,12 +394,155 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
 } // namespace
 uint32_t body_fit_str_index(uint64_t hash) { return g_base ? str_of(hash) : 0xFFFFFFFF; }
 namespace {
+// 1.1.3 copy research: room for own kit records. The kit store finds a record as records + index * 0x58 (u32
+// index), so an own record must lie above the store's array, at a multiple of 0x58 from it.
+uintptr_t own_record_room(uintptr_t records, size_t bytes)
+{
+    static uintptr_t room = 0, used = 0, end = 0;
+    if (!room) {
+        for (uintptr_t hint = (records + 0x10000000) & ~uintptr_t(0xFFFF); hint < records + 0x4000000000ull;
+             hint += 0x10000000) {
+            void* p = VirtualAlloc(reinterpret_cast<void*>(hint), 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+            if (!p)
+                continue;
+            room = reinterpret_cast<uintptr_t>(p);
+            end = room + 0x100000;
+            used = room;
+            break;
+        }
+        if (!room)
+            return 0;
+    }
+    uintptr_t at = used + (0x58 - (used - records) % 0x58) % 0x58;
+    if (at + bytes > end)
+        return 0;
+    used = at + bytes;
+    return at;
+}
+// Inserts kit `fresh` into store 0 as a copy of `kit` whose parts draw `to` in place of `from`. Text for the log.
+// own_base: a variant keeps its own record and gets that own base kit (made before by this call) in place of its
+// game base kit; 0: the record gets own parts.
+std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to, uint32_t own_base)
+{
+    uintptr_t stores = 0, records = 0, ctrl = 0;
+    uint32_t groups = 0;
+    uint8_t ready = 0;
+    char out[400];
+    if (!rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) || !rd(stores + 0x18, groups) ||
+        !rd(stores + 0x20, ctrl) || !rd(stores + 0x28, ready) || ready != 1 || !groups || (groups & (groups - 1)))
+        return "store not ready";
+    build_index();
+    if (kit_record(fresh)) {
+        // a hot reload keeps the game's memory: the kit is there from the old copy
+        std::lock_guard<std::mutex> l(g_own_kits_mx);
+        g_own_kits[fresh] = kit;
+        return "the new kit is in the store already (from before a reload), known again as a copy";
+    }
+    const uintptr_t rec = kit_record(kit);
+    uint32_t cnt = 0;
+    uintptr_t parts = 0;
+    // a variant has no parts of its own: those of its base kit (up to 3 deep)
+    for (uintptr_t r = rec, depth = 0; r && depth < 4 && rd(r + 8, cnt) && rd(r + 0x10, parts) && !(cnt && parts);) {
+        uint32_t base = 0;
+        r = rd(r + 4, base) && base && r != kit_record(base) ? kit_record(base) : 0;
+        ++depth;
+    }
+    if (!rec || !cnt || !parts || cnt > 16)
+        return "kit or its parts not found";
+    // the kit's own slot: its third word goes along
+    uint32_t third = 0;
+    for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && !third; g = (g + 1) & (groups - 1), ++n) {
+        uint8_t grp[0xD0];
+        if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
+            break;
+        for (int i = 0; i < 16; ++i) {
+            uint32_t h = 0;
+            std::memcpy(&h, grp + 0x10 + i * 12, 4);
+            if (!(grp[i] & 0x80) && h == kit)
+                std::memcpy(&third, grp + 0x10 + i * 12 + 8, 4);
+        }
+        bool empty = false;
+        for (int i = 0; i < 16; ++i)
+            empty |= grp[i] == 0x80;
+        if (empty)
+            break;
+    }
+    const uintptr_t mine = own_record_room(records, 0x58 + size_t(cnt) * 184);
+    if (!mine)
+        return "no room for the record";
+    uint8_t r[0x58];
+    std::vector<uint8_t> pp(size_t(cnt) * 184);
+    if (!copy(r, rec, sizeof r) || !copy(pp.data(), parts, pp.size()))
+        return "record not readable";
+    int swapped = 0;
+    for (uint32_t i = 0; i < cnt; ++i) {
+        uint64_t m = 0;
+        std::memcpy(&m, pp.data() + size_t(i) * 184 + 8, 8);
+        if (m == from) {
+            std::memcpy(pp.data() + size_t(i) * 184 + 8, &to, 8);
+            ++swapped;
+        }
+    }
+    uint32_t first = 0;
+    std::memcpy(&first, r, 4);
+    if (first == kit)
+        std::memcpy(r, &fresh, 4);
+    const uintptr_t own_parts = mine + 0x58;
+    if (own_base) {
+        // dev.235: a variant without a base kit does not go into a look (dev.234 "not loaded?"), and with the game's
+        // base kit it draws that kit's parts (dev.233): the copy keeps the variant's form with an own base kit
+        std::memcpy(r + 4, &own_base, 4);
+    } else {
+        uint32_t own_count = 0;
+        std::memcpy(&own_count, r + 8, 4);
+        if (!own_count) {
+            const uint32_t no_base = 0;
+            std::memcpy(r + 4, &no_base, 4);
+        }
+        std::memcpy(r + 8, &cnt, 4);
+        std::memcpy(r + 0x10, &own_parts, 8);
+    }
+    std::memcpy(reinterpret_cast<void*>(own_parts), pp.data(), pp.size());
+    std::memcpy(reinterpret_cast<void*>(mine), r, sizeof r);
+    const uint32_t idx = uint32_t((mine - records) / 0x58);
+    // first free control byte on the new kit's probe path (the lookup stops at a group with one)
+    for (uint32_t g = (fresh >> 7) & (groups - 1), n = 0; n < groups; g = (g + 1) & (groups - 1), ++n) {
+        const uintptr_t grp = ctrl + size_t(g) * 0xD0;
+        uint8_t c[16];
+        if (!copy(c, grp, sizeof c))
+            break;
+        for (int i = 0; i < 16; ++i)
+            if (c[i] == 0x80) {
+                const uint32_t slot[3] = {fresh, idx, third};
+                const uint8_t h2 = uint8_t(fresh & 0x7F);
+                if (!write_mem(grp + 0x10 + i * 12, slot, sizeof slot) || !write_mem(grp + i, &h2, 1))
+                    return "slot not writable";
+                g_own_kit_ctrl.push_back(grp + i);
+                {
+                    std::lock_guard<std::mutex> l(g_own_kits_mx);
+                    g_own_kits[fresh] = kit;
+                }
+                build_index();
+                snprintf(out, sizeof out,
+                         "kit %08X in store 0 as a copy of %08X (record %p index %u, group %u byte %d, third %08X, "
+                         "first word %08X, %u parts, %d pointed at %016llX), found again: %s",
+                         fresh, kit, reinterpret_cast<void*>(mine), idx, g, i, third, first, cnt, swapped,
+                         (unsigned long long)to, kit_record(fresh) == mine ? "yes" : "NO");
+                return out;
+            }
+    }
+    return "no free slot";
+}
 void stream_test_line(const char* line)
 {
     char cmd[16] = {}, a[300] = {}, b[300] = {};
     const int n = sscanf(line, "%15s %299s %299s", cmd, a, b);
     char out[700];
-    if (n >= 2 && !strcmp(cmd, "register")) {
+    unsigned fresh = 0, kit = 0, own_base = 0;
+    unsigned long long from = 0, to = 0;
+    if (!strcmp(cmd, "ownkit") && sscanf(line, "%*s %x %x %llx=%llx %x", &fresh, &kit, &from, &to, &own_base) >= 4) {
+        snprintf(out, sizeof out, "stream test: ownkit: %s", add_own_kit(fresh, kit, from, to, own_base).c_str());
+    } else if (n >= 2 && !strcmp(cmd, "register")) {
         const uint32_t raw = raw_entry(a);
         uint32_t str = 0xFFFFFFFF;
         if (raw != 0xFFFF)
@@ -346,9 +602,18 @@ void stream_test_line(const char* line)
             }
         for (const auto& w : g_kit_words)
             write_mem(w.first, &w.second, sizeof w.second);
+        const uint8_t empty = 0x80;
+        for (uintptr_t c : g_own_kit_ctrl)
+            write_mem(c, &empty, 1);
+        {
+            std::lock_guard<std::mutex> l(g_own_kits_mx);
+            g_own_kits.clear();
+        }
         snprintf(out, sizeof out,
-                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model", k,
-                 g_replaced.size(), g_kit_words.size());
+                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model, %zu own "
+                 "kits left the store",
+                 k, g_replaced.size(), g_kit_words.size(), g_own_kit_ctrl.size());
+        g_own_kit_ctrl.clear();
         g_replaced.clear();
         g_kit_words.clear();
     } else if (n == 3 && !strcmp(cmd, "kitmodel")) {
@@ -421,6 +686,10 @@ std::string g_dir_utf8;
 // hairstyle preview asked them thousands of times and held one frame 130-180 ms (Vodka log 2026-12-15 21:03).
 std::unordered_map<uint64_t, std::vector<uint32_t>> g_repl_of_model;
 size_t g_repl_of_model_n = size_t(-1);
+// Every line's file stem with its index, sorted (repl_of_kits finds a kit's strand parts by name), rebuilt when the
+// list or a line's file changes.
+std::vector<std::pair<std::string, uint32_t>> g_repl_stems;
+size_t g_repl_stems_n = size_t(-1);
 const std::vector<uint32_t>* repl_slots_of(uint64_t model, int rig)
 {
     if (g_repl_of_model_n != g_repl.size()) {
@@ -1170,6 +1439,7 @@ bool body_fit_style_missing(uint32_t kit)
 namespace {
 RigPair g_probe{};
 bool g_probe_added = false;
+bool g_probe_keeps = false; // "keep" behind the kit: the kit stays on after the probe (1.1.3 own kit test)
 } // namespace
 uint32_t body_fit_probe_begin(const std::wstring& dir)
 {
@@ -1195,13 +1465,15 @@ uint32_t body_fit_probe_begin(const std::wstring& dir)
         }
     unsigned long long a = 0, b = 0;
     unsigned rig = 0, kit = 0;
-    if (sscanf(line, "%llx %llx %u %x", &a, &b, &rig, &kit) != 4 || !kit || (rig != 1 && rig != 2)) {
+    char keep[8] = {};
+    if (sscanf(line, "%llx %llx %u %x %7s", &a, &b, &rig, &kit, keep) < 4 || !kit || (rig != 1 && rig != 2)) {
         if (g_log)
             g_log("convert probe: request file not understood");
         return 0;
     }
     std::lock_guard<std::mutex> l(g_mx);
     g_probe = RigPair{a, b, uint8_t(rig)};
+    g_probe_keeps = !strcmp(keep, "keep");
     g_probe_added = true;
     for (const RigPair& p : g_converted)
         if (p.from == a && p.to == b && p.rig == rig)
@@ -1243,6 +1515,13 @@ void body_fit_probe_log(const char* when)
               load_state(g_probe.from) + "; Lucia's grill " + load_state(0x9B29D574E588E437ull) + "; Jason's grill " +
               load_state(0x2767914AD41EAA07ull));
 }
+uint32_t body_fit_kit_copied_by(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_own_kits_mx);
+    const auto it = g_own_kits.find(kit);
+    return it == g_own_kits.end() ? 0 : it->second;
+}
+bool body_fit_probe_keeps() { return g_probe_keeps; }
 void body_fit_probe_end(uint32_t kit)
 {
     body_fit_style_missing(kit); // parts back, converted model blocked for the session, kit fitted the normal way
@@ -1407,6 +1686,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
     g_repl.clear();
     g_listed_n = size_t(-1);
     g_repl_of_model_n = size_t(-1);
+    g_repl_stems_n = size_t(-1);
     g_need.clear();
     g_need_ready = false; // indices change: rebuilt from the kits at the next tick
     g_repl_cursor = 0;
@@ -1537,6 +1817,7 @@ static void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines
                 o.path = r.path;
                 o.raw = 0xFFFF;
                 g_model_repl_size = SIZE_MAX; // the model a strand part belongs to follows its file name
+                g_repl_stems_n = size_t(-1);
             }
             o.failed = false;
             o.fresh = true;
@@ -1704,22 +1985,16 @@ std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
     if (models.empty())
         for (const FacePartModel& f : kFacePartModels)
             models[f.model] = f.flag;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    bool indexed = false;
+    KitLookup kit_rec;
     for (size_t i = 0; i < kits.size(); ++i) {
         const auto c = cache.find(kits[i]);
         if (c != cache.end()) {
             out[i] = c->second;
             continue;
         }
-        if (!indexed) {
-            build_index_into(index);
-            indexed = true;
-        }
-        const auto it = index.find(kits[i]);
-        if (it == index.end())
+        uintptr_t rec = kit_rec(kits[i]);
+        if (!rec)
             continue; // not in the store now: asked again next time
-        uintptr_t rec = it->second;
         uint8_t flag = 0;
         for (int depth = 0; depth < 4 && rec; ++depth) {
             uint32_t cnt = 0, base = 0;
@@ -1737,8 +2012,7 @@ std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)
             }
             if (!rd(rec + 4, base) || !base)
                 break;
-            const auto b = index.find(base);
-            rec = b == index.end() ? 0 : b->second;
+            rec = kit_rec(base);
         }
         if (cache.size() < 20000)
             cache[kits[i]] = flag;
@@ -1752,12 +2026,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
     std::vector<uint64_t> out;
     if (!g_base)
         return out;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    auto kit_rec = [&](uint32_t k) -> uintptr_t {
-        const auto it = index.find(k);
-        return it == index.end() ? 0 : it->second;
-    };
+    KitLookup kit_rec;
     uintptr_t rec = kit_rec(kit);
     if (!rec) {
         // Asked for every style of a roll or a list, most of them unloaded on purpose (NPC styles come on demand):
@@ -1772,8 +2041,7 @@ std::vector<uint64_t> body_fit_kit_models(uint32_t kit)
         }
         if (g_log && dev_triggers() && first) {
             char line[120];
-            snprintf(line, sizeof line, "dev: body fit: kit %08X is not in the kit store (%zu kits there)", kit,
-                     index.size());
+            snprintf(line, sizeof line, "dev: body fit: kit %08X is not in the kit store", kit);
             g_log(line);
         }
         return out;
@@ -1807,12 +2075,7 @@ int body_fit_kit_model_count(uint32_t kit)
     std::lock_guard<std::mutex> l(mx);
     if (const auto c = cache.find(kit); c != cache.end())
         return c->second;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    auto kit_rec = [&](uint32_t k) -> uintptr_t {
-        const auto it = index.find(k);
-        return it == index.end() ? 0 : it->second;
-    };
+    KitLookup kit_rec;
     const uintptr_t rec = kit_rec(kit);
     if (!rec)
         return -1;
@@ -1834,14 +2097,12 @@ bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
 {
     if (!g_base)
         return false;
-    std::unordered_map<uint32_t, uintptr_t> index;
-    build_index_into(index);
-    const auto it = index.find(kit);
-    if (it == index.end())
+    const uintptr_t rec = KitLookup()(kit);
+    if (!rec)
         return false;
     uintptr_t props = 0;
     uint16_t n = 0;
-    if (!rd(it->second + 0x30, props) || !rd(it->second + 0x38, n) || !props || !n || n > 64)
+    if (!rd(rec + 0x30, props) || !rd(rec + 0x38, n) || !props || !n || n > 64)
         return false;
     for (uint16_t i = 0; i < n; ++i) {
         const uintptr_t e = props + size_t(i) * 24;
@@ -1935,11 +2196,25 @@ std::string stem_of(const std::string& path)
         n.resize(pl);
     return n;
 }
-// The Repl entries (models and their strand parts) of a list of kits
+// The Repl entries (models and their strand parts) of a list of kits. 1.1.3-dev.251: through the model index and the
+// sorted stems; it walked all ~13,700 lines once per part and again per line with a new string each, ~9 ms every
+// 5 s for the other character's styles (tick step "look: body fit lists, shop ped").
 std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int rig)
 {
     std::unordered_set<size_t> out;
     std::vector<std::string> bases;
+    const auto add_base = [&](uint64_t m, int slot_rig) {
+        if (const std::vector<uint32_t>* slots = repl_slots_of(m, slot_rig))
+            for (uint32_t q : *slots) {
+                const Repl& r = g_repl[q];
+                if (r.type != 4)
+                    continue;
+                std::string base = stem_of(r.path);
+                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
+                    base.resize(base.size() - 5);
+                bases.push_back(std::move(base));
+            }
+    };
     for (uint32_t kit : kits) {
         const uintptr_t rec = kit_record(kit);
         uint32_t cnt = 0;
@@ -1950,30 +2225,28 @@ std::unordered_set<size_t> repl_of_kits(const std::vector<uint32_t>& kits, int r
             uint64_t m = 0;
             if (!rd(pp + size_t(i) * 184 + 8, m) || !m)
                 continue;
-            for (size_t q = 0; q < g_repl.size(); ++q) {
-                const Repl& r = g_repl[q];
-                if (r.hash != m || r.type != 4 || (rig && r.rig != rig))
-                    continue;
-                std::string base = stem_of(r.path);
-                if (base.size() > 5 && base.compare(base.size() - 5, 5, "_full") == 0)
-                    base.resize(base.size() - 5);
-                bases.push_back(base);
-            }
+            if (rig)
+                add_base(m, rig);
+            else
+                for (int any = 1; any <= 2; ++any) // the list has bodies 1 and 2 only
+                    add_base(m, any);
         }
     }
     if (bases.empty())
         return out;
-    for (size_t q = 0; q < g_repl.size(); ++q) {
-        const Repl& r = g_repl[q];
-        if (rig && r.rig != rig)
-            continue;
-        const std::string st = stem_of(r.path);
-        for (const std::string& b : bases)
-            if (st.compare(0, b.size(), b) == 0) {
-                out.insert(q);
-                break;
-            }
+    if (g_repl_stems_n != g_repl.size()) {
+        g_repl_stems_n = g_repl.size();
+        g_repl_stems.clear();
+        g_repl_stems.reserve(g_repl.size());
+        for (size_t q = 0; q < g_repl.size(); ++q)
+            g_repl_stems.emplace_back(stem_of(g_repl[q].path), uint32_t(q));
+        std::sort(g_repl_stems.begin(), g_repl_stems.end());
     }
+    for (const std::string& b : bases)
+        for (auto it = std::lower_bound(g_repl_stems.begin(), g_repl_stems.end(), std::make_pair(b, uint32_t(0)));
+             it != g_repl_stems.end() && it->first.compare(0, b.size(), b) == 0; ++it)
+            if (!rig || g_repl[it->second].rig == rig)
+                out.insert(it->second);
     return out;
 }
 namespace {
@@ -2677,6 +2950,19 @@ size_t body_fit_forget_shop_previews()
 void body_fit_on_preview(uint32_t kit)
 {
     std::lock_guard<std::mutex> l(g_mx);
+    // 1.1.3-dev.252: while a look waits for a style's outfit the shop fills it again every frame, ~80 kits a frame
+    // (3,700 a second, 167 ms a second in the mod's part, Vodka 2026-12-16 07:43:53). A kit handled in the last
+    // 250 ms is left as it is; the first preview of a kit and the tick's passes do the work.
+    {
+        static std::unordered_map<uint32_t, uint64_t> handled;
+        const uint64_t now = GetTickCount64();
+        uint64_t& at = handled[kit];
+        if (at && now - at < 250)
+            return;
+        at = now;
+        if (handled.size() > 8192)
+            handled.clear();
+    }
     if (g_rig && g_need_ready) {
         // Wanted before the swap (repl_one only swaps wanted slots). Asked at every preview, not only the first:
         // a shop often shows a style before its NPC outfit brought the kit, and then its record (so its models) is

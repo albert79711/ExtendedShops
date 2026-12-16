@@ -34,6 +34,11 @@ Restart needed: yes
 
 - **General**
   - Fixed the game's automatic loading of the last save at the start failing with "couldn't load" now and then
+  - Fixed a short stutter every few seconds while the other character wears mod styles
+  - Fixed hitches after loading a save and while the random look rolls hairstyles
+- **Shops**
+  - Fixed stutter while browsing styles whose look is still loading
+  - Fixed a short freeze when looking at a style that NPCs nearby also wear
 
 ## [1.1.2] - 2026-12-15
 
