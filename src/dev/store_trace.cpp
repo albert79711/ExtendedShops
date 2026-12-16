@@ -559,10 +559,32 @@ constexpr uint32_t kAssetLookupRva = 0x257FE90;
 constexpr uint8_t kAssetLookupCode[] = {0x48, 0x89, 0xD0, 0x89, 0xCA, 0x4C, 0x89, 0xC1, 0x49, 0x89, 0xC0, 0xE9};
 constexpr uint32_t kAssetTableRva = 0x9DC62C8;
 constexpr size_t kCopyMax = 64;
+// dev.307: what the game is handed for a copy (its registry value, model data object, parts list, strand LODs) must outlive
+// this copy of the mod. The game keeps the pointers while the copy model stays loaded, and a hot reload unloads the
+// old DLL with its globals: Lucia's copy was drawn from freed memory after the reloads of 08:34-09:02 and she stayed
+// bald, although her look was built exactly as with the game's model (dev.306). The memory comes from VirtualAlloc
+// and is never given back (a few hundred bytes per copy and reload).
+uint8_t* lasting_bytes(size_t size)
+{
+    static uint8_t* block = nullptr;
+    static size_t used = 0, room = 0;
+    size = (size + 15) & ~size_t(15);
+    if (used + size > room) {
+        room = std::max<size_t>(0x10000, size);
+        block = static_cast<uint8_t*>(VirtualAlloc(nullptr, room, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        used = 0;
+        if (!block)
+            return nullptr;
+    }
+    uint8_t* const at = block + used;
+    used += size;
+    return at;
+}
+
 struct CopyEntry {
     uint64_t key = 0;
-    bool player_only = false; // key is the original: answered with the copy only for the played character's looks
-    uint64_t value[4] = {};   // drawable, lo, hi, the original's two words
+    bool player_only = false;  // key is the original: answered with the copy only for the played character's looks
+    uint64_t* value = nullptr; // lasting_bytes: drawable, lo, hi, the original's two words
 };
 using AssetLookup = uint64_t* (*)(uint32_t, void*, uint64_t);
 AssetLookup g_orig_asset_lookup = nullptr;
@@ -1458,6 +1480,10 @@ void copy_entries_tick()
             continue;
         }
         CopyEntry& e = g_copies[n];
+        if (!e.value)
+            e.value = reinterpret_cast<uint64_t*>(lasting_bytes(4 * sizeof(uint64_t)));
+        if (!e.value)
+            continue;
         e.key = player_only ? orig : copy;
         e.player_only = player_only;
         e.value[0] = copy;
@@ -1615,10 +1641,12 @@ void registry_lookup_tick()
 // "<copy> <original> <original part>=<copy part> ...": the copy answers with the original's object, the part hashes
 // swapped for the copy's.
 constexpr size_t kModelDataMax = 16;
+constexpr size_t kModelObjectSize = 0x40, kModelListSize = 0x110;
+
 struct CopyModelData {
     uint64_t copy = 0;
-    alignas(16) uint8_t object[0x40] = {};
-    alignas(16) uint8_t list[0x110] = {};
+    uint8_t* object = nullptr; // lasting_bytes: kModelObjectSize
+    uint8_t* list = nullptr;   // lasting_bytes: kModelListSize
 };
 std::array<CopyModelData, kModelDataMax> g_model_data{};
 std::atomic<size_t> g_model_data_count{0};
@@ -1649,7 +1677,7 @@ struct StrandLodList {
 using StrandLods = void (*)(StrandLodList*, uint64_t);
 struct CopyLods {
     uint64_t copy = 0;
-    uint64_t lods[3] = {};
+    uint64_t* lods = nullptr; // lasting_bytes: 3 hashes (see lasting_bytes)
 };
 std::array<CopyLods, 64> g_copy_lods{};
 std::atomic<size_t> g_copy_lods_count{0};
@@ -1686,7 +1714,13 @@ void add_copy_lods(const char* line)
         return;
     StrandLodList list{};
     g_orig_strand_lods(&list, orig);
-    g_copy_lods[n] = {copy, {l1, l2, l3}};
+    uint64_t* const lods = reinterpret_cast<uint64_t*>(lasting_bytes(3 * sizeof(uint64_t)));
+    if (!lods)
+        return;
+    lods[0] = l1;
+    lods[1] = l2;
+    lods[2] = l3;
+    g_copy_lods[n] = {copy, lods};
     g_copy_lods_count.store(n + 1, std::memory_order_release);
     char t[200];
     uint64_t first = 0;
@@ -1711,8 +1745,12 @@ void add_model_data(const char* line)
     const uintptr_t data = reinterpret_cast<uintptr_t>(g_orig_model_data(orig, 0));
     CopyModelData& d = g_model_data[std::min(n, kModelDataMax - 1)];
     uint64_t list = 0;
-    if (n >= kModelDataMax || !data || !read_bytes(data, d.object, sizeof d.object) ||
-        !read_bytes(data + 0x10, &list, 8) || !read_bytes(list, d.list, sizeof d.list)) {
+    if (n < kModelDataMax && !d.object) {
+        d.object = lasting_bytes(kModelObjectSize);
+        d.list = lasting_bytes(kModelListSize);
+    }
+    if (n >= kModelDataMax || !data || !d.object || !d.list || !read_bytes(data, d.object, kModelObjectSize) ||
+        !read_bytes(data + 0x10, &list, 8) || !read_bytes(list, d.list, kModelListSize)) {
         log("model data: no data for " + orig_text + " (or the list is full)");
         return;
     }
@@ -1723,7 +1761,7 @@ void add_model_data(const char* line)
             continue;
         const uint64_t from = std::strtoull(pair.substr(0, eq).c_str(), nullptr, 16);
         const uint64_t to = std::strtoull(pair.substr(eq + 1).c_str(), nullptr, 16);
-        for (size_t at = 4; at + 8 <= sizeof d.list; at += 4) {
+        for (size_t at = 4; at + 8 <= kModelListSize; at += 4) {
             uint64_t w = 0;
             std::memcpy(&w, d.list + at, 8);
             if (w == from) {
