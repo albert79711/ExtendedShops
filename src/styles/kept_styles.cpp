@@ -4880,14 +4880,22 @@ void kept_styles_set_random(const RandomLookOptions& o)
     }
 }
 
-// [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme (the rows below "Style")
+// [Random] style_settings = custom,tattoos,face,piercings,makeup,grill,theme,random,brows,7 make-up categories (the rows
+// below "Style"). A line written before dev.498 ends after "random": brows and categories come from the style.
 void kept_styles_set_style_settings(int style, const std::string& text)
 {
     int c = 0, rnd = 0;
-    StyleSettings v;
-    if (std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos, &v.face, &v.piercings, &v.makeup, &v.grill,
-                    &v.theme, &rnd) < 7)
+    StyleSettings v = kStylePresets[std::clamp(style, 0, static_cast<int>(RandomStyle::Count) - 1)];
+    std::array<int, kMakeupLayerCount> layers{};
+    const int got = std::sscanf(text.c_str(), "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", &c, &v.tattoos,
+                                &v.face, &v.piercings, &v.makeup, &v.grill, &v.theme, &rnd, &v.brows, &layers[0],
+                                &layers[1], &layers[2], &layers[3], &layers[4], &layers[5], &layers[6]);
+    if (got < 7)
         return;
+    if (got == 9 + kMakeupLayerCount)
+        for (int i = 0; i < kMakeupLayerCount; ++i)
+            v.layers[static_cast<size_t>(i)] = std::clamp(layers[static_cast<size_t>(i)], 0, 100);
+    v.brows = std::clamp(v.brows, 0, 100);
     g_style_random = rnd != 0;
     g_style_set = v;
     g_style_custom = c != 0;
@@ -4922,6 +4930,8 @@ const char* random_what_name(RandomWhat w)
         return "beard";
     case RandomWhat::Grillz:
         return "grillz";
+    case RandomWhat::Brows:
+        return "brows";
     default:
         return "?";
     }

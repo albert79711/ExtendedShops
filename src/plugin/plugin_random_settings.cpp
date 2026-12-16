@@ -134,8 +134,8 @@ void load_random_options(const extshops::RuleSettings& s)
             if (_wcsicmp(text, names[i]) == 0)
                 g_random.style = i;
         // The panel's style and the rows below it ("index;custom,tattoos,face,piercings,makeup,grill,theme")
-        wchar_t set[96] = {};
-        GetPrivateProfileStringW(L"Random", L"style_settings", L"", set, 96, g_ini.c_str());
+        wchar_t set[128] = {};
+        GetPrivateProfileStringW(L"Random", L"style_settings", L"", set, 128, g_ini.c_str());
         if (const wchar_t* semi = wcschr(set, L';')) {
             const int idx = _wtoi(set);
             if (idx >= 0 && idx < static_cast<int>(extshops::RandomStyle::Count)) {
