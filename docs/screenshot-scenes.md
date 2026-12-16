@@ -61,3 +61,9 @@ slower), every different call of the game's own code to `PED::PLAY_FACIAL_ANIM`,
 scenario, in hex); `logs\shots.log` counts them. Play a while with it on (phone calls, cutscenes, shops, NPCs
 talking), then the clips found are tried on the player; those that show an expression become a choice in the
 panel. The probe is removed once it has given its answer.
+
+## Glasses
+
+The panel's Glasses row works while a scene holds the two characters: left / right picks their own glasses, none,
+or another pair an NPC near the player wears (one of the played body first, a new one at each press); select puts it
+on. `logs\shots.log` names what came off and went on (`glasses: ...`). The scene's end gives the own pair back.
