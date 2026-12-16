@@ -16,8 +16,8 @@ Needs fontTools + brotli (pip), Pillow and Node with Playwright (for the SVGs, a
 2. images/logo.png: the logo with the sun (docs/images/site/logo/logo-sun.svg) for the sidebar and the intro.
 3. images/es_icon.png: the ES icon (es-icon-tile.svg without its dark square) for the update popup.
 4. images/app_icon.png: the ES tile at 256 px, the .exe's icon (build.sh makes app.ico from it).
-5. images/hero.jpg: the page's hero street with Lucia in front (hero-bg.webp + hero-figure.webp, the page's place
-   for her), cut to the welcome page's band (2.5 : 1).
+5. images/hero.jpg: the page's hero street with its person in front (hero-bg.webp + hero-figure.webp, the page's place
+   for them), cut to the welcome page's band (2.5 : 1).
 """
 import json, os, subprocess, sys, tempfile
 from PIL import Image

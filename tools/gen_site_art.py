@@ -41,8 +41,8 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 
 # name: (screenshot, colour stops, part of the screenshot kept (x0, y0, x1, y1), 0..1: no HUD, no logo corner)
 SCENES = {
-    "hero": ("site-lucia-balcony.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
-    "features": ("site-jason-purple.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
+    "hero": ("site-jason-purple.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
+    "features": ("site-lucia-pink-jacket.jpg", DUSK, (0.0, 0.0, 0.72, 1.0)),
     "screenshots": ("site-lucia-blue-curls.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
     "presets": ("site-jason-beach.jpg", LIME, (0.12, 0.0, 0.9, 1.0)),
     "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
