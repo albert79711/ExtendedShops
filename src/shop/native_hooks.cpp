@@ -5,6 +5,7 @@
 
 #include <cstring>
 
+#include "game/hook_count.hpp"
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
@@ -389,7 +390,7 @@ bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* origina
         return false;
     }
     void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), detour, &trampoline);
+    MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), hook_counted(detour, site.name), &trampoline);
     if (st == MH_OK) {
         *original = reinterpret_cast<Handler>(trampoline);
         st = MH_QueueEnableHook(reinterpret_cast<void*>(target));
@@ -496,6 +497,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         install_wheel_trace(image_base, g_log, r.details);
     if (g_wide_trace && g_log)
         install_wide_trace(image_base, g_log, r.details);
+    hook_count_seal(); // developer=1: the start watch's counting stubs become code before the hooks are enabled
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {
         r.details += std::string("enabling the hooks failed: ") + MH_StatusToString(applied) + "\n";

@@ -14,6 +14,7 @@
 #include "ui/markdown.hpp"
 #include "shop/style_copies.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
@@ -216,6 +217,29 @@ void game_call_mark_names_the_last_call()
         const GameCallMark outer("shop", "detour_test", 0xAB);
         CHECK(last_game_call_text().find("shop: detour_test native 0x00000000000000AB") == 0);
     }
+}
+
+int __attribute__((noinline)) add_seven(int a, int b, int c, int d, int e) { return a + b + c + d + e + 7; }
+
+void hook_count_stub_counts_and_passes_on()
+{
+    using Fn = int (*)(int, int, int, int, int);
+    CHECK(hook_counted(reinterpret_cast<void*>(&add_seven), "off") == reinterpret_cast<void*>(&add_seven));
+    hook_count_enable(true);
+    const auto counted = reinterpret_cast<Fn>(hook_counted(reinterpret_cast<void*>(&add_seven), "add seven"));
+    CHECK(counted != &add_seven);
+    hook_count_seal();
+    // after the seal no stub is made: the detour itself comes back
+    CHECK(hook_counted(reinterpret_cast<void*>(&add_seven), "late") == reinterpret_cast<void*>(&add_seven));
+    CHECK(hook_count_size() == 1);
+    CHECK(hook_count_at(0).calls == 0);
+    CHECK(counted(1, 2, 3, 4, 5) == 22); // register and stack arguments reach the detour unchanged
+    CHECK(counted(0, 0, 0, 0, 0) == 7);
+    const HookCount c = hook_count_at(0);
+    CHECK(c.calls == 2);
+    CHECK(c.last_thread == GetCurrentThreadId());
+    CHECK(std::string(c.name) == "add seven");
+    hook_count_enable(false);
 }
 
 void log_files_split_rotate_and_summarise()
@@ -740,6 +764,7 @@ int main()
     log_codes_are_unique_and_named_for_their_area();
     game_call_mark_names_the_last_call();
     hook_target_tells_game_code_from_another_mods_jump();
+    hook_count_stub_counts_and_passes_on();
     log_files_split_rotate_and_summarise();
     versions_are_ordered_by_semver();
     release_answer_names_the_setup_and_its_hash();

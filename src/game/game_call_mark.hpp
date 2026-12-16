@@ -22,6 +22,9 @@ inline std::atomic<uint64_t> g_hash{0};            // the native's hash, 0 when 
 inline std::atomic<uint32_t> g_thread{0};          // the thread that made it
 inline std::atomic<uint32_t> g_number{0};          // counts the marks: the one that came back is told by it
 inline std::atomic<uint32_t> g_returned_number{0}; // the number of the last mark that came back
+// The start watch (dev/start_watch.hpp, developer=1) counts every mark until the first load; nullptr otherwise.
+using MarkWatch = void (*)(const char* area, const char* name, uint64_t hash);
+inline std::atomic<MarkWatch> g_watch{nullptr};
 
 // The thread id from the thread's own block (what GetCurrentThreadId reads), without a call. (Not __readgsdword:
 // GCC 13 warns about its address 0 in every caller.)
@@ -45,6 +48,8 @@ public:
         g_thread.store(this_thread_id(), std::memory_order_relaxed);
         number_ = g_number.load(std::memory_order_relaxed) + 1; // two threads at once may share a number: harmless
         g_number.store(number_, std::memory_order_relaxed);
+        if (const MarkWatch watch = g_watch.load(std::memory_order_relaxed))
+            watch(area, name, hash);
     }
     ~GameCallMark() { game_call_mark_parts::g_returned_number.store(number_, std::memory_order_relaxed); }
     GameCallMark(const GameCallMark&) = delete;

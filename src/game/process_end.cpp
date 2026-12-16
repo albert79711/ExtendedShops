@@ -1,6 +1,7 @@
 #include "game/process_end.hpp"
 
 #include "game/game_call_mark.hpp"
+#include "game/hook_count.hpp"
 
 #include <windows.h>
 
@@ -66,7 +67,8 @@ bool hook_process_end(std::string& details)
         return false;
     }
     void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(&detour_terminate_process), &trampoline);
+    MH_STATUS st = MH_CreateHook(
+        target, hook_counted(reinterpret_cast<void*>(&detour_terminate_process), "process end"), &trampoline);
     if (st == MH_OK) {
         g_orig_terminate_process = reinterpret_cast<NtTerminateProcessFn>(trampoline);
         st = MH_QueueEnableHook(target);

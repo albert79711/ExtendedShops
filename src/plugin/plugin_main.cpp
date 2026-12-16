@@ -19,13 +19,14 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
+#include "dev/start_watch.hpp"
 
 #include <algorithm>
 
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.362";
+constexpr const char* kVersion = "1.1.3-dev.371";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -678,6 +679,7 @@ void VISE_CALL on_tick(void*, double dt)
 {
     const extshops::RuleSettings& s = g_rules.settings();
     extshops::log_tick(dt);
+    extshops::start_watch_tick();
     extshops::hook_times_tick(dt, &log_dev); // before the timer below: this tick is in the next second's line
     const extshops::HookTimer timer(extshops::Timed::Tick);
     extshops::tick_began();
@@ -1289,6 +1291,10 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     load_random_options(s);
     load_catalog();
     configure_developer_dumps(s);
+    // [Developer] start_watch (developer=1, default 1): what the mod does until the first saved game is loaded
+    // ("couldn't load" at the title's automatic load); not after a hot reload, the game is past its start then.
+    extshops::start_watch_configure(s.developer && !g_hot_reloaded &&
+                                    GetPrivateProfileIntW(L"Developer", L"start_watch", 1, g_ini.c_str()) != 0);
 
     configure_layout_research(s);
     {
@@ -1331,6 +1337,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     start_update_check();
     start_install_check();
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_shop);
+    extshops::start_watch_begin();
     extshops::wide_trace_arm_focus(g_dir);
     log_line(r.details);
     g_hooked = r.installed > 0;
@@ -1374,6 +1381,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
+    extshops::start_watch_end();
     extshops::store_trace_stop();
     extshops::copies_shutdown();
     extshops::character_kit_scan_stop();

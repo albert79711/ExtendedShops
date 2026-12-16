@@ -3,6 +3,7 @@
 #include "shop/native_aliases.hpp"
 #include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/hook_count.hpp"
 #include "game/log.hpp"
 #include "ui/input_device.hpp"
 #include "styles/hair_variants.hpp"
@@ -1347,7 +1348,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             continue;
         }
         void* trampoline = nullptr;
-        MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline);
+        MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target),
+                                     hook_counted(reinterpret_cast<void*>(detours[i]), name), &trampoline);
         if (st == MH_OK) {
             g_orig[i] = reinterpret_cast<Handler>(trampoline);
             st = MH_QueueEnableHook(reinterpret_cast<void*>(target));

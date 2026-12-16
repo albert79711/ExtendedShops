@@ -1,6 +1,7 @@
 // Places a MinHook hook on a game function after checking its first bytes (game/hook_target.hpp tells what is there).
 #pragma once
 
+#include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
 
 #include <MinHook.h>
@@ -36,7 +37,7 @@ bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_si
         return false;
     }
     void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(detour), &trampoline);
+    MH_STATUS st = MH_CreateHook(target, hook_counted(reinterpret_cast<void*>(detour), name), &trampoline);
     if (st == MH_OK) {
         *original = reinterpret_cast<Fn>(trampoline);
         st = MH_QueueEnableHook(target);
