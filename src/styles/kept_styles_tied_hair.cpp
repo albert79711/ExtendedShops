@@ -281,14 +281,15 @@ std::vector<uint32_t> tied_kits_configured(uint32_t model)
     return kits;
 }
 
-// Puts exactly the hair kits `want` on `who`: every other hair kit off (on the ped and in the look), `want` in.
-bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
+// The look of `who` with exactly the hair kits `want`: every other hair kit off, `want` in, handed to the game to
+// load. 0 when the game took none.
+uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
 {
     const uint32_t coll = request_outfit_collection();
     if (!coll || !copy_ped_to_collection(who, coll)) {
         if (coll)
             release_outfit_collection(coll);
-        return false;
+        return 0;
     }
     const bool was = g_dressing.exchange(true);
     for (uint32_t k : off)
@@ -299,8 +300,42 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
     g_dressing = was;
     if (!taken) {
         release_outfit_collection(coll);
-        return false;
+        return 0;
     }
+    return coll;
+}
+
+// The second ped's hair look right after the switch, loading beside the first one. Until the player wore the new
+// hair, the studio copied the player's old hair to its ped at the first tile and the hair flickered: the player's
+// look waited for the studio ped's to load first (1.1.3-dev.272, log 07:55:21.870 switch, studio's ped 22.071 and
+// again 22.728 after the tile, player only 23.332).
+struct BesideLook {
+    uint32_t coll = 0;
+    OutfitRequest request{};
+    bool have_request = false;
+    EntityHandle who{};
+    std::vector<uint32_t> off;
+    uint64_t since = 0;
+};
+BesideLook g_beside;
+
+bool hair_swap_beside(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
+{
+    if (g_beside.coll)
+        return false;
+    const uint32_t coll = hair_look_of(who, want, off);
+    if (!coll)
+        return false;
+    g_beside = BesideLook{coll, {}, false, who, off, GetTickCount64()};
+    return true;
+}
+
+// Puts exactly the hair kits `want` on `who`: every other hair kit off (on the ped and in the look), `want` in.
+bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::vector<uint32_t>& off)
+{
+    const uint32_t coll = hair_look_of(who, want, off);
+    if (!coll)
+        return false;
     // The old hair leaves the ped right before this look is applied, not now: a ped without hair until the look loads
     // showed as a flash of a bald head (Nico 2026-12-15 18:07).
     g_coll = coll;
@@ -393,8 +428,10 @@ void hair_ensure(EntityHandle ped, uint32_t model)
     Target targets[2] = {{ped, tied ? &tied_kits : &own, "player"}, {other, tied ? &tied_kits : &own, "studio's ped"}};
     // Right after the switch the studio's ped, the one on screen, changes first: the player's turn came first and the
     // ped waited for that look to load (Nico 2026-12-15 18:37: the own hair took long to come and go).
-    if (own_ped && now - g_switched_ms.load(std::memory_order_relaxed) < 2000)
+    const bool switched = own_ped && now - g_switched_ms.load(std::memory_order_relaxed) < 2000;
+    if (switched)
         std::swap(targets[0], targets[1]);
+    bool handed = false; // the first look of this call went to the game
     const int count = own_ped ? 2 : 1;
     static uint64_t blind_at[2] = {0, 0};
     static int last_state = -1;
@@ -456,11 +493,17 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             std::snprintf(w, sizeof w, " %08X", k);
             b += w;
         }
-        const bool ok = hair_swap(t.who, *t.want, off);
-        log("tied-back hair %s: %s gets%s%s, off:%s (%s)", tied ? "on" : "off", t.name, a.c_str(),
-            missing ? "" : " (already on)", b.empty() ? " none" : b.c_str(), ok ? "look handed to the game" : "FAILED");
-        if (ok)
-            return; // one look at a time
+        // Right after the switch both peds change at once: the second look loads beside the first.
+        const bool beside = handed && i == 1;
+        const bool ok = beside ? hair_swap_beside(t.who, *t.want, off) : hair_swap(t.who, *t.want, off);
+        log("tied-back hair %s: %s gets%s%s, off:%s (%s%s)", tied ? "on" : "off", t.name, a.c_str(),
+            missing ? "" : " (already on)", b.empty() ? " none" : b.c_str(), ok ? "look handed to the game" : "FAILED",
+            beside && ok ? ", beside the first" : "");
+        if (ok && !beside) {
+            if (!switched)
+                return; // one look at a time
+            handed = true;
+        }
     }
 }
 
@@ -476,6 +519,31 @@ int g_untie_tries = 0;
 uint64_t g_untie_first_try = 0;
 
 } // namespace
+
+// Every tick, also while the mod's own dressing loads: the second ped's hair look goes on once loaded.
+void tied_hair_beside_tick()
+{
+    if (!g_beside.coll)
+        return;
+    if (!g_beside.have_request) {
+        g_beside.request = outfit_request(g_beside.coll);
+        g_beside.have_request = g_beside.request.lo != 0 || g_beside.request.hi != 0;
+    }
+    const bool loaded = g_beside.have_request && outfit_request_loaded(g_beside.request);
+    if (!loaded && GetTickCount64() - g_beside.since < static_cast<uint64_t>(kLoadGiveUpSeconds * 1000.0))
+        return;
+    if (loaded && g_beside.who.valid()) {
+        const bool was = g_dressing.exchange(true);
+        for (uint32_t kit : g_beside.off)
+            take_style_off_ped(g_beside.who, kit);
+        apply_outfit_request(g_beside.who, g_beside.request);
+        g_dressing = was;
+    } else {
+        log("tied-back hair: the second look did not load in time, the tick tries again");
+    }
+    release_outfit_collection(g_beside.coll);
+    g_beside = BesideLook{};
+}
 
 // Tick, every half second: the tied hair belongs on the studio's preview only. Should it be on the player (outside
 // Head & Neck, or the studio previews on the player itself and the menu is closed), it comes off and the player's

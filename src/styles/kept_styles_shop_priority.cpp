@@ -31,6 +31,7 @@ struct Walk {
     std::vector<EntityHandle> peds;
     size_t at = 0;
     bool listed = false;
+    uint32_t list_at = 0; // the pool is listed in slices (all at once took 16-20 ms in one tick)
     size_t worn_by = 0, read = 0;
     double list_ms = 0.0, slowest_ms = 0.0; // the pool read and the slowest ped (the walk's tick step reached 17 ms)
 };
@@ -130,15 +131,18 @@ void walk_step(const vise::Host& host, EntityHandle player, uint32_t model)
         return double(now.QuadPart - from.QuadPart) * 1000.0 / double(freq.QuadPart);
     };
     if (!w.listed) {
-        w.listed = true;
         uint32_t size_read[2] = {0, 0};
-        const bool listed = peds_in_pool_of(player, w.peds, size_read);
-        w.list_ms = ms_since(start);
+        bool done = false;
+        const bool listed = peds_in_pool_slice(player, w.list_at, 48, w.peds, size_read, done);
+        w.list_ms += ms_since(start);
         if (!listed) {
             warn_once_ped_pool_unread(size_read);
             g_walk.reset();
             return;
         }
+        if (!done)
+            return;
+        w.listed = true;
         static bool said = false;
         if (!said) {
             said = true;
@@ -158,7 +162,7 @@ void walk_step(const vise::Host& host, EntityHandle player, uint32_t model)
             return;
     }
     log("shop priority: kit %08X looked at with %zu parts held with the old shape: %zu peds read, %zu kits of NPCs "
-        "on them taken off (pool read %.1f ms, slowest ped %.1f ms)",
+        "on them taken off (pool read %.1f ms in all, slowest ped %.1f ms)",
         w.kit, w.slots.size(), w.read, w.worn_by, w.list_ms, w.slowest_ms);
     g_walk.reset();
 }

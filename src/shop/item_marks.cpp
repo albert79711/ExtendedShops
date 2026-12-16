@@ -1,6 +1,7 @@
+#include "shop/item_marks.hpp"
+#include "dev/hook_times.hpp"
 #include "game/safe_lock.hpp"
 #include "game/game_image.hpp"
-#include "shop/item_marks.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -349,8 +350,11 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     if (!after_key || at < 0x10000 || ((at - after_key) & 3))
         return 0;
     auto* model = reinterpret_cast<uint8_t*>(at - after_key); // at the item's key
-    if (!writable_pages(reinterpret_cast<uintptr_t>(model), after_key + size))
-        return 0;
+    {
+        const HookTimer memory_timer(Timed::MenuBindingTileMemory); // dev.252: a tile bind took up to 17 ms
+        if (!writable_pages(reinterpret_cast<uintptr_t>(model), after_key + size))
+            return 0;
+    }
     uint32_t key, second;
     uint64_t current;
     std::memcpy(&key, model, 4);

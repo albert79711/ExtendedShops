@@ -4375,6 +4375,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look");
     if (g_state != Dress::Loading)
         shop_ped_off_check();
+    tied_hair_beside_tick();
     if (g_state == Dress::Loading) {
         tick_step("dressing");
         poll_dressing(dt);
