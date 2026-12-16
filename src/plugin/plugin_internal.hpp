@@ -17,7 +17,6 @@
 #include "styles/hair_variants.hpp"
 #include "dev/game_dump.hpp"
 #include "dev/store_trace.hpp"
-#include "dev/template_probe.hpp"
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
 #include "dev/dev_triggers.hpp"
