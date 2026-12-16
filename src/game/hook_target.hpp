@@ -2,9 +2,13 @@
 // with the game's code still behind it, or something the mod does not know (another game build).
 #pragma once
 
+#include <MinHook.h>
+
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
+#include <string>
 
 namespace extshops {
 
@@ -38,6 +42,39 @@ inline HookTarget hook_target_kind(const uint8_t* found, const uint8_t* code, si
     if (size - at < kMinCodeBehindJump || std::memcmp(found + at, code + at, size - at) != 0)
         return HookTarget::kUnknown;
     return HookTarget::kForeignJump;
+}
+
+// Places a MinHook hook on a game function once its first bytes are the game's own (or another mod's jump in front of
+// them), queued: MH_ApplyQueued in install_hooks enables every hook at once. A line for `details` either way.
+extern bool g_allow_rel_jump; // shop/native_hooks.cpp: a short jump counts as another mod's (layout research)
+template <typename Fn>
+bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
+               const char* name, std::string& details)
+{
+    void* target = reinterpret_cast<void*>(base + rva);
+    // Another mod may have hooked the same function first (game/hook_target.hpp). MinHook chains onto its jump: our
+    // detour first, then theirs.
+    const auto* found = static_cast<const uint8_t*>(target);
+    const HookTarget kind = hook_target_kind(found, code, code_size);
+    const bool foreign = kind == HookTarget::kForeignJump || (g_allow_rel_jump && found[0] == 0xE9);
+    if (!foreign && kind != HookTarget::kGameCode) {
+        char bytes[80] = {};
+        int at = 0;
+        for (size_t i = 0; i < code_size && i < 16; ++i)
+            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", found[i]);
+        details += std::string(name) + ": code does not match this game build, left alone (found" + bytes + ")\n";
+        return false;
+    }
+    void* trampoline = nullptr;
+    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(detour), &trampoline);
+    if (st == MH_OK) {
+        *original = reinterpret_cast<Fn>(trampoline);
+        st = MH_QueueEnableHook(target);
+    }
+    details += std::string(name) + ": " +
+               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) +
+               "\n";
+    return st == MH_OK;
 }
 
 } // namespace extshops

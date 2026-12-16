@@ -233,36 +233,6 @@ void detour_set_entries(NativeCallContext* c);
 
 // ---- native_hooks.cpp ------------------------------------------------------------------------------------------------
 bool developer();
-extern bool g_allow_rel_jump;
-template <typename Fn>
-bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
-               const char* name, std::string& details)
-{
-    void* target = reinterpret_cast<void*>(base + rva);
-    // Another mod may have hooked the same function first (game/hook_target.hpp). MinHook chains onto its jump: our
-    // detour first, then theirs.
-    const auto* found = static_cast<const uint8_t*>(target);
-    const HookTarget kind = hook_target_kind(found, code, code_size);
-    const bool foreign = kind == HookTarget::kForeignJump || (g_allow_rel_jump && found[0] == 0xE9);
-    if (!foreign && kind != HookTarget::kGameCode) {
-        char bytes[80] = {};
-        int at = 0;
-        for (size_t i = 0; i < code_size && i < 16; ++i)
-            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", found[i]);
-        details += std::string(name) + ": code does not match this game build, left alone (found" + bytes + ")\n";
-        return false;
-    }
-    void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(detour), &trampoline);
-    if (st == MH_OK) {
-        *original = reinterpret_cast<Fn>(trampoline);
-        st = MH_QueueEnableHook(target);
-    }
-    details += std::string(name) + ": " +
-               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) +
-               "\n";
-    return st == MH_OK;
-}
 
 // ---- native_hooks_ui.cpp ---------------------------------------------------------------------------------------------
 void hook_text_lookup(uintptr_t image_base, HookReport& r);
