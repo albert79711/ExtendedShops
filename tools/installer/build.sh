@@ -41,7 +41,7 @@ fi
 
 mkdir -p build/installer "$root/build"
 python3 pack_payload.py "$payload" build/installer/payload.bin
-python3 - "$root/assets/logo/logo_256.png" build/installer/app.ico <<'PY'
+python3 - "$here/images/app_icon.png" build/installer/app.ico <<'PY'
 import sys
 from PIL import Image
 im = Image.open(sys.argv[1]).convert("RGBA")

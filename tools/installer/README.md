@@ -6,9 +6,9 @@ steps on the left, the page in
 the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
 each with a line about a feature (click for the next one, the mouse on it holds it).
 
-1. **Overview**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.5.0+), where it was tested and
+1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.5.0+), where it was tested and
    that settings are kept.
-2. **Runner folders**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
+2. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
    in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
@@ -54,12 +54,19 @@ If no saves are found, the install goes on and says in orange that no backup was
 
 ## Look
 
-The window follows the [unslop](https://github.com/heydamir/unslop) rules (CC BY 4.0) with Tailwind colour
-tokens: a dark graphite ramp (zinc), one accent (pink-600, the colour of the game's shop menus), 4 px grid,
-radius 8 for controls and 12 for cards, sentence case, no gradients, glows, pills or uppercase labels. The
-pictures are real in-game screenshots in [`images/`](images): 11 portrait crops (600x1104, about 800 KB), built in as
-resources 110..120 in the order of `kSlides` in installer.cpp (title + text per picture). They are scaled once per
-size (object-fit: cover, never stretched) and fade into each other.
+The window has the look of the mod's page ([`docs/site`](../../docs/site)) and its menu window: the frame navy of the
+game's loading screens as the ground, the logo with the sun at the top of the sidebar, page titles in marker letters
+(Permanent Marker, white with the logo's ink outline, on a pink brush stroke), labels in Anton caps, text in Roboto,
+HUD panels with cut corners and a pink mark, slanted plates for buttons and tags, and the current step as a white bar
+fading to grey (GTA VI's pause menu). The update popup is a lit panel with the ES icon.
+
+[`make_look.py`](make_look.py) makes what this needs from the page's own files: `fonts/` (Roboto, Anton and
+Permanent Marker cut to Latin letters, with their licences), `images/logo.png`, `images/es_icon.png` and
+`images/hero.jpg` (the page's hero street with Lucia, on the welcome page) and `images/app_icon.png` (the .exe's icon). The fonts are read by GDI+ from the .exe
+itself; nothing is installed on the PC. The screenshots are made by [`make_images.py`](make_images.py): 8 portrait
+crops (600x1104) for the picture column, in the order of `kSlides` in installer.cpp (title + text per picture), and 18
+shop shots for the welcome page (`kShopShots`). They are scaled once per size (object-fit: cover for the column, whole
+for the shop shots, never stretched) and fade into each other.
 
 ## Uninstall
 
