@@ -4,7 +4,7 @@
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
-#include "game/hook_target.hpp"
+#include "game/hook_code.hpp"
 #include "game/safe_lock.hpp"
 
 #include <windows.h>

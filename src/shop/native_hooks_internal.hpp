@@ -19,7 +19,7 @@
 #include "generated/catalog_seed.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
-#include "game/hook_target.hpp"
+#include "game/hook_code.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_picture.hpp"
 #include "dev/wheel_trace.hpp"
