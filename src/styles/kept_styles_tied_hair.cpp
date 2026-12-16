@@ -201,6 +201,63 @@ bool tied_hair_hides_kit(uint32_t model, uint32_t kit)
     return std::binary_search(beard.begin(), beard.end(), kit);
 }
 
+// Hot reload in the middle of a Head & Neck visit (Nico 2026-12-16 16:49: a new copy came while he sat in the chair
+// with the tied-back hair): the new copy knew neither the own hair nor that the hair was tied, took the tied-back
+// hairstyle for the own one ("no other hair is known: it is the own hair, left on") and even remembered it as such.
+// List "tied_hair": own hair model, count, kits; beard model, count, kits; tied model, age of the last tie (ms, ~0 =
+// never), own hair off the player (0/1), tie latched (0/1).
+void tied_hair_hand_over(std::vector<uint64_t>& out)
+{
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    out.push_back(g_real_hair_model);
+    out.push_back(g_real_hair.size());
+    out.insert(out.end(), g_real_hair.begin(), g_real_hair.end());
+    out.push_back(g_beard_off_model);
+    out.push_back(g_beard_off.size());
+    out.insert(out.end(), g_beard_off.begin(), g_beard_off.end());
+    out.push_back(g_tied_model.load(std::memory_order_relaxed));
+    const uint64_t at = g_tied_ms.load(std::memory_order_relaxed);
+    out.push_back(at && at <= now ? now - at : ~0ull);
+    out.push_back(g_hair_off_player ? 1 : 0);
+    out.push_back(g_tie_latched.load(std::memory_order_relaxed) ? 1 : 0);
+}
+
+size_t tied_hair_take_over(const std::vector<uint64_t>& in)
+{
+    size_t i = 0;
+    const auto next = [&]() -> uint64_t { return i < in.size() ? in[i++] : 0; };
+    const auto kits = [&](std::vector<uint32_t>& to) {
+        const uint64_t n = next();
+        for (uint64_t k = 0; k < n && i < in.size(); ++k)
+            to.push_back(static_cast<uint32_t>(next()));
+    };
+    std::vector<uint32_t> real, beard;
+    const uint32_t real_model = static_cast<uint32_t>(next());
+    kits(real);
+    const uint32_t beard_model = static_cast<uint32_t>(next());
+    kits(beard);
+    const uint32_t tied_model = static_cast<uint32_t>(next());
+    const uint64_t age = next();
+    const bool off = next() != 0;
+    const bool latched = next() != 0;
+    if (i > in.size() || in.empty())
+        return 0;
+    const uint64_t now = GetTickCount64();
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        g_real_hair = real;
+        g_real_hair_model = real_model;
+        g_beard_off = beard;
+        g_beard_off_model = beard_model;
+    }
+    g_tied_model.store(tied_model, std::memory_order_relaxed);
+    g_tied_ms.store(age == ~0ull || age > now ? 0 : now - age, std::memory_order_relaxed);
+    g_hair_off_player = off;
+    g_tie_latched.store(latched, std::memory_order_relaxed);
+    return real.size();
+}
+
 bool tied_hair_in_use()
 {
     const uint64_t at = g_tied_ms.load(std::memory_order_relaxed);

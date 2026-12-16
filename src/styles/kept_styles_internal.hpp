@@ -797,6 +797,8 @@ void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t mo
 void shop_priority_walk_tick(const vise::Host& host);            // every tick: the walk over the ped pool
 void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: the NPCs changed in this visit
 size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
+void tied_hair_hand_over(std::vector<uint64_t>& out);            // hot reload: own hair and tie state of a studio visit
+size_t tied_hair_take_over(const std::vector<uint64_t>& in);     // ... taken over, returns the own hair kits known
 struct RigKit {
     uint32_t kit, cat;
     uint8_t rig;
