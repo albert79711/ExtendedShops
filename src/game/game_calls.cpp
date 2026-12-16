@@ -643,7 +643,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return false;
     const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
     const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
-    if (!pool || !readable(pool, 0x34))
+    // Remembered: three VirtualQuery calls per slice cost ~17 ms in the game's large regions (dev.271 log).
+    if (!pool || !readable_remembered(pool, 0x34))
         return false;
     size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
     size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
@@ -660,7 +661,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return true;
     }
     const uint32_t to = std::min(size, at + count);
-    if (!readable(words + at, size_t(to - at) * 4) || !readable(base + size_t(at) * stride, size_t(to - at) * stride))
+    if (!readable_remembered(words + at, size_t(to - at) * 4) ||
+        !readable_remembered(base + size_t(at) * stride, size_t(to - at) * stride))
         return false;
     for (; at < to; ++at) {
         if ((words[at] & mask) != mask)
