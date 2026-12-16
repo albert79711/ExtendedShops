@@ -101,7 +101,8 @@ struct ShotState {
     size_t next = 0;
     LookLoad load;
     uint64_t since = 0;
-    int body = 0; // the played character's: 1 female (Lucia), 2 male (Jason)
+    uint64_t kits_wait_from = 0; // the dressing waits from then for the scene's kits to be in the kit store
+    int body = 0;                // the played character's: 1 female (Lucia), 2 male (Jason)
 };
 ShotState g_shot;
 
@@ -276,6 +277,7 @@ void begin_scene(ShotState& s, int scene, uint64_t now)
 {
     s.scene = scene;
     s.kits = kits_of_scene(scene, s.body);
+    s.kits_wait_from = 0;
     s.next = 0;
     s.since = now;
     log_shot("scene: %s, styles%s", kScenes[scene].name, hex_list(s.kits).c_str());
@@ -324,6 +326,7 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
             const bool beside = bring_ped_beside(host, g_companion, player);
             log_shot("scene: the other character %s", beside ? "stands beside the player" : "could not be moved");
             s.peds.push_back({g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion), true});
+            log_worn_non_styles(g_companion, jason ? "Lucia" : "Jason");
         }
     }
     int npc = 0;
@@ -348,8 +351,24 @@ bool npc_dressed_by_game(ShotPed& p)
     return now - p.worn_changed_at >= kSettledMs || now - p.first_seen >= kLongestWaitMs;
 }
 
+// True once every kit of the scene is in the game's kit store, or after 10 s. A rolled NPC style can come into the
+// store only after the pick (dev.442, Vodka 14:54: Lucia was dressed 1.2 s before her hairstyle and colour came, and
+// only she lacked them)
+bool scene_kits_in_store(ShotState& s)
+{
+    const uint64_t now = GetTickCount64();
+    if (!s.kits_wait_from)
+        s.kits_wait_from = now;
+    for (uint32_t kit : s.kits)
+        if (!kit_in_store_now(kit))
+            return now - s.kits_wait_from >= 10000;
+    return true;
+}
+
 bool dress_scene_peds(ShotState& s, bool put_back)
 {
+    if (!put_back && s.next == 0 && !s.load.coll && !scene_kits_in_store(s))
+        return false;
     while (s.next < s.peds.size()) {
         ShotPed& p = s.peds[s.next];
         if (put_back && !p.saved) {
