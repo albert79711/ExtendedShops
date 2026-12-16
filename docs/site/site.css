@@ -10,10 +10,12 @@
 
 @theme {
   --font-sans: "Roboto", system-ui, "Segoe UI", Arial, sans-serif;
-  --color-ground: #141415; /* the menu's ground */
-  --color-card: #19191b;   /* kCard */
-  --color-raised: #232325; /* kKeyBg */
-  --color-chip: #3f3f46;   /* kChipLine */
+  --color-ground: #1f2029; /* the frame of GTA VI's loading screens */
+  --color-card: #272833;
+  --color-raised: #30313d;
+  --color-chip: #464757;
+  --animate-float: float 7s ease-in-out infinite;
+  @keyframes float { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
 }
 
 @layer base {
@@ -27,6 +29,15 @@
   /* a key cap like the menu's LB / RB / A / B boxes */
   .key { @apply inline-grid place-items-center min-w-7 h-7 px-1.5 rounded-md bg-zinc-100 text-ground text-xs font-bold; }
   .key-dark { @apply inline-grid place-items-center min-w-8 h-7 px-1.5 rounded-md bg-raised ring-1 ring-chip text-zinc-300 text-xs font-bold; }
+  /* a loading-screen scene: the painted band with slanted edges, the person standing in front of it */
+  .band { @apply relative overflow-hidden [clip-path:polygon(0_7%,100%_0,100%_93%,0_100%)]; }
+  .layer-bg { @apply absolute -left-[1%] w-[102%] max-w-none h-auto -bottom-6;
+    translate: var(--bg-x, 0) var(--bg-y, 0); transition: translate .25s ease-out; }
+  .figure { @apply absolute -bottom-6 z-[5] pointer-events-none;
+    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
+  .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)] motion-safe:animate-float; }
+  .title-chip { @apply inline-block bg-ground/92 px-5 py-3 -skew-x-6 shadow-xl shadow-black/30 border-l-4 border-pink-600; }
+  .title-chip > * { @apply skew-x-6; }
   .section-title { @apply text-3xl md:text-4xl font-bold uppercase tracking-tight; }
   .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
   .card { @apply bg-card ring-1 ring-white/8 rounded-xl overflow-hidden shadow-xl shadow-black/40; }

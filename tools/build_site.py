@@ -9,6 +9,7 @@ Filled from the repository, so the page never needs its own copy:
   {{CHANGES}}        the release notes from docs/site/settings.json "changelog_from" up to the newest, newest first;
                      the one in "changelog_open" shows all its notes, the others their highlights
   {{KNOWN_ISSUES}}   the README's Known issues list
+  {{FIGURE:name}}    left and width of a scene's cut-out person (docs/images/site/figures.json, gen_site_art.py)
 The classes the script writes are Tailwind's too: site.css reads this file as a source.
 Usage: build_site.py [out_folder]"""
 import html
@@ -124,11 +125,19 @@ def known_issues(readme):
     return list_items(match.group(1).splitlines())
 
 
+def figure_style(figures, name):
+    if name not in figures:
+        sys.exit(f"build_site: no figure {name} in docs/images/site/figures.json")
+    # the background is drawn 2 % wider than its band (site.css .layer-bg), so it can follow the mouse without gaps
+    left = -1 + figures[name]["left"] * 102
+    return f"left:{left:.2f}%;width:{figures[name]['width'] * 102:.2f}%"
+
+
 def copy_pictures(page, out):
     """Copies every images/..., screenshots/... the page or site.css names, from docs/."""
     with open(os.path.join(SITE, "site.css"), encoding="utf-8") as f:
         style = f.read()
-    names = set(re.findall(r"(?:images|screenshots)/[\w./-]+\.(?:jpg|png|gif)", page + style))
+    names = set(re.findall(r"(?:images|screenshots)/[\w./-]+\.(?:jpg|png|gif|webp)", page + style))
     for name in sorted(names):
         source = os.path.join(ROOT, "docs", name)
         if not os.path.isfile(source):
@@ -159,6 +168,9 @@ def main():
     page = page.replace("{{VERSION}}", version).replace("{{CHANGES_TITLE}}", changes_title)
     page = page.replace("{{CHANGES}}", changes)
     page = page.replace("{{KNOWN_ISSUES}}", issues)
+    with open(os.path.join(ROOT, "docs", "images", "site", "figures.json"), encoding="utf-8") as f:
+        figures = json.load(f)
+    page = re.sub(r"\{\{FIGURE:(\w+)\}\}", lambda m: figure_style(figures, m.group(1)), page)
     left = re.findall(r"\{\{\w+\}\}", page)
     if left:
         sys.exit(f"build_site: nothing fills {', '.join(left)}")

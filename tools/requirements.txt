@@ -3,7 +3,8 @@ Pillow          # pictures: banners, installer images, menu tables
 mmh3            # the game's hashes (gen_* tables)
 numpy           # cut_readme_figures.py
 scipy           # cut_readme_figures.py
-rembg           # cut_readme_figures.py (cut-out figures)
+rembg           # cut_readme_figures.py, gen_site_art.py (cut-out figures)
 onnxruntime     # rembg's model runner
+opencv-python-headless  # gen_site_art.py (fills the place of the person in a background)
 fonttools       # gen_ui_font.py (adds the symbols Roboto lacks)
 ttfautohint-py  # gen_ui_font.py (hinting, so small text is crisp in Windows)

@@ -198,8 +198,10 @@
 - Known issues are listed in the README and in the guide (both languages): change all four together.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
-- The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the look of the mod's menu)
-  is built by `pages.yml` with `tools/build_site.py` on every push to `main`: version, highlights and known issues
+- The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
+  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, a painted
+  background and the person of the same screenshot in front of it) is built by `pages.yml` with
+  `tools/build_site.py` on every push to `main`: version, highlights and known issues
   come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
   `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change
   together with the README's.
