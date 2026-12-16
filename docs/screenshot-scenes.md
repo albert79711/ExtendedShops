@@ -19,8 +19,8 @@ the next one or **End the scene**. The panel's top lines say which scene and pos
 | --- | --- |
 | Same style: Jason and Lucia | The other character is brought beside you; both get the same NPC hairstyle, hair colour, beard and beard colour, picked anew at each press, and brows `FEA19074` and lashes `28F74D48` (of the copies loop test, [copies-loop-test.md](copies-loop-test.md)) |
 | Same style: with four NPCs | The same, and four NPCs (female and male in turn, random ambient or gang models of the NPC style table, new ones at each press) appear in a half circle in front of you with those styles; they stand still |
-| Combined make-up | One NPC lipstick, eyeshadow, eyeliner and blush (appearance pages 11 to 14) on your character, picked anew at each press |
-| Face tattoo and piercings | One NPC tattoo of the studio's Head & neck row and three NPC piercings of different kit categories |
+| Combined make-up | One NPC make-up of each layer (face, eyes, lips, cheeks: appearance pages 11 to 14) on your character, picked anew at each press, from styles NPCs of your character's body wear where there are enough |
+| Face tattoo and piercings | One NPC face tattoo (page 20; else one of the studio's Head & neck row) and three NPC piercings of different kit categories, from styles NPCs of your character's body wear where there are enough |
 | Next hairstyle and colour | A random NPC hairstyle and NPC hair colour, another one at each press |
 | Green afro | The afro with the NPC hair colour Green `88C2987D` |
 | End the scene | Takes the scene's styles off, both characters get the look they had before, the spawned NPCs are deleted |

@@ -8,6 +8,7 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/test_peds.hpp"
 #include "game/game_call_mark.hpp"
+#include "generated/npc_kit_models.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -18,6 +19,8 @@
 #include <cstdio>
 #include <random>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 
 namespace extshops {
 
@@ -98,6 +101,7 @@ struct ShotState {
     size_t next = 0;
     LookLoad load;
     uint64_t since = 0;
+    int body = 0; // the played character's: 1 female (Lucia), 2 male (Jason)
 };
 ShotState g_shot;
 
@@ -122,15 +126,39 @@ std::string hex_list(const std::vector<uint32_t>& kits)
     return text;
 }
 
-// `count` styles of the list, each with a kit category none of the others has (one piercing per place)
-template <typename Accept>
-void pick_styles(std::mt19937& rng, Accept accept, int count, bool one_per_category, std::vector<uint32_t>& out)
+// 1 female, 2 male: the body of the NPC model that brings the kit (generated/npc_kit_models.hpp), 0 unknown
+int body_of_npc_kit(uint32_t kit)
 {
-    std::vector<uint32_t> pool;
+    static const std::unordered_map<uint32_t, int> bodies = [] {
+        std::unordered_map<uint32_t, int> m;
+        for (const NpcKitModel& model : kNpcKitModels) {
+            const std::string_view name = model.name ? model.name : "";
+            const int body = name.find("_f_") != std::string_view::npos   ? 1
+                             : name.find("_m_") != std::string_view::npos ? 2
+                                                                          : 0;
+            for (uint16_t i = 0; body && i < model.kit_count; ++i)
+                m.emplace(kNpcModelKits[model.first_kit + i], body);
+        }
+        return m;
+    }();
+    const auto it = bodies.find(kit);
+    return it == bodies.end() ? 0 : it->second;
+}
+
+// `count` styles of the list, each with a kit category none of the others has (one piercing per place). With `body`
+// (1 female, 2 male) styles NPCs of that body wear come first (dev.442, Nico: make-up and piercings of women's NPCs
+// showed nothing on Jason); the others only when there are too few.
+template <typename Accept>
+void pick_styles(std::mt19937& rng, Accept accept, int count, bool one_per_category, std::vector<uint32_t>& out,
+                 int body = 0)
+{
+    std::vector<uint32_t> pool, others;
     for (const AppearanceItem& a : kVirtualStyleKits)
         if (!is_reset_item(a.hash) && accept(a) && random_style_usable(a.hash))
-            pool.push_back(a.hash);
+            (!body || body_of_npc_kit(a.hash) == body ? pool : others).push_back(a.hash);
     std::shuffle(pool.begin(), pool.end(), rng);
+    std::shuffle(others.begin(), others.end(), rng);
+    pool.insert(pool.end(), others.begin(), others.end());
     std::vector<uint32_t> categories;
     for (uint32_t kit : pool) {
         if (count <= 0)
@@ -144,24 +172,30 @@ void pick_styles(std::mt19937& rng, Accept accept, int count, bool one_per_categ
     }
 }
 
-void pick_makeup(std::mt19937& rng, std::vector<uint32_t>& kits)
+void pick_makeup(std::mt19937& rng, int body, std::vector<uint32_t>& kits)
 {
-    // appearance pages 11-14: lipstick, eyeshadow, eyeliner, blush (shop/shop_tabs.hpp)
+    // appearance pages 11-14 (tools/style_categories.tsv): face, eyes, lips, cheeks
     for (uint8_t page = 11; page <= 14; ++page)
         pick_styles(
             rng, [page](const AppearanceItem& a) { return a.group == StyleGroup::Makeup && a.sub_page == page; }, 1,
-            false, kits);
+            false, kits, body);
 }
 
-void pick_face_tattoo_and_piercings(std::mt19937& rng, std::vector<uint32_t>& kits)
+void pick_face_tattoo_and_piercings(std::mt19937& rng, int body, std::vector<uint32_t>& kits)
 {
+    // a face tattoo (page 20) where there is one, it shows in a face picture; else one of the Head & neck row
+    const size_t before = kits.size();
     pick_styles(
-        rng,
-        [](const AppearanceItem& a) {
-            return a.group == StyleGroup::Tattoos && category_in_zone(kit_category(a.hash), kHeadNeckZone);
-        },
-        1, false, kits);
-    pick_styles(rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Piercings; }, 3, true, kits);
+        rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Tattoos && a.sub_page == 20; }, 1, false, kits,
+        body);
+    if (kits.size() == before)
+        pick_styles(
+            rng,
+            [](const AppearanceItem& a) {
+                return a.group == StyleGroup::Tattoos && category_in_zone(kit_category(a.hash), kHeadNeckZone);
+            },
+            1, false, kits, body);
+    pick_styles(rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Piercings; }, 3, true, kits, body);
 }
 
 void pick_hair_and_colour(std::mt19937& rng, std::vector<uint32_t>& kits)
@@ -191,7 +225,7 @@ void pick_same_style(std::mt19937& rng, std::vector<uint32_t>& kits)
     kits.insert(kits.end(), std::begin(kSameStyleBrowsAndLashes), std::end(kSameStyleBrowsAndLashes));
 }
 
-std::vector<uint32_t> kits_of_scene(int scene)
+std::vector<uint32_t> kits_of_scene(int scene, int body)
 {
     static std::mt19937 rng(static_cast<uint32_t>(GetTickCount64()));
     std::vector<uint32_t> kits;
@@ -201,10 +235,10 @@ std::vector<uint32_t> kits_of_scene(int scene)
         pick_same_style(rng, kits);
         break;
     case ShotScene::Makeup:
-        pick_makeup(rng, kits);
+        pick_makeup(rng, body, kits);
         break;
     case ShotScene::FaceTattoo:
-        pick_face_tattoo_and_piercings(rng, kits);
+        pick_face_tattoo_and_piercings(rng, body, kits);
         break;
     case ShotScene::NextLook:
         pick_hair_and_colour(rng, kits);
@@ -241,7 +275,7 @@ void take_scene_styles_off(const ShotState& s)
 void begin_scene(ShotState& s, int scene, uint64_t now)
 {
     s.scene = scene;
-    s.kits = kits_of_scene(scene);
+    s.kits = kits_of_scene(scene, s.body);
     s.next = 0;
     s.since = now;
     log_shot("scene: %s, styles%s", kScenes[scene].name, hex_list(s.kits).c_str());
@@ -454,6 +488,7 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
         return;
     ShotState& s = g_shot;
     const uint64_t now = GetTickCount64();
+    s.body = model == 0x1545B75Du ? 2 : 1; // Jason male, Lucia female
     take_pose_request(host, player, s);
     switch (s.step) {
     case ShotStep::Off:
