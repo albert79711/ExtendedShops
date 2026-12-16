@@ -36,6 +36,8 @@
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none;
     translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)] motion-safe:animate-float; }
+  /* the logo printed on the painting: a hard navy shadow like the game's posters, no box */
+  .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
   .title-chip { @apply inline-block bg-ground/92 px-5 py-3 -skew-x-6 shadow-xl shadow-black/30 border-l-4 border-pink-600; }
   .title-chip > * { @apply skew-x-6; }
   .section-title { @apply text-3xl md:text-4xl font-bold uppercase tracking-tight; }
