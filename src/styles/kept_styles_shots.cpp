@@ -26,8 +26,9 @@ namespace {
 constexpr uint32_t kJasonModel = 0x1545B75Du;
 constexpr uint32_t kAfroKit = 0x804836C5u;
 constexpr uint32_t kGreenHairColourKit = 0x88C2987Du; // NPC hair colour "Green" (docs/styles/hair_colour_families.tsv)
-// Nico's confirmed same-style test (copies loop, 2026-12-16): afro, beard, brows, lashes on both bodies
-constexpr uint32_t kSameStyleKits[] = {kAfroKit, 0xC845A4DFu, 0xFEA19074u, 0x28F74D48u};
+// Brows and lashes of Nico's confirmed same-style test (copies loop, 2026-12-16); hair, beard and their colours are
+// picked anew at each press (Nico 13:33: "immer andere Bärte und Frisuren sowie Farben, damit ich auswählen kann")
+constexpr uint32_t kSameStyleBrowsAndLashes[] = {0xFEA19074u, 0x28F74D48u};
 constexpr uint32_t kHeadNeckZone = 0x3F83FAF0u; // the studio's Head & neck row
 constexpr int kSceneNpcs = 4;
 
@@ -82,6 +83,10 @@ struct ShotPed {
     std::string who;
     uint32_t saved = 0; // the look before the scene (the two characters only)
     bool character = false;
+    // A spawned NPC is dressed once the game has put its own clothes on: its worn kits stayed the same for a moment
+    // (Nico 13:34: the NPCs were always naked; dressed at once, the copy of their look held no clothes yet)
+    size_t worn_count = 0;
+    uint64_t worn_changed_at = 0, first_seen = 0;
 };
 
 struct ShotState {
@@ -171,6 +176,21 @@ void pick_hair_and_colour(std::mt19937& rng, std::vector<uint32_t>& kits)
         rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Hair && a.sub_page == 1; }, 1, false, kits);
 }
 
+// One page of tools/style_categories.tsv: 3 beards, 4 beard colours
+void pick_of_page(std::mt19937& rng, StyleGroup group, uint8_t page, std::vector<uint32_t>& kits)
+{
+    pick_styles(
+        rng, [group, page](const AppearanceItem& a) { return a.group == group && a.sub_page == page; }, 1, false, kits);
+}
+
+void pick_same_style(std::mt19937& rng, std::vector<uint32_t>& kits)
+{
+    pick_hair_and_colour(rng, kits);
+    pick_of_page(rng, StyleGroup::FacialHair, 3, kits);
+    pick_of_page(rng, StyleGroup::FacialHair, 4, kits);
+    kits.insert(kits.end(), std::begin(kSameStyleBrowsAndLashes), std::end(kSameStyleBrowsAndLashes));
+}
+
 std::vector<uint32_t> kits_of_scene(int scene)
 {
     static std::mt19937 rng(static_cast<uint32_t>(GetTickCount64()));
@@ -178,7 +198,7 @@ std::vector<uint32_t> kits_of_scene(int scene)
     switch (static_cast<ShotScene>(scene)) {
     case ShotScene::SameStyle:
     case ShotScene::SameStyleGroup:
-        kits.assign(std::begin(kSameStyleKits), std::end(kSameStyleKits));
+        pick_same_style(rng, kits);
         break;
     case ShotScene::Makeup:
         pick_makeup(rng, kits);
@@ -254,6 +274,21 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
 }
 
 // One step of dressing every ped in turn with the scene's styles (or, with `put_back`, the look from before)
+bool npc_dressed_by_game(ShotPed& p)
+{
+    std::vector<uint32_t> worn, parts;
+    ped_worn_kits(p.ped, worn, parts);
+    const uint64_t now = GetTickCount64();
+    if (!p.first_seen)
+        p.first_seen = now;
+    if (!p.worn_changed_at || worn.size() != p.worn_count) {
+        p.worn_count = worn.size();
+        p.worn_changed_at = now;
+    }
+    static constexpr uint64_t kSettledMs = 1500, kLongestWaitMs = 8000;
+    return now - p.worn_changed_at >= kSettledMs || now - p.first_seen >= kLongestWaitMs;
+}
+
 bool dress_scene_peds(ShotState& s, bool put_back)
 {
     while (s.next < s.peds.size()) {
@@ -262,6 +297,8 @@ bool dress_scene_peds(ShotState& s, bool put_back)
             ++s.next;
             continue;
         }
+        if (!put_back && !s.load.coll && !npc_dressed_by_game(p) && !p.character)
+            return false;
         const LookLoadResult r = look_load_step(s.load, p.ped, p.saved, s.kits, put_back);
         if (r == LookLoadResult::Busy)
             return false;
@@ -276,10 +313,10 @@ bool dress_scene_peds(ShotState& s, bool put_back)
 }
 
 // Which of the scene's styles each ped wears, a moment after the dressing
-void check_scene(const ShotState& s)
+void check_scene(ShotState& s)
 {
     int missing = 0;
-    for (const ShotPed& p : s.peds) {
+    for (ShotPed& p : s.peds) {
         std::vector<uint32_t> worn, parts;
         ped_worn_kits(p.ped, worn, parts);
         std::string text;
@@ -290,7 +327,8 @@ void check_scene(const ShotState& s)
             std::snprintf(part, sizeof part, " %08X %s;", kit, on ? "on" : "MISSING");
             text += part;
         }
-        log_shot("scene: %s:%s", p.who.c_str(), text.c_str());
+        log_shot("scene: %s:%s (%zu kits worn, %zu before the dressing)", p.who.c_str(), text.c_str(), worn.size(),
+                 p.worn_count);
     }
     notify(Notice::Action, "shot_scene",
            std::string("Scene: ") + kScenes[s.scene].name +
