@@ -1980,11 +1980,10 @@ int body_fit_kit_model_count(uint32_t kit)
         cache[kit] = models;
     return models;
 }
+uintptr_t body_fit_kit_store_record(uint32_t kit) { return g_base ? KitLookup()(kit) : 0; }
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
 {
-    if (!g_base)
-        return false;
-    const uintptr_t rec = KitLookup()(kit);
+    const uintptr_t rec = body_fit_kit_store_record(kit);
     if (!rec)
         return false;
     uintptr_t props = 0;

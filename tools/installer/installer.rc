@@ -44,9 +44,16 @@ IDR_CONFLICTS RCDATA "conflicts.ini"
 115 RCDATA "images/s06.jpg"
 116 RCDATA "images/s07.jpg"
 117 RCDATA "images/s08.jpg"
-IDR_BANNER RCDATA "images/banner.jpg"
+IDR_HERO RCDATA "images/hero.jpg"
+IDR_ES_ICON RCDATA "images/es_icon.png"
 #endif
-IDR_LOGO RCDATA "../../assets/logo/logo_256.png"
+// the look (make_look.py): the logo with the sun and the page's fonts, in the uninstaller too
+IDR_LOGO RCDATA "images/logo.png"
+200 RCDATA "fonts/Roboto-Regular.ttf"
+201 RCDATA "fonts/Roboto-Medium.ttf"
+202 RCDATA "fonts/Roboto-Bold.ttf"
+203 RCDATA "fonts/Anton-Regular.ttf"
+204 RCDATA "fonts/PermanentMarker-Regular.ttf"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION ES_VER_COMMA

@@ -58,6 +58,12 @@ struct GuiPage {
     // dev.152: rows from this one on stand in a right column beside the others (-1: one column). Up / down stay in
     // the column, X / square or Tab changes it (dev.156); the other column is drawn faded.
     int right_from = -1;
+    // dev.411 (the update popup in the mod's look): drawn as a card in the middle of the screen instead of a page
+    // under tabs. The card shows the two versions, a chip and a few lines of what is new beside the rows.
+    bool popup = false;
+    std::string from_version{}, to_version{}; // "YOU HAVE" -> "NEW"
+    std::string chip{};                       // teal chip right of the versions ("No restart needed")
+    std::vector<std::string> news{};          // "What's new"
 };
 
 struct GuiInput {

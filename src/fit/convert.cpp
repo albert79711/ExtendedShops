@@ -868,7 +868,8 @@ void convert_tick(double dt)
     if (was_only) {
         log("short run for reported styles ended with " + std::to_string(code));
         merge_converted_list();
-        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, "convert_progress");
+        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, "convert_progress",
+                     OverlayTone::Done);
         if (g_prio_pending) {
             g_prio_pending = false;
             start_priority_run();
@@ -893,7 +894,7 @@ void convert_tick(double dt)
                      std::to_string(total) + " models fitted (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
                          "\x01Worn styles take the fitted shape in a moment, no restart needed",
-                     12.0f, "convert_progress");
+                     12.0f, "convert_progress", OverlayTone::Done);
         log("fitting finished: the success message is shown");
     } else {
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");

@@ -96,6 +96,17 @@ void free_parts_held_by(const vise::Host& host, EntityHandle ped, EntityHandle p
         const int body = npc_body(host, ped);
         if (!body)
             continue;
+        // 1.1.3-dev.471 (Nico 2026-12-16 15:34: many NPCs naked or without a head after the barber): the stand-in and
+        // the own kit after the shop go on through a copy of the NPC's look, which loses every kit the game's kit
+        // store does not hold. Such an NPC keeps its look; its part may show the old shape in the preview meanwhile.
+        if (const std::vector<uint32_t> lost = kits_a_look_copy_would_lose(kits, kit); !lost.empty()) {
+            static int lines = 0;
+            if (lines < 20 && ++lines)
+                log("shop priority: an NPC (model %08X) wears kit %08X on parts of %08X, left on: %zu of its kits are "
+                    "not in the game's kit store (first %08X), a stand-in or its look after the shop would lose them",
+                    entity_model(host, ped), kit, w.kit, lost.size(), lost.front());
+            continue;
+        }
         take_kit_off_npc(ped, kit);
         if (!is_changed(ped) || std::none_of(g_changed.begin(), g_changed.end(),
                                              [&](const ChangedNpc& c) { return c.ped == ped && c.kit == kit; }))

@@ -26,9 +26,9 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
                   void (*log)(const std::string&) = nullptr);
 
 // Only small messages: the logo card (not in a shop), the mod's own window, the objective line (not in a
-// shop); never the hint box or an alert. `how` names the way it was shown.
+// shop); never the hint box or an alert. `how` names the way it was shown. `problem`: the window shows it orange.
 bool show_small(const vise::Host& host, const std::string& title, const std::string& body, float seconds, bool in_shop,
-                const char** how);
+                const char** how, bool problem = false);
 
 // Call every tick. `log` gets one line when the message was shown or could not be.
 void start_message_tick(const vise::Host& host, uintptr_t image_base, double dt, const std::string& title,

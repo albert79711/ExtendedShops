@@ -6,6 +6,6 @@ scipy           # cut_readme_figures.py
 rembg           # cut_readme_figures.py, gen_site_art.py (cut-out figures)
 onnxruntime     # rembg's model runner
 opencv-python-headless  # gen_site_art.py (fills the place of the person in a background)
-fonttools       # gen_ui_font.py (adds the symbols Roboto lacks), gen_site_numbers.py (chapter and step numbers as SVG paths)
-brotli          # gen_site_numbers.py (fonttools reads the woff2 font)
+fonttools       # gen_ui_font.py (adds the symbols Roboto lacks), gen_site_numbers.py (chapter and step numbers as SVG paths), installer/make_look.py (the Setup's fonts)
+brotli          # gen_site_numbers.py, installer/make_look.py (fonttools reads the woff2 fonts)
 ttfautohint-py  # gen_ui_font.py (hinting, so small text is crisp in Windows)

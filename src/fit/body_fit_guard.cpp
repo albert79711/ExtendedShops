@@ -1,14 +1,17 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/mod_files.hpp"
 
-#include "game/text.hpp"
 #include "game/log.hpp"
+#include "game/state_file.hpp"
+#include "game/text.hpp"
 #include "game/title_imports.hpp"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstdio>
 #include <ctime>
+#include <cwchar>
 #include <mutex>
 
 namespace extshops {
@@ -26,12 +29,20 @@ CloseHandleFn g_title_close = nullptr;
 // dev.66: on Vodka every session logged FIT-W02 (no CreateFileW in the title's imports); a title built for the
 // Xbox GDK may open files with CreateFile2 instead, so that one is taken when CreateFileW is missing.
 CreateFile2Fn g_title_create2 = nullptr;
-bool g_marker_written = false;
+std::atomic<bool> g_marker_written{false};
 bool g_test_state_logged = false;
 int g_failed_files = 0;
+// For the crash line, read by the crashing thread without the lock: when the last converted file went on, and the
+// marker's path in a buffer that never moves.
+std::atomic<uint64_t> g_last_switch_ms{0};
+std::atomic<bool> g_crash_noted{false};
+wchar_t g_marker_path_for_crash[MAX_PATH] = {};
 
 std::wstring marker_path() { return g_dir + L"body_fit_running.txt"; }
 std::wstring pause_path() { return g_dir + L"body_fit_paused.txt"; }
+// How many sessions in a row ended without a close or a crash the mod saw (killed from outside, or a crash another
+// handler took): the second one pauses converted styles.
+std::wstring unclear_path() { return g_dir + L"body_fit_unclear_ends.txt"; }
 
 void own_log(const std::string& text)
 {
@@ -59,6 +70,30 @@ std::string read_first_line(const std::wstring& path)
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
         s.pop_back();
     return s;
+}
+
+std::string read_text(const std::wstring& path)
+{
+    std::string text;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char buf[512];
+        for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;)
+            text.append(buf, n);
+        std::fclose(f);
+    }
+    return text;
+}
+
+// The second line of the pause file: why converted styles are off.
+std::string second_line(const std::string& text)
+{
+    const size_t first = text.find('\n');
+    if (first == std::string::npos)
+        return {};
+    std::string line = text.substr(first + 1, text.find('\n', first + 1) - first - 1);
+    while (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    return line;
 }
 
 void write_text(const std::wstring& path, const std::string& text)
@@ -95,43 +130,101 @@ void body_fit_guard_configure(const std::wstring& dir, uintptr_t image_base, voi
     g_dir = dir;
     g_log = log;
     find_title_file_calls(image_base);
+    std::wcsncpy(g_marker_path_for_crash, marker_path().c_str(), MAX_PATH - 1);
 }
 
-LastBodyFitSession body_fit_guard_start(const std::wstring& dir, const char* version, uintptr_t image_base,
-                                        void (*log)(const std::string&))
+namespace {
+
+// Counts unclear ends in a row; any other end starts the count anew.
+BodyFitEnd count_unclear_end(BodyFitEnd end)
+{
+    if (end != BodyFitEnd::Unclear) {
+        if (end != BodyFitEnd::Clean)
+            DeleteFileW(unclear_path().c_str());
+        return end;
+    }
+    const int before = std::atoi(read_first_line(unclear_path()).c_str());
+    if (before >= 1) {
+        DeleteFileW(unclear_path().c_str());
+        return BodyFitEnd::UnclearAgain;
+    }
+    if (FILE* f = open_new_version(unclear_path())) {
+        std::fputs("1\r\n", f);
+        put_new_version(f, unclear_path());
+    }
+    return end;
+}
+
+void pause_converted_styles(const char* version, BodyFitEnd why)
+{
+    write_text(pause_path(), std::string(version) + "\r\n" + body_fit_end_name(why) +
+                                 "\r\nConverted styles are off for this version of the mod (see body_fit_files.log)."
+                                 "\r\nDelete this file or switch them on in the mod's window to try again.\r\n");
+}
+
+} // namespace
+
+bool body_fit_end_pauses(BodyFitEnd end)
+{
+    return end == BodyFitEnd::ConvertedFile || end == BodyFitEnd::UnclearAgain || end == BodyFitEnd::StillPaused;
+}
+
+BodyFitCrash body_fit_guard_start(const std::wstring& dir, const char* version, uintptr_t image_base,
+                                  void (*log)(const std::string&))
 {
     body_fit_guard_configure(dir, image_base, log);
     std::lock_guard<std::mutex> l(g_mx);
     const std::string paused_for = read_first_line(pause_path());
-    if (!paused_for.empty() && paused_for == version)
-        return LastBodyFitSession::StillPaused;
+    if (!paused_for.empty() && paused_for == version) {
+        BodyFitCrash still;
+        still.end = BodyFitEnd::StillPaused;
+        still.paused_because = body_fit_end_from_name(second_line(read_text(pause_path())));
+        return still;
+    }
     if (!paused_for.empty())
         DeleteFileW(pause_path().c_str()); // a new version of the mod tries the converted files again
     if (GetFileAttributesW(marker_path().c_str()) == INVALID_FILE_ATTRIBUTES)
-        return LastBodyFitSession::Fine;
-    const std::string since = read_first_line(marker_path());
+        return {};
+    BodyFitCrash crash = read_body_fit_crash(read_text(marker_path()));
     DeleteFileW(marker_path().c_str());
-    write_text(pause_path(), std::string(version) +
-                                 "\r\nThe last game session ended without the mod shutting down "
-                                 "while converted styles were switched on (" +
-                                 since +
-                                 ").\r\nDelete this file or switch body fit on in the mod's window to "
-                                 "try again.\r\n");
-    own_log("the last session ended without the mod shutting down while converted styles were switched on (" + since +
-            "): converted styles are left off until the next version of the mod or until switched on again");
-    return LastBodyFitSession::EndedInCrash;
+    crash.end = count_unclear_end(crash.end);
+    if (body_fit_end_pauses(crash.end))
+        pause_converted_styles(version, crash.end);
+    own_log(body_fit_end_log_line(crash));
+    return crash;
 }
 
 void body_fit_guard_note_switch()
 {
+    g_last_switch_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    if (g_marker_written.load())
+        return;
     std::lock_guard<std::mutex> l(g_mx);
-    if (g_marker_written || g_dir.empty())
+    if (g_marker_written.load() || g_dir.empty())
         return;
     g_marker_written = true;
     char stamp[32] = {};
     const std::time_t now = std::time(nullptr);
     std::strftime(stamp, sizeof stamp, "switched on %Y-%m-%d %H:%M:%S", std::localtime(&now));
     write_text(marker_path(), stamp);
+}
+
+void body_fit_guard_note_crash(const char* where, const char* last_call)
+{
+    if (!g_marker_written.load() || g_crash_noted.exchange(true) || !g_marker_path_for_crash[0])
+        return;
+    const uint64_t last = g_last_switch_ms.load(std::memory_order_relaxed);
+    const int64_t since = last ? static_cast<int64_t>(GetTickCount64() - last) : -1;
+    const std::string line =
+        "\r\n" + body_fit_crash_line(since, where ? where : "", last_call ? last_call : "") + "\r\n";
+    const HANDLE f = CreateFileW(g_marker_path_for_crash, FILE_APPEND_DATA, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE)
+        return;
+    DWORD written = 0;
+    WriteFile(f, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
+    FlushFileBuffers(f);
+    CloseHandle(f);
 }
 
 void body_fit_guard_clean_end()

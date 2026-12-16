@@ -144,7 +144,7 @@ void check_own_files()
         bool needed; // false: only a small part of the mod is missing without it
     };
     static const OwnFile kFiles[] = {
-        {ModPlace::Top, L"logo.png", "The mod's logo in its window, messages and shop tiles.", true},
+        {ModPlace::Top, L"logo.png", "The picture on the mod's shop tiles.", true},
         {ModPlace::Top, L"symbol.png", "The mod's mark on its shop tabs.", true},
         {ModPlace::Converter, L"esconvert.exe",
          "Fits NPC styles to Jason's and Lucia's bodies. Without it nothing can be fitted.", true},

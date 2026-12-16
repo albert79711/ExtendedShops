@@ -679,6 +679,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
     g_dressing = true;
     for (uint32_t kit : g_take_off)
         take_style_off_ped(ped, kit);
+    note_just_taken_off(model, g_take_off);
     {
         // A removed style is no longer one the shop previews, however lately it was bought.
         std::lock_guard<SafeMutex> g(g_preview_mutex);

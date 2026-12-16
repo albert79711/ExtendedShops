@@ -55,6 +55,8 @@ say in the pull request what you tried there.
 - Sorting players send in (Sort & check -> Export) becomes the default through `tools/gen_default_category_fixes.py`.
 - A look is offered once: proven copies leave the mod through `tools/gen_identical_styles.py`, groups marked the same
   in the copy check are cut to their first style; code that offers NPC styles skips `is_left_out_copy`.
+- The mod's own windows share one look: colours and shapes come from `ui/ui_look.hpp`, pictures from
+  `tools/gen_gui_art.py`; a window redraws only when something changes.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'

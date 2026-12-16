@@ -8,6 +8,7 @@
 
 #include "fit/copies.hpp"
 #include "fit/body_fit_guard.hpp"
+#include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "game/mod_files.hpp"
 #include "game/process_end.hpp"
@@ -19,6 +20,7 @@
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
 #include "shop/item_marks.hpp"
+#include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
 
 #include <algorithm>
@@ -26,7 +28,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.377";
+constexpr const char* kVersion = "1.1.3-dev.471";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -713,11 +715,13 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
     extshops::recorder_tick(vise::Host(g_host), dt);
+    extshops::anim_probe_tick();
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
     extshops::game_dump_tick(dt);
     extshops::store_trace_tick(dt);
+    extshops::template_probe_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
@@ -794,6 +798,8 @@ void on_game_process_ends(uint32_t exit_code)
                   close ? "" : ": counted as a crash");
     if (close)
         extshops::body_fit_guard_game_closed();
+    else // a crash the exception filter did not see still gets its line (the filter's own line comes first)
+        extshops::body_fit_guard_note_crash(how, extshops::last_game_call_text().c_str());
     extshops::log_game_ends(how, close);
 }
 
@@ -942,9 +948,14 @@ void read_developer_switches()
     const bool purchase_box = GetPrivateProfileIntW(L"Developer", L"purchase_trace",
                                                     g_rules.settings().developer ? 1 : 0, g_ini.c_str()) != 0;
     extshops::wide_trace_set_purchase_box(purchase_box);
+    // Research probe of the game's expressions and animations (dev/anim_probe.hpp), through the wide trace's hooks
+    extshops::anim_probe_configure(g_rules.settings().developer &&
+                                       GetPrivateProfileIntW(L"Developer", L"anim_probe", 0, g_ini.c_str()) != 0,
+                                   extshops::mod_file(extshops::ModPlace::Dev, L"anim_seen.tsv"), &log_shots);
     // The developer recorder (dev/recorder.hpp) gets the game's native calls through the wide trace's hooks
     extshops::set_wide_trace(GetPrivateProfileIntW(L"Developer", L"wide_trace", 0, g_ini.c_str()) != 0 ||
-                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on());
+                             extshops::wide_trace_focus_requested(g_dir) || purchase_box || extshops::recorder_on() ||
+                             extshops::anim_probe_on());
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
@@ -1002,8 +1013,10 @@ void configure_layout_research(const extshops::RuleSettings& s)
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
 // game has one (grills, some piercings and hairstyles)
-// 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) leaves body fit
+// 1.0.25: a session that ended while converted slots were on (a crash, outside report 2026-12-14) left body fit
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
+// 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
+// session is told in the small window with what happened, and a pause says how to switch them on again.
 void pause_body_fit_after_a_crash()
 {
     const std::wstring dir = extshops::mod_place(extshops::ModPlace::Converter);
@@ -1011,20 +1024,20 @@ void pause_body_fit_after_a_crash()
         extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
         return;
     }
-    const auto last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
-    if (last == extshops::LastBodyFitSession::Fine || g_body_fit == 0)
+    const extshops::BodyFitCrash last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
+    if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
+    const std::string line = extshops::body_fit_end_log_line(last);
+    const std::string message = extshops::body_fit_end_message(last);
+    if (!extshops::body_fit_end_pauses(last.end)) {
+        extshops::log_warn(extshops::LogArea::Fit, "FIT-W04", "body fit: " + line);
+        extshops::notify(extshops::Notice::Problem, "body_fit_last_end", message);
+        return;
+    }
     g_body_fit = 0;
     extshops::body_fit_set(false);
-    extshops::log_warn(extshops::LogArea::Fit, "FIT-W01",
-                       last == extshops::LastBodyFitSession::EndedInCrash
-                           ? "body fit: off for now: the last session ended while converted styles were on (see "
-                             "body_fit_files.log)"
-                           : "body fit: still off after a session that ended while converted styles were on (see "
-                             "body_fit_files.log)");
-    extshops::notify_alert("body_fit_paused",
-                           "Converted styles are off for now: the last game session ended while they were on. To try "
-                           "again, switch \"Use the game's own model for this body first\" on in the mod's window.");
+    extshops::log_warn(extshops::LogArea::Fit, "FIT-W01", "body fit: " + line);
+    extshops::notify_alert("body_fit_paused", message);
 }
 
 void configure_body_fit_and_converter()
@@ -1070,8 +1083,8 @@ void configure_notices(const extshops::RuleSettings& s)
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"notice_corner", L"0", g_ini.c_str());
     if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
-        extshops::overlay_start(g_dir + L"logo.png", static_cast<int>(GetPrivateProfileIntW(
-                                                         L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
+        extshops::overlay_start(
+            static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
 }
 
 // The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod
@@ -1225,6 +1238,13 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
                  "; the lines above name the hook, another mod on the same game code is the usual cause");
 }
 
+// "Show a sample message" of the developer screenshot panel: the message a hot reload shows, for its picture
+void show_shot_sample_message()
+{
+    extshops::notify(extshops::Notice::Action, "shot_sample",
+                     std::string("Reloaded: version ") + kVersion + " is ready");
+}
+
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
@@ -1245,6 +1265,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     open_log();
     report_tidied_mod_folder(tidied);
     extshops::log_watch_crashes();
+    extshops::log_on_crash(&extshops::body_fit_guard_note_crash);
     extshops::process_end_set_handler(&on_game_process_ends);
     extshops::tick_watch_start(&extshops::log_text_c<extshops::LogArea::Core>);
 
@@ -1286,6 +1307,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
+    extshops::kept_styles_set_shot_sample(&show_shot_sample_message);
     extshops::kept_styles_configure(kept_options(s), extshops::mod_file(extshops::ModPlace::Data, L"KeptStyles.txt"),
                                     &log_styles);
     load_random_options(s);

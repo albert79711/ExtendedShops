@@ -1,5 +1,6 @@
 // ExtendedShops - wide research trace (see wide_trace.hpp).
 #include "dev/wide_trace.hpp"
+#include "dev/anim_probe.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/recorder.hpp"
 
@@ -161,12 +162,14 @@ bool watched(size_t i)
 {
     return g_box_on.load(std::memory_order_relaxed) || g_focus_armed.load(std::memory_order_relaxed) ||
            (g_phase.load(std::memory_order_relaxed) != kOff && g_state[i].load(std::memory_order_relaxed) == 0) ||
-           recorder_on();
+           recorder_on() || anim_probe_on();
 }
 
 void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
 {
     recorder_call(i, kWideSites[i].name, a, n, true, result);
+    if (anim_probe_on())
+        anim_probe_note(kWideSites[i].name, a, n);
     const bool focus = g_focus_armed.load(std::memory_order_relaxed);
     const bool phase_on = g_phase.load(std::memory_order_relaxed) != kOff;
     if (g_box_on.load(std::memory_order_relaxed) && !focus && !phase_on) {
