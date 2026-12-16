@@ -789,8 +789,9 @@ scripts in `tools/`).
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
-| `kept_styles_self_test.cpp`, `kept_styles_internal.hpp` | Developer self-tests; what the `kept_styles*` units share |
+| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_internal.hpp` | Developer self-tests and the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)); what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `copies.cpp`, `copies_hooks.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it |
 | `hair_variants.cpp` | Hairstyles of one 3D model on one tile |
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |

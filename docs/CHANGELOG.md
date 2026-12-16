@@ -15,6 +15,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - NPC fingernails and toenails can be worn at the same time
 - The game loads the last save at the start again
 - Remove Makeup at the barber removes only the make-up of the open tab
+- Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
 - New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
 
 Restart needed: yes
@@ -25,6 +26,9 @@ Restart needed: yes
 - ExtendedShops is now under the PolyForm Strict License 1.0.0, see the terms of use (`docs/TERMS.md`); 1.1.2 and
   older stay under GPL-3.0
 - The style tables now come from the game's own kit categories
+- A style fitted to the other character's body is now its own copy: Jason, Lucia and NPCs wearing the same hairstyle,
+  beard, brows or lashes each show the version for their own body
+- The converter runs once after the update to make these copies
 
 ### Shops
 

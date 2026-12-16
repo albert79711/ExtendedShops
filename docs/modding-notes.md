@@ -408,6 +408,39 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - After a remove the item-changed callback (reason `518E5C1C`) sets the prompt off by itself; a purchase (reasons
   `C2BB4AFA`, `05A6C39D`) sets it on.
 
+## Per-character copies (2026-12-16, 1.1.3-dev.205 to dev.362)
+
+One model streams one file for everyone, so a style converted for the other body was either right on Jason or on
+Lucia. A copy is a model of its own: the converted file renamed with the same length (`_mr1_` -> `_fx1_` for the
+female copy, `_fr1_` -> `_mx1_` for the male one), its `<name>.#dr` string and the u32 `joaat(name)` key in the
+file patched (4-aligned; `hairbuzzcut_fx1` key at 0x6C0). Strand files stay as they are and are registered under the
+copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/copies_hooks.cpp`:
+
+- Asset registry, lookup 0x257FE90 (groups, table, hash), table at `[0x9DC62C8]`: value `{drawable, lo, hi, word}`.
+  The copy gets the original's value with the copy's own names (dev.205, dev.222).
+- Model data 0x694620 (hash, flags): object 0x40 bytes, +0x10 the list of a hair model's strand parts (u32 header,
+  count `(hdr >> 3) + (hdr & 7)`, then qword hashes; 0x110 bytes copied). The copy's list names the copied strands.
+- Strand LODs 0x2BD1980 (out `{pointer, count}`, strand hash): three LOD hashes (dev.231).
+- Files: `RegisterStreamingFile` 0x258E220 for the model (raw entry via the RawStreamer 0x7BC7FC0 vtable +0x2A8);
+  strands are refused there and go into store 88 with AddSlot (GetModule 0x55AEC90, vt+0xE0), SetObjectHandle
+  0x5561790 and SetResourceFlag 0x55AEC40.
+- Everything handed to the game for a copy lives in never-freed VirtualAlloc memory: after a hot reload the DLL's
+  globals are gone while the copy stays loaded (dev.307: bald).
+- A look's body: the look object of the build 0x2795BD0 holds at +0xB0 female `3639210EAB791B13` or male
+  `AE1C116888BE974A`. Each kit object of the look is filled by 0x3E4AB30 (store, kit, part, kit object; only caller
+  0x2792EEE). Swapping the kit there is not enough: the look's kit list (+0x190, u32 count +0x18C, 24-byte entries:
+  +0 kit, +8 part) and its items (u32 count +0x350, block pointers from +0x358, 16 entries of 8 bytes: u8 kind 4,
+  u32 item at +4) must name the same kit (dev.303, dev.308).
+- An own kit is the game kit's hash XOR `9E3779B9` (female) / `7F4A7C15` (male), its record the game's with the
+  copies in its parts and, where the base kit draws one, the own base kit at +4 (a variant drawn with the game's base
+  kit showed the base's parts, dev.233). The kit store's lookup 0x65FB0 answers it when the game's lookup misses.
+  Never put an own kit into the store's slots: the store rebuilds its record array when NPC outfits come and go, and
+  a slot's record index then points into nothing (dev.341 crash at 0x3E47955).
+- The original model's slots keep the game's file from the start of the game; marking them later came too late once
+  a look held the slot (dev.341).
+- Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
+  player again every 0.6 s (dev.261).
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).
