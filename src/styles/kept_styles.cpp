@@ -6,6 +6,7 @@
 
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/store_trace.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -3174,7 +3175,7 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
     static uint32_t probe_kit = 0;
     static bool probe_was_worn = false;
     static double probe_t = 0.0, probe_check = 0.0;
-    if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle) {
+    if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle && !store_trace_waiting()) {
         probe_check = 0.0;
         body_fit_stream_test(mod_folder());
         if (const uint32_t kit = body_fit_probe_begin(mod_folder())) {

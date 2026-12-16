@@ -34,6 +34,8 @@ void body_fit_reload_converted_later(const std::wstring& file);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
+// The streaming index of a model in the drawable dictionary store (0xFFFFFFFF: no slot); research (store trace)
+uint32_t body_fit_str_index(uint64_t hash);
 // Part models a kit draws (variants through their base kit), -1 while it is not in the kit store; cached
 int body_fit_kit_model_count(uint32_t kit);
 // First value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
