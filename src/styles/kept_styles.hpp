@@ -163,6 +163,10 @@ int kept_styles_shot_pose();              // the pose on now
 // The player's mouth held open (the barber's facial clip, as for grillz in the random look) until switched off.
 void kept_styles_set_shot_mouth(bool open);
 bool kept_styles_shot_mouth();
+// Glasses of the two characters while a scene holds them: 0 their own, 1 off, 2 another pair an NPC nearby wears
+int kept_styles_shot_glasses_count();
+const char* kept_styles_shot_glasses_name(int pick);
+void kept_styles_set_shot_glasses(int pick); // done in the tick
 // The in-game screenshot panel (kept_styles_shots_panel.cpp): R3 + left or Ctrl+Shift+P, or this call
 void kept_styles_open_shot_panel();
 // What "Show a sample message" in the panel shows (the plugin's, it knows the version)
