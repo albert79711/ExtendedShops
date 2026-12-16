@@ -2,6 +2,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "dev/dev_triggers.hpp"
+#include "dev/test_peds.hpp"
 #include "game/mod_files.hpp"
 
 #include <windows.h>
@@ -30,9 +31,10 @@ struct LoopPed {
     EntityHandle ped;
     std::string who;
     uint32_t saved = 0; // the look before the test (the two characters only)
+    bool npc = false;
 };
 
-enum class LoopStep { Off, Dress, Wait, PutBack };
+enum class LoopStep { Off, Gather, Dress, Wait, PutBack };
 
 struct LoopTest {
     LoopStep step = LoopStep::Off;
@@ -44,7 +46,9 @@ struct LoopTest {
     uint32_t coll = 0;   // its look, loading
     OutfitRequest req{}; // the game's load of it
     bool have_req = false;
-    uint64_t since = 0; // the step began
+    uint64_t since = 0;    // the step began
+    uint64_t retry_at = 0; // the game did not take a look: asked again from then on
+    int tries = 0;
     int checked_on = 0, checked_missing = 0;
 };
 LoopTest g_loop;
@@ -82,13 +86,39 @@ bool read_loop_request(LoopTest& t)
     }
     fclose(f);
     DeleteFileW(file.c_str());
-    t.seconds = std::clamp(t.seconds, 2.0, 120.0);
+    t.seconds = std::clamp(t.seconds, 2.0, 600.0);
     t.rounds = std::clamp(t.rounds, 0, 200);
     return true;
 }
 
-// The player, the other character and up to three human NPCs nearby
-void choose_loop_peds(const vise::Host& host, EntityHandle player, uint32_t model, LoopTest& t)
+// Up to three human NPCs nearby, chosen anew each round: NPCs walk away (dev.362 test: from round 2 on the
+// chosen ones were gone)
+void choose_loop_npcs(const vise::Host& host, EntityHandle player, LoopTest& t)
+{
+    t.peds.erase(std::remove_if(t.peds.begin(), t.peds.end(), [](const LoopPed& p) { return p.npc; }), t.peds.end());
+    // the NPCs the test spawned in front of the player first (Nico 2026-12-16 10:40 local: he must see them)
+    std::vector<EntityHandle> around = test_peds(host);
+    const size_t spawned = around.size();
+    if (spawned < 3)
+        nearby_peds(player, around);
+    int npcs = 0;
+    for (const EntityHandle& ped : around) {
+        const uint32_t m = entity_model(host, ped);
+        if (npcs >= std::max<int>(3, int(spawned)) || !m || ped == player || ped == g_companion || m == 0x1545B75Du ||
+            m == 0x3F959856u)
+            continue;
+        if (const int body = npc_body(host, ped)) {
+            char who[40];
+            snprintf(who, sizeof who, "NPC %d (%s)", ++npcs, body == 2 ? "male" : "female");
+            t.peds.push_back({ped, who, 0, true});
+        }
+    }
+}
+
+void log_line(const std::string& text) { log("%s", text.c_str()); }
+
+// The player and the other character, with the look each has now
+void choose_loop_characters(EntityHandle player, uint32_t model, LoopTest& t)
 {
     auto save_look = [](EntityHandle ped) {
         const uint32_t coll = request_outfit_collection();
@@ -101,19 +131,6 @@ void choose_loop_peds(const vise::Host& host, EntityHandle player, uint32_t mode
     t.peds.push_back({player, model == 0x1545B75Du ? "Jason" : "Lucia", save_look(player)});
     if (g_companion.valid() && !(g_companion == player))
         t.peds.push_back({g_companion, model == 0x1545B75Du ? "Lucia" : "Jason", save_look(g_companion)});
-    std::vector<EntityHandle> around;
-    nearby_peds(player, around);
-    int npcs = 0;
-    for (const EntityHandle& ped : around) {
-        const uint32_t m = entity_model(host, ped);
-        if (npcs >= 3 || ped == player || ped == g_companion || m == 0x1545B75Du || m == 0x3F959856u)
-            continue;
-        if (const int body = npc_body(host, ped)) {
-            char who[40];
-            snprintf(who, sizeof who, "NPC %d (%s)", ++npcs, body == 2 ? "male" : "female");
-            t.peds.push_back({ped, who, 0});
-        }
-    }
 }
 
 // A copy of the ped's look with `kits` in it, handed to the game to load. False: the game did not take it.
@@ -154,11 +171,20 @@ bool dress_loop_peds(LoopTest& t, const std::vector<uint32_t>& kits, bool put_ba
             continue;
         }
         if (!t.coll) {
+            // dev.362 test: right after a round the game refused every look at once; a second later it takes them
+            if (GetTickCount64() < t.retry_at)
+                return false;
             if (!start_loop_dressing(t, p, put_back ? std::vector<uint32_t>{} : kits)) {
-                log("copies loop: round %d: %s: the game did not take the look", t.round + 1, p.who.c_str());
+                if (++t.tries < 5) {
+                    t.retry_at = GetTickCount64() + 1000;
+                    return false;
+                }
+                log("copies loop: round %d: %s: the game did not take the look (5 tries)", t.round + 1, p.who.c_str());
+                t.tries = 0;
                 ++t.next;
                 continue;
             }
+            t.tries = 0;
             return false;
         }
         if (!t.have_req) {
@@ -218,9 +244,21 @@ void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t
             log("copies loop: request not understood (first line \"<seconds> <rounds>\", then \"<kind> <kits>\")");
             return;
         }
-        choose_loop_peds(host, player, model, t);
-        log("copies loop: %d rounds of %.0f s, %zu kinds, %zu peds", t.rounds, t.seconds, t.kinds.size(),
-            t.peds.size());
+        t.since = now;
+        t.step = LoopStep::Gather;
+        return;
+    case LoopStep::Gather:
+        // NPCs appear in front of the player and the other character stands beside them, so the player sees all
+        if (!spawn_test_peds_step(host, player, 4, &log_line) && now - t.since < 40000)
+            return;
+        if (g_companion.valid() && !(g_companion == player))
+            log("copies loop: the other character %s", bring_ped_beside(host, g_companion, player)
+                                                           ? "stands beside the player"
+                                                           : "could not be brought beside the player");
+        choose_loop_characters(player, model, t);
+        choose_loop_npcs(host, player, t);
+        log("copies loop: %d rounds of %.0f s, %zu kinds, %zu peds (%zu spawned)", t.rounds, t.seconds, t.kinds.size(),
+            t.peds.size(), test_peds(host).size());
         t.step = LoopStep::Dress;
         return;
     case LoopStep::Dress:
@@ -235,11 +273,15 @@ void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t
         check_loop_round(host, t);
         t.next = 0;
         t.step = ++t.round < t.rounds ? LoopStep::Dress : LoopStep::PutBack;
+        if (t.step == LoopStep::Dress)
+            choose_loop_npcs(host, player, t);
         return;
     case LoopStep::PutBack:
         if (!dress_loop_peds(t, {}, true))
             return;
-        log("copies loop: done, %d kits worn as asked, %d missing; both characters have their look from before",
+        remove_test_peds(host);
+        log("copies loop: done, %d kits worn as asked, %d missing; both characters have their look from before, the "
+            "spawned NPCs are gone",
             t.checked_on, t.checked_missing);
         t = LoopTest{};
         return;
