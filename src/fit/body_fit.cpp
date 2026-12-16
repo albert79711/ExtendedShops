@@ -240,8 +240,10 @@ std::string load_state(uint64_t hash)
 // Stream test (0.32.115): plugins\ExtendedShops\stream_test.request, lines
 //   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
 //   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
-//   restore                    replaced slots get their own handles back
-std::vector<std::pair<uint32_t, uint32_t>> g_replaced; // str index, old handle
+//   kitmodel <kit> <from>=<to>  the kit's parts with model <from> point at <to> (1.1.3 copy research)
+//   restore                    replaced slots get their own handles back, kitmodel parts their model
+std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
+std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
@@ -276,6 +278,9 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
     reinterpret_cast<MakeIdx>(g_base + 0x4D9EDB0)(base, &str, idx);
     return str;
 }
+} // namespace
+uint32_t body_fit_str_index(uint64_t hash) { return g_base ? str_of(hash) : 0xFFFFFFFF; }
+namespace {
 void stream_test_line(const char* line)
 {
     char cmd[16] = {}, a[300] = {}, b[300] = {};
@@ -312,9 +317,34 @@ void stream_test_line(const char* line)
                 reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, r.second);
                 ++k;
             }
-        snprintf(out, sizeof out, "stream test: %d of %zu replaced slots got their own file back", k,
-                 g_replaced.size());
+        for (const auto& w : g_kit_words)
+            write_mem(w.first, &w.second, sizeof w.second);
+        snprintf(out, sizeof out,
+                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model", k,
+                 g_replaced.size(), g_kit_words.size());
         g_replaced.clear();
+        g_kit_words.clear();
+    } else if (n == 3 && !strcmp(cmd, "kitmodel")) {
+        // 1.1.3 copy research: "kitmodel <kit> <from>=<to>" points the kit's parts at another model directly (no
+        // pair, no replacement route in between); "restore" puts them back
+        unsigned kit = 0;
+        unsigned long long from = 0, to = 0;
+        int k = 0;
+        if (sscanf(a, "%x", &kit) == 1 && sscanf(b, "%llx=%llx", &from, &to) == 2) {
+            const uintptr_t rec = kit_record(kit);
+            uint32_t cnt = 0;
+            uintptr_t parts = 0;
+            if (rec && rd(rec + 8, cnt) && rd(rec + 0x10, parts) && parts)
+                for (uint32_t i = 0; i < cnt && i < 16; ++i) {
+                    const uintptr_t at = parts + size_t(i) * 184 + 8;
+                    uint64_t m = 0;
+                    if (rd(at, m) && m == from && write_mem(at, &to, sizeof to)) {
+                        g_kit_words.push_back({at, from});
+                        ++k;
+                    }
+                }
+        }
+        snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
     } else if (!strcmp(cmd, "state") && n >= 2) {
         snprintf(out, sizeof out, "stream test: state %s", load_state(strtoull(a, nullptr, 16)).c_str());
     } else {
@@ -1122,10 +1152,20 @@ uint32_t body_fit_probe_begin(const std::wstring& dir)
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
         return 0;
+    // 1.1.3: one probe per line, one after the other (a control first, then the copy): the rest stays for later
     char line[256] = {};
     fgets(line, sizeof line, f);
+    std::string rest;
+    for (char more[256]; fgets(more, sizeof more, f);)
+        if (more[0] && more[0] != '\n' && more[0] != '\r')
+            rest += more;
     fclose(f);
     DeleteFileW(file.c_str());
+    if (!rest.empty())
+        if (FILE* w = _wfopen(file.c_str(), L"w")) {
+            fputs(rest.c_str(), w);
+            fclose(w);
+        }
     unsigned long long a = 0, b = 0;
     unsigned rig = 0, kit = 0;
     if (sscanf(line, "%llx %llx %u %x", &a, &b, &rig, &kit) != 4 || !kit || (rig != 1 && rig != 2)) {

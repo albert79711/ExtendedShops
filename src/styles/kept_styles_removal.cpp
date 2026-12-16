@@ -34,7 +34,7 @@ void watch_shop_ped()
     } else if (const uint64_t alive = g_shop_ped_alive_ms.exchange(0)) {
         g_shop_ped_gone_ms = now;
         forget_bought_makeup();
-        g_bought_nails = 0;
+        forget_bought_nails();
         if (g_grill_previewed.exchange(false))
             g_grill_check_due = true;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
