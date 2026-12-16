@@ -66,7 +66,7 @@ def notes_html(markdown):
         if line.startswith("### "):
             out.append("</ul>" * depth)
             depth = 0
-            out.append(f'<h4 class="mt-5 mb-2 text-sm font-bold uppercase tracking-wide text-pink-500">'
+            out.append(f'<h4 class="mt-5 mb-2 text-sm font-semibold text-pink-500">'
                        f"{inline_markdown(line[4:])}</h4>")
             continue
         bullet = re.match(r"^( *)- (.*)", line)
@@ -90,9 +90,9 @@ def release_card(version, date, body, newest, is_open):
     if not high:
         sys.exit(f"build_site: {version} has no Highlights")
     rest = body[high.end():]
-    tag = '<span class="rounded bg-pink-600 px-2 py-0.5 text-xs font-bold text-white">Newest</span>' if newest else ""
+    tag = '<span class="inline-block -skew-x-12 bg-pink-600 px-2 py-0.5 text-xs font-medium text-white">Newest</span>' if newest else ""
     return f"""    <div class="card p-6">
-      <div class="flex flex-wrap items-center gap-3"><h3 class="text-2xl font-bold">{version}</h3>
+      <div class="flex flex-wrap items-center gap-3"><h3 class="text-2xl font-semibold">{version}</h3>
         <span class="text-sm text-zinc-500">{date}</span>{tag}</div>
       <ul class="dot-list mt-4 space-y-2 text-zinc-200">
 {list_items(high.group(1).splitlines())}
@@ -128,20 +128,20 @@ def known_issues(readme):
 def figure_style(figures, name):
     if name not in figures:
         sys.exit(f"build_site: no figure {name} in docs/images/site/figures.json")
-    # the background is drawn 2 % wider than its band (site.css .layer-bg), so it can follow the mouse without gaps
-    left = -1 + figures[name]["left"] * 102
-    return f"left:{left:.2f}%;width:{figures[name]['width'] * 102:.2f}%"
+    # site.css stands the person on its place of the picture, however wide the picture is drawn there
+    return f"--left:{figures[name]['left']};--width:{figures[name]['width']}"
 
 
 def copy_pictures(page, out):
-    """Copies every images/..., screenshots/... the page or site.css names, from docs/."""
+    """Copies every images/..., screenshots/... the page or site.css names, from docs/, and logo/... from assets/logo/
+    (the mod's own logo, one file for the game and the page)."""
     with open(os.path.join(SITE, "site.css"), encoding="utf-8") as f:
         style = f.read()
-    names = set(re.findall(r"(?:images|screenshots)/[\w./-]+\.(?:jpg|png|gif|webp|svg)", page + style))
+    names = set(re.findall(r"(?:images|screenshots|logo)/[\w./-]+\.(?:jpg|png|gif|webp|svg)", page + style))
     for name in sorted(names):
-        source = os.path.join(ROOT, "docs", name)
+        source = os.path.join(ROOT, "assets" if name.startswith("logo/") else "docs", name)
         if not os.path.isfile(source):
-            sys.exit(f"build_site: the page names {name}, which is not in docs/")
+            sys.exit(f"build_site: the page names {name}, which is not in docs/ or assets/")
         target = os.path.join(out, name)
         os.makedirs(os.path.dirname(target), exist_ok=True)
         if name.startswith("images/cutouts/"):
