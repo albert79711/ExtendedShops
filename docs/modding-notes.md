@@ -408,6 +408,18 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
   records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
   game's grill made from them (1.1.3-dev.492).
+- The game's grills are colour variants of two kits made from the templates, `5E8B3D38` (Lucia's `fr1_001`, five
+  parts in real materials) and `11E6C54D` (Jason's `mr1_001`, fifteen parts): each sold grill names one of them as
+  its base, has no parts of its own (`2D949F89` / `052BB0D0` add two gem parts) and differs only in its properties
+  (the shown part slots `1C65C1AA` pick the design) and its three tint bytes at +0x20 (palette indices 0x00-0x3F):
+  Lucia's Gold Panels `14A3ED98` `22 3B 34`, Gold & Diamond Bejeweled `E267091F` `13 3B 13`, Gold Window Frame
+  `F33AAAC6` `1D 3B 1D`, Gold Canine Panels `492B56B6` `31 3B 31`, Gold & Pink Bejeweled `2D949F89` `3B 1D 3B`;
+  Jason's Gold Panels `27DAF62E` `3B 22 3F`, Gold & Pink Bejeweled `052BB0D0` `3B 1D 3F`, Diamond Bejeweled
+  `3FC7A60F`, Window Frame `AD01C06A` and Canine Panels `B29F0BB8` `3B 3F 3F` (+0x1C `2071BB12` on Jason's, 0 on most
+  of Lucia's). The palettes are named in `kit_settings.zmt` (`C31870ED` 182 entries, `D23C8F39` 272; an entry is a
+  name hash and an index byte, no colour). The mod's own grill colours are such kits under a name of their own
+  (`fit/grill_colours.cpp`, `tools/grill_colours.tsv`): the game grill's record with other tint bytes, answered at the
+  kit store lookup `0x65FB0` like the per-character copies.
 
 ## The ped pool (2026-12-15, dev.167)
 
