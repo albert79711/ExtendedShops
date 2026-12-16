@@ -66,6 +66,7 @@ Restart needed: yes
   - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
   - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
+  - Fixed a style that was removed once and worn again later (such as a hair colour) missing from shop previews
   - Fixed a removed NPC make-up staying in the save
   - Fixed styles staying on when two remove tiles were used one right after the other
   - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
