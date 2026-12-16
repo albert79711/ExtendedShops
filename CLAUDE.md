@@ -211,6 +211,7 @@
   together with the README's.
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
+- This file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
 
 ## Licence
 - ExtendedShops is under the PolyForm Strict License 1.0.0 (`LICENSE`, plain words in `docs/TERMS.md` /
@@ -223,4 +224,3 @@
   mod's licence (`.github/CONTRIBUTING.md`).
 - Style kits and their pages come from the game's own kit categories (`tools/gen_appearance_items.py`,
   `tools/style_categories.tsv`), not from other mods' tables.
-- This file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
