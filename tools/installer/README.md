@@ -49,8 +49,13 @@ runner keeps its saves comes from `saves` and `[Save folders]` in [`runners.ini`
 `<data>\<title id>\saves` and `<data>\<title id>\storage` (both are copied), with `<data>` next to the runner
 (LarpCity, CNF-Larp: the folder above `bin`) or `%LOCALAPPDATA%\larp\data` (Vodka). Two runners that share one save
 folder get one backup per install run. If a backup fails (a save is in use), nothing is installed into that runner.
-If no saves are found, the install goes on and says in orange that no backup was made; the runner list shows
-"No saves found" before that.
+If no saves are found, the runner list shows "No saves found" and a **Set save folder** link, and Install asks for
+the folder first (once per runner and run): a text field (type or paste, `%ENV%` works), **Browse**, or **Install
+without backup**. The data folder, the title id folder in it or `saves` / `storage` itself are all taken; a folder
+without saves is refused with a note. The folder is remembered per runner folder in
+`%LOCALAPPDATA%\ExtendedShops\Setup\save folders.ini` (`[Runner]` with `runner =` and `saves =`), so the next Setup,
+the auto-update and `--install` back it up too, before the `runners.ini` places; **Change save folder** edits it and
+an empty field forgets it. A runner installed without a backup gets the orange line in the install log.
 
 ## Look
 

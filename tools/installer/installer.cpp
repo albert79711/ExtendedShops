@@ -508,6 +508,7 @@ struct Runner {
     bool tested = false;      // the mod is known to work with this runner (runners.ini "tested = yes")
     bool unsupported = false; // known not to work (runners.ini "supported = no")
     bool no_saves = false;    // no saves in any "saves" place of runners.ini: the install can't back them up
+    std::wstring own_saves;   // the save folder the player set for this runner, empty if none
 };
 
 // The mod's version as stored in its .asi: a lone "1.0.31" or "1.1.0-dev.51" string. The .asi also holds the oldest
@@ -1332,9 +1333,75 @@ std::vector<std::wstring> save_titles(const std::wstring& data) {
     return out;
 }
 
-// The save folders (larp's "data" folders) this runner may use: every "saves" line that exists and holds saves.
+// Save folders the player set by hand (Runner folders page, "Set save folder"), one per runner folder. They live in
+// %LOCALAPPDATA%\ExtendedShops\Setup\save folders.ini, not beside the Setup: the next Setup, its auto-update and the
+// mod's own update find them there again.
+std::wstring own_save_list_path() {
+    std::wstring local = expand_env(L"%LOCALAPPDATA%");
+    return local.empty() ? std::wstring() : join(local, L"ExtendedShops\\Setup\\save folders.ini");
+}
+
+// The save folder the player set for the runner in `runner_dir`, empty if none.
+std::wstring own_save_folder(const std::wstring& runner_dir) {
+    std::wstring path = own_save_list_path();
+    if (path.empty()) return {};
+    std::wstring want = lower(normalize(runner_dir));
+    std::wstring found;
+    for (const auto& sec : parse_ini(read_file(path, 64 * 1024))) {
+        auto folders = sec.all(L"runner"), saves = sec.all(L"saves");
+        if (!folders.empty() && !saves.empty() && lower(normalize(folders.back())) == want) found = saves.back();
+    }
+    return found;
+}
+
+// Writes (or, with an empty `data`, forgets) the save folder of one runner; the other runners' lines stay.
+bool remember_own_save_folder(const std::wstring& runner_dir, const std::wstring& data, std::wstring& err) {
+    std::wstring path = own_save_list_path();
+    if (path.empty()) {
+        err = L"%LOCALAPPDATA% is not set";
+        return false;
+    }
+    std::wstring want = lower(normalize(runner_dir));
+    std::wstring text = L"; Save folders set in the ExtendedShops Setup, one [Runner] per runner folder.\r\n"
+                        L"; The Setup backs up the saves found there before it installs the mod.\r\n";
+    for (const auto& sec : parse_ini(read_file(path, 64 * 1024))) {
+        auto folders = sec.all(L"runner"), saves = sec.all(L"saves");
+        if (folders.empty() || saves.empty() || lower(normalize(folders.back())) == want) continue;
+        text += L"\r\n[Runner]\r\nrunner = " + folders.back() + L"\r\nsaves  = " + saves.back() + L"\r\n";
+    }
+    if (!data.empty()) text += L"\r\n[Runner]\r\nrunner = " + normalize(runner_dir) + L"\r\nsaves  = " + data + L"\r\n";
+    std::string bytes = narrow(text);
+    if (!make_dirs(parent_of(path))) {
+        err = parent_of(path) + L": " + error_text(GetLastError());
+        return false;
+    }
+    return write_file_atomic(path, bytes.data(), bytes.size(), err);
+}
+
+// The save folder ("data", which holds <title id>\saves) a typed or picked path stands for. larp keeps saves in
+// <data>\<title id>\saves and \storage, and players pick any of these levels: data, the title id folder, or saves /
+// storage itself. Empty when none of them holds saves.
+std::wstring save_folder_from(std::wstring typed) {
+    typed = trim(typed);
+    if (typed.size() >= 2 && typed.front() == L'"' && typed.back() == L'"') typed = trim(typed.substr(1, typed.size() - 2));
+    if (typed.empty()) return {};
+    std::wstring dir = normalize(expand_env(typed));
+    if (dir.empty() || !dir_exists(dir)) return {};
+    std::wstring last = lower(dir.substr(dir.find_last_of(L'\\') + 1));
+    std::vector<std::wstring> tries{dir};
+    if (dir_exists(join(dir, L"saves"))) tries.push_back(parent_of(dir));
+    if (last == L"saves" || last == L"storage") tries.push_back(parent_of(parent_of(dir)));
+    for (const auto& t : tries)
+        if (!t.empty() && !save_titles(t).empty()) return t;
+    return {};
+}
+
+// The save folders (larp's "data" folders) this runner may use: the one the player set by hand first, then every
+// "saves" line that exists and holds saves.
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
+    std::wstring own = own_save_folder(r.dir);
+    if (!own.empty() && dir_exists(own) && !save_titles(own).empty()) out.push_back(normalize(own));
     for (std::wstring line : list.saves_for(lower(r.exe), r.name)) {
         auto put = [&](const std::wstring& key, const std::wstring& value) {
             for (size_t at; (at = line.find(key)) != std::wstring::npos;) line.replace(at, key.size(), value);
@@ -1350,6 +1417,12 @@ std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) 
         if (!known && !save_titles(dir).empty()) out.push_back(dir);
     }
     return out;
+}
+
+// Fills in where the runner's saves are, for the Runner folders page.
+void read_save_state(const RunnerList& list, Runner& r) {
+    r.no_saves = save_folders(list, r).empty();
+    r.own_saves = own_save_folder(r.dir);
 }
 
 // Copies a folder with everything in it. Links are not followed.
@@ -1532,8 +1605,8 @@ bool report_backup(const BackupResult& b, Report report) {
     }
     if (b.none_found) {
         report(InstallStep{false,
-                           L"No saves found in the usual places, so NO save backup was made. If you have saves, copy them "
-                           L"somewhere safe yourself before you play with the mod",
+                           L"No saves found in the usual places, so NO save backup was made. If you have saves, set their "
+                           L"folder on the Runner folders page (Set save folder) and install again",
                            true});
         return true;
     }
@@ -1871,9 +1944,14 @@ enum HotId {
     HOT_UPDATE_GO,      // update popup: Update / Try again
     HOT_UPDATE_CANCEL,  // update popup: Cancel / Continue with this version
     HOT_UPDATE_NOTES,   // update popup: Release notes
+    HOT_SAVES_OK,       // save folder popup: Use this folder
+    HOT_SAVES_BROWSE,   // save folder popup: Browse
+    HOT_SAVES_CANCEL,   // save folder popup: Cancel
+    HOT_SAVES_SKIP,     // save folder popup (at Install): install without a backup
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
+    HOT_SAVES_ROW = 3000,  // a runner row's "Set save folder" link (+ row index)
 };
 
 enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_CHECK, PAGE_COUNT };
@@ -2027,6 +2105,17 @@ struct App {
     UpdateOffer offer;
     std::wstring update_error;         // what the popup says when the update failed
     bool install_after_update = false; // Install was pressed while the check ran: install once it has answered
+
+    // The save folder popup: the player sets where a runner's saves are when the Setup found none.
+    std::wstring saves_dir;            // runner folder it is open for; empty = closed
+    std::wstring saves_name;           // that runner's shown name
+    bool saves_at_install = false;     // opened by Install: closing it with a folder or "without backup" installs
+    std::wstring saves_error;          // why the typed folder can't be used
+    std::set<std::wstring> saves_skipped;  // runner folders (lower case) the player installs into without a backup
+    HWND saves_edit = nullptr;         // the text field (a real edit box, so typing and pasting work as anywhere)
+    HFONT saves_font = nullptr;
+    HBRUSH saves_brush = nullptr;
+    RECT saves_edit_at{};              // where the field was placed last
 
     float s(float v) const { return v * dpi; }
 };
@@ -2762,6 +2851,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
             else if (g.uninstall) add(L"Not installed");
             if (!g.uninstall && r.no_saves) add(L"No saves found");
+            else if (!g.uninstall && !r.own_saves.empty()) add(L"Saves in " + r.own_saves);
             if (r.running) add(L"Running");
             // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
             // path, on two lines when it is long (Nico 2026-12-15: never cut it).
@@ -2779,13 +2869,26 @@ void draw_folder(Graphics& gc, float W, float H) {
                 const Color& pc = r.unsupported ? kBad : r.tested ? kGood : kWarn;
                 mx += pill(gc, label, pc, tx, row.Y + g.s(31)) + g.s(10);
             }
+            // Where the saves are: set by hand when the Setup found none, or changed when set before.
+            std::wstring saves_link;
+            if (!g.uninstall && r.no_saves) saves_link = L"Set save folder";
+            else if (!g.uninstall && !r.own_saves.empty()) saves_link = L"Change save folder";
+            float lw = saves_link.empty() ? 0 : text_width(gc, saves_link, g_fonts.meta.get()) + g.s(12);
             text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
-                 RectF(mx, row.Y + g.s(32), right - mx, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
+                 RectF(mx, row.Y + g.s(32), right - mx - lw, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
             text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(52), right - tx, g.s(38)), StringAlignmentNear,
                  StringAlignmentNear);
             RectF hit = row;
             hit.Intersect(g.list_rect);
             if (usable) hot(hit, id);
+            if (!saves_link.empty()) {
+                int lid = HOT_SAVES_ROW + (int)i;
+                RectF lr(right - lw, row.Y + g.s(30), lw, g.s(22));
+                text(gc, saves_link, g_fonts.meta.get(), g.hover == lid ? kText : kPink, lr, StringAlignmentFar,
+                     StringAlignmentCenter, true);
+                lr.Intersect(g.list_rect);
+                if (lr.Height > 0) hot(lr, lid);
+            }
         }
         gc.ResetClip();
         if (g.scroll_max > 0) {
@@ -3288,6 +3391,90 @@ void draw_update_popup(Graphics& gc, float W, float H) {
     }
 }
 
+bool saves_popup_open() { return !g.saves_dir.empty() && !g.intro && !g.installing && !g.uninstall; }
+
+// The save folder popup: what the Setup needs, a text field for the folder (placed over the panel as a real edit
+// box), Browse, and the buttons. Drawn like the update popup; the page under it can't be clicked.
+void draw_saves_popup(Graphics& gc, float W, float H) {
+    g.hots.clear();
+    SolidBrush dim(Color(179, 12, 12, 18));
+    gc.FillRectangle(&dim, 0.0f, 0.0f, W, H);
+    const float pad = g.s(30), cw = std::min(g.s(620), W - g.s(32)), tw = cw - pad * 2;
+    std::wstring title = upper(L"Where are your saves?");
+    std::wstring body =
+        g.saves_at_install
+            ? L"No saves of " + g.saves_name + L" were found in the usual places, so the Setup can't back them up before "
+                  L"it installs the mod. Set the folder that holds them, or install without a backup if you have no saves yet."
+            : L"The Setup backs up the saves of " + g.saves_name + L" before each install. Set the folder that holds them.";
+    std::wstring hint = L"Larp and its forks keep saves in data\\<number>\\saves (Vodka: %LOCALAPPDATA%\\larp\\data). Pick "
+                        L"the data folder, the number folder or saves itself. An empty field forgets a folder set earlier.";
+    const float icon = g.s(54), head_x = icon + g.s(16), head_w = tw - head_x, field_h = g.s(42);
+    float title_h = text_height(gc, title, g_fonts.caps_title.get(), head_w);
+    float head_h = std::max(icon, g.s(20) + title_h);
+    float h = pad + g.s(6) + head_h + g.s(14) + text_height(gc, body, g_fonts.body.get(), tw) + g.s(18) + field_h + g.s(10) +
+              text_height(gc, hint, g_fonts.small.get(), tw);
+    if (!g.saves_error.empty()) h += g.s(10) + text_height(gc, g.saves_error, g_fonts.small.get(), tw);
+    h += g.s(24) + g.s(42) + pad;
+
+    RectF card((W - cw) / 2, (H - h) / 2, cw, h);
+    panel(gc, card, true);
+    float x = card.X + pad, y = card.Y + pad + g.s(6);
+    if (Image* es = g.pics[PIC_ES_ICON].get()) gc.DrawImage(es, RectF(x, y + (head_h - icon) / 2, icon, icon));
+    float hy = y + (head_h - g.s(20) - title_h) / 2;
+    text(gc, upper(L"Save folder"), g_fonts.caps_small.get(), kTeal, RectF(x + head_x, hy, head_w, g.s(20)),
+         StringAlignmentNear, StringAlignmentNear, true);
+    text(gc, title, g_fonts.caps_title.get(), kText, RectF(x + head_x, hy + g.s(20), head_w, title_h + g.s(4)));
+    y += head_h + g.s(14);
+    y += text(gc, body, g_fonts.body.get(), kText2, RectF(x, y, tw, 10000)) + g.s(18);
+
+    // the field: a dark slanted plate with a pink edge at the left; the edit box sits inside it, Browse beside it
+    float bw = button_width(gc, L"Browse");
+    button(gc, RectF(x + tw - bw, y, bw, field_h), L"Browse", HOT_SAVES_BROWSE, false, true);
+    RectF field(x, y, tw - bw - g.s(12), field_h);
+    SolidBrush back(kCard);
+    slant_fill(gc, field, g.s(8), back);
+    SolidBrush edge(kAccent);
+    gc.FillRectangle(&edge, field.X + g.s(4), field.Y + g.s(8), g.s(3), field.Height - g.s(16));
+    int eh = (int)g.s(22);
+    g.saves_edit_at = RECT{(LONG)(field.X + g.s(18)), (LONG)(field.Y + (field_h - eh) / 2), (LONG)(field.X + field.Width - g.s(14)),
+                           (LONG)(field.Y + (field_h - eh) / 2) + eh};
+    y += field_h + g.s(10);
+    y += text(gc, hint, g_fonts.small.get(), kMuted, RectF(x, y, tw, 10000));
+    if (!g.saves_error.empty()) {
+        y += g.s(10);
+        text(gc, g.saves_error, g_fonts.small.get(), kWarn, RectF(x, y, tw, 10000));
+    }
+
+    float by = card.Y + card.Height - pad - g.s(42), rx = x + tw;
+    auto right = [&](const std::wstring& label, int id, bool primary) {
+        float w = button_width(gc, label);
+        rx -= w;
+        button(gc, RectF(rx, by, w, g.s(42)), label, id, primary, true);
+        rx -= g.s(10);
+    };
+    right(L"Use this folder", HOT_SAVES_OK, true);
+    if (g.saves_at_install) right(L"Install without backup", HOT_SAVES_SKIP, false);
+    right(L"Cancel", HOT_SAVES_CANCEL, false);
+}
+
+// Puts the popup's edit box where draw_saves_popup left room for it, or hides it.
+void place_saves_edit() {
+    if (!g.saves_edit) return;
+    bool show = saves_popup_open() && g.update != UPDATE_OFFER && g.update != UPDATE_DOWNLOADING &&
+                g.update != UPDATE_VERIFYING && g.update != UPDATE_STARTING && g.update != UPDATE_FAILED;
+    if (!show) {
+        if (IsWindowVisible(g.saves_edit)) ShowWindow(g.saves_edit, SW_HIDE);
+        return;
+    }
+    RECT now;
+    GetWindowRect(g.saves_edit, &now);
+    MapWindowPoints(nullptr, g.hwnd, reinterpret_cast<POINT*>(&now), 2);
+    const RECT& at = g.saves_edit_at;
+    if (!IsWindowVisible(g.saves_edit) || now.left != at.left || now.top != at.top || now.right != at.right ||
+        now.bottom != at.bottom)
+        SetWindowPos(g.saves_edit, HWND_TOP, at.left, at.top, at.right - at.left, at.bottom - at.top, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+}
+
 void paint(HDC hdc, const RECT& rc) {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0 || !g_back.make(W, H)) return;
@@ -3324,6 +3511,7 @@ void paint(HDC hdc, const RECT& rc) {
             draw_sidebar(gc, (float)H);
             draw_bar(gc, (float)W, (float)H);
             draw_showcase(gc, (float)W, (float)H);
+            if (saves_popup_open()) draw_saves_popup(gc, (float)W, (float)H);
             if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
             gc.Flush(FlushIntentionSync);
             if (g.intro && g_ui.make(W, H)) {
@@ -3341,10 +3529,11 @@ void paint(HDC hdc, const RECT& rc) {
         draw_intro(gc, (float)W, (float)H);
     }
     BitBlt(hdc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
+    place_saves_edit();
 }
 
 void tick_progress() {
-    if (update_popup_open()) return;  // the bar sits under the dimmed page
+    if (update_popup_open() || saves_popup_open()) return;  // the bar sits under the dimmed page
     if (kShowW <= 0 || g.show_fade.from || g.progress_rect.Width <= 0) return;
     RECT rc;
     GetClientRect(g.hwnd, &rc);
@@ -3456,7 +3645,7 @@ void on_scanned(std::pair<RunnerList, std::vector<Runner>>* result) {
         if (!there && old.source == L"picked by you") merged.push_back(old);
     }
     g.runners = std::move(merged);
-    for (auto& r : g.runners) r.no_saves = save_folders(g.list, r).empty();
+    for (auto& r : g.runners) read_save_state(g.list, r);
     if (g.uninstall) {
         // Only folders that hold the mod are worth listing here (Nico 2026-12-13).
         std::erase_if(g.runners, [](const Runner& r) { return !r.es_installed; });
@@ -3529,7 +3718,7 @@ void add_folder() {
         r.checked = true;
     }
     r.source = L"picked by you";
-    r.no_saves = save_folders(g.list, r).empty();
+    read_save_state(g.list, r);
     if (g.uninstall && !r.es_installed) {
         MessageBoxW(g.hwnd, (L"ExtendedShops is not installed in\n" + r.dir).c_str(), L"ExtendedShops",
                     MB_OK | MB_ICONINFORMATION);
@@ -3544,6 +3733,124 @@ void add_folder() {
     g.runners.insert(g.runners.begin(), r);
     g.scroll = 0;
     redraw();
+}
+
+// ---- the save folder popup ----
+void open_saves_popup(const Runner& r, bool at_install) {
+    g.saves_dir = r.dir;
+    g.saves_name = r.version.empty() ? r.name : r.name + L" " + r.version;
+    g.saves_at_install = at_install;
+    g.saves_error.clear();
+    if (!g.saves_edit) {
+        g.saves_edit = CreateWindowExW(0, L"EDIT", L"", WS_CHILD | ES_AUTOHSCROLL, 0, 0, 10, 10, g.hwnd, nullptr,
+                                       GetModuleHandleW(nullptr), nullptr);
+        g.saves_font = CreateFontW(-(int)g.s(15), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                                   CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+        g.saves_brush = CreateSolidBrush(RGB(kCard.GetR(), kCard.GetG(), kCard.GetB()));
+        SendMessageW(g.saves_edit, WM_SETFONT, reinterpret_cast<WPARAM>(g.saves_font), TRUE);
+        SendMessageW(g.saves_edit, EM_SETLIMITTEXT, 1024, 0);
+    }
+    SetWindowTextW(g.saves_edit, r.own_saves.c_str());
+    redraw();
+    UpdateWindow(g.hwnd);  // places the field
+    SetFocus(g.saves_edit);
+    SendMessageW(g.saves_edit, EM_SETSEL, 0, -1);
+}
+
+void close_saves_popup() {
+    g.saves_dir.clear();
+    g.saves_error.clear();
+    if (g.saves_edit) ShowWindow(g.saves_edit, SW_HIDE);
+    SetFocus(g.hwnd);
+    redraw();
+}
+
+std::wstring saves_field_text() {
+    if (!g.saves_edit) return {};
+    int n = GetWindowTextLengthW(g.saves_edit);
+    std::wstring t(n + 1, L'\0');
+    t.resize(GetWindowTextW(g.saves_edit, t.data(), n + 1));
+    return t;
+}
+
+void continue_install_after_saves();
+
+// "Use this folder": checks the field, remembers the folder (an empty field forgets it) and closes the popup.
+void use_saves_field() {
+    std::wstring typed = trim(saves_field_text());
+    std::wstring data;
+    if (!typed.empty()) {
+        data = save_folder_from(typed);
+        if (data.empty()) {
+            std::wstring dir = expand_env(typed);
+            if (dir.size() >= 2 && dir.front() == L'"' && dir.back() == L'"') dir = dir.substr(1, dir.size() - 2);
+            g.saves_error = dir_exists(dir) ? L"No saves in this folder. Pick the folder that holds <number>\\saves "
+                                              L"(the data folder), the number folder or saves itself."
+                                            : L"This folder doesn't exist.";
+            redraw();
+            return;
+        }
+    }
+    std::wstring err;
+    if (!remember_own_save_folder(g.saves_dir, data, err)) {
+        g.saves_error = L"Could not remember the folder: " + err;
+        redraw();
+        return;
+    }
+    std::wstring dir = lower(normalize(g.saves_dir));
+    for (auto& r : g.runners)
+        if (lower(normalize(r.dir)) == dir) read_save_state(g.list, r);
+    bool install = g.saves_at_install;
+    close_saves_popup();
+    if (install) continue_install_after_saves();
+}
+
+// "Browse": the folder picker starts in the typed folder (or where larp keeps saves) and fills the field.
+void browse_saves_folder() {
+    IFileOpenDialog* dlg = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) return;
+    DWORD opts = 0;
+    dlg->GetOptions(&opts);
+    dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dlg->SetTitle(L"Pick the folder with your saves");
+    for (std::wstring start : {expand_env(trim(saves_field_text())), expand_env(L"%LOCALAPPDATA%\\larp\\data"), g.saves_dir}) {
+        if (start.empty() || !dir_exists(start)) continue;
+        IShellItem* at = nullptr;
+        if (SUCCEEDED(SHCreateItemFromParsingName(normalize(start).c_str(), nullptr, IID_PPV_ARGS(&at)))) {
+            dlg->SetFolder(at);
+            at->Release();
+        }
+        break;
+    }
+    std::wstring picked;
+    if (SUCCEEDED(dlg->Show(g.hwnd))) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dlg->GetResult(&item))) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                picked = path;
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+    }
+    dlg->Release();
+    if (picked.empty()) {
+        SetFocus(g.saves_edit);
+        return;
+    }
+    SetWindowTextW(g.saves_edit, picked.c_str());
+    use_saves_field();
+}
+
+// Before an install: a ticked runner without saves found asks for its save folder once per run.
+bool ask_for_missing_saves() {
+    for (const auto& r : g.runners)
+        if (r.checked && r.no_saves && !g.saves_skipped.count(lower(normalize(r.dir)))) {
+            open_saves_popup(r, true);
+            return true;
+        }
+    return false;
 }
 
 void start_uninstall() {
@@ -3587,6 +3894,7 @@ void set_uninstall_mode(bool on) {
 }
 
 void start_install() {
+    if (ask_for_missing_saves()) return;
     std::wstring newer;
     for (auto& r : g.runners)
         if (r.checked && r.es_newer) newer += L"\n" + r.dir + L"  (" + widen(r.es_version) + L")";
@@ -3810,6 +4118,10 @@ bool install_waits_for_update_check() {
     return true;
 }
 
+void continue_install_after_saves() {
+    if (!install_waits_for_update_check()) start_install();
+}
+
 void on_update_wait_over() {
     KillTimer(g.hwnd, kUpdateWaitTimer);
     if (g.update == UPDATE_CHECKING) close_update_popup();
@@ -3877,6 +4189,11 @@ void on_click(int id) {
         redraw();
         return;
     }
+    if (id >= HOT_SAVES_ROW) {
+        size_t i = id - HOT_SAVES_ROW;
+        if (i < g.runners.size()) open_saves_popup(g.runners[i], false);
+        return;
+    }
     if (id >= HOT_ROW) {
         size_t i = id - HOT_ROW;
         if (i < g.runners.size()) g.runners[i].checked = !g.runners[i].checked;
@@ -3916,6 +4233,15 @@ void on_click(int id) {
     case HOT_REMOVE_VISE_TOGGLE: g.remove_vise = !g.remove_vise; break;
     case HOT_CANCEL: PostMessageW(g.hwnd, WM_CLOSE, 0, 0); break;
     case HOT_ADD: add_folder(); break;
+    case HOT_SAVES_OK: use_saves_field(); break;
+    case HOT_SAVES_BROWSE: browse_saves_folder(); break;
+    case HOT_SAVES_CANCEL: close_saves_popup(); break;
+    case HOT_SAVES_SKIP: {
+        g.saves_skipped.insert(lower(normalize(g.saves_dir)));
+        close_saves_popup();
+        continue_install_after_saves();
+        break;
+    }
     case HOT_RESCAN: start_scan(); break;
     case HOT_VISE_TOGGLE: g.install_vise = !g.install_vise; break;
     case HOT_VISE: open_url(kViseUrl); break;
@@ -4024,8 +4350,16 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         g.pressed = HOT_NONE;
         return 0;
     }
+    case WM_CTLCOLOREDIT:
+        if (reinterpret_cast<HWND>(lp) == g.saves_edit && g.saves_brush) {
+            HDC dc = reinterpret_cast<HDC>(wp);
+            SetTextColor(dc, RGB(kText.GetR(), kText.GetG(), kText.GetB()));
+            SetBkColor(dc, RGB(kCard.GetR(), kCard.GetG(), kCard.GetB()));
+            return reinterpret_cast<LRESULT>(g.saves_brush);
+        }
+        break;
     case WM_MOUSEWHEEL: {
-        if (update_popup_open()) return 0;
+        if (update_popup_open() || saves_popup_open()) return 0;
         float d = -GET_WHEEL_DELTA_WPARAM(wp) / 120.0f * g.s(60);
         if (g.page == PAGE_FOLDER) g.scroll = std::clamp(g.scroll + d, 0.0f, g.scroll_max);
         if (g.page >= PAGE_INSTALL && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
@@ -4040,6 +4374,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (update_popup_open()) {
             on_update_key(wp);
             redraw();
+            return 0;
+        }
+        if (saves_popup_open()) {
+            if (wp == VK_RETURN) on_click(HOT_SAVES_OK);
+            else if (wp == VK_ESCAPE) on_click(HOT_SAVES_CANCEL);
             return 0;
         }
         if (wp == VK_RETURN) {
@@ -4279,7 +4618,8 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         ReleaseDC(nullptr, screen);
         g_fonts.make(g.dpi);
 
-        DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
+        // WS_CLIPCHILDREN: the window's own drawing leaves the save folder field alone
+        DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
         RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1400), (LONG)g.s(kIsUninstaller ? 700 : 920)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
@@ -4310,6 +4650,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
 
         MSG m;
         while (GetMessageW(&m, nullptr, 0, 0) > 0) {
+            // Enter and Escape in the save folder field act as the popup's buttons (and don't beep).
+            if (m.message == WM_KEYDOWN && m.hwnd == g.saves_edit && (m.wParam == VK_RETURN || m.wParam == VK_ESCAPE)) {
+                if (!update_popup_open()) on_click(m.wParam == VK_RETURN ? HOT_SAVES_OK : HOT_SAVES_CANCEL);
+                continue;
+            }
             TranslateMessage(&m);
             DispatchMessageW(&m);
         }
