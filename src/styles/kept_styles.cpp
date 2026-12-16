@@ -1116,6 +1116,20 @@ bool is_base_face_kit(uint32_t k)
     return is_base_brow_kit(k) || is_base_lash_kit(k) || k == 0x776B20B8 || k == 0x72C83830;
 }
 
+// A style filed under brows that draws brows of its own. Some draw none: a colour or texture on the face (776B20B8 /
+// 72C83830), or only lashes (28F74D48 from the brows page, Nico 2026-12-16 16:35: counted as brows, Lucia's own brows
+// never came back after a random roll that had taken them out). A style with part models the face-part table does not
+// know counts as brows.
+bool brows_style_draws_brows(uint32_t k)
+{
+    AppearanceItem a{};
+    if (!describe(k, a) || a.group != StyleGroup::Brows || body_fit_kit_model_count(k) == 0)
+        return false;
+    const std::vector<uint8_t> parts = body_fit_face_parts({k});
+    const uint8_t face = parts.empty() ? 0 : parts[0];
+    return (face & 2) || face == 0;
+}
+
 // 1 = some kit of the list other than a base kit brings lashes, 2 = brows
 uint8_t style_face_parts(const std::vector<uint32_t>& kits)
 {
@@ -1188,11 +1202,8 @@ bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
 {
     if (face & 2)
         return true;
-    return std::any_of(look.begin(), look.end(), [](uint32_t k) {
-        AppearanceItem a{};
-        return is_base_brow_kit(k) ||
-               (describe(k, a) && a.group == StyleGroup::Brows && body_fit_kit_model_count(k) != 0);
-    });
+    return std::any_of(look.begin(), look.end(),
+                       [](uint32_t k) { return is_base_brow_kit(k) || brows_style_draws_brows(k); });
 }
 
 // The character's own base brows and lashes in the look the mod loads: out where a style of the look brings its own

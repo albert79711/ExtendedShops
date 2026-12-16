@@ -108,8 +108,9 @@ public:
     void switch_at(int x, int y, bool on, bool selected);
     int switch_width() const { return u_ * 58 / 10; }
     int switch_height() const { return u_ * 26 / 10; }
-    // A white key cap with dark text; returns its width (draw = false measures)
-    int keycap(int x, int y, int h, const std::wstring& t, bool draw = true);
+    // A white key cap with dark text; returns its width (draw = false measures). `on_light`: on a light ground (the
+    // white bar of the row under the cursor) the cap is ink with white text, so it does not vanish in the bar.
+    int keycap(int x, int y, int h, const std::wstring& t, bool draw = true, bool on_light = false);
     // A big title: Permanent Marker letters, white with an ink outline and shadow, over the pink brush stroke.
     // Returns its size.
     SIZE marker_title(int x, int y, const std::wstring& t, int tenths, bool draw = true);

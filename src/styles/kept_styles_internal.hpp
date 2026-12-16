@@ -232,6 +232,7 @@ extern bool g_dress_quiet;
 bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
 bool is_base_face_kit(uint32_t k);
+bool brows_style_draws_brows(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 // Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it
 size_t leave_base_face_kits_out(uint32_t coll, uint8_t face);
