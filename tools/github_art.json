@@ -35,6 +35,26 @@
     ],
     "line": "For Jason and Lucia · 5,000+ NPC styles · no trainer menu"
   },
+  "portwatch": {
+    "background": "hero",
+    "left": [
+      "hero",
+      880,
+      10,
+      -40
+    ],
+    "right": [
+      "screenshots",
+      900,
+      10,
+      -60
+    ],
+    "title": [
+      "All of Leonida's styles",
+      "in its own shops"
+    ],
+    "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
+  },
   "sections": [
     {
       "file": "installation",
