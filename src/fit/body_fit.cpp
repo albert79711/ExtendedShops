@@ -637,6 +637,36 @@ void stream_test_line(const char* line)
                 }
         }
         snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
+    } else if (!strcmp(cmd, "kitparts") && n >= 2) {
+        // dev.291: a kit record's chain (kit -> base -> ...) with each record's part models, to check own kits
+        std::string text = "stream test: kitparts";
+        uint32_t k = uint32_t(strtoul(a, nullptr, 16));
+        for (int depth = 0; k && depth < 4; ++depth) {
+            const uintptr_t rec = kit_record(k);
+            char part[96];
+            snprintf(part, sizeof part, " | %08X rec %llX", k, (unsigned long long)rec);
+            text += part;
+            if (!rec)
+                break;
+            uint32_t base = 0, cnt = 0;
+            uintptr_t parts = 0;
+            if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+                break;
+            snprintf(part, sizeof part, " base %08X parts %u:", base, cnt);
+            text += part;
+            for (uint32_t i = 0; i < cnt && i < 6 && parts; ++i) {
+                uint32_t slot = 0;
+                uint64_t model = 0;
+                if (rd(parts + size_t(i) * 184, slot) && rd(parts + size_t(i) * 184 + 8, model)) {
+                    snprintf(part, sizeof part, " %08X=%016llX", slot, (unsigned long long)model);
+                    text += part;
+                }
+            }
+            k = base;
+        }
+        if (g_log)
+            g_log(text);
+        return;
     } else if (!strcmp(cmd, "state") && n >= 2) {
         snprintf(out, sizeof out, "stream test: state %s", load_state(strtoull(a, nullptr, 16)).c_str());
     } else {

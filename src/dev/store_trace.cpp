@@ -992,11 +992,57 @@ uint32_t own_kit_for_build(uint32_t kit)
     return 0;
 }
 
+// dev.291: what the filled kit object of a swapped kit holds, per body, so the log tells whether Lucia's look gets
+// the copy and Jason's the original without asking in game (kit object +0x10: the part's model, from part +8).
+struct KitFillSeen {
+    std::atomic<uint32_t> kit{0}, part{0}, count{0};
+    std::atomic<uint64_t> model{0};
+};
+KitFillSeen g_fill_seen_female, g_fill_seen_male, g_fill_seen_other;
+
+void note_kit_fill(uint32_t kit, uint32_t part, const uint8_t* kit_object)
+{
+    const uint64_t key = t_look_object ? *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0) : 0;
+    KitFillSeen& seen = key == kFemaleLookKey ? g_fill_seen_female
+                        : key == kMaleLookKey ? g_fill_seen_male
+                                              : g_fill_seen_other;
+    seen.kit.store(kit, std::memory_order_relaxed);
+    seen.part.store(part, std::memory_order_relaxed);
+    seen.model.store(*reinterpret_cast<const uint64_t*>(kit_object + 0x10), std::memory_order_relaxed);
+    seen.count.fetch_add(1, std::memory_order_relaxed);
+}
+
+bool is_listed_kit(uint32_t kit)
+{
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_kit_swaps[i].kit == kit || g_kit_swaps[i].female == kit || g_kit_swaps[i].male == kit)
+            return true;
+    return false;
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8_t* kit_object)
 {
     GameCallMark mark("dev", "kit swap: fill kit object");
     const uint32_t own = own_kit_for_build(kit);
-    return g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+    const uint64_t r = g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+    if (is_listed_kit(kit))
+        note_kit_fill(own ? own : kit, a3, kit_object);
+    return r;
+}
+
+void log_kit_fills_seen()
+{
+    const std::pair<const char*, KitFillSeen*> bodies[] = {
+        {"female", &g_fill_seen_female}, {"male", &g_fill_seen_male}, {"no body key", &g_fill_seen_other}};
+    for (const auto& [name, seen] : bodies)
+        if (const uint32_t count = seen->count.exchange(0)) {
+            char line[200];
+            snprintf(line, sizeof line,
+                     "kit swap: %s look: %u kit objects of listed kits, last kit %08X part %08X model %016llX", name,
+                     count, seen->kit.load(), seen->part.load(), (unsigned long long)seen->model.load());
+            log(line);
+        }
 }
 
 void kit_swap_tick()
@@ -1056,6 +1102,7 @@ void kit_swap_tick()
     if (ff || fm || fx)
         log("kit swap: kit objects filled from own kits for " + std::to_string(ff) + " female and " +
             std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
+    log_kit_fills_seen();
 }
 
 void look_body_tick()
