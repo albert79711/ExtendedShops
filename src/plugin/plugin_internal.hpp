@@ -15,7 +15,6 @@
 #include "shop/item_tables.hpp"
 #include "styles/tattoo_camera.hpp"
 #include "styles/hair_variants.hpp"
-#include "fit/skeleton_probe.hpp"
 #include "dev/game_dump.hpp"
 #include "dev/store_trace.hpp"
 #include "fit/body_fit.hpp"

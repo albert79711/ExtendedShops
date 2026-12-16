@@ -816,10 +816,12 @@ Artefakt hoch.
 
 <img src="images/readme/section-credits.de.jpg" alt="Credits und Lizenz" width="100%">
 
-Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook, den Z-ROX-Trainer-Daten und
-gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+Gemacht von iMex6K, gebaut mit Hilfe von Claude. Danke an die Autoren von VISE, MinHook und gta6-runtime-hashes. Siehe [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Lizenziert unter der [GNU General Public License v3.0](../LICENSE) (die Style-Tabellen stammen aus GPL-3.0-Daten).
+Lizenziert unter der [PolyForm Strict License 1.0.0](../LICENSE): kostenlos nutzbar, der Quellcode ist zum Lesen da, darf
+aber ohne schriftliche Erlaubnis des Autors nicht geändert, wiederverwendet oder anderswo hochgeladen werden. Was das
+im Klartext heißt: [Nutzungsbedingungen](TERMS.de.md). Versionen bis einschließlich 1.1.2 erschienen unter der GNU
+General Public License v3.0, die für diese Kopien weiter gilt.
 
 <a name="urheberrecht-und-hinweise"></a>
 

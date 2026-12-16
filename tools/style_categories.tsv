@@ -1,0 +1,37 @@
+# The mod's own sorting of the game's kit categories into style groups and pages (2026-12-16, read off the kit
+# categories of the game's style items). gen_appearance_items.py takes every kit of these categories.
+# Pages: 0 hairstyles, 1 hair colours, 2 hair accessories, 3 beards, 4 beard colours, 5 moustaches,
+# 6 moustache colours, 7 brows, 8 brow colours, 9 lashes, 10 brow extras, 11-17 make-up layers (11 face,
+# 12 eyes, 13 lips, 14 cheeks, 15-17 other layers), 18 nails, 19 nail extras, 20 face tattoos, 21-23 head tattoos
+# by part, 45 grillz. Page 24 (tattoos below the head) and piercings are given by the NPC style tables, not here.
+# category	group	page
+864B03AE	Hair	0
+83BC550A	Hair	1
+5438003C	Hair	2
+44D2709F	FacialHair	3
+435C1AA9	FacialHair	4
+1A19EE85	FacialHair	5
+9B1A6338	FacialHair	6
+7C50AD43	Brows	7
+BC5D1108	Brows	8
+83A664E7	Brows	9
+BB5A1E47	Brows	10
+9F7CE58F	Makeup	11
+8CBFFD53	Makeup	12
+424F80A0	Makeup	13
+83973CBA	Makeup	14
+F43D8A9D	Makeup	14
+0242A48F	Makeup	15
+637BC818	Makeup	16
+B451C220	Makeup	17
+B7F3ECA1	Nails	18
+C9469A2B	Nails	19
+419601B4	Tattoos	20
+D9BEBEF6	Tattoos	20
+9B5A9421	Tattoos	20
+F97FA983	Tattoos	20
+61CBF41F	Tattoos	20
+69DABB8B	Tattoos	21
+0D1F1B4D	Tattoos	22
+399A9C28	Tattoos	23
+B1B19590	Grills	45

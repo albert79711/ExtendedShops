@@ -53,13 +53,13 @@ Lists of every style item and NPC style the mod knows, with names, kinds, shops 
   bytes: 16 control bytes, 16 slots `{u32 hash, u32 record index, u32}`), +0x28 ready flag.
 - A tattoo's pose and camera in the studio come from `MISC::_GET_KIT_PROPERTY_VALUES`. Answering it for an own
   item of the same list gives foreign tattoos the right pose.
-- **NPC-only kits are streamed with NPCs.** The 30 Z-ROX "Tattoos/Face" kits are only in the kit store while an NPC
+- **NPC-only kits are streamed with NPCs.** The 30 "Tattoos/Face" kits (page 20) are only in the kit store while an NPC
   wearing them exists. Nine models together wear all of them: `g_m_m_m7mara_00`, `g_m_m_koltandassoc_00`,
   `cmp_weedg_f_00`, `csc_mom_msevn_m_00`, `g_m_m_koltandassoc_ldr_00`, `s_f_x_dt_tattoopatron_00`,
   `cmp_kdock_m_00`, `ie_gangi_f_00`, `s_f_x_pg_pearlhousesalon_00`. Ped model hash = first half of MurmurHash3 x64
   128 (seed 0) of the name; character kit = `joaat(name)`. `REQUEST_MODEL` loads the model but not its kits, and
   `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT` crashes when the kit is not in the store yet.
-- Barber beard items are not Z-ROX kits and have no kit category. Z-ROX pages for facial hair: 3 beards,
+- Barber beard items are not appearance-table kits and have no kit category. Style pages for facial hair: 3 beards,
   4 beard colours, 5 moustaches, 6 moustache colours.
 
 ## Purchases
@@ -415,7 +415,7 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - Forcing `_INVENTORY_VALIDATE_ITEM_LIST` to 0 without the unlock check: "Purchased", but nothing booked.
 - Swapping the hairstyle the barber puts back on when leaving the chair: the game dresses from the inventory again
   later.
-- Z-ROX tattoo zones (sub pages) for NPC tattoos: they do not match the studio's zones; the kit category does.
+- Head tattoo pages (20-23) for NPC tattoos: they do not match the studio's zones; the kit category does.
 - Unloading a hot-reloaded plugin while game threads may still be in its detours: pin the module and only disable
   the hooks.
 - Per-item texts through the text lookup, decided by the order of lookups: the menu looks a shared label up once and

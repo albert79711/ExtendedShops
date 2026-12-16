@@ -5,10 +5,11 @@
 | MinHook by Tsuda Kageyu | `third_party/minhook/` | BSD-2-Clause (see `LICENSE.txt` there) |
 | VISE plugin header (`vise.h`, `vise.hpp`) by letilav0 | `third_party/vise/` | MIT (see `LICENSE` there) |
 | vise-menu extension ABI (mirrored struct) by letilav0 | `src/plugin/vise_menu_ext.hpp` | MIT |
-| Z-ROX appearance table by KLVS and the Z-ROX contributors, as shipped in the Modmee Character Editor | generated into `src/generated/appearance_items.hpp`, `src/generated/virtual_hair.hpp`, `src/generated/virtual_styles.hpp` | GPL-3.0-or-later |
+| Kit list with the game's kit categories (`data/item_links/ped_kits.tsv`) of [gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes), read from the running game | generated into `src/generated/appearance_items.hpp` by `tools/gen_appearance_items.py` (which category is which style page: `tools/style_categories.tsv`, the mod's own) | shared for modding research, credit welcome |
 | Real piercing item hashes from the Kerosene / VISE wardrobe data, as shipped in Modmee (used to find the piercing kit categories) | `tools/gen_virtual_styles.py` | MIT |
 
-No code of the Modmee Character Editor is used. Its "re-apply the look after loading" idea inspired
+No code or data of the Modmee Character Editor or of the Z-ROX trainer data is used (since 1.1.3; the style tables of
+earlier versions came from the Z-ROX data). Its "re-apply the look after loading" idea inspired
 `kept_styles.cpp`, which is an own implementation on the game's outfit collection natives.
 
 Methods, hashes and offsets were found with help from:

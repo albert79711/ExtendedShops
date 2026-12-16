@@ -183,7 +183,7 @@ const AppearanceItem* find_in(const AppearanceItem* begin, const AppearanceItem*
     return it != end && it->hash == kit ? it : nullptr;
 }
 
-// Group and Z-ROX page of a style, nullptr when unknown.
+// Group and page (tools/style_categories.tsv) of a style, nullptr when unknown.
 bool describe(uint32_t kit, AppearanceItem& out)
 {
     if (is_virtual_hair(kit)) {
@@ -201,7 +201,7 @@ bool describe(uint32_t kit, AppearanceItem& out)
     return false;
 }
 
-// The hairstyles the game's barbers sell. The appearance table (Z-ROX data) holds the NPC hairstyles and the hair
+// The hairstyles the game's barbers sell. The appearance table holds the NPC hairstyles and the hair
 // colours, not these: before 1.0.21 a bought game hairstyle was no hairstyle to the mod, so the head counted as bare
 // and the own hairstyle worn before went back on outside the barber (issue #146, Vodka log 2026-12-14 15:42:53).
 // The kit list of character_kits_streamed.zmt marks them; a game hairstyle's item key is its kit key.
@@ -227,7 +227,7 @@ std::vector<uint32_t> game_hairstyles()
 }
 
 // Styles that sit in the same place on the body replace each other: one hairstyle, one beard, one hair colour ...
-// Tattoos and piercings go by their kit category (the exact body position), the rest by Z-ROX group and page.
+// Tattoos and piercings go by their kit category (the exact body position), the rest by group and page.
 uint64_t slot_of(uint32_t kit)
 {
     AppearanceItem a{};
