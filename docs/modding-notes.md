@@ -115,6 +115,18 @@ The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native
 Our first own dressing attempt (`REQUEST` / `COPY` / `INSERT` / `_ADD_INVENTORY_ITEM_TO_PED` straight after a
 purchase) crashed the game; skipping the load step is the likely reason.
 
+### Scene looks (2026-12-16, not proven in game)
+
+The shared script builds a look for a ped in `func_75F1E8` (shared.cs ~1340870): from the ped's base outfit
+(`_COPY_PED_BASE_OUTFIT_TO_COLLECTION`, which leaves out appearance items such as hair), from one of the character's
+stored outfits (`_GET_HANDLE_OF_PERSCHAR_OUTFIT` + `_GET_ELEMENTS_OF_OUTFIT`), or from the ped's appearance only;
+then removes items by tag and puts it on with `MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED` or
+`..._AND_OVERRIDES_...` (`func_75FA62`). Argument cells of those handlers: `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED`
+(u32 collection, cell, ped in cells 2-3, u32 flags), `..._AND_OVERRIDES_...` (collection, cell, ped 2-3, two override
+collections, flags), `PED::_SET_PRESET_OUTFIT_FOR_PED` and `PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS` (ped in cells
+0-1). A player report (1.1.x): bought styles were gone for a while after sleeping. The sleep's own script is not in
+shared.cs, so which route it takes is unknown; the "left the look" line in `logs\styles.log` names it.
+
 ## Loading an NPC's outfit without the NPC
 
 Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.

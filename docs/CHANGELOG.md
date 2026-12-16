@@ -17,6 +17,10 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 Restart needed: yes
 
+### General
+
+- The log says why bought styles left the character's look and what put them back on
+
 ### Shops
 
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
