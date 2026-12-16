@@ -70,10 +70,11 @@ body.transparent { background: transparent; }
   color: transparent; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
   filter: drop-shadow(5px 5px 0 var(--depth)) drop-shadow(4px 4px 0 var(--depth)) drop-shadow(2px 2px 0 var(--ink)); }
 
-/* the download button: a slanted pink plate */
+/* the download button: a slanted pink plate; the page button beside it uses the same plate */
 .plate { position: absolute; inset: 4px 12px 8px 10px; transform: skewX(-12deg); background: var(--accent); box-shadow: 4px 4px 0 var(--ink);
   display: flex; align-items: center; padding: 0 22px; }
 .plate > * { transform: skewX(12deg); }
+.plate.second { background: var(--depth); }  /* the page button beside it: same plate in the logo's blue */
 
 /* placeholder stamp: only with --placeholder, for previews made before the new screenshots are there */
 .placeholder { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; }

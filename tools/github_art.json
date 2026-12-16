@@ -73,6 +73,15 @@
       ]
     },
     {
+      "file": "upcoming",
+      "title_en": "Upcoming features",
+      "title_de": "Geplante Funktionen",
+      "scene": [
+        "features",
+        1.1
+      ]
+    },
+    {
       "file": "bug",
       "title_en": "Found a bug?",
       "title_de": "Fehler gefunden?",
@@ -255,5 +264,12 @@
     "text_en": "Setup program for Windows, free",
     "title_de": "Herunterladen",
     "text_de": "Setup-Programm für Windows, kostenlos"
+  },
+  "website": {
+    "look": "second",
+    "title_en": "Website",
+    "text_en": "Features, pictures and install guide",
+    "title_de": "Webseite",
+    "text_de": "Funktionen, Bilder und Anleitung"
   }
 }

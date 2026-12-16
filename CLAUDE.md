@@ -208,17 +208,19 @@
   `docs/guide.md` follows the files; `docs/CHANGELOG.md` gets a line for anything a player notices;
   `.github/CONTRIBUTING.md` repeats the rules above for people.
 - Known issues are listed in the README and in the guide (both languages): change all four together.
+- Planned features stand in the README's "Upcoming features" (`README.md` / `docs/README.de.md`, both together), marked
+  as planned, without dates; the mod's page takes the English list. A feature that ships leaves the list.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
 - The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
   in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` -> `docs/images/site/`, the screenshot
   toned in sunset colours over the whole width, its person cut out in front of it; the logo parts are the maintainer's
   own in `docs/images/site/logo/`, the numbers in their look come from `tools/gen_site_numbers.py`) is built by `pages.yml` with
-  `tools/build_site.py` on every push to `main`: version, highlights and known issues
-  come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
+  `tools/build_site.py` on every push to `main`: version, highlights, known issues
+  and upcoming features come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
   `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change
   together with the README's.
-- The README's and guide's pictures (banner, chapter banners, feature cards, download button) and the social preview
+- The README's and guide's pictures (banner, chapter banners, feature cards, download and page buttons) and the social preview
   come from `tools/gen_github_art.py` (what goes where: `tools/github_art.json`) in the page's look: people and
   backgrounds are the page's scenes, so a new screenshot reaches page, README and wiki the same way. Change the json
   or the script, never a picture by hand; the social preview is uploaded in the repository's settings.
@@ -229,6 +231,10 @@
 ## Licence
 - ExtendedShops is under the PolyForm Strict License 1.0.0 (`LICENSE`, plain words in `docs/TERMS.md` /
   `docs/TERMS.de.md`) since 1.1.3; up to 1.1.2 it was GPL-3.0. The maintainer owns all of the mod's own code and data.
+- Every source file (C++, Rust, Python, shell, JavaScript, .rc) starts with the licence notice, written by
+  `tools/licence_headers.py` (run it after adding a file or regenerating a table; the CI's format job checks it). As a
+  /* */ block, so the map `grep -m1 '^//'` still shows each unit's own first line. The .asi
+  (`plugin/licence_text.cpp`), the Setup and the uninstaller carry LICENSE and the terms built in; keep them in.
 - Never add code or data under GPL, LGPL, AGPL or another licence that makes the whole mod take that licence, and no
   code or data whose licence forbids reuse. Permissive parts (MIT, BSD, Apache, OFL ...) go into `third_party/` or
   are named in `docs/THIRD_PARTY_NOTICES.md` with their licence. Ideas, hashes and offsets learnt from others are

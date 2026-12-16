@@ -59,6 +59,8 @@ jobs:
           sudo apt-get update && sudo apt-get install -y clang-format-18
           sudo ln -sf "$(command -v clang-format-18)" /usr/local/bin/clang-format
           tools/format.sh --check
+      - name: Check the licence notices
+        run: python3 tools/licence_headers.py --check
 
   reports:
     # Findings of the static checkers, as a report in the run's summary. They do not fail the build yet.

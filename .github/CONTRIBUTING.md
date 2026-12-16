@@ -86,6 +86,9 @@ a pull request you agree that the maintainer may use, change and publish your co
 under its licence, now and in later versions. Please add no code or data under GPL or another licence that would
 make the whole mod take that licence, and nothing copied from a mod whose licence forbids reuse.
 
+Every source file starts with the licence notice. `tools/licence_headers.py` writes it into new files and into
+tables a generator wrote again; the CI checks it (`--check`).
+
 ## Pull requests
 
 - One topic per pull request, with what changed and how it was checked.
@@ -98,10 +101,12 @@ make the whole mod take that licence, and nothing copied from a mod whose licenc
   `[Unreleased]` in `docs/CHANGELOG.md` as patch notes: a short Highlights list on top, then groups by area and
   `Bug Fixes` (see the 1.1.0 section).
   Releases are made by the maintainer only.
+- Planned features are in the README's "Upcoming features" (both languages), without dates; the mod's page takes
+  the English list. A feature that ships leaves the list.
 - Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
   `docs/guide*.md`; don't edit it by hand.
-- The mod's page (`docs/site/`, published by `.github/workflows/pages.yml`) takes its version, highlights and known
-  issues from the changelog and the README (which releases it shows: `docs/site/settings.json`); when the README's features, presets or install steps change, change the
+- The mod's page (`docs/site/`, published by `.github/workflows/pages.yml`) takes its version, highlights, known
+  issues and upcoming features from the changelog and the README (which releases it shows: `docs/site/settings.json`); when the README's features, presets or install steps change, change the
   page too.
 - The README's and guide's pictures and the social preview are made by `tools/gen_github_art.py` from
   `tools/github_art.json` and the page's scenes; change those, not the pictures.

@@ -75,7 +75,7 @@
         <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"
            class="btn bg-pink-600 px-8 py-3.5 text-lg font-semibold text-white transition-colors hover:bg-pink-500 hover:text-white">Download {{VERSION}}</a>
         <a href="#install" class="btn bg-raised px-7 py-3.5 font-medium text-zinc-100 transition-colors hover:bg-chip hover:text-white">How to install</a>
-        <span class="text-sm text-zinc-500">Free, source available</span>
+        <span class="text-sm text-zinc-500">Free, source available (<a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.md">terms</a>)</span>
       </div>
     </div>
     <div class="flex flex-col gap-6">
@@ -118,6 +118,7 @@
     <a class="side-item" href="#install"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Install</span></a>
     <a class="side-item" href="#new"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9 21 9.5 16 14l1.6 6.5L12 17l-5.6 3.5L8 14 3 9.5 9.5 9z"/></svg><span>What's new</span></a>
     <a class="side-item" href="#known-issues"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg><span>Known issues</span></a>
+    <a class="side-item" href="#upcoming"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Upcoming</span></a>
     <a class="side-item" href="#faq"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.5M12 17v.01"/></svg><span>FAQ</span></a>
     <a class="side-item" href="#help"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg><span>Help</span></a>
     <!-- like the mod's own row in the game's pause menu: it plays the loading screen again -->
@@ -371,6 +372,17 @@
   </div>
 </section>
 
+<!-- Planned features: filled from the README's Upcoming features list -->
+<section id="upcoming" class="column pt-20">
+  <div class="title-chip title-chip-small"><h2 class="section-title">Upcoming features</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
+  <p class="lead">Planned, not in the mod yet. No dates, and plans can change.</p>
+  <div class="note mt-8">
+    <ul class="dot-list space-y-3 text-sm text-zinc-400">
+{{UPCOMING}}
+    </ul>
+  </div>
+</section>
+
 <!-- Questions people ask, folded -->
 <section id="faq" class="column pt-20">
   <div class="title-chip title-chip-small"><h2 class="section-title">FAQ</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
@@ -397,7 +409,7 @@
         the same hairstyle, beard, brows or lashes at once, and it sits right on each of them.</p></details>
     <details class="faq"><summary>Can I share or re-upload the mod?</summary>
       <p>Share the link to this page or to GitHub. Videos and screenshots are welcome; re-uploads elsewhere and changed
-        copies are not allowed (<a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.md">terms of use</a>).</p></details>
+        copies are not allowed (<a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.md">terms of use</a>, <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.de.md">Deutsch</a>).</p></details>
   </div>
 </section>
 <!-- Help -->
@@ -424,7 +436,8 @@
       <p class="mt-1 text-sm text-zinc-200">Installation, presets, every setting, other mods and how it works.</p>
       <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/wiki">Open the wiki</a></div>
     <div class="plain"><h3 class="plain-title text-lg font-semibold">Source<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
-      <p class="mt-1 text-sm text-zinc-200">Code, releases and the German README on GitHub.</p>
+      <p class="mt-1 text-sm text-zinc-200">Code, releases and the German README on GitHub. Source available, not open
+        source: the code is public to read and check, licensed for free non-commercial play only.</p>
       <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a>
         <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/README.de.md">Deutsch</a></p></div>
   </div>
@@ -435,7 +448,10 @@
 <footer class="relative z-10 mt-20 border-t border-zinc-800 bg-ground">
   <div class="column pt-10"><img src="images/site/logo/logo.svg" alt="ExtendedShops" class="h-20 w-auto"></div>
   <p class="column py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
-    <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">PolyForm Strict 1.0.0</a> (<a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.md">terms of use</a>). Single-player mod. No game files
+    Source available, not open source: the code is public to read, licensed under
+    <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">PolyForm Strict 1.0.0</a> for free non-commercial
+    use only; no re-uploads, changed versions or reuse of the code. Videos, streams and screenshots are welcome
+    (<a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.md">terms of use</a>, <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/TERMS.de.md">Deutsch</a>). Versions up to 1.1.2 were GPL-3.0. Single-player mod. No game files
     included: every style comes from your own copy of the game at runtime. Not affiliated with or endorsed by Rockstar
     Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two Interactive.</p>
 </footer>

@@ -8,13 +8,14 @@
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
+  <a href="https://imex6k.github.io/ExtendedShops/"><img src="docs/images/readme/website.png" alt="Website" width="310"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="https://img.shields.io/github/v/release/iMex6K/ExtendedShops?style=for-the-badge&label=release&color=db2777" alt="Latest release"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/iMex6K/ExtendedShops/build.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="License"></a>
+  <a href="docs/TERMS.md"><img src="https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-8a5cff?style=for-the-badge" alt="License: PolyForm Strict 1.0.0, source available"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Tested on LarpCity and Vodka">
@@ -26,6 +27,7 @@
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#known-issues">Known issues</a> ·
+  <a href="#upcoming">Upcoming</a> ·
   <a href="#found-a-bug">Report a bug</a> ·
   <a href="https://imex6k.github.io/ExtendedShops/">Website</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki</a> ·
@@ -125,19 +127,20 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
-- **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
-  Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
-  could sit too high on Lucia or show as a thin bar in front of her lip. The per-character copies should fix this;
-  it is not confirmed yet.
-- **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
-- **Lucia's styles on Jason:** Lucia's brows on Jason don't come off with **Remove Mod Make-up**, and a grill of
-  Lucia's bought for Jason can stay invisible.
-- **Random look:** the hair length setting is not always followed.
-- **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
-  styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
-- **Tick on make-ups:** you can wear make-ups of several kinds at once, but the game ticks only one make-up. Right
-  after a purchase the tick can still be on a make-up of another kind until you move to another tile.
+- **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
+  and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
+  the wrong place.
+- **Lucia's grill on Jason:** a grill of Lucia's bought for Jason can stay invisible.
+
+<a name="upcoming"></a>
+
+<img src="docs/images/readme/section-upcoming.jpg" alt="Upcoming features" width="100%">
+
+Planned, not in the mod yet. No dates, and plans can change.
+
+- **NPC clothing in the clothing stores:** the NPCs' clothes for sale in the game's normal clothing stores, either
+  everything in every store, as with the styles, or spread across the stores at random.
+- **Other player models:** works with mods that swap Jason or Lucia for another model.
 
 <a name="found-a-bug"></a>
 
@@ -166,7 +169,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
-<sub>Made by iMex6K, built with the help of Claude. [PolyForm Strict 1.0.0](LICENSE): free to play, source to read; [terms of use](docs/TERMS.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
+<sub>Made by iMex6K, built with the help of Claude. Source available, not open source: [PolyForm Strict 1.0.0](LICENSE), free to play, source to read, no re-uploads or changed copies; [terms of use](docs/TERMS.md) ([Deutsch](docs/TERMS.de.md)) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not
 affiliated with or endorsed by Rockstar Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two
 Interactive.</sub>
