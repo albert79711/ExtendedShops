@@ -50,6 +50,8 @@ bool g_alias[kSites] = {};         // the first argument may be an item key
 bool g_modifier_site[kSites] = {}; // ..._GET_ITEM_PRICE_MODIFIERS
 bool g_cost_site[kSites] = {};     // answers what an item costs
 bool g_look_site[kSites] = {};     // puts a look on a ped or takes kits off one (kept_styles_look_loss.cpp)
+bool g_cam_site[kSites] = {};      // a CAMERA native that ends a script camera (set_script_cam_filter)
+std::atomic<ScriptCamFilter> g_script_cam_filter{nullptr};
 
 // The natives the game's scripts change a ped's look with: dressing from the inventory (shops, wardrobe, after a
 // load), scene outfits built from the ped's base or stored outfit (MISC::_FORCE_APPLY_OUTFIT_..., shared script
@@ -877,6 +879,13 @@ void detour(NativeCallContext* c)
         const SiteTimer recorder_timer(kSites);
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     }
+    if (g_cam_site[I]) {
+        const ScriptCamFilter filter = g_script_cam_filter.load(std::memory_order_relaxed);
+        if (filter && c->arg_count > 0 && c->args && filter(kAliasSites[I].name, c->args, c->arg_count))
+            return;
+        g_orig[I](c);
+        return;
+    }
     // The barber's remove prompt (remove_prompt.hpp): two UI natives the menus call often, so they only pass by.
     if (I == g_notify_field) {
         if (c->arg_count >= 1 && c->args)
@@ -1303,6 +1312,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
         g_cost_site[i] = std::strstr(name, "ACQUIRE_COST") != nullptr || std::strstr(name, "SHOP_COST") != nullptr;
         g_modifier_site[i] = std::strstr(name, "_GET_ITEM_PRICE_MODIFIERS") != nullptr;
         g_look_site[i] = is_look_site(name);
+        g_cam_site[i] = starts_with(name, "CAMERA::");
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
             g_fillout_item_info = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM") == 0)
@@ -1412,6 +1422,7 @@ void trace_item_natives(uint64_t ms)
     g_trace_lines = 0;
     g_trace_until = GetTickCount64() + ms;
 }
+void set_script_cam_filter(ScriptCamFilter filter) { g_script_cam_filter.store(filter, std::memory_order_relaxed); }
 void set_alias_developer_log(void (*log)(const std::string&))
 {
     g_dev_log = log;

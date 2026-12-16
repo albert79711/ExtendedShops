@@ -5,9 +5,16 @@
 // (PED::_SET_PED_BLACKBOARD_HASH(player, CC31EF4A, item), shared.cs func_78577E), and every nail shows the hands.
 // While that key holds an NPC toenail, the mod renders a script camera that looks at the feet of the ped wearing
 // the preview; on any other tile, or once the menu is gone (the key is removed then), the salon's own view is back.
+// The salon's camera update switches script cameras off every frame (RENDER_SCRIPT_CAMS(false), shared.cs
+// func_3A9A7F; dev.482 log: ours "rendering no, active no"), so while the feet camera is on, the game's calls that
+// would end it are skipped (set_script_cam_filter) and it is switched on again when it stopped showing.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
+#include "shop/native_aliases.hpp"
 #include "shop/virtual_items.hpp"
+
+#include <atomic>
+#include <cstring>
 
 namespace extshops {
 
@@ -17,8 +24,50 @@ constexpr uint32_t kTileKey = 0xCC31EF4Au;                     // the focused ti
 constexpr uint64_t kGetBlackboardHash = 0x6816C417B7191100ull; // PED::_GET_PED_BLACKBOARD_SCRIPT_HASH(ped, key)
 constexpr uint64_t kShopPedFreshMs = 15000;                    // the salon's own ped counts while seen this lately
 
+constexpr uint64_t kRenewEveryMs = 250; // the camera is switched on again at most this often
+
 int32_t g_toenail_cam = 0;
-EntityHandle g_cam_ped{}; // the ped the camera looks at
+std::atomic<int32_t> g_held_cam{0}; // the camera the game may not end (read by the hook on the game's threads)
+EntityHandle g_cam_ped{};           // the ped the camera looks at
+thread_local bool t_own_call = false;
+// What the game asked while the camera was on, for the lines a moment after it went on.
+std::atomic<unsigned> g_skipped_render_off{0}, g_skipped_active_off{0}, g_skipped_destroy{0};
+unsigned g_renewed = 0;
+
+// The mod's own camera calls pass the hook untouched.
+struct OwnCameraCalls {
+    OwnCameraCalls() : before_(t_own_call) { t_own_call = true; }
+    ~OwnCameraCalls() { t_own_call = before_; }
+    OwnCameraCalls(const OwnCameraCalls&) = delete;
+    OwnCameraCalls& operator=(const OwnCameraCalls&) = delete;
+
+private:
+    bool before_;
+};
+
+uint32_t low_of(uint64_t v) { return static_cast<uint32_t>(v); }
+
+// set_script_cam_filter: skips the game's calls that would end the feet camera while it is on.
+bool skip_game_cam_call(const char* native, const uint64_t* args, int arg_count)
+{
+    const int32_t cam = g_held_cam.load(std::memory_order_relaxed);
+    if (!cam || t_own_call)
+        return false;
+    if (std::strcmp(native, "CAMERA::RENDER_SCRIPT_CAMS") == 0 && !(args[0] & 0xFF)) {
+        g_skipped_render_off.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    if (std::strcmp(native, "CAMERA::SET_CAM_ACTIVE") == 0 && arg_count >= 2 &&
+        static_cast<int32_t>(low_of(args[0])) == cam && !(args[1] & 0xFF)) {
+        g_skipped_active_off.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    if (std::strcmp(native, "CAMERA::DESTROY_CAM") == 0 && static_cast<int32_t>(low_of(args[0])) == cam) {
+        g_skipped_destroy.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    }
+    return false;
+}
 
 bool is_npc_toenail(uint32_t key)
 {
@@ -133,7 +182,8 @@ bool ask_bool(const vise::Host& host, uint64_t native, int32_t cam)
     return invoke_marked(host, "styles", native, c) == VISE_OK && c.return_u32() != 0;
 }
 
-// Once, a moment after the camera went on: whether the game shows it, or which camera it shows instead.
+// Twice, a moment after the camera went on: whether the game shows it, or which camera it shows instead, and what
+// the game asked that would have ended it.
 void log_what_is_shown(const vise::Host& host, const vise::Vec3& eye)
 {
     static const uint64_t rendering = native_of(host, "CAMERA::IS_CAM_RENDERING"),
@@ -147,16 +197,57 @@ void log_what_is_shown(const vise::Host& host, const vise::Vec3& eye)
             shown = c.return_vec3();
     }
     log("toenail camera: rendering %s, active %s, gameplay camera %s; shown from %.2f %.2f %.2f, ours at %.2f %.2f "
-        "%.2f",
+        "%.2f; the game asked %u x script cameras off, %u x ours inactive, %u x ours destroyed (all skipped), "
+        "switched on again %u x",
         ask_bool(host, rendering, g_toenail_cam) ? "yes" : "no", ask_bool(host, active, g_toenail_cam) ? "yes" : "no",
-        ask_bool(host, gameplay, 0) ? "yes" : "no", shown.x, shown.y, shown.z, eye.x, eye.y, eye.z);
+        ask_bool(host, gameplay, 0) ? "yes" : "no", shown.x, shown.y, shown.z, eye.x, eye.y, eye.z,
+        g_skipped_render_off.load(std::memory_order_relaxed), g_skipped_active_off.load(std::memory_order_relaxed),
+        g_skipped_destroy.load(std::memory_order_relaxed), g_renewed);
 }
 
 void toenail_cam_off(const vise::Host& host)
 {
+    g_held_cam.store(0, std::memory_order_relaxed);
+    const OwnCameraCalls own;
     drop_script_cam(host, g_toenail_cam, kToenailCamMark);
     g_toenail_cam = 0;
     g_cam_ped = {};
+}
+
+// The camera stopped showing (the salon's update got through some other way): on again, at most every 250 ms.
+// Gone altogether: made anew at the next tick.
+void keep_showing(const vise::Host& host)
+{
+    static const uint64_t rendering = native_of(host, "CAMERA::IS_CAM_RENDERING"),
+                          exists = native_of(host, "CAMERA::DOES_CAM_EXIST"),
+                          active = native_of(host, "CAMERA::SET_CAM_ACTIVE"),
+                          render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS");
+    static uint64_t next = 0;
+    const uint64_t now = GetTickCount64();
+    if (now < next || !active || !render || ask_bool(host, rendering, g_toenail_cam))
+        return;
+    next = now + kRenewEveryMs;
+    if (exists && !ask_bool(host, exists, g_toenail_cam)) {
+        log("toenail camera: the game took the camera away, it is made anew");
+        g_held_cam.store(0, std::memory_order_relaxed);
+        SetEnvironmentVariableW(kToenailCamMark, nullptr);
+        g_toenail_cam = 0;
+        return;
+    }
+    const OwnCameraCalls own;
+    vise::NativeCall a;
+    a.push_i32(g_toenail_cam);
+    a.push_bool(true);
+    invoke_marked(host, "styles", active, a);
+    vise::NativeCall r;
+    r.push_bool(true);
+    r.push_bool(false);
+    r.push_i32(0);
+    r.push_bool(true);
+    r.push_bool(false);
+    r.push_i32(0);
+    invoke_marked(host, "styles", render, r);
+    ++g_renewed;
 }
 
 } // namespace
@@ -166,6 +257,7 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     static bool checked = false;
     if (!checked) {
         checked = true;
+        set_script_cam_filter(&skip_game_cam_call);
         if (GetEnvironmentVariableW(kToenailCamMark, nullptr, 0)) {
             toenail_cam_off(host);
             log("toenail camera: the camera of the instance before the reload switched off");
@@ -186,18 +278,25 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     const char* how = "";
     if (!feet_view(host, g_cam_ped, eye, target, how))
         return;
-    static uint64_t check_at = 0;
+    static uint64_t check_at[2] = {};
+    const OwnCameraCalls own;
     if (g_toenail_cam) {
         aim_script_cam(host, g_toenail_cam, eye, target);
-        if (check_at && GetTickCount64() >= check_at) {
-            check_at = 0;
-            log_what_is_shown(host, eye);
-        }
+        keep_showing(host);
+        for (uint64_t& at : check_at)
+            if (at && GetTickCount64() >= at) {
+                at = 0;
+                log_what_is_shown(host, eye);
+            }
         return;
     }
     prepare_scripted_scene(host);
-    check_at = GetTickCount64() + 700;
+    check_at[0] = GetTickCount64() + 700;
+    check_at[1] = GetTickCount64() + 3000;
+    g_skipped_render_off = g_skipped_active_off = g_skipped_destroy = 0;
+    g_renewed = 0;
     g_toenail_cam = make_script_cam(host, eye, target, 40.0f, 300, kToenailCamMark);
+    g_held_cam.store(g_toenail_cam, std::memory_order_relaxed);
     if (!g_toenail_cam) {
         static bool told = false;
         if (!told)
