@@ -5,6 +5,8 @@
 //   palette0 <kit>            the palette names of the kit's own parts (+0x40) become 0
 //   colour <kit> <f> <tints>  record +0x1C and the three tint bytes at +0x20
 //   record <kit> <from>       every field of <from>'s record but the kit's hash and base kit
+//   material <kit> <from>    materials and palette name of <from>'s part in the same slot
+//   copyparts <kit> <from>   <from>'s parts, copied into the mod's own memory
 //   watch <kit>               counts how often the look build fills a kit object of it (Debug line every 10 s)
 // Removed once it has given its answer.
 #pragma once
