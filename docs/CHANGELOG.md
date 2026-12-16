@@ -18,8 +18,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - **New website:** [imex6k.github.io/ExtendedShops](https://imex6k.github.io/ExtendedShops/)
 - **New licence:** PolyForm Strict 1.0.0
 - New look for the mod menu, its panels and messages
-- The Setup updates itself
 - 80 new grillz in bright colours
+- Fingernails and toenails at the same time, with a camera on the feet in the Toenails tab
 
 Restart needed: yes
 
@@ -44,9 +44,9 @@ Restart needed: yes
 - Added 80 grillz: every grill design of the game in White, Gunmetal, Orange, Pink, Cyan, Lime, Red and Beige
 - Remove Makeup at the barber only shows in a make-up tab while that tab has a make-up on, and only removes that one
 - After Remove Makeup the tile shows the character without the make-up until you leave the tile
-- Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
-  fingernails
-- The nail salon's Toenails tab shows the feet
+- Fingernails and toenails can be worn at the same time: buying one no longer takes off the other; the game's own nails
+  only replace fingernails
+- The nail salon's Toenails tab has a camera on the feet, so the toenail colours show while you pick them
 
 ### Mod Menu
 
