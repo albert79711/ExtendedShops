@@ -11,7 +11,8 @@ import re
 import sys
 
 WANT = re.compile(r"^(PED|INVENTORY|HUD|DATABINDING|UIEVENTS|GRAPHICS|STREAMING|CAMERA|MISC|PLAYER|ITEMDATABASE|TASK|ENTITY|PERSCHAR|ANIMSCRIPT|OBJECT|SCRIPT)::")
-hooked = set()
+# hooked on their own in native_hooks.cpp (two hooks on one handler went wrong before)
+hooked = {"ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS"}
 for p in sys.argv[2:4]:
     hooked |= set(re.findall(r'\{"([A-Z_0-9:]+)"', open(p).read()))
 natives = json.load(open(sys.argv[1]))["natives"]

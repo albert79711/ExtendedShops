@@ -1,0 +1,203 @@
+// Why bought styles left the player's look, and what brought them back (Nico 2026-12-16: a player's styles were gone
+// for a while after sleeping). Event-based only: the hooks that see the game (or another mod) put a look on the
+// player note the event; one check about a second after the last event of a burst compares the bought styles the
+// player wears with the last check and writes one line when that changed. Nothing runs while no event came, nothing
+// is put back on (the mod never fights a look the game chose, CLAUDE.md), and an unchanged look writes nothing.
+#include "styles/kept_styles_internal.hpp"
+#include "dev/recorder.hpp"
+#include "game/game_call_mark.hpp"
+#include "shop/item_texts.hpp"
+#include <string>
+
+namespace extshops {
+
+namespace {
+
+// The game applies a look a moment after the call (the ped's list follows a frame or more later), and scenes put
+// several looks on in a row: the check waits until the events have been quiet this long.
+constexpr uint64_t kQuietAfterEventMs = 1200;
+
+SafeMutex g_event_mutex;
+std::string g_event_what; // the call that changed the look last (guarded by g_event_mutex)
+std::string g_event_by;   // who made it: "game", another mod's file name, "the mod"
+std::atomic<uint64_t> g_event_ms{0};
+std::atomic<uint32_t> g_events{0}; // events since the last check
+
+// Script thread only: what the last check saw.
+bool g_known = false;            // a check has run since the last loading screen / character switch
+uint32_t g_known_model = 0;      // the character it was for
+std::vector<uint32_t> g_missing; // bought styles the player did not wear then
+std::string g_lost_cause;        // the call the styles left with, for the line when they come back
+int g_lost_clock = -1;           // game clock (minutes of the day) when they left, -1 unknown
+uint64_t g_lost_ms = 0;          // real time when they left
+
+int game_clock_minutes(const vise::Host& host)
+{
+    static uint64_t hours = 0, minutes = 0;
+    if (!hours && (host.resolve_native_name("CLOCK::GET_CLOCK_HOURS", &hours) != VISE_OK || !hours))
+        return -1;
+    if (!minutes && (host.resolve_native_name("CLOCK::GET_CLOCK_MINUTES", &minutes) != VISE_OK || !minutes))
+        return -1;
+    vise::NativeCall h, m;
+    if (invoke_marked(host, "styles", hours, h) != VISE_OK || invoke_marked(host, "styles", minutes, m) != VISE_OK)
+        return -1;
+    return h.return_i32() * 60 + m.return_i32();
+}
+
+std::string clock_text(int minutes)
+{
+    if (minutes < 0)
+        return "?";
+    char b[8];
+    std::snprintf(b, sizeof b, "%02d:%02d", minutes / 60 % 24, minutes % 60);
+    return b;
+}
+
+// "0A1B2C3D NPC Hairstyle, 01BD932C NPC Make-up"
+std::string styles_text(const std::vector<uint32_t>& kits)
+{
+    std::string out;
+    for (uint32_t kit : kits) {
+        char b[16];
+        std::snprintf(b, sizeof b, "%08X", kit);
+        if (!out.empty())
+            out += ", ";
+        out += b;
+        AppearanceItem a{};
+        if (describe(kit, a))
+            out += std::string(" ") + style_kind_name(a.group, a.sub_page);
+    }
+    return out;
+}
+
+bool holds(const std::vector<uint32_t>& list, uint32_t kit)
+{
+    return std::find(list.begin(), list.end(), kit) != list.end();
+}
+
+std::vector<uint32_t> kept_of(uint32_t model)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it == g_kept.end() ? std::vector<uint32_t>{} : it->second;
+}
+
+void tell_lost(const std::vector<uint32_t>& lost, size_t kept, const std::string& cause, int clock)
+{
+    g_lost_cause = cause;
+    g_lost_clock = clock;
+    g_lost_ms = GetTickCount64();
+    log_info(LogArea::Styles,
+             std::to_string(lost.size()) + " of " + std::to_string(kept) +
+                 " bought styles left the player's look: " + styles_text(lost),
+             {{"cause", cause}, {"clock", clock_text(clock)}});
+}
+
+void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int clock)
+{
+    std::string text = std::to_string(back.size()) + " bought styles are on the player again: " + styles_text(back);
+    std::string skipped;
+    if (g_lost_clock >= 0 && clock >= 0) {
+        // Game minutes passed while they were off, against real seconds: a sleep or another time skip moves the clock
+        // hours in a few seconds.
+        const int game_minutes = (clock - g_lost_clock + 24 * 60) % (24 * 60);
+        const uint64_t real_s = (GetTickCount64() - g_lost_ms) / 1000;
+        if (game_minutes >= 60 && static_cast<uint64_t>(game_minutes) > real_s)
+            skipped = "game clock moved " + std::to_string(game_minutes / 60) + " h " +
+                      std::to_string(game_minutes % 60) + " min in " + std::to_string(real_s) +
+                      " s (a time skip such as sleeping)";
+    }
+    log_info(LogArea::Styles, text,
+             {{"cause", cause},
+              {"left_with", g_lost_cause.empty() ? "?" : g_lost_cause},
+              {"off_s", g_lost_ms ? std::to_string((GetTickCount64() - g_lost_ms) / 1000) : "?"},
+              {"clock", clock_text(g_lost_clock) + " -> " + clock_text(clock)},
+              {"time_skip", skipped.empty() ? "no" : skipped}});
+}
+
+} // namespace
+
+void note_player_look_event(const char* what, const char* by)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_event_mutex);
+        g_event_what = what ? what : "?";
+        g_event_by = by ? by : "game";
+    }
+    g_event_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_events.fetch_add(1, std::memory_order_relaxed);
+    if (log_wants(LogLevel::Debug, LogArea::Styles))
+        log_debug(LogArea::Styles, std::string("dev: a look is put on the player: ") + (what ? what : "?"),
+                  {{"by", by ? by : "game"}});
+}
+
+void on_player_look_call(const char* native, const uint64_t* args, int count, const char* by)
+{
+    if (g_dressing.load(std::memory_order_relaxed) || !args)
+        return;
+    // The ped handle is two cells; where it stands differs per native, so any pair that names the player counts.
+    const uint64_t lo = g_player_lo.load(std::memory_order_relaxed), hi = g_player_hi.load(std::memory_order_relaxed);
+    if (!lo && !hi)
+        return;
+    for (int i = 0; i + 1 < count; ++i)
+        if (args[i] == lo && args[i + 1] == hi) {
+            note_player_look_event(native, by);
+            return;
+        }
+}
+
+void forget_look_baseline()
+{
+    g_known = false;
+    g_missing.clear();
+}
+
+// A step of kept_styles_tick (every 0.5 s round). Costs nothing while no event came.
+void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading)
+{
+    if (loading || !ped.valid() || !model) {
+        // A load or a new character: the mod's own dressing after it is the next event, and its line says what it
+        // put on and what the game left off. The comparison starts again from there.
+        forget_look_baseline();
+        return;
+    }
+    const uint64_t at = g_event_ms.load(std::memory_order_relaxed);
+    if (!g_events.load(std::memory_order_relaxed) || GetTickCount64() - at < kQuietAfterEventMs)
+        return;
+    if (shop_menu_open())
+        return; // previews and purchases change the look and the bought list together: the check waits for the exit
+    const uint32_t events = g_events.exchange(0, std::memory_order_relaxed);
+    std::string cause;
+    {
+        std::lock_guard<SafeMutex> g(g_event_mutex);
+        cause = g_event_what + " by " + g_event_by;
+    }
+    if (events > 1)
+        cause += " (last of " + std::to_string(events) + " looks)";
+    const std::vector<uint32_t> kept = kept_of(model);
+    const std::vector<uint32_t> missing = missing_kept_styles(ped, model);
+    if (!g_known || g_known_model != model) {
+        g_known = true;
+        g_known_model = model;
+        g_missing = missing;
+        return;
+    }
+    std::vector<uint32_t> lost, back;
+    for (uint32_t kit : missing)
+        if (!holds(g_missing, kit))
+            lost.push_back(kit);
+    for (uint32_t kit : g_missing)
+        if (!holds(missing, kit) && holds(kept, kit))
+            back.push_back(kit);
+    g_missing = missing;
+    if (lost.empty() && back.empty())
+        return;
+    const int clock = game_clock_minutes(host);
+    if (!back.empty())
+        tell_back(back, cause, clock);
+    if (!lost.empty())
+        tell_lost(lost, kept.size(), cause, clock);
+    recorder_trigger(lost.empty() ? "styles back" : "styles lost", lost.empty() ? back.front() : lost.front());
+}
+
+} // namespace extshops

@@ -12,12 +12,28 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - The Setup updates itself to the newest version
+- NPC fingernails and toenails can be worn at the same time
+- The game loads the last save at the start again
 
-Restart needed: no
+Restart needed: yes
+
+### General
+
+- The log says why bought styles left the character's look and what put them back on
+
+### Shops
+
+- Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
+  fingernails
 
 ### Updates and Setup
 
 - The Setup checks GitHub for a newer Setup at the start and offers to update itself
+
+### Bug Fixes
+
+- **General**
+  - Fixed the game's automatic loading of the last save at the start failing with "couldn't load" now and then
 
 ## [1.1.2] - 2026-12-15
 

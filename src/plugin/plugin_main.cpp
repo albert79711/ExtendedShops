@@ -23,7 +23,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.214";
+constexpr const char* kVersion = "1.1.3-dev.230";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -711,6 +711,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::game_dump_tick(dt);
+    extshops::store_trace_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
@@ -1048,6 +1049,7 @@ void configure_body_fit_and_converter()
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
     extshops::game_dump_configure(g_image_base, g_dir, &log_dev);
+    extshops::store_trace_configure(g_image_base, g_dir, &log_dev);
     extshops::convert_configure(converter, g_ini, g_image_base, &log_convert);
 }
 
@@ -1373,6 +1375,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
+    extshops::store_trace_stop();
     extshops::character_kit_scan_stop();
     extshops::skeleton_probe_stop();
     extshops::

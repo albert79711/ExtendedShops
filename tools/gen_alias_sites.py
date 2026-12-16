@@ -4,7 +4,9 @@
 Every ITEMDATABASE, INVENTORY and UNLOCK native may get an item key as its first argument; for an NPC style the
 key is swapped for its template item while the game's handler runs (native_aliases.cpp). Three MISC natives are
 watched as well: the shop's preview (_INSERT_OUTFIT_COLLECTION_ITEM) and the kit properties that hold a tattoo's
-pose (_GET_KIT_PROPERTY_VALUES), and _DOES_KIT_EXIST, which the shops ask before they list an item. Hashes and handler addresses come from VISE's natives json (MIT).
+pose (_GET_KIT_PROPERTY_VALUES), and _DOES_KIT_EXIST, which the shops ask before they list an item. The natives that
+put a look on a ped are watched for the log line that says why bought styles left the player's look. Hashes and
+handler addresses come from VISE's natives json (MIT).
 
 usage: gen_alias_sites.py <natives.1.0.2.1.json> <out header>
 """
@@ -21,7 +23,11 @@ SKIP = {  # hooked on their own in native_hooks.cpp
 # _GET_INCLUDED_KITS_FOR_MODEL: the shops call a style "Applied" when this fails for the item's outfit (see
 # native_aliases.cpp), which it does for every NPC style.
 EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES", "MISC::_DOES_KIT_EXIST",
-         "MISC::_GET_INCLUDED_KITS_FOR_MODEL", "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC"}
+         "MISC::_GET_INCLUDED_KITS_FOR_MODEL", "MISC::_FETCH_OUTFIT_COLLECTION_KITS_ASYNC",
+         # the game puts a look on a ped: watched for the log line that says why bought styles left the look
+         "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED",
+         "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED", "PED::_SET_PRESET_OUTFIT_FOR_PED",
+         "PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS", "PED::_REMOVE_OUTFIT_KIT_FROM_PED"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]

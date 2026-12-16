@@ -83,17 +83,20 @@ extern std::atomic<uint32_t> g_bought_makeup, g_bought_nails;
 extern std::atomic<uint32_t> g_focus_kit;
 extern std::atomic<uint64_t>
     g_focus_ms; // when the player came onto that tile // the tile the player is on in a style shop (kept_styles_purchase.cpp)
-// One style replaces another of its kind when bought: one hairstyle, one beard, one set of nails ... NPC make-ups
-// only replace one of their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the
-// appearance pages 11-17), so one of each can be worn at once (Nico 2026-12-15).
+// One style replaces another of its kind when bought: one hairstyle, one beard ... NPC make-ups only replace one of
+// their own category (lipstick, eyeshadow, eyeliner, blush, brow make-up, lashes, other: the appearance pages 11-17),
+// so one of each can be worn at once (Nico 2026-12-15); NPC nails only fingernails (page 18) or toenails (page 19),
+// so both can be worn at once (Nico 2026-12-16).
 bool replaces_style(const AppearanceItem& bought, const AppearanceItem& other);
-// g_bought_makeup with the one bought last of each make-up category. FFFFFFFF: a game make-up (a whole look, every
-// category) was bought last.
+// g_bought_makeup / g_bought_nails with the one bought last of each make-up category and of fingernails and toenails.
+// FFFFFFFF: a game make-up (a whole look, every category) or game nails (fingernails) were bought last.
 void note_bought_makeup(uint32_t kit);
+void note_bought_nails(uint32_t kit);
 void forget_bought_makeup();
-void forget_bought_makeup_of(uint32_t kit); // used up by the shop's remove
-uint32_t bought_makeup_of_page(int page);   // 0: none of that category bought in this visit
-bool is_bought_makeup(uint32_t kit);        // the NPC make-up bought last of its category
+void forget_bought_nails();
+void forget_bought_style_of(uint32_t kit); // used up by the shop's remove
+uint32_t bought_of_page(int page);         // 0: nothing of that page bought in this visit, FFFFFFFF: a game item
+bool is_bought_look_style(uint32_t kit);   // the NPC make-up or nails bought last of its page
 extern std::atomic<uint64_t> g_bought_look_ms;
 extern std::atomic<bool> g_dressing;
 extern SafeMutex g_mutex;
@@ -706,7 +709,14 @@ struct GuardJob {
 // kept_styles.cpp: the NPC guard's parts the barber's priority uses (kept_styles_shop_priority.cpp)
 bool npc_guard_on();
 uint32_t entity_model(const vise::Host& host, EntityHandle e); // ENTITY::GET_ENTITY_MODEL
-int npc_body(const vise::Host& host, EntityHandle ped);        // 2 male, 1 female, 0 not a human ped
+// The kept styles the player does not wear right now (none when all are on or it cannot be told). Script thread.
+std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model);
+// Why bought styles left the look (kept_styles_look_loss.cpp): an event to explain, the baseline forgotten at a
+// load or switch, and the tick step that writes the line.
+void note_player_look_event(const char* what, const char* by);
+void forget_look_baseline();
+void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
+int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
 uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
 // Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
 // the guard is busy with another job (ask again next tick).
