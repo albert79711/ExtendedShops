@@ -1,5 +1,6 @@
 #include "fit/body_fit.hpp"
 #include "game/log.hpp"
+#include "game/mod_files.hpp"
 
 #include "fit/body_fit_guard.hpp"
 #include "game/game_image.hpp"
@@ -120,6 +121,7 @@ std::unordered_map<uint32_t, uintptr_t> g_index;
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
 bool kit_probe_ok();
 uintptr_t probe_kit_record(uint32_t kit);
+size_t keep_game_file_in_slots_of(const char* name);
 // The whole index (~29,000 kits, 3-9 ms) is only built while the game's own probe is not known to work.
 void build_index()
 {
@@ -436,6 +438,7 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
         // a hot reload keeps the game's memory: the kit is there from the old copy
         std::lock_guard<std::mutex> l(g_own_kits_mx);
         g_own_kits[fresh] = kit;
+        set_worn_kit_original(&body_fit_kit_copied_by);
         return "the new kit is in the store already (from before a reload), known again as a copy";
     }
     const uintptr_t rec = kit_record(kit);
@@ -521,6 +524,7 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
                 {
                     std::lock_guard<std::mutex> l(g_own_kits_mx);
                     g_own_kits[fresh] = kit;
+                    set_worn_kit_original(&body_fit_kit_copied_by);
                 }
                 build_index();
                 snprintf(out, sizeof out,
@@ -637,6 +641,40 @@ void stream_test_line(const char* line)
                 }
         }
         snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
+    } else if (!strcmp(cmd, "never") && n >= 2) {
+        // dev.293: a model that has its own copy per body keeps the game's own file in its slots for every body
+        const size_t k = keep_game_file_in_slots_of(a);
+        snprintf(out, sizeof out, "stream test: never: %zu slots of %s keep the game's own file from now on", k, a);
+    } else if (!strcmp(cmd, "kitparts") && n >= 2) {
+        // dev.291: a kit record's chain (kit -> base -> ...) with each record's part models, to check own kits
+        std::string text = "stream test: kitparts";
+        uint32_t k = uint32_t(strtoul(a, nullptr, 16));
+        for (int depth = 0; k && depth < 4; ++depth) {
+            const uintptr_t rec = kit_record(k);
+            char part[96];
+            snprintf(part, sizeof part, " | %08X rec %llX", k, (unsigned long long)rec);
+            text += part;
+            if (!rec)
+                break;
+            uint32_t base = 0, cnt = 0;
+            uintptr_t parts = 0;
+            if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+                break;
+            snprintf(part, sizeof part, " base %08X parts %u:", base, cnt);
+            text += part;
+            for (uint32_t i = 0; i < cnt && i < 6 && parts; ++i) {
+                uint32_t slot = 0;
+                uint64_t model = 0;
+                if (rd(parts + size_t(i) * 184, slot) && rd(parts + size_t(i) * 184 + 8, model)) {
+                    snprintf(part, sizeof part, " %08X=%016llX", slot, (unsigned long long)model);
+                    text += part;
+                }
+            }
+            k = base;
+        }
+        if (g_log)
+            g_log(text);
+        return;
     } else if (!strcmp(cmd, "state") && n >= 2) {
         snprintf(out, sizeof out, "stream test: state %s", load_state(strtoull(a, nullptr, 16)).c_str());
     } else {
@@ -665,8 +703,36 @@ struct Repl {
 // The base face pieces of Jason and Lucia (lashes, brows, stubble: player_story000_01 = Jason,
 // _00 = Lucia) are on the other character all the time. A copy fitted to the other body ended up on them at a
 // character switch (the slot is loaded before the switch is seen) - Jason had his lashes 9 cm too low.
+// Developer (copy research, dev.341): dev\copies_never.txt, one file name part per line: slots whose file name holds
+// it keep the game's own file from the start of the game, before the save loads (the "never" stream test came too
+// late: the slot was loaded with the other body's file by then and stayed so while a character wore it).
+bool listed_in_copies_never(const char* path)
+{
+    static std::vector<std::string> names;
+    static bool read = false;
+    if (!read) {
+        read = true;
+        if (dev_triggers())
+            if (FILE* f = _wfopen(mod_file(ModPlace::Dev, L"copies_never.txt").c_str(), L"r")) {
+                char line[200];
+                while (fgets(line, sizeof line, f)) {
+                    line[strcspn(line, "\r\n")] = 0;
+                    if (line[0])
+                        names.emplace_back(line);
+                }
+                fclose(f);
+            }
+    }
+    for (const std::string& name : names)
+        if (strstr(path, name.c_str()))
+            return true;
+    return false;
+}
+
 bool never_swap(const char* path)
 {
+    if (listed_in_copies_never(path))
+        return true;
     // Lashes whose strands could not be converted stand in with Jason's own lashes (rig_pairs.hpp)
     for (const char* k : {"lashesnatural_fr1_000_", "lashesnatural_fr1_001_", "lashesnatural_fr1_002_",
                           "lashesopen_fr1_001_", "lashesopen_fr1_002_"})
@@ -680,6 +746,17 @@ bool never_swap(const char* path)
     return false;
 }
 std::vector<Repl> g_repl;
+// The slots whose file name holds `name` keep the game's own file for every body (stream test "never").
+size_t keep_game_file_in_slots_of(const char* name)
+{
+    size_t k = 0;
+    for (Repl& r : g_repl)
+        if (r.path.find(name) != std::string::npos && !r.never) {
+            r.never = true;
+            ++k;
+        }
+    return k;
+}
 std::string g_dir_utf8;
 // The slots of each model and body in list order, rebuilt when the list changes. dev.182: replaced_now and
 // listed_for walked all ~13,700 lines for every part of every kit; a refit of the worn and previewed kits after a

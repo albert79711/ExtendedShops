@@ -553,8 +553,13 @@ Wearer wearer_of(EntityHandle ped)
 }
 } // namespace
 
+std::atomic<uint32_t (*)(uint32_t)> g_worn_kit_original{nullptr};
+
+void set_worn_kit_original(uint32_t (*original_of)(uint32_t)) { g_worn_kit_original.store(original_of); }
+
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
 {
+    const auto original_of = g_worn_kit_original.load();
     kits.clear();
     parts.clear();
     const Wearer w = wearer_of(ped);
@@ -567,8 +572,11 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
         if (!chunk)
             break;
         const uint8_t* kit = *reinterpret_cast<uint8_t* const*>(chunk + (i % 3) * 0x28);
-        if (kit)
-            kits.push_back(*reinterpret_cast<const uint32_t*>(kit + 0x50));
+        if (kit) {
+            const uint32_t hash = *reinterpret_cast<const uint32_t*>(kit + 0x50);
+            const uint32_t original = original_of ? original_of(hash) : 0;
+            kits.push_back(original ? original : hash);
+        }
     }
     const uint32_t part_count = *reinterpret_cast<const uint32_t*>(list + 0x1FC);
     const auto* part = *reinterpret_cast<uint32_t* const* const*>(list + 0x200);
@@ -643,7 +651,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return false;
     const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
     const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
-    if (!pool || !readable(pool, 0x34))
+    // Remembered: three VirtualQuery calls per slice cost ~17 ms in the game's large regions (dev.271 log).
+    if (!pool || !readable_remembered(pool, 0x34))
         return false;
     size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
     size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
@@ -660,7 +669,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return true;
     }
     const uint32_t to = std::min(size, at + count);
-    if (!readable(words + at, size_t(to - at) * 4) || !readable(base + size_t(at) * stride, size_t(to - at) * stride))
+    if (!readable_remembered(words + at, size_t(to - at) * 4) ||
+        !readable_remembered(base + size_t(at) * stride, size_t(to - at) * stride))
         return false;
     for (; at < to; ++at) {
         if ((words[at] & mask) != mask)

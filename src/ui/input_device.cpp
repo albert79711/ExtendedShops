@@ -45,15 +45,25 @@ GetState pad_reader()
     return get;
 }
 
-bool pad_active()
+bool is_pad_touched(const PadState& st)
 {
-    const GetState get = pad_reader();
-    PadState st{};
-    if (!get || get(0, &st) != 0)
-        return false;
     constexpr int kDead = 9000;
     return st.buttons != 0 || st.lt > 40 || st.rt > 40 || std::abs(st.lx) > kDead || std::abs(st.ly) > kDead ||
            std::abs(st.rx) > kDead || std::abs(st.ry) > kDead;
+}
+
+std::atomic<unsigned long long> g_trail_alive{0};
+std::atomic<bool> g_trail_pad_touched{false}; // the pad as the trail thread read it last (every 4 ms)
+
+bool pad_active()
+{
+    // The trail thread reads the pad every 4 ms anyway: a read of its own on the game thread cost up to 5 ms in a
+    // shop (XInput with SDL pads under the runners; dev.271 log, "random look panel" and "tattoo camera" steps).
+    if (GetTickCount64() - g_trail_alive.load(std::memory_order_relaxed) < 100)
+        return g_trail_pad_touched.load(std::memory_order_relaxed);
+    const GetState get = pad_reader();
+    PadState st{};
+    return get && get(0, &st) == 0 && is_pad_touched(st);
 }
 
 bool keyboard_or_mouse_active()
@@ -74,6 +84,19 @@ bool keyboard_or_mouse_active()
             return true;
     }
     return false;
+}
+
+// Which device the player uses now: the pad when it is touched, else the keyboard or mouse once they move.
+void check_pad_kind();
+
+void note_device(bool pad_touched, bool look_at_keys)
+{
+    if (pad_touched) {
+        g_device = 1;
+        check_pad_kind();
+    } else if (look_at_keys && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
+               keyboard_or_mouse_active())
+        g_device = 0;
 }
 
 // A Sony pad (vendor 054C: DualShock 4, DualSense, Edge) among the HID devices. The game reads it through
@@ -144,7 +167,6 @@ void note_press(const char* name)
         g_player_confirm_at = p.at;
 }
 
-std::atomic<unsigned long long> g_trail_alive{0};
 std::atomic<unsigned long long> g_focus_back_at{0}; // The click that brings the window back is no confirm
 std::atomic<unsigned long long> g_vise_key_at{0};   // Last key VISE's window callback delivered
 std::atomic<bool> g_vise_keys{false};               // the callback is registered
@@ -157,8 +179,13 @@ void trail_tick()
     const GetState get = pad_reader();
     PadState st{};
     WORD now = 0;
-    if (get && get(0, &st) == 0)
+    const bool read = get && get(0, &st) == 0;
+    if (read)
         now = st.buttons;
+    const bool touched = read && is_pad_touched(st);
+    g_trail_pad_touched.store(touched, std::memory_order_relaxed);
+    static unsigned calls = 0;
+    note_device(touched, (++calls & 7) == 0); // the keys every 32 ms
     static const struct {
         WORD bit;
         const char* name;
@@ -357,13 +384,18 @@ void input_device_game_tick(const vise_host_api_v1* host)
 
 void input_device_tick()
 {
+    // Once per frame: the random look panel and the tattoo camera both ask.
+    static unsigned long long last = 0;
+    const unsigned long long now = GetTickCount64();
+    if (now - last < 8)
+        return;
+    last = now;
+    // The trail thread tells the device itself (its key and device list reads cost up to 6 ms on the game thread,
+    // dev.273 step "random look panel: input").
+    if (now - g_trail_alive.load(std::memory_order_relaxed) < 100)
+        return;
     static unsigned n = 0;
-    if (pad_active()) {
-        g_device = 1;
-        check_pad_kind();
-    } else if ((++n & 1) == 0 && game_is_foreground() && GetTickCount64() >= g_ignore_keys_until.load() &&
-               keyboard_or_mouse_active())
-        g_device = 0;
+    note_device(pad_active(), (++n & 1) == 0);
 }
 
 InputDevice last_input_device()

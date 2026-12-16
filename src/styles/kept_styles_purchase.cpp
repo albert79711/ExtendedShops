@@ -2,6 +2,8 @@
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
 
+#include "shop/remove_prompt.hpp"
+
 #include <utility>
 
 namespace extshops {
@@ -197,6 +199,22 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         }
     }
     const bool first_style = filled.inserts++ == 0;
+    if (first_style) {
+        remove_prompt_on_tile_looked_at(kit, is_hair_kit(kit));
+        // Nico 2026-12-16: after "Remove Makeup" the tile the player is on shows the character's own look, not
+        // its make-up again, until the player leaves the tile and comes back.
+        if (remove_prompt_holds_tile(kit)) {
+            g_dressing = true;
+            remove_collection_item(coll, kit);
+            g_dressing = false;
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 20)
+                log("shop look %08X: make-up %08X is the tile its category was just removed on: left out until the "
+                    "player leaves the tile",
+                    coll, kit);
+            return;
+        }
+    }
     if (!first_style && is_virtual_item(kit)) {
         bool gone;
         {
@@ -978,8 +996,31 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         g_removed_in_shop.insert(item);
     }
     forget_bought_style_of(item);
+    remove_prompt_on_used_up(item);
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
         kept ? "count 0 in this save, it is not put on here" : "it was not on the kept list");
+}
+
+// The make-up of one NPC make-up category (appearance page) the played character has on: the newest of that page on
+// the kept list that this save still holds and that the shop's remove has not used up in this visit (0: none).
+// Inside the game's own calls (the barber's remove prompt), so nothing here calls the game.
+uint32_t kept_makeup_of_page(int page)
+{
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    std::vector<uint32_t> kits;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kits = it->second;
+    }
+    filter_by_last_check(model, kits);
+    std::lock_guard<SafeMutex> g(g_removed_mutex);
+    for (auto it = kits.rbegin(); it != kits.rend(); ++it) {
+        AppearanceItem a{};
+        if (describe(*it, a) && a.group == StyleGroup::Makeup && a.sub_page == page && !g_removed_in_shop.count(*it))
+            return *it;
+    }
+    return 0;
 }
 
 bool makeup_bought_just_now()

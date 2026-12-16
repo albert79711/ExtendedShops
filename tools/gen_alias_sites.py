@@ -5,8 +5,9 @@ Every ITEMDATABASE, INVENTORY and UNLOCK native may get an item key as its first
 key is swapped for its template item while the game's handler runs (native_aliases.cpp). Three MISC natives are
 watched as well: the shop's preview (_INSERT_OUTFIT_COLLECTION_ITEM) and the kit properties that hold a tattoo's
 pose (_GET_KIT_PROPERTY_VALUES), and _DOES_KIT_EXIST, which the shops ask before they list an item. The natives that
-put a look on a ped are watched for the log line that says why bought styles left the player's look. Hashes and
-handler addresses come from VISE's natives json (MIT).
+put a look on a ped are watched for the log line that says why bought styles left the player's look, and the text
+and UI field of the barber's remove prompt for shop/remove_prompt.cpp. Hashes and handler addresses come from VISE's
+natives json (MIT).
 
 usage: gen_alias_sites.py <natives.1.0.2.1.json> <out header>
 """
@@ -27,7 +28,9 @@ EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES
          # the game puts a look on a ped: watched for the log line that says why bought styles left the look
          "MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED",
          "MISC::_FORCE_APPLY_OUTFIT_AND_OVERRIDES_FROM_COLLECTION_TO_PED", "PED::_SET_PRESET_OUTFIT_FOR_PED",
-         "PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS", "PED::_REMOVE_OUTFIT_KIT_FROM_PED"}
+         "PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS", "PED::_REMOVE_OUTFIT_KIT_FROM_PED",
+         # the barber's remove prompt: its text and the UI field it goes into (shop/remove_prompt.hpp)
+         "HUD::_CREATE_LOCALIZED_TEXT", "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]

@@ -132,6 +132,9 @@ bool inventory_guid_and_parent(uint32_t inventory, uint32_t item, uint32_t slot,
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit);
 // The kits (and loose parts) the ped wears right now, read from the ped's own lists. False: ped not found.
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts);
+// A look built for one body can hold the mod's own copy of a game kit (per-character copies, 1.1.3): the worn list
+// names the game's kit again through this function (set by fit/body_fit; 0 = not a copy).
+void set_worn_kit_original(uint32_t (*original_of)(uint32_t));
 // The peds the game's scanner of this ped knows (what PED::GET_PED_NEARBY_PEDS lists, up to 24). False: none read.
 bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
 // The peds of the game's pool this ped lives in (all peds loaded, far ones too), `count` pool entries from `at` on

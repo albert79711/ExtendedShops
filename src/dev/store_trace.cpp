@@ -3,6 +3,8 @@
 #include "dev/dev_triggers.hpp"
 #include "fit/body_fit.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 
 #include <windows.h>
 
@@ -557,10 +559,32 @@ constexpr uint32_t kAssetLookupRva = 0x257FE90;
 constexpr uint8_t kAssetLookupCode[] = {0x48, 0x89, 0xD0, 0x89, 0xCA, 0x4C, 0x89, 0xC1, 0x49, 0x89, 0xC0, 0xE9};
 constexpr uint32_t kAssetTableRva = 0x9DC62C8;
 constexpr size_t kCopyMax = 64;
+// dev.307: what the game is handed for a copy (its registry value, model data object, parts list, strand LODs) must outlive
+// this copy of the mod. The game keeps the pointers while the copy model stays loaded, and a hot reload unloads the
+// old DLL with its globals: Lucia's copy was drawn from freed memory after the reloads of 08:34-09:02 and she stayed
+// bald, although her look was built exactly as with the game's model (dev.306). The memory comes from VirtualAlloc
+// and is never given back (a few hundred bytes per copy and reload).
+uint8_t* lasting_bytes(size_t size)
+{
+    static uint8_t* block = nullptr;
+    static size_t used = 0, room = 0;
+    size = (size + 15) & ~size_t(15);
+    if (used + size > room) {
+        room = std::max<size_t>(0x10000, size);
+        block = static_cast<uint8_t*>(VirtualAlloc(nullptr, room, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+        used = 0;
+        if (!block)
+            return nullptr;
+    }
+    uint8_t* const at = block + used;
+    used += size;
+    return at;
+}
+
 struct CopyEntry {
     uint64_t key = 0;
-    bool player_only = false; // key is the original: answered with the copy only for the played character's looks
-    uint64_t value[4] = {};   // drawable, lo, hi, the original's two words
+    bool player_only = false;  // key is the original: answered with the copy only for the played character's looks
+    uint64_t* value = nullptr; // lasting_bytes: drawable, lo, hi, the original's two words
 };
 using AssetLookup = uint64_t* (*)(uint32_t, void*, uint64_t);
 AssetLookup g_orig_asset_lookup = nullptr;
@@ -690,6 +714,149 @@ void scan_look_for_body(uintptr_t at)
     }
 }
 
+// look scan (dev.304): Lucia stayed bald with the own kit in the kit list and in the kit object (dev.303, Nico 08:55),
+// so some other part of the look still names the game kit, its base kit or the original model. "look_scan.request"
+// (hex values, 8 or 16 digits, one per line) scans the next looks of each body after their build: the look object and
+// every block it points to (one step), and logs where each value sits.
+constexpr uint64_t kFemaleBodyKey = 0x3639210EAB791B13ull, kMaleBodyKey = 0xAE1C116888BE974Aull;
+std::array<uint64_t, 12> g_look_scan_values{};
+std::atomic<size_t> g_look_scan_value_count{0};
+std::atomic<int> g_look_scans_left{0};
+std::atomic<int> g_look_scans_female{0}, g_look_scans_male{0};
+SafeMutex g_look_scan_mx;
+std::vector<std::string> g_look_scan_lines;
+
+void note_scan_hits(const char* body, const uint8_t* bytes, size_t size, uintptr_t at, long long from, std::string& out)
+{
+    const size_t n = g_look_scan_value_count.load(std::memory_order_acquire);
+    for (size_t o = 0; o + 4 <= size; o += 4)
+        for (size_t i = 0; i < n; ++i) {
+            const uint64_t v = g_look_scan_values[i];
+            bool hit = false;
+            if (v > 0xFFFFFFFFull) {
+                uint64_t w = 0;
+                hit = o + 8 <= size && (std::memcpy(&w, bytes + o, 8), w == v);
+            } else {
+                uint32_t w = 0;
+                std::memcpy(&w, bytes + o, 4);
+                hit = w == uint32_t(v);
+            }
+            if (!hit)
+                continue;
+            char text[96];
+            if (from < 0)
+                snprintf(text, sizeof text, " %llX@+%zX", (unsigned long long)v, o);
+            else
+                snprintf(text, sizeof text, " %llX@+%llX->+%zX", (unsigned long long)v, from, o);
+            out += text;
+        }
+    (void)body;
+    (void)at;
+}
+
+void scan_look_for_values(const uint8_t* look)
+{
+    const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
+    // dev.305: only looks whose kit list holds one of the values (dev.304 scanned NPC looks first)
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
+    const uint8_t* const list = *reinterpret_cast<const uint8_t* const*>(look + 0x190);
+    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24))
+        return;
+    bool listed = false;
+    const size_t values = g_look_scan_value_count.load(std::memory_order_acquire);
+    for (uint32_t e = 0; e < count && !listed; ++e)
+        for (size_t i = 0; i < values && !listed; ++i)
+            listed = *reinterpret_cast<const uint32_t*>(list + size_t(e) * 24) == uint32_t(g_look_scan_values[i]);
+    if (!listed)
+        return;
+    std::atomic<int>& done = key == kFemaleBodyKey ? g_look_scans_female : g_look_scans_male;
+    if ((key != kFemaleBodyKey && key != kMaleBodyKey) || done.load() >= 2)
+        return;
+    ++done;
+    if (g_look_scans_female.load() >= 2 && g_look_scans_male.load() >= 2)
+        g_look_scans_left.store(0);
+    const char* body = key == kFemaleBodyKey ? "female" : "male";
+    std::vector<uint8_t> own(0x1000);
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), look, own.data(), own.size(), &got);
+    std::string out;
+    note_scan_hits(body, own.data(), got, uintptr_t(look), -1, out);
+    std::vector<uint8_t> block(0x2000);
+    for (size_t o = 0; o + 8 <= got; o += 8) {
+        uint64_t p = 0;
+        std::memcpy(&p, own.data() + o, 8);
+        if (p < 0x10000 || p > 0x7FFFFFFFFFFFull || (p & 7))
+            continue;
+        SIZE_T n = 0;
+        if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(p), block.data(), block.size(), &n))
+            n = 0;
+        if (!n)
+            continue;
+        note_scan_hits(body, block.data(), n, p, (long long)o, out);
+    }
+    // dev.306: the arrays the build fills from 0x278F750's ninth argument (look +0x2C0 .. +0x308: capacity, count,
+    // pointer); Jason's French Crop had the model in the one at +0x2F8, Lucia's copy did not (dev.305)
+    for (size_t at = 0x2C0; at <= 0x300; at += 0x10) {
+        const uint32_t n = *reinterpret_cast<const uint32_t*>(look + at + 4);
+        const uint8_t* const p = *reinterpret_cast<const uint8_t* const*>(look + at + 8);
+        char text[64];
+        snprintf(text, sizeof text, " | +%zX: %u", at + 8, n);
+        out += text;
+        const size_t width = at < 0x2E0 ? 16 : 4;
+        if (!p || !n || n > 64 || !readable(p, n * width))
+            continue;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t* const w = reinterpret_cast<const uint32_t*>(p + i * width);
+            if (width == 16)
+                snprintf(text, sizeof text, " %08X.%08X.%08X.%08X", w[0], w[1], w[2], w[3]);
+            else
+                snprintf(text, sizeof text, " %08X", w[0]);
+            out += text;
+        }
+    }
+    char head[160];
+    snprintf(head, sizeof head, "look scan: %s look %llX (list +0x190 count %u):", body, (unsigned long long)look,
+             *reinterpret_cast<const uint32_t*>(look + 0x18C));
+    std::lock_guard<SafeMutex> lock(g_look_scan_mx);
+    g_look_scan_lines.push_back(head + (out.empty() ? std::string(" none of the values") : out));
+}
+
+void detour_look_build(void* look);
+
+void look_scan_tick()
+{
+    const std::wstring path = g_dir + L"look_scan.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        size_t n = 0;
+        char text[64];
+        while (n < g_look_scan_values.size() && fgets(text, sizeof text, f)) {
+            unsigned long long v = 0;
+            if (sscanf(text, "%llx", &v) == 1 && v)
+                g_look_scan_values[n++] = v;
+        }
+        fclose(f);
+        DeleteFileW(path.c_str());
+        g_look_scan_value_count.store(n, std::memory_order_release);
+        g_look_scans_female.store(0);
+        g_look_scans_male.store(0);
+        g_look_scans_left.store(n ? 1 : 0);
+        if (!g_orig_look_build)
+            log(std::string("look scan: look build hook ") +
+                (hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                                     &g_orig_look_build)
+                     ? "on"
+                     : "not placed"));
+        log("look scan: " + std::to_string(n) + " values, the next 2 looks of each body are scanned");
+    }
+    std::vector<std::string> lines;
+    {
+        std::lock_guard<SafeMutex> lock(g_look_scan_mx);
+        lines.swap(g_look_scan_lines);
+    }
+    for (const std::string& line : lines)
+        log(line);
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("dev", "ped context: look build");
@@ -711,6 +878,8 @@ void detour_look_build(void* look)
     t_look_object = look;
     g_orig_look_build(look);
     t_look_object = before;
+    if (g_look_scans_left.load(std::memory_order_relaxed) > 0)
+        scan_look_for_values(static_cast<const uint8_t*>(look));
     // dev.238: read after the build (at its start the object was still empty, dev.237)
     if (g_look_body_on.load(std::memory_order_relaxed))
         scan_look_for_body(reinterpret_cast<uintptr_t>(look));
@@ -992,11 +1161,117 @@ uint32_t own_kit_for_build(uint32_t kit)
     return 0;
 }
 
+// dev.291: what the filled kit object of a swapped kit holds, per body, so the log tells whether Lucia's look gets
+// the copy and Jason's the original without asking in game (kit object +0x10: the part's model, from part +8).
+struct KitFillSeen {
+    std::atomic<uint32_t> kit{0}, part{0}, count{0};
+    std::atomic<uint64_t> model{0};
+};
+KitFillSeen g_fill_seen_female, g_fill_seen_male, g_fill_seen_other;
+
+void note_kit_fill(uint32_t kit, uint32_t part, const uint8_t* kit_object)
+{
+    const uint64_t key = t_look_object ? *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0) : 0;
+    KitFillSeen& seen = key == kFemaleLookKey ? g_fill_seen_female
+                        : key == kMaleLookKey ? g_fill_seen_male
+                                              : g_fill_seen_other;
+    seen.kit.store(kit, std::memory_order_relaxed);
+    seen.part.store(part, std::memory_order_relaxed);
+    seen.model.store(*reinterpret_cast<const uint64_t*>(kit_object + 0x10), std::memory_order_relaxed);
+    seen.count.fetch_add(1, std::memory_order_relaxed);
+}
+
+bool is_listed_kit(uint32_t kit)
+{
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_kit_swaps[i].kit == kit || g_kit_swaps[i].female == kit || g_kit_swaps[i].male == kit)
+            return true;
+    return false;
+}
+
+// dev.303: Lucia stayed bald with the copy in her kit object (dev.302): the kit object then names the own kit (+0x30,
+// +0x50) while the look's kit list (look +0x190, u32 count at +0x18C, 24 B entries: +0 kit, +8 part) still names the
+// game kit, and when the own kit is worn directly (07:01) both name it. The list entry gets the own kit too, so every
+// later step of the look reads the same kit as when it is worn directly. 0x27756F0 writes the list anew from the
+// look's items at each full build, so the game kit comes back there by itself.
+std::atomic<uint32_t> g_kit_list_swapped{0}, g_kit_list_not_found{0};
+
+// dev.308: still bald with list and kit object swapped (dev.303-307), while the own kit worn directly drew at once
+// (09:13). The look's items (u32 count at +0x350, inline pointers from +0x358 to blocks of 16 entries of 8 bytes:
+// u8 kind, u8, u8 flags, u8, u32 item; 0x2791BB0 matches kind-4 items against the kit list) still name the game
+// item, and that is the last difference to wearing the own kit directly.
+std::atomic<uint32_t> g_look_items_swapped{0};
+
+void swap_look_items(uint8_t* look, uint32_t kit, uint32_t own)
+{
+    const uint32_t count = *reinterpret_cast<uint32_t*>(look + 0x350);
+    if (!count || count > 16 * 16)
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t* const block = *reinterpret_cast<uint8_t**>(look + 0x358 + size_t(i >> 4) * 8);
+        if (!block || !readable(block, 0x80, true))
+            return;
+        uint8_t* const entry = block + size_t(i & 15) * 8;
+        if (entry[0] == 4 && *reinterpret_cast<uint32_t*>(entry + 4) == kit) {
+            *reinterpret_cast<uint32_t*>(entry + 4) = own;
+            g_look_items_swapped.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+}
+
+void swap_look_list_entry(uint32_t kit, uint32_t part, uint32_t own)
+{
+    if (!t_look_object)
+        return;
+    uint8_t* const look = static_cast<uint8_t*>(t_look_object);
+    const uint32_t count = *reinterpret_cast<uint32_t*>(look + 0x18C);
+    uint8_t* const list = *reinterpret_cast<uint8_t**>(look + 0x190);
+    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24, true)) {
+        g_kit_list_not_found.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t* const entry = reinterpret_cast<uint32_t*>(list + size_t(i) * 24);
+        if (entry[0] == kit && entry[2] == part) {
+            entry[0] = own;
+            g_kit_list_swapped.fetch_add(1, std::memory_order_relaxed);
+            swap_look_items(look, kit, own);
+            return;
+        }
+    }
+    g_kit_list_not_found.fetch_add(1, std::memory_order_relaxed);
+}
+
 uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8_t* kit_object)
 {
     GameCallMark mark("dev", "kit swap: fill kit object");
     const uint32_t own = own_kit_for_build(kit);
-    return g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+    if (own)
+        swap_look_list_entry(kit, a3, own);
+    const uint64_t r = g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+    if (is_listed_kit(kit))
+        note_kit_fill(own ? own : kit, a3, kit_object);
+    // dev.292: the ped's worn list is read from +0x50 (ped_worn_kits, the game's natives, outfits written into the
+    // save): with the own kit there the mod saw no hairstyle and dressed Lucia every 0.6 s (dev.291, 08:17). Only the
+    // parts come from the own kit; the kit object names the game's kit again, and the resolve hook swaps it per call.
+    // dev.302: the own kit stays named in the kit object (dev.292 named the game kit again: Lucia bald, 08:30); the
+    // mod reads it back as the game kit (set_worn_kit_original)
+    return r;
+}
+
+void log_kit_fills_seen()
+{
+    const std::pair<const char*, KitFillSeen*> bodies[] = {
+        {"female", &g_fill_seen_female}, {"male", &g_fill_seen_male}, {"no body key", &g_fill_seen_other}};
+    for (const auto& [name, seen] : bodies)
+        if (const uint32_t count = seen->count.exchange(0)) {
+            char line[200];
+            snprintf(line, sizeof line,
+                     "kit swap: %s look: %u kit objects of listed kits, last kit %08X part %08X model %016llX", name,
+                     count, seen->kit.load(), seen->part.load(), (unsigned long long)seen->model.load());
+            log(line);
+        }
 }
 
 void kit_swap_tick()
@@ -1056,6 +1331,11 @@ void kit_swap_tick()
     if (ff || fm || fx)
         log("kit swap: kit objects filled from own kits for " + std::to_string(ff) + " female and " +
             std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
+    const uint32_t ls = g_kit_list_swapped.exchange(0), ln = g_kit_list_not_found.exchange(0);
+    if (ls || ln)
+        log("kit swap: look list entries swapped to the own kit: " + std::to_string(ls) + ", not found: " +
+            std::to_string(ln) + "; look items swapped: " + std::to_string(g_look_items_swapped.exchange(0)));
+    log_kit_fills_seen();
 }
 
 void look_body_tick()
@@ -1224,6 +1504,10 @@ void copy_entries_tick()
             continue;
         }
         CopyEntry& e = g_copies[n];
+        if (!e.value)
+            e.value = reinterpret_cast<uint64_t*>(lasting_bytes(4 * sizeof(uint64_t)));
+        if (!e.value)
+            continue;
         e.key = player_only ? orig : copy;
         e.player_only = player_only;
         e.value[0] = copy;
@@ -1381,10 +1665,12 @@ void registry_lookup_tick()
 // "<copy> <original> <original part>=<copy part> ...": the copy answers with the original's object, the part hashes
 // swapped for the copy's.
 constexpr size_t kModelDataMax = 16;
+constexpr size_t kModelObjectSize = 0x40, kModelListSize = 0x110;
+
 struct CopyModelData {
     uint64_t copy = 0;
-    alignas(16) uint8_t object[0x40] = {};
-    alignas(16) uint8_t list[0x110] = {};
+    uint8_t* object = nullptr; // lasting_bytes: kModelObjectSize
+    uint8_t* list = nullptr;   // lasting_bytes: kModelListSize
 };
 std::array<CopyModelData, kModelDataMax> g_model_data{};
 std::atomic<size_t> g_model_data_count{0};
@@ -1415,7 +1701,7 @@ struct StrandLodList {
 using StrandLods = void (*)(StrandLodList*, uint64_t);
 struct CopyLods {
     uint64_t copy = 0;
-    uint64_t lods[3] = {};
+    uint64_t* lods = nullptr; // lasting_bytes: 3 hashes (see lasting_bytes)
 };
 std::array<CopyLods, 64> g_copy_lods{};
 std::atomic<size_t> g_copy_lods_count{0};
@@ -1452,7 +1738,13 @@ void add_copy_lods(const char* line)
         return;
     StrandLodList list{};
     g_orig_strand_lods(&list, orig);
-    g_copy_lods[n] = {copy, {l1, l2, l3}};
+    uint64_t* const lods = reinterpret_cast<uint64_t*>(lasting_bytes(3 * sizeof(uint64_t)));
+    if (!lods)
+        return;
+    lods[0] = l1;
+    lods[1] = l2;
+    lods[2] = l3;
+    g_copy_lods[n] = {copy, lods};
     g_copy_lods_count.store(n + 1, std::memory_order_release);
     char t[200];
     uint64_t first = 0;
@@ -1477,8 +1769,12 @@ void add_model_data(const char* line)
     const uintptr_t data = reinterpret_cast<uintptr_t>(g_orig_model_data(orig, 0));
     CopyModelData& d = g_model_data[std::min(n, kModelDataMax - 1)];
     uint64_t list = 0;
-    if (n >= kModelDataMax || !data || !read_bytes(data, d.object, sizeof d.object) ||
-        !read_bytes(data + 0x10, &list, 8) || !read_bytes(list, d.list, sizeof d.list)) {
+    if (n < kModelDataMax && !d.object) {
+        d.object = lasting_bytes(kModelObjectSize);
+        d.list = lasting_bytes(kModelListSize);
+    }
+    if (n >= kModelDataMax || !data || !d.object || !d.list || !read_bytes(data, d.object, kModelObjectSize) ||
+        !read_bytes(data + 0x10, &list, 8) || !read_bytes(list, d.list, kModelListSize)) {
         log("model data: no data for " + orig_text + " (or the list is full)");
         return;
     }
@@ -1489,7 +1785,7 @@ void add_model_data(const char* line)
             continue;
         const uint64_t from = std::strtoull(pair.substr(0, eq).c_str(), nullptr, 16);
         const uint64_t to = std::strtoull(pair.substr(eq + 1).c_str(), nullptr, 16);
-        for (size_t at = 4; at + 8 <= sizeof d.list; at += 4) {
+        for (size_t at = 4; at + 8 <= kModelListSize; at += 4) {
             uint64_t w = 0;
             std::memcpy(&w, d.list + at, 8);
             if (w == from) {
@@ -1575,6 +1871,7 @@ void store_trace_tick(double dt)
         ped_context_tick(0.5);
         look_body_tick();
         kit_swap_tick();
+        look_scan_tick();
     }
     if (!g_running) {
         if (files_due && read_request())
