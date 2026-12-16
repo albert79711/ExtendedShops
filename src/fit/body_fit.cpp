@@ -1326,6 +1326,7 @@ bool body_fit_style_missing(uint32_t kit)
 
 // ---- converted model probe (0.32.107): the mod puts a kit with a converted model on by itself and logs whether it
 // streamed in; started by plugins\ExtendedShops\convert_probe.request ("<orig> <converted> <rig> <kit>" in hex).
+// rv-5097411cb8e6
 namespace {
 RigPair g_probe{};
 bool g_probe_added = false;

@@ -2300,6 +2300,7 @@ inline constexpr AppearanceItem kAppearanceItems[4580] = {
     {0x7FE52293u, StyleGroup::Hair, 0},
     {0x7FED784Du, StyleGroup::Hair, 0},
     {0x7FF416D0u, StyleGroup::FacialHair, 3},
+    // upper half (hashes from 0x80000000), table set esd-6cc5fb8cfcf2
     {0x80044519u, StyleGroup::Hair, 0},
     {0x800505BFu, StyleGroup::Makeup, 12},
     {0x800F961Cu, StyleGroup::Hair, 0},

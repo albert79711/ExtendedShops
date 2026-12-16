@@ -33,7 +33,7 @@ import sys
 import tempfile
 
 from fontTools.ttLib import TTFont
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, PngImagePlugin
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
@@ -112,6 +112,15 @@ def white_marker_svg():
     # Variant B of the pause icon: the "ES" marker letters with their stroke, all white (the game tints the icon)
     svg = read("es-stroke.svg")
     return re.sub(r'(fill|stroke|stop-color)="#[0-9a-fA-F]{3,6}"', r'\1="#ffffff"', svg)
+
+
+def save_png(im, path):
+    # The licence travels in the picture files too (2026-12-16, Nico): text chunks, the pixels stay the same.
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Copyright", "Copyright (c) 2026 iMex6K. All rights reserved. https://github.com/iMex6K/ExtendedShops")
+    info.add_text("Comment", "ExtendedShops, PolyForm Strict License 1.0.0 and terms of use (docs/TERMS.md). "
+                  "art set esa-934de6a0ea04")
+    im.save(path, optimize=True, pnginfo=info)
 
 
 def png_bytes(im):
@@ -193,13 +202,13 @@ def main():
     band, figure = done_band()
 
     tile = shop_tile(icon)
-    tile.save(os.path.join(ROOT, "assets", "logo", "tile_256.png"), optimize=True)
+    save_png(tile, os.path.join(ROOT, "assets", "logo", "tile_256.png"))
     if PAUSE_ICON == "A":
         pause = icon.resize((128, 128), Image.LANCZOS)
     else:
         pause = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
         pause.alpha_composite(marker.crop(marker.getbbox()).resize((112, 112 * 79 // 112), Image.LANCZOS), (8, 24))
-    pause.save(os.path.join(ROOT, "assets", "vise-scripts", "ExtendedShops", "pause_icon.png"), optimize=True)
+    save_png(pause, os.path.join(ROOT, "assets", "vise-scripts", "ExtendedShops", "pause_icon.png"))
 
     pics = [("Logo", png_bytes(logo), logo.size), ("Icon", png_bytes(icon), icon.size),
             ("Brush", png_bytes(brush), brush.size), ("BrushTeal", png_bytes(brush_teal), brush_teal.size)]

@@ -425,6 +425,7 @@ bool unlisted_hair_in_store_step(uintptr_t image_base, std::vector<uint32_t>& fo
     return true;
 }
 
+// rv-f73b9a2b863f
 namespace {
 
 // Picks a real item as template for every NPC style. Best: a real item of the same kit category (same body

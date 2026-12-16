@@ -42,6 +42,7 @@ std::atomic<uint64_t> g_last_kit_ms{0};
 // purchase, before the shop's ped wears the new style, so its tick would stay one purchase behind.
 std::atomic<uint32_t> g_bought_makeup{0}, g_bought_nails{0};
 
+// rv-8c1d40e7a3b2
 namespace {
 
 // NPC make-ups stack by category (dev.100), NPC nails by finger and toe (1.1.3): the one bought last of each

@@ -10,6 +10,7 @@
 
 IDI_APP ICON "build/installer/app.ico"
 1 24 "installer.manifest"
+IDR_NOTICE RCDATA "build/installer/notice.txt"
 
 #ifndef ES_UNINSTALLER
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"

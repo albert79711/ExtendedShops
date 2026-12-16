@@ -59,8 +59,12 @@ def main():
     out.write("struct AppearanceItem {\n    uint32_t hash;\n    StyleGroup group;\n    uint8_t sub_page;\n};\n\n")
     out.write("// Sorted by hash for binary search.\n")
     out.write(f"inline constexpr AppearanceItem kAppearanceItems[{len(rows)}] = {{\n")
+    upper = False
     for h in sorted(rows):
         g, sp = rows[h]
+        if h >= 0x80000000 and not upper:
+            upper = True
+            out.write("    // upper half (hashes from 0x80000000), table set esd-6cc5fb8cfcf2\n")
         out.write(f"    {{0x{h:08X}u, StyleGroup::{g}, {sp}}},\n")
     out.write("};\n\n} // namespace extshops\n")
 
