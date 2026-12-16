@@ -223,15 +223,19 @@ bool same_peds(const ShotState& s, int scene)
 {
     const SceneKind& now = kScenes[s.scene];
     const SceneKind& next = kScenes[scene];
-    return now.other_character == next.other_character && now.npcs == next.npcs;
+    // A scene with NPCs is made anew with new NPCs: taking styles off a spawned woman took her clothes with them
+    // (dev.435, Vodka 14:06: NPC 1 and 3 from 33 and 30 kits down to 23 and 20, naked)
+    return now.other_character == next.other_character && now.npcs == 0 && next.npcs == 0;
 }
 
-// Takes the scene's styles off every ped: putting a look on only adds kits, so a style the next look lacks would stay
+// Takes the scene's styles off the two characters: putting a look on only adds kits, so a style the next look lacks
+// would stay. The spawned NPCs are deleted at the end instead (see same_peds).
 void take_scene_styles_off(const ShotState& s)
 {
     for (const ShotPed& p : s.peds)
-        for (uint32_t kit : s.kits)
-            remove_kit_from_ped(p.ped, kit);
+        if (p.character)
+            for (uint32_t kit : s.kits)
+                remove_kit_from_ped(p.ped, kit);
 }
 
 void begin_scene(ShotState& s, int scene, uint64_t now)
@@ -306,6 +310,8 @@ bool dress_scene_peds(ShotState& s, bool put_back)
             log_shot("scene: %s: %s", p.who.c_str(),
                      r == LookLoadResult::Refused ? "the game did not take the look (5 tries)"
                                                   : "the look did not load within 8 s");
+        if (r == LookLoadResult::Applied && !put_back && !s.load.left_out.empty())
+            log_shot("scene: %s: the look did not take%s", p.who.c_str(), hex_list(s.load.left_out).c_str());
         ++s.next;
         return false;
     }

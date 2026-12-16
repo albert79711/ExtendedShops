@@ -21,12 +21,15 @@ bool start_look_load(LookLoad& l, EntityHandle ped, uint32_t saved, const std::v
         release_outfit_collection(l.coll);
         l.coll = saved;
     } else if (l.coll && copy_ped_to_collection(ped, l.coll)) {
-        taken = true;
+        // A kit the look does not take is left out and the rest still goes on: all or nothing, one kit the game
+        // refused for this body left the whole scene off a character (dev.435: "the game did not take the look")
+        l.left_out.clear();
         for (uint32_t kit : kits) {
             remove_slot_rivals(l.coll, kit);
-            taken = insert_kit(l.coll, kit) && taken;
+            if (!insert_kit(l.coll, kit))
+                l.left_out.push_back(kit);
         }
-        taken = load_outfit_collection(l.coll) && taken;
+        taken = load_outfit_collection(l.coll);
     }
     g_dressing = was;
     l.have_req = false;
@@ -82,7 +85,9 @@ LookLoadResult look_load_step(LookLoad& l, EntityHandle ped, uint32_t& saved, co
     release_outfit_collection(l.coll);
     if (l.coll == saved)
         saved = 0;
+    std::vector<uint32_t> left_out = std::move(l.left_out);
     l = LookLoad{};
+    l.left_out = std::move(left_out); // for the caller's line, until the next look
     return applied ? LookLoadResult::Applied : LookLoadResult::Failed;
 }
 

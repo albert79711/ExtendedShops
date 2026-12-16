@@ -259,6 +259,7 @@ struct LookLoad {
     uint64_t since = 0;    // the load began
     uint64_t retry_at = 0; // the game did not take a look: asked again from then on
     int tries = 0;
+    std::vector<uint32_t> left_out; // kits the copy of the look did not take
 };
 enum class LookLoadResult { Busy, Applied, Failed, Refused };
 // The ped's look now as a collection to put back later (0: the game gave none).

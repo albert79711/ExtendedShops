@@ -30,8 +30,10 @@ the next one or **End the scene**. The panel's top lines say which scene and pos
 
 How it works (`src/styles/kept_styles_shots.cpp`): the characters' looks are saved first; each ped is dressed through
 a copy of its look with the scene's kits in it (the dressing the copies loop uses, `kept_styles_test_dressing.cpp`).
-A scene with the same peds as the one on now only swaps the styles (the old ones are taken off the peds first, since
-putting a look on only adds kits); a scene with other peds ends the one on now first. Picks come only from styles the
+A scene with the same characters and no NPCs only swaps the styles (the old ones are taken off first, since putting a
+look on only adds kits; a kit the game does not take for a body is left out and named in the log). Any other scene,
+and each press of the scene with NPCs, ends the one on now first: the NPCs are deleted and new ones spawned, as
+taking styles off a spawned woman took her clothes too. Picks come only from styles the
 game has loaded (`random_style_usable`), and copies left out of the shops are skipped.
 
 Nothing goes into the inventory or the kept list, so a load or a character switch dresses the characters as before.
