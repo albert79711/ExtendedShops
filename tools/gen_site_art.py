@@ -37,7 +37,7 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 SCENES = {
     "hero": ("site-lucia-balcony.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
     "features": ("site-jason-purple.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
-    "screenshots": ("site-lucia-jacket.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
+    "screenshots": ("site-lucia-blue-curls.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
     "presets": ("site-jason-beach.jpg", LIME, (0.12, 0.0, 0.9, 1.0)),
     "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
     "help": ("site-jason-street.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
