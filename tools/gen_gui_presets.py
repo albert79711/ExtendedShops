@@ -16,8 +16,9 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "docs", "images", "site")
 W, H = 520, 400
-# Immersive, Complete, Lite, Custom: Jason and Lucia in turn (1.1.3-dev.461, Nico 2026-12-16: the new scenes)
-SCENES = ["presets", "hero", "help", "install"]
+# Immersive, Complete, Lite, Custom: Jason and Lucia in turn, the new scenes of round A (Nico 2026-12-16): beach,
+# balcony, purple hair, blue curls
+SCENES = ["presets", "hero", "features", "screenshots"]
 SHOWN = 0.5  # how much of the person's height the card shows, from just above the head
 
 

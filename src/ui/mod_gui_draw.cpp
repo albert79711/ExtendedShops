@@ -339,18 +339,32 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
         c.selected_bar(x, y, w, h);
     const bool quiet = r.kind == GuiKind::Info || r.kind == GuiKind::Progress;
     const COLORREF ink = sel ? kInk : (quiet ? kText2 : kText);
-    HFONT lf = c.text_font(19, sel ? FW_MEDIUM : FW_NORMAL);
-    const SIZE ls = c.measure(lf, label);
     const int lx = x + u * 2, right = x + w - u * 2;
+    // A label and the value beside it share the row: when both do not fit, both get smaller, step by step, before
+    // anything is cut (1.1.3-dev.463: "306 fitted, ..." lost its size beside a long label)
+    const bool value_beside = r.kind == GuiKind::Toggle || r.kind == GuiKind::Info || r.kind == GuiKind::Progress;
+    const std::wstring value_text =
+        r.kind == GuiKind::Toggle && r.value.empty() ? (r.on ? L"On" : L"Off") : wide(r.value);
+    const int value_room = right - lx - (r.kind == GuiKind::Toggle ? c.switch_width() + u * 3 / 2 : 0);
+    int label_tenths = 19, value_tenths = r.kind == GuiKind::Toggle ? 16 : 17;
+    while (
+        value_beside && label_tenths > 16 &&
+        c.measure(c.text_font(label_tenths, sel ? FW_MEDIUM : FW_NORMAL), label).cx + u * 2 +
+                c.measure(c.text_font(value_tenths, r.kind == GuiKind::Toggle ? FW_NORMAL : FW_MEDIUM), value_text).cx >
+            value_room) {
+        --label_tenths;
+        --value_tenths;
+    }
+    HFONT lf = c.text_font(label_tenths, sel ? FW_MEDIUM : FW_NORMAL);
+    const SIZE ls = c.measure(lf, label);
     if (r.changed) // not the recommended value: a small pink mark after the label
         c.plate(lx + ls.cx + u * 7 / 10, cy - u * 3 / 10, u * 8 / 10, u * 6 / 10, kPink, u * 2 / 10);
     if (r.kind == GuiKind::Toggle) {
         const int sx = right - c.switch_width(), sy = cy - c.switch_height() / 2;
         c.switch_at(sx, sy, r.on, sel);
-        HFONT vf = c.text_font(16, FW_NORMAL);
+        HFONT vf = c.text_font(value_tenths, FW_NORMAL);
         const int label_end = lx + ls.cx + u * 2;
-        const std::wstring v =
-            c.fitted(vf, r.value.empty() ? (r.on ? L"On" : L"Off") : wide(r.value), sx - u * 3 / 2 - label_end);
+        const std::wstring v = c.fitted(vf, value_text, sx - u * 3 / 2 - label_end);
         const SIZE vs = c.measure(vf, v);
         c.text(vf, sel ? kInk : kDim, sx - u * 3 / 2 - vs.cx, cy - vs.cy / 2, v);
         c.text(lf, ink, lx, cy - ls.cy / 2, c.fitted(lf, label, sx - u * 3 - vs.cx - lx));
@@ -371,9 +385,9 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
         return;
     }
     // Info, Progress: the value at the right
-    HFONT vf = c.text_font(17, FW_MEDIUM);
+    HFONT vf = c.text_font(value_tenths, FW_MEDIUM);
     const int label_end = lx + ls.cx + u * 2;
-    const std::wstring v = c.fitted(vf, wide(r.value), right - label_end);
+    const std::wstring v = c.fitted(vf, value_text, right - label_end);
     const SIZE vs = c.measure(vf, v);
     const int ty = r.kind == GuiKind::Progress && r.progress >= 0 ? y + u * 6 / 10 : cy - ls.cy / 2;
     c.text(lf, ink, lx, ty, label);
