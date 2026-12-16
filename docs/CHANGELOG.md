@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Remove Makeup at the barber removes only the make-up of the open tab
 - Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
 - New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
+- New look for the mod menu, its panels and messages, in the style of the mod's page
 
 Restart needed: yes
 
@@ -36,6 +37,14 @@ Restart needed: yes
 
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
+
+### Mod Menu
+
+- The mod menu, the first-start setup and the update window have a new look: logo at the top, titles in marker
+  letters, slanted tabs and buttons, cards with cut corners
+- The random look panel and the tattoo camera panel have the same new look
+- Messages are coloured by kind: pink for news, teal when something is finished, orange for a problem
+- New picture on the mod's shop tiles and a new icon for the mod's row in the pause menu
 
 ### Updates and Setup
 

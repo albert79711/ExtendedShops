@@ -1,5 +1,6 @@
 // The mod's own menu window: its pages and rows, what a changed row does, and the settings written back to the ini.
 #include "plugin/plugin_internal.hpp"
+#include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
 
 namespace es_plugin {
@@ -401,6 +402,15 @@ extshops::GuiPage update_popup_page()
                            "Version " + u.version + " of ExtendedShops is available (you have " +
                                std::string(kVersion) + ").",
                            {}};
+    // dev.411 (the unified design): a card in the middle with both versions, a chip that says whether a restart is
+    // needed and the release's highlights; the rows below are the text, the progress and the buttons.
+    page.popup = true;
+    page.from_version = kVersion;
+    page.to_version = u.version;
+    page.chip = u.needs_restart ? "Restart needed"
+                : u.hot_reload  ? "No restart needed"
+                                : "Installs when the game closes";
+    page.news = extshops::release_highlights(extshops::auto_update_notes_markdown(), 3);
     // Nico 2026-12-15: the popup needs a big line that says what it is about.
     extshops::GuiRow headline;
     headline.kind = extshops::GuiKind::Text;
@@ -415,13 +425,6 @@ extshops::GuiPage update_popup_page()
                   : "The update installs when you close the game: the Setup waits in the background. Your settings, "
                     "kept styles and saves stay; your present files and saves are backed up first.";
     page.rows.push_back(t);
-    page.rows.push_back(section_row("Version " + u.version));
-    page.rows.push_back(info_row("Restart needed", u.needs_restart ? "yes, installs when you close the game"
-                                                   : u.hot_reload  ? "no, installs while you play"
-                                                                   : "installs when you close the game"));
-    page.rows.back().focus = true;
-    page.rows.back().help = "The release says whether it can be swapped in while the game runs (\"Restart needed\" in "
-                            "its notes); without VISE's plugin watch every update waits for the game to close.";
     switch (u.stage) {
     case extshops::UpdateStage::Downloading: {
         extshops::GuiRow r;

@@ -27,7 +27,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.421";
+constexpr const char* kVersion = "1.1.3-dev.422";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1075,8 +1075,8 @@ void configure_notices(const extshops::RuleSettings& s)
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", -1, g_ini.c_str())) == -1)
         WritePrivateProfileStringW(L"ExtendedShops", L"notice_corner", L"0", g_ini.c_str());
     if (GetPrivateProfileIntW(L"ExtendedShops", L"shop_notices", 1, g_ini.c_str()) != 0)
-        extshops::overlay_start(g_dir + L"logo.png", static_cast<int>(GetPrivateProfileIntW(
-                                                         L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
+        extshops::overlay_start(
+            static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"notice_corner", 0, g_ini.c_str())));
 }
 
 // The mod's own menu window (mod_gui.cpp); its setup opens on the first start with the mod

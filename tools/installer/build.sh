@@ -29,7 +29,7 @@ if [[ ! -f "$payload/plugins/ExtendedShops.asi" ]]; then
     rm -rf "$payload"
     mkdir -p "$payload/plugins/ExtendedShops"
     cp "$root/build/ExtendedShops.asi" "$payload/plugins/"
-    cp "$root/assets/logo/logo_256.png" "$payload/plugins/ExtendedShops/logo.png"
+    cp "$root/assets/logo/tile_256.png" "$payload/plugins/ExtendedShops/logo.png"
     cp "$root/assets/symbol/symbol.png" "$payload/plugins/ExtendedShops/symbol.png"
     if [[ -d "$root/assets/vise-scripts" ]]; then mkdir -p "$payload/scripts"; cp -r "$root/assets/vise-scripts/." "$payload/scripts/"; fi
     mkdir -p "$payload/plugins/ExtendedShops/converter"

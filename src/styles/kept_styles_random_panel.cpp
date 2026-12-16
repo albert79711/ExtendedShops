@@ -854,7 +854,7 @@ void random_panel_tick()
         // Only the key that hides the panel, the rest explains itself
         (keyboard ? std::string(">H|Hide this panel")
                   : ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel");
-    if (overlay_side_panel("Random look", text)) {
+    if (overlay_side_panel("Random look", text, true)) {
         last = state;
         last_q = left_q;
     }
