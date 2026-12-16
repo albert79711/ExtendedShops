@@ -128,7 +128,6 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
-- **Lucias Grill an Jason:** ein Grill von Lucia, den du für Jason kaufst, kann unsichtbar bleiben.
 
 <a name="geplant"></a>
 
