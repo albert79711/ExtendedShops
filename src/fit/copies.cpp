@@ -4,6 +4,7 @@
 
 #include "fit/body_fit.hpp"
 #include "fit/body_fit_guard.hpp"
+#include "dev/start_watch.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
@@ -435,6 +436,7 @@ void copies_early(int rig)
     const CopyList* l = list_now();
     if (!l || l->models.empty() || rig < 1 || rig > 2 || done.exchange(true))
         return;
+    start_watch_note("copies: the game reads a saved game (first item definition lookup)");
     // the slots the characters' styles used last session (body_fit's needed_models.txt: "<type> <hash> <rig>")
     FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "r");
     if (!f)

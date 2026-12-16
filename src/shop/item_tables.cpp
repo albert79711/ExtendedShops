@@ -14,6 +14,7 @@
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/start_watch.hpp"
 
 #include <windows.h>
 
@@ -655,6 +656,7 @@ bool g_fresh_session = false; // this copy extended the first table itself (no e
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
+    start_watch_note("the item tables are being extended (a saved game is loaded)", true);
     bool all_done = true;
     const std::vector<VirtualPair> pairs = known_virtual_pairs();
     if (pairs.empty())
@@ -775,6 +777,7 @@ DWORD WINAPI early_extension_thread(void* param)
             g_log("start: NPC style templates by group: " + std::to_string(total) + " of " +
                   std::to_string(std::size(kVirtualStyleKits)) +
                   " (the tables are extended at the game's next item lookup)");
+        start_watch_note("NPC style templates worked out by the start thread");
         g_tables_ready.store(true, std::memory_order_release);
         return 0;
     }

@@ -49,10 +49,11 @@ enum class LogArea : unsigned char {
     Dev,
     Reload,
     Record,
-    Install
+    Install,
+    Start // developer=1: the start watch (dev/start_watch.hpp)
 };
 
-constexpr int kLogAreaCount = 12;
+constexpr int kLogAreaCount = 13;
 
 constexpr int kLogLevelCount = 5;
 

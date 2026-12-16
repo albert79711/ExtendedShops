@@ -2,6 +2,7 @@
 #include "game/log.hpp"
 #include "game/mod_files.hpp"
 
+#include "dev/start_watch.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "fit/copies.hpp"
 #include "game/game_image.hpp"
@@ -3037,6 +3038,9 @@ void body_fit_early_hook()
     if (now - last.load(std::memory_order_relaxed) < 250 || busy.test_and_set())
         return;
     last.store(now, std::memory_order_relaxed);
+    static std::atomic<bool> noted{false};
+    if (!noted.exchange(true, std::memory_order_relaxed))
+        start_watch_note("body fit: first early pass on the thread that reads the saved game");
     early_hook_pass();
     busy.clear();
 }
