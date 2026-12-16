@@ -1118,6 +1118,68 @@ uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
     return g_orig_model_data(hash, flags);
 }
 
+// ---- strand LODs of copies: 0x2BD1980(out, strand hash) finds a strand's LOD hashes ({pointer, count 3}); a line
+// "lods <copy strand> <original strand> <copy lod1> <copy lod2> <copy lod3>" in model_data.request answers for the
+// copy with its own LODs.
+constexpr uint32_t kStrandLodsRva = 0x2BD1980;
+constexpr uint8_t kStrandLodsCode[] = {0x56, 0x57, 0x44, 0x8B, 0x0D};
+struct StrandLodList {
+    void* items;
+    uint32_t count, pad;
+};
+using StrandLods = void (*)(StrandLodList*, uint64_t);
+struct CopyLods {
+    uint64_t copy = 0;
+    uint64_t lods[3] = {};
+};
+std::array<CopyLods, 64> g_copy_lods{};
+std::atomic<size_t> g_copy_lods_count{0};
+std::atomic<uint32_t> g_lods_answers{0};
+StrandLods g_orig_strand_lods = nullptr;
+
+void detour_strand_lods(StrandLodList* out, uint64_t hash)
+{
+    GameCallMark mark("dev", "copy entries: strand lods");
+    const size_t n = g_copy_lods_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_copy_lods[i].copy == hash) {
+            g_lods_answers.fetch_add(1, std::memory_order_relaxed);
+            out->items = g_copy_lods[i].lods;
+            out->count = 3;
+            out->pad = 0;
+            return;
+        }
+    g_orig_strand_lods(out, hash);
+}
+
+void add_copy_lods(const char* line)
+{
+    if (!g_orig_strand_lods) {
+        const bool ok = hook_store_function(kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode,
+                                            &detour_strand_lods, &g_orig_strand_lods);
+        log(std::string("model data: strand lod hook ") + (ok ? "on" : "not placed"));
+        if (!ok)
+            return;
+    }
+    unsigned long long copy = 0, orig = 0, l1 = 0, l2 = 0, l3 = 0;
+    const size_t n = g_copy_lods_count.load();
+    if (sscanf(line, "lods %llx %llx %llx %llx %llx", &copy, &orig, &l1, &l2, &l3) != 5 || n >= g_copy_lods.size())
+        return;
+    StrandLodList list{};
+    g_orig_strand_lods(&list, orig);
+    g_copy_lods[n] = {copy, {l1, l2, l3}};
+    g_copy_lods_count.store(n + 1, std::memory_order_release);
+    char t[200];
+    uint64_t first = 0;
+    if (list.items && list.count)
+        read_bytes(reinterpret_cast<uintptr_t>(list.items), &first, 8);
+    snprintf(t, sizeof t, "model data: strand %016llX gets lods like %016llX (original: %u lods, first %016llX)", copy,
+             orig, list.count, static_cast<unsigned long long>(first));
+    log(t);
+}
+
+void add_model_data(const char* line);
+
 void add_model_data(const char* line)
 {
     std::istringstream in(line);
@@ -1167,6 +1229,9 @@ void model_data_tick()
     const uint32_t answers = g_model_data_answers.exchange(0);
     if (answers)
         log("model data: " + std::to_string(answers) + " lookups answered for copies");
+    const uint32_t lods = g_lods_answers.exchange(0);
+    if (lods)
+        log("model data: " + std::to_string(lods) + " strand lod lookups answered for copies");
     const std::wstring path = g_dir + L"model_data.request";
     FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)
@@ -1177,8 +1242,12 @@ void model_data_tick()
         log(std::string("model data: hook ") + (ok ? "on" : "not placed"));
     }
     char line[600];
-    while (g_orig_model_data && fgets(line, sizeof line, f))
-        add_model_data(line);
+    while (g_orig_model_data && fgets(line, sizeof line, f)) {
+        if (!std::strncmp(line, "lods ", 5))
+            add_copy_lods(line);
+        else
+            add_model_data(line);
+    }
     fclose(f);
     DeleteFileW(path.c_str());
 }
