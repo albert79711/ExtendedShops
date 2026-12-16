@@ -1,13 +1,24 @@
 # Screenshot scenes (developer)
 
-Only with `developer=1`. The mod window then has a page **Screenshots** after Sort & check. Each button closes the
-window and makes one situation of the mod's pictures in the game; the scene stays until the next one or
-**End the scene**.
+Only with `developer=1`. A side panel in the game, in the place and look of the random look's panel
+(`src/styles/kept_styles_shots_panel.cpp`; not in the mod window, so the game stays in view):
 
-| Button | What it does |
+| | Controller | Keyboard |
+| --- | --- | --- |
+| Open / close | R3 + D-pad left (the random look's hold button, while random mode is off) | Ctrl + Shift + P |
+| Move | D-pad up / down | Arrow up / down |
+| Change (Pose, Mouth open) | D-pad left / right | Arrow left / right |
+| Select | A or X | Enter |
+| Close | B | Backspace or Esc |
+
+While the panel shows, the pad's buttons do not reach the game. It closes when random mode goes on or a shop opens
+(the same place on the screen). Each row makes one situation of the mod's pictures in the game; the scene stays until
+the next one or **End the scene**. The panel's top lines say which scene and pose are on.
+
+| Row | What it does |
 | --- | --- |
-| Same style on Jason and Lucia | The other character is brought beside you; both get afro `804836C5`, beard `C845A4DF`, brows `FEA19074` and lashes `28F74D48` (the styles of the copies loop test, [copies-loop-test.md](copies-loop-test.md)) |
-| Same style on Jason, Lucia and four NPCs | The same, and four NPCs (female and male in turn) appear in a half circle in front of you with those styles; they stand still |
+| Same style: Jason and Lucia | The other character is brought beside you; both get afro `804836C5`, beard `C845A4DF`, brows `FEA19074` and lashes `28F74D48` (the styles of the copies loop test, [copies-loop-test.md](copies-loop-test.md)) |
+| Same style: with four NPCs | The same, and four NPCs (female and male in turn) appear in a half circle in front of you with those styles; they stand still |
 | Combined make-up | One NPC lipstick, eyeshadow, eyeliner and blush (appearance pages 11 to 14) on your character, picked anew at each press |
 | Face tattoo and piercings | One NPC tattoo of the studio's Head & neck row and three NPC piercings of different kit categories |
 | Next hairstyle and colour | A random NPC hairstyle and NPC hair colour, another one at each press |
@@ -42,5 +53,5 @@ slower), every different call of the game's own code to `PED::PLAY_FACIAL_ANIM`,
 `STREAMING::REQUEST_ANIM_DICT` and `TASK::TASK_START_SCENARIO_IN_PLACE_HASH` is written once to
 `plugins\ExtendedShops\dev\anim_seen.tsv` (time, native, the arguments that name clip, dictionary, mood or
 scenario, in hex); `logs\shots.log` counts them. Play a while with it on (phone calls, cutscenes, shops, NPCs
-talking), then the clips found are tried on the player; those that show an expression become a choice on this
-page. The probe is removed once it has given its answer.
+talking), then the clips found are tried on the player; those that show an expression become a choice in the
+panel. The probe is removed once it has given its answer.

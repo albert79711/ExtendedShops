@@ -793,7 +793,7 @@ scripts in `tools/`).
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
-| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the screenshot scenes ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
+| `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_shots_panel.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the screenshot scenes and their panel ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
 | `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `copies.cpp`, `copies_hooks.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it |
 | `kit_templates.cpp` | The game's grill templates (NPC Grillz offered by the mod) made wearable kits |
@@ -801,7 +801,6 @@ scripts in `tools/`).
 | `update_check.cpp`, `portrait_refresh.cpp` | Check for a newer release, the character wheel's portrait |
 | `auto_update.cpp`, `release_info.cpp`, `web_get.cpp`, `semver.hpp`, `update_test_source.cpp` | Download a newer release's Setup, check its SHA-256, back up and install when the game closes; read GitHub's release answer; one HTTPS request; version order by SemVer (shared with the setup); a local stand-in for GitHub to test the update (developer=1, [update-test.md](update-test.md)) |
 | `plugin_style_tools_page.cpp` | The Sort & check page: starts Sort styles and Find copies, their progress, the export |
-| `plugin_shots_page.cpp` | The Screenshots page (only with `developer=1`): starts and ends the screenshot scenes |
 | `install_check.cpp`, `install_check_lists.cpp`, `plugin_install_page.cpp` | The install check: VISE, the mod's files, the fitted styles, other mods and the clash list (the setup's `conflicts.ini`, built in), its rows on the Status page and `logs\install_check.txt` |
 | `npc_outfits.cpp` | Loads the NPC outfits that bring the NPC styles shown or worn, and the face tattoos |
 | `tattoo_camera.cpp` | Camera choice for NPC tattoos (Page Up / Page Down, `data\TattooCameras.txt`) |

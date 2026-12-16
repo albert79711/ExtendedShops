@@ -730,6 +730,14 @@ extern std::atomic<uint64_t> g_uw_apply_at;
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 void restore_verify_tick(EntityHandle ped);
 void random_pad_tick(const vise::Host& host);
+std::string pad_name(uint16_t buttons); // "R3 + ←", PlayStation names on a PlayStation pad
+// kept_styles_shots_panel.cpp: the developer screenshot panel (developer=1), opened with R3 + left or Ctrl+Shift+P
+bool shot_panel_open();                  // any thread
+void shot_panel_toggle();                // pad thread
+void shot_panel_press(uint16_t pressed); // pad thread: buttons that went down while the panel shows
+// Pad thread, game window in front: `toggle` is the open / close combo; true while the panel takes the keys.
+bool shot_panel_keyboard(bool toggle, bool (*down)(int vk));
+void shot_panel_tick(const vise::Host& host); // script thread
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 struct GuardJob {
     EntityHandle ped{};

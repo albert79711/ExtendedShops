@@ -28,7 +28,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.431";
+constexpr const char* kVersion = "1.1.3-dev.432";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -1238,6 +1238,13 @@ void warn_about_failed_hooks(const extshops::HookReport& r)
                  "; the lines above name the hook, another mod on the same game code is the usual cause");
 }
 
+// "Show a sample message" of the developer screenshot panel: the message a hot reload shows, for its picture
+void show_shot_sample_message()
+{
+    extshops::notify(extshops::Notice::Action, "shot_sample",
+                     std::string("Reloaded: version ") + kVersion + " is ready");
+}
+
 } // namespace
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
@@ -1300,6 +1307,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);
+    extshops::kept_styles_set_shot_sample(&show_shot_sample_message);
     extshops::kept_styles_configure(kept_options(s), extshops::mod_file(extshops::ModPlace::Data, L"KeptStyles.txt"),
                                     &log_styles);
     load_random_options(s);

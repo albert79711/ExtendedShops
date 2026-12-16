@@ -163,6 +163,10 @@ int kept_styles_shot_pose();              // the pose on now
 // The player's mouth held open (the barber's facial clip, as for grillz in the random look) until switched off.
 void kept_styles_set_shot_mouth(bool open);
 bool kept_styles_shot_mouth();
+// The in-game screenshot panel (kept_styles_shots_panel.cpp): R3 + left or Ctrl+Shift+P, or this call
+void kept_styles_open_shot_panel();
+// What "Show a sample message" in the panel shows (the plugin's, it knows the version)
+void kept_styles_set_shot_sample(void (*show)());
 void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
