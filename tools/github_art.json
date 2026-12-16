@@ -255,5 +255,12 @@
     "text_en": "Setup program for Windows, free",
     "title_de": "Herunterladen",
     "text_de": "Setup-Programm für Windows, kostenlos"
+  },
+  "website": {
+    "look": "second",
+    "title_en": "Website",
+    "text_en": "Features, pictures and install guide",
+    "title_de": "Webseite",
+    "text_de": "Funktionen, Bilder und Anleitung"
   }
 }

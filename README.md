@@ -8,6 +8,7 @@
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="docs/images/readme/download.png" alt="Download" width="310"></a>
+  <a href="https://imex6k.github.io/ExtendedShops/"><img src="docs/images/readme/website.png" alt="Website" width="310"></a>
 </p>
 
 <p align="center">
