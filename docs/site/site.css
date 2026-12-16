@@ -55,12 +55,12 @@
   .band { @apply relative overflow-hidden [clip-path:polygon(0_7%,100%_0,100%_93%,0_100%)]; }
   .layer-bg { @apply absolute max-w-none h-auto -bottom-6; left: calc((100% - var(--bgw)) / 2); width: var(--bgw);
     transform: translateX(var(--drift));
-    translate: var(--bg-x, 0) var(--bg-y, 0); transition: translate .25s ease-out; }
+    translate: 0 var(--bg-y, 0); transition: translate .25s ease-out; }
   /* --left and --width: where the person stood, 0..1 of the picture's width (build_site.py, figures.json) */
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
     left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--width) * (1 - var(--scale)) / 2));
     width: calc(var(--bgw) * var(--width) * var(--scale));
-    translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
+    translate: 0 var(--fig-y, 0); transition: translate .25s ease-out; }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
@@ -89,27 +89,36 @@
   .plain::before { content: ""; @apply absolute -top-px left-0 h-0.5 w-12 bg-pink-600; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
-  /* a feature: its picture with the text on a plate standing in front of it; tilted, the two move apart in depth */
-  .feature { perspective: 1100px; }
-  .feature-3d { @apply relative; transform-style: preserve-3d;
-    transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .5s cubic-bezier(.2,.7,.2,1); }
+  /* a feature: its picture with its text printed on the lower part */
+  .feature-body { @apply relative; }
   .feature-shot { @apply block w-full aspect-video object-cover shadow-2xl shadow-black/50
     [clip-path:polygon(0_3%,100%_0,100%_97%,0_100%)]; }
   /* the feature's text printed on the lower part of its picture, a little in front of it, no box */
-  .feature-3d::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video hidden md:block;
+  .feature-body::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video hidden md:block;
     background: linear-gradient(180deg, transparent 40%, rgba(16, 17, 24, .55) 70%, rgba(16, 17, 24, .92));
-    clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); transform: translateZ(1px); }
-  .feature-plate { @apply relative z-[2] pt-3 text-zinc-100 md:on-picture md:absolute md:bottom-0 md:max-w-[88%] md:px-6 md:pb-7 md:pt-0;
-    transform: translateZ(60px); }
+    clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); }
+  .feature-plate { @apply relative z-[2] pt-3 text-zinc-100 md:on-picture md:absolute md:bottom-0 md:max-w-[88%] md:px-6 md:pb-7 md:pt-0; }
   .feature-plate p { @apply text-zinc-200; }
   .plate-right .feature-plate { @apply md:right-0 md:text-right; }
   .plate-left .feature-plate { @apply md:left-0; }
-  .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; transform: translateZ(90px); }
-  .feature-wide .feature-3d::after { @apply hidden; }
+  .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; }
+  .feature-wide .feature-body::after { @apply hidden; }
+  /* a chapter of the features: a big slanted number, its title and one line */
+  .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
+  .chapter-first { @apply mt-6; }
+  .chapter-no { @apply -skew-x-12 text-7xl md:text-8xl font-semibold leading-none text-pink-600; }
+  .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
+  .chapter-line { @apply mt-1 text-zinc-400; }
+  /* short points under a chapter's pictures */
+  .also { @apply mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-3; }
+  /* the screenshots: one row you scroll sideways, like a console store's rail */
+  .rail { @apply -mx-3 flex snap-x snap-mandatory gap-8 overflow-x-auto px-3 pt-8 pb-6 sm:-mx-5 sm:px-5
+    [scrollbar-color:var(--color-pink-600)_transparent] [scrollbar-width:thin]; }
+  .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
   /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
-  .shot .feature-3d::after { @apply hidden; }
+  .shot .feature-body::after { @apply hidden; }
   .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
-    md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; transform: translateZ(50px); }
+    md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; }
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click */
