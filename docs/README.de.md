@@ -126,10 +126,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
-- **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
-  bleiben.
 - **Lucias Grill an Jason:** ein Grill von Lucia, den du für Jason kaufst, kann unsichtbar bleiben.
-- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten.
 
 <a name="fehler-gefunden"></a>
 
