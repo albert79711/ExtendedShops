@@ -106,7 +106,7 @@ constexpr uint32_t kUiName = 0x73186832u;
 constexpr uint32_t kUiLine = 0x1E32A1BBu;
 constexpr uint32_t kUiTitle = 0x00DCA6E6u;
 
-// Gives every NPC style in the (extended) UI table labels of its own instead of its template's: its own name. Memory is never freed: the game keeps reading it.
+// Gives the NPC styles ExtendedShops added to the UI table labels of their own instead of their template's: their own name. Memory is never freed: the game keeps reading it.
 size_t give_own_labels(uint8_t* arr, size_t n, const std::vector<VirtualPair>& pairs)
 {
     size_t done = 0;
@@ -660,6 +660,29 @@ namespace {
 // tick; does each table once per session.
 bool g_fresh_session = false; // this copy extended the first table itself (no earlier copy did)
 
+// The marker that this session's tables were extended by ExtendedShops: one process environment variable per
+// table holding the array it left in use. It outlives a hot reload (the old copy's memory does not) and ends with
+// the game. A table the game rebuilt has another array, so it is extended again.
+std::string extended_marker_name(size_t table) { return "EXTENDEDSHOPS_TABLE_" + std::to_string(table) + "_EXTENDED"; }
+
+void mark_extended(size_t table, const uint8_t* array)
+{
+    char value[32];
+    std::snprintf(value, sizeof value, "%p", static_cast<const void*>(array));
+    SetEnvironmentVariableA(extended_marker_name(table).c_str(), value);
+}
+
+bool is_marked_extended(size_t table, const uint8_t* array)
+{
+    char value[32] = {};
+    const DWORD n = GetEnvironmentVariableA(extended_marker_name(table).c_str(), value, sizeof value);
+    if (n == 0 || n >= sizeof value)
+        return false;
+    char mine[32];
+    std::snprintf(mine, sizeof mine, "%p", static_cast<const void*>(array));
+    return std::strcmp(value, mine) == 0;
+}
+
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
@@ -686,12 +709,11 @@ bool extend_tables_locked(uintptr_t image_base)
         if (db == st.db && (now == st.array || st.failed))
             continue;
         const uint16_t before = *reinterpret_cast<const uint16_t*>(db + t.count_off);
-        if (!st.db && now && readable(now, size_t(before) * t.stride)) {
-            // A copy of ExtendedShops loaded earlier in this session (before an update) already extended it: leave it.
-            bool extended = false;
-            for (size_t p = 0; p < pairs.size() && !extended; p += 16)
-                extended = find_entry(now, before, t.stride, pairs[p].key) != nullptr;
-            if (extended) {
+        if (!st.db && now) {
+            // A copy of ExtendedShops loaded earlier in this session (before an update) already extended it: leave
+            // it. Told by that copy's own marker, not by keys already in the table: another mod may add items with
+            // the same keys (kit hashes), and one shared key made the whole table count as done (issue 305).
+            if (is_marked_extended(k, now)) {
                 st.db = db;
                 st.array = now;
                 st.pairs = pairs.size();
@@ -711,13 +733,22 @@ bool extend_tables_locked(uintptr_t image_base)
                 g_log(std::string("item database ") + t.name + ": NPC styles get their own names after a game restart");
             continue;
         }
+        // Only the styles this copy adds get our names: entries that were there before (the game's, another
+        // mod's with the same key) keep their own.
+        std::vector<VirtualPair> added_here;
+        if (k == kUiTable && now && readable(now, size_t(before) * t.stride))
+            for (const VirtualPair& p : pairs)
+                if (!find_entry(now, before, t.stride, p.key))
+                    added_here.push_back(p);
         std::string why;
         const uint8_t* a = extend_table(db, t, pairs, why);
+        if (a)
+            mark_extended(k, a);
         if (k == 0 && a)
             g_fresh_session = true;
         if (k == kUiTable && a && a != now) {
-            const size_t named =
-                give_own_labels(const_cast<uint8_t*>(a), *reinterpret_cast<const uint16_t*>(db + t.count_off), pairs);
+            const size_t named = give_own_labels(const_cast<uint8_t*>(a),
+                                                 *reinterpret_cast<const uint16_t*>(db + t.count_off), added_here);
             g_ui_data_own = named > 0;
             why += (why.empty() ? "" : ", ") + std::to_string(named) + " NPC styles named";
         }
