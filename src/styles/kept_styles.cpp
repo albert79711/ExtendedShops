@@ -1147,6 +1147,22 @@ void leave_out_what_tied_hair_hides(uint32_t model, std::vector<uint32_t>& kits,
     }
 }
 
+} // namespace
+
+size_t leave_base_face_kits_out(uint32_t coll, uint8_t face)
+{
+    size_t out = 0;
+    if (face)
+        for (uint32_t b :
+             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
+            if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
+                remove_collection_item(coll, b))
+                ++out;
+    return out;
+}
+
+namespace {
+
 // Whether the look draws brows of its own: the base brows kit, a style with brow models, or an NPC brows style that
 // has part models (some are only a colour or texture on the face, 776B20B8 / 72C83830).
 bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
@@ -1168,13 +1184,7 @@ bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
 size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
 {
     const uint8_t face = style_face_parts(look);
-    size_t out = 0;
-    if (face)
-        for (uint32_t b :
-             {0x1C25D5E8u, 0x5D08BCE5u, 0x5305781Bu, 0xD76E68C3u, 0xF63C8256u, 0x025F155Au, 0x2E50B2E8u, 0xAACA11B0u})
-            if ((((face & 1) && is_base_lash_kit(b)) || ((face & 2) && is_base_brow_kit(b))) &&
-                remove_collection_item(coll, b))
-                ++out;
+    const size_t out = leave_base_face_kits_out(coll, face);
     if (out)
         log("dressing: the look has a style with its own %s: %zu base kits left out",
             face == 3  ? "lashes and brows"

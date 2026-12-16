@@ -29,6 +29,8 @@ bool start_look_load(LookLoad& l, EntityHandle ped, uint32_t saved, const std::v
             if (!insert_kit(l.coll, kit))
                 l.left_out.push_back(kit);
         }
+        // the body's own brows and lashes out where the test's styles bring theirs (dev.451: Jason had two rows)
+        leave_base_face_kits_out(l.coll, style_face_parts(kits));
         taken = load_outfit_collection(l.coll);
     }
     g_dressing = was;
