@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<!-- The mod's page on GitHub Pages (https://imex6k.github.io/ExtendedShops/). Styled with Tailwind (site.css) in the
+     look of the mod's own menu. tools/build_site.py fills the {{...}} places from docs/CHANGELOG.md and README.md and
+     copies every picture this page names from docs/. Change the texts here together with the README. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExtendedShops for GTA VI: every style in every shop</title>
+<meta name="description" content="Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI in the game's own shops, for Jason and Lucia. No trainer menu.">
+<meta property="og:title" content="ExtendedShops for GTA VI">
+<meta property="og:description" content="Every style in every shop, for Jason and Lucia. 5,000+ NPC styles. No trainer menu.">
+<meta property="og:image" content="https://imex6k.github.io/ExtendedShops/images/social-preview.png">
+<meta name="theme-color" content="#141415">
+<link rel="stylesheet" href="site.css">
+</head>
+<body class="pb-24">
+
+<header class="mx-auto max-w-6xl px-5 pt-8">
+  <img src="images/menu_banner.jpg" alt="ExtendedShops" width="1200" height="260"
+       class="w-full rounded-lg ring-1 ring-white/10 shadow-2xl shadow-black/50">
+  <div class="mt-6 flex flex-wrap items-baseline gap-x-3">
+    <h1 class="text-4xl font-medium tracking-tight">ExtendedShops</h1>
+    <span class="text-sm text-zinc-400">{{VERSION}}</span>
+  </div>
+  <p class="mt-1 text-zinc-400">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI, in the game's
+    own shops, for Jason and Lucia. No trainer menu.</p>
+</header>
+
+<nav class="sticky top-0 z-20 mt-4 bg-ground/90 backdrop-blur border-b border-zinc-800">
+  <div class="mx-auto max-w-6xl px-5 flex items-center gap-6 overflow-x-auto whitespace-nowrap">
+    <span class="key-dark hidden sm:inline-grid">LB</span>
+    <a class="tab" href="#start">Start</a>
+    <a class="tab" href="#features">Features</a>
+    <a class="tab" href="#screenshots">Screenshots</a>
+    <a class="tab" href="#presets">Presets</a>
+    <a class="tab" href="#install">Install</a>
+    <a class="tab" href="#new">What's new</a>
+    <a class="tab" href="#known-issues">Known issues</a>
+    <a class="tab" href="#help">Help</a>
+    <span class="key-dark hidden sm:inline-grid ml-auto">RB</span>
+  </div>
+</nav>
+
+<main class="mx-auto max-w-6xl px-5">
+
+<!-- Start: the download and the one thing people need to know -->
+<section id="start" class="pt-10 grid gap-5 lg:grid-cols-[1fr_20rem]">
+  <div class="card relative min-h-80 flex items-end">
+    <img src="screenshots/npc-look.jpg" alt="" class="absolute inset-0 size-full object-cover">
+    <div class="absolute inset-0 bg-gradient-to-t from-ground via-ground/60 to-transparent"></div>
+    <div class="relative p-7">
+      <p class="text-pink-500 text-sm font-medium">Every style, every shop</p>
+      <h2 class="mt-1 text-4xl md:text-5xl font-bold uppercase tracking-tight">Walk into a shop again.</h2>
+      <p class="mt-3 max-w-xl text-zinc-300">Barbers, tattoo studios and nail salons sell everything the game has,
+        the other character's styles and 5,000+ styles that only NPCs could wear.</p>
+      <div class="mt-6 flex flex-wrap gap-3">
+        <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"
+           class="rounded-lg bg-pink-600 px-6 py-3 font-bold text-white hover:bg-pink-500 hover:text-white">Download {{VERSION}}</a>
+        <a href="#install" class="rounded-lg bg-raised px-6 py-3 font-medium text-zinc-100 ring-1 ring-chip hover:text-white hover:ring-zinc-500">How to install</a>
+      </div>
+    </div>
+  </div>
+  <aside class="card border-b-2 border-pink-600 flex flex-col">
+    <img src="screenshots/hair-variants.jpg" alt="" class="aspect-video object-cover">
+    <div class="p-5 text-sm">
+      <p class="text-pink-500 font-medium">Needs</p>
+      <ul class="dot-list mt-2 space-y-1.5 text-zinc-300">
+        <li>GTA VI build 1.0.2.1</li>
+        <li>A larp-based runner. Tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14</li>
+        <li><a href="https://github.com/letilav0/VISE">VISE</a> 0.5.0 or newer (the setup installs it)</li>
+      </ul>
+      <p class="mt-3 text-zinc-400">Free and open source. Single player only.</p>
+    </div>
+  </aside>
+</section>
+
+<!-- Features: the eight cards of the README's feature picture -->
+<section id="features" class="pt-20">
+  <h2 class="section-title">What you get</h2>
+  <p class="lead">Eight reasons to walk into a shop again.</p>
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="card sm:col-span-2 lg:col-span-3 grid md:grid-cols-[2fr_3fr]">
+      <div class="p-7 flex flex-col justify-center">
+        <span class="text-pink-500 text-sm font-bold">01</span>
+        <span class="text-6xl md:text-7xl font-bold tracking-tight">5,000+</span>
+        <h3 class="mt-2 text-xl font-bold">NPC styles, unlocked</h3>
+        <p class="mt-1 text-zinc-400">Hairstyles, beards, tattoos, piercings, make-up, nails and grillz that only NPCs
+          could wear. Now in the shops.</p>
+      </div>
+      <img src="images/shots/feat-jason-braids.jpg" alt="Jason with NPC braids" loading="lazy" class="size-full object-cover aspect-video">
+    </div>
+    <div class="card"><img src="images/shots/feat-lucia-braids.jpg" alt="Lucia with red braids" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">02</span><h3 class="text-lg font-bold">Every style, every shop</h3>
+        <p class="text-sm text-zinc-400">Barbers, tattoo studios and nail salons sell it all. Locked styles are unlocked.</p></div></div>
+    <div class="card"><img src="screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">03</span><h3 class="text-lg font-bold">Jason and Lucia</h3>
+        <p class="text-sm text-zinc-400">Each character can buy the other's styles, in a tab of their own.</p></div></div>
+    <div class="card"><img src="screenshots/fit-before-after.jpg" alt="A style before and after the fit" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">04</span><h3 class="text-lg font-bold">Fitted to your body</h3>
+        <p class="text-sm text-zinc-400">Converted from your own game files, so styles sit right on Jason and Lucia.</p></div></div>
+    <div class="card"><img src="screenshots/random-look.jpg" alt="The random look" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">05</span><h3 class="text-lg font-bold">Random look</h3>
+        <p class="text-sm text-zinc-400">A whole new look at the press of a button, free. Yours comes back after.</p></div></div>
+    <div class="card"><img src="screenshots/menu.jpg" alt="The mod's menu" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">06</span><h3 class="text-lg font-bold">Your rules</h3>
+        <p class="text-sm text-zinc-400">Four presets, prices on or off, every setting in the pause menu.</p></div></div>
+    <div class="card"><img src="images/shots/feat-lucia-pink.jpg" alt="Lucia with pink hair" loading="lazy" class="aspect-video object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">07</span><h3 class="text-lg font-bold">Feels like the original</h3>
+        <p class="text-sm text-zinc-400">Bought, ticked and saved like the game's own styles.</p></div></div>
+    <div class="card sm:col-span-2"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos tiles" loading="lazy" class="aspect-[21/9] object-cover w-full">
+      <div class="p-5"><span class="text-pink-500 text-sm font-bold">08</span><h3 class="text-lg font-bold">Off again any time</h3>
+        <p class="text-sm text-zinc-400">One tile in the shop or the mod's menu takes the mod's styles off.</p></div></div>
+  </div>
+</section>
+
+<!-- Screenshots: the README's eight tiles and the random look loop -->
+<section id="screenshots" class="pt-20">
+  <h2 class="section-title">In the shops</h2>
+  <p class="lead">Nothing new to learn: the styles sit in the menus you already know.</p>
+  <div class="grid gap-4 md:grid-cols-2">
+    <figure class="card"><img src="screenshots/barber-npc-tab.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</figcaption></figure>
+    <figure class="card"><img src="screenshots/partner-tab.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">Lucia's hairstyles in Jason's barber, in a tab of their own</figcaption></figure>
+    <figure class="card"><img src="screenshots/hair-variants.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">One tile, several variants: D-pad up / down switches between them</figcaption></figure>
+    <figure class="card"><img src="screenshots/tattoo-camera.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">An NPC face tattoo with the camera panel</figcaption></figure>
+    <figure class="card"><img src="screenshots/remove-tiles.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">Remove Mod Tattoos in the tattoo studio, with its two tiles</figcaption></figure>
+    <figure class="card"><img src="screenshots/nails.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">NPC nails in the nail salon</figcaption></figure>
+    <figure class="card"><img src="screenshots/piercings.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">NPC piercings</figcaption></figure>
+    <figure class="card"><img src="screenshots/grillz.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">NPC grillz</figcaption></figure>
+    <figure class="card md:col-span-2"><img src="screenshots/random-loop.gif" alt="The random look in a loop" loading="lazy" class="w-full"><figcaption class="p-4 text-sm text-zinc-400">The random look: a new look every few seconds</figcaption></figure>
+  </div>
+</section>
+
+<!-- Presets: drawn like the menu's Start page, a figure over the blurred ground, Complete lit -->
+<section id="presets" class="pt-20">
+  <h2 class="section-title">Pick how you play</h2>
+  <p class="lead">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p>
+  <div class="card grid sm:grid-cols-2 lg:grid-cols-4 overflow-visible">
+    <div class="group p-0 grayscale hover:grayscale-0 transition">
+      <div class="relative h-44 overflow-hidden bg-[url(images/banner_src/ground.png)] bg-cover bg-center">
+        <img src="images/cutouts/lucia-pink.png" alt="" loading="lazy" class="absolute left-1/2 -translate-x-1/2 top-3 h-64 w-auto max-w-none"></div>
+      <div class="p-5"><h3 class="text-xl font-medium">Immersive</h3>
+        <ul class="dot-list mt-3 space-y-1 text-sm text-zinc-400"><li>Like the original game</li><li>Each shop sells its own part</li>
+          <li>Styles cost money</li><li>Fitted to your body</li><li>Only your character's styles</li></ul></div>
+    </div>
+    <div class="relative ring-2 ring-pink-600 rounded-sm z-10">
+      <div class="relative h-44 overflow-hidden bg-[url(images/banner_src/ground.png)] bg-cover bg-[45%_center]">
+        <img src="images/cutouts/jason-orange.png" alt="" loading="lazy" class="absolute left-1/2 -translate-x-1/2 top-3 h-64 w-auto max-w-none"></div>
+      <div class="p-5"><h3 class="text-xl font-medium">Complete</h3><p class="text-sm text-pink-500">Recommended</p>
+        <ul class="dot-list mt-3 space-y-1 text-sm text-zinc-300"><li>Every shop sells everything</li><li>Jason's and Lucia's styles</li>
+          <li>Styles cost money</li><li>Fitted to your body</li></ul></div>
+    </div>
+    <div class="grayscale hover:grayscale-0 transition">
+      <div class="relative h-44 overflow-hidden bg-[url(images/banner_src/ground.png)] bg-cover bg-[70%_center]">
+        <img src="images/cutouts/lucia-red.png" alt="" loading="lazy" class="absolute left-1/2 -translate-x-1/2 top-3 h-64 w-auto max-w-none"></div>
+      <div class="p-5"><h3 class="text-xl font-medium">Lite</h3>
+        <ul class="dot-list mt-3 space-y-1 text-sm text-zinc-400"><li>Every shop sells everything</li><li>Everything is free</li>
+          <li>No conversion, no extra disk space</li></ul>
+        <p class="mt-3 text-sm font-medium text-amber-400">More styles sit wrong (floating or in the wrong place)</p></div>
+    </div>
+    <div class="grayscale hover:grayscale-0 transition">
+      <div class="relative h-44 overflow-hidden bg-[url(images/banner_src/ground.png)] bg-cover bg-right">
+        <img src="images/cutouts/jason-grey.png" alt="" loading="lazy" class="absolute left-1/2 -translate-x-1/2 top-3 h-64 w-auto max-w-none"></div>
+      <div class="p-5"><h3 class="text-xl font-medium">Custom</h3>
+        <ul class="dot-list mt-3 space-y-1 text-sm text-zinc-400"><li>Every setting your way</li><li>Each page explains its switches</li>
+          <li>Change it any time later</li></ul></div>
+    </div>
+  </div>
+  <p class="mt-4 text-sm text-zinc-400">Every setting and ini switch: <a href="https://github.com/iMex6K/ExtendedShops/wiki/Settings">Settings in the wiki</a>.</p>
+</section>
+
+<!-- Install in three steps -->
+<section id="install" class="pt-20">
+  <h2 class="section-title">Install in three steps</h2>
+  <p class="lead">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p>
+  <ol class="grid gap-4 md:grid-cols-3">
+    <li class="card p-6"><span class="key">1</span><h3 class="mt-3 text-lg font-bold">Download</h3>
+      <p class="mt-1 text-sm text-zinc-400"><code>ExtendedShops-Setup-{{VERSION}}.exe</code> from the
+        <a href="https://github.com/iMex6K/ExtendedShops/releases/latest">latest release</a>.</p></li>
+    <li class="card p-6"><span class="key">2</span><h3 class="mt-3 text-lg font-bold">Run it</h3>
+      <p class="mt-1 text-sm text-zinc-400">It finds your runner (LarpCity, Vodka or another larp fork), installs VISE if
+        you want and adds an uninstaller.</p></li>
+    <li class="card p-6"><span class="key">3</span><h3 class="mt-3 text-lg font-bold">Start the game</h3>
+      <p class="mt-1 text-sm text-zinc-400">Pick a preset. Then walk into any barber, tattoo studio or nail salon.</p></li>
+  </ol>
+  <div class="mt-4 grid gap-4 md:grid-cols-2">
+    <div class="card p-5 text-sm text-zinc-300"><p class="font-medium text-zinc-100">Update</p>
+      <p class="mt-1 text-zinc-400">The mod tells you at game start when a new release is out and installs it after you
+        say yes. Your settings stay.</p>
+      <p class="mt-3 font-medium text-zinc-100">Uninstall</p>
+      <p class="mt-1 text-zinc-400">In the mod's menu, <b class="text-zinc-200">Remove styles → Remove all styles of the
+        mod</b> for Jason and Lucia and save. Then run <b class="text-zinc-200">Uninstall ExtendedShops</b> from Windows'
+        Installed apps. <a href="https://github.com/iMex6K/ExtendedShops/wiki/Installation">More in the wiki</a></p></div>
+    <div class="card p-5 text-sm border-b-2 border-pink-600"><p class="font-medium text-pink-500">Virus scanner warning?</p>
+      <p class="mt-1 text-zinc-400">A few scanners flag the setup with heuristic hits (no known malware), because it
+        carries programs inside, writes into your runner folder and is not code-signed. The source and the build are
+        public, the release page shows each file's SHA-256 and the release notes link the VirusTotal results.
+        <a href="https://github.com/iMex6K/ExtendedShops/wiki/Installation#install">Details</a></p></div>
+  </div>
+</section>
+
+<!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md -->
+<section id="new" class="pt-20 grid gap-4 lg:grid-cols-2">
+  <div class="card p-6">
+    <h2 class="section-title">New in {{VERSION}}</h2>
+    <ul class="dot-list mt-5 space-y-2 text-zinc-300">
+{{HIGHLIGHTS}}
+    </ul>
+    <p class="mt-5 text-sm"><a href="https://github.com/iMex6K/ExtendedShops/releases/latest">Full release notes</a>
+      <span class="text-zinc-600">·</span> <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Changelog</a></p>
+  </div>
+  <div id="known-issues" class="card p-6">
+    <h2 class="section-title">Known issues</h2>
+    <ul class="dot-list mt-5 space-y-3 text-sm text-zinc-400">
+{{KNOWN_ISSUES}}
+    </ul>
+  </div>
+</section>
+
+<!-- Help -->
+<section id="help" class="pt-20">
+  <h2 class="section-title">Help</h2>
+  <p class="lead">Something wrong? The mod packs what we need to find it.</p>
+  <div class="grid gap-4 md:grid-cols-3">
+    <div class="card p-6 border-b-2 border-pink-600"><h3 class="text-lg font-bold">Found a bug?</h3>
+      <p class="mt-1 text-sm text-zinc-400">In the mod's menu, <b class="text-zinc-200">About → Report a problem on GitHub</b>
+        packs your settings and logs into a zip and opens the bug form.</p>
+      <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml">Open the bug form</a></div>
+    <div class="card p-6"><h3 class="text-lg font-bold">Wiki</h3>
+      <p class="mt-1 text-sm text-zinc-400">Installation, presets, every setting, other mods and how it works.</p>
+      <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/wiki">Open the wiki</a></div>
+    <div class="card p-6"><h3 class="text-lg font-bold">Source</h3>
+      <p class="mt-1 text-sm text-zinc-400">Code, releases and the German README on GitHub.</p>
+      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a> <span class="text-zinc-600">·</span>
+        <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/README.de.md">Deutsch</a></p></div>
+  </div>
+</section>
+</main>
+
+<footer class="mt-20 border-t border-zinc-800">
+  <p class="mx-auto max-w-6xl px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
+    <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">GPL-3.0</a>. Single-player mod. No game files
+    included: every style comes from your own copy of the game at runtime. Not affiliated with or endorsed by Rockstar
+    Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two Interactive.</p>
+</footer>
+
+<!-- The menu's controls line, as links -->
+<div class="fixed bottom-0 inset-x-0 z-20 hidden md:block bg-gradient-to-t from-ground to-transparent pointer-events-none">
+  <div class="mx-auto max-w-6xl px-5 py-5 flex justify-end gap-7 text-xl font-bold uppercase tracking-tight pointer-events-auto">
+    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/releases/latest">Download <span class="key">A</span></a>
+    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki <span class="key">Y</span></a>
+    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="#">Top <span class="key">B</span></a>
+  </div>
+</div>
+
+<script>
+  // underline the tab of the section in view, like the menu's active tab
+  const tabs = [...document.querySelectorAll("nav .tab")];
+  const seen = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting)
+      tabs.forEach((t) => t.classList.toggle("on", t.hash === "#" + e.target.id));
+  }, { rootMargin: "-40% 0px -55% 0px" });
+  tabs.forEach((t) => { const s = document.querySelector(t.hash); if (s) seen.observe(s); });
+</script>
+</body>
+</html>

@@ -89,6 +89,9 @@ say in the pull request what you tried there.
   Releases are made by the maintainer only.
 - Known issues are in the README and the guide (both languages): change all four together. The wiki is made from
   `docs/guide*.md`; don't edit it by hand.
+- The mod's page (`docs/site/`, published by `.github/workflows/pages.yml`) takes its version, highlights and known
+  issues from the changelog and the README; when the README's features, presets or install steps change, change the
+  page too.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`, see `tools/esconvert/src/main.rs`) so players'
   styles are converted again.
 - Mods known to clash are listed once, in `tools/installer/conflicts.ini`: the setup reads it, and the mod has it built
