@@ -36,7 +36,7 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 SCENES = {
     "hero": ("sec-orange-dreads.jpg", SUNSET, (0.0, 0.0, 0.92, 1.0)),
     "features": ("new-jason-orange.jpg", DUSK, (0.0, 0.0, 0.92, 1.0)),
-    "screenshots": ("out-green-afro.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
+    "screenshots": ("sec-lucia-curls.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
     "presets": ("sec-lucia-orange.jpg", SUNSET, (0.0, 0.0, 0.92, 1.0)),
     "install": ("feat-jason-braids.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
     "help": ("sec-lucia-dreads.jpg", DUSK, (0.0, 0.0, 0.92, 1.0)),
