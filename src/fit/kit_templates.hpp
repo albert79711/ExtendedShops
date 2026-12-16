@@ -4,8 +4,8 @@
 
 namespace extshops {
 
-// Gives the mod's template kits the kind of the game's own grills once they are in the kit store. Costs nothing
-// once both are done (the change stays in the game's memory, also over a hot reload). Game thread.
+// Gives the mod's template kits the properties of the game's own grills made from them, once they are in the kit
+// store and again whenever the store's record was written anew. Two record reads every 2 s. Game thread.
 void make_template_kits_wearable();
 
 } // namespace extshops
