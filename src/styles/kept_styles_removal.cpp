@@ -35,6 +35,13 @@ void watch_shop_ped()
         g_shop_ped_gone_ms = now;
         forget_bought_makeup();
         forget_bought_nails();
+        {
+            // Styles the shop removed stay out of its looks for this visit only: one removed earlier and worn again
+            // later (the random look, the Help page) was left out of every preview after (Nico 2026-12-16 16:43:
+            // the hair colour missing in the Remove Mod Make-up tile's preview).
+            std::lock_guard<SafeMutex> g(g_removed_mutex);
+            g_removed_in_shop.clear();
+        }
         if (g_grill_previewed.exchange(false))
             g_grill_check_due = true;
         log("the shop's own ped is gone (seen %llu ms ago): the shop's menu is closed, the look check need not wait",
@@ -722,10 +729,12 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         // 0.32.240 (log 09:01:35: after Clean Shaven the shop's script put the NPC beard 0054A8C3 into its looks
         // again - the item stays in the inventory at count 1 - so the shop's ped wore it and its tile kept
         // "Applied"): a removed NPC style stays out of the looks until it is bought again, like a used-up make-up.
+        // Only a removal in a shop's menu: the list is for the visit the removal happened in.
         std::lock_guard<SafeMutex> g(g_removed_mutex);
-        for (uint32_t kit : g_take_off)
-            if (is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
-                g_removed_in_shop.insert(kit);
+        if (shop_menu_open())
+            for (uint32_t kit : g_take_off)
+                if (is_virtual_item(kit) && !is_reset_item(kit) && !is_base_face_kit(kit))
+                    g_removed_in_shop.insert(kit);
     }
     g_removed_styles = g_take_off;
     note_owned_styles_changed();
