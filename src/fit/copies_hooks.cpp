@@ -7,6 +7,7 @@
 // The game's lookups for per-character copies, and the swap of kits while a look is built (fit/copies.hpp).
 #include "fit/copies_internal.hpp"
 #include "fit/copies.hpp"
+#include "fit/grill_colours.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
@@ -185,10 +186,19 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
     return at;
 }
 
+// The game's record of a kit, or the record of one of the mod's own grill colours (fit/grill_colours.hpp)
+const uint8_t* game_record(uint32_t store, uint32_t kit)
+{
+    const KitLookup lookup = game_fn(g_orig_kit_lookup, kKitLookupRva);
+    if (const uint8_t* const found = lookup(store, kit))
+        return found;
+    return grill_colour_record(store, kit, lookup);
+}
+
 // g_own_mutex held. `waiting`: the kit has copies that are not registered yet.
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting)
 {
-    const uint8_t* const game = game_fn(g_orig_kit_lookup, kKitLookupRva)(store, kit);
+    const uint8_t* const game = game_record(store, kit);
     if (!game)
         return nullptr;
     const uint64_t key = uint64_t(store) << 40 | uint64_t(rig) << 32 | kit;
@@ -330,7 +340,11 @@ void detour_strand_lods(StrandLodList* out, uint64_t hash)
 uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
 {
     GameCallMark mark("fit", "copies: kit lookup");
-    uint8_t* const found = g_orig_kit_lookup(store, hash);
+    uint8_t* found = g_orig_kit_lookup(store, hash);
+    if (found)
+        return found;
+    // the mod's own grill colours (before the copies: a look of the other body asks for the own kit of one)
+    found = grill_colour_record(store & 0xFF, hash, g_orig_kit_lookup);
     if (found)
         return found;
     const CopyList* list = list_now();
@@ -339,7 +353,7 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     store &= 0xFF;
     for (int rig = 1; rig <= 2; ++rig) {
         const uint32_t kit = hash ^ kOwnKitBits[rig];
-        if (!g_orig_kit_lookup(store, kit))
+        if (!game_record(store, kit))
             continue;
         std::lock_guard<SafeMutex> g(g_own_mutex);
         if (uint8_t* const own = own_record_locked(*list, store, kit, rig, 0, nullptr)) {
@@ -462,14 +476,15 @@ std::string hook_counts_text()
                    answers = c.own_answers.exchange(0), asset = c.asset.exchange(0), data = c.data.exchange(0),
                    lods = c.lods.exchange(0), list = c.list.exchange(0), items = c.items.exchange(0),
                    no_list = c.no_list.exchange(0);
+    const std::string grills = grill_colour_counts();
     if (!(female | male | made | answers | asset | data | lods | no_list))
-        return {};
+        return grills;
     char line[400];
     snprintf(line, sizeof line,
              "kits swapped in looks: %u female, %u male (look list %u, items %u, not in the list %u); own kit "
              "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u",
              female, male, list, items, no_list, made, answers, asset, data, lods);
-    return line;
+    return grills.empty() ? std::string(line) : std::string(line) + "; " + grills;
 }
 
 } // namespace extshops::copies_parts

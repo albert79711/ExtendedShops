@@ -256,6 +256,9 @@ Kacheln sehen aus wie die des Spiels.
   Tattoostudio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** und **Other Piercings**, jede Tattoo-Zone
   einen Tab **NPCs**. Facial Hair Color und Grillz, im Spiel Listen ohne Tabs, bekommen einen Tab für die Artikel des
   Spiels und einen für die NPC-Styles
+- **Grillz in mehr Farben:** jedes Grill-Design des Spiels (Panels, Bejeweled, Window Frame, Canine Panels, Gem
+  Bejeweled, für Jason und Lucia) in White, Gunmetal, Orange, Pink, Cyan, Lime, Red und Beige, 80 Grillz im NPC-Tab
+  der Grillz im Tattoostudio
 - **Tab für Varianten:** NPC-Frisuren, die das 3D-Modell einer Frisur aus dem Shop nutzen, stehen in einem Tab
   **Variants** hinter den Tabs nach Haarart, so zeigen diese die Frisuren, die nur der Mod bringt
 - **Gang-Gesichtstattoos:** die Gesichtstattoos der NPCs im Tattoostudio unter Kopf & Hals

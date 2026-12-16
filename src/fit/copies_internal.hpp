@@ -7,6 +7,8 @@
 #pragma once
 // Shared by the copies*.cpp units only (the list and its registration in copies.cpp, the game's lookups and the swap at
 // the look build in copies_hooks.cpp): what more than one of them uses.
+#include "game/lasting_memory.hpp"
+
 #include <atomic>
 #include <cstdint>
 #include <memory>
@@ -56,9 +58,6 @@ struct CopyList {
 const CopyList* list_now(); // nullptr while there is none or copies are off
 extern uintptr_t g_base;
 extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
-
-// Memory handed to the game: VirtualAlloc'd, never given back, so it outlives this copy of the mod (a hot reload).
-uint8_t* lasting_bytes(size_t size);
 
 // ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
 // The game's functions behind the hooks (the original when not hooked); game thread or the game's own threads.
