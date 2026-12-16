@@ -236,6 +236,8 @@ bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
 void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+// kept_styles_copies_loop.cpp: copies_loop.request, several styles round after round on both characters and NPCs
+void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

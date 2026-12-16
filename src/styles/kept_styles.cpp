@@ -7,6 +7,7 @@
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
+#include "fit/copies.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -1507,6 +1508,15 @@ bool previewed_since_removal(uint32_t kit)
     return g_previewed_ms.count(kit) != 0;
 }
 
+namespace {
+// The played body as converted.txt numbers it (1 Lucia, 2 Jason), 0 for another model
+int played_rig()
+{
+    const uint32_t m = g_player_model.load(std::memory_order_relaxed);
+    return m == kLuciaModel ? 1 : m == kJasonModel ? 2 : 0;
+}
+} // namespace
+
 void on_preview_kit(uint32_t kit)
 {
     // The NPC guard's stand-in is for an NPC: as a "preview" it got the player's converted files
@@ -1518,6 +1528,8 @@ void on_preview_kit(uint32_t kit)
     // Jason's beard while Lucia is played) and took it out of the companion set
     if (g_other_char_dressing.load(std::memory_order_relaxed))
         return;
+    // 1.1.3: the style's copies for the played body before the shop builds the preview (fit/copies.hpp)
+    copies_prepare_preview(kit, played_rig());
     body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
@@ -3222,6 +3234,10 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
     for (uint32_t kit : body_fit_tick(ped, model, dt))
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
+    // worn styles whose per-character copies were registered after their look was built (fit/copies.hpp)
+    for (uint32_t kit : copies_take_ready())
+        if (std::find(due.begin(), due.end(), kit) == due.end())
+            due.push_back(kit);
     tick_step("look: refit: dress again, park");
     if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && !g_preview_held &&
         ms_since_last_preview() >= 6000) {
@@ -3591,6 +3607,22 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
     return false;
 }
 
+// 1.1.3: the per-character copies of what both characters keep and the played one wears (fit/copies.hpp); worn
+// styles whose copies come only now are dressed again by the refit once they are there.
+void want_copies_of_both_characters(uint32_t model, const std::vector<uint32_t>& mine,
+                                    const std::vector<uint32_t>& theirs)
+{
+    const int rig = model == kLuciaModel ? 1 : model == kJasonModel ? 2 : 0;
+    if (!rig)
+        return;
+    copies_want_kits(mine, rig, false);
+    copies_want_kits(theirs, 3 - rig, false);
+    const EntityHandle player{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    std::vector<uint32_t> worn, parts;
+    if (player.valid() && ped_worn_kits(player, worn, parts))
+        copies_want_kits(worn, rig, true);
+}
+
 // The other character's kept styles (the companion beside the played one) stream their own
 // character's converted files
 void tell_body_fit_both_characters_styles(uint32_t model)
@@ -3623,6 +3655,7 @@ void tell_body_fit_both_characters_styles(uint32_t model)
             if (std::find(theirs.begin(), theirs.end(), k) == theirs.end())
                 theirs.push_back(k);
         body_fit_set_companion_kits(theirs, mine);
+        want_copies_of_both_characters(model, mine, theirs);
         if (body_fit_companion_refit() && g_companion.valid() && !g_companion_due) {
             g_companion_due = now + 500;
             g_companion_tries = std::max(g_companion_tries, 1);
@@ -4394,6 +4427,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     watch_out_item_tick();
     tick_step("body fit swap");
     body_fit_swap_tick();
+    tick_step("copies");
+    copies_tick();
     tick_step("shop priority walk");
     shop_priority_walk_tick(host);
     if (g_since_watch < 0.5)
@@ -4509,6 +4544,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: who holds busy slots");
     if (!g_in_loading)
         same_style_test_tick(host, ped, model);
+    if (!g_in_loading)
+        copies_loop_test_tick(host, ped, model);
     if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
     tick_step("look: other character, previews");

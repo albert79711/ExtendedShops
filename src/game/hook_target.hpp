@@ -46,7 +46,9 @@ inline HookTarget hook_target_kind(const uint8_t* found, const uint8_t* code, si
 
 // Places a MinHook hook on a game function once its first bytes are the game's own (or another mod's jump in front of
 // them), queued: MH_ApplyQueued in install_hooks enables every hook at once. A line for `details` either way.
-extern bool g_allow_rel_jump; // shop/native_hooks.cpp: a short jump counts as another mod's (layout research)
+// A short jump counts as another mod's for the next hook (shop/native_hooks_ui.cpp, layout research): nothing of
+// that function is known behind its first bytes.
+inline bool g_allow_rel_jump = false;
 template <typename Fn>
 bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
                const char* name, std::string& details)

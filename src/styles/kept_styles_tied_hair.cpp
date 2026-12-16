@@ -1,6 +1,7 @@
 // The hair tied back in the tattoo studios' Head & Neck previews, and the base face parts (brows, lashes).
 #include "styles/kept_styles_internal.hpp"
 #include "styles/tattoo_camera.hpp"
+#include "fit/copies.hpp"
 
 namespace extshops {
 
@@ -40,8 +41,8 @@ std::vector<uint32_t> take_beard_note(uint32_t model)
 // Script thread: kits_of_item reads the game's outfit records (cached there).
 bool is_hair_kit(uint32_t kit)
 {
-    if (const uint32_t copied = body_fit_kit_copied_by(kit))
-        kit = copied; // an own kit is hair when the kit it copies is
+    if (const uint32_t game_kit = copies_game_kit_of(kit))
+        kit = game_kit; // an own kit (fit/copies.hpp) is hair when the game's kit it stands for is
     std::lock_guard<SafeMutex> g(g_tied_mutex);
     if (!g_hair_kit_set_made && outfit_calls_ready()) {
         g_hair_kit_set_made = true;

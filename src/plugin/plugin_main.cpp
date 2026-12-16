@@ -6,6 +6,7 @@
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
 #include "plugin/plugin_internal.hpp"
 
+#include "fit/copies.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "fit/convert.hpp"
 #include "game/mod_files.hpp"
@@ -1383,6 +1384,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::convert_shutdown();
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
     extshops::store_trace_stop();
+    extshops::copies_shutdown();
     extshops::character_kit_scan_stop();
     extshops::skeleton_probe_stop();
     extshops::

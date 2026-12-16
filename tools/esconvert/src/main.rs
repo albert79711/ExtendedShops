@@ -13,6 +13,7 @@
 //! is FOR). Writes `<out>/converted.txt` (replace lines) and `<out>/convert_progress.txt`
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
+mod copies;
 mod field;
 mod teeth;
 
@@ -119,7 +120,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1239;
+const CONVERTER_BUILD: u32 = 1240; // 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -1633,7 +1634,8 @@ fn run() -> Result<()> {
         eprintln!("unnamed strand parts: {n1} for Lucia, {n2} for Jason ({by_overlap} of them by the parts they cover, {by_owner} tied to the model they belong to), {skipped} not on a head");
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
-    let mut txt = String::from("# converted models (esconvert fit 18): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    // fit 19 (1.1.3): copy lines (copies.rs) follow the replace lines; the mod converts again for an older header
+    let mut txt = String::from("# converted models (esconvert fit 19): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
@@ -1646,7 +1648,7 @@ fn run() -> Result<()> {
         // full re-run the mod starts for an older head never came)
         if let Some(h) = old.lines().next().filter(|h| h.starts_with("# converted models")) { txt = format!("{h}\n"); }
         for l in old.lines().skip(1) {
-            if key(l).is_some_and(|k| new.contains(&k)) { continue; }
+            if key(l).is_some_and(|k| new.contains(&k)) || l.starts_with("copy") { continue; }
             txt.push_str(l); txt.push('\n');
         }
     }
@@ -1662,6 +1664,14 @@ fn run() -> Result<()> {
             if key(l).is_some_and(|k| last.get(&k) != Some(&i)) { continue; }
             txt.push_str(l); txt.push('\n');
         }
+    }
+    // 1.1.3: per-character copies of everything converted from the other body (copies.rs); the files of units used
+    // again from an earlier run get their copies here too
+    {
+        let (copy_lines, c) = copies::copy_lines(&txt, &out, &|h| index.contains_key(&h));
+        for l in &copy_lines { txt.push_str(l); txt.push('\n'); }
+        eprintln!("per-character copies: {} models ({} files written, {} without their name inside), {} strand parts, {} names a game file has",
+            c.models, c.written, c.no_name, c.strands, c.taken);
     }
     write_whole(&out.join("converted.txt"), &[], txt.as_bytes())?;
     if !only { let _ = std::fs::write(out.join("convert_check.txt"), check.borrow().as_str()); }

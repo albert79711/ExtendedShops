@@ -1,6 +1,7 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "fit/copies.hpp"
 
 #include <cstring>
 
@@ -228,10 +229,6 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
 } // namespace
 
 bool developer() { return g_log && g_rules && g_rules->settings().developer; }
-
-// hook_code chains onto another mod's relative jump (E9) when the game's own code follows it (game/hook_target.hpp).
-// For one hook it takes any such jump: nothing of its function is known behind the first bytes.
-bool g_allow_rel_jump = false;
 
 namespace {
 
@@ -490,6 +487,9 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
     r.installed += hook_process_end(r.details);
     ++r.wanted;
+    // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
+    r.installed += copies_hook(image_base, r.details);
+    r.wanted += 6;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)

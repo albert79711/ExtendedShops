@@ -101,6 +101,10 @@ inline constexpr LogCode kLogCodes[] = {
      "a runner that loads the "
      "game in another way",
      "fit/body_fit_guard.cpp"},
+    {"FIT-W03",
+     "a copy of a converted style for the other character could not be registered: that character shows the "
+     "game's own model of it",
+     "the original model has no entry in the game's asset list, or the game did not take the file", "fit/copies.cpp"},
     {"UI-W01", "the game's alert could not be shown: the message went to another place", "a menu was open",
      "ui/notify.cpp"},
     {"UI-W02", "the banner picture could not be decoded: the window shows without it", "damaged mod file",
