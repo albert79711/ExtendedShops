@@ -61,24 +61,31 @@ def person_mask(picture, session):
     return alpha
 
 
-SHADE = 0.55  # how dark the filled-in place gets at its middle: it reads as the person's shadow on the picture
+SHADE = 0.8  # how dark the filled-in place gets at its middle: a hint of the person's shadow on the picture
 
 
 def without_person(picture, alpha):
-    """Fills the person's place from the surroundings and darkens it softly: the picture pans behind the person while
-    the person stands still, so the filled-in place shows beside them and must read as their shadow, not as a smear."""
+    """Fills the person's place with the picture beside it, moved over by the place's width (a wall, a street or palms
+    go on as they were), with soft seams. The picture pans behind the person, who stands smaller than in the
+    screenshot, so the filled-in place shows beside them and must look like more of the same place, not a smear."""
     hole = cv2.dilate((alpha > 20).astype(np.uint8) * 255, np.ones((41, 41), np.uint8))
-    image = cv2.cvtColor(np.array(picture), cv2.COLOR_RGB2BGR)
-    half = cv2.inpaint(cv2.resize(image, None, fx=0.5, fy=0.5), cv2.resize(hole, None, fx=0.5, fy=0.5), 14,
-                       cv2.INPAINT_TELEA)
-    filled = cv2.resize(half, (image.shape[1], image.shape[0]))
-    image[hole > 0] = filled[hole > 0]
-    return Image.fromarray(cv2.cvtColor(image, cv2.COLOR_BGR2RGB)), hole
+    image = np.array(picture).astype(np.float32)
+    xs = np.where(hole.any(0))[0]
+    shift = int(xs[-1] - xs[0]) + 40
+    from_left = np.roll(image, shift, axis=1)
+    from_right = np.roll(image, -shift, axis=1)
+    left_ok = np.roll(hole, shift, axis=1) == 0
+    left_ok[:, : xs[0] + shift - (xs[-1] - xs[0])] &= xs[0] >= shift
+    fill = np.where(left_ok[..., None], from_left, from_right)
+    fill = cv2.GaussianBlur(fill, (0, 0), 2.5)
+    blend = cv2.GaussianBlur(hole.astype(np.float32) / 255, (0, 0), 18)[..., None]
+    image = image * (1 - blend) + fill * blend
+    return Image.fromarray(np.clip(image, 0, 255).astype(np.uint8)), hole
 
 
 def shaded(picture, hole):
     """Darkens the filled-in place softly, after the toning (which would even it out again)."""
-    shade = cv2.GaussianBlur(cv2.dilate(hole, np.ones((61, 61), np.uint8)).astype(np.float32) / 255, (0, 0), 45)
+    shade = cv2.GaussianBlur(hole.astype(np.float32) / 255, (0, 0), 60)
     image = np.asarray(picture).astype(np.float32) * (1 - shade[..., None] * (1 - SHADE))
     return Image.fromarray(np.clip(image, 0, 255).astype(np.uint8))
 

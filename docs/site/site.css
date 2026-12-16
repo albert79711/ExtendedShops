@@ -45,9 +45,9 @@
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
      front of it and reaching above the band */
   .scene { @apply relative; }
-  .scene { --bgw: 170%; }
+  .scene { --bgw: 170%; --scale: .9; }
   .scene-hero { --bgw: 210%; }
-  @media (width >= 48rem) { .scene { --bgw: 108%; } }
+  @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .78; } }
   @media (prefers-reduced-motion: no-preference) {
     .scene { animation: drift-phone 40s ease-in-out infinite alternate; }
     @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 70s; } }
@@ -58,7 +58,8 @@
     translate: var(--bg-x, 0) var(--bg-y, 0); transition: translate .25s ease-out; }
   /* --left and --width: where the person stood, 0..1 of the picture's width (build_site.py, figures.json) */
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
-    left: calc((100% - var(--bgw)) / 2 + var(--bgw) * var(--left)); width: calc(var(--bgw) * var(--width));
+    left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--width) * (1 - var(--scale)) / 2));
+    width: calc(var(--bgw) * var(--width) * var(--scale));
     translate: var(--fig-x, 0) var(--fig-y, 0); transition: translate .25s ease-out; }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
@@ -68,7 +69,7 @@
   /* what follows a scene starts over its person's lower half */
   .over-scene { @apply relative z-[7] mt-6 md:-mt-36; }
   .title-chip { @apply inline-block -skew-x-6; }
-  .title-chip .section-title { @apply text-4xl md:text-6xl text-white;
+  .title-chip .section-title { @apply text-3xl md:text-6xl text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
   .title-chip::after { content: ""; @apply mt-2 block h-1.5 w-24 bg-pink-600; box-shadow: 4px 4px 0 var(--color-ground); }
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
@@ -79,8 +80,13 @@
     background: linear-gradient(160deg, rgba(44, 45, 60, .88), rgba(22, 23, 31, .92));
     clip-path: polygon(0 0, calc(100% - 1.25rem) 0, 100% 1.25rem, 100% 100%, 1.25rem 100%, 0 calc(100% - 1.25rem)); }
   .card::before { content: ""; @apply absolute left-0 top-0 z-[3] h-1 w-20 bg-pink-600 -skew-x-[30deg] origin-top-left; }
-  .card-lit { background: linear-gradient(160deg, rgba(219, 39, 119, .35), rgba(22, 23, 31, .92) 55%); }
+  .card-lit { background: linear-gradient(160deg, rgba(58, 59, 76, .92), rgba(30, 31, 41, .94)); }
   .card-lit::before { @apply w-full; }
+  /* a note beside the main content: sharp, translucent, a pink edge on the left; the HUD panel stays for main content */
+  .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
+  /* a link block with no box at all: a hairline on top and a short pink mark */
+  .plain { @apply on-picture relative border-t border-white/10 pt-5 text-zinc-100; }
+  .plain::before { content: ""; @apply absolute -top-px left-0 h-0.5 w-12 bg-pink-600; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with the text on a plate standing in front of it; tilted, the two move apart in depth */
@@ -90,16 +96,21 @@
   .feature-shot { @apply block w-full aspect-video object-cover shadow-2xl shadow-black/50
     [clip-path:polygon(0_3%,100%_0,100%_97%,0_100%)]; }
   /* the feature's text printed on the lower part of its picture, a little in front of it, no box */
-  .feature-3d::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video;
+  .feature-3d::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video hidden md:block;
     background: linear-gradient(180deg, transparent 40%, rgba(16, 17, 24, .55) 70%, rgba(16, 17, 24, .92));
     clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); transform: translateZ(1px); }
-  .feature-plate { @apply on-picture absolute bottom-0 z-[2] max-w-[88%] px-6 pb-7 text-zinc-100;
+  .feature-plate { @apply relative z-[2] pt-3 text-zinc-100 md:on-picture md:absolute md:bottom-0 md:max-w-[88%] md:px-6 md:pb-7 md:pt-0;
     transform: translateZ(60px); }
   .feature-plate p { @apply text-zinc-200; }
-  .plate-right .feature-plate { @apply right-0 text-right; }
-  .plate-left .feature-plate { @apply left-0; }
+  .plate-right .feature-plate { @apply md:right-0 md:text-right; }
+  .plate-left .feature-plate { @apply md:left-0; }
   .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; transform: translateZ(90px); }
   .feature-wide .feature-3d::after { @apply hidden; }
+  /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
+  .shot .feature-3d::after { @apply hidden; }
+  .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
+    md:-skew-x-6 md:bg-ground md:px-4 md:py-2 md:text-[15px] md:text-zinc-100; transform: translateZ(50px); }
+  .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click */
   .zoom { @apply cursor-zoom-in; }
@@ -122,14 +133,14 @@
   animation: intro-fade .9s ease-out forwards, intro-zoom 6s ease-out forwards;
 }
 .intro-logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
-.intro-logo img { width: min(17rem, 60vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
+.intro-logo img { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
 .intro-line {
   margin-top: 1.5rem; height: 2px; width: 10rem; background: var(--color-pink-600);
   transform: scaleX(0); animation: intro-line .5s ease-out .45s forwards;
 }
-.intro-name, .intro-version { opacity: 0; animation: intro-fade .45s ease-out .7s forwards; }
-.intro-name { margin-top: 1rem; font-size: 1.5rem; font-weight: 600; color: #fff; }
-.intro-version { margin-top: .25rem; font-size: .875rem; color: var(--color-zinc-400); }
+.intro-version { opacity: 0; animation: intro-fade .45s ease-out .7s forwards; }
+
+.intro-version { margin-top: 1rem; font-size: .875rem; color: var(--color-zinc-400); }
 .intro-skip {
   position: absolute; bottom: 2rem; left: 2.5rem; font-size: .875rem; color: var(--color-zinc-400);
   opacity: 0; animation: intro-fade .45s ease-out 1s forwards;
