@@ -17,7 +17,7 @@ the next one or **End the scene**. The panel's top lines say which scene and pos
 
 | Row | What it does |
 | --- | --- |
-| Same style: Jason and Lucia | The other character is brought beside you; both get afro `804836C5`, beard `C845A4DF`, brows `FEA19074` and lashes `28F74D48` (the styles of the copies loop test, [copies-loop-test.md](copies-loop-test.md)) |
+| Same style: Jason and Lucia | The other character is brought beside you; both get the same NPC hairstyle, hair colour, beard and beard colour, picked anew at each press, and brows `FEA19074` and lashes `28F74D48` (of the copies loop test, [copies-loop-test.md](copies-loop-test.md)) |
 | Same style: with four NPCs | The same, and four NPCs (female and male in turn) appear in a half circle in front of you with those styles; they stand still |
 | Combined make-up | One NPC lipstick, eyeshadow, eyeliner and blush (appearance pages 11 to 14) on your character, picked anew at each press |
 | Face tattoo and piercings | One NPC tattoo of the studio's Head & neck row and three NPC piercings of different kit categories |

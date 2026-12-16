@@ -26,8 +26,9 @@ namespace {
 constexpr uint32_t kJasonModel = 0x1545B75Du;
 constexpr uint32_t kAfroKit = 0x804836C5u;
 constexpr uint32_t kGreenHairColourKit = 0x88C2987Du; // NPC hair colour "Green" (docs/styles/hair_colour_families.tsv)
-// Nico's confirmed same-style test (copies loop, 2026-12-16): afro, beard, brows, lashes on both bodies
-constexpr uint32_t kSameStyleKits[] = {kAfroKit, 0xC845A4DFu, 0xFEA19074u, 0x28F74D48u};
+// Brows and lashes of Nico's confirmed same-style test (copies loop, 2026-12-16); hair, beard and their colours are
+// picked anew at each press (Nico 13:33: "immer andere Bärte und Frisuren sowie Farben, damit ich auswählen kann")
+constexpr uint32_t kSameStyleBrowsAndLashes[] = {0xFEA19074u, 0x28F74D48u};
 constexpr uint32_t kHeadNeckZone = 0x3F83FAF0u; // the studio's Head & neck row
 constexpr int kSceneNpcs = 4;
 
@@ -171,6 +172,21 @@ void pick_hair_and_colour(std::mt19937& rng, std::vector<uint32_t>& kits)
         rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Hair && a.sub_page == 1; }, 1, false, kits);
 }
 
+// One page of tools/style_categories.tsv: 3 beards, 4 beard colours
+void pick_of_page(std::mt19937& rng, StyleGroup group, uint8_t page, std::vector<uint32_t>& kits)
+{
+    pick_styles(
+        rng, [group, page](const AppearanceItem& a) { return a.group == group && a.sub_page == page; }, 1, false, kits);
+}
+
+void pick_same_style(std::mt19937& rng, std::vector<uint32_t>& kits)
+{
+    pick_hair_and_colour(rng, kits);
+    pick_of_page(rng, StyleGroup::FacialHair, 3, kits);
+    pick_of_page(rng, StyleGroup::FacialHair, 4, kits);
+    kits.insert(kits.end(), std::begin(kSameStyleBrowsAndLashes), std::end(kSameStyleBrowsAndLashes));
+}
+
 std::vector<uint32_t> kits_of_scene(int scene)
 {
     static std::mt19937 rng(static_cast<uint32_t>(GetTickCount64()));
@@ -178,7 +194,7 @@ std::vector<uint32_t> kits_of_scene(int scene)
     switch (static_cast<ShotScene>(scene)) {
     case ShotScene::SameStyle:
     case ShotScene::SameStyleGroup:
-        kits.assign(std::begin(kSameStyleKits), std::end(kSameStyleKits));
+        pick_same_style(rng, kits);
         break;
     case ShotScene::Makeup:
         pick_makeup(rng, kits);

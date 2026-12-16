@@ -32,7 +32,7 @@ struct PanelItem {
 
 constexpr PanelItem kRows[] = {
     {PanelRow::Scene, ShotScene::SameStyle, "Same style: Jason and Lucia",
-     "The other character beside you, both with the same afro, beard, brows and lashes"},
+     "The other character beside you; both get the same hair, beard and colours, new ones at each press"},
     {PanelRow::Scene, ShotScene::SameStyleGroup, "Same style: with four NPCs", "As above, four NPCs in front of you"},
     {PanelRow::Scene, ShotScene::Makeup, "Combined make-up", "Lipstick, eyeshadow, eyeliner, blush; again for others"},
     {PanelRow::Scene, ShotScene::FaceTattoo, "Face tattoo and piercings", "A head tattoo, three piercings"},
