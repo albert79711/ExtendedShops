@@ -225,6 +225,10 @@
 ## Licence
 - ExtendedShops is under the PolyForm Strict License 1.0.0 (`LICENSE`, plain words in `docs/TERMS.md` /
   `docs/TERMS.de.md`) since 1.1.3; up to 1.1.2 it was GPL-3.0. The maintainer owns all of the mod's own code and data.
+- Every source file (C++, Rust, Python, shell, JavaScript, .rc) starts with the licence notice, written by
+  `tools/licence_headers.py` (run it after adding a file or regenerating a table; the CI's format job checks it). As a
+  /* */ block, so the map `grep -m1 '^//'` still shows each unit's own first line. The .asi
+  (`plugin/licence_text.cpp`), the Setup and the uninstaller carry LICENSE and the terms built in; keep them in.
 - Never add code or data under GPL, LGPL, AGPL or another licence that makes the whole mod take that licence, and no
   code or data whose licence forbids reuse. Permissive parts (MIT, BSD, Apache, OFL ...) go into `third_party/` or
   are named in `docs/THIRD_PARTY_NOTICES.md` with their licence. Ideas, hashes and offsets learnt from others are

@@ -84,6 +84,9 @@ a pull request you agree that the maintainer may use, change and publish your co
 under its licence, now and in later versions. Please add no code or data under GPL or another licence that would
 make the whole mod take that licence, and nothing copied from a mod whose licence forbids reuse.
 
+Every source file starts with the licence notice. `tools/licence_headers.py` writes it into new files and into
+tables a generator wrote again; the CI checks it (`--check`).
+
 ## Pull requests
 
 - One topic per pull request, with what changed and how it was checked.
