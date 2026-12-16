@@ -12,6 +12,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <sstream>
 #include <vector>
 
 namespace extshops {
@@ -967,6 +968,11 @@ using RegistryTableLookup = uint64_t* (*)(void*, uint64_t, uint32_t);
 constexpr uint32_t kEntryComponentRva = 0x874510;
 constexpr uint8_t kEntryComponentCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xD6, 0xE8};
 using EntryComponent = uint8_t* (*)(uint32_t, uint32_t);
+// 0x694620(hash, 0): the data object a model hash has in the map at 0x92510C8 (0x278C190 reads its +0x10 list of
+// part resource hashes: the hair strands).
+constexpr uint32_t kModelDataRva = 0x694620;
+constexpr uint8_t kModelDataCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x58};
+using ModelData = uint8_t* (*)(uint64_t, uint32_t);
 
 void log_words(const char* what, uintptr_t at, size_t size)
 {
@@ -1033,6 +1039,24 @@ void registry_lookup_tick()
             log(text);
             continue;
         }
+        if (table[0] == 'd') {
+            if (!code_matches(kModelDataRva, kModelDataCode, sizeof kModelDataCode))
+                continue;
+            auto get = reinterpret_cast<ModelData>(g_base + kModelDataRva);
+            const uintptr_t data = reinterpret_cast<uintptr_t>(get(hash, 0));
+            char what[80];
+            snprintf(what, sizeof what, "data of %016llX at %llX", hash, static_cast<unsigned long long>(data));
+            if (!data) {
+                log(std::string("registry lookup: ") + what + " (none)");
+                continue;
+            }
+            log_words(what, data, 0x40);
+            uint64_t list = 0;
+            read_bytes(data + 0x10, &list, 8);
+            if (list >= 0x10000 && list <= 0x7FFFFFFFFFFF)
+                log_words("  its list", list, 0x100);
+            continue;
+        }
         if (table[0] == 'm') {
             uint32_t groups = 0;
             void* entries = nullptr;
@@ -1067,6 +1091,98 @@ void registry_lookup_tick()
     DeleteFileW(path.c_str());
 }
 
+// ---- model data of copies (1.1.3): a hair model lists its strand parts in the data object 0x694620 finds for its
+// hash (+0x10: u32 header, then the part hashes; 0x278C190 reads it). "model_data.request" lines
+// "<copy> <original> <original part>=<copy part> ...": the copy answers with the original's object, the part hashes
+// swapped for the copy's.
+constexpr size_t kModelDataMax = 16;
+struct CopyModelData {
+    uint64_t copy = 0;
+    alignas(16) uint8_t object[0x40] = {};
+    alignas(16) uint8_t list[0x110] = {};
+};
+std::array<CopyModelData, kModelDataMax> g_model_data{};
+std::atomic<size_t> g_model_data_count{0};
+std::atomic<uint32_t> g_model_data_answers{0};
+ModelData g_orig_model_data = nullptr;
+
+uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
+{
+    GameCallMark mark("dev", "copy entries: model data");
+    const size_t n = g_model_data_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_model_data[i].copy == hash) {
+            g_model_data_answers.fetch_add(1, std::memory_order_relaxed);
+            return g_model_data[i].object;
+        }
+    return g_orig_model_data(hash, flags);
+}
+
+void add_model_data(const char* line)
+{
+    std::istringstream in(line);
+    std::string copy_text, orig_text, pair;
+    if (!(in >> copy_text >> orig_text))
+        return;
+    const uint64_t copy = std::strtoull(copy_text.c_str(), nullptr, 16);
+    const uint64_t orig = std::strtoull(orig_text.c_str(), nullptr, 16);
+    const size_t n = g_model_data_count.load();
+    const uintptr_t data = reinterpret_cast<uintptr_t>(g_orig_model_data(orig, 0));
+    CopyModelData& d = g_model_data[std::min(n, kModelDataMax - 1)];
+    uint64_t list = 0;
+    if (n >= kModelDataMax || !data || !read_bytes(data, d.object, sizeof d.object) ||
+        !read_bytes(data + 0x10, &list, 8) || !read_bytes(list, d.list, sizeof d.list)) {
+        log("model data: no data for " + orig_text + " (or the list is full)");
+        return;
+    }
+    int swapped = 0;
+    while (in >> pair) {
+        const size_t eq = pair.find('=');
+        if (eq == std::string::npos)
+            continue;
+        const uint64_t from = std::strtoull(pair.substr(0, eq).c_str(), nullptr, 16);
+        const uint64_t to = std::strtoull(pair.substr(eq + 1).c_str(), nullptr, 16);
+        for (size_t at = 4; at + 8 <= sizeof d.list; at += 4) {
+            uint64_t w = 0;
+            std::memcpy(&w, d.list + at, 8);
+            if (w == from) {
+                std::memcpy(d.list + at, &to, 8);
+                ++swapped;
+                break;
+            }
+        }
+    }
+    const uint64_t own_list = reinterpret_cast<uintptr_t>(d.list);
+    std::memcpy(d.object + 0x10, &own_list, 8);
+    d.copy = copy;
+    g_model_data_count.store(n + 1, std::memory_order_release);
+    uint32_t header = 0;
+    std::memcpy(&header, d.list, 4);
+    log("model data: " + copy_text + " answers like " + orig_text + ", " + std::to_string(swapped) +
+        " parts swapped (list header " + std::to_string(header) + ")");
+}
+
+void model_data_tick()
+{
+    const uint32_t answers = g_model_data_answers.exchange(0);
+    if (answers)
+        log("model data: " + std::to_string(answers) + " lookups answered for copies");
+    const std::wstring path = g_dir + L"model_data.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    if (!g_orig_model_data) {
+        const bool ok = hook_store_function(kModelDataRva, kModelDataCode, sizeof kModelDataCode, &detour_model_data,
+                                            &g_orig_model_data);
+        log(std::string("model data: hook ") + (ok ? "on" : "not placed"));
+    }
+    char line[600];
+    while (g_orig_model_data && fgets(line, sizeof line, f))
+        add_model_data(line);
+    fclose(f);
+    DeleteFileW(path.c_str());
+}
+
 } // namespace
 
 void store_trace_configure(uintptr_t image_base, const std::wstring& dir, void (*log_fn)(const std::string&))
@@ -1092,6 +1208,7 @@ void store_trace_tick(double dt)
     page_watch_tick(dt);
     copy_entries_tick();
     registry_lookup_tick();
+    model_data_tick();
     ped_context_tick(dt);
     if (!g_running) {
         if (read_request())

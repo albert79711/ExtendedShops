@@ -309,6 +309,33 @@ void stream_test_line(const char* line)
         snprintf(out, sizeof out,
                  "stream test: replace %016llX (str %u, loaded %d, old handle %08X) with %s -> raw entry %u",
                  (unsigned long long)h, str, int(loaded), old, b, raw);
+    } else if (n == 3 && !strcmp(cmd, "addslot")) {
+        // 1.1.3 copy research: "addslot <hash> <path>" gives a hair strand file (store 88) a slot of its own under a
+        // new hash, as RegisterStreamingFile 0x258E220 does for the types it knows (.strands is not one of them)
+        const uint64_t h = strtoull(a, nullptr, 16);
+        const uint32_t raw = raw_entry(b);
+        uint32_t str = str_of(h, 88);
+        void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
+        uintptr_t devices = 0, vt = 0, add = 0, name_fn = 0;
+        if (str == 0xFFFFFFFF && raw != 0xFFFF && module && rd(g_base + 0x98D4B30, devices) && devices &&
+            rd(reinterpret_cast<uintptr_t>(module), vt) && rd(vt + 0xE0, add)) {
+            void* dev = reinterpret_cast<void* (*)(uintptr_t, uint32_t)>(g_base + 0x4EFC9F0)(devices, raw);
+            uintptr_t dvt = 0;
+            uint32_t name32 = 0;
+            if (dev && rd(reinterpret_cast<uintptr_t>(dev), dvt) && rd(dvt + 0x2B0, name_fn))
+                name32 = reinterpret_cast<uint32_t (*)(void*, uint32_t)>(name_fn)(dev, raw);
+            uint32_t slot = 0;
+            reinterpret_cast<void (*)(void*, uint32_t*, uint32_t, uint64_t)>(add)(module, &slot, name32, h);
+            uint32_t base = 0;
+            rd(reinterpret_cast<uintptr_t>(module) + 8, base);
+            reinterpret_cast<uint32_t* (*)(uint32_t, uint32_t*, uint32_t)>(g_base + 0x4D9EDB0)(base, &str, slot);
+            uint32_t s2 = str;
+            reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, raw);
+            reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
+        }
+        snprintf(out, sizeof out,
+                 "stream test: addslot %016llX (store 88) for %s -> raw entry %u, str %u, found again %u",
+                 (unsigned long long)h, b, raw, str, str_of(h, 88));
     } else if (!strcmp(cmd, "restore")) {
         int k = 0;
         for (auto& r : g_replaced)
