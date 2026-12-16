@@ -1031,8 +1031,8 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8
     // dev.292: the ped's worn list is read from +0x50 (ped_worn_kits, the game's natives, outfits written into the
     // save): with the own kit there the mod saw no hairstyle and dressed Lucia every 0.6 s (dev.291, 08:17). Only the
     // parts come from the own kit; the kit object names the game's kit again, and the resolve hook swaps it per call.
-    if (own)
-        *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
+    // dev.302: the own kit stays named in the kit object (dev.292 named the game kit again: Lucia bald, 08:30); the
+    // mod reads it back as the game kit (set_worn_kit_original)
     return r;
 }
 

@@ -437,6 +437,7 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
         // a hot reload keeps the game's memory: the kit is there from the old copy
         std::lock_guard<std::mutex> l(g_own_kits_mx);
         g_own_kits[fresh] = kit;
+        set_worn_kit_original(&body_fit_kit_copied_by);
         return "the new kit is in the store already (from before a reload), known again as a copy";
     }
     const uintptr_t rec = kit_record(kit);
@@ -522,6 +523,7 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
                 {
                     std::lock_guard<std::mutex> l(g_own_kits_mx);
                     g_own_kits[fresh] = kit;
+                    set_worn_kit_original(&body_fit_kit_copied_by);
                 }
                 build_index();
                 snprintf(out, sizeof out,
