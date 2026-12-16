@@ -104,6 +104,54 @@ EntityHandle ped_of_preview(EntityHandle player)
     return own.valid() && alive && GetTickCount64() - alive < kShopPedFreshMs ? own : player;
 }
 
+// The shops that show their menu through a script camera put the camera into scripted scene mode first and stop
+// the cinematic camera (shared.cs func_77DA8F); the salon's own view is a custom camera request (func_6FE56A).
+void prepare_scripted_scene(const vise::Host& host)
+{
+    static const uint64_t scene = native_of(host, "CAMERA::_CAM_SET_SCRIPTED_SCENE_MODE"),
+                          cinematic = native_of(host, "CAMERA::_FORCE_CINEMATIC_CAM_RENDERING");
+    if (scene) {
+        vise::NativeCall c;
+        c.push_bool(true);
+        invoke_marked(host, "styles", scene, c);
+    }
+    if (cinematic) {
+        vise::NativeCall c;
+        c.push_bool(false);
+        c.push_i32(0);
+        invoke_marked(host, "styles", cinematic, c);
+    }
+}
+
+bool ask_bool(const vise::Host& host, uint64_t native, int32_t cam)
+{
+    if (!native)
+        return false;
+    vise::NativeCall c;
+    if (cam)
+        c.push_i32(cam);
+    return invoke_marked(host, "styles", native, c) == VISE_OK && c.return_u32() != 0;
+}
+
+// Once, a moment after the camera went on: whether the game shows it, or which camera it shows instead.
+void log_what_is_shown(const vise::Host& host, const vise::Vec3& eye)
+{
+    static const uint64_t rendering = native_of(host, "CAMERA::IS_CAM_RENDERING"),
+                          active = native_of(host, "CAMERA::IS_CAM_ACTIVE"),
+                          gameplay = native_of(host, "CAMERA::IS_GAMEPLAY_CAM_RENDERING"),
+                          final_coord = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_COORD");
+    vise::Vec3 shown{};
+    if (final_coord) {
+        vise::NativeCall c;
+        if (invoke_marked(host, "styles", final_coord, c) == VISE_OK)
+            shown = c.return_vec3();
+    }
+    log("toenail camera: rendering %s, active %s, gameplay camera %s; shown from %.2f %.2f %.2f, ours at %.2f %.2f "
+        "%.2f",
+        ask_bool(host, rendering, g_toenail_cam) ? "yes" : "no", ask_bool(host, active, g_toenail_cam) ? "yes" : "no",
+        ask_bool(host, gameplay, 0) ? "yes" : "no", shown.x, shown.y, shown.z, eye.x, eye.y, eye.z);
+}
+
 void toenail_cam_off(const vise::Host& host)
 {
     drop_script_cam(host, g_toenail_cam, kToenailCamMark);
@@ -138,10 +186,17 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     const char* how = "";
     if (!feet_view(host, g_cam_ped, eye, target, how))
         return;
+    static uint64_t check_at = 0;
     if (g_toenail_cam) {
         aim_script_cam(host, g_toenail_cam, eye, target);
+        if (check_at && GetTickCount64() >= check_at) {
+            check_at = 0;
+            log_what_is_shown(host, eye);
+        }
         return;
     }
+    prepare_scripted_scene(host);
+    check_at = GetTickCount64() + 700;
     g_toenail_cam = make_script_cam(host, eye, target, 40.0f, 300, kToenailCamMark);
     if (!g_toenail_cam) {
         static bool told = false;
