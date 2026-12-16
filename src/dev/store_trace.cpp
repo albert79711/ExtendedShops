@@ -617,9 +617,53 @@ std::atomic<bool> g_ped_context_on{false};
 double g_ped_context_left = 0.0;
 size_t g_look_objects_told = 0;
 
+// look body (1.1.3): does a look object name the body it is built for? "look_body.request" scans each new look
+// object for 120 s for the two characters' model hashes and keeps the places it found them at.
+struct LookBodySeen {
+    std::atomic<uintptr_t> look{0};
+    uint32_t jason[4] = {}, lucia[4] = {}; // offsets (+4 so 0 means none)
+    uint64_t words[4] = {};                // +0xB0 .. +0xC8
+    uint8_t store = 0;                     // +0x10C
+    std::atomic<bool> ready{false};
+};
+std::array<LookBodySeen, 48> g_look_bodies;
+std::atomic<bool> g_look_body_on{false};
+size_t g_look_bodies_told = 0;
+
+void scan_look_for_body(uintptr_t at)
+{
+    for (LookBodySeen& s : g_look_bodies) {
+        uintptr_t expected = 0;
+        if (s.look.load(std::memory_order_relaxed) == at)
+            return;
+        if (!s.look.compare_exchange_strong(expected, at))
+            continue;
+        std::array<uint8_t, 0x1000> b{};
+        SIZE_T got = 0;
+        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), b.data(), b.size(), &got);
+        int nj = 0, nl = 0;
+        for (size_t o = 0; o + 4 <= got; o += 4) {
+            uint32_t v = 0;
+            std::memcpy(&v, b.data() + o, 4);
+            if (v == 0x1545B75Du && nj < 4)
+                s.jason[nj++] = uint32_t(o + 4);
+            if (v == 0x3F959856u && nl < 4)
+                s.lucia[nl++] = uint32_t(o + 4);
+        }
+        if (got >= 0x110) {
+            std::memcpy(s.words, b.data() + 0xB0, sizeof s.words);
+            s.store = b[0x10C];
+        }
+        s.ready = true;
+        return;
+    }
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("dev", "ped context: look build");
+    if (g_look_body_on.load(std::memory_order_relaxed))
+        scan_look_for_body(reinterpret_cast<uintptr_t>(look));
     if (g_ped_context_on.load(std::memory_order_relaxed)) {
         g_look_calls.fetch_add(1, std::memory_order_relaxed);
         const uintptr_t at = reinterpret_cast<uintptr_t>(look);
@@ -816,6 +860,46 @@ void describe_marked_object(uintptr_t obj)
     }
     log("ped context: from the object to the ped:" + (links.empty() ? std::string(" none") : links));
     find_paths_from_ped(ped, obj);
+}
+
+void look_body_tick()
+{
+    const std::wstring path = g_dir + L"look_body.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        fclose(f);
+        DeleteFileW(path.c_str());
+        if (!g_orig_look_build) {
+            const bool ok = hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode,
+                                                &detour_look_build, &g_orig_look_build);
+            log(std::string("look body: look build hook ") + (ok ? "on" : "not placed"));
+            if (!ok)
+                return;
+        }
+        for (LookBodySeen& s : g_look_bodies) {
+            s.ready = false;
+            s.look = 0;
+        }
+        g_look_bodies_told = 0;
+        g_look_body_on = true;
+        log("look body: scanning new look objects");
+        return;
+    }
+    for (; g_look_bodies_told < g_look_bodies.size() && g_look_bodies[g_look_bodies_told].ready.load();
+         ++g_look_bodies_told) {
+        const LookBodySeen& s = g_look_bodies[g_look_bodies_told];
+        char line[400];
+        snprintf(line, sizeof line,
+                 "look body: look %llX: Jason's model at +%X +%X +%X, Lucia's at +%X +%X +%X (0 = none, offset+4); "
+                 "+B0 %016llX %016llX %016llX %016llX, +10C %u",
+                 (unsigned long long)s.look.load(), s.jason[0], s.jason[1], s.jason[2], s.lucia[0], s.lucia[1],
+                 s.lucia[2], (unsigned long long)s.words[0], (unsigned long long)s.words[1],
+                 (unsigned long long)s.words[2], (unsigned long long)s.words[3], s.store);
+        log(line);
+    }
+    if (g_look_bodies_told == g_look_bodies.size() && g_look_body_on) {
+        g_look_body_on = false;
+        log("look body: done");
+    }
 }
 
 void ped_context_tick(double dt)
@@ -1279,6 +1363,7 @@ void store_trace_tick(double dt)
     registry_lookup_tick();
     model_data_tick();
     ped_context_tick(dt);
+    look_body_tick();
     if (!g_running) {
         if (read_request())
             start_trace();
