@@ -129,6 +129,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W10` | a removed style could not be taken out of the inventory | the use record type is not known yet: the style stays owned in this save | `src/styles/kept_styles_removal.cpp` |
 | `STYL-W11` | the game's ped pool could not be read: in a shop only the NPCs near get other styles | a game update moved the pool, or its size fields look wrong (named in the line) | `src/styles/kept_styles_shop_priority.cpp` |
 | `STYL-W12` | an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back | the copy of the NPC's look the stand-in went into lacked them (the line names the kits) | `src/styles/kept_styles.cpp` |
+| `STYL-W13` | the nail salon's camera on the feet could not be made | the game refused a scripted camera | `src/styles/kept_styles_toenail_camera.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
 | `RAND-W02` | the clothes could not be saved: nothing was taken off for underwear | the outfit was not readable | `src/styles/kept_styles_underwear.cpp` |
 | `CONV-E01` | esconvert.exe could not be started | file missing (converter\esconvert.exe) or blocked by antivirus | `src/fit/convert.cpp` |

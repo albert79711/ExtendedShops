@@ -37,6 +37,7 @@ Restart needed: yes
 
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
+- The nail salon's Toenails tab shows the feet
 
 ### Mod Menu
 

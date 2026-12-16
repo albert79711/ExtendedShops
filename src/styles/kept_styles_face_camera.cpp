@@ -16,23 +16,15 @@ uint64_t native_of(const vise::Host& host, const char* name)
     return host.resolve_native_name(name, &h) == VISE_OK ? h : 0;
 }
 
-namespace {
-
-uint64_t g_face_cam_recheck = 0; // Script cameras switched off once more a second after the camera went
-
-void face_cam_off(const vise::Host& host, bool blend)
+void drop_script_cam(const vise::Host& host, int32_t cam, const wchar_t* mark)
 {
-    // 0.32.205 (Nico: leaving the random look with a changed camera left the view stuck there): no blend any more
-    // (destroying the camera while the game still blended away from it left the view on it), the camera is made
-    // inactive first, and the switch-off is sent again a second later.
-    (void)blend;
     static const uint64_t render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
                           destroy = native_of(host, "CAMERA::DESTROY_CAM"),
                           active = native_of(host, "CAMERA::SET_CAM_ACTIVE");
-    int32_t cam = g_face_cam;
     if (!cam) {
+        // the camera of the instance before a hot reload
         wchar_t buf[32]{};
-        if (GetEnvironmentVariableW(kFaceCamMark, buf, 32))
+        if (GetEnvironmentVariableW(mark, buf, 32))
             cam = _wtoi(buf);
     }
     if (cam && active) {
@@ -57,9 +49,95 @@ void face_cam_off(const vise::Host& host, bool blend)
         c.push_bool(false);
         invoke_marked(host, "styles", destroy, c);
     }
+    SetEnvironmentVariableW(mark, nullptr);
+}
+
+void aim_script_cam(const vise::Host& host, int32_t cam, const vise::Vec3& eye, const vise::Vec3& target)
+{
+    static const uint64_t coord = native_of(host, "CAMERA::SET_CAM_COORD"),
+                          point = native_of(host, "CAMERA::POINT_CAM_AT_COORD");
+    if (coord) {
+        vise::NativeCall c;
+        c.push_i32(cam);
+        c.push_vec3(eye);
+        c.push_bool(true);
+        invoke_marked(host, "styles", coord, c);
+    }
+    if (point) {
+        vise::NativeCall c;
+        c.push_i32(cam);
+        c.push_vec3(target);
+        invoke_marked(host, "styles", point, c);
+    }
+}
+
+int32_t make_script_cam(const vise::Host& host, const vise::Vec3& eye, const vise::Vec3& target, float fov,
+                        int blend_ms, const wchar_t* mark)
+{
+    static const uint64_t create = native_of(host, "CAMERA::CREATE_CAMERA"),
+                          active = native_of(host, "CAMERA::SET_CAM_ACTIVE"),
+                          render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
+                          set_fov = native_of(host, "CAMERA::SET_CAM_FOV");
+    if (!create || !active || !render)
+        return 0;
+    int32_t cam = 0;
+    {
+        vise::NativeCall c;
+        c.push_u32(0x019286A9u); // the scripts' default script camera
+        c.push_bool(false);
+        if (invoke_marked(host, "styles", create, c) != VISE_OK || !(cam = c.return_i32()))
+            return 0;
+    }
+    SetEnvironmentVariableW(mark, std::to_wstring(cam).c_str());
+    aim_script_cam(host, cam, eye, target);
+    if (set_fov) {
+        vise::NativeCall c;
+        c.push_i32(cam);
+        c.push_f32(fov);
+        invoke_marked(host, "styles", set_fov, c);
+    }
+    vise::NativeCall a;
+    a.push_i32(cam);
+    a.push_bool(true);
+    invoke_marked(host, "styles", active, a);
+    vise::NativeCall r;
+    r.push_bool(true);
+    r.push_bool(true);
+    r.push_i32(blend_ms);
+    r.push_bool(true);
+    r.push_bool(false);
+    r.push_i32(0);
+    invoke_marked(host, "styles", render, r);
+    return cam;
+}
+
+bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3& offset, vise::Vec3& out)
+{
+    static const uint64_t native = native_of(host, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS");
+    if (!native)
+        return false;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    c.push_vec3(offset);
+    if (invoke_marked(host, "styles", native, c) != VISE_OK)
+        return false;
+    out = c.return_vec3();
+    return true;
+}
+
+namespace {
+
+uint64_t g_face_cam_recheck = 0; // Script cameras switched off once more a second after the camera went
+
+void face_cam_off(const vise::Host& host, bool blend)
+{
+    // 0.32.205 (Nico: leaving the random look with a changed camera left the view stuck there): no blend any more
+    // (destroying the camera while the game still blended away from it left the view on it), the camera is made
+    // inactive first, and the switch-off is sent again a second later.
+    (void)blend;
+    drop_script_cam(host, g_face_cam, kFaceCamMark);
     g_face_cam = 0;
     g_face_cam_recheck = GetTickCount64() + 1000;
-    SetEnvironmentVariableW(kFaceCamMark, nullptr);
 }
 
 } // namespace
@@ -122,24 +200,7 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         }
         return;
     }
-    static const uint64_t create = native_of(host, "CAMERA::CREATE_CAMERA"),
-                          active = native_of(host, "CAMERA::SET_CAM_ACTIVE"),
-                          render = native_of(host, "CAMERA::RENDER_SCRIPT_CAMS"),
-                          coord = native_of(host, "CAMERA::SET_CAM_COORD"),
-                          point = native_of(host, "CAMERA::POINT_CAM_AT_COORD"),
-                          fov = native_of(host, "CAMERA::SET_CAM_FOV"),
-                          offset = native_of(host, "ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS");
-    if (!create || !active || !render || !coord || !point || !offset)
-        return;
-    auto at = [&](float x, float y, float z, vise::Vec3& out) {
-        vise::NativeCall c;
-        c.push_handle({ped.lo, ped.hi});
-        c.push_vec3({x, y, z});
-        if (invoke_marked(host, "styles", offset, c) != VISE_OK)
-            return false;
-        out = c.return_vec3();
-        return true;
-    };
+    auto at = [&](float x, float y, float z, vise::Vec3& out) { return offset_from_ped(host, ped, {x, y, z}, out); };
     vise::Vec3 eye{}, face{};
     float cam_fov = static_cast<float>(std::clamp(g_random.face_fov, 15, 90));
     if (preset >= 3) {
@@ -165,55 +226,19 @@ void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game)
             return;
     }
     turn_view_round_character(eye, face, copy_check_camera_turn());
-    const bool fresh = !g_face_cam;
-    if (fresh) {
-        vise::NativeCall c;
-        c.push_u32(0x019286A9u); // the scripts' default script camera
-        c.push_bool(false);
-        if (invoke_marked(host, "styles", create, c) != VISE_OK || !(g_face_cam = c.return_i32())) {
-            static bool told = false;
-            if (!told)
-                warn(LogArea::Random, "RAND-W01", "random look: the face camera could not be made");
-            told = true;
-            return;
-        }
-        SetEnvironmentVariableW(kFaceCamMark, std::to_wstring(g_face_cam).c_str());
+    if (g_face_cam) {
+        aim_script_cam(host, g_face_cam, eye, face);
+        return;
     }
-    {
-        vise::NativeCall c;
-        c.push_i32(g_face_cam);
-        c.push_vec3(eye);
-        c.push_bool(true);
-        invoke_marked(host, "styles", coord, c);
+    g_face_cam = make_script_cam(host, eye, face, cam_fov, 500, kFaceCamMark);
+    if (!g_face_cam) {
+        static bool told = false;
+        if (!told)
+            warn(LogArea::Random, "RAND-W01", "random look: the face camera could not be made");
+        told = true;
+        return;
     }
-    {
-        vise::NativeCall c;
-        c.push_i32(g_face_cam);
-        c.push_vec3(face);
-        invoke_marked(host, "styles", point, c);
-    }
-    if (fresh) {
-        if (fov) {
-            vise::NativeCall c;
-            c.push_i32(g_face_cam);
-            c.push_f32(cam_fov);
-            invoke_marked(host, "styles", fov, c);
-        }
-        vise::NativeCall a;
-        a.push_i32(g_face_cam);
-        a.push_bool(true);
-        invoke_marked(host, "styles", active, a);
-        vise::NativeCall r;
-        r.push_bool(true);
-        r.push_bool(true);
-        r.push_i32(500);
-        r.push_bool(true);
-        r.push_bool(false);
-        r.push_i32(0);
-        invoke_marked(host, "styles", render, r);
-        log_random("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y,
-                   face.z);
-    }
+    log_random("random look: face camera on (camera %d, face at %.1f %.1f %.1f)", g_face_cam, face.x, face.y, face.z);
 }
 
 // 0.32.90 (Nico: in grillz mode Lucia opens her mouth as in the shop; dev.431 also for the Screenshots page). The shop plays a facial clip from its

@@ -53,6 +53,12 @@ Lists of every style item and NPC style the mod knows, with names, kinds, shops 
   bytes: 16 control bytes, 16 slots `{u32 hash, u32 record index, u32}`), +0x28 ready flag.
 - A tattoo's pose and camera in the studio come from `MISC::_GET_KIT_PROPERTY_VALUES`. Answering it for an own
   item of the same list gives foreign tattoos the right pose.
+- The shop menus write the focused tile's item into the player's blackboard (`PED::_SET_PED_BLACKBOARD_HASH(player,
+  CC31EF4A, item, -1)`, shared.cs func_78577E; also 2C47B34C, FB84369B, 5DF47896 at a list change) and remove it when
+  the menu closes. The nail salon has no camera of its own for the feet: the game sells only fingernails (kit category
+  B7F3ECA1), no nail kit has property 002F77D9, and the barber/salon script makes no script camera. The mod's
+  Toenails tab therefore renders a script camera on the feet while the key holds an NPC toenail
+  (`kept_styles_toenail_camera.cpp`).
 - **NPC-only kits are streamed with NPCs.** The 30 "Tattoos/Face" kits (page 20) are only in the kit store while an NPC
   wearing them exists. Nine models together wear all of them: `g_m_m_m7mara_00`, `g_m_m_koltandassoc_00`,
   `cmp_weedg_f_00`, `csc_mom_msevn_m_00`, `g_m_m_koltandassoc_ldr_00`, `s_f_x_dt_tattoopatron_00`,

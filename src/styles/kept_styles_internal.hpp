@@ -720,6 +720,20 @@ extern std::atomic<int> g_menu_cursor;
 constexpr wchar_t kFaceCamMark[] = L"EXTSHOPS_FACE_CAM";
 uint64_t native_of(const vise::Host& host, const char* name);
 void face_cam_tick(const vise::Host& host, EntityHandle ped, bool in_game);
+// A script camera of the mod: made, aimed and rendered (blend in ms); its number is kept in the process environment
+// under mark, so the next instance after a hot reload can switch it off. 0 = not made.
+int32_t make_script_cam(const vise::Host& host, const vise::Vec3& eye, const vise::Vec3& target, float fov,
+                        int blend_ms, const wchar_t* mark);
+void aim_script_cam(const vise::Host& host, int32_t cam, const vise::Vec3& eye, const vise::Vec3& target);
+// Inactive, script cameras no longer rendered, destroyed. cam 0 = the one named under mark (an earlier instance's).
+void drop_script_cam(const vise::Host& host, int32_t cam, const wchar_t* mark);
+bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3& offset, vise::Vec3& out);
+
+// ---- 1.1.3-dev.481: the nail salon's Toenails tab shows the feet (Nico 2026-12-16) ----
+// The game sells only fingernails, so the salon's own camera always shows the hands. While an NPC toenail is the
+// salon's preview, a script camera looks at the feet of the ped that wears it.
+constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
+void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
 bool underwear_busy();
 
 // The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
