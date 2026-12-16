@@ -666,11 +666,14 @@ void side_build()
                 if (draw) {
                     const int cy = y + row / 2;
                     if (type == L'b') {
-                        // a slanted plate; selected or "Randomize" pink, else raised
+                        // A slanted plate, pink under the cursor. "Randomize" stays pink when the cursor is
+                        // elsewhere, only darker, so the cursor on it shows (1.1.3-dev.484, Nico: a white line at its
+                        // top was all that changed).
                         const int slant = row / 4;
-                        c.plate(rx, y, full, row, sel || big ? look::kAccent : look::kRaised, slant);
-                        if (big && sel)
-                            c.plate(rx, y, full, std::max(2, u / 4), look::kWhite, 0); // the cursor on it
+                        const COLORREF dim_pink =
+                            RGB(GetRValue(look::kAccent) * 11 / 20, GetGValue(look::kAccent) * 11 / 20,
+                                GetBValue(look::kAccent) * 11 / 20);
+                        c.plate(rx, y, full, row, sel ? look::kAccent : (big ? dim_pink : look::kRaised), slant);
                         c.text(lf, look::kWhite, rx + (full - ls0.cx) / 2, cy - ls0.cy / 2, shown);
                     } else {
                         const COLORREF ink = sel ? look::kInk : look::kText;
@@ -692,7 +695,7 @@ void side_build()
                             if (!cap_pre.empty())
                                 c.text(lf, quiet, tx, cy - ls0.cy / 2, cap_pre);
                             tx += pre_w;
-                            tx += c.keycap(tx, cy - cap_h / 2, cap_h, cap_key) + u / 2;
+                            tx += c.keycap(tx, cy - cap_h / 2, cap_h, cap_key, true, sel) + u / 2;
                         }
                         c.text(lf, (type == L'c' || group) ? ink : (type == L'o' ? quiet : ink), tx, cy - ls0.cy / 2,
                                label);
