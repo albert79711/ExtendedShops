@@ -895,6 +895,87 @@ void describe_marked_object(uintptr_t obj)
     find_paths_from_ped(ped, obj);
 }
 
+// kit swap (1.1.3): the look build resolves each kit of a look in 0x278F750 (look, ..., kit object, ...), the kit
+// object's hash at +0x50. The look object names its body at +0xB0 (female 3639210EAB791B13, male AE1C116888BE974A,
+// dev.240: Lucia's and Jason's looks). "kit_swap.request" lines "<kit> <own kit for female bodies> <own kit for male
+// bodies>" (0: none) let that call resolve the own kit for the body; the kit object gets its own hash back after it,
+// so whatever reads the ped's kits later (the save, the mod) sees the game's kit.
+constexpr uint32_t kResolveKitRva = 0x278F750;
+constexpr uint8_t kResolveKitCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53};
+constexpr uint64_t kFemaleLookKey = 0x3639210EAB791B13ull, kMaleLookKey = 0xAE1C116888BE974Aull;
+using ResolveKit = uint64_t (*)(uint8_t*, void*, void*, void*, void*, void*, void*, void*, void*, uint8_t*, uint64_t);
+ResolveKit g_orig_resolve_kit = nullptr;
+struct KitSwap {
+    uint32_t kit = 0, female = 0, male = 0;
+};
+std::array<KitSwap, 64> g_kit_swaps{};
+std::atomic<size_t> g_kit_swap_count{0};
+std::atomic<uint32_t> g_kit_swapped_female{0}, g_kit_swapped_male{0}, g_kit_swap_no_body{0};
+std::atomic<uint64_t> g_kit_swap_other_key{0};
+
+uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8,
+                            void* a9, uint8_t* kit_object, uint64_t a11)
+{
+    GameCallMark mark("dev", "kit swap: resolve kit");
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    uint32_t own = 0, kit = 0;
+    if (n && kit_object && look) {
+        kit = *reinterpret_cast<uint32_t*>(kit_object + 0x50);
+        for (size_t i = 0; i < n; ++i)
+            if (g_kit_swaps[i].kit == kit) {
+                const uint64_t key = *reinterpret_cast<uint64_t*>(look + 0xB0);
+                if (key == kFemaleLookKey) {
+                    own = g_kit_swaps[i].female;
+                    g_kit_swapped_female.fetch_add(own ? 1 : 0, std::memory_order_relaxed);
+                } else if (key == kMaleLookKey) {
+                    own = g_kit_swaps[i].male;
+                    g_kit_swapped_male.fetch_add(own ? 1 : 0, std::memory_order_relaxed);
+                } else {
+                    g_kit_swap_no_body.fetch_add(1, std::memory_order_relaxed);
+                    g_kit_swap_other_key.store(key, std::memory_order_relaxed);
+                }
+                break;
+            }
+    }
+    if (!own)
+        return g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
+    *reinterpret_cast<uint32_t*>(kit_object + 0x50) = own;
+    const uint64_t r = g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
+    *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
+    return r;
+}
+
+void kit_swap_tick()
+{
+    const std::wstring path = g_dir + L"kit_swap.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        unsigned kit = 0, female = 0, male = 0;
+        size_t n = g_kit_swap_count.load();
+        while (n < g_kit_swaps.size() && fscanf(f, "%x %x %x", &kit, &female, &male) == 3) {
+            g_kit_swaps[n] = {kit, female, male};
+            g_kit_swap_count.store(++n, std::memory_order_release);
+        }
+        fclose(f);
+        DeleteFileW(path.c_str());
+        if (!g_orig_resolve_kit) {
+            const bool ok = hook_store_function(kResolveKitRva, kResolveKitCode, sizeof kResolveKitCode,
+                                                &detour_resolve_kit, &g_orig_resolve_kit);
+            log(std::string("kit swap: resolve hook ") + (ok ? "on" : "not placed"));
+        }
+        log("kit swap: " + std::to_string(n) + " kits swapped per body");
+        return;
+    }
+    const uint32_t f = g_kit_swapped_female.exchange(0), m = g_kit_swapped_male.exchange(0),
+                   x = g_kit_swap_no_body.exchange(0);
+    if (f || m || x) {
+        char line[200];
+        snprintf(line, sizeof line,
+                 "kit swap: own kits resolved for %u female and %u male looks; %u looks of another body (key %016llX)",
+                 f, m, x, (unsigned long long)g_kit_swap_other_key.load());
+        log(line);
+    }
+}
+
 void look_body_tick()
 {
     const std::wstring path = g_dir + L"look_body.request";
@@ -1402,6 +1483,7 @@ void store_trace_tick(double dt)
     model_data_tick();
     ped_context_tick(dt);
     look_body_tick();
+    kit_swap_tick();
     if (!g_running) {
         if (read_request())
             start_trace();
