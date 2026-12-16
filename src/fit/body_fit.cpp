@@ -325,7 +325,10 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
         // a hot reload keeps the game's memory: the kit is there from the old copy
         std::lock_guard<std::mutex> l(g_own_kits_mx);
         g_own_kits[fresh] = kit;
-        return "the new kit is in the store already (from before a reload), known again as a copy";
+        // dev.234: an own kit an older build made keeps its base kit; it gets none, as add_own_kit does now
+        const uint32_t no_base = 0;
+        write_mem(kit_record(fresh) + 4, &no_base, 4);
+        return "the new kit is in the store already (from before a reload), known again as a copy, base kit cleared";
     }
     const uintptr_t rec = kit_record(kit);
     uint32_t cnt = 0;
@@ -377,6 +380,10 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
     if (first == kit)
         std::memcpy(r, &fresh, 4);
     const uintptr_t own_parts = mine + 0x58;
+    // no base kit: the look build draws a variant's base kit's parts, not the record's own (dev.233: Lucia drew the
+    // original model through base E0946339)
+    const uint32_t no_base = 0;
+    std::memcpy(r + 4, &no_base, 4);
     std::memcpy(r + 8, &cnt, 4);
     std::memcpy(r + 0x10, &own_parts, 8);
     std::memcpy(reinterpret_cast<void*>(own_parts), pp.data(), pp.size());
