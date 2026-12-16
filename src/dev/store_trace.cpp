@@ -4,6 +4,7 @@
 #include "fit/body_fit.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
+#include "game/safe_lock.hpp"
 
 #include <windows.h>
 
@@ -691,6 +692,117 @@ void scan_look_for_body(uintptr_t at)
     }
 }
 
+// look scan (dev.304): Lucia stayed bald with the own kit in the kit list and in the kit object (dev.303, Nico 08:55),
+// so some other part of the look still names the game kit, its base kit or the original model. "look_scan.request"
+// (hex values, 8 or 16 digits, one per line) scans the next looks of each body after their build: the look object and
+// every block it points to (one step), and logs where each value sits.
+constexpr uint64_t kFemaleBodyKey = 0x3639210EAB791B13ull, kMaleBodyKey = 0xAE1C116888BE974Aull;
+std::array<uint64_t, 12> g_look_scan_values{};
+std::atomic<size_t> g_look_scan_value_count{0};
+std::atomic<int> g_look_scans_left{0};
+std::atomic<int> g_look_scans_female{0}, g_look_scans_male{0};
+SafeMutex g_look_scan_mx;
+std::vector<std::string> g_look_scan_lines;
+
+void note_scan_hits(const char* body, const uint8_t* bytes, size_t size, uintptr_t at, long long from, std::string& out)
+{
+    const size_t n = g_look_scan_value_count.load(std::memory_order_acquire);
+    for (size_t o = 0; o + 4 <= size; o += 4)
+        for (size_t i = 0; i < n; ++i) {
+            const uint64_t v = g_look_scan_values[i];
+            bool hit = false;
+            if (v > 0xFFFFFFFFull) {
+                uint64_t w = 0;
+                hit = o + 8 <= size && (std::memcpy(&w, bytes + o, 8), w == v);
+            } else {
+                uint32_t w = 0;
+                std::memcpy(&w, bytes + o, 4);
+                hit = w == uint32_t(v);
+            }
+            if (!hit)
+                continue;
+            char text[96];
+            if (from < 0)
+                snprintf(text, sizeof text, " %llX@+%zX", (unsigned long long)v, o);
+            else
+                snprintf(text, sizeof text, " %llX@+%llX->+%zX", (unsigned long long)v, from, o);
+            out += text;
+        }
+    (void)body;
+    (void)at;
+}
+
+void scan_look_for_values(const uint8_t* look)
+{
+    const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
+    std::atomic<int>& done = key == kFemaleBodyKey ? g_look_scans_female : g_look_scans_male;
+    if ((key != kFemaleBodyKey && key != kMaleBodyKey) || done.load() >= 2)
+        return;
+    ++done;
+    if (g_look_scans_female.load() >= 2 && g_look_scans_male.load() >= 2)
+        g_look_scans_left.store(0);
+    const char* body = key == kFemaleBodyKey ? "female" : "male";
+    std::vector<uint8_t> own(0x1000);
+    SIZE_T got = 0;
+    ReadProcessMemory(GetCurrentProcess(), look, own.data(), own.size(), &got);
+    std::string out;
+    note_scan_hits(body, own.data(), got, uintptr_t(look), -1, out);
+    std::vector<uint8_t> block(0x2000);
+    for (size_t o = 0; o + 8 <= got; o += 8) {
+        uint64_t p = 0;
+        std::memcpy(&p, own.data() + o, 8);
+        if (p < 0x10000 || p > 0x7FFFFFFFFFFFull || (p & 7))
+            continue;
+        SIZE_T n = 0;
+        if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(p), block.data(), block.size(), &n))
+            n = 0;
+        if (!n)
+            continue;
+        note_scan_hits(body, block.data(), n, p, (long long)o, out);
+    }
+    char head[160];
+    snprintf(head, sizeof head, "look scan: %s look %llX (list +0x190 count %u):", body, (unsigned long long)look,
+             *reinterpret_cast<const uint32_t*>(look + 0x18C));
+    std::lock_guard<SafeMutex> lock(g_look_scan_mx);
+    g_look_scan_lines.push_back(head + (out.empty() ? std::string(" none of the values") : out));
+}
+
+void detour_look_build(void* look);
+
+void look_scan_tick()
+{
+    const std::wstring path = g_dir + L"look_scan.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        size_t n = 0;
+        char text[64];
+        while (n < g_look_scan_values.size() && fgets(text, sizeof text, f)) {
+            unsigned long long v = 0;
+            if (sscanf(text, "%llx", &v) == 1 && v)
+                g_look_scan_values[n++] = v;
+        }
+        fclose(f);
+        DeleteFileW(path.c_str());
+        g_look_scan_value_count.store(n, std::memory_order_release);
+        g_look_scans_female.store(0);
+        g_look_scans_male.store(0);
+        g_look_scans_left.store(n ? 1 : 0);
+        if (!g_orig_look_build)
+            log(std::string("look scan: look build hook ") +
+                (hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                                     &g_orig_look_build)
+                     ? "on"
+                     : "not placed"));
+        log("look scan: " + std::to_string(n) + " values, the next 2 looks of each body are scanned");
+    }
+    std::vector<std::string> lines;
+    {
+        std::lock_guard<SafeMutex> lock(g_look_scan_mx);
+        lines.swap(g_look_scan_lines);
+    }
+    for (const std::string& line : lines)
+        log(line);
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("dev", "ped context: look build");
@@ -712,6 +824,8 @@ void detour_look_build(void* look)
     t_look_object = look;
     g_orig_look_build(look);
     t_look_object = before;
+    if (g_look_scans_left.load(std::memory_order_relaxed) > 0)
+        scan_look_for_values(static_cast<const uint8_t*>(look));
     // dev.238: read after the build (at its start the object was still empty, dev.237)
     if (g_look_body_on.load(std::memory_order_relaxed))
         scan_look_for_body(reinterpret_cast<uintptr_t>(look));
@@ -1663,6 +1777,7 @@ void store_trace_tick(double dt)
         ped_context_tick(0.5);
         look_body_tick();
         kit_swap_tick();
+        look_scan_tick();
     }
     if (!g_running) {
         if (files_due && read_request())
