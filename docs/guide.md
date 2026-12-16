@@ -36,9 +36,8 @@ how it works inside. For the short version, see the [README](../README.md).
 > everything for you). The `ExtendedShops-<version>.zip` is only for installing by hand.
 
 > [!WARNING]
-> **Back up your saves first.** The mod should not harm them, but you never know. The setup of release 1.1.0
-> does it for you before it installs, see [Install](#install). With an older setup or the zip, copy
-> your save games somewhere safe yourself.
+> **Back up your saves first.** The mod should not harm them, but you never know. The setup does it for you before
+> it installs, see [Install](#install). With the zip, copy your save games somewhere safe yourself.
 
 ### Requirements
 
@@ -58,7 +57,7 @@ how it works inside. For the short version, see the [README](../README.md).
 > uninstaller and then checks the folder (VISE, the mod's files, other mods known to get in the way). See
 > [tools/installer](../tools/installer/README.md). The steps below are the same thing by hand.
 >
-> The save backup, the check afterwards and the wider runner search comes with release 1.1.0. Saves go to
+> Saves go to
 > `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
 > opens the folder). If the setup finds no saves, it says so and installs anyway. Runner missing, or saves somewhere
 > else? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
@@ -114,14 +113,15 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 ### Updating
 
-Run the new setup program; it keeps your settings and asks before it would install an older version over a newer
-one. By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
-in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. From
-release 1.1.0 on, the new copy takes over the shop visit of the old one: make-up you just bought keeps its
+Run the setup program; it keeps your settings and asks before it would install an older version over a newer
+one. At its start the setup asks GitHub for a newer setup and offers to update itself first (**Update** / **Cancel**;
+the download is checked against GitHub's SHA-256 and size). By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
+in `vise.ini` you can also replace `ExtendedShops.asi` while the game runs; VISE swaps the new version in. The
+new copy takes over the shop visit of the old one: make-up you just bought keeps its
 tick and **Remove Makeup**, unbought previews still come off, and the other character's styles keep their names and
 badges. A shop menu that is open during the swap does not redraw by itself; leave the shop and enter it again.
 
-**Updates in game** (from release 1.1.0 on): when a newer release is out, a window of the mod asks at game start:
+**Updates in game:** when a newer release is out, a window of the mod asks at game start:
 **Start update**, **Later** (asks again at the next start) or **Open changelog** (full screen as on GitHub; X / square or Tab opens the release page). **Start update** downloads the
 setup from the GitHub release, checks it against the SHA-256 GitHub lists for it, backs up your files into
 `plugins\ExtendedShops\update\backup-<version>\` and installs it: right away by hot reload, or when you close the
@@ -220,8 +220,8 @@ like the game's own.
 - **Bought like the game's own:** a purchase needs your confirm press, the tile gets the game's own tick, and the style
   is booked into the inventory and the save. NPC styles cost what the game's own style they are based on costs (or
   nothing, if you prefer)
-- **Your look stays:** the mod puts bought NPC styles back on after a save is loaded and after the game dresses the
-  player again
+- **Your look stays:** bought styles are kept in the save like the game's own items, and the mod puts them back on after a
+  save is loaded and after a character switch
 - **The right camera and look:** NPC styles get the camera and pose of the game's styles of their kind. For an NPC
   tattoo you can pick another camera with <kbd>Page Up</kbd> / <kbd>Page Down</kbd> (D-pad up / down on a controller),
   and the mod remembers your choice. In the Head & Neck previews <kbd>T</kbd> (<kbd>L3</kbd>) ties the hair back so
@@ -287,6 +287,9 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   <sub>The same NPC style before and after the conversion</sub>
 </p>
 
+- **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can
+  wear the same hairstyle, beard, brows or lashes at the same time, and each shows the version made for their body.
+  After an update that brings new copies the conversion runs once more in the background
 - **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
   the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
   priority, and picks up where it stopped after a restart
@@ -348,6 +351,10 @@ the next game start):
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off.
 
+The game's own **Remove Makeup** at the barber works per make-up tab: it shows in a tab (Lipstick, Eyeshadow, ...)
+only while you wear a make-up of that tab, and it removes only that one. Afterwards the tile shows you without it
+until you move on.
+
 <details>
 <summary><b>What exactly comes off</b></summary>
 
@@ -388,8 +395,6 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 
 Most pages have two columns: up / down move inside one column, <kbd>X</kbd> / <kbd>□</kbd> or <kbd>Tab</kbd> switches
 to the other one. The column not in use is drawn faded.
-
-**Status** and **Logs** come with release 1.1.0.
 
 The bottom row shows the keys for the device you use:
 
@@ -541,7 +546,7 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted copies |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
@@ -555,8 +560,6 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 <a name="logs"></a>
 
 ### Logs
-
-This way of logging comes with release 1.1.0; 1.0.31 writes everything into `ExtendedShops.log`.
 
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
 error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
@@ -596,15 +599,16 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 - **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
   Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
 - **Beards on Lucia in the barber:** while an NPC farther away wears the same beard, parts of it (moustache, chin)
-  can sit too high on Lucia or show as a thin bar in front of her lip. The game keeps one version of each beard for
-  everyone. A fix is planned for a coming update, together with the same-style fix below.
+  could sit too high on Lucia or show as a thin bar in front of her lip. The per-character copies should fix this;
+  it is not confirmed yet.
 - **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
-- **Jason and Lucia in the same style:** the game loads each style model once for everyone. When both characters
-  wear the same hairstyle (or beard) and stand side by side, it fits only one of them; on the other it floats or sinks.
-  NPCs that wear it get a different style for that moment. A copy per character is planned.
-- **Random look:** the hair length setting is not always followed, and a roll can lag. A fix is on the way.
+- **Lucia's styles on Jason:** Lucia's brows on Jason don't come off with **Remove Mod Make-up**, and a grill of
+  Lucia's bought for Jason can stay invisible.
+- **Random look:** the hair length setting is not always followed.
 - **Hair missing for a moment after loading:** a few seconds after the game has loaded, the mod takes your bought NPC
   styles off and puts them on again so the game holds them properly. For a moment your character can be without them.
+- **Tick on make-ups:** you can wear make-ups of several kinds at once, but the game ticks only one make-up. Right
+  after a purchase the tick can still be on a make-up of another kind until you move to another tile.
 
 <a name="help-sorting"></a>
 
