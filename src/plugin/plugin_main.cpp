@@ -23,7 +23,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.252";
+constexpr const char* kVersion = "1.1.3-dev.253";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -333,7 +333,9 @@ void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_st
         size_t styles = 0;
         extshops::npc_outfits_loaded(&styles);
         const bool due = extshops::take_npc_piercings_metal_due();
-        if (styles == styles_walked && !due)
+        // 1.1.3-dev.253: in a shop menu outfits come and go with every tile (a walk each time, up to 31 ms a second);
+        // there an NPC piercing in a preview asks for its metal itself (due), the rest waits for the menu to close.
+        if ((styles == styles_walked || extshops::shop_menu_open()) && !due)
             return;
         styles_walked = styles;
         walking = true;
