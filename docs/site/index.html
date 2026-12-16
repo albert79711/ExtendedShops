@@ -12,7 +12,8 @@
 <meta property="og:description" content="All of Leonida's styles, in its own shops, for Jason and Lucia. 5,000+ NPC styles. No trainer menu.">
 <meta property="og:image" content="https://imex6k.github.io/ExtendedShops/images/social-preview.png">
 <meta name="theme-color" content="#1f2029">
-<link rel="icon" href="images/site/icon.svg" type="image/svg+xml">
+<link rel="icon" href="images/site/logo/es-icon-tile.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="images/site/logo/es-icon-tile-180.png">
 <link rel="stylesheet" href="site.css">
 <script>
   // Loading screen as in the Setup: once per visit, never with reduced motion.
@@ -23,13 +24,22 @@
 </script>
 </head>
 <body class="pb-24">
+<!-- the logo's pink brush stroke, stretched to each title's length; its line keeps its thickness (vector-effect) -->
+<svg width="0" height="0" class="absolute" aria-hidden="true"><symbol id="brush-pink" viewBox="0 0 588 36" preserveAspectRatio="none">
+  <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#14112b" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-ink)"/>
+  <path d="M14 22 C182 8 406 6 574 14" fill="none" stroke="#ff4f87" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-color)"/>
+</symbol>
+<symbol id="brush-teal" viewBox="0 0 188 36" preserveAspectRatio="none">
+  <path d="M14 22 C62 8 126 6 174 14" fill="none" stroke="#14112b" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-ink)"/>
+  <path d="M14 22 C62 8 126 6 174 14" fill="none" stroke="#2fd6c9" stroke-linecap="round" vector-effect="non-scaling-stroke" style="stroke-width: var(--brush-color)"/>
+</symbol></svg>
 <!-- the hero's street, blurred and in the frame's navy, behind the whole page -->
 <div class="page-bg" aria-hidden="true"></div>
 <div id="intro" class="intro" aria-hidden="true">
   <div class="intro-bg"></div>
   <div class="intro-logo">
-    <img src="images/site/logo-mark.svg" alt="">
-    <span class="intro-line"></span>
+    <img src="images/site/logo/logo-sun.svg" alt="" class="intro-mark">
+    <img src="images/site/logo/stroke-pink-long.svg" alt="" class="intro-line">
     <p class="intro-version">Version {{VERSION}}</p>
   </div>
   <p class="intro-skip"><span class="hidden md:inline">Click or press any key to skip</span><span class="md:hidden">Tap to skip</span></p>
@@ -43,17 +53,17 @@
     <div class="band aspect-[1/1] md:aspect-[12/5]">
       <img src="images/site/hero-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" alt="Lucia with NPC face tattoos"></div>
+    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" width="695" height="1061" alt="Lucia with NPC face tattoos"></div>
     <div class="scene-cut"></div>
   </div>
   <div class="column">
-  <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-16 w-auto logo-on-band">
+  <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="h-28 w-auto logo-on-band" data-hero-logo>
     <p class="tagline tagline-small">All of Leonida's styles<span>in its own shops</span></p></div>
   <!-- on wide screens the title, the box and the in-game pictures stand on the band, in front of the person -->
   <div class="over-hero">
     <div class="hidden md:block">
       <p class="kicker">A mod for GTA VI</p>
-      <h1 class="hero-logo"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
+      <h1 class="hero-logo"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band" data-hero-logo></h1>
       <p class="tagline">All of Leonida's styles<span>in its own shops</span></p>
     </div>
     <div class="hero-grid">
@@ -92,20 +102,26 @@
   </div>
 </header>
 
-<!-- the page's menu, drawn like the game's tab strip: a slanted plate that floats over the scenes, the shown section lit -->
-<nav class="menu-strip">
-  <div class="menu-plate">
-    <a href="#" class="menu-logo"><img src="images/site/logo-word.svg" alt="ExtendedShops" class="h-4 w-auto"></a>
-    <span class="key-dark hidden sm:inline-grid">LB</span>
-    <a class="tab" href="#features">Features</a>
-    <a class="tab" href="#screenshots">Screenshots</a>
-    <a class="tab" href="#presets">Presets</a>
-    <a class="tab" href="#install">Install</a>
-    <a class="tab" href="#new">What's new</a>
-    <a class="tab" href="#known-issues">Known issues</a>
-    <a class="tab" href="#faq">FAQ</a>
-    <a class="tab" href="#help">Help</a>
-    <span class="key-dark hidden sm:inline-grid">RB</span>
+<!-- the page's menu, drawn like GTA VI's pause menu: a dark panel on the left, the mark on top, a line icon per
+     section, the section in view lit as a white bar that fades out to the right and slides along -->
+<a href="#" class="corner-logo" aria-label="ExtendedShops, to the top"><img src="images/site/logo/es-stroke.svg" alt="" class="es-mark"><img src="images/site/logo/logo-sun.svg" alt="" class="small-logo"></a>
+<button class="side-open" type="button" aria-controls="side" aria-expanded="false" aria-label="Menu">
+  <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<nav id="side" class="side" aria-label="Sections">
+  <a href="#" class="side-head"><img src="images/site/logo/es-stroke.svg" alt="" class="es-mark"><img src="images/site/logo/logo-sun.svg" alt="ExtendedShops" class="small-logo"></a>
+  <div class="side-list">
+    <span class="side-light" aria-hidden="true"></span>
+    <a class="side-item" href="#features"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Features</span></a>
+    <a class="side-item" href="#screenshots"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg><span>Screenshots</span></a>
+    <a class="side-item" href="#presets"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><circle cx="5" cy="15" r="2.2" fill="currentColor"/><circle cx="12" cy="8" r="2.2" fill="currentColor"/><circle cx="19" cy="13" r="2.2" fill="currentColor"/></svg><span>Presets</span></a>
+    <a class="side-item" href="#install"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Install</span></a>
+    <a class="side-item" href="#new"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9 21 9.5 16 14l1.6 6.5L12 17l-5.6 3.5L8 14 3 9.5 9.5 9z"/></svg><span>What's new</span></a>
+    <a class="side-item" href="#known-issues"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg><span>Known issues</span></a>
+    <a class="side-item" href="#faq"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.5M12 17v.01"/></svg><span>FAQ</span></a>
+    <a class="side-item" href="#help"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg><span>Help</span></a>
+    <!-- like the mod's own row in the game's pause menu: it plays the loading screen again -->
+    <button class="side-item side-mod" type="button" data-replay-intro><img src="images/site/logo/es-icon-tile.svg" alt="" class="side-icon"><span>ExtendedShops</span></button>
   </div>
 </nav>
 
@@ -117,9 +133,9 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/features-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" width="945" height="1153" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">What you get</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">More to buy, fitted to Jason and Lucia, set up your way</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -127,7 +143,7 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">More to buy, fitted to Jason and Lucia, set up your way</p>
   <!-- three chapters: pictures with their text on them, then a short list -->
-  <header class="chapter chapter-first"><span class="chapter-no">1</span><div><h3 class="chapter-title">More to buy</h3>
+  <header class="chapter chapter-first"><img src="images/site/logo/number-1.svg" alt="1" class="chapter-no"><div><h3 class="chapter-title">More to buy</h3>
     <p class="chapter-line">What the game kept for NPCs or the other character</p></div></header>
   <article class="feature feature-wide">
     <div class="feature-body md:grid md:grid-cols-12 md:items-center">
@@ -155,7 +171,7 @@
       </div>
     </article>
   </div>
-  <header class="chapter"><span class="chapter-no">2</span><div><h3 class="chapter-title">Like the game's own</h3>
+  <header class="chapter"><img src="images/site/logo/number-2.svg" alt="2" class="chapter-no"><div><h3 class="chapter-title">Like the game's own</h3>
     <p class="chapter-line">Fitted, bought and saved the way the game does it</p></div></header>
   <div class="grid gap-x-10 gap-y-14 md:grid-cols-2">
     <article class="feature plate-right">
@@ -174,10 +190,10 @@
     </article>
   </div>
   <ul class="also">
-    <li class="plain"><h4 class="font-semibold">Next to other mods</h4><p class="mt-1 text-sm text-zinc-300">Looks from other mods stay as they are.</p></li>
-    <li class="plain"><h4 class="font-semibold">Sort the styles</h4><p class="mt-1 text-sm text-zinc-300">Move NPC styles to the right tab in the menu. Sorting sent in becomes the default.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Next to other mods<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">Looks from other mods stay as they are.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Sort the styles<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">Move NPC styles to the right tab in the menu. Sorting sent in becomes the default.</p></li>
   </ul>
-  <header class="chapter"><span class="chapter-no">3</span><div><h3 class="chapter-title">Your way</h3>
+  <header class="chapter"><img src="images/site/logo/number-3.svg" alt="3" class="chapter-no"><div><h3 class="chapter-title">Your way</h3>
     <p class="chapter-line">Try looks, set the rules, take it off again</p></div></header>
   <div class="grid gap-x-8 gap-y-14 md:grid-cols-3">
     <article class="feature plate-right">
@@ -203,7 +219,7 @@
     </article>
   </div>
   <ul class="also">
-    <li class="plain"><h4 class="font-semibold">Updates in game</h4><p class="mt-1 text-sm text-zinc-300">At game start the mod says when a new release is out and installs it after you say yes.</p></li>
+    <li class="plain"><h4 class="plain-title font-semibold">Updates in game<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h4><p class="mt-1 text-sm text-zinc-300">At game start the mod says when a new release is out and installs it after you say yes.</p></li>
   </ul>
 </div>
 </section>
@@ -214,12 +230,13 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/screenshots-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" alt="Lucia with long NPC curls" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" width="613" height="1085" alt="Lucia with long NPC curls" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Inside the shops</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">The styles sit in the menus you already know</p></div>
     </div>
     <div class="scene-cut"></div>
+    <div class="rail-progress" aria-hidden="true"></div><!-- the rail's timer, along the cut, behind the pictures -->
   </div>
   <div class="column over-scene over-person">
   <p class="lead md:hidden">The styles sit in the menus you already know</p>
@@ -237,7 +254,6 @@
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/grillz.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>NPC grillz</p></figcaption></div></figure>
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/random-loop.gif" alt="The random look in a loop" loading="lazy"><figcaption class="shot-label"><p>The random look, a new look every few seconds</p></figcaption></div></figure>
   </div>
-  <div class="rail-progress" aria-hidden="true"><span></span></div>
   </div>
 </div>
 </section>
@@ -248,9 +264,9 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/presets-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" alt="Lucia with long orange NPC hair" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" width="962" height="1138" alt="Lucia with long orange NPC hair" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Pick how you play</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -289,11 +305,12 @@
     </div>
   </div>
   <div class="note mt-6 text-sm">
-    <p class="font-medium text-zinc-100">Not part of any preset, set in the mod's menu</p>
+    <p class="font-medium text-zinc-100">More features <span class="font-normal text-zinc-400">· in the mod's menu, with every preset</span></p>
     <ul class="mt-2 grid gap-x-8 gap-y-1.5 text-zinc-300 sm:grid-cols-2 lg:grid-cols-3 dot-list">
-      <li>Random look, its style presets and its keys</li><li>Which kinds of styles the mod adds</li>
-      <li>NPC brows at the barber</li><li>Hair variants on one tile or a tile each</li>
-      <li>Remove entries in the shops</li><li>Messages and the update check</li>
+      <li>Random look, with its own keys</li><li>Remove the mod's styles without a shop</li>
+      <li>Sort NPC styles and find look-alikes</li><li>Pick which kinds are fitted to your body</li>
+      <li>Messages: how many and where</li><li>Updates: check, download, install</li>
+      <li>Status, logs and a bug report in one click</li>
     </ul>
     <p class="mt-3 text-zinc-400">Every setting and ini switch: <a href="https://github.com/iMex6K/ExtendedShops/wiki/Settings">Settings in the wiki</a>.</p>
   </div>
@@ -306,9 +323,9 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/install-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" alt="Jason with long NPC braids" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" width="772" height="1075" alt="Jason with long NPC braids" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">Download, run, play. The setup backs up your saves before it installs.</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -316,13 +333,13 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">Download, run, play. The setup backs up your saves before it installs.</p>
   <ol class="grid gap-4 md:grid-cols-3">
-    <li class="card p-6"><span class="key">1</span><h3 class="mt-3 text-lg font-semibold">Download</h3>
+    <li class="card p-6"><img src="images/site/logo/number-1.svg" alt="Step 1" class="step-no"><h3 class="mt-3 text-lg font-semibold">Download</h3>
       <p class="mt-1 text-sm text-zinc-400"><code>ExtendedShops-Setup-{{VERSION}}.exe</code> from the
         <a href="https://github.com/iMex6K/ExtendedShops/releases/latest">latest release</a>.</p></li>
-    <li class="card p-6"><span class="key">2</span><h3 class="mt-3 text-lg font-semibold">Run it</h3>
+    <li class="card p-6"><img src="images/site/logo/number-2.svg" alt="Step 2" class="step-no"><h3 class="mt-3 text-lg font-semibold">Run it</h3>
       <p class="mt-1 text-sm text-zinc-400">It finds your runner (LarpCity, Vodka or another larp fork), installs VISE if
         you want and adds an uninstaller.</p></li>
-    <li class="card p-6"><span class="key">3</span><h3 class="mt-3 text-lg font-semibold">Start the game</h3>
+    <li class="card p-6"><img src="images/site/logo/number-3.svg" alt="Step 3" class="step-no"><h3 class="mt-3 text-lg font-semibold">Start the game</h3>
       <p class="mt-1 text-sm text-zinc-400">Pick a preset. Then walk into any barber, tattoo studio or nail salon.</p></li>
   </ol>
   <div class="mt-4 max-w-3xl">
@@ -339,7 +356,7 @@
 
 <!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md; which releases is set in settings.json -->
 <section id="new" class="column pt-20">
-  <h2 class="section-title">{{CHANGES_TITLE}}</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">{{CHANGES_TITLE}}</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <p class="lead">The release notes, as the game shows them. <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Full changelog</a></p>
   <div class="grid gap-4">
 {{CHANGES}}
@@ -347,7 +364,7 @@
 </section>
 
 <section id="known-issues" class="column pt-20">
-  <h2 class="section-title">Known issues</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">Known issues</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <div class="note mt-8">
     <ul class="dot-list space-y-3 text-sm text-zinc-400">
 {{KNOWN_ISSUES}}
@@ -357,7 +374,7 @@
 
 <!-- Questions people ask, folded -->
 <section id="faq" class="column pt-20">
-  <h2 class="section-title">FAQ</h2>
+  <div class="title-chip title-chip-small"><h2 class="section-title">FAQ</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
   <div class="mt-8 grid gap-3 max-w-4xl">
     <details class="faq"><summary>Why does my virus scanner warn about the setup?</summary>
       <p>A few scanners flag it with heuristic hits (no known malware), because it carries programs inside, writes into
@@ -384,9 +401,9 @@
     <div class="band aspect-[4/3] md:aspect-[2/1] xl:aspect-[12/5]">
       <img src="images/site/help-bg.webp" alt="" class="layer-bg">
     </div>
-    <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
+    <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" width="1245" height="1476" alt="Jason with a green NPC afro and tattoos" loading="lazy"></div>
     <div class="scene-title">
-      <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2></div>
+      <div class="column"><div class="title-chip"><h2 class="section-title">Help</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
         <p class="lead-on-scene">Something wrong? The mod packs what we need to find it</p></div>
     </div>
     <div class="scene-cut"></div>
@@ -394,16 +411,16 @@
   <div class="column over-scene over-person">
   <p class="lead md:hidden">Something wrong? The mod packs what we need to find it</p>
   <div class="grid gap-4 md:grid-cols-3">
-    <div class="plain"><h3 class="text-lg font-semibold">Found a bug?</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Found a bug?<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">In the mod's menu, <b class="text-zinc-200">About → Report a problem on GitHub</b>
         packs your settings and logs into a zip and opens the bug form.</p>
       <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml">Open the bug form</a></div>
-    <div class="plain"><h3 class="text-lg font-semibold">Wiki</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Wiki<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">Installation, presets, every setting, other mods and how it works.</p>
       <a class="mt-3 inline-block text-sm" href="https://github.com/iMex6K/ExtendedShops/wiki">Open the wiki</a></div>
-    <div class="plain"><h3 class="text-lg font-semibold">Source</h3>
+    <div class="plain"><h3 class="plain-title text-lg font-semibold">Source<svg class="brush" aria-hidden="true"><use href="#brush-teal"/></svg></h3>
       <p class="mt-1 text-sm text-zinc-200">Code, releases and the German README on GitHub.</p>
-      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a> <span class="text-zinc-600">·</span>
+      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops">GitHub</a>
         <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/README.de.md">Deutsch</a></p></div>
   </div>
 </div>
@@ -411,8 +428,8 @@
 </main>
 
 <footer class="relative z-10 mt-20 border-t border-zinc-800 bg-ground">
-  <div class="mx-auto max-w-7xl px-3 sm:px-5 pt-10"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-12 w-auto opacity-90"></div>
-  <p class="mx-auto max-w-7xl px-3 sm:px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
+  <div class="column pt-10"><img src="images/site/logo/logo.svg" alt="ExtendedShops" class="h-20 w-auto"></div>
+  <p class="column py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
     <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">GPL-3.0</a>. Single-player mod. No game files
     included: every style comes from your own copy of the game at runtime. Not affiliated with or endorsed by Rockstar
     Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two Interactive.</p>
@@ -431,10 +448,10 @@
 
 <!-- The menu's controls line, as links -->
 <div class="controls">
-  <div class="flex gap-7 text-lg font-medium">
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/releases/latest">Download <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg></span></a>
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 5.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M8 12.6v.1"/></svg></span></a>
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="#">Top <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5V3M4.5 6.5 8 3l3.5 3.5"/></svg></span></a>
+  <div class="flex items-center gap-7">
+    <a class="control" href="https://github.com/iMex6K/ExtendedShops/releases/latest">DOWNLOAD <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg></span></a>
+    <a class="control" href="https://github.com/iMex6K/ExtendedShops/wiki">WIKI <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 5.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M8 12.6v.1"/></svg></span></a>
+    <a class="control" href="#">TOP <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5V3M4.5 6.5 8 3l3.5 3.5"/></svg></span></a>
   </div>
 </div>
 
@@ -444,15 +461,47 @@
     const intro = document.getElementById("intro");
     if (!document.documentElement.classList.contains("with-intro")) { intro.remove(); return; }
     let done = false;
+    // the logo the intro's logo flies to: the hero's (the one shown at this width) or, scrolled away, the small one
+    const target = () => [...document.querySelectorAll("[data-hero-logo]"), ...document.querySelectorAll(".small-logo")]
+      .find((img) => { const r = img.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; });
     const end = () => {
       if (done) return;
       done = true;
       try { sessionStorage.setItem("intro-seen", "1"); } catch (e) {}
+      const mark = intro.querySelector(".intro-mark"), to = target();
       intro.classList.add("intro-out");
-      setTimeout(() => { intro.remove(); document.documentElement.classList.remove("with-intro"); }, 750);
+      if (to) {
+        // fly: the intro's logo moves and shrinks onto the page's logo while the screen around it fades
+        const from = mark.getBoundingClientRect();
+        mark.style.animation = "none";
+        mark.style.opacity = "1";
+        const at = mark.getBoundingClientRect(), end = to.getBoundingClientRect();
+        const scale = end.width / at.width;
+        to.style.visibility = "hidden";
+        mark.style.transformOrigin = "0 0";
+        mark.style.transform = `translate(${from.left - at.left}px, ${from.top - at.top}px) scale(${from.width / at.width})`;
+        mark.getBoundingClientRect();
+        mark.classList.add("intro-flying");
+        mark.style.transform = `translate(${end.left - at.left}px, ${end.top - at.top}px) scale(${scale})`;
+        setTimeout(() => { to.style.visibility = ""; }, 800);
+      }
+      setTimeout(() => { intro.remove(); document.documentElement.classList.remove("with-intro"); }, 800);
     };
     setTimeout(end, 2600);
     ["pointerdown", "keydown", "wheel", "touchstart"].forEach((type) => addEventListener(type, end, { once: true, passive: true }));
+  })();
+</script>
+<script>
+  // once the hero's logo has left the screen, the small one comes in top left (side menu, phone corner)
+  (function () {
+    const heroLogos = [...document.querySelectorAll("[data-hero-logo]")];
+    const seen = new Map();
+    const watch = new IntersectionObserver((entries) => {
+      entries.forEach((e) => seen.set(e.target, e.isIntersecting && e.boundingClientRect.width > 0));
+      const shown = [...seen.values()].some(Boolean);
+      document.documentElement.classList.toggle("hero-logo-gone", !shown);
+    });
+    heroLogos.forEach((img) => watch.observe(img));
   })();
 </script>
 <script>
@@ -470,7 +519,7 @@
   // the screenshots: arrows, dragging with the mouse, and a step every few seconds with a bar that fills up to it;
   // a hand on the rail pauses it
   (function () {
-    const rail = document.querySelector(".rail"), bar = document.querySelector(".rail-progress span");
+    const rail = document.querySelector(".rail"), bar = document.querySelector(".rail-progress");
     if (!rail) return;
     const step = () => rail.querySelector(".shot").getBoundingClientRect().width + 32;
     const go = (dir) => {
@@ -488,6 +537,7 @@
       rail.scrollLeft = start - (e.clientX - from); });
     addEventListener("pointerup", () => { if (!dragging) return; dragging = false; rail.classList.remove("dragging");
       const s = step(); rail.scrollTo({ left: Math.round(rail.scrollLeft / s) * s, behavior: "smooth" }); restart(); });
+    rail.addEventListener("dragstart", (e) => e.preventDefault()); // pictures would be dragged out instead
     rail.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const every = 6000;
@@ -495,10 +545,10 @@
     function restart() {
       clearTimeout(timer);
       if (still) return;
-      bar.style.transition = "none"; bar.style.width = "0";
+      bar.style.transition = "none"; bar.style.setProperty("--rail-p", "0%");
       if (paused) return;
       requestAnimationFrame(() => requestAnimationFrame(() => {
-        bar.style.transition = `width ${every}ms linear`; bar.style.width = "100%"; }));
+        bar.style.transition = `--rail-p ${every}ms linear`; bar.style.setProperty("--rail-p", "100%"); }));
       timer = setTimeout(() => { go(1); restart(); }, every);
     }
     const box = rail.closest(".rail-box");
@@ -535,13 +585,45 @@
     if (e.key === "ArrowRight") show(at + 1);
   });
 
-  // underline the tab of the section in view, like the menu's active tab
-  const tabs = [...document.querySelectorAll("nav .tab")];
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting)
-      tabs.forEach((t) => t.classList.toggle("on", t.hash === "#" + e.target.id));
-  }, { rootMargin: "-40% 0px -55% 0px" });
-  tabs.forEach((t) => { const s = document.querySelector(t.hash); if (s) seen.observe(s); });
+  // the side menu: the section in view gets the white bar, which slides there; on small screens the menu opens from
+  // a button and closes after a pick
+  (function () {
+    const side = document.getElementById("side"), light = side.querySelector(".side-light");
+    const items = [...side.querySelectorAll(".side-item")], open = document.querySelector(".side-open");
+    const lightUp = (item) => {
+      items.forEach((i) => i.classList.toggle("on", i === item));
+      if (!item) { light.style.opacity = "0"; return; }
+      light.style.opacity = "1";
+      light.style.transform = `translateY(${item.offsetTop}px)`;
+      light.style.height = `${item.offsetHeight}px`;
+    };
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) lightUp(items.find((i) => i.hash === "#" + e.target.id));
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    items.forEach((i) => { const s = document.querySelector(i.hash); if (s) seen.observe(s); });
+    new IntersectionObserver((entries) => { if (entries[0].isIntersecting) lightUp(null); })
+      .observe(document.querySelector("header"));
+    const show = (yes) => { side.classList.toggle("side-shown", yes); open.setAttribute("aria-expanded", String(yes)); };
+    open.addEventListener("click", () => show(!side.classList.contains("side-shown")));
+    items.forEach((i) => i.addEventListener("click", () => show(false)));
+    side.querySelector("[data-replay-intro]").addEventListener("click", () => {
+      try { sessionStorage.removeItem("intro-seen"); } catch (e) {}
+      location.replace(location.pathname);
+    });
+    // a jump to a section stops about three lines above its person's head (or above its title where it has none)
+    document.addEventListener("click", (e) => {
+      const link = e.target.closest('a[href^="#"]');
+      if (!link || link.hash.length < 2) return;
+      const section = document.querySelector(link.hash);
+      if (!section) return;
+      e.preventDefault();
+      const person = section.querySelector(".figure img"); // its width and height are set, so its top is right before it loads
+      const top = (person || section).getBoundingClientRect().top;
+      const room = 3 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+      scrollTo({ top: Math.max(0, scrollY + top - room), behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      history.replaceState(null, "", link.hash);
+    });
+  })();
 </script>
 </body>
 </html>
