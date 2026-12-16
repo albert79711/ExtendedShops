@@ -962,6 +962,43 @@ uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a
     return r;
 }
 
+// dev.262: the resolve call alone left Lucia bald (dev.261, Nico 07:53 and 08:02): the kit object was already filled
+// from the game kit's record (0x3E4AB30, its only caller is the look build's 0x2791FA0), so the copy model was never
+// asked for. Here the kit object is filled from the own kit's record in the first place.
+constexpr uint32_t kFillKitObjectRva = 0x3E4AB30;
+constexpr uint8_t kFillKitObjectCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53};
+using FillKitObject = uint64_t (*)(uint32_t, uint32_t, uint32_t, uint8_t*);
+FillKitObject g_orig_fill_kit_object = nullptr;
+std::atomic<uint32_t> g_kit_fill_female{0}, g_kit_fill_male{0}, g_kit_fill_no_key{0};
+
+uint32_t own_kit_for_build(uint32_t kit)
+{
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_kit_swaps[i].kit == kit) {
+            const uint64_t key =
+                t_look_object ? *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0) : 0;
+            if (key == kFemaleLookKey) {
+                g_kit_fill_female.fetch_add(g_kit_swaps[i].female ? 1 : 0, std::memory_order_relaxed);
+                return g_kit_swaps[i].female;
+            }
+            if (key == kMaleLookKey) {
+                g_kit_fill_male.fetch_add(g_kit_swaps[i].male ? 1 : 0, std::memory_order_relaxed);
+                return g_kit_swaps[i].male;
+            }
+            g_kit_fill_no_key.fetch_add(1, std::memory_order_relaxed);
+            return 0;
+        }
+    return 0;
+}
+
+uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8_t* kit_object)
+{
+    GameCallMark mark("dev", "kit swap: fill kit object");
+    const uint32_t own = own_kit_for_build(kit);
+    return g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+}
+
 void kit_swap_tick()
 {
     const std::wstring path = g_dir + L"kit_swap.request";
@@ -994,6 +1031,11 @@ void kit_swap_tick()
                                                 &detour_resolve_kit, &g_orig_resolve_kit);
             log(std::string("kit swap: resolve hook ") + (ok ? "on" : "not placed"));
         }
+        if (!g_orig_fill_kit_object) {
+            const bool ok = hook_store_function(kFillKitObjectRva, kFillKitObjectCode, sizeof kFillKitObjectCode,
+                                                &detour_fill_kit_object, &g_orig_fill_kit_object);
+            log(std::string("kit swap: kit object hook ") + (ok ? "on" : "not placed"));
+        }
         log("kit swap: " + std::to_string(n) + " kits swapped per body");
         return;
     }
@@ -1009,6 +1051,11 @@ void kit_swap_tick()
                  g_kit_swap_store.load());
         log(line);
     }
+    const uint32_t ff = g_kit_fill_female.exchange(0), fm = g_kit_fill_male.exchange(0),
+                   fx = g_kit_fill_no_key.exchange(0);
+    if (ff || fm || fx)
+        log("kit swap: kit objects filled from own kits for " + std::to_string(ff) + " female and " +
+            std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
 }
 
 void look_body_tick()
