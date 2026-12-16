@@ -28,6 +28,8 @@ constexpr uint64_t kCreatePedOutfitVariant = 0x84FAC91ED5FE7B56ull; // PED::_CRE
 constexpr uint64_t kDoesEntityExist = 0xD1F0E9882BD42914ull;        // ENTITY::DOES_ENTITY_EXIST(e) -> b
 constexpr uint64_t kSetMissionEntity = 0xF7D1A79123E63D77ull;       // ENTITY::SET_ENTITY_AS_MISSION_ENTITY(e, b, b)
 constexpr uint64_t kDeleteEntity = 0x42E65B68B32C7387ull;           // ENTITY::DELETE_ENTITY(16-byte aligned handle*)
+constexpr uint64_t kSetEntityVisible = 0x37B27ED0E86B4B03ull;       // ENTITY::SET_ENTITY_VISIBLE(e, b)
+constexpr uint64_t kSetEntityAlpha = 0xE2618458F20896D4ull;         // ENTITY::SET_ENTITY_ALPHA(e, i32, b)
 constexpr uint64_t kFreezeEntity = 0x294E68AB82610485ull;           // ENTITY::FREEZE_ENTITY_POSITION(e, b)
 constexpr uint64_t kBlockEvents = 0x9268240B607556B2ull;            // PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(p, b)
 
@@ -222,6 +224,17 @@ bool place_near(const vise::Host& host, EntityHandle ped, float side, float forw
     return true;
 }
 
+// dev.364 test: the NPCs stood in front of the player but were not seen; the create call's ped comes hidden
+void show(const vise::Host& host, EntityHandle ped)
+{
+    call_with_flags(host, kSetEntityVisible, ped, {true});
+    vise::NativeCall c;
+    c.push_handle(native_handle(ped));
+    c.push_u64(255);
+    c.push_bool(false);
+    invoke_marked(host, "dev", kSetEntityAlpha, c);
+}
+
 bool put_at(const vise::Host& host, EntityHandle ped, vise::Vec3 at)
 {
     vise::NativeCall c;
@@ -370,6 +383,7 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
             if (r == 1) {
                 call_with_flags(host, kSetMissionEntity, p.ped, {true, true});
                 put_at(host, p.ped, p.at);
+                show(host, p.ped);
                 call_with_flags(host, kBlockEvents, p.ped, {true});
                 call_with_flags(host, kFreezeEntity, p.ped, {true});
                 p.step = Step::Done;
