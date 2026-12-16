@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
-"""Makes the page's logos as SVG paths (no font needed to show them), in the plain style of the game's sports brands:
-capitals, slanted, nothing else.
-  docs/images/site/logo-word.svg   EXTENDEDSHOPS in one line (the page's top bar)
-  docs/images/site/logo-mark.svg   ES in a slanted frame with the name beside it (the footer)
-  docs/images/site/icon.svg        ES in its frame alone (the browser tab)
-Font: Inter Display (SIL Open Font License), from the system or the folder given:
+"""Makes the page's logos as SVG paths (no font needed to show them). The mark is ES drawn on three bars, like the rows
+of a shop menu, slanted like the page; the S has the cut corner of the page's panels. Beside it the name in the
+page's type, with a pink bar under it (Nico 2026-12-16 picked this out of three concepts):
+  docs/images/site/logo-word.svg   the mark and EXTENDED SHOPS in one line (the page's top bar)
+  docs/images/site/logo-mark.svg   the mark with the name in two lines and the pink bar (hero, intro, footer)
+  docs/images/site/icon.svg        the mark alone on the page's navy (the browser tab)
   python3 tools/gen_site_logos.py [font_folder]   (Debian/Ubuntu: apt install fonts-inter)"""
+
 import os
 import sys
 
@@ -51,41 +51,73 @@ def svg(name, width, height, parts):
                 + "".join(parts) + "</svg>\n")
 
 
-def frame(x, y, w, h, stroke, colour):
-    """A parallelogram outline slanted like the letters."""
-    s = SLANT * h
-    points = f"{x + s},{y} {x + w + s},{y} {x + w},{y + h} {x},{y + h}"
-    return (f'<polygon points="{points}" fill="none" stroke="{colour}" stroke-width="{stroke}" '
-            f'stroke-linejoin="miter"/>')
+NAVY = "#141a33"
+
+
+def slanted(points, base):
+    """A polygon as path data, slanted around its baseline like the letters."""
+    return "M" + " L".join(f"{x + SLANT * (base - y):.2f} {y:.2f}" for x, y in points) + " Z"
+
+
+def bars_mark(x, y, height):
+    """ES on three bars: an E and an S that share the rows of a menu. Parts overlap by a hair so no seam shows."""
+    unit = height / 200
+    bar, gap, letter, between, hair = 44 * unit, 34 * unit, 92 * unit, 18 * unit, 1.0
+    base = y + height
+    rows = [y, y + bar + gap, y + 2 * (bar + gap)]
+
+    def box(left, top, width, tall):
+        return slanted([(left, top), (left + width, top), (left + width, top + tall), (left, top + tall)], base)
+
+    parts = [box(x, y, bar, height)]  # E: stem and three arms, the middle one shorter
+    for row, length in zip(rows, [letter, letter * 0.82, letter]):
+        parts.append(box(x + bar - hair, row, length - bar + hair, bar))
+    s = x + letter + between  # S: top bar with the panels' cut corner, middle, bottom, two short uprights
+    cut = bar * 0.6
+    parts.append(slanted([(s, y), (s + letter - cut, y), (s + letter, y + cut), (s + letter, y + bar), (s, y + bar)],
+                         base))
+    parts += [box(s, rows[1], letter, bar), box(s, rows[2], letter, bar),
+              box(s, y + bar - hair, bar, gap + 2 * hair), box(s + letter - bar, y + 2 * bar + gap - hair, bar,
+                                                               gap + 2 * hair)]
+    width = 2 * letter + between + SLANT * height
+    return " ".join(parts), width
+
+
+def pink_bar(right, top, length, thick):
+    """The pink bar under the name, slanted like everything else."""
+    shape = slanted([(right - length, top), (right, top), (right, top + thick), (right - length, top + thick)],
+                    top + thick)
+    return f'<path fill="{PINK}" d="{shape}"/>'
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     pad = 8
 
-    word = Word("InterDisplay-ExtraBold.otf", "EXTENDEDSHOPS", 100)
-    x0, y0, x1, y1 = word.bounds
-    svg("logo-word.svg", x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, [word.path(pad - x0, pad - y0, WHITE)])
+    # hero, intro, footer: the mark, the name in two lines, the pink bar right under SHOPS
+    mark, mark_w = bars_mark(pad, pad, 200)
+    top = Word("InterDisplay-Black.otf", "EXTENDED", 92)
+    low = Word("InterDisplay-Black.otf", "SHOPS", 92)
+    nx = pad + mark_w + 26
+    name_w = max(top.bounds[2], low.bounds[2])
+    bar_top = pad + 212
+    svg("logo-mark.svg", nx + name_w + 2 * pad, bar_top + 12 + pad, [
+        f'<path fill="{WHITE}" d="{mark}"/>', top.path(nx, pad + 92, WHITE), low.path(nx, pad + 200, WHITE),
+        pink_bar(nx + low.bounds[2] - SLANT * 12, bar_top, low.bounds[2] - low.bounds[0] - SLANT * 12, 12)])
 
-    letters = Word("InterDisplay-Black.otf", "ES", 120)
-    lx0, ly0, lx1, ly1 = letters.bounds
-    stroke, inner = 10, 18
-    box_h = ly1 - ly0 + 2 * inner + 2 * stroke
-    box_w = lx1 - lx0 + 2 * inner + 2 * stroke + SLANT * 10
-    mark = [frame(pad + stroke / 2, pad + stroke / 2, box_w - stroke, box_h - stroke, stroke, WHITE),
-            letters.path(pad + stroke + inner - lx0 + SLANT * (inner + stroke) * 0.5, pad + stroke + inner - ly0, WHITE)]
-    svg("icon.svg", box_w + SLANT * box_h + 2 * pad, box_h + 2 * pad,
-        [f'<rect width="100%" height="100%" rx="18" fill="#1f2029"/>'] + [p.replace(WHITE, PINK) if "polygon" in p
-                                                                         else p for p in mark])
-    name_top = Word("InterDisplay-Bold.otf", "EXTENDED", 52, tracking=0.14)
-    name_low = Word("InterDisplay-Bold.otf", "SHOPS", 52, tracking=0.14)
-    gap = 26
-    nx = pad + box_w + SLANT * box_h * 0.5 + gap
-    mid = pad + box_h / 2
-    name_line = 60
-    svg("logo-mark.svg", nx + name_top.bounds[2] + SLANT * name_line + pad, box_h + 2 * pad, mark + [
-        name_top.path(nx + SLANT * name_line * 0.5, mid - 6, WHITE),
-        name_low.path(nx - SLANT * name_line * 0.5, mid - 6 + name_line, WHITE)])
+    # top bar: the mark and the name in one line
+    small, small_w = bars_mark(pad, pad, 100)
+    line = Word("InterDisplay-Black.otf", "EXTENDED SHOPS", 74)
+    lx = pad + small_w + 18
+    svg("logo-word.svg", lx + line.bounds[2] + pad, 100 + 2 * pad, [
+        f'<path fill="{WHITE}" d="{small}"/>', line.path(lx, pad + 100 - (100 + line.bounds[1]) / 2, WHITE)])
+
+    # browser tab: the mark alone on navy
+    tab, tab_w = bars_mark(0, 0, 160)
+    side = 256
+    shift_x, shift_y = (side - tab_w) / 2, (side - 160) / 2
+    svg("icon.svg", side, side, [f'<rect width="{side}" height="{side}" rx="36" fill="{NAVY}"/>',
+                                 f'<path transform="translate({shift_x:.1f} {shift_y:.1f})" fill="{WHITE}" d="{tab}"/>'])
     print("logos written to", OUT)
 
 

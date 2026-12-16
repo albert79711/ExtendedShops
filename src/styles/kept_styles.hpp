@@ -221,6 +221,7 @@ void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 bool other_mod_changes_look();
 bool shop_menu_open_for_guard();                    // Shop ped still there since the last preview (15 min)
 bool shop_menu_open();                              // a style shop's menu is open (its own ped is there)
+uint32_t kept_makeup_of_page(int page);             // the NPC make-up of that category worn (kept, held), 0: none
 bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
 bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 

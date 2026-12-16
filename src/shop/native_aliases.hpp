@@ -27,6 +27,9 @@ int install_alias_hooks(uintptr_t image_base, std::string& details);
 // check that is running on this thread.
 void note_reset_tile_in_purchase(uint32_t tile);
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
+// UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED(field*): a script UI field the mod changed is shown anew (game script
+// thread). False when the native is not hooked.
+bool notify_ui_field_changed(uint64_t field);
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.

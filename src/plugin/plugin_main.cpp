@@ -13,6 +13,7 @@
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/update_test_source.hpp"
+#include "shop/remove_prompt.hpp"
 #include "shop/category_fixes.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/list_coverage.hpp"
@@ -703,6 +704,8 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::kept_styles_tick(vise::Host(g_host), dt);
     extshops::tick_step("shop hint");
     extshops::shop_hint_tick(vise::Host(g_host));
+    extshops::tick_step("remove prompt");
+    extshops::remove_prompt_tick();
     log_whether_own_window_is_up(dt);
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
