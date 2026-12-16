@@ -116,16 +116,29 @@ std::vector<TakeOffWatch> g_removal_check;
 struct UseUpCheck {
     uint32_t inventory, item;
     uint64_t at;
+    int tries = 1; // use records sent so far
 };
 std::vector<UseUpCheck> g_use_up_checks;
 
 void log_used_up_styles()
 {
     const uint64_t now = GetTickCount64();
-    std::erase_if(g_use_up_checks, [&](const UseUpCheck& c) {
+    std::erase_if(g_use_up_checks, [&](UseUpCheck& c) {
         if (now < c.at)
             return false;
         const uint32_t held = inventory_item_count(c.inventory, c.item);
+        // A worn style is not used up while the game still works off its unequip request (inventory test of
+        // 2026-12-16 10:58: the worn make-up stayed held at count 1, nails and piercing that were not worn left): it
+        // is used again once the worn mark is gone.
+        if (held && c.tries < 4) {
+            const bool worn = inventory_item_worn(c.inventory, c.item);
+            const bool sent = !worn && use_up_inventory_item(c.inventory, c.item);
+            log("used up: %08X in inventory %08X still held (count %u, %s): %s", c.item, c.inventory, held,
+                worn ? "worn" : "not worn", sent ? "the use record is sent again" : "looked at again in 1.5 s");
+            ++c.tries;
+            c.at = now + 1500;
+            return false;
+        }
         log("used up: %08X in inventory %08X after the use record: count %u%s", c.item, c.inventory, held,
             held ? " (STILL HELD)" : " (out of this save)");
         return true;
@@ -144,7 +157,7 @@ uint64_t g_removal_check_at = 0;
 
 void watch_used_up_count(uint32_t inventory, uint32_t item)
 {
-    g_use_up_checks.push_back({inventory, item, GetTickCount64() + 1500});
+    g_use_up_checks.push_back({inventory, item, GetTickCount64() + 1500, 1});
 }
 
 void check_removals()
@@ -500,7 +513,9 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
             }
         }
     }
-    g_take_off = kept;
+    // Added to, not replaced: two remove tiles before the next dressing (the inventory test uses every tile in one
+    // tick) lost the first tile's styles, which then stayed on the player (2026-12-16 10:58, nails and piercing).
+    g_take_off.insert(g_take_off.end(), kept.begin(), kept.end());
     // Worn items in the inventory would be put back on by the game: the other character's styles (real items), NPC
     // styles the mod booked (book_npc_styles), and the tile itself, should the game have booked it.
     size_t owned = 0, removed = 0;

@@ -4985,6 +4985,6 @@ EntityHandle companion_ped(uint32_t& model)
 }
 
 // The booking a kept random look uses, for the developer's inventory test (kept_styles_inventory_test.cpp)
-void book_into_inventory(uint32_t inventory, const std::vector<uint32_t>& items) { queue_booking(inventory, items); }
+void book_kept_styles_of(uint32_t model) { book_kept_styles_not_held(model); }
 
 } // namespace extshops

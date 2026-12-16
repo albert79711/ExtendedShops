@@ -53,6 +53,8 @@ Restart needed: yes
   - Remove Makeup shows in a make-up tab only while that tab has a make-up on
   - After Remove Makeup the tile shows the character without its make-up until the tile is left
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
+  - Fixed a worn NPC make-up staying in the save after removing it
+  - Fixed styles staying on when two remove tiles were used one right after the other
 
 ## [1.1.2] - 2026-12-15
 

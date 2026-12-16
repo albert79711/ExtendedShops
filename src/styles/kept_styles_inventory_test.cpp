@@ -35,10 +35,12 @@ struct TestStyle {
 struct InventoryTest {
     InventoryStep step = InventoryStep::Off;
     uint64_t since = 0;
+    uint64_t next_look = 0;
     uint32_t model = 0;
     uint32_t inventory = 0;
     std::vector<TestStyle> styles;
     std::vector<uint32_t> kept_before; // the character's mod styles before the test
+    std::vector<uint32_t> on_before;   // those of them the player wore (a style this save does not hold is not)
     int passed = 0, failed = 0;
 };
 InventoryTest g_inventory_test;
@@ -85,13 +87,16 @@ bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
         if (const auto it = g_kept.find(model); it != g_kept.end())
             t.kept_before = it->second;
     }
+    for (uint32_t k : t.kept_before)
+        if (style_on_ped(player, k))
+            t.on_before.push_back(k);
     choose_test_styles(t);
     std::vector<uint32_t> kits;
     for (const TestStyle& s : t.styles) {
         note_bought(model, s.kit);
         kits.push_back(s.kit);
     }
-    book_into_inventory(t.inventory, kits);
+    book_kept_styles_of(model);
     g_redress_asked = true;
     std::string list;
     for (const TestStyle& s : t.styles) {
@@ -104,24 +109,46 @@ bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
     return true;
 }
 
-// What the inventory and the player show of each test style; `want_on`: they should be there
-void check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, const char* when)
+// What the inventory and the player show of one test style
+struct StyleState {
+    uint32_t count = 0;
+    bool worn = false, on = false, kept = false;
+};
+
+StyleState state_of(EntityHandle player, const InventoryTest& t, uint32_t kit)
 {
+    StyleState st;
+    st.count = inventory_item_count(t.inventory, kit);
+    st.worn = inventory_item_worn(t.inventory, kit);
+    st.on = style_on_ped(player, kit);
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(t.model);
+    st.kept = it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end();
+    return st;
+}
+
+bool is_right(const StyleState& st, bool want_on)
+{
+    return want_on ? (st.count > 0 && st.on && st.kept) : (!st.on && st.count == 0 && !st.kept);
+}
+
+// Every test style checked; `want_on`: they should be there. Counted and written only when every style is right or
+// `last` (a style the body fit parks comes back some seconds later). True: all right.
+bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, const char* when, bool last)
+{
+    const bool all = std::all_of(t.styles.begin(), t.styles.end(),
+                                 [&](const TestStyle& s) { return is_right(state_of(player, t, s.kit), want_on); });
+    if (!all && !last)
+        return false;
     for (const TestStyle& s : t.styles) {
-        const uint32_t count = inventory_item_count(t.inventory, s.kit);
-        const bool worn = inventory_item_worn(t.inventory, s.kit);
-        const bool on = style_on_ped(player, s.kit);
-        const bool kept = [&] {
-            std::lock_guard<SafeMutex> g(g_mutex);
-            const auto it = g_kept.find(t.model);
-            return it != g_kept.end() && std::find(it->second.begin(), it->second.end(), s.kit) != it->second.end();
-        }();
-        const bool ok = want_on ? (count > 0 && on && kept) : (!on && !worn && !kept);
+        const StyleState st = state_of(player, t, s.kit);
+        const bool ok = is_right(st, want_on);
         (ok ? t.passed : t.failed)++;
         log("inventory test: %s: %s %08X: inventory holds %u, worn %s, on the player %s, on the mod's list %s -> %s",
-            when, s.kind, s.kit, count, worn ? "yes" : "no", on ? "yes" : "no", kept ? "yes" : "no",
+            when, s.kind, s.kit, st.count, st.worn ? "yes" : "no", st.on ? "yes" : "no", st.kept ? "yes" : "no",
             ok ? "OK" : "WRONG");
     }
+    return all;
 }
 
 // Every remove tile of the shops, as if bought
@@ -149,11 +176,7 @@ void put_own_styles_back(InventoryTest& t)
     }
     for (uint32_t k : back)
         note_bought(t.model, k);
-    std::vector<uint32_t> book;
-    for (uint32_t k : back)
-        if (is_virtual_item(k))
-            book.push_back(k);
-    book_into_inventory(t.inventory, book);
+    book_kept_styles_of(t.model);
     g_redress_asked = true;
     log("inventory test: %zu of the character's %zu mod styles put back", back.size(), t.kept_before.size());
 }
@@ -162,7 +185,7 @@ void check_own_styles_back(EntityHandle player, const InventoryTest& t)
 {
     int on = 0;
     std::string missing;
-    for (uint32_t k : t.kept_before) {
+    for (uint32_t k : t.on_before) {
         if (style_on_ped(player, k)) {
             ++on;
         } else {
@@ -171,7 +194,7 @@ void check_own_styles_back(EntityHandle player, const InventoryTest& t)
             missing += b;
         }
     }
-    log("inventory test: the character's own mod styles back on: %d of %zu%s%s", on, t.kept_before.size(),
+    log("inventory test: the character's own mod styles back on: %d of the %zu worn before%s%s", on, t.on_before.size(),
         missing.empty() ? "" : "; not on:", missing.c_str());
 }
 
@@ -191,17 +214,22 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
         }
         return;
     case InventoryStep::Bought:
-        if (now - t.since < 25000 || g_state != Dress::Idle)
+        // Looked at every 5 s from 15 s on, up to a minute
+        if (now - t.since < 15000 || now < t.next_look || g_state != Dress::Idle)
             return;
-        check_test_styles(player, t, true, "after the purchase");
+        t.next_look = now + 5000;
+        if (!check_test_styles(player, t, true, "after the purchase", now - t.since >= 60000))
+            return;
         remove_with_every_tile(host, player, model);
         t.step = InventoryStep::Removed;
         t.since = now;
         return;
     case InventoryStep::Removed:
-        if (now - t.since < 15000 || g_state != Dress::Idle)
+        if (now - t.since < 10000 || now < t.next_look || g_state != Dress::Idle)
             return;
-        check_test_styles(player, t, false, "after the removal");
+        t.next_look = now + 5000;
+        if (!check_test_styles(player, t, false, "after the removal", now - t.since >= 40000))
+            return;
         put_own_styles_back(t);
         t.step = InventoryStep::PutBack;
         t.since = now;
