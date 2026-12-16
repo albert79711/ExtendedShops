@@ -15,7 +15,7 @@
   <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"><img src="https://img.shields.io/github/v/release/iMex6K/ExtendedShops?style=for-the-badge&label=release&color=db2777" alt="Latest release"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/actions/workflows/build.yml"><img src="https://img.shields.io/github/actions/workflow/status/iMex6K/ExtendedShops/build.yml?branch=main&style=for-the-badge&label=build" alt="Build status"></a>
   <a href="https://github.com/iMex6K/ExtendedShops/stargazers"><img src="https://img.shields.io/github/stars/iMex6K/ExtendedShops?style=for-the-badge&color=ffd678" alt="Stars"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/iMex6K/ExtendedShops?style=for-the-badge&color=8a5cff" alt="License"></a>
+  <a href="docs/TERMS.md"><img src="https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-8a5cff?style=for-the-badge" alt="License: PolyForm Strict 1.0.0, source available"></a>
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Tested on LarpCity and Vodka">
@@ -169,7 +169,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
 | **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
 
-<sub>Made by iMex6K, built with the help of Claude. [PolyForm Strict 1.0.0](LICENSE): free to play, source to read; [terms of use](docs/TERMS.md) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
+<sub>Made by iMex6K, built with the help of Claude. Source available, not open source: [PolyForm Strict 1.0.0](LICENSE), free to play, source to read, no re-uploads or changed copies; [terms of use](docs/TERMS.md) ([Deutsch](docs/TERMS.de.md)) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not
 affiliated with or endorsed by Rockstar Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two
 Interactive.</sub>
