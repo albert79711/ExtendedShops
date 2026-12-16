@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=2" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI,<br>in the game's own shops, fitted to Jason and Lucia. No trainer menu.</h3>

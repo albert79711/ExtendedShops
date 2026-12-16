@@ -1,8 +1,8 @@
 # Python packages the scripts in tools/ need (Python 3.10+): pip install -r tools/requirements.txt
 Pillow          # pictures: banners, installer images, menu tables
 mmh3            # the game's hashes (gen_* tables)
-numpy           # cut_readme_figures.py
-scipy           # cut_readme_figures.py
+numpy           # cut_readme_figures.py, gen_site_art.py
+scipy           # cut_readme_figures.py, gen_site_art.py
 rembg           # cut_readme_figures.py, gen_site_art.py (cut-out figures)
 onnxruntime     # rembg's model runner
 opencv-python-headless  # gen_site_art.py (fills the place of the person in a background)

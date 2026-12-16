@@ -6,7 +6,7 @@
   docs/images/readme/download(.de).png        620 x 150  the download button
   docs/images/social-preview.png             1280 x 640  uploaded by hand: Settings > Social preview > Edit
 What goes where is in tools/github_art.json. The people and backgrounds are the page's scenes (tools/gen_site_art.py
--> docs/images/site/), so new screenshots reach README, guide and page the same way; the cards use docs/screenshots.
+-> docs/images/site/), so new screenshots reach README, guide and page the same way; the cards use pictures under docs/.
 Pages are written as HTML with tools/github_art/style.css and taken by Chromium (Playwright for Node):
   python3 tools/gen_github_art.py [--out DIR] [--placeholder] [name ...]
 --out writes somewhere else (a preview), --placeholder stamps every picture as made from placeholder shots,
@@ -18,12 +18,14 @@ import subprocess
 import sys
 import tempfile
 
+from PIL import Image
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STYLE = os.path.join(ROOT, "tools", "github_art", "style.css")
 RENDER = os.path.join(ROOT, "tools", "github_art", "render.js")
 SITE = os.path.join(ROOT, "docs", "images", "site")
 LOGO = os.path.join(SITE, "logo", "logo-sun.svg")
-SCREENSHOTS = os.path.join(ROOT, "docs", "screenshots")
+DOCS = os.path.join(ROOT, "docs")
 LANGUAGES = ("en", "de")
 
 
@@ -54,13 +56,20 @@ def slogan(lines, size):
             f'<span style="color:var(--pink)">{second}</span></div>')
 
 
-def scene(name, zoom, top):
-    """A page scene in a box: its toned picture and its person standing where it stood, the person in the middle.
-    zoom = picture width as a share of the box, top = the picture's top edge in % of the box's height."""
+def scene(name, zoom, box_width, box_height, head=0.12):
+    """A page scene in a box: its toned picture and its person standing where it stood, the person in the middle and
+    the top of their head at `head` of the box's height. zoom = the picture's width as a share of the box's width."""
     with open(os.path.join(SITE, "figures.json"), encoding="utf-8") as f:
         figure = json.load(f)[name]
-    left = 50 - (figure["left"] + figure["width"] / 2) * zoom * 100
-    return (f'<div class="fill" style="overflow:hidden"><div style="position:absolute;top:{top}%;left:{left}%;width:{zoom * 100}%">'
+    with Image.open(os.path.join(SITE, f"{name}-bg.webp")) as bg, Image.open(os.path.join(SITE, f"{name}-figure.webp")) as person:
+        (bg_width, bg_height), (person_width, person_height) = bg.size, person.size
+    # where the figure's top lies in the picture (it stands at the bottom, 2 % below the edge), in box pixels
+    person_top = bg_height * 1.02 - person_height * figure["width"] * bg_width / person_width
+    top = head * box_height - person_top * zoom * box_width / bg_width
+    picture_height = bg_height * zoom * box_width / bg_width
+    top = min(0, max(top, box_height - picture_height))  # the picture always covers the box
+    left = min(0, max(50 - (figure["left"] + figure["width"] / 2) * zoom * 100, 100 - zoom * 100))
+    return (f'<div class="fill" style="overflow:hidden"><div style="position:absolute;top:{top:.1f}px;left:{left}%;width:{zoom * 100}%">'
             f'<img src="{scene_picture(name, "bg")}" style="display:block;width:100%">'
             f'<img src="{scene_picture(name, "figure")}" style="position:absolute;bottom:-2%;left:{figure["left"] * 100}%;width:{figure["width"] * 100}%">'
             f'</div></div>')
@@ -124,10 +133,10 @@ def social(spec):
 
 
 def section(spec, language, icon):
-    name, zoom, top = spec["scene"]
+    name, zoom = spec["scene"]
     return f"""
 <div style="position:absolute;left:860px;right:0;top:0;bottom:0;clip-path:polygon(90px 0,100% 0,100% 100%,0 100%);overflow:hidden">
-  {scene(name, zoom, top)}
+  {scene(name, zoom, 740, 180)}
   <div class="fill" style="background:linear-gradient(90deg,rgba(31,32,41,.6),rgba(31,32,41,0) 40%)"></div>
 </div>
 <div style="position:absolute;left:56px;top:0;bottom:0;display:flex;align-items:center;gap:28px">
@@ -140,7 +149,7 @@ def shot(spec):
     """A card's screenshot filling its box: cropped around x/y, zoom = share of the shot's height shown."""
     file, x, y, zoom = spec["shot"]
     origin = f"{x * 100:.1f}% {y * 100:.1f}%"
-    return (f'<img src="{url(os.path.join(SCREENSHOTS, file + ".jpg"))}" style="width:100%;height:100%;object-fit:cover;'
+    return (f'<img src="{url(os.path.join(DOCS, file + ".jpg"))}" style="width:100%;height:100%;object-fit:cover;'
             f'object-position:{origin};transform:scale({1 / zoom:.3f});transform-origin:{origin}">')
 
 

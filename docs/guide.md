@@ -283,8 +283,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Fitted to your body
 
 <p align="center">
-  <img src="screenshots/fit-before-after.jpg" alt="Before and after the conversion" width="100%"><br>
-  <sub>The same NPC style before and after the conversion</sub>
+  <img src="images/shots/feat-same-hair.jpg" alt="Jason and Lucia in the same NPC hairstyle" width="100%"><br>
+  <sub>Jason and Lucia in the same NPC hairstyle, each fitted to their own body</sub>
 </p>
 
 - **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can

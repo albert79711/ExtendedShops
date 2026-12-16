@@ -294,8 +294,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Passend für deinen Körper
 
 <p align="center">
-  <img src="screenshots/fit-before-after.jpg" alt="Vor und nach der Umwandlung" width="100%"><br>
-  <sub>Derselbe NPC-Style vor und nach der Umwandlung</sub>
+  <img src="images/shots/feat-same-hair.jpg" alt="Jason und Lucia mit derselben NPC-Frisur" width="100%"><br>
+  <sub>Jason und Lucia mit derselben NPC-Frisur, jeweils an den eigenen Körper angepasst</sub>
 </p>
 
 - **Jeder Körper seine eigene Kopie:** ein Style, der an den anderen Körper angepasst wurde, wird ein eigenes Modell.

@@ -1,5 +1,5 @@
 {
-  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/screenshots. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom, top]: zoom = the picture's width as a share of the box, top = where its top edge sits in % of its own height (negative moves it up). shot = [file in docs/screenshots without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner figures left/right = [scene, height px, distance from the side px, bottom px].",
+  "_help": "What tools/gen_github_art.py draws. Pictures come only from the page's scenes (docs/images/site/<scene>-bg.webp and <scene>-figure.webp, made by tools/gen_site_art.py from the screenshots in docs/images/shots) and, for the feature cards, from docs/. To swap a picture: put the new screenshot there, make its scene with gen_site_art.py or change the card's shot, run gen_github_art.py. scene = [scene, zoom]: zoom = the picture's width as a share of the box; the person's head is placed near the top by itself. shot = [picture under docs/ without .jpg, x, y, zoom]: x/y = centre of the crop (0..1 of the shot), zoom = share of the shot's height shown. Banner figures left/right = [scene, height px, distance from the side px, bottom px].",
   "banner": {
     "background": "hero",
     "left": [
@@ -21,7 +21,7 @@
     "line": "Jason and Lucia · 5,000+ NPC styles · no trainer menu"
   },
   "social": {
-    "background": "presets",
+    "background": "screenshots",
     "figure": [
       "presets",
       700,
@@ -42,8 +42,7 @@
       "title_de": "Installation",
       "scene": [
         "install",
-        1.6,
-        -104
+        1.5
       ]
     },
     {
@@ -52,8 +51,7 @@
       "title_de": "Deine Wahl",
       "scene": [
         "presets",
-        1.5,
-        -60
+        1.1
       ]
     },
     {
@@ -62,8 +60,7 @@
       "title_de": "Screenshots",
       "scene": [
         "screenshots",
-        1.6,
-        -70
+        1.5
       ]
     },
     {
@@ -72,8 +69,7 @@
       "title_de": "Bekannte Probleme",
       "scene": [
         "help",
-        1.25,
-        -26
+        1.3
       ]
     },
     {
@@ -81,9 +77,8 @@
       "title_en": "Found a bug?",
       "title_de": "Fehler gefunden?",
       "scene": [
-        "help",
-        1.6,
-        -50
+        "features",
+        1.3
       ]
     },
     {
@@ -91,9 +86,8 @@
       "title_en": "Features",
       "title_de": "Funktionen",
       "scene": [
-        "features",
-        1.6,
-        -86
+        "hero",
+        1.5
       ]
     },
     {
@@ -101,9 +95,8 @@
       "title_en": "Settings",
       "title_de": "Einstellungen",
       "scene": [
-        "presets",
-        1.25,
-        -30
+        "features",
+        1.0
       ]
     },
     {
@@ -112,8 +105,7 @@
       "title_de": "Andere Mods",
       "scene": [
         "screenshots",
-        1.25,
-        -30
+        1.1
       ]
     },
     {
@@ -121,9 +113,8 @@
       "title_en": "Help sort the styles",
       "title_de": "Styles sortieren helfen",
       "scene": [
-        "hero",
-        1.6,
-        -60
+        "install",
+        1.1
       ]
     },
     {
@@ -131,9 +122,8 @@
       "title_en": "For modders",
       "title_de": "Für Modder",
       "scene": [
-        "install",
-        1.25,
-        -40
+        "help",
+        1.0
       ]
     },
     {
@@ -142,8 +132,7 @@
       "title_de": "Credits und Lizenz",
       "scene": [
         "hero",
-        1.25,
-        -25
+        1.1
       ]
     }
   ],
@@ -169,10 +158,10 @@
         "big_en": "5,000+",
         "big_de": "Über 5.000",
         "shot": [
-          "npc-look",
-          0.5,
-          0.36,
-          0.62
+          "images/shots/feat-face-tattoo",
+          0.65,
+          0.4,
+          0.9
         ]
       },
       {
@@ -181,7 +170,7 @@
         "title_de": "Jeder Style, jeder Shop",
         "text_de": "Friseure, Tattoo- und Nagelstudios verkaufen alles. Gesperrte Styles sind frei.",
         "shot": [
-          "hair-variants",
+          "screenshots/hair-variants",
           0.62,
           0.46,
           0.66
@@ -193,7 +182,7 @@
         "title_de": "Jason und Lucia",
         "text_de": "Jede Figur kann die Styles der anderen kaufen, in einem eigenen Tab.",
         "shot": [
-          "partner-tab",
+          "screenshots/partner-tab",
           0.6,
           0.48,
           0.68
@@ -205,10 +194,10 @@
         "title_de": "Passend für deinen Körper",
         "text_de": "Aus deinen Spieldateien umgewandelt, damit alles richtig sitzt.",
         "shot": [
-          "fit-before-after",
-          0.5,
-          0.52,
-          0.9
+          "images/shots/feat-same-hair",
+          0.45,
+          0.4,
+          0.85
         ]
       },
       {
@@ -217,7 +206,7 @@
         "title_de": "Zufalls-Look",
         "text_de": "Ein komplett neuer Look auf Knopfdruck, kostenlos. Deiner kommt danach zurück.",
         "shot": [
-          "random-panel",
+          "screenshots/random-panel",
           0.36,
           0.5,
           0.7
@@ -229,7 +218,7 @@
         "title_de": "Deine Regeln",
         "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Pause-Menü einstellbar.",
         "shot": [
-          "menu",
+          "screenshots/menu",
           0.5,
           0.4,
           0.72
@@ -241,7 +230,7 @@
         "title_de": "Wie im Original",
         "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels. Kein Trainer-Menü.",
         "shot": [
-          "barber-npc-tab",
+          "screenshots/barber-npc-tab",
           0.6,
           0.42,
           0.6
@@ -253,7 +242,7 @@
         "title_de": "Jederzeit wieder weg",
         "text_de": "Eine Kachel im Shop oder die Help-Seite nimmt die Styles des Mods wieder ab.",
         "shot": [
-          "remove-tiles",
+          "screenshots/remove-tiles",
           0.42,
           0.5,
           0.8
