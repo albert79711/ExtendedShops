@@ -199,19 +199,19 @@
   </div>
 </section>
 
-<!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md -->
-<section id="new" class="pt-20 grid gap-4 lg:grid-cols-2">
-  <div class="card p-6">
-    <h2 class="section-title">New in {{VERSION}}</h2>
-    <ul class="dot-list mt-5 space-y-2 text-zinc-300">
-{{HIGHLIGHTS}}
-    </ul>
-    <p class="mt-5 text-sm"><a href="https://github.com/iMex6K/ExtendedShops/releases/latest">Full release notes</a>
-      <span class="text-zinc-600">·</span> <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Changelog</a></p>
+<!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md; which releases is set in settings.json -->
+<section id="new" class="pt-20">
+  <h2 class="section-title">{{CHANGES_TITLE}}</h2>
+  <p class="lead">The release notes, as the game shows them. <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Full changelog</a></p>
+  <div class="grid gap-4">
+{{CHANGES}}
   </div>
-  <div id="known-issues" class="card p-6">
-    <h2 class="section-title">Known issues</h2>
-    <ul class="dot-list mt-5 space-y-3 text-sm text-zinc-400">
+</section>
+
+<section id="known-issues" class="pt-20">
+  <h2 class="section-title">Known issues</h2>
+  <div class="card p-6 mt-8">
+    <ul class="dot-list space-y-3 text-sm text-zinc-400">
 {{KNOWN_ISSUES}}
     </ul>
   </div>

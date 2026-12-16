@@ -2,6 +2,7 @@
    Colours are the in-game menu's and the Setup's: Tailwind zinc steps, one pink-600 accent, Roboto. */
 @import "tailwindcss" source(none);
 @source "./index.html";
+@source "../../tools/build_site.py"; /* the release notes it writes */
 
 @font-face { font-family: "Roboto"; font-weight: 400; font-display: swap; src: url("fonts/Roboto-Regular.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("fonts/Roboto-Medium.ttf"); }
