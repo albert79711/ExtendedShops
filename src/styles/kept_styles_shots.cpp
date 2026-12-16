@@ -1,0 +1,363 @@
+// Developer screenshot scenes (developer=1, docs/screenshot-scenes.md): the situations of the mod's screenshots made
+// in the game at the press of a button in the mod window's Screenshots page. A scene puts NPC styles on the player
+// (and, for some, on the other character brought beside the player and on NPCs spawned in front), holds them until
+// the next scene or "End the scene", and then gives both characters their look from before. Nothing goes into the
+// inventory or the kept list: the scene's styles are a look, not a purchase.
+#include "styles/kept_styles_internal.hpp"
+
+#include "dev/dev_triggers.hpp"
+#include "dev/test_peds.hpp"
+#include "generated/virtual_styles.hpp"
+#include "shop/mod_actions.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <atomic>
+#include <cstdio>
+#include <random>
+#include <string>
+
+namespace extshops {
+
+namespace {
+
+constexpr uint32_t kJasonModel = 0x1545B75Du;
+constexpr uint32_t kAfroKit = 0x804836C5u;
+constexpr uint32_t kGreenHairColourKit = 0x88C2987Du; // NPC hair colour "Green" (docs/styles/hair_colour_families.tsv)
+// Nico's confirmed same-style test (copies loop, 2026-12-16): afro, beard, brows, lashes on both bodies
+constexpr uint32_t kSameStyleKits[] = {kAfroKit, 0xC845A4DFu, 0xFEA19074u, 0x28F74D48u};
+constexpr uint32_t kHeadNeckZone = 0x3F83FAF0u; // the studio's Head & neck row
+constexpr int kSceneNpcs = 4;
+
+struct SceneKind {
+    const char* name;
+    bool other_character; // brought beside the player and dressed too
+    int npcs;             // spawned in front and dressed too
+};
+constexpr SceneKind kScenes[] = {
+    {"Same style on Jason and Lucia", true, 0},
+    {"Same style on Jason, Lucia and four NPCs", true, kSceneNpcs},
+    {"Combined make-up", false, 0},
+    {"Face tattoo and piercings", false, 0},
+    {"Next hairstyle and colour", false, 0},
+    {"Green afro", false, 0},
+};
+static_assert(std::size(kScenes) == static_cast<size_t>(ShotScene::Count));
+
+constexpr int kEndRequest = 100;
+std::atomic<int> g_request{-1};  // a scene (ShotScene) or kEndRequest, asked from the menu (any thread)
+std::atomic<int> g_scene_on{-1}; // the scene held now, for the menu
+
+enum class ShotStep { Off, Gather, Dress, Check, Hold, TakeOff, PutBack };
+
+struct ShotPed {
+    EntityHandle ped;
+    std::string who;
+    uint32_t saved = 0; // the look before the scene (the two characters only)
+};
+
+struct ShotState {
+    ShotStep step = ShotStep::Off;
+    int scene = -1;
+    int pending = -1; // a scene asked while another one ends
+    std::vector<uint32_t> kits;
+    std::vector<ShotPed> peds;
+    size_t next = 0;
+    LookLoad load;
+    uint64_t since = 0;
+};
+ShotState g_shot;
+
+void log_shots(const std::string& text) { log_text_line(LogArea::Shots, text); }
+
+template <typename... A>
+void log_shot(const char* fmt, A... a)
+{
+    char line[240];
+    std::snprintf(line, sizeof line, fmt, a...);
+    log_shots(line);
+}
+
+std::string hex_list(const std::vector<uint32_t>& kits)
+{
+    std::string text;
+    for (uint32_t kit : kits) {
+        char part[12];
+        std::snprintf(part, sizeof part, " %08X", kit);
+        text += part;
+    }
+    return text;
+}
+
+// `count` styles of the list, each with a kit category none of the others has (one piercing per place)
+template <typename Accept>
+void pick_styles(std::mt19937& rng, Accept accept, int count, bool one_per_category, std::vector<uint32_t>& out)
+{
+    std::vector<uint32_t> pool;
+    for (const AppearanceItem& a : kVirtualStyleKits)
+        if (!is_reset_item(a.hash) && accept(a) && random_style_usable(a.hash))
+            pool.push_back(a.hash);
+    std::shuffle(pool.begin(), pool.end(), rng);
+    std::vector<uint32_t> categories;
+    for (uint32_t kit : pool) {
+        if (count <= 0)
+            return;
+        const uint32_t category = kit_category(kit);
+        if (one_per_category && std::find(categories.begin(), categories.end(), category) != categories.end())
+            continue;
+        categories.push_back(category);
+        out.push_back(kit);
+        --count;
+    }
+}
+
+void pick_makeup(std::mt19937& rng, std::vector<uint32_t>& kits)
+{
+    // appearance pages 11-14: lipstick, eyeshadow, eyeliner, blush (shop/shop_tabs.hpp)
+    for (uint8_t page = 11; page <= 14; ++page)
+        pick_styles(
+            rng, [page](const AppearanceItem& a) { return a.group == StyleGroup::Makeup && a.sub_page == page; }, 1,
+            false, kits);
+}
+
+void pick_face_tattoo_and_piercings(std::mt19937& rng, std::vector<uint32_t>& kits)
+{
+    pick_styles(
+        rng,
+        [](const AppearanceItem& a) {
+            return a.group == StyleGroup::Tattoos && category_in_zone(kit_category(a.hash), kHeadNeckZone);
+        },
+        1, false, kits);
+    pick_styles(rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Piercings; }, 3, true, kits);
+}
+
+void pick_hair_and_colour(std::mt19937& rng, std::vector<uint32_t>& kits)
+{
+    std::vector<uint32_t> hair;
+    for (uint32_t kit : kVirtualHairKits)
+        if (random_style_usable(kit))
+            hair.push_back(kit);
+    if (!hair.empty())
+        kits.push_back(hair[std::uniform_int_distribution<size_t>(0, hair.size() - 1)(rng)]);
+    pick_styles(
+        rng, [](const AppearanceItem& a) { return a.group == StyleGroup::Hair && a.sub_page == 1; }, 1, false, kits);
+}
+
+std::vector<uint32_t> kits_of_scene(int scene)
+{
+    static std::mt19937 rng(static_cast<uint32_t>(GetTickCount64()));
+    std::vector<uint32_t> kits;
+    switch (static_cast<ShotScene>(scene)) {
+    case ShotScene::SameStyle:
+    case ShotScene::SameStyleGroup:
+        kits.assign(std::begin(kSameStyleKits), std::end(kSameStyleKits));
+        break;
+    case ShotScene::Makeup:
+        pick_makeup(rng, kits);
+        break;
+    case ShotScene::FaceTattoo:
+        pick_face_tattoo_and_piercings(rng, kits);
+        break;
+    case ShotScene::NextLook:
+        pick_hair_and_colour(rng, kits);
+        break;
+    case ShotScene::GreenAfro:
+        kits = {kAfroKit, kGreenHairColourKit};
+        break;
+    case ShotScene::Count:
+        break;
+    }
+    return kits;
+}
+
+// The scene `scene` holds the same peds as the one on now: only its styles change
+bool same_peds(const ShotState& s, int scene)
+{
+    const SceneKind& now = kScenes[s.scene];
+    const SceneKind& next = kScenes[scene];
+    return now.other_character == next.other_character && now.npcs == next.npcs;
+}
+
+// Takes the scene's styles off every ped: putting a look on only adds kits, so a style the next look lacks would stay
+void take_scene_styles_off(const ShotState& s)
+{
+    for (const ShotPed& p : s.peds)
+        for (uint32_t kit : s.kits)
+            remove_kit_from_ped(p.ped, kit);
+}
+
+void begin_scene(ShotState& s, int scene, uint64_t now)
+{
+    s.scene = scene;
+    s.kits = kits_of_scene(scene);
+    s.next = 0;
+    s.since = now;
+    log_shot("scene: %s, styles%s", kScenes[scene].name, hex_list(s.kits).c_str());
+    if (s.kits.empty()) {
+        log_shots("scene: no style of this kind is loaded yet (open a shop once, or wait for the NPC styles to load)");
+        notify(Notice::Problem, "shot_scene", "Scene: no style of this kind is loaded yet");
+        s.step = s.peds.empty() ? ShotStep::Off : ShotStep::Hold;
+        return;
+    }
+    s.step = s.peds.empty() ? ShotStep::Gather : ShotStep::Dress;
+}
+
+// The player, the other character beside them and the NPCs in front, each character with the look it has now
+bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t model, ShotState& s, uint64_t now)
+{
+    const SceneKind& kind = kScenes[s.scene];
+    if (kind.npcs > 0 && !spawn_test_peds_step(host, player, kind.npcs, &log_shots) && now - s.since < 40000)
+        return false;
+    const bool jason = model == kJasonModel;
+    s.peds.push_back({player, jason ? "Jason" : "Lucia", save_test_look(player)});
+    if (kind.other_character) {
+        if ((!g_companion.valid() || g_companion == player) && !find_other_character(host, player, model))
+            log_shots("scene: the other character is not nearby (switch to them once, then back)");
+        if (g_companion.valid() && !(g_companion == player)) {
+            const bool beside = bring_ped_beside(host, g_companion, player);
+            log_shot("scene: the other character %s", beside ? "stands beside the player" : "could not be moved");
+            s.peds.push_back({g_companion, jason ? "Lucia" : "Jason", save_test_look(g_companion)});
+        }
+    }
+    int npc = 0;
+    for (const EntityHandle& ped : test_peds(host))
+        s.peds.push_back({ped, "NPC " + std::to_string(++npc), 0});
+    return true;
+}
+
+// One step of dressing every ped in turn with the scene's styles (or, with `put_back`, the look from before)
+bool dress_scene_peds(ShotState& s, bool put_back)
+{
+    while (s.next < s.peds.size()) {
+        ShotPed& p = s.peds[s.next];
+        if (put_back && !p.saved) {
+            ++s.next;
+            continue;
+        }
+        const LookLoadResult r = look_load_step(s.load, p.ped, p.saved, s.kits, put_back);
+        if (r == LookLoadResult::Busy)
+            return false;
+        if (r == LookLoadResult::Refused || r == LookLoadResult::Failed)
+            log_shot("scene: %s: %s", p.who.c_str(),
+                     r == LookLoadResult::Refused ? "the game did not take the look (5 tries)"
+                                                  : "the look did not load within 8 s");
+        ++s.next;
+        return false;
+    }
+    return true;
+}
+
+// Which of the scene's styles each ped wears, a moment after the dressing
+void check_scene(const ShotState& s)
+{
+    int missing = 0;
+    for (const ShotPed& p : s.peds) {
+        std::vector<uint32_t> worn, parts;
+        ped_worn_kits(p.ped, worn, parts);
+        std::string text;
+        for (uint32_t kit : s.kits) {
+            const bool on = std::find(worn.begin(), worn.end(), kit) != worn.end();
+            missing += on ? 0 : 1;
+            char part[32];
+            std::snprintf(part, sizeof part, " %08X %s;", kit, on ? "on" : "MISSING");
+            text += part;
+        }
+        log_shot("scene: %s:%s", p.who.c_str(), text.c_str());
+    }
+    notify(Notice::Action, "shot_scene",
+           std::string("Scene: ") + kScenes[s.scene].name +
+               (missing ? " (" + std::to_string(missing) + " styles missing, see logs\\shots.log)" : ""));
+}
+
+// A request from the menu, taken while no scene is being dressed or ended
+void take_request(ShotState& s, uint64_t now)
+{
+    const int asked = g_request.exchange(-1);
+    if (asked < 0)
+        return;
+    if (asked == kEndRequest) {
+        if (s.step == ShotStep::Hold) {
+            s.pending = -1;
+            s.step = ShotStep::TakeOff;
+        }
+        return;
+    }
+    if (asked >= static_cast<int>(ShotScene::Count))
+        return;
+    if (s.step == ShotStep::Off) {
+        begin_scene(s, asked, now);
+    } else if (same_peds(s, asked)) {
+        take_scene_styles_off(s);
+        begin_scene(s, asked, now);
+    } else {
+        s.pending = asked; // other peds: the scene on now ends first
+        s.step = ShotStep::TakeOff;
+    }
+}
+
+void end_scene(const vise::Host& host, ShotState& s, uint64_t now)
+{
+    remove_test_peds(host);
+    log_shots("scene: ended, both characters have their look from before, the spawned NPCs are gone");
+    const int next = s.pending;
+    s = ShotState{};
+    g_scene_on = -1;
+    if (next >= 0)
+        begin_scene(s, next, now);
+}
+
+} // namespace
+
+void kept_styles_start_shot_scene(ShotScene scene) { g_request = static_cast<int>(scene); }
+void kept_styles_end_shot_scene() { g_request = kEndRequest; }
+
+std::string kept_styles_shot_scene_name()
+{
+    const int on = g_scene_on.load();
+    return on >= 0 && on < static_cast<int>(ShotScene::Count) ? kScenes[on].name : "";
+}
+
+void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    if (!dev_triggers() || !outfit_calls_ready())
+        return;
+    ShotState& s = g_shot;
+    const uint64_t now = GetTickCount64();
+    switch (s.step) {
+    case ShotStep::Off:
+    case ShotStep::Hold:
+        take_request(s, now);
+        return;
+    case ShotStep::Gather:
+        if (gather_scene_peds(host, player, model, s, now)) {
+            log_shot("scene: %zu peds (%zu spawned)", s.peds.size(), test_peds(host).size());
+            s.step = ShotStep::Dress;
+        }
+        return;
+    case ShotStep::Dress:
+        if (g_state != Dress::Idle || !dress_scene_peds(s, false))
+            return;
+        s.since = now;
+        s.step = ShotStep::Check;
+        return;
+    case ShotStep::Check:
+        if (now - s.since < 2000)
+            return;
+        check_scene(s);
+        g_scene_on = s.scene;
+        s.step = ShotStep::Hold;
+        return;
+    case ShotStep::TakeOff:
+        take_scene_styles_off(s);
+        s.next = 0;
+        s.step = ShotStep::PutBack;
+        return;
+    case ShotStep::PutBack:
+        if (dress_scene_peds(s, true))
+            end_scene(host, s, now);
+        return;
+    }
+}
+
+} // namespace extshops

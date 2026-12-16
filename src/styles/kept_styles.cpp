@@ -4661,6 +4661,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (!g_in_loading)
         inventory_test_tick(host, ped, model);
     if (!g_in_loading)
+        shot_scenes_tick(host, ped, model);
+    if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
     tick_step("look: other character, previews");
     note_other_characters_ped(host, model);

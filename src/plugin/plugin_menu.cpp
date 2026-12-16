@@ -773,6 +773,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         }
         pages.push_back(std::move(help));
         pages.push_back(style_tools_page());
+        if (s.developer)
+            pages.push_back(shots_page());
         add_status_and_log_pages(pages);
     }
 
@@ -991,7 +993,7 @@ void finish_setup()
 
 void gui_do(const extshops::GuiInput& in)
 {
-    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in)) {
+    if (log_pages_do(in) || install_page_do(in) || style_tools_page_do(in) || shots_page_do(in)) {
         g_gui_build_wait = 0.0; // show the change at once
         return;
     }

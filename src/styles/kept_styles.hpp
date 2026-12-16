@@ -148,7 +148,14 @@ void kept_styles_start_check(bool sort);
 // Called (script thread) when a check started from the mod window is closed with B / Esc, after random mode went
 // off: the plugin takes the player back to the window (dev.172, Nico: "wieder im Pausenmenue sowie unserem Menue").
 void kept_styles_on_menu_check_closed(void (*fn)());
-void kept_styles_underwear(bool on); // underwear only: clothes off (saved), off = clothes back (0.32.65)
+// Developer screenshot scenes (developer=1, docs/screenshot-scenes.md; kept_styles_shots.cpp): NPC styles put on the
+// player (some scenes: also on the other character brought beside them and four NPCs spawned in front) and held
+// until the next scene or the end, then both characters get their look from before. Any thread: done in the tick.
+enum class ShotScene { SameStyle, SameStyleGroup, Makeup, FaceTattoo, NextLook, GreenAfro, Count };
+void kept_styles_start_shot_scene(ShotScene scene);
+void kept_styles_end_shot_scene();
+std::string kept_styles_shot_scene_name(); // the scene held now, "" when none
+void kept_styles_underwear(bool on);       // underwear only: clothes off (saved), off = clothes back (0.32.65)
 bool kept_styles_underwear_on();
 void kept_styles_keep_random_look(); // random mode off, the look on now stays (0.32.63)
 int kept_styles_loop_seconds();
