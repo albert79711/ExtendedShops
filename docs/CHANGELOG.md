@@ -50,6 +50,9 @@ Restart needed: yes
 - The mod menu, the first-start setup and the update window have a new look: logo at the top, titles in marker
   letters, slanted tabs and buttons, cards with cut corners
 - The random look panel and the tattoo camera panel have the same new look
+- The random look also changes the brows: a chance of its own in the style settings, and Brows under Randomizes
+- The random look combines make-up as the barber sells it: lipstick, eyeshadow, eyeliner, blush, brow make-up,
+  lashes and other make-up each have their own chance, and the style presets set them
 - Messages are coloured by kind: pink for news, teal when something is finished, orange for a problem
 - New picture on the mod's shop tiles and a new icon for the mod's row in the pause menu
 

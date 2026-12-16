@@ -409,6 +409,8 @@ const char* random_what_title(RandomWhat w)
         return "Beard";
     case RandomWhat::Grillz:
         return "Grillz";
+    case RandomWhat::Brows:
+        return "Brows";
     default:
         return "?";
     }
@@ -494,6 +496,8 @@ bool tag_effective(int t)
         return t == 16;
     case RandomWhat::Grillz:
         return t == 17;
+    case RandomWhat::Brows:
+        return false; // brows have no category row
     default:
         return true;
     }
@@ -525,10 +529,18 @@ std::vector<MenuItem> menu_rows(bool lucia)
                                   {MenuRow::Style, -1}};
     // Sort styles and Find copies (the copy check) start from the mod window's Sort & check page since dev.150
     // (kept_styles_start_check), no more from rows of this panel.
+    // dev.498: brows and every make-up category with a chance of their own (the style presets them)
     if (g_style_open.load())
-        for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::MakeupChance,
-                          MenuRow::GrillChance, MenuRow::HairLength, MenuRow::Dreads, MenuRow::HairColour})
-            rows.push_back({r, -1});
+        for (MenuRow r : {MenuRow::TattooDensity, MenuRow::FaceTattoos, MenuRow::PiercingAmount, MenuRow::BrowsChance,
+                          MenuRow::MakeupChance, MenuRow::MakeupLayer, MenuRow::GrillChance, MenuRow::HairLength,
+                          MenuRow::Dreads, MenuRow::HairColour}) {
+            if (r != MenuRow::MakeupLayer) {
+                rows.push_back({r, -1});
+                continue;
+            }
+            for (int layer = 0; layer < kMakeupLayerCount; ++layer)
+                rows.push_back({r, layer});
+        }
     rows.push_back({MenuRow::Label, 0});
     rows.push_back({MenuRow::Section, 0});
     const bool cats_open = g_section_open.load() & 1u;
@@ -619,7 +631,11 @@ std::string menu_caption(const MenuItem& it)
     case MenuRow::PiercingAmount:
         return "How many piercings a new look gets";
     case MenuRow::MakeupChance:
-        return "How often a new look gets makeup";
+        return "How often a new look gets makeup (the categories below say which)";
+    case MenuRow::MakeupLayer:
+        return "How often a look with makeup gets this kind (one of each kind at most)";
+    case MenuRow::BrowsChance:
+        return "How often a new look gets other brows instead of the character's own";
     case MenuRow::GrillChance:
         return "How often grillz come with Everything";
     case MenuRow::Theme:
@@ -758,6 +774,15 @@ void random_panel_tick()
                 "[" + sel + "v|   Makeup|" +
                 (g_style_set.makeup < 0 ? std::to_string(g_random.makeup_chance) : std::to_string(g_style_set.makeup)) +
                 " %\n";
+            break;
+        case MenuRow::MakeupLayer:
+            menu +=
+                "[" + sel + "v|      " + kMakeupLayerNames[std::clamp(it.tag, 0, kMakeupLayerCount - 1)] + "|" +
+                std::to_string(g_style_set.layers[static_cast<size_t>(std::clamp(it.tag, 0, kMakeupLayerCount - 1))]) +
+                " %\n";
+            break;
+        case MenuRow::BrowsChance:
+            menu += "[" + sel + "v|   Brows|" + std::to_string(g_style_set.brows) + " %\n";
             break;
         case MenuRow::GrillChance:
             menu += "[" + sel + "v|   Grillz|" + std::to_string(g_style_set.grill) + " %\n";
@@ -1009,6 +1034,8 @@ bool menu_value_change(int dir)
     case MenuRow::FaceTattoos:
     case MenuRow::PiercingAmount:
     case MenuRow::MakeupChance:
+    case MenuRow::MakeupLayer:
+    case MenuRow::BrowsChance:
     case MenuRow::GrillChance:
     case MenuRow::Theme: {
         // The style's settings one by one; the style becomes "Custom"
@@ -1032,6 +1059,14 @@ bool menu_value_change(int dir)
         case MenuRow::GrillChance:
             v.grill = std::clamp((v.grill + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100);
             break;
+        case MenuRow::BrowsChance:
+            v.brows = std::clamp((v.brows + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100);
+            break;
+        case MenuRow::MakeupLayer: {
+            int& layer = v.layers[static_cast<size_t>(std::clamp(cur_item.tag, 0, kMakeupLayerCount - 1))];
+            layer = std::clamp((layer + 5) / 10 * 10 + (dir > 0 ? 10 : -10), 0, 100);
+            break;
+        }
         default:
             step(v.theme, static_cast<int>(std::size(kThemeChoices)));
             break;

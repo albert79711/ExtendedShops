@@ -83,7 +83,7 @@ enum class RandomStyle {
     MaxInk,
     Count
 };
-enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Count };
+enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Brows, Count };
 const char* random_what_name(RandomWhat w);
 
 struct RandomLookOptions {
@@ -194,7 +194,7 @@ int kept_styles_take_hair_pref_change();
 int kept_styles_take_hair_colour_change(); // -1, or the Hair colour row's family after a change
 void kept_styles_set_style_settings(int style, const std::string& text); // [Random] style_settings
 std::string
-kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme" or empty
+kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme,..." or empty
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change // -1, or hair_length | dreads << 4 after a change in the panel
 int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change();  // -1, or 0/1 after "Better randomness" was switched in the panel
