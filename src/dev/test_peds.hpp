@@ -1,0 +1,28 @@
+// Developer test peds: NPCs spawned around the player and the other character brought beside them, so a test
+// (copies_loop.request) runs where the player sees it. developer=1 only.
+#pragma once
+
+#include "game/game_calls.hpp"
+
+#include <vise.hpp>
+
+#include <string>
+#include <vector>
+
+namespace extshops {
+
+// One step of spawning `count` NPCs (male and female in turn) in a half circle in front of `player`. Call each tick
+// until it returns true (all there, or given up); `log` gets a line per NPC.
+bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count, void (*log)(const std::string&));
+
+// The spawned NPCs that still exist.
+std::vector<EntityHandle> test_peds(const vise::Host& host);
+
+// Deletes the spawned NPCs.
+void remove_test_peds(const vise::Host& host);
+
+// Puts `ped` 1.5 m to the side of `player`, both standing (the other character beside the played one). False: the
+// game did not take the position.
+bool bring_ped_beside(const vise::Host& host, EntityHandle ped, EntityHandle player);
+
+} // namespace extshops

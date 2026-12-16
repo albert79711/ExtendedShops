@@ -5,8 +5,9 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | File | What is in it |
 |---|---|
 | `ExtendedShops.log` | The session's header (version, runner, VISE, game build, settings), the core of the mod, and every warning and error of every part |
-| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check) |
+| `logs\<area>.log` | Everything of one part: `shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload` (what a hot reload hands from one copy of the mod to the next), `record` (the developer recorder, below), `install` (the install check), `start` (the developer start watch, [start-watch.md](start-watch.md)), `shots` (the developer screenshot scenes, [screenshot-scenes.md](screenshot-scenes.md)) |
 | `logs\summary.txt` | Per game start: lines per level and part, every code seen (how often, first and last time), how the last session ended. Rewritten every 30 s, a second after any warning or error, when the game closes, and at a crash (`ended: crash at ...` with the module and offset). Its `last game call:` line names the game function the mod called last, or the hook of the mod the game was in (below) |
+| `dev\anim_seen.tsv` | Developer anim probe (`developer=1` and `[Developer] anim_probe=1`): the game's facial clips, moods, animation dictionaries and scenarios, each once ([screenshot-scenes.md](screenshot-scenes.md)) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
 | `data\install_check_seen.txt` | The clashing files already told in a message; a new one is told once |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before (at the next game start they go to the archive) |
@@ -137,8 +138,10 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W02` | measuring a kind of style failed | see convert_measure_errors.txt | `src/fit/convert.cpp` |
 | `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
-| `FIT-W01` | converted styles are off for this start: the last session ended while they were on | a crash in the last session | `src/plugin/plugin_main.cpp` |
+| `FIT-W01` | converted styles are off for this version: the last session crashed while a converted file was loading | a crash while the game loaded a converted file (up to 30 s after the mod switched one on, or inside one of the mod's converted-file hooks), or two sessions in a row that ended without a close or crash the mod saw | `src/plugin/plugin_main.cpp` |
 | `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
+| `FIT-W03` | a copy of a converted style for the other character could not be registered: that character shows the game's own model of it | the original model has no entry in the game's asset list, or the game did not take the file | `src/fit/copies.cpp` |
+| `FIT-W04` | the last session crashed or ended unseen, not while a converted file was loading: converted styles stay on | a crash elsewhere in the game or the mod, or the game was ended from outside (the second such unseen end in a row gives FIT-W01) | `src/plugin/plugin_main.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UPD-W01` | GitHub could not be reached: no update check this time | offline, firewall or a timeout | `src/plugin/update_check.cpp` |

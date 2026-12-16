@@ -80,7 +80,7 @@ BEGIN
       VALUE "FileVersion", ES_VER_STR
       VALUE "ProductName", "ExtendedShops"
       VALUE "ProductVersion", ES_VER_STR
-      VALUE "LegalCopyright", "Copyright (C) 2026 iMex6K, GPL-3.0"
+      VALUE "LegalCopyright", "Copyright (C) 2026 iMex6K, PolyForm Strict 1.0.0"
     END
   END
   BLOCK "VarFileInfo"

@@ -154,11 +154,12 @@ bool show_message(const vise::Host& host, const std::string& title, const std::s
 }
 
 bool show_small(const vise::Host& host, const std::string& title, const std::string& body, float seconds, bool in_shop,
-                const char** how)
+                const char** how, bool problem)
 {
     static const uintptr_t image_base = find_game_image();
     *how = "";
-    if (overlay_show(title, body, seconds)) {
+    const OverlayTone tone = problem ? OverlayTone::Problem : OverlayTone::Info;
+    if (overlay_show(title, body, seconds, {}, tone)) {
         *how = "own window";
         return true;
     }
@@ -167,7 +168,7 @@ bool show_small(const vise::Host& host, const std::string& title, const std::str
         *how = "card";
         return true;
     }
-    if (overlay_show(title, body, seconds)) {
+    if (overlay_show(title, body, seconds, {}, tone)) {
         *how = "own window";
         return true;
     }

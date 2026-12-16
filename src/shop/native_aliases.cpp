@@ -1,7 +1,9 @@
 #include "game/safe_lock.hpp"
 #include <unordered_set>
 #include "shop/native_aliases.hpp"
+#include "shop/remove_prompt.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/hook_count.hpp"
 #include "game/log.hpp"
 #include "ui/input_device.hpp"
 #include "styles/hair_variants.hpp"
@@ -222,6 +224,9 @@ namespace {
 
 // Sites with extra work, found by name.
 size_t g_fillout_item_info = SIZE_MAX;
+size_t g_children_in_slot_item = SIZE_MAX;
+size_t g_create_text = SIZE_MAX;
+size_t g_notify_field = SIZE_MAX;
 size_t g_fillout_item_by_name = SIZE_MAX;
 size_t g_insert_outfit_item = SIZE_MAX;
 size_t g_validate_item_list = SIZE_MAX;
@@ -872,8 +877,23 @@ void detour(NativeCallContext* c)
         const SiteTimer recorder_timer(kSites);
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
     }
+    // The barber's remove prompt (remove_prompt.hpp): two UI natives the menus call often, so they only pass by.
+    if (I == g_notify_field) {
+        if (c->arg_count >= 1 && c->args)
+            remove_prompt_on_field_notified(c->args[0]);
+        g_orig[I](c);
+        return;
+    }
+    if (I == g_create_text) {
+        g_orig[I](c);
+        if (c->arg_count >= 2 && c->args && c->result)
+            remove_prompt_on_text_made(low(c->args[1]), c->result[0]);
+        return;
+    }
     const HookTimer timer(Timed::ItemNatives);
     const SiteTimer site_timer(I);
+    if (I == g_fillout_item_info && c->arg_count >= 1 && c->args)
+        remove_prompt_note_item_info(low(c->args[0]));
     if (g_trace_until.load(std::memory_order_relaxed) &&
         GetTickCount64() < g_trace_until.load(std::memory_order_relaxed))
         trace_call(I, c);
@@ -882,6 +902,8 @@ void detour(NativeCallContext* c)
     if (I == g_add_to_ped && removed_style_put_back(c))
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
+        // the look's own styles first, then the tied-back hair of the tattoo studio has the last word on the hair
+        refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
         before_ped_dressed(low(c->args[2]));
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
     }
@@ -1238,6 +1260,11 @@ void detour(NativeCallContext* c)
     call_with_alias(I, c);
     if (watched)
         log_watched_call(I, c, watched);
+    // _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out record) -> found. The game's dressing
+    // asks the make-up slot with the category in the high half; the barber's prompt with 1 there.
+    if (I == g_children_in_slot_item && c->arg_count >= 5 && c->args && c->result && (c->result[0] & 0xFF) &&
+        (c->args[2] >> 32) != 0x4BDD4939u && c->args[4] > 0x10000)
+        remove_prompt_on_slot_child(low(c->args[2]), reinterpret_cast<uint8_t*>(c->args[4]));
     if (I == g_insert_outfit_item && c->arg_count >= 2 && c->args && (c->args[1] >> 32) == kKitRefTag) {
         const HookTimer look_timer(Timed::PreviewLook);
         on_preview_collection(low(c->args[0]), low(c->args[1]));
@@ -1278,6 +1305,12 @@ int install_alias_hooks(uintptr_t base, std::string& details)
         g_look_site[i] = is_look_site(name);
         if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_INFO") == 0)
             g_fillout_item_info = i;
+        else if (std::strcmp(name, "INVENTORY::_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM") == 0)
+            g_children_in_slot_item = i;
+        else if (std::strcmp(name, "HUD::_CREATE_LOCALIZED_TEXT") == 0)
+            g_create_text = i;
+        else if (std::strcmp(name, "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED") == 0)
+            g_notify_field = i;
         else if (std::strcmp(name, "ITEMDATABASE::ITEMDATABASE_FILLOUT_ITEM_BY_NAME") == 0)
             g_fillout_item_by_name = i;
         else if (std::strcmp(name, "MISC::_INSERT_OUTFIT_COLLECTION_ITEM") == 0)
@@ -1317,7 +1350,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             continue;
         }
         void* trampoline = nullptr;
-        MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), reinterpret_cast<void*>(detours[i]), &trampoline);
+        MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target),
+                                     hook_counted(reinterpret_cast<void*>(detours[i]), name), &trampoline);
         if (st == MH_OK) {
             g_orig[i] = reinterpret_cast<Handler>(trampoline);
             st = MH_QueueEnableHook(reinterpret_cast<void*>(target));
@@ -1333,6 +1367,17 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 }
 
 void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
+
+bool notify_ui_field_changed(uint64_t field)
+{
+    if (g_notify_field == SIZE_MAX || !g_orig[g_notify_field])
+        return false;
+    uint64_t a[1] = {field}, res[4] = {};
+    NativeCallContext c{a, res, 1, 0};
+    const GameCallMark mark("shop", "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED");
+    g_orig[g_notify_field](&c);
+    return true;
+}
 
 void set_purchase_check_fix(bool (*fix)(uint32_t)) { g_purchase_fix = fix; }
 void answer_as_unworn(const uint64_t (&guid)[2], uint64_t ms)

@@ -23,8 +23,8 @@ namespace {
 
 constexpr const char* kLevelNames[kLogLevelCount] = {"ERROR", "WARN", "INFO", "DEBUG", "TRACE"};
 
-constexpr const char* kAreaNames[kLogAreaCount] = {"core", "shop",   "styles", "random", "convert", "fit",
-                                                   "ui",   "update", "dev",    "reload", "record",  "install"};
+constexpr const char* kAreaNames[kLogAreaCount] = {"core",   "shop", "styles", "random", "convert", "fit",   "ui",
+                                                   "update", "dev",  "reload", "record", "install", "start", "shots"};
 
 // One lock for everything below; a plain critical section, so DllMain can try it without waiting.
 struct Lock {
@@ -78,6 +78,7 @@ constexpr size_t kLatestKept = 200;
 double g_since_summary = 0.0, g_since_repeats = 0.0;
 bool g_summary_due = false; // a warning or error came: the summary is written within a second
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous_filter = nullptr;
+std::atomic<CrashHandler> g_crash_handler{nullptr};
 std::atomic<bool> g_crash_seen{false}; // on_crash ran in this session
 
 std::wstring logs_dir() { return g_settings.folder + L"logs\\"; }
@@ -662,52 +663,65 @@ namespace {
 
 // Windows calls this when the game crashes (no handler took the exception): the crash goes into ExtendedShops.log
 // and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
+// "exception C0000005 at GTA6.exe+0x1234"
+std::string crash_place(const EXCEPTION_RECORD& record)
+{
+    const void* at = record.ExceptionAddress;
+    HMODULE module = nullptr;
+    char name[MAX_PATH] = "?";
+    if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           static_cast<LPCSTR>(at), &module) &&
+        module) {
+        char path[MAX_PATH] = {};
+        GetModuleFileNameA(module, path, MAX_PATH);
+        const char* slash = std::strrchr(path, '\\');
+        std::snprintf(name, sizeof name, "%s", slash ? slash + 1 : path);
+    }
+    char where[400];
+    std::snprintf(
+        where, sizeof where, "exception %08lX at %s+0x%llX", static_cast<unsigned long>(record.ExceptionCode), name,
+        static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)));
+    return where;
+}
+
+// Windows calls this when the game crashes (no handler took the exception): the crash goes into ExtendedShops.log
+// and summary.txt at once, then the filter that was there before (the game's or the runner's) runs as before.
 LONG WINAPI on_crash(EXCEPTION_POINTERS* e)
 {
     g_crash_seen.store(true);
-    if (e && e->ExceptionRecord && TryEnterCriticalSection(&g_lock.cs)) {
-        if (g_open) {
-            const void* at = e->ExceptionRecord->ExceptionAddress;
-            HMODULE module = nullptr;
-            char name[MAX_PATH] = "?";
-            if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                                       GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                                   static_cast<LPCSTR>(at), &module) &&
-                module) {
-                char path[MAX_PATH] = {};
-                GetModuleFileNameA(module, path, MAX_PATH);
-                const char* slash = std::strrchr(path, '\\');
-                std::snprintf(name, sizeof name, "%s", slash ? slash + 1 : path);
+    if (e && e->ExceptionRecord) {
+        const std::string where = crash_place(*e->ExceptionRecord);
+        const std::string last_call = last_game_call_text(GetCurrentThreadId());
+        if (TryEnterCriticalSection(&g_lock.cs)) {
+            if (g_open) {
+                char t[16];
+                time_now(t);
+                LogFile& f = g_files[0];
+                flush_repeat(f);
+                write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where +
+                                 " | last_call=\"" + last_call + "\"");
+                ++g_counts[0];
+                ++g_area_counts[0][0];
+                CodeSeen& c = g_codes["CORE-E02"];
+                if (!c.count++)
+                    c.first = std::string(t, 8);
+                c.last = std::string(t, 8);
+                for (LogFile& file : g_files)
+                    if (file.handle != INVALID_HANDLE_VALUE)
+                        FlushFileBuffers(file.handle);
+                write_summary(("crash at " + std::string(t, 8) + ": " + where).c_str(), last_call);
             }
-            char where[400];
-            std::snprintf(
-                where, sizeof where, "exception %08lX at %s+0x%llX",
-                static_cast<unsigned long>(e->ExceptionRecord->ExceptionCode), name,
-                static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(at) - reinterpret_cast<uintptr_t>(module)));
-            char t[16];
-            time_now(t);
-            LogFile& f = g_files[0];
-            flush_repeat(f);
-            const std::string last_call = last_game_call_text(GetCurrentThreadId());
-            write_raw(f, std::string(t) + " | ERROR | core    | CORE-E02 | the game crashed | " + where +
-                             " | last_call=\"" + last_call + "\"");
-            ++g_counts[0];
-            ++g_area_counts[0][0];
-            CodeSeen& c = g_codes["CORE-E02"];
-            if (!c.count++)
-                c.first = std::string(t, 8);
-            c.last = std::string(t, 8);
-            for (LogFile& file : g_files)
-                if (file.handle != INVALID_HANDLE_VALUE)
-                    FlushFileBuffers(file.handle);
-            write_summary(("crash at " + std::string(t, 8) + ": " + where).c_str(), last_call);
+            LeaveCriticalSection(&g_lock.cs);
         }
-        LeaveCriticalSection(&g_lock.cs);
+        if (const CrashHandler handler = g_crash_handler.load())
+            handler(where.c_str(), last_call.c_str());
     }
     return g_previous_filter ? g_previous_filter(e) : EXCEPTION_CONTINUE_SEARCH;
 }
 
 } // namespace
+
+void log_on_crash(CrashHandler handler) { g_crash_handler.store(handler); }
 
 void log_watch_crashes()
 {

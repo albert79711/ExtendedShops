@@ -14,6 +14,7 @@
 #include "shop/virtual_items.hpp"
 #include "generated/virtual_styles.hpp"
 #include "dev/dev_triggers.hpp"
+#include "dev/start_watch.hpp"
 
 #include <windows.h>
 
@@ -211,7 +212,7 @@ std::wstring g_kit_dump_path; // empty: no dump
 uint64_t g_first_try_ms = 0;
 
 // Developer aid (gen_virtual_styles.py input): every kit in the game's kit store (store 0, the one MISC::_GET_KIT_CATEGORY reads) with its
-// category, to find NPC styles the Z-ROX table does not list (e.g. gang face tattoos). Store array at RVA
+// category, to find NPC styles the appearance table does not list (e.g. gang face tattoos). Store array at RVA
 // 0xAB566C0 (0x30 bytes per store): +0x10 records (0x58 bytes, category at +0x18), +0x18 group count,
 // +0x20 groups (0xD0 bytes: 16 control bytes, 16 slots {u32 hash, u32 record index, u32}), +0x28 ready.
 constexpr uintptr_t kKitStoresRva = 0xAB566C0;
@@ -655,6 +656,7 @@ bool g_fresh_session = false; // this copy extended the first table itself (no e
 // The caller holds g_extend_mutex.
 bool extend_tables_locked(uintptr_t image_base)
 {
+    start_watch_note("the item tables are being extended (a saved game is loaded)", true);
     bool all_done = true;
     const std::vector<VirtualPair> pairs = known_virtual_pairs();
     if (pairs.empty())
@@ -775,6 +777,7 @@ DWORD WINAPI early_extension_thread(void* param)
             g_log("start: NPC style templates by group: " + std::to_string(total) + " of " +
                   std::to_string(std::size(kVirtualStyleKits)) +
                   " (the tables are extended at the game's next item lookup)");
+        start_watch_note("NPC style templates worked out by the start thread");
         g_tables_ready.store(true, std::memory_order_release);
         return 0;
     }

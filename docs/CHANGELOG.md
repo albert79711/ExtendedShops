@@ -14,17 +14,37 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - The Setup updates itself to the newest version
 - NPC fingernails and toenails can be worn at the same time
 - The game loads the last save at the start again
+- Remove Makeup at the barber removes only the make-up of the open tab
+- Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
+- New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
+- New look for the mod menu, its panels and messages, in the style of the mod's page
 
 Restart needed: yes
 
 ### General
 
 - The log says why bought styles left the character's look and what put them back on
+- ExtendedShops is now under the PolyForm Strict License 1.0.0, see the terms of use (`docs/TERMS.md`); 1.1.2 and
+  older stay under GPL-3.0
+- The style tables now come from the game's own kit categories
+- A style fitted to the other character's body is now its own copy: Jason, Lucia and NPCs wearing the same hairstyle,
+  beard, brows or lashes each show the version for their own body
+- The converter runs once after the update to make these copies
+- After a crash, converted styles are switched off only if the game crashed while loading one; the message says what
+  happened and how to switch them on again
 
 ### Shops
 
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
+
+### Mod Menu
+
+- The mod menu, the first-start setup and the update window have a new look: logo at the top, titles in marker
+  letters, slanted tabs and buttons, cards with cut corners
+- The random look panel and the tattoo camera panel have the same new look
+- Messages are coloured by kind: pink for news, teal when something is finished, orange for a problem
+- New picture on the mod's shop tiles and a new icon for the mod's row in the pause menu
 
 ### Updates and Setup
 
@@ -40,6 +60,20 @@ Restart needed: yes
 - **Shops**
   - Fixed stutter while browsing styles whose look is still loading
   - Fixed a short freeze when looking at a style that NPCs nearby also wear
+  - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
+  - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
+  - Remove Makeup shows in a make-up tab only while that tab has a make-up on
+  - After Remove Makeup the tile shows the character without its make-up until the tile is left
+  - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
+  - Fixed a worn NPC make-up staying in the save after removing it
+  - Fixed styles staying on when two remove tiles were used one right after the other
+  - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
+  - Fixed NPCs in the street losing clothes or their head after a visit to the barber
+  - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
+  - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
+- **Mod Menu**
+  - Fixed the random look taking off the character's own eyebrows
+  - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window
 
 ## [1.1.2] - 2026-12-15
 

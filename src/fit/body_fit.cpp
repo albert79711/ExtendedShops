@@ -1,7 +1,10 @@
 #include "fit/body_fit.hpp"
 #include "game/log.hpp"
+#include "game/mod_files.hpp"
 
+#include "dev/start_watch.hpp"
 #include "fit/body_fit_guard.hpp"
+#include "fit/copies.hpp"
 #include "game/game_image.hpp"
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
@@ -348,15 +351,10 @@ std::string load_state(uint64_t hash)
 // Stream test (0.32.115): plugins\ExtendedShops\stream_test.request, lines
 //   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
 //   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
-//   kitmodel <kit> <from>=<to>  the kit's parts with model <from> point at <to> (1.1.3 copy research)
-//   ownkit <new> <kit> <from>=<to> [<own base>]  a new kit in store 0: the kit's record with own parts
-//                              (<from> -> <to>), or a variant of an own base kit made before
-//   restore                    replaced slots get their own handles back, kitmodel parts their model, own kits go
-std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
-std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
-std::vector<uintptr_t> g_own_kit_ctrl;                   // control bytes of own kits' slots (ownkit; 0x80 at restore)
-std::mutex g_own_kits_mx;                                // own kit -> the kit it copies (any thread asks)
-std::unordered_map<uint32_t, uint32_t> g_own_kits;
+//   addslot <hash64> <path>    a hair strand file gets a slot of its own under the hash (add_strand_slot)
+//   restore                    replaced slots get their own handles back
+//   kitparts <kit> / state <hash64>  a kit's chain of records and part models / a model's streaming state
+std::vector<std::pair<uint32_t, uint32_t>> g_replaced; // str index, old handle
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
@@ -393,160 +391,72 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
 }
 } // namespace
 uint32_t body_fit_str_index(uint64_t hash) { return g_base ? str_of(hash) : 0xFFFFFFFF; }
+uint32_t body_fit_str_index(uint64_t hash, uint32_t type) { return g_base ? str_of(hash, type) : 0xFFFFFFFF; }
 namespace {
-// 1.1.3 copy research: room for own kit records. The kit store finds a record as records + index * 0x58 (u32
-// index), so an own record must lie above the store's array, at a multiple of 0x58 from it.
-uintptr_t own_record_room(uintptr_t records, size_t bytes)
+std::string g_dir_utf8; // the folder of converted.txt, the files' paths are relative to it
+// A model file (drawable dictionary) the game's catalog does not list gets a slot of its own under the name of the
+// file: RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220. The streaming index, or
+// 0xFFFFFFFF.
+uint32_t register_model_file(const char* path, uint32_t& raw)
 {
-    static uintptr_t room = 0, used = 0, end = 0;
-    if (!room) {
-        for (uintptr_t hint = (records + 0x10000000) & ~uintptr_t(0xFFFF); hint < records + 0x4000000000ull;
-             hint += 0x10000000) {
-            void* p = VirtualAlloc(reinterpret_cast<void*>(hint), 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
-            if (!p)
-                continue;
-            room = reinterpret_cast<uintptr_t>(p);
-            end = room + 0x100000;
-            used = room;
-            break;
-        }
-        if (!room)
-            return 0;
-    }
-    uintptr_t at = used + (0x58 - (used - records) % 0x58) % 0x58;
-    if (at + bytes > end)
-        return 0;
-    used = at + bytes;
-    return at;
+    raw = raw_entry(path);
+    uint32_t str = 0xFFFFFFFF;
+    if (raw != 0xFFFF)
+        reinterpret_cast<uint32_t* (*)(uint32_t*, uint32_t)>(g_base + 0x258E220)(&str, raw);
+    return str;
 }
-// Inserts kit `fresh` into store 0 as a copy of `kit` whose parts draw `to` in place of `from`. Text for the log.
-// own_base: a variant keeps its own record and gets that own base kit (made before by this call) in place of its
-// game base kit; 0: the record gets own parts.
-std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to, uint32_t own_base)
+// 1.1.3 copy research: a hair strand file (store 88) gets a slot of its own under a new hash, as
+// RegisterStreamingFile does for the types it knows (.strands is not one of them): the store's AddSlot (vtbl +0xE0)
+// with the file's name key from its device, then SetObjectHandle 0x5561790 and SetResourceFlag 0x55AEC40.
+uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
 {
-    uintptr_t stores = 0, records = 0, ctrl = 0;
-    uint32_t groups = 0;
-    uint8_t ready = 0;
-    char out[400];
-    if (!rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) || !rd(stores + 0x18, groups) ||
-        !rd(stores + 0x20, ctrl) || !rd(stores + 0x28, ready) || ready != 1 || !groups || (groups & (groups - 1)))
-        return "store not ready";
-    build_index();
-    if (kit_record(fresh)) {
-        // a hot reload keeps the game's memory: the kit is there from the old copy
-        std::lock_guard<std::mutex> l(g_own_kits_mx);
-        g_own_kits[fresh] = kit;
-        return "the new kit is in the store already (from before a reload), known again as a copy";
-    }
-    const uintptr_t rec = kit_record(kit);
-    uint32_t cnt = 0;
-    uintptr_t parts = 0;
-    // a variant has no parts of its own: those of its base kit (up to 3 deep)
-    for (uintptr_t r = rec, depth = 0; r && depth < 4 && rd(r + 8, cnt) && rd(r + 0x10, parts) && !(cnt && parts);) {
-        uint32_t base = 0;
-        r = rd(r + 4, base) && base && r != kit_record(base) ? kit_record(base) : 0;
-        ++depth;
-    }
-    if (!rec || !cnt || !parts || cnt > 16)
-        return "kit or its parts not found";
-    // the kit's own slot: its third word goes along
-    uint32_t third = 0;
-    for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && !third; g = (g + 1) & (groups - 1), ++n) {
-        uint8_t grp[0xD0];
-        if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
-            break;
-        for (int i = 0; i < 16; ++i) {
-            uint32_t h = 0;
-            std::memcpy(&h, grp + 0x10 + i * 12, 4);
-            if (!(grp[i] & 0x80) && h == kit)
-                std::memcpy(&third, grp + 0x10 + i * 12 + 8, 4);
-        }
-        bool empty = false;
-        for (int i = 0; i < 16; ++i)
-            empty |= grp[i] == 0x80;
-        if (empty)
-            break;
-    }
-    const uintptr_t mine = own_record_room(records, 0x58 + size_t(cnt) * 184);
-    if (!mine)
-        return "no room for the record";
-    uint8_t r[0x58];
-    std::vector<uint8_t> pp(size_t(cnt) * 184);
-    if (!copy(r, rec, sizeof r) || !copy(pp.data(), parts, pp.size()))
-        return "record not readable";
-    int swapped = 0;
-    for (uint32_t i = 0; i < cnt; ++i) {
-        uint64_t m = 0;
-        std::memcpy(&m, pp.data() + size_t(i) * 184 + 8, 8);
-        if (m == from) {
-            std::memcpy(pp.data() + size_t(i) * 184 + 8, &to, 8);
-            ++swapped;
-        }
-    }
-    uint32_t first = 0;
-    std::memcpy(&first, r, 4);
-    if (first == kit)
-        std::memcpy(r, &fresh, 4);
-    const uintptr_t own_parts = mine + 0x58;
-    if (own_base) {
-        // dev.235: a variant without a base kit does not go into a look (dev.234 "not loaded?"), and with the game's
-        // base kit it draws that kit's parts (dev.233): the copy keeps the variant's form with an own base kit
-        std::memcpy(r + 4, &own_base, 4);
-    } else {
-        uint32_t own_count = 0;
-        std::memcpy(&own_count, r + 8, 4);
-        if (!own_count) {
-            const uint32_t no_base = 0;
-            std::memcpy(r + 4, &no_base, 4);
-        }
-        std::memcpy(r + 8, &cnt, 4);
-        std::memcpy(r + 0x10, &own_parts, 8);
-    }
-    std::memcpy(reinterpret_cast<void*>(own_parts), pp.data(), pp.size());
-    std::memcpy(reinterpret_cast<void*>(mine), r, sizeof r);
-    const uint32_t idx = uint32_t((mine - records) / 0x58);
-    // first free control byte on the new kit's probe path (the lookup stops at a group with one)
-    for (uint32_t g = (fresh >> 7) & (groups - 1), n = 0; n < groups; g = (g + 1) & (groups - 1), ++n) {
-        const uintptr_t grp = ctrl + size_t(g) * 0xD0;
-        uint8_t c[16];
-        if (!copy(c, grp, sizeof c))
-            break;
-        for (int i = 0; i < 16; ++i)
-            if (c[i] == 0x80) {
-                const uint32_t slot[3] = {fresh, idx, third};
-                const uint8_t h2 = uint8_t(fresh & 0x7F);
-                if (!write_mem(grp + 0x10 + i * 12, slot, sizeof slot) || !write_mem(grp + i, &h2, 1))
-                    return "slot not writable";
-                g_own_kit_ctrl.push_back(grp + i);
-                {
-                    std::lock_guard<std::mutex> l(g_own_kits_mx);
-                    g_own_kits[fresh] = kit;
-                }
-                build_index();
-                snprintf(out, sizeof out,
-                         "kit %08X in store 0 as a copy of %08X (record %p index %u, group %u byte %d, third %08X, "
-                         "first word %08X, %u parts, %d pointed at %016llX), found again: %s",
-                         fresh, kit, reinterpret_cast<void*>(mine), idx, g, i, third, first, cnt, swapped,
-                         (unsigned long long)to, kit_record(fresh) == mine ? "yes" : "NO");
-                return out;
-            }
-    }
-    return "no free slot";
+    raw = raw_entry(path);
+    uint32_t str = str_of(h, 88);
+    void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
+    uintptr_t devices = 0, vt = 0, add = 0, name_fn = 0;
+    if (str != 0xFFFFFFFF || raw == 0xFFFF || !module || !rd(g_base + 0x98D4B30, devices) || !devices ||
+        !rd(reinterpret_cast<uintptr_t>(module), vt) || !rd(vt + 0xE0, add))
+        return str;
+    void* dev = reinterpret_cast<void* (*)(uintptr_t, uint32_t)>(g_base + 0x4EFC9F0)(devices, raw);
+    uintptr_t dvt = 0;
+    uint32_t name32 = 0;
+    if (dev && rd(reinterpret_cast<uintptr_t>(dev), dvt) && rd(dvt + 0x2B0, name_fn))
+        name32 = reinterpret_cast<uint32_t (*)(void*, uint32_t)>(name_fn)(dev, raw);
+    uint32_t slot = 0;
+    reinterpret_cast<void (*)(void*, uint32_t*, uint32_t, uint64_t)>(add)(module, &slot, name32, h);
+    uint32_t base = 0;
+    rd(reinterpret_cast<uintptr_t>(module) + 8, base);
+    reinterpret_cast<uint32_t* (*)(uint32_t, uint32_t*, uint32_t)>(g_base + 0x4D9EDB0)(base, &str, slot);
+    uint32_t s2 = str;
+    reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, raw);
+    reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
+    return str;
 }
+} // namespace
+uint32_t body_fit_register_copy_file(const std::string& relative_path, uint64_t hash, uint32_t type)
+{
+    if (!g_base || g_dir_utf8.empty())
+        return 0xFFFFFFFF;
+    const uint32_t have = str_of(hash, type);
+    if (have != 0xFFFFFFFF)
+        return have; // registered before (a hot reload keeps the game's slots)
+    const std::string path = g_dir_utf8 + relative_path;
+    uint32_t raw = 0xFFFF;
+    if (type == 88)
+        add_strand_slot(hash, path.c_str(), raw);
+    else
+        register_model_file(path.c_str(), raw);
+    return str_of(hash, type);
+}
+namespace {
 void stream_test_line(const char* line)
 {
     char cmd[16] = {}, a[300] = {}, b[300] = {};
     const int n = sscanf(line, "%15s %299s %299s", cmd, a, b);
     char out[700];
-    unsigned fresh = 0, kit = 0, own_base = 0;
-    unsigned long long from = 0, to = 0;
-    if (!strcmp(cmd, "ownkit") && sscanf(line, "%*s %x %x %llx=%llx %x", &fresh, &kit, &from, &to, &own_base) >= 4) {
-        snprintf(out, sizeof out, "stream test: ownkit: %s", add_own_kit(fresh, kit, from, to, own_base).c_str());
-    } else if (n >= 2 && !strcmp(cmd, "register")) {
-        const uint32_t raw = raw_entry(a);
-        uint32_t str = 0xFFFFFFFF;
-        if (raw != 0xFFFF)
-            reinterpret_cast<uint32_t* (*)(uint32_t*, uint32_t)>(g_base + 0x258E220)(&str, raw);
+    if (n >= 2 && !strcmp(cmd, "register")) {
+        uint32_t raw = 0xFFFF;
+        const uint32_t str = register_model_file(a, raw);
         snprintf(out, sizeof out, "stream test: register %s -> raw entry %u, str %u", a, raw, str);
     } else if (n == 3 && !strcmp(cmd, "replace")) {
         const uint64_t h = strtoull(a, nullptr, 16);
@@ -566,29 +476,9 @@ void stream_test_line(const char* line)
                  "stream test: replace %016llX (str %u, loaded %d, old handle %08X) with %s -> raw entry %u",
                  (unsigned long long)h, str, int(loaded), old, b, raw);
     } else if (n == 3 && !strcmp(cmd, "addslot")) {
-        // 1.1.3 copy research: "addslot <hash> <path>" gives a hair strand file (store 88) a slot of its own under a
-        // new hash, as RegisterStreamingFile 0x258E220 does for the types it knows (.strands is not one of them)
         const uint64_t h = strtoull(a, nullptr, 16);
-        const uint32_t raw = raw_entry(b);
-        uint32_t str = str_of(h, 88);
-        void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
-        uintptr_t devices = 0, vt = 0, add = 0, name_fn = 0;
-        if (str == 0xFFFFFFFF && raw != 0xFFFF && module && rd(g_base + 0x98D4B30, devices) && devices &&
-            rd(reinterpret_cast<uintptr_t>(module), vt) && rd(vt + 0xE0, add)) {
-            void* dev = reinterpret_cast<void* (*)(uintptr_t, uint32_t)>(g_base + 0x4EFC9F0)(devices, raw);
-            uintptr_t dvt = 0;
-            uint32_t name32 = 0;
-            if (dev && rd(reinterpret_cast<uintptr_t>(dev), dvt) && rd(dvt + 0x2B0, name_fn))
-                name32 = reinterpret_cast<uint32_t (*)(void*, uint32_t)>(name_fn)(dev, raw);
-            uint32_t slot = 0;
-            reinterpret_cast<void (*)(void*, uint32_t*, uint32_t, uint64_t)>(add)(module, &slot, name32, h);
-            uint32_t base = 0;
-            rd(reinterpret_cast<uintptr_t>(module) + 8, base);
-            reinterpret_cast<uint32_t* (*)(uint32_t, uint32_t*, uint32_t)>(g_base + 0x4D9EDB0)(base, &str, slot);
-            uint32_t s2 = str;
-            reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, raw);
-            reinterpret_cast<void (*)(uint32_t, uint8_t)>(g_base + 0x55AEC40)(str, 1);
-        }
+        uint32_t raw = 0xFFFF;
+        const uint32_t str = add_strand_slot(h, b, raw);
         snprintf(out, sizeof out,
                  "stream test: addslot %016llX (store 88) for %s -> raw entry %u, str %u, found again %u",
                  (unsigned long long)h, b, raw, str, str_of(h, 88));
@@ -600,43 +490,39 @@ void stream_test_line(const char* line)
                 reinterpret_cast<void (*)(uint32_t*, uint32_t)>(g_base + 0x5561790)(&s2, r.second);
                 ++k;
             }
-        for (const auto& w : g_kit_words)
-            write_mem(w.first, &w.second, sizeof w.second);
-        const uint8_t empty = 0x80;
-        for (uintptr_t c : g_own_kit_ctrl)
-            write_mem(c, &empty, 1);
-        {
-            std::lock_guard<std::mutex> l(g_own_kits_mx);
-            g_own_kits.clear();
-        }
-        snprintf(out, sizeof out,
-                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model, %zu own "
-                 "kits left the store",
-                 k, g_replaced.size(), g_kit_words.size(), g_own_kit_ctrl.size());
-        g_own_kit_ctrl.clear();
+        snprintf(out, sizeof out, "stream test: %d of %zu replaced slots got their own file back", k,
+                 g_replaced.size());
         g_replaced.clear();
-        g_kit_words.clear();
-    } else if (n == 3 && !strcmp(cmd, "kitmodel")) {
-        // 1.1.3 copy research: "kitmodel <kit> <from>=<to>" points the kit's parts at another model directly (no
-        // pair, no replacement route in between); "restore" puts them back
-        unsigned kit = 0;
-        unsigned long long from = 0, to = 0;
-        int k = 0;
-        if (sscanf(a, "%x", &kit) == 1 && sscanf(b, "%llx=%llx", &from, &to) == 2) {
-            const uintptr_t rec = kit_record(kit);
-            uint32_t cnt = 0;
+    } else if (!strcmp(cmd, "kitparts") && n >= 2) {
+        // dev.291: a kit record's chain (kit -> base -> ...) with each record's part models, to check own kits
+        std::string text = "stream test: kitparts";
+        uint32_t k = uint32_t(strtoul(a, nullptr, 16));
+        for (int depth = 0; k && depth < 4; ++depth) {
+            const uintptr_t rec = kit_record(k);
+            char part[96];
+            snprintf(part, sizeof part, " | %08X rec %llX", k, (unsigned long long)rec);
+            text += part;
+            if (!rec)
+                break;
+            uint32_t base = 0, cnt = 0;
             uintptr_t parts = 0;
-            if (rec && rd(rec + 8, cnt) && rd(rec + 0x10, parts) && parts)
-                for (uint32_t i = 0; i < cnt && i < 16; ++i) {
-                    const uintptr_t at = parts + size_t(i) * 184 + 8;
-                    uint64_t m = 0;
-                    if (rd(at, m) && m == from && write_mem(at, &to, sizeof to)) {
-                        g_kit_words.push_back({at, from});
-                        ++k;
-                    }
+            if (!rd(rec + 4, base) || !rd(rec + 8, cnt) || !rd(rec + 0x10, parts))
+                break;
+            snprintf(part, sizeof part, " base %08X parts %u:", base, cnt);
+            text += part;
+            for (uint32_t i = 0; i < cnt && i < 6 && parts; ++i) {
+                uint32_t slot = 0;
+                uint64_t model = 0;
+                if (rd(parts + size_t(i) * 184, slot) && rd(parts + size_t(i) * 184 + 8, model)) {
+                    snprintf(part, sizeof part, " %08X=%016llX", slot, (unsigned long long)model);
+                    text += part;
                 }
+            }
+            k = base;
         }
-        snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
+        if (g_log)
+            g_log(text);
+        return;
     } else if (!strcmp(cmd, "state") && n >= 2) {
         snprintf(out, sizeof out, "stream test: state %s", load_state(strtoull(a, nullptr, 16)).c_str());
     } else {
@@ -680,7 +566,6 @@ bool never_swap(const char* path)
     return false;
 }
 std::vector<Repl> g_repl;
-std::string g_dir_utf8;
 // The slots of each model and body in list order, rebuilt when the list changes. dev.182: replaced_now and
 // listed_for walked all ~13,700 lines for every part of every kit; a refit of the worn and previewed kits after a
 // hairstyle preview asked them thousands of times and held one frame 130-180 ms (Vodka log 2026-12-15 21:03).
@@ -955,7 +840,6 @@ void notice_file_left_on_by_old_copy(Repl& r)
         g_log(line);
     }
 }
-// One slot of the list: gets the converted file or its own file back when the game does not hold it loaded.
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
 {
@@ -1515,12 +1399,6 @@ void body_fit_probe_log(const char* when)
               load_state(g_probe.from) + "; Lucia's grill " + load_state(0x9B29D574E588E437ull) + "; Jason's grill " +
               load_state(0x2767914AD41EAA07ull));
 }
-uint32_t body_fit_kit_copied_by(uint32_t kit)
-{
-    std::lock_guard<std::mutex> l(g_own_kits_mx);
-    const auto it = g_own_kits.find(kit);
-    return it == g_own_kits.end() ? 0 : it->second;
-}
 bool body_fit_probe_keeps() { return g_probe_keeps; }
 void body_fit_probe_end(uint32_t kit)
 {
@@ -1671,11 +1549,18 @@ bool body_fit_configure(uintptr_t image_base, bool on, void (*log)(const std::st
     }
     log_game_code_bytes(image_base);
     g_base = image_base;
+    copies_configure(image_base, log);
+    copies_set_on(g_on);
+    set_worn_kit_original(&copies_game_kit_of); // own kits in looks are read back as the game's kits
+    set_own_kits_of(&copies_own_kits_of);       // and taken off with the game's kits
     return true;
 }
 void body_fit_load_converted(const std::wstring& file) { body_fit_load_converted(file, false); }
 void body_fit_load_converted(const std::wstring& file, bool fresh)
 {
+    // 1.1.3: a model fitted for the other body that has a copy of its own (fit/copies.hpp) keeps the game's file in
+    // its own slot for every body: the copy carries the fit
+    copies_load_list(file);
     g_converted.clear();
     for (Repl& r : g_repl) // a reload of the list: slots back first
         if (r.ours) {
@@ -1730,7 +1615,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
             r.rig = uint8_t(rig);
             r.path = path;
             r.type = type;
-            r.never = never_swap(path);
+            r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
             r.fresh = fresh;
             g_repl.push_back(r);
             continue;
@@ -1740,7 +1625,7 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
             r.hash = a;
             r.rig = uint8_t(rig);
             r.path = path;
-            r.never = never_swap(path);
+            r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
             r.fresh = fresh;
             g_repl.push_back(r);
             continue;
@@ -1763,6 +1648,7 @@ std::vector<std::pair<std::string, bool>> g_add_lines;
 // and on once the slot is free); a new one is added.
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew)
 {
+    copies_add_lines(lines); // first: a part with a copy then keeps the game's file in its own slot
     std::lock_guard<std::mutex> l(g_reload_mx);
     for (std::string& x : lines)
         g_add_lines.emplace_back(std::move(x), renew);
@@ -1783,7 +1669,7 @@ static bool parse_repl(const char* line, Repl& r)
     r.hash = a;
     r.rig = uint8_t(rig);
     r.path = path;
-    r.never = never_swap(path);
+    r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
     return true;
 }
 static std::vector<uint64_t> g_fresh_models; // Models fitted during a run (g_mx), for the per-style notice
@@ -1851,6 +1737,7 @@ void body_fit_set(bool on)
     if (on && !g_on)
         body_fit_guard_clear_pause();
     g_on = on;
+    copies_set_on(on);
 }
 bool body_fit_list_skipped() { return g_list_skipped; }
 std::vector<uint64_t> body_fit_take_missing_models()
@@ -2093,11 +1980,10 @@ int body_fit_kit_model_count(uint32_t kit)
         cache[kit] = models;
     return models;
 }
+uintptr_t body_fit_kit_store_record(uint32_t kit) { return g_base ? KitLookup()(kit) : 0; }
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
 {
-    if (!g_base)
-        return false;
-    const uintptr_t rec = KitLookup()(kit);
+    const uintptr_t rec = body_fit_kit_store_record(kit);
     if (!rec)
         return false;
     uintptr_t props = 0;
@@ -3112,6 +2998,7 @@ void early_hook_pass()
         !reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88))
         return;
     need_load_saved(last_rig);
+    copies_early(last_rig); // the copies of last session's styles, before their looks are built
     if (!g_need_ready)
         return; // no saved list: the whole body's list is too much for this
     g_early_thread = true;
@@ -3151,6 +3038,9 @@ void body_fit_early_hook()
     if (now - last.load(std::memory_order_relaxed) < 250 || busy.test_and_set())
         return;
     last.store(now, std::memory_order_relaxed);
+    static std::atomic<bool> noted{false};
+    if (!noted.exchange(true, std::memory_order_relaxed))
+        start_watch_note("body fit: first early pass on the thread that reads the saved game");
     early_hook_pass();
     busy.clear();
 }
@@ -3430,6 +3320,10 @@ uint64_t body_fit_kit_clash(uint32_t kit, int body)
     uint64_t hit = 0;
     each_kit_repl(kit, [&](uint64_t m, uint32_t q) {
         const Repl& r = g_repl[q];
+        // 1.1.3-dev.366 (Nico 10:55 local: a test NPC stood naked): a ped of a body that has its own copy of the
+        // model draws the copy, never this slot; the guard took the female NPC's chops beard off for Jason's own fit
+        if (copies_has_copy(m, r.type, body))
+            return false;
         if (r.ours && r.rig != body) {
             hit = m;
             return true;

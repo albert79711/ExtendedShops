@@ -130,7 +130,7 @@ bool alert_tick(const vise::Host& host, double dt, bool in_shop)
         return true;
     }
     const char* how = "";
-    show_small(host, g_title, p.text, kAlertFallbackSeconds, false, &how);
+    show_small(host, g_title, p.text, kAlertFallbackSeconds, false, &how, true);
     log_warn(LogArea::Ui, "UI-W01", std::string("the game's alert could not be shown, notice shown as ") + how,
              {{"text", p.text}});
     return true;
@@ -165,7 +165,7 @@ void notify_tick(const vise::Host& host, double dt, bool in_shop)
     if (!player_in_game(host))
         return;
     const char* how = "";
-    const bool shown = show_small(host, g_title, p.text, kShownSeconds, in_shop, &how);
+    const bool shown = show_small(host, g_title, p.text, kShownSeconds, in_shop, &how, p.kind == Notice::Problem);
     std::lock_guard<std::mutex> g(g_mutex);
     for (auto it = g_queue.begin(); it != g_queue.end(); ++it)
         if (it->key == p.key) {

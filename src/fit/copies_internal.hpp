@@ -1,0 +1,69 @@
+#pragma once
+// Shared by the copies*.cpp units only (the list and its registration in copies.cpp, the game's lookups and the swap at
+// the look build in copies_hooks.cpp): what more than one of them uses.
+#include <atomic>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace extshops::copies_parts {
+
+// The body a look is built for (look object +0xB0, dev.240): Lucia and female NPCs, Jason and male NPCs. Rig numbers
+// as in converted.txt: 1 female, 2 male.
+constexpr uint64_t kFemaleLookKey = 0x3639210EAB791B13ull, kMaleLookKey = 0xAE1C116888BE974Aull;
+
+enum class CopyState : uint8_t { NotYet, Ready, Failed };
+
+struct CopyEntry {
+    uint64_t original = 0, copy = 0;
+    uint8_t rig = 0;
+    std::string path; // relative to the folder of converted.txt
+};
+
+// What a model copy hands to the game (lasting memory, see lasting_bytes) once it is registered.
+struct ModelCopyState {
+    std::atomic<CopyState> state{CopyState::NotYet};
+    std::atomic<uint64_t*> registry{nullptr}; // asset registry value: drawable, lo, hi, the original's fourth word
+    std::atomic<uint8_t*> data{nullptr};      // model data object (its parts list with the copies' strands)
+};
+struct StrandCopyState {
+    std::atomic<CopyState> state{CopyState::NotYet};
+    std::atomic<uint64_t*> lods{nullptr}; // the copy's LOD strands
+    std::atomic<uint32_t> lod_count{0};
+};
+
+// One converted.txt's copies. Never changed once published (the lookups read it from game threads without a lock);
+// only the states change. A new list replaces it and the old one stays in memory (a reader may still be in it).
+struct CopyList {
+    std::vector<CopyEntry> models, strands;
+    std::unique_ptr<ModelCopyState[]> model_state;
+    std::unique_ptr<StrandCopyState[]> strand_state;
+    std::unordered_map<uint64_t, uint32_t> model_of_copy, strand_of_copy;
+    std::unordered_map<uint64_t, uint32_t> model_of_original[3], strand_of_original[3]; // [rig]
+
+    // The copy of `model` for `rig` that is ready, or nullptr
+    const CopyEntry* ready_model(uint64_t model, int rig) const;
+};
+
+const CopyList* list_now(); // nullptr while there is none or copies are off
+extern uintptr_t g_base;
+extern std::atomic<uint32_t> g_ready_generation; // counts copies that became ready (own kits are made anew)
+
+// Memory handed to the game: VirtualAlloc'd, never given back, so it outlives this copy of the mod (a hot reload).
+uint8_t* lasting_bytes(size_t size);
+
+// ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
+// The game's functions behind the hooks (the original when not hooked); game thread or the game's own threads.
+uint64_t* asset_value_of(uint64_t model);                               // asset registry 0x257FE90
+uint8_t* model_data_of(uint64_t model);                                 // model data map 0x694620
+uint32_t strand_lods_of(uint64_t strand, uint64_t* out, uint32_t room); // strand LOD table 0x2BD1980
+// A kit seen in a look of `rig` whose copies are not registered yet: the tick registers them (NPCs).
+void note_kit_waiting(uint32_t kit, int rig);
+std::vector<std::pair<uint32_t, int>> take_kits_waiting();
+// The part models of a kit in the game's kit store (its base kits' too); false when it is not there. Any thread.
+bool kit_models(uint32_t kit, std::vector<uint64_t>& models);
+std::string hook_counts_text(); // "own kits 12, swapped 340 (female 300, male 40), ..." for the log
+
+} // namespace extshops::copies_parts

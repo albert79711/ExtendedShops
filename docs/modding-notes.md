@@ -53,13 +53,13 @@ Lists of every style item and NPC style the mod knows, with names, kinds, shops 
   bytes: 16 control bytes, 16 slots `{u32 hash, u32 record index, u32}`), +0x28 ready flag.
 - A tattoo's pose and camera in the studio come from `MISC::_GET_KIT_PROPERTY_VALUES`. Answering it for an own
   item of the same list gives foreign tattoos the right pose.
-- **NPC-only kits are streamed with NPCs.** The 30 Z-ROX "Tattoos/Face" kits are only in the kit store while an NPC
+- **NPC-only kits are streamed with NPCs.** The 30 "Tattoos/Face" kits (page 20) are only in the kit store while an NPC
   wearing them exists. Nine models together wear all of them: `g_m_m_m7mara_00`, `g_m_m_koltandassoc_00`,
   `cmp_weedg_f_00`, `csc_mom_msevn_m_00`, `g_m_m_koltandassoc_ldr_00`, `s_f_x_dt_tattoopatron_00`,
   `cmp_kdock_m_00`, `ie_gangi_f_00`, `s_f_x_pg_pearlhousesalon_00`. Ped model hash = first half of MurmurHash3 x64
   128 (seed 0) of the name; character kit = `joaat(name)`. `REQUEST_MODEL` loads the model but not its kits, and
   `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT` crashes when the kit is not in the store yet.
-- Barber beard items are not Z-ROX kits and have no kit category. Z-ROX pages for facial hair: 3 beards,
+- Barber beard items are not appearance-table kits and have no kit category. Style pages for facial hair: 3 beards,
   4 beard colours, 5 moustaches, 6 moustache colours.
 
 ## Purchases
@@ -382,6 +382,19 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
   game's templates with tints `FF FF FF` (unset) and draw nothing when worn alone; the game's own grills are kits
   made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
   kit, base, part count twice, parts pointer, category, +0x1C, tints.
+- Kit properties: record +0x30 points to entries of 24 bytes sorted by key (key, 0, u32 count twice, pointer to
+  u32 values), +0x38 two u16 counts. `2D497CDB` (joaat `kittype`) is `3AA5D196` (`garment`) on the kits the game
+  puts on and `F68E1EC3` on 103 templates its own kits are made from; `1C65C1AA` lists the part slots a kit shows
+  (`5E8B3D38`, made from `3B367C8F`, lists the template's five part slots); templates have none. The look build
+  leaves a template out on every ped: copies loop test 1.1.3-dev.401 put `3B367C8F` and `9CB0EAB2` on Jason and four
+  NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
+  alone (dev.406) did not keep them on, nor did the shown-slot list (407), the colour (408), all properties of
+  `11E6C54D` or palette names 0 (probe dev.409). With the whole record of `5E8B3D38` the template stayed on all six
+  peds. What that record lacks: the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68,
+  entries keyed e.g. `C4225827`) and the store's field +0x54 (`BA3CD19D` on `9CB0EAB2` in memory, 0 in the file and
+  on `5E8B3D38`). Part choice maps are on the parts of the 1271 kits other kits are made from and on no other kit.
+  The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their records own parts
+  without the choice maps, +0x54 0 and the colour of the game's grill made from them (1.1.3-dev.423).
 
 ## The ped pool (2026-12-15, dev.167)
 
@@ -393,6 +406,54 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
   loop at 0x33AE66); not used yet.
 
+## The barber's remove prompt (2026-12-16, 1.1.3-dev.301)
+
+- Every make-up, game or NPC, is held in inventory slot `D1845892`; the game marks one of them worn. The prompt
+  ("Remove Makeup" `F8C0D865`, action `184FA700`; nails "Remove Polish" `EF364213`) and its remove ask that slot's
+  children (`_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM`, 64-byte record: item +0x10, worn byte +0x28) and take the first
+  one marked worn (shared.cs func_60592A). The focus and press paths ask `ITEMDATABASE_FILLOUT_ITEM_INFO` of the
+  tile right before; the confirm asks it of `184FA700`. The game's dressing asks the same slot with the kit
+  category in the slot argument's high half.
+- func_43AD46 sets the prompt only on make-up (`4BDD4939`) and nails (`2610E645`) tiles and returns on any other
+  item without touching it. Its UI object: text field +0x98 (`_CREATE_LOCALIZED_TEXT` result, then
+  `_EVENTS_UI_NOTIFY_FIELD_CHANGED(&+0x98)`), shown bytes +0x90 and +0x91 (func_29B1BB / func_29B272, each told to
+  the UI with `_EVENTS_UI_NOTIFY_FIELD_CHANGED` on its own address).
+- After a remove the item-changed callback (reason `518E5C1C`) sets the prompt off by itself; a purchase (reasons
+  `C2BB4AFA`, `05A6C39D`) sets it on.
+
+## Per-character copies (2026-12-16, 1.1.3-dev.205 to dev.362)
+
+One model streams one file for everyone, so a style converted for the other body was either right on Jason or on
+Lucia. A copy is a model of its own: the converted file renamed with the same length (`_mr1_` -> `_fx1_` for the
+female copy, `_fr1_` -> `_mx1_` for the male one), its `<name>.#dr` string and the u32 `joaat(name)` key in the
+file patched (4-aligned; `hairbuzzcut_fx1` key at 0x6C0). Strand files stay as they are and are registered under the
+copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/copies_hooks.cpp`:
+
+- Asset registry, lookup 0x257FE90 (groups, table, hash), table at `[0x9DC62C8]`: value `{drawable, lo, hi, word}`.
+  The copy gets the original's value with the copy's own names (dev.205, dev.222).
+- Model data 0x694620 (hash, flags): object 0x40 bytes, +0x10 the list of a hair model's strand parts (u32 header,
+  count `(hdr >> 3) + (hdr & 7)`, then qword hashes; 0x110 bytes copied). The copy's list names the copied strands.
+- Strand LODs 0x2BD1980 (out `{pointer, count}`, strand hash): three LOD hashes (dev.231).
+- Files: `RegisterStreamingFile` 0x258E220 for the model (raw entry via the RawStreamer 0x7BC7FC0 vtable +0x2A8);
+  strands are refused there and go into store 88 with AddSlot (GetModule 0x55AEC90, vt+0xE0), SetObjectHandle
+  0x5561790 and SetResourceFlag 0x55AEC40.
+- Everything handed to the game for a copy lives in never-freed VirtualAlloc memory: after a hot reload the DLL's
+  globals are gone while the copy stays loaded (dev.307: bald).
+- A look's body: the look object of the build 0x2795BD0 holds at +0xB0 female `3639210EAB791B13` or male
+  `AE1C116888BE974A`. Each kit object of the look is filled by 0x3E4AB30 (store, kit, part, kit object; only caller
+  0x2792EEE). Swapping the kit there is not enough: the look's kit list (+0x190, u32 count +0x18C, 24-byte entries:
+  +0 kit, +8 part) and its items (u32 count +0x350, block pointers from +0x358, 16 entries of 8 bytes: u8 kind 4,
+  u32 item at +4) must name the same kit (dev.303, dev.308).
+- An own kit is the game kit's hash XOR `9E3779B9` (female) / `7F4A7C15` (male), its record the game's with the
+  copies in its parts and, where the base kit draws one, the own base kit at +4 (a variant drawn with the game's base
+  kit showed the base's parts, dev.233). The kit store's lookup 0x65FB0 answers it when the game's lookup misses.
+  Never put an own kit into the store's slots: the store rebuilds its record array when NPC outfits come and go, and
+  a slot's record index then points into nothing (dev.341 crash at 0x3E47955).
+- The original model's slots keep the game's file from the start of the game; marking them later came too late once
+  a look held the slot (dev.341).
+- Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
+  player again every 0.6 s (dev.261).
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).
@@ -400,7 +461,7 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - Forcing `_INVENTORY_VALIDATE_ITEM_LIST` to 0 without the unlock check: "Purchased", but nothing booked.
 - Swapping the hairstyle the barber puts back on when leaving the chair: the game dresses from the inventory again
   later.
-- Z-ROX tattoo zones (sub pages) for NPC tattoos: they do not match the studio's zones; the kit category does.
+- Head tattoo pages (20-23) for NPC tattoos: they do not match the studio's zones; the kit category does.
 - Unloading a hot-reloaded plugin while game threads may still be in its detours: pin the module and only disable
   the hooks.
 - Per-item texts through the text lookup, decided by the order of lookups: the menu looks a shared label up once and

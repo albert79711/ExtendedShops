@@ -15,9 +15,9 @@
 #include "shop/item_tables.hpp"
 #include "styles/tattoo_camera.hpp"
 #include "styles/hair_variants.hpp"
-#include "fit/skeleton_probe.hpp"
 #include "dev/game_dump.hpp"
 #include "dev/store_trace.hpp"
+#include "dev/template_probe.hpp"
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
 #include "dev/dev_triggers.hpp"
@@ -107,6 +107,7 @@ inline void log_ui(const std::string& t) { extshops::log_text_line(extshops::Log
 inline void log_update(const std::string& t) { extshops::log_text_line(extshops::LogArea::Update, t); }
 inline void log_reload(const std::string& t) { extshops::log_text_line(extshops::LogArea::Reload, t); }
 inline void log_dev(const std::string& t) { extshops::log_text_line(extshops::LogArea::Dev, t); }
+inline void log_shots(const std::string& t) { extshops::log_text_line(extshops::LogArea::Shots, t); }
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
 void load_random_options(const extshops::RuleSettings& s);

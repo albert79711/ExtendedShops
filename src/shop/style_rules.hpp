@@ -110,7 +110,7 @@ private:
     const std::vector<uint32_t>* seed_items_for(uint32_t list) const;
 
     struct ListInfo {
-        int kind = kNoKind;        // Z-ROX sub-page of most known items in it
+        int kind = kNoKind;        // style page of most known items in it
         size_t pool_size_used = 0; // size of the kind's pool when `extended` was built
         std::unique_ptr<std::vector<ListEntry>> extended;
     };

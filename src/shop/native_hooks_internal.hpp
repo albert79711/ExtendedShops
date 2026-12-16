@@ -19,7 +19,7 @@
 #include "generated/catalog_seed.hpp"
 #include "game/game_calls.hpp"
 #include "game/game_image.hpp"
-#include "game/hook_target.hpp"
+#include "game/hook_code.hpp"
 #include "styles/kept_styles.hpp"
 #include "shop/mod_picture.hpp"
 #include "dev/wheel_trace.hpp"
@@ -129,7 +129,7 @@ struct NpcKindTab {
     bool studio;    // a tattoo studio's row, else a barber's
     bool at_end;    // behind the row's tabs, else behind the first one (Nico 2026-12-11: always second)
     int group;      // every NPC style of this StyleGroup goes into the tab ...
-    uint64_t pages; // ... of these Z-ROX pages (bit per page); group -1: what fits the row's own items
+    uint64_t pages; // ... of these style pages (bit per page); group -1: what fits the row's own items
     const char* name;
     uint32_t own_tab = 0; // the row is a list without tabs in the game: the tab that takes the list's own items
     uint32_t after = 0;   // the tab goes behind this one (a tab of the same row listed before it), not by at_end
@@ -233,36 +233,6 @@ void detour_set_entries(NativeCallContext* c);
 
 // ---- native_hooks.cpp ------------------------------------------------------------------------------------------------
 bool developer();
-extern bool g_allow_rel_jump;
-template <typename Fn>
-bool hook_code(uintptr_t base, uint32_t rva, const uint8_t* code, size_t code_size, Fn detour, Fn* original,
-               const char* name, std::string& details)
-{
-    void* target = reinterpret_cast<void*>(base + rva);
-    // Another mod may have hooked the same function first (game/hook_target.hpp). MinHook chains onto its jump: our
-    // detour first, then theirs.
-    const auto* found = static_cast<const uint8_t*>(target);
-    const HookTarget kind = hook_target_kind(found, code, code_size);
-    const bool foreign = kind == HookTarget::kForeignJump || (g_allow_rel_jump && found[0] == 0xE9);
-    if (!foreign && kind != HookTarget::kGameCode) {
-        char bytes[80] = {};
-        int at = 0;
-        for (size_t i = 0; i < code_size && i < 16; ++i)
-            at += std::snprintf(bytes + at, sizeof bytes - at, " %02X", found[i]);
-        details += std::string(name) + ": code does not match this game build, left alone (found" + bytes + ")\n";
-        return false;
-    }
-    void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(detour), &trampoline);
-    if (st == MH_OK) {
-        *original = reinterpret_cast<Fn>(trampoline);
-        st = MH_QueueEnableHook(target);
-    }
-    details += std::string(name) + ": " +
-               (st == MH_OK ? (foreign ? "hooked (after another mod's hook)" : "hooked") : MH_StatusToString(st)) +
-               "\n";
-    return st == MH_OK;
-}
 
 // ---- native_hooks_ui.cpp ---------------------------------------------------------------------------------------------
 void hook_text_lookup(uintptr_t image_base, HookReport& r);

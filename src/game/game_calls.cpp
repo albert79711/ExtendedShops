@@ -516,10 +516,36 @@ TakeOff take_off_inventory_item(uint32_t inventory, uint32_t item, int64_t* game
     return TakeOff::Asked;
 }
 
+std::atomic<int (*)(uint32_t, uint32_t (&)[2])> g_own_kits_of{nullptr};
+
+void set_own_kits_of(int (*own_kits_of)(uint32_t kit, uint32_t (&own)[2])) { g_own_kits_of.store(own_kits_of); }
+
+namespace {
+
+// The kit and the own kits standing for it in looks of either body (inventory test 2026-12-16: female NPC nails and
+// piercing stayed on Jason after the remove tiles, his look held their copies)
+int kit_and_its_copies(uint32_t kit, uint32_t (&out)[3])
+{
+    out[0] = kit;
+    uint32_t own[2] = {0, 0};
+    const auto own_kits_of = g_own_kits_of.load();
+    const int n = own_kits_of ? own_kits_of(kit, own) : 0;
+    out[1] = own[0];
+    out[2] = own[1];
+    return 1 + n;
+}
+
+} // namespace
+
 bool remove_kit_from_ped(EntityHandle ped, uint32_t kit)
 {
     uint64_t res[4];
-    return kit && call_inventory(kRemoveKitFromPed, {ped.lo, ped.hi, kit}, res);
+    uint32_t kits[3];
+    const int n = kit ? kit_and_its_copies(kit, kits) : 0;
+    bool removed = false;
+    for (int i = 0; i < n; ++i)
+        removed = call_inventory(kRemoveKitFromPed, {ped.lo, ped.hi, kits[i]}, res) || removed;
+    return removed;
 }
 
 // What a ped wears, read from the ped itself the way PED::_REMOVE_OUTFIT_KIT_FROM_PED (inner 0x3E99E20) finds it:
@@ -553,8 +579,13 @@ Wearer wearer_of(EntityHandle ped)
 }
 } // namespace
 
+std::atomic<uint32_t (*)(uint32_t)> g_worn_kit_original{nullptr};
+
+void set_worn_kit_original(uint32_t (*original_of)(uint32_t)) { g_worn_kit_original.store(original_of); }
+
 bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<uint32_t>& parts)
 {
+    const auto original_of = g_worn_kit_original.load();
     kits.clear();
     parts.clear();
     const Wearer w = wearer_of(ped);
@@ -567,8 +598,11 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
         if (!chunk)
             break;
         const uint8_t* kit = *reinterpret_cast<uint8_t* const*>(chunk + (i % 3) * 0x28);
-        if (kit)
-            kits.push_back(*reinterpret_cast<const uint32_t*>(kit + 0x50));
+        if (kit) {
+            const uint32_t hash = *reinterpret_cast<const uint32_t*>(kit + 0x50);
+            const uint32_t original = original_of ? original_of(hash) : 0;
+            kits.push_back(original ? original : hash);
+        }
     }
     const uint32_t part_count = *reinterpret_cast<const uint32_t*>(list + 0x1FC);
     const auto* part = *reinterpret_cast<uint32_t* const* const*>(list + 0x200);
@@ -643,7 +677,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return false;
     const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
     const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
-    if (!pool || !readable(pool, 0x34))
+    // Remembered: three VirtualQuery calls per slice cost ~17 ms in the game's large regions (dev.271 log).
+    if (!pool || !readable_remembered(pool, 0x34))
         return false;
     size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
     size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
@@ -660,7 +695,8 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
         return true;
     }
     const uint32_t to = std::min(size, at + count);
-    if (!readable(words + at, size_t(to - at) * 4) || !readable(base + size_t(at) * stride, size_t(to - at) * stride))
+    if (!readable_remembered(words + at, size_t(to - at) * 4) ||
+        !readable_remembered(base + size_t(at) * stride, size_t(to - at) * stride))
         return false;
     for (; at < to; ++at) {
         if ((words[at] & mask) != mask)
@@ -898,7 +934,15 @@ bool insert_kit(uint32_t coll, uint32_t kit)
     return kit && call_bool(kInsertItem, {coll, (uint64_t(kKitRefTag) << 32) | kit});
 }
 
-bool remove_collection_item(uint32_t coll, uint32_t item) { return call_bool(kRemoveItem, {coll, item}); }
+bool remove_collection_item(uint32_t coll, uint32_t item)
+{
+    uint32_t kits[3];
+    const int n = kit_and_its_copies(item, kits);
+    bool removed = false;
+    for (int i = 0; i < n; ++i)
+        removed = call_bool(kRemoveItem, {coll, kits[i]}) || removed;
+    return removed;
+}
 
 uint32_t stored_outfit_of(uint32_t character, uint32_t* outfit)
 {

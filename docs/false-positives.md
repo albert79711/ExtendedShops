@@ -28,7 +28,7 @@ but each new release is a new file and may be flagged again.
 
 Short version (fields with a length limit):
 
-> ExtendedShops Setup is the open-source installer of a game mod (GPL-3.0, source:
+> ExtendedShops Setup is the installer of a source-available game mod (PolyForm Strict 1.0.0, source:
 > https://github.com/iMex6K/ExtendedShops, file built by GitHub Actions from tag vX.Y.Z). It copies the mod's files
 > into a game folder the user picks, backs up the game's saves first and can download the VISE loader from its
 > official GitHub release (checked against SHA-256). It is not packed or obfuscated. Please review the detection.
@@ -40,7 +40,7 @@ Long version (mail or free text field):
 > the file ExtendedShops-Setup-X.Y.Z.exe (SHA-256: <hash>) is detected as <detection name> by your engine
 > (VirusTotal: <link>). We believe this is a false positive.
 >
-> The file is the installer of ExtendedShops, an open-source mod for GTA VI (GPL-3.0). The complete source is public
+> The file is the installer of ExtendedShops, a source-available mod for GTA VI (PolyForm Strict 1.0.0). The complete source is public
 > at https://github.com/iMex6K/ExtendedShops (installer: tools/installer/installer.cpp), and the file is built by
 > GitHub Actions from the release tag (workflow .github/workflows/release.yml); the release page lists its SHA-256.
 >

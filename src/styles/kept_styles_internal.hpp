@@ -211,6 +211,10 @@ bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, 
 extern std::atomic<bool> g_grill_previewed;
 extern std::atomic<bool> g_grill_check_due;
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits);
+// A kept style this save no longer holds (replaced by a purchase or used up): left out of every look from now on, not
+// only after the next check of the inventory.
+void note_not_held_now(uint32_t model, uint32_t kit);
+void note_held_again(uint32_t model, uint32_t kit); // bought again: in the looks again
 extern uint64_t g_store_due;
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
@@ -229,13 +233,50 @@ bool is_base_lash_kit(uint32_t k);
 bool is_base_brow_kit(uint32_t k);
 bool is_base_face_kit(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
+// Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it
+size_t leave_base_face_kits_out(uint32_t coll, uint8_t face);
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh = false);
+// Kits just taken off the player: dressings of the next seconds leave them out of their copy of the ped, which the
+// game has not worked the removal into yet. Script thread only.
+void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits);
 void take_style_off_ped(EntityHandle ped, uint32_t item);
 std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
 void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+// kept_styles_copies_loop.cpp: copies_loop.request, several styles round after round on both characters and NPCs
+// kept_styles_inventory_test.cpp: inventory_test.request, one NPC style of every kind bought, checked, removed
+void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+// True when the game names no inventory place for the item or the game item it copies (brows): only the mod's list
+// keeps it. Asked once per item.
+bool has_no_inventory_place(uint32_t inventory, uint32_t item);
+void book_kept_styles_of(uint32_t model); // kept_styles.cpp: as a kept random look, what the inventory lacks
+void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+bool shot_mouth_wanted(); // kept_styles_shots.cpp: the Screenshots page holds the mouth open
+void shot_scenes_tick(const vise::Host& host, EntityHandle player,
+                      uint32_t model); // developer=1, kept_styles_shots.cpp
+// kept_styles_test_dressing.cpp: the dressing the developer tests share (copies loop, screenshot scenes).
+// One ped's look built, loaded and put on over several ticks.
+struct LookLoad {
+    uint32_t coll = 0;   // the look, loading
+    OutfitRequest req{}; // the game's load of it
+    bool have_req = false;
+    uint64_t since = 0;    // the load began
+    uint64_t retry_at = 0; // the game did not take a look: asked again from then on
+    int tries = 0;
+    std::vector<uint32_t> left_out; // kits the copy of the look did not take
+};
+enum class LookLoadResult { Busy, Applied, Failed, Refused };
+// The ped's look now as a collection to put back later (0: the game gave none).
+uint32_t save_test_look(EntityHandle ped);
+// One step: a copy of the ped's look with `kits` in it (their slot rivals out), or with `put_back` the look `saved`
+// (released and set to 0 once it is on). Busy until it is on (Applied), did not load within 8 s (Failed) or the game
+// refused it five times (Refused).
+LookLoadResult look_load_step(LookLoad& l, EntityHandle ped, uint32_t& saved, const std::vector<uint32_t>& kits,
+                              bool put_back);
+// Sets g_companion to the other character among the peds nearby; false when it is not there.
+bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t model);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
@@ -265,6 +306,7 @@ struct FilledCollection {
     bool beard_off = false;         // The look of the Clean Shaven tile: no beard goes in
     uint32_t held_tile = 0;         // A booked remove tile put in first: a pick only if more tiles follow
     uint64_t filled_ms = 0;         // when the game last put a kit into it
+    uint32_t first_kit = 0;         // the style the shop put in first (the tile the look is for)
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -286,6 +328,7 @@ extern std::atomic<bool> g_tie_hair_keys;
 bool tied_hair_in_use();
 bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
+void tied_hair_beside_tick();
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
@@ -695,6 +738,14 @@ extern std::atomic<uint64_t> g_uw_apply_at;
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 void restore_verify_tick(EntityHandle ped);
 void random_pad_tick(const vise::Host& host);
+std::string pad_name(uint16_t buttons); // "R3 + ←", PlayStation names on a PlayStation pad
+// kept_styles_shots_panel.cpp: the developer screenshot panel (developer=1), opened with R3 + left or Ctrl+Shift+P
+bool shot_panel_open();                  // any thread
+void shot_panel_toggle();                // pad thread
+void shot_panel_press(uint16_t pressed); // pad thread: buttons that went down while the panel shows
+// Pad thread, game window in front: `toggle` is the open / close combo; true while the panel takes the keys.
+bool shot_panel_keyboard(bool toggle, bool (*down)(int vk));
+void shot_panel_tick(const vise::Host& host); // script thread
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);
 struct GuardJob {
     EntityHandle ped{};
@@ -719,6 +770,9 @@ void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
 uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
+// The kits of `worn` (other than `leaving`) the game's kit store does not hold: a copy of the ped's look applied to it
+// would lose them (an NPC's own clothes or head can be such kits). Asks the game for each kit.
+std::vector<uint32_t> kits_a_look_copy_would_lose(const std::vector<uint32_t>& worn, uint32_t leaving);
 // Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
 // the guard is busy with another job (ask again next tick).
 bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);

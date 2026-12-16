@@ -1,5 +1,7 @@
 // Random mode's controls: the pad thread, the keyboard, the side panel's rows and their value changes.
 #include "styles/kept_styles_internal.hpp"
+
+#include "dev/dev_triggers.hpp"
 #include "game/thread_stop.hpp"
 
 namespace extshops {
@@ -76,6 +78,8 @@ void keyboard_keys(WORD pad_now)
     }
     const auto down = [](int vk) { return (GetAsyncKeyState(vk) & 0x8000) != 0; };
     const bool ctrl_shift = down(VK_CONTROL) && down(VK_SHIFT);
+    if (shot_panel_keyboard(ctrl_shift && down('P'), down))
+        return; // the developer screenshot panel has the keys while it shows
     // The random look's own combo (Controls tab): its modifiers, and none of the others, plus the key
     bool toggle_combo = false;
     {
@@ -180,7 +184,14 @@ void pad_thread_main()
         if (!(now & o.pad_hold))
             combo_used = false;
         uint16_t want = 0;
-        if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
+        if (shot_panel_open()) {
+            // The developer screenshot panel (kept_styles_shots_panel.cpp) has the pad while it shows
+            want = 0xF7FF;
+            if (o.pad_hold && (now & o.pad_hold) && (pressed & 0x0004))
+                shot_panel_toggle(); // the same combo closes it
+            else if (pressed)
+                shot_panel_press(pressed);
+        } else if (o.pad_hold && (now & o.pad_hold) == o.pad_hold && !both_sticks) {
             // The hold button itself reaches the game until a combo button joins it (before 1.0.33 it never
             // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
             // while it is held, not the whole D-pad.
@@ -190,7 +201,11 @@ void pad_thread_main()
             if (pressed & combo)
                 combo_used = true;
             want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
-            if (pressed & o.pad_toggle)
+            if (!random_on && o.pad_toggle != 0x0004 && (pressed & 0x0004) && dev_triggers()) {
+                combo_used = true;
+                want |= 0x0004;
+                shot_panel_toggle(); // R3 + left: the developer screenshot panel
+            } else if (pressed & o.pad_toggle)
                 g_pad_events.fetch_or(1);
             else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) &&
                      shop_menu_open())
@@ -333,8 +348,6 @@ void pad_thread_stop()
 
 bool g_in_loading = true; // the last 0.5 s check saw a loading screen (script thread)
 
-namespace {
-
 std::string pad_name(uint16_t b)
 {
     // Arrows for the D-pad (Segoe UI has them), names for the rest.
@@ -364,8 +377,6 @@ std::string pad_name(uint16_t b)
             out += (out.empty() ? "" : " + ") + std::string(n);
     return out.empty() ? "-" : out;
 }
-
-} // namespace
 
 std::atomic<int> g_include_change{-1};
 
@@ -638,7 +649,9 @@ void random_panel_tick()
         }
     }
     static int last = -1;
+    tick_step("random look panel: input");
     input_device_tick();
+    tick_step("random look panel: panel");
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
@@ -852,7 +865,7 @@ void random_panel_tick()
         // Only the key that hides the panel, the rest explains itself
         (keyboard ? std::string(">H|Hide this panel")
                   : ">" + pad_name(o.pad_hold) + " + " + pad_name(o.pad_hide) + "|Hide this panel");
-    if (overlay_side_panel("Random look", text)) {
+    if (overlay_side_panel("Random look", text, true)) {
         last = state;
         last_q = left_q;
     }
@@ -1072,6 +1085,7 @@ void random_pad_tick(const vise::Host& host)
     g_pad_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     pad_thread_start();
     random_panel_tick();
+    shot_panel_tick(host);
     {
         // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
         // (it held the look axes too); the pad mask hides every button from the game while the panel shows.

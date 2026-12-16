@@ -4,6 +4,7 @@
 #include "fit/convert.hpp"
 #include "game/log.hpp"
 #include "game/mod_files.hpp"
+#include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "plugin/release_info.hpp"
@@ -143,7 +144,7 @@ void check_own_files()
         bool needed; // false: only a small part of the mod is missing without it
     };
     static const OwnFile kFiles[] = {
-        {ModPlace::Top, L"logo.png", "The mod's logo in its window, messages and shop tiles.", true},
+        {ModPlace::Top, L"logo.png", "The picture on the mod's shop tiles.", true},
         {ModPlace::Top, L"symbol.png", "The mod's mark on its shop tabs.", true},
         {ModPlace::Converter, L"esconvert.exe",
          "Fits NPC styles to Jason's and Lucia's bodies. Without it nothing can be fitted.", true},
@@ -242,13 +243,22 @@ void read_fitted_list()
 
 void check_fitted_files_step()
 {
-    const uint64_t began = GetTickCount64();
+    // The performance counter: GetTickCount64 moves in steps of ~16 ms, so the 1 ms budget let a tick run up to
+    // 18 ms (1.1.3-dev.308 log, step "install check" after every hot reload).
+    LARGE_INTEGER freq{}, began{}, now{};
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&began);
     const std::wstring folder = mod_place(ModPlace::Converter);
-    for (size_t n = 0; g_fitted_at < g_fitted.size() && n < kFilesPerTick; ++n, ++g_fitted_at) {
+    for (size_t n = 0; g_fitted_at < g_fitted.size() && n < kFilesPerTick;) {
         if (!exists(folder + g_fitted[g_fitted_at]) && !g_fitted_missing++)
             g_first_missing = g_fitted[g_fitted_at];
-        if (n % 64 == 63 && static_cast<double>(GetTickCount64() - began) > kBudgetMs)
-            break;
+        ++n;
+        ++g_fitted_at;
+        if (n % 8 == 0) {
+            QueryPerformanceCounter(&now);
+            if (double(now.QuadPart - began.QuadPart) * 1000.0 / double(freq.QuadPart) > kBudgetMs)
+                break;
+        }
     }
 }
 
@@ -376,6 +386,10 @@ void install_check_tick()
         // one check per tick: all five in one tick held a frame 14-22 ms at every start (1.1.3-dev.251)
         constexpr void (*kFolderChecks[])() = {check_vise, check_own_files, check_conflicts, list_other_mods,
                                                read_fitted_list};
+        constexpr const char* kStepNames[] = {"install check: VISE", "install check: own files",
+                                              "install check: conflicts", "install check: other mods",
+                                              "install check: fitted list"};
+        tick_step(kStepNames[g_folder_step]);
         kFolderChecks[g_folder_step++]();
         if (g_folder_step < std::size(kFolderChecks))
             return;

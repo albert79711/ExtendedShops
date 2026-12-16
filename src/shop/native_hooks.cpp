@@ -1,9 +1,11 @@
 // The hooks on the shop natives and on engine functions: the unlock answers, the purchase checks, the item lookups,
 // and putting every native_hooks_* unit's detours in place (install_hooks).
 #include "shop/native_hooks_internal.hpp"
+#include "fit/copies.hpp"
 
 #include <cstring>
 
+#include "game/hook_count.hpp"
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
@@ -229,10 +231,6 @@ void log_once(const char* what, uint32_t key, uintptr_t caller, const char* resu
 
 bool developer() { return g_log && g_rules && g_rules->settings().developer; }
 
-// hook_code chains onto another mod's relative jump (E9) when the game's own code follows it (game/hook_target.hpp).
-// For one hook it takes any such jump: nothing of its function is known behind the first bytes.
-bool g_allow_rel_jump = false;
-
 namespace {
 
 // The game's transaction check "is this unlock flag satisfied" (item or required unlock, flag byte, transaction).
@@ -392,7 +390,7 @@ bool hook(uintptr_t base, const NativeSite& site, void* detour, Handler* origina
         return false;
     }
     void* trampoline = nullptr;
-    MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), detour, &trampoline);
+    MH_STATUS st = MH_CreateHook(reinterpret_cast<void*>(target), hook_counted(detour, site.name), &trampoline);
     if (st == MH_OK) {
         *original = reinterpret_cast<Handler>(trampoline);
         st = MH_QueueEnableHook(reinterpret_cast<void*>(target));
@@ -490,12 +488,16 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
     r.installed += hook_process_end(r.details);
     ++r.wanted;
+    // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
+    r.installed += copies_hook(image_base, r.details);
+    r.wanted += 6;
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)
         install_wheel_trace(image_base, g_log, r.details);
     if (g_wide_trace && g_log)
         install_wide_trace(image_base, g_log, r.details);
+    hook_count_seal(); // developer=1: the start watch's counting stubs become code before the hooks are enabled
     const MH_STATUS applied = MH_ApplyQueued();
     if (applied != MH_OK) {
         r.details += std::string("enabling the hooks failed: ") + MH_StatusToString(applied) + "\n";

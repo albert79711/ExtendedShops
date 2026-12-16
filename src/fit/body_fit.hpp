@@ -36,11 +36,18 @@ void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
 // The streaming index of a model in the drawable dictionary store (0xFFFFFFFF: no slot); research (store trace)
 uint32_t body_fit_str_index(uint64_t hash);
+uint32_t body_fit_str_index(uint64_t hash, uint32_t type); // type 4 models, 88 hair strands
+// A file beside converted.txt (fit/copies.hpp) gets a streaming slot of its own under `hash`: a model (type 4) under
+// the name of its file, a hair strand file (88) under the hash. A slot that is there already (a hot reload) is kept.
+// The streaming index, 0xFFFFFFFF when the game did not take the file. Game thread.
+uint32_t body_fit_register_copy_file(const std::string& relative_path, uint64_t hash, uint32_t type);
 // Part models a kit draws (variants through their base kit), -1 while it is not in the kit store; cached
 int body_fit_kit_model_count(uint32_t kit);
 // First value of property `key` of the kit's store record (properties: +0x30 entries, +0x38 u16 count,
 // entry 24 B = key, count at +8, value array at +16). false while the kit is not in the store or has no such key.
 bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value);
+// Address of the kit's record (0x58 bytes) in the kit store the game dresses from, 0 while it is not there.
+uintptr_t body_fit_kit_store_record(uint32_t kit);
 // Per kit: 1 = brings its own lashes, 2 = its own brows (NPC make-ups do); cached, no lock
 std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits); // Part models of a kit (no lock)
 void body_fit_note_shop_preview(uint32_t kit);                               // A preview by the shop (not the mod)
@@ -53,8 +60,6 @@ bool body_fit_style_missing(uint32_t kit);
 uint32_t body_fit_probe_begin(const std::wstring& dir);
 void body_fit_probe_log(const char* when);
 void body_fit_probe_end(uint32_t kit);
-// An own kit of the mod (a copy of a game kit drawing per-character model copies): the kit it copies, else 0
-uint32_t body_fit_kit_copied_by(uint32_t kit);
 bool body_fit_probe_keeps(); // the probe's kit stays on afterwards ("keep" in the request line)
 // Developer: plugins\\ExtendedShops\\stream_test.request (register / replace / restore / state lines), game thread.
 void body_fit_stream_test(const std::wstring& dir);

@@ -65,7 +65,7 @@ void dump_style_data(const vise::Host& host, const std::wstring& path)
     for (uint32_t key : kUnsoldStyleItems)
         dump_item(key, "unsold  ");
 
-    text += "\r\nZ-ROX appearance pieces: hash group sub_page  kit_exists  key_valid\r\n";
+    text += "\r\nAppearance table kits: hash group sub_page  kit_exists  key_valid\r\n";
     for (const AppearanceItem& a : kAppearanceItems) {
         std::snprintf(line, sizeof line, "%08X %u %u  kit %d  key %d\r\n", a.hash, static_cast<unsigned>(a.group),
                       a.sub_page, c.yes(kDoesKitExist, {0, a.hash}), c.yes(kIsKeyValid, {a.hash, 0}));

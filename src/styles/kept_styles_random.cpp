@@ -430,6 +430,27 @@ void hair_warm_tick(bool in_game)
     }
 }
 
+namespace {
+
+// dev.453 (Nico 2026-12-16 15:18: no eyebrows after a random roll): a leftover brow make-up (FEA19074, booked by a
+// screenshot scene) had the own base brows out of the look; the watch takes it off the ped outside a dressing, so
+// nothing put the base brows back. The own brows and lashes it stood in for go back on in one dressing.
+void put_own_face_back_after_leftovers(EntityHandle ped, const std::vector<uint32_t>& removed)
+{
+    if (removed.empty())
+        return;
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const std::vector<uint32_t> face = base_face_kits_for(model, removed);
+    if (face.empty())
+        return;
+    g_put_on_extra.insert(g_put_on_extra.end(), face.begin(), face.end());
+    g_take_off.insert(g_take_off.end(), removed.begin(), removed.end());
+    log_random("random look: a leftover brought its own brows or lashes, %zu own base kits go back on", face.size());
+    start_dressing(ped, model, true);
+}
+
+} // namespace
+
 // See apply_random_look. Every 400 ms while the window is open; logs what it took off once at the end.
 void roll_enforce_tick(EntityHandle ped, bool in_game)
 {
@@ -455,6 +476,7 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         g_hair_checked = true;
         log_hair_after_roll(ped);
     }
+    std::vector<uint32_t> removed;
     for (uint32_t kit : worn_style_kits(ped, g_enforce_groups)) {
         uint32_t item = 0;
         StyleGroup grp{};
@@ -470,7 +492,9 @@ void roll_enforce_tick(EntityHandle ped, bool in_game)
         if (g_enforce_removed < 3)
             log_random("random look: leftover %08X (group %d) taken off after the roll", kit, static_cast<int>(grp));
         ++g_enforce_removed;
+        removed.push_back(kit);
     }
+    put_own_face_back_after_leftovers(ped, removed);
 }
 
 namespace {
