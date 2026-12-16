@@ -16,7 +16,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Remove Makeup at the barber only removes the make-up of the open tab
 - NPC fingernails and toenails can be worn at the same time
 - The Setup updates itself
-- New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
+- New licence: PolyForm Strict 1.0.0
 
 Restart needed: yes
 
@@ -28,8 +28,8 @@ Restart needed: yes
 - The log says why bought styles left the character's look and what put them back on
 - After a crash, converted styles are switched off only if the game crashed while loading one; the message says what
   happened and how to switch them on again
-- New licence: PolyForm Strict 1.0.0, free to play, source to read, no re-uploads or reuse; see the terms of use
-  (`docs/TERMS.md`). 1.1.2 and older stay under GPL-3.0
+- From 1.2.0 the mod is under PolyForm Strict 1.0.0: free to play, source to read, no re-uploads or reuse (terms of
+  use: `docs/TERMS.md`). Versions up to 1.1.2 were under GPL-3.0
 
 ### Shops
 
@@ -68,7 +68,6 @@ Restart needed: yes
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
   - Fixed a removed NPC make-up staying in the save
   - Fixed styles staying on when two remove tiles were used one right after the other
-  - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
   - Fixed NPCs in the street losing clothes or their head after a visit to the barber
   - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
   - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
