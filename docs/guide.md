@@ -615,11 +615,10 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 <img src="images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
 
-- **A few styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason and
-  Lucia, and most look right. A few still don't: hair can float or clip, or grillz sit in the wrong place.
-- **Lucia after a male NPC beard:** once you take the beard off again, a black shadow can stay along her jaw.
+- **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
+  and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
+  the wrong place.
 - **Lucia's grill on Jason:** a grill of Lucia's bought for Jason can stay invisible.
-- **Random look:** the hair length setting is not always followed.
 
 <a name="help-sorting"></a>
 
