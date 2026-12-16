@@ -25,7 +25,7 @@ namespace extshops {
 
 namespace {
 
-enum class InventoryStep { Off, Bought, Removed, PutBack };
+enum class InventoryStep { Off, Bought, Removing, Removed, PutBack };
 
 struct TestStyle {
     const char* kind;
@@ -36,6 +36,8 @@ struct InventoryTest {
     InventoryStep step = InventoryStep::Off;
     uint64_t since = 0;
     uint64_t next_look = 0;
+    size_t tiles_used = 0; // remove tiles used so far, one every 4 s as a player would
+    std::vector<uint32_t> tiles_done;
     uint32_t model = 0;
     uint32_t inventory = 0;
     std::vector<TestStyle> styles;
@@ -162,16 +164,20 @@ bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, cons
     return all;
 }
 
-// Every remove tile of the shops, as if bought
-void remove_with_every_tile(const vise::Host& host, EntityHandle player, uint32_t model)
+// The next remove tile of the shops, as if bought. False when every tile was used.
+bool use_next_remove_tile(const vise::Host& host, EntityHandle player, uint32_t model, InventoryTest& t)
 {
-    std::vector<uint32_t> done;
-    for (const ResetAction& a : kResetActions)
-        if (a.item && std::find(done.begin(), done.end(), a.item) == done.end()) {
-            done.push_back(a.item);
-            remove_styles(host, player, model, a.item, true);
-        }
-    log("inventory test: %zu remove tiles used", done.size());
+    for (; t.tiles_used < std::size(kResetActions); ++t.tiles_used) {
+        const ResetAction& a = kResetActions[t.tiles_used];
+        if (!a.item || std::find(t.tiles_done.begin(), t.tiles_done.end(), a.item) != t.tiles_done.end())
+            continue;
+        t.tiles_done.push_back(a.item);
+        ++t.tiles_used;
+        log("inventory test: remove tile %08X used", a.item);
+        remove_styles(host, player, model, a.item, true);
+        return true;
+    }
+    return false;
 }
 
 // The character's mod styles the remove tiles took along, bought back
@@ -231,9 +237,17 @@ void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t m
         t.next_look = now + 5000;
         if (!check_test_styles(player, t, true, "after the purchase", now - t.since >= 60000) && now - t.since < 60000)
             return;
-        remove_with_every_tile(host, player, model);
-        t.step = InventoryStep::Removed;
+        t.step = InventoryStep::Removing;
+        t.since = 0;
+        return;
+    case InventoryStep::Removing:
+        if (now < t.since + 4000 || g_state != Dress::Idle)
+            return;
         t.since = now;
+        if (use_next_remove_tile(host, player, model, t))
+            return;
+        log("inventory test: %zu remove tiles used", t.tiles_done.size());
+        t.step = InventoryStep::Removed;
         return;
     case InventoryStep::Removed:
         if (now - t.since < 10000 || now < t.next_look || g_state != Dress::Idle)

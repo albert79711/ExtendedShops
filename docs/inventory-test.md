@@ -9,7 +9,7 @@ inventory and take it off again, for every kind of style.
    piercing) is bought the way a kept random look is: onto the mod's list, booked into the inventory, dressed.
 2. From 15 s on, every 5 s, each style is checked: inventory count, worn mark, on the player, on the mod's list.
    The results are written once all are right, or after a minute.
-3. Every remove tile of the shops is used, as if bought. From 10 s on the styles are checked again (count 0, not on
+3. Every remove tile of the shops is used, as if bought, one every 4 s. From 10 s on the styles are checked again (count 0, not on
    the player, not on the list), written once all are right or after 40 s.
 4. The character's own mod styles the tiles took along are bought back; 20 s later the log says how many of those
    the player wore before are on again.
