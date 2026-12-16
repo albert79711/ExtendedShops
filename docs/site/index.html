@@ -44,24 +44,21 @@
       <img src="images/site/hero-bg.webp" alt="" class="layer-bg">
     </div>
     <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" alt="Lucia with NPC face tattoos"></div>
-    <!-- the title card sits on the band, between the picture and the person; on wide screens the person stands to the right
-         of her place in the screenshot (--shift), so the title has room where the picture is darkened -->
-    <div class="absolute inset-x-0 top-[16%] z-[3] hidden md:block">
-      <div class="column">
-        <p class="kicker">A mod for GTA VI</p>
-        <h1 class="mt-[1.2vw] w-[36%]"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
-        <p class="tagline">All of Leonida's styles<span>in its own shops</span></p>
-        <ul class="facts"><li>5,000+ NPC styles</li><li>Jason and Lucia</li><li>No trainer menu</li></ul>
-      </div>
-    </div>
     <div class="scene-cut"></div>
   </div>
   <div class="column">
   <div class="md:hidden relative z-[8] -mt-16"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-16 w-auto logo-on-band">
     <p class="tagline tagline-small">All of Leonida's styles<span>in its own shops</span></p></div>
-  <div class="over-scene grid gap-6 lg:grid-cols-[1fr_26rem] items-start">
+  <!-- on wide screens the title, the box and the in-game pictures stand on the band, in front of the person -->
+  <div class="over-hero">
+    <div class="hidden md:block">
+      <p class="kicker">A mod for GTA VI</p>
+      <h1 class="hero-logo"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
+      <p class="tagline">All of Leonida's styles<span>in its own shops</span></p>
+    </div>
+    <div class="hero-grid">
     <div class="card p-6 md:p-7">
-      <p class="text-lg text-zinc-300 max-w-2xl">Hairstyles, tattoos, piercings, make-up, nails and grillz: Jason and Lucia
+      <p class="text-lg text-zinc-300">Hairstyles, tattoos, piercings, make-up, nails and grillz: Jason and Lucia
         can buy each other's styles and more than 5,000 that only NPCs wore. At the barber, the tattoo studio and the nail
         salon, priced and saved like the game's own items. No trainer menu.</p>
       <div class="mt-6 flex flex-wrap items-center gap-3">
@@ -95,18 +92,20 @@
   </div>
 </header>
 
-<nav class="sticky top-0 z-20 mt-4 bg-ground/90 backdrop-blur border-b border-zinc-800">
-  <div class="mx-auto max-w-7xl px-3 sm:px-5 flex items-center gap-6 overflow-x-auto whitespace-nowrap">
-    <a href="#" class="shrink-0"><img src="images/site/logo-word.svg" alt="ExtendedShops" class="h-4 w-auto"></a>
+<!-- the page's menu, drawn like the game's tab strip: a slanted plate that floats over the scenes, the shown section lit -->
+<nav class="menu-strip">
+  <div class="menu-plate">
+    <a href="#" class="menu-logo"><img src="images/site/logo-word.svg" alt="ExtendedShops" class="h-4 w-auto"></a>
     <span class="key-dark hidden sm:inline-grid">LB</span>
-        <a class="tab" href="#features">Features</a>
+    <a class="tab" href="#features">Features</a>
     <a class="tab" href="#screenshots">Screenshots</a>
     <a class="tab" href="#presets">Presets</a>
     <a class="tab" href="#install">Install</a>
     <a class="tab" href="#new">What's new</a>
     <a class="tab" href="#known-issues">Known issues</a>
+    <a class="tab" href="#faq">FAQ</a>
     <a class="tab" href="#help">Help</a>
-    <span class="key-dark hidden sm:inline-grid ml-auto">RB</span>
+    <span class="key-dark hidden sm:inline-grid">RB</span>
   </div>
 </nav>
 
@@ -145,14 +144,14 @@
       <div class="feature-body">
         <img src="images/shots/feat-lucia-braids.jpg" alt="Lucia with red braids" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">Every shop sells everything</h3>
-          <p class="mt-1 text-sm text-zinc-400">Barbers, tattoo studios and nail salons sell the whole range. Locked styles are for sale.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">Barbers, tattoo studios and nail salons sell the whole range. Locked styles are for sale.</p></div>
       </div>
     </article>
     <article class="feature plate-left md:mt-28">
       <div class="feature-body">
         <img src="screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">Jason and Lucia</h3>
-          <p class="mt-1 text-sm text-zinc-400">Each can buy the other's styles, in a tab of their own.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">Each can buy the other's styles, in a tab of their own.</p></div>
       </div>
     </article>
   </div>
@@ -163,14 +162,14 @@
       <div class="feature-body">
         <img src="screenshots/fit-before-after.jpg" alt="A style before and after the fit" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">Fitted to your body</h3>
-          <p class="mt-1 text-sm text-zinc-400">The mod converts styles from your own game files, so they sit on Jason and Lucia.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">The mod converts styles from your own game files, so they sit on Jason and Lucia.</p></div>
       </div>
     </article>
     <article class="feature plate-left md:mt-28">
       <div class="feature-body">
         <img src="images/shots/feat-lucia-pink.jpg" alt="Lucia with pink hair" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">In your save</h3>
-          <p class="mt-1 text-sm text-zinc-400">Bought, ticked and saved like the game's items. Load a save and the look is there.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">Bought, ticked and saved like the game's items. Load a save and the look is there.</p></div>
       </div>
     </article>
   </div>
@@ -185,21 +184,21 @@
       <div class="feature-body">
         <img src="screenshots/random-look.jpg" alt="The random look" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">Random look</h3>
-          <p class="mt-1 text-sm text-zinc-400">A new look at the press of a button, free. Yours comes back after.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">A new look at the press of a button, free. Yours comes back after.</p></div>
       </div>
     </article>
     <article class="feature plate-left">
       <div class="feature-body">
         <img src="screenshots/menu.jpg" alt="The mod's menu" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">The mod's menu</h3>
-          <p class="mt-1 text-sm text-zinc-400">Presets, prices, shops, controls and conversion, in the pause menu.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">Presets, prices, shops, controls and conversion, in the pause menu.</p></div>
       </div>
     </article>
     <article class="feature plate-right">
       <div class="feature-body">
         <img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos tiles" loading="lazy" class="feature-shot zoom">
         <div class="feature-plate"><h3 class="text-lg font-semibold">Off again any time</h3>
-          <p class="mt-1 text-sm text-zinc-400">One tile in the shop or the menu takes the mod's styles off.</p></div>
+          <p class="mt-1 text-sm text-zinc-200">One tile in the shop or the menu takes the mod's styles off.</p></div>
       </div>
     </article>
   </div>
@@ -224,6 +223,9 @@
   </div>
   <div class="column over-scene over-person">
   <p class="lead md:hidden">The styles sit in the menus you already know</p>
+  <div class="rail-box">
+  <button class="rail-arrow rail-prev" type="button" aria-label="Previous screenshots"><svg viewBox="0 0 16 16" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg></button>
+  <button class="rail-arrow rail-next" type="button" aria-label="Next screenshots"><svg viewBox="0 0 16 16" class="size-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg></button>
   <div class="rail" tabindex="0" aria-label="Screenshots, scroll sideways">
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/barber-npc-tab.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>The NPCs tab at the barber, NPC Hairstyle 455 on Jason</p></figcaption></div></figure>
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/partner-tab.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>Lucia's hairstyles in Jason's barber</p></figcaption></div></figure>
@@ -234,6 +236,8 @@
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/piercings.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>NPC piercings</p></figcaption></div></figure>
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/grillz.jpg" alt="" loading="lazy"><figcaption class="shot-label"><p>NPC grillz</p></figcaption></div></figure>
     <figure class="feature shot"><div class="feature-body"><img class="feature-shot zoom" src="screenshots/random-loop.gif" alt="The random look in a loop" loading="lazy"><figcaption class="shot-label"><p>The random look, a new look every few seconds</p></figcaption></div></figure>
+  </div>
+  <div class="rail-progress" aria-hidden="true"><span></span></div>
   </div>
 </div>
 </section>
@@ -284,7 +288,15 @@
           <li>Change it any time later</li></ul></div>
     </div>
   </div>
-  <p class="mt-4 text-sm text-zinc-400">Every setting and ini switch: <a href="https://github.com/iMex6K/ExtendedShops/wiki/Settings">Settings in the wiki</a>.</p>
+  <div class="note mt-6 text-sm">
+    <p class="font-medium text-zinc-100">Not part of any preset, set in the mod's menu</p>
+    <ul class="mt-2 grid gap-x-8 gap-y-1.5 text-zinc-300 sm:grid-cols-2 lg:grid-cols-3 dot-list">
+      <li>Random look, its style presets and its keys</li><li>Which kinds of styles the mod adds</li>
+      <li>NPC brows at the barber</li><li>Hair variants on one tile or a tile each</li>
+      <li>Remove entries in the shops</li><li>Messages and the update check</li>
+    </ul>
+    <p class="mt-3 text-zinc-400">Every setting and ini switch: <a href="https://github.com/iMex6K/ExtendedShops/wiki/Settings">Settings in the wiki</a>.</p>
+  </div>
 </div>
 </section>
 
@@ -297,12 +309,12 @@
     <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" alt="Jason with long NPC braids" loading="lazy"></div>
     <div class="scene-title">
       <div class="column"><div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
-        <p class="lead-on-scene">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p></div>
+        <p class="lead-on-scene">Download, run, play. The setup backs up your saves before it installs.</p></div>
     </div>
     <div class="scene-cut"></div>
   </div>
   <div class="column over-scene over-person">
-  <p class="lead md:hidden">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p>
+  <p class="lead md:hidden">Download, run, play. The setup backs up your saves before it installs.</p>
   <ol class="grid gap-4 md:grid-cols-3">
     <li class="card p-6"><span class="key">1</span><h3 class="mt-3 text-lg font-semibold">Download</h3>
       <p class="mt-1 text-sm text-zinc-400"><code>ExtendedShops-Setup-{{VERSION}}.exe</code> from the
@@ -313,7 +325,7 @@
     <li class="card p-6"><span class="key">3</span><h3 class="mt-3 text-lg font-semibold">Start the game</h3>
       <p class="mt-1 text-sm text-zinc-400">Pick a preset. Then walk into any barber, tattoo studio or nail salon.</p></li>
   </ol>
-  <div class="mt-4 grid gap-4 md:grid-cols-2">
+  <div class="mt-4 max-w-3xl">
     <div class="note text-sm text-zinc-300"><p class="font-medium text-zinc-100">Update</p>
       <p class="mt-1 text-zinc-400">The mod tells you at game start when a new release is out and installs it after you
         say yes. Your settings stay.</p>
@@ -321,11 +333,6 @@
       <p class="mt-1 text-zinc-400">In the mod's menu, <b class="text-zinc-200">Remove styles → Remove all styles of the
         mod</b> for Jason and Lucia and save. Then run <b class="text-zinc-200">Uninstall ExtendedShops</b> from Windows'
         Installed apps. <a href="https://github.com/iMex6K/ExtendedShops/wiki/Installation">More in the wiki</a></p></div>
-    <div class="note text-sm"><p class="font-medium text-pink-500">Virus scanner warning?</p>
-      <p class="mt-1 text-zinc-400">A few scanners flag the setup with heuristic hits (no known malware), because it
-        carries programs inside, writes into your runner folder and is not code-signed. The source and the build are
-        public, the release page shows each file's SHA-256 and the release notes link the VirusTotal results.
-        <a href="https://github.com/iMex6K/ExtendedShops/wiki/Installation#install">Details</a></p></div>
   </div>
 </div>
 </section>
@@ -348,6 +355,29 @@
   </div>
 </section>
 
+<!-- Questions people ask, folded -->
+<section id="faq" class="column pt-20">
+  <h2 class="section-title">FAQ</h2>
+  <div class="mt-8 grid gap-3 max-w-4xl">
+    <details class="faq"><summary>Why does my virus scanner warn about the setup?</summary>
+      <p>A few scanners flag it with heuristic hits (no known malware), because it carries programs inside, writes into
+        your runner folder and is not code-signed. The source and the build are public, the release page shows each
+        file's SHA-256 and the release notes link the VirusTotal results.
+        <a href="https://github.com/iMex6K/ExtendedShops/wiki/Installation#install">Details</a></p></details>
+    <details class="faq"><summary>Are my saves safe?</summary>
+      <p>The setup copies your saves into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.
+        To leave the mod, take its styles off first (mod menu, <b>Remove styles</b>) and save, then uninstall.</p></details>
+    <details class="faq"><summary>Does it work online?</summary>
+      <p>No. It is a single-player mod for a larp-based runner.</p></details>
+    <details class="faq"><summary>Does it work with other mods?</summary>
+      <p>Mostly. When another mod dresses your character, ExtendedShops steps back. The mod's Install page in its menu
+        and the setup name mods known to get in the way. <a href="https://github.com/iMex6K/ExtendedShops/wiki">More in the wiki</a></p></details>
+    <details class="faq"><summary>Why do some styles sit wrong?</summary>
+      <p>NPC styles are made for NPC bodies. The mod converts them from your own game files so they fit Jason and
+        Lucia; the <b>Conversion</b> page shows the progress. The Lite preset skips it, so more styles sit wrong there.
+        A style that still looks wrong can be reported from the shop.</p></details>
+  </div>
+</section>
 <!-- Help -->
 <section id="help" class="pt-20">
   <div class="scene pt-10 md:pt-24">
@@ -400,8 +430,8 @@
 </dialog>
 
 <!-- The menu's controls line, as links -->
-<div class="fixed bottom-0 inset-x-0 z-20 hidden md:block bg-ground/55 backdrop-blur-md border-t border-white/10">
-  <div class="px-8 py-3 flex justify-end gap-7 text-lg font-medium">
+<div class="controls">
+  <div class="flex gap-7 text-lg font-medium">
     <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/releases/latest">Download <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg></span></a>
     <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 5.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M8 12.6v.1"/></svg></span></a>
     <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="#">Top <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5V3M4.5 6.5 8 3l3.5 3.5"/></svg></span></a>
@@ -426,30 +456,6 @@
   })();
 </script>
 <script>
-  // depth like a loading screen: the picture band and the person move apart a little while scrolling; nothing moves
-  // for people who asked their system for less motion
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const scenes = [...document.querySelectorAll(".scene")];
-    let queued = false;
-    const draw = () => {
-      queued = false;
-      const view = innerHeight;
-      for (const scene of scenes) {
-        const box = scene.getBoundingClientRect();
-        if (box.bottom < 0 || box.top > view) continue;
-        const near = (box.top + box.height / 2 - view / 2) / view; // -1 .. 1 around the middle of the window
-        // a few pixels, scaled with the scene: more would show the filled-in place behind the person
-        const k = box.width / 1920;
-        scene.style.setProperty("--bg-y", `${near * 16 * k}px`);
-        scene.style.setProperty("--fig-y", `${near * -6 * k}px`);
-      }
-    };
-    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
-    addEventListener("scroll", ask, { passive: true });
-    addEventListener("resize", ask);
-    draw();
-  }
-
   // the hero's in-game pictures change every few seconds (not for people who asked for less motion)
   const slides = [...document.querySelectorAll(".slider img")];
   if (slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -461,6 +467,47 @@
     }, 4000);
   }
 
+  // the screenshots: arrows, dragging with the mouse, and a step every few seconds with a bar that fills up to it;
+  // a hand on the rail pauses it
+  (function () {
+    const rail = document.querySelector(".rail"), bar = document.querySelector(".rail-progress span");
+    if (!rail) return;
+    const step = () => rail.querySelector(".shot").getBoundingClientRect().width + 32;
+    const go = (dir) => {
+      const end = rail.scrollWidth - rail.clientWidth - 4;
+      if (dir > 0 && rail.scrollLeft >= end) rail.scrollTo({ left: 0, behavior: "smooth" });
+      else if (dir < 0 && rail.scrollLeft <= 4) rail.scrollTo({ left: end + 4, behavior: "smooth" });
+      else rail.scrollBy({ left: dir * step(), behavior: "smooth" });
+    };
+    document.querySelector(".rail-prev").addEventListener("click", () => { go(-1); restart(); });
+    document.querySelector(".rail-next").addEventListener("click", () => { go(1); restart(); });
+    let dragging = false, from = 0, start = 0, moved = false;
+    rail.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") return; dragging = true; moved = false;
+      from = e.clientX; start = rail.scrollLeft; rail.classList.add("dragging"); });
+    addEventListener("pointermove", (e) => { if (!dragging) return; if (Math.abs(e.clientX - from) > 5) moved = true;
+      rail.scrollLeft = start - (e.clientX - from); });
+    addEventListener("pointerup", () => { if (!dragging) return; dragging = false; rail.classList.remove("dragging");
+      const s = step(); rail.scrollTo({ left: Math.round(rail.scrollLeft / s) * s, behavior: "smooth" }); restart(); });
+    rail.addEventListener("click", (e) => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const every = 6000;
+    let timer = 0, paused = false;
+    function restart() {
+      clearTimeout(timer);
+      if (still) return;
+      bar.style.transition = "none"; bar.style.width = "0";
+      if (paused) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        bar.style.transition = `width ${every}ms linear`; bar.style.width = "100%"; }));
+      timer = setTimeout(() => { go(1); restart(); }, every);
+    }
+    const box = rail.closest(".rail-box");
+    box.addEventListener("pointerenter", () => { paused = true; restart(); });
+    box.addEventListener("pointerleave", () => { paused = false; restart(); });
+    rail.addEventListener("touchstart", () => { paused = true; restart(); setTimeout(() => { paused = false; restart(); }, 8000); }, { passive: true });
+    if (still) document.querySelector(".rail-progress").remove();
+    else new IntersectionObserver((entries) => { if (entries[0].isIntersecting) restart(); else clearTimeout(timer); }).observe(rail);
+  })();
   // every picture that opens full screen says so when the pointer is on it
   for (const img of document.querySelectorAll("img.zoom")) {
     const hint = document.createElement("span");

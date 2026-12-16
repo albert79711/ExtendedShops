@@ -51,29 +51,29 @@
   @media (width >= 48rem) { .scene { --bgw: 108%; --scale: .78; } }
   @media (width >= 48rem) { .scene-hero { --shift: .2; } }
   @media (prefers-reduced-motion: no-preference) {
-    .scene { animation: drift-phone 40s ease-in-out infinite alternate; }
-    @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 70s; } }
+    .scene { animation: drift-phone 28s ease-in-out infinite alternate; }
+    @media (width >= 48rem) { .scene { animation-name: drift; animation-duration: 48s; } }
   }
   .band { @apply relative overflow-hidden [clip-path:polygon(0_7%,100%_0,100%_93%,0_100%)]; }
   .layer-bg { @apply absolute max-w-none h-auto -bottom-6; left: calc((100% - var(--bgw)) / 2); width: var(--bgw);
-    transform: translateX(var(--drift));
-    translate: 0 var(--bg-y, 0); transition: translate .25s ease-out; }
+    transform: translateX(var(--drift)); }
   /* --left and --width: where the person stood, 0..1 of the picture's width (build_site.py, figures.json) */
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
     left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--shift, 0) + var(--width) * (1 - var(--scale)) / 2));
-    width: calc(var(--bgw) * var(--width) * var(--scale));
-    translate: 0 var(--fig-y, 0); transition: translate .25s ease-out; }
+    width: calc(var(--bgw) * var(--width) * var(--scale)); }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
-  /* the hero's title card: a small slanted kicker, the logo, the line in the logo's slanted caps, three facts */
+  /* the hero's title card: a small slanted kicker, the logo, the line in the logo's slanted caps; on wide screens it
+     stands on the band with the box and the in-game pictures right under it */
+  .over-hero { @apply relative z-[7] mt-6 md:-mt-[35vw]; }
+  .hero-logo { @apply mt-[1.2vw] w-[min(30rem,34%)]; }
+  .hero-grid { @apply mt-6 grid items-start gap-6 md:mt-[2.2vw] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] lg:grid-cols-[minmax(0,36rem)_minmax(0,22rem)]; }
   .kicker { @apply inline-block -skew-x-12 bg-pink-600 px-3 py-1 text-sm font-semibold text-white; box-shadow: 4px 4px 0 var(--color-ground); }
   .tagline { @apply mt-[1.6vw] -skew-x-12 text-[clamp(1.5rem,2.5vw,3.25rem)] font-semibold uppercase leading-[1.05] text-white;
     text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
   .tagline span { @apply block text-pink-500; }
   .tagline-small { @apply mt-4 text-2xl; }
-  .facts { @apply on-picture mt-[1.4vw] hidden lg:flex flex-wrap gap-x-5 gap-y-1 text-[clamp(.95rem,1vw,1.125rem)] font-medium text-white; }
-  .facts li + li::before { content: "/"; @apply mr-5 text-pink-500; }
   /* the navy edge at the foot of every scene, slanted like the band: the person's screenshot never shows its end */
   .scene-cut { @apply absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28 bg-ground [clip-path:polygon(0_40%,100%_0,100%_100%,0_100%)]; }
   /* what follows a scene starts over its person's lower half; after a section's scene it reaches far up, so the page
@@ -88,7 +88,7 @@
   .title-chip::after { content: ""; @apply mt-2 block h-1.5 w-24 bg-pink-600; box-shadow: 4px 4px 0 var(--color-ground); }
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
   .section-title { @apply text-3xl md:text-4xl font-semibold; }
-  .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
+  .lead { @apply mt-2 mb-8 text-zinc-300 text-lg; }
   /* a panel of the loading screens' HUD: dark glass with cut corners and a pink mark, no rounded box */
   .card { @apply relative overflow-hidden backdrop-blur-md;
     background: linear-gradient(160deg, rgba(44, 45, 60, .88), rgba(22, 23, 31, .92));
@@ -122,13 +122,34 @@
   .chapter-first { @apply mt-6; }
   .chapter-no { @apply -skew-x-12 text-7xl md:text-8xl font-semibold leading-none text-pink-600; }
   .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
-  .chapter-line { @apply mt-1 text-zinc-400; }
+  .chapter-line { @apply on-picture mt-1 font-medium text-zinc-100; }
   /* short points under a chapter's pictures */
   .also { @apply mt-14 grid gap-8 sm:grid-cols-2 lg:grid-cols-3; }
   /* the screenshots: one row you scroll sideways, like a console store's rail */
   .rail { @apply -mx-3 flex snap-x snap-mandatory gap-8 overflow-x-auto px-3 pt-8 pb-6 sm:-mx-5 sm:px-5
     [scrollbar-color:var(--color-pink-600)_transparent] [scrollbar-width:thin]; }
   .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
+  .rail.dragging { @apply cursor-grabbing snap-none select-none; }
+  .rail-box { @apply relative; }
+  /* the rail's arrows stand outside the text column on wide screens, on the pictures' edges on small ones */
+  .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
+    backdrop-blur-md transition-colors hover:bg-pink-600 hover:text-white; }
+  .rail-arrow svg { @apply skew-x-12; }
+  .rail-prev { @apply left-0 2xl:-left-20; }
+  .rail-next { @apply right-0 2xl:-right-20; }
+  @media (width >= 80rem) and (width < 96rem) { .rail-prev { left: -3.5rem; } .rail-next { right: -3.5rem; } }
+  .rail-progress { @apply mx-auto mt-2 h-1 w-48 bg-white/10; }
+  .rail-progress span { @apply block h-full w-0 bg-pink-600; }
+  /* a question of the FAQ: folded, a slanted plus, the answer under it */
+  .faq { @apply bg-ground/70 backdrop-blur-md border-l-4 border-transparent open:border-pink-600 transition-colors; }
+  .faq summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-zinc-100 hover:text-white; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; @apply -skew-x-12 text-2xl leading-none text-pink-500 transition-transform; }
+  .faq[open] summary::after { @apply rotate-45; }
+  .faq p { @apply px-5 pb-5 text-sm text-zinc-300; }
+  /* the menu's controls line at the bottom right, only as wide as its keys */
+  .controls { @apply fixed bottom-4 right-4 z-20 hidden md:block -skew-x-12 bg-ground/75 px-6 py-2.5 backdrop-blur-md; box-shadow: 6px 6px 0 rgba(16,17,24,.6); }
+  .controls > div { @apply skew-x-12; }
   /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
   .shot .feature-body::after { @apply hidden; }
   .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
@@ -147,8 +168,17 @@
   .slider img { @apply absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-700; }
   .slider img.on { @apply opacity-100; }
   .slider-label { @apply absolute left-3 top-4 z-[3] -skew-x-6 bg-ground px-3 py-1 text-sm font-medium text-white; }
-  .tab { @apply py-4 text-[15px] font-medium text-zinc-300 border-b-2 border-transparent hover:text-white hover:border-pink-600; }
-  .tab.on { @apply text-white border-pink-600; }
+  /* the page's menu: a slanted dark plate floating at the top, its tabs slanted plates, the shown one pink */
+  .menu-strip { @apply sticky top-3 z-20 mt-6 px-3 flex justify-center pointer-events-none; }
+  .menu-plate { @apply pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap -skew-x-12
+    bg-ground/80 px-4 py-2 backdrop-blur-md shadow-xl shadow-black/40 [scrollbar-width:none]; box-shadow: 6px 6px 0 rgba(16,17,24,.6); }
+  .menu-plate > * { @apply skew-x-12; }
+  .menu-logo { @apply mr-3 shrink-0; }
+  .tab { @apply relative px-3 py-1.5 text-[15px] font-medium text-zinc-300 transition-colors hover:text-white; }
+  .tab::before { content: ""; @apply absolute inset-0 -z-10 -skew-x-12 bg-transparent transition-colors; }
+  .tab:hover::before { @apply bg-white/10; }
+  .tab.on { @apply text-white; }
+  .tab.on::before { @apply bg-pink-600; }
   .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }
 }
 
