@@ -162,7 +162,7 @@ def done_band():
 def random_card():
     # The Random look card left of the mod window: a part of the random look panel screenshot
     pic = Image.open(os.path.join(ROOT, "docs", "screenshots", "random-panel.jpg")).convert("RGB")
-    cw, ch, fx, fy, zoom = 480, 400, 0.27, 0.45, 0.74
+    cw, ch, fx, fy, zoom = 480, 400, 0.32, 0.4, 0.95
     sh = pic.size[1] * zoom
     sw = sh * cw / ch
     x0 = min(max(pic.size[0] * fx - sw / 2, 0), pic.size[0] - sw)
