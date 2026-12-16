@@ -59,6 +59,8 @@ say in the pull request what you tried there.
   `tools/gen_gui_art.py`; a window redraws only when something changes.
 - A hot reload keeps the game's data the old copy changed (the shop trees): code that edits it finds the mod's own
   nodes there and never copies them. An open shop menu is redrawn by one tile hop.
+- State that holds something taken off a body or owed back to a look goes into the hot-reload hand-over
+  (`styles/kept_styles_handover.cpp`) in the same change that adds it: a reload in the middle of a shop visit is normal.
 - A kit category's kind comes from the game's items in it as the appearance table files them, not from the shops'
   "creative hair styles" name.
 - Network only over HTTPS (`plugin/web_get.hpp`); a download is checked against GitHub's SHA-256 for it, and nothing

@@ -73,7 +73,7 @@ Restart needed: yes
   - Fixed NPCs in the street losing clothes or their head after a visit to the barber
   - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
   - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
-  - Fixed the tied-back hair of the tattoo studio staying on as the hairstyle when the mod updated itself during the visit
+  - Fixed the tied-back hair of the tattoo studio, or styles a remove tile preview took off, staying that way when the mod updated itself during a shop visit
 - **Mod Menu**
   - Fixed the random look taking off the character's own eyebrows
   - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window

@@ -375,6 +375,16 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     std::vector<uint32_t>& known = g_own_hair[model];
     if (known == hair)
         return;
+    if (!known.empty() && is_tied_back_hairstyle(model, hair)) {
+        static uint64_t told = 0;
+        if (now - told > 60000) {
+            told = now;
+            log("own hairstyle of model %08X: the tied-back hairstyle of the tattoo studio is worn, the own one "
+                "remembered before stays",
+                model);
+        }
+        return;
+    }
     known = hair;
     g_dirty = true;
     std::string words;
@@ -422,6 +432,27 @@ std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
     if (where)
         *where = "the character's short hairstyle of the game (no own hairstyle seen yet)";
     return kits;
+}
+
+// Hot reload: the own hair a barber removal still owes to the look (model, ms left, kits)
+void owed_hair_hand_over(std::vector<uint64_t>& out)
+{
+    const uint64_t now = GetTickCount64();
+    if (!g_owed_hair.model || now >= g_owed_hair.until)
+        return;
+    out.push_back(g_owed_hair.model);
+    out.push_back(g_owed_hair.until - now);
+    out.insert(out.end(), g_owed_hair.kits.begin(), g_owed_hair.kits.end());
+}
+
+size_t owed_hair_take_over(const std::vector<uint64_t>& in)
+{
+    if (in.size() < 3)
+        return 0;
+    g_owed_hair.model = static_cast<uint32_t>(in[0]);
+    g_owed_hair.until = GetTickCount64() + std::min<uint64_t>(in[1], 60000);
+    g_owed_hair.kits.assign(in.begin() + 2, in.end());
+    return g_owed_hair.kits.size();
 }
 
 std::vector<uint32_t> owed_hair_kits(uint32_t model)

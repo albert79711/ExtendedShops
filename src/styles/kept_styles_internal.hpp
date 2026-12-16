@@ -799,6 +799,13 @@ void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: 
 size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void tied_hair_hand_over(std::vector<uint64_t>& out);            // hot reload: own hair and tie state of a studio visit
 size_t tied_hair_take_over(const std::vector<uint64_t>& in);     // ... taken over, returns the own hair kits known
+bool is_tied_back_hairstyle(uint32_t model, const std::vector<uint32_t>& kits); // the studio's tie-back hair
+void remove_preview_hand_over(std::vector<uint64_t>& out);        // hot reload: what a remove tile's preview took off
+size_t remove_preview_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many kits
+void owed_hair_hand_over(std::vector<uint64_t>& out);             // hot reload: own hair a barber removal still owes
+size_t owed_hair_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many kits
+void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload: styles taken off in the last seconds
+size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;
     uint8_t rig;

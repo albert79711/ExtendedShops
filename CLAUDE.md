@@ -104,6 +104,10 @@
   state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
   The game's data the old copy changed stays changed (the shop trees): a step that edits it must find its own nodes
   there and never copy them (`made_by_mod` in `shop/shop_tabs.cpp`). An open shop menu is redrawn by one tile hop.
+  Whatever holds something taken off a body or owed back to a look (the own hair under the tied-back hair, what a
+  remove tile's preview took off, own hair a removal still owes, NPCs given other styles for the shop) is handed over
+  in the same change that adds it: its list goes into `shop_visit_state` / `take_shop_visit_state` and its count into
+  the reload line. A reload in the middle of a visit is a normal case (auto-update, every test build).
 - The kind of a kit category comes from the game's items in it as the appearance table files them; an item only the
   shops' kind names ("creative hair styles", `by_shop_name_only`) says nothing about its category.
 - Network: only HTTPS through `plugin/web_get.hpp`. A download is checked against the SHA-256 GitHub lists for the

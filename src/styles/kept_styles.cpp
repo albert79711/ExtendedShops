@@ -797,6 +797,28 @@ void note_just_taken_off(uint32_t model, const std::vector<uint32_t>& kits)
     }
 }
 
+// Hot reload: "model kit ms-left" triples, so a dressing of the new copy does not copy them back on
+void just_taken_off_hand_over(std::vector<uint64_t>& out)
+{
+    const uint64_t now = GetTickCount64();
+    for (const JustTakenOff& j : g_just_taken_off)
+        if (j.until > now) {
+            out.push_back(j.model);
+            out.push_back(j.kit);
+            out.push_back(j.until - now);
+        }
+}
+
+size_t just_taken_off_take_over(const std::vector<uint64_t>& in)
+{
+    const uint64_t now = GetTickCount64();
+    size_t n = 0;
+    for (size_t i = 0; i + 2 < in.size(); i += 3, ++n)
+        g_just_taken_off.push_back({static_cast<uint32_t>(in[i]), static_cast<uint32_t>(in[i + 1]),
+                                    now + std::min<uint64_t>(in[i + 2], 5000)});
+    return n;
+}
+
 namespace {
 
 // Kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept

@@ -1478,6 +1478,29 @@ void forget_remove_tile_preview()
     forget_preview_off();
 }
 
+// Hot reload: what a remove tile's preview took off the player, to go back on when the shop closes unbought.
+// Lost, the player left the barber without the hair, beard or make-up the preview had taken off.
+void remove_preview_hand_over(std::vector<uint64_t>& out)
+{
+    if (!g_preview_took_off.load(std::memory_order_relaxed))
+        return;
+    std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+    out.push_back(1);
+    out.insert(out.end(), g_preview_off.begin(), g_preview_off.end());
+}
+
+size_t remove_preview_take_over(const std::vector<uint64_t>& in)
+{
+    if (in.empty() || in[0] != 1)
+        return 0;
+    {
+        std::lock_guard<SafeMutex> g(g_preview_off_mutex);
+        g_preview_off.assign(in.begin() + 1, in.end());
+    }
+    g_preview_took_off = true;
+    return in.size() - 1;
+}
+
 bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
 {
     if (!g_preview_took_off.load(std::memory_order_relaxed) || !ped.valid() || !model ||

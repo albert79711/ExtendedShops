@@ -223,6 +223,17 @@ void tied_hair_hand_over(std::vector<uint64_t>& out)
     out.push_back(g_tie_latched.load(std::memory_order_relaxed) ? 1 : 0);
 }
 
+// The hairstyle the studio's tie-back puts on (`kits` sorted or not): never taken for the character's own hair while
+// another own hair is known (Nico 2026-12-16 16:50: after a reload mid-visit it was remembered as the own hair).
+bool is_tied_back_hairstyle(uint32_t model, const std::vector<uint32_t>& kits)
+{
+    if (!tied_hair_item(model) || kits.empty())
+        return false;
+    const std::vector<uint32_t> tied = tied_hair_kits(model);
+    return std::all_of(kits.begin(), kits.end(),
+                       [&](uint32_t k) { return std::find(tied.begin(), tied.end(), k) != tied.end(); });
+}
+
 size_t tied_hair_take_over(const std::vector<uint64_t>& in)
 {
     size_t i = 0;
@@ -713,6 +724,14 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
             for (uint32_t k : it->second)
                 if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Hair)
                     kept_hair = true; // dressing again puts it on
+    }
+    // No hair noted for this visit (a copy of the mod that came by a reload without the hand-over): the own hairstyle
+    // the character wore last outside the shops, if it is not the tied-back one.
+    if (real.empty() && !kept_hair) {
+        const char* where = "";
+        std::vector<uint32_t> remembered = own_hair_to_put_back(model, &where);
+        if (std::string_view(where) == "the own hairstyle worn last" && !is_tied_back_hairstyle(model, remembered))
+            real = std::move(remembered);
     }
     if (real.empty() && !kept_hair) {
         static uint64_t told = 0;
