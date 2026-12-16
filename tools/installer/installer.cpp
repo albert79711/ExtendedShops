@@ -2010,7 +2010,7 @@ struct Slide {
 const Slide kSlides[8] = {
     {L"Styles of both characters", L"Jason can wear Lucia's hairstyles and colours, and Lucia can wear Jason's."},
     {L"Every hair colour", L"NPC colours for hair and beard, shown on your character before you buy."},
-    {L"1,630 NPC looks", L"Styles that only NPCs wore get their own NPCs tab, with names and picture tiles."},
+    {L"5,000+ NPC styles", L"Styles that only NPCs wore, each in a tab of its kind, with names and picture tiles."},
     {L"NPC face and body tattoos", L"Tattoos from the street, in the tattoo studio next to the game's own."},
     {L"Hairstyle variants", L"An NPC hairstyle's lengths and versions sit under one tile."},
     {L"Wear it everywhere", L"Your new look stays on after you leave the shop and after a save is loaded."},
@@ -2020,24 +2020,24 @@ const Slide kSlides[8] = {
 
 // Feature shots for the overview page (images/f01..f18 from make_images.py, wide, so the shop menu stays readable).
 const wchar_t* const kShopShots[kShopShotCount] = {
-    L"The barber's NPCs tab, with names and picture tiles",
+    L"NPC hairstyles at the barber, in tabs by length",
     L"The other character's styles in their own tab",
     L"Hairstyle variants under one tile",
-    L"NPC braids for Jason",
-    L"NPC hair colours, shown before you buy",
-    L"NPC beard colours",
-    L"NPC beards",
-    L"Beards for Lucia too",
-    L"NPC make-up, next to the game's own",
+    L"The same NPC hairstyle on Jason and Lucia",
+    L"Jason, Lucia and NPCs in one style, each fitted to their body",
+    L"NPC beards, fitted the same way",
+    L"NPC face tattoos and piercings",
+    L"NPC make-up in tabs of its own",
+    L"Remove Mod Make-up takes it off again",
     L"NPC nail styles in the nail salon",
     L"NPC piercings in the tattoo studio",
     L"NPC grills",
     L"The tattoo camera turns to the tattoo you look at",
     L"Remove Mod Tattoos takes the mod's tattoos off again",
     L"The random look panel",
-    L"Before and after: NPC hair reshaped to fit",
-    L"The mod's own menu",
+    L"The mod's own menu, with its presets",
     L"Its row in the pause menu",
+    L"New releases, offered and installed in the game",
 };
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
 constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3, kUpdateWaitTimer = 4;  // kSlideTimer: ~30 fps clock for both picture sets
@@ -2656,7 +2656,7 @@ void draw_sidebar(Graphics& gc, float H) {
 
 // ---- pages ----
 
-// The page's hero street with Lucia (images/hero.jpg, make_look.py) over the page's width, its edges slanted, the
+// The page's hero street with its person (images/hero.jpg, make_look.py) over the page's width, its edges slanted, the
 // ground cutting in under it as on the mod's page. Returns its bottom.
 float draw_hero(Graphics& gc, float W) {
     float x = g.s(kSidebarW), w = W - x - g.s(kShowW), top = g.s(20);

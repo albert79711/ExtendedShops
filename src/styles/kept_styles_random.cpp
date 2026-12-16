@@ -345,9 +345,12 @@ std::string style_settings_text()
 {
     const StyleSettings& v = g_style_set;
     char b[96];
-    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face, v.piercings,
-                  v.makeup, v.grill, v.theme, g_style_random.load() ? 1 : 0);
-    return b;
+    std::snprintf(b, sizeof b, "%d,%d,%d,%d,%d,%d,%d,%d,%d", g_style_custom.load() ? 1 : 0, v.tattoos, v.face,
+                  v.piercings, v.makeup, v.grill, v.theme, g_style_random.load() ? 1 : 0, v.brows);
+    std::string text = b;
+    for (int layer : v.layers)
+        text += "," + std::to_string(layer);
+    return text;
 }
 
 namespace {
@@ -508,11 +511,11 @@ namespace {
 // The pools a look is rolled from: NPC styles the game has loaded now (others cannot go on) and the game's own styles
 // this character owns.
 struct LookPools {
-    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup, grillz;
+    RandomPools hair, hair_colour, beard, beard_colour, tattoos, piercings, makeup, grillz, brows;
 
-    std::array<RandomPools*, 8> all()
+    std::array<RandomPools*, 9> all()
     {
-        return {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz};
+        return {&hair, &hair_colour, &beard, &beard_colour, &tattoos, &piercings, &makeup, &grillz, &brows};
     }
     // The pool a style belongs to. NPC hairstyles come from kVirtualHairKits, so only the game's own hairstyles
     // (`own_hair`) go to the hair pool here.
@@ -526,9 +529,22 @@ struct LookPools {
                : a.group == StyleGroup::Piercings                     ? &piercings
                : a.group == StyleGroup::Makeup                        ? &makeup
                : a.group == StyleGroup::Grills                        ? &grillz
+               : a.group == StyleGroup::Brows && a.sub_page == 7      ? &brows
                                                                       : nullptr;
     }
 };
+
+// dev.498: brows a look can get instead of the character's own: styles of the brows page that draw brows (the
+// page also holds styles that draw only lashes, 28F74D48), never the characters' own base brows.
+bool brows_worth_rolling(uint32_t item)
+{
+    if (is_base_face_kit(item))
+        return false;
+    for (uint32_t k : kits_of_item(item))
+        if (!is_base_face_kit(k) && brows_style_draws_brows(k))
+            return true;
+    return brows_style_draws_brows(item);
+}
 
 LookPools gather_look_pools(uint32_t inventory, bool can_own)
 {
@@ -543,6 +559,8 @@ LookPools gather_look_pools(uint32_t inventory, bool can_own)
         RandomPools* p = pools.of(a, false);
         if (p == &tattoos && !tattoo_zone_allowed(kit_category(a.hash)))
             continue;
+        if (p == &pools.brows && !brows_worth_rolling(a.hash))
+            continue;
         if (p && random_style_usable(a.hash))
             p->npc.push_back(a.hash);
     }
@@ -551,10 +569,78 @@ LookPools gather_look_pools(uint32_t inventory, bool can_own)
             RandomPools* p = pools.of(a, true);
             if (p == &tattoos && !tattoo_zone_allowed(kit_category(a.hash)))
                 continue;
+            if (p == &pools.brows && !brows_worth_rolling(a.hash))
+                continue;
             if (p && inventory_item_count(inventory, a.hash) > 0)
                 p->game.push_back(a.hash);
         }
     return pools;
+}
+
+// dev.498 (Nico: make-up as the barber sells it): every make-up category (lipstick, eyeshadow ... = the pages
+// 11-17) has its own chance, the style's layers, and gets at most one make-up, so lipstick, eyeshadow and blush come
+// together as in the shop (they stack since dev.102). A look that gets make-up gets at least one category. The game's
+// own make-ups share one worn mark, so a roll takes at most one of them. Per category a make-up none of its last six
+// rolls had, one of the style's theme first (75 %).
+std::vector<uint32_t> pick_makeup_by_category(const RandomPools& makeup, const StyleSettings& set, uint8_t theme,
+                                              std::mt19937& rng)
+{
+    const auto roll = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
+    const auto chance = [&](int page) { return set.layers[static_cast<size_t>(page - kFirstMakeupLayerPage)]; };
+    static std::map<int, std::vector<uint32_t>> recent;
+    std::map<int, std::vector<uint32_t>> by_page;
+    for (const auto* v : {&makeup.npc, &makeup.game})
+        for (uint32_t k : *v)
+            if (AppearanceItem d{}; describe(k, d) && d.sub_page >= kFirstMakeupLayerPage &&
+                                    d.sub_page < kFirstMakeupLayerPage + kMakeupLayerCount)
+                by_page[d.sub_page].push_back(k);
+    std::vector<int> pages, wanted;
+    for (const auto& [page, list] : by_page)
+        if (chance(page) > 0)
+            pages.push_back(page);
+    std::shuffle(pages.begin(), pages.end(), rng);
+    int total = 0;
+    for (int page : pages) {
+        total += chance(page);
+        if (roll(1, 100) <= chance(page))
+            wanted.push_back(page);
+    }
+    if (wanted.empty() && total > 0) {
+        int r = roll(1, total);
+        for (int page : pages)
+            if ((r -= chance(page)) <= 0) {
+                wanted.push_back(page);
+                break;
+            }
+    }
+    std::vector<uint32_t> picks;
+    bool game_taken = false;
+    for (int page : wanted) {
+        std::vector<uint32_t>& last = recent[page];
+        std::vector<uint32_t> fresh, themed, any;
+        for (uint32_t k : by_page[page]) {
+            if (game_taken && !is_virtual_item(k))
+                continue;
+            any.push_back(k);
+            if (std::find(last.begin(), last.end(), k) != last.end())
+                continue;
+            fresh.push_back(k);
+            if (theme && (style_theme_of(k) & theme))
+                themed.push_back(k);
+        }
+        const std::vector<uint32_t>& from = !themed.empty() && roll(1, 100) <= 75 ? themed
+                                            : fresh.empty()                       ? any
+                                                                                  : fresh;
+        if (from.empty())
+            continue;
+        const uint32_t k = from[static_cast<size_t>(roll(0, static_cast<int>(from.size()) - 1))];
+        game_taken = game_taken || !is_virtual_item(k);
+        picks.push_back(k);
+        last.push_back(k);
+        if (last.size() > 6)
+            last.erase(last.begin());
+    }
+    return picks;
 }
 
 // Preferred hair length and dreads (unknown types are left out while a preference is set; a preference no hairstyle
@@ -838,51 +924,18 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
         add(pick_themed(hair));
     if (do_hair_colour && !forced)
         add(pick_themed(hair_colour));
-    // One make-up (the game lets a character wear one at a time), with makeup_chance percent (always when only
-    // make-up is rolled).
+    // Make-up with makeup_chance percent (always when only make-up is rolled), then per category (dev.498).
+    const StyleSettings set = g_style_set;
     const bool makeup_rolled = !forced && do_makeup && (!all || roll(1, 100) <= makeup_chance);
-    if (makeup_rolled) {
-        // 0.32.202 (Nico: the make-ups look too much alike): first a barber make-up tab other than the last roll's
-        // (every tab equally likely, the big one no longer wins nearly every time), then a make-up of it that none of
-        // the last 12 rolls had.
-        static int last_page = -1;
-        static std::vector<uint32_t> recent;
-        std::map<int, std::vector<uint32_t>> by_page;
-        for (const auto* v : {&makeup.npc, &makeup.game})
-            for (uint32_t k : *v) {
-                AppearanceItem d{};
-                if (describe(k, d))
-                    by_page[d.sub_page].push_back(k);
-            }
-        uint32_t chosen = 0;
-        if (rec.theme && roll(1, 100) <= 75) {
-            std::vector<uint32_t> th;
-            for (const auto* v : {&makeup.npc, &makeup.game})
-                for (uint32_t k : *v)
-                    if ((style_theme_of(k) & rec.theme) && std::find(recent.begin(), recent.end(), k) == recent.end())
-                        th.push_back(k);
-            if (!th.empty())
-                chosen = th[static_cast<size_t>(roll(0, static_cast<int>(th.size()) - 1))];
-        }
-        if (!chosen && !by_page.empty()) {
-            std::vector<int> pages;
-            for (const auto& [pg, list] : by_page)
-                if (pg != last_page || by_page.size() == 1)
-                    pages.push_back(pg);
-            const int pg = pages[static_cast<size_t>(roll(0, static_cast<int>(pages.size()) - 1))];
-            std::vector<uint32_t> fresh;
-            for (uint32_t k : by_page[pg])
-                if (std::find(recent.begin(), recent.end(), k) == recent.end())
-                    fresh.push_back(k);
-            const std::vector<uint32_t>& from = fresh.empty() ? by_page[pg] : fresh;
-            chosen = from[static_cast<size_t>(roll(0, static_cast<int>(from.size()) - 1))];
-            last_page = pg;
-            recent.push_back(chosen);
-            if (recent.size() > 12)
-                recent.erase(recent.begin());
-        }
-        add(chosen ? chosen : pick_themed(makeup));
-    }
+    if (makeup_rolled)
+        for (uint32_t k : pick_makeup_by_category(makeup, set, rec.theme, rng))
+            add(k);
+    // dev.498 (Nico: the brows hardly change): brows of another style with the style's brows chance (always when only
+    // brows are rolled), else the character's own (the dressing puts them back when nothing in the look draws brows).
+    const bool do_brows = (all && set.brows > 0) || what == RandomWhat::Brows;
+    const bool brows_rolled = !forced && do_brows && (!all || roll(1, 100) <= set.brows);
+    if (brows_rolled)
+        add(pick_themed(pools.brows));
     const bool beard_colour_only = what == RandomWhat::BeardColour;
     const bool beard_wanted =
         // The copy check shows beard and moustache colours on Lucia too (dev.179: else nothing was seen)
@@ -1018,7 +1071,8 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     uint32_t rolled_groups =
         (do_hair ? group_bit(StyleGroup::Hair) : 0u) | (do_makeup ? group_bit(StyleGroup::Makeup) : 0u) |
         (do_tattoos ? group_bit(StyleGroup::Tattoos) : 0u) | (do_piercings ? group_bit(StyleGroup::Piercings) : 0u) |
-        (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u) | (do_grillz ? group_bit(StyleGroup::Grills) : 0u);
+        (beard_wanted ? group_bit(StyleGroup::FacialHair) : 0u) | (do_grillz ? group_bit(StyleGroup::Grills) : 0u) |
+        (do_brows ? group_bit(StyleGroup::Brows) : 0u);
     if (all)
         rolled_groups |= kStripGroups & ~((ro.inc_makeup ? 0u : group_bit(StyleGroup::Makeup)) |
                                           (ro.inc_grillz ? 0u : group_bit(StyleGroup::Grills)) |
@@ -1096,6 +1150,9 @@ void apply_random_look(const vise::Host& host, EntityHandle ped, uint32_t model)
     g_dressing = false;
     ask_for_outfits_not_loaded(picks);
     start_dressing(ped, model, true);
+    if (do_brows)
+        log_random("random look: brows pool NPC/own %zu/%zu, %s", pools.brows.npc.size(), pools.brows.game.size(),
+                   brows_rolled ? "other brows rolled" : "own brows this time");
     if (do_grillz)
         log_random("random look: grillz pool NPC/own %zu/%zu, %s", grillz.npc.size(), grillz.game.size(),
                    grill_rolled ? "one rolled" : "none this time");

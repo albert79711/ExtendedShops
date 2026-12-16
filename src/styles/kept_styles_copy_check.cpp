@@ -378,6 +378,9 @@ bool what_of(uint32_t key, RandomWhat& what, bool& beard)
     case StyleGroup::Grills:
         what = RandomWhat::Grillz;
         return true;
+    case StyleGroup::Brows:
+        what = RandomWhat::Brows;
+        return true;
     default: // nails have no kind of their own in the random look: "everything" takes the others off
         what = RandomWhat::All;
         return true;
