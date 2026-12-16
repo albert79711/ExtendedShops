@@ -28,8 +28,12 @@
 /* on a phone the scene is small: the picture is drawn much wider there, so the pan has room to be seen */
 @keyframes drift-phone { from { --drift: 16vw; } to { --drift: -16vw; } }
 
-/* text printed straight on a picture, like the game's posters: no box, a hard navy shadow and a soft one */
-@utility on-picture { text-shadow: 3px 3px 0 var(--color-ground), 0 2px 18px rgba(16, 17, 24, .75); }
+/* text printed on a picture: a tight dark edge round every letter and a soft dark glow. No offset copy: an offset
+   hard shadow under small text reads as a second, blurred line of text (only the big titles keep theirs) */
+@utility on-picture { text-shadow: 0 1px 2px rgba(16, 17, 24, .95), 0 0 1px rgba(16, 17, 24, .9), 0 1px 12px rgba(16, 17, 24, .7); }
+/* a calm dark plate under text that stands on a picture, so the picture's light parts never show through the letters */
+@utility text-plate { @apply backdrop-blur-md; background: linear-gradient(160deg, rgba(31, 32, 41, .82), rgba(20, 21, 29, .9));
+  clip-path: polygon(0 0, calc(100% - .9rem) 0, 100% .9rem, 100% 100%, .9rem 100%, 0 calc(100% - .9rem)); }
 
 @layer base {
   html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; overflow-x: clip; }
@@ -101,7 +105,8 @@
     -webkit-text-stroke: .14em #14112b; paint-order: stroke fill; text-shadow: .07em .07em 0 #14112b; letter-spacing: .01em; }
   /* as in the logo: under the letters, touching their foot, its line about a fifth of their height */
   .brush { @apply absolute -left-[3%] -z-10 h-[.4em] w-[106%]; top: .9em; --brush-ink: .2em; --brush-color: .09em; }
-  .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
+  /* the section's line on the picture: on its own small plate, as the picture behind it may be light */
+  .lead-on-scene { @apply on-picture text-plate mt-4 w-fit max-w-lg px-3 py-1.5 text-lg font-medium text-white hidden md:block; }
   .lead { @apply mt-2 mb-8 text-zinc-300 text-lg; }
   /* a panel of the loading screens' HUD: dark glass with cut corners and a pink mark, no rounded box */
   .card { @apply relative overflow-hidden backdrop-blur-md;
@@ -113,7 +118,7 @@
   /* a note beside the main content: sharp, translucent, a pink edge on the left; the HUD panel stays for main content */
   .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
   /* a link block with no box at all: a hairline on top and a short pink mark */
-  .plain { @apply on-picture relative text-zinc-100; }
+  .plain { @apply on-picture text-plate relative px-5 pt-4 pb-5 text-zinc-100; }
   /* its title over a short teal brush stroke as long as the title, like the section titles */
   .plain-title { @apply relative isolate inline-block; }
   .plain-title .brush { @apply -z-10; top: auto; bottom: -.18em; height: .5em; --brush-ink: .32em; --brush-color: .16em; }
@@ -128,13 +133,14 @@
     [clip-path:polygon(0_3%,100%_0,100%_97%,0_100%)]; }
   /* the feature's text printed on the lower part of its picture, a little in front of it, no box */
   .feature-body::after { content: ""; @apply pointer-events-none absolute inset-x-0 top-0 aspect-video hidden md:block;
-    background: linear-gradient(180deg, transparent 40%, rgba(16, 17, 24, .55) 70%, rgba(16, 17, 24, .92));
+    background: linear-gradient(180deg, transparent 30%, rgba(16, 17, 24, .7) 58%, rgba(16, 17, 24, .96) 85%);
     clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); }
   .feature-plate { @apply relative z-[2] pt-3 text-zinc-100 md:on-picture md:absolute md:bottom-0 md:max-w-[88%] md:px-6 md:pb-7 md:pt-0; }
   .feature-plate p { @apply text-zinc-200; }
   .plate-right .feature-plate { @apply md:right-0 md:text-right; }
   .plate-left .feature-plate { @apply md:left-0; }
-  .feature-wide .feature-plate { @apply relative bottom-auto max-w-none -mt-16 px-4 pb-0 md:mt-0 md:px-0; }
+  /* the wide feature's text stands on the ground beside its picture (under it on a phone), never on the picture */
+  .feature-wide .feature-plate { @apply relative bottom-auto max-w-none mt-4 px-0 pb-0 md:mt-0 md:pr-8 md:[text-shadow:none]; }
   .feature-wide .feature-body::after { @apply hidden; }
   /* a chapter of the features: a big slanted number, its title and one line */
   .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
