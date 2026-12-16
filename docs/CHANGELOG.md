@@ -51,6 +51,7 @@ Restart needed: yes
 
 - The Setup checks GitHub for a newer Setup at the start and offers to update itself
 - The Setup and the uninstaller have the look of the mod's page: its logo, titles and buttons
+- When the Setup finds no saves, it asks for their folder (type it in or browse) and remembers it for the save backup
 
 ### Bug Fixes
 
