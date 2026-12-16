@@ -11,25 +11,31 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
-- New look for the mod menu, its panels and messages, in the style of the mod's page
+- **Converted styles per character:** Jason, Lucia and NPCs can wear the same style at once, each fitted to their own
+  body
+- **New website:** [imex6k.github.io/ExtendedShops](https://imex6k.github.io/ExtendedShops/)
+- **New licence:** PolyForm Strict 1.0.0
+- New look for the mod menu, its panels and messages
 - Remove Makeup at the barber only removes the make-up of the open tab
-- NPC fingernails and toenails can be worn at the same time
 - The Setup updates itself
-- New licence: PolyForm Strict 1.0.0
 
 Restart needed: yes
 
 ### General
 
-- A style fitted to the other character's body is now a copy of its own: Jason, Lucia and NPCs in the same hairstyle,
-  beard, brows or lashes each show the version for their own body
+- Converted styles now exist once per character:
+  - Before: a converted style had one fitted version. When Jason and Lucia (or an NPC) wore the same hairstyle, beard,
+    brows or lashes, both got the same version, so it floated or sank on one of them.
+  - Now: every body gets its own copy of the style, fitted to it. Jason, Lucia and NPCs can wear the same style at
+    the same time and it sits right on each of them.
 - The conversion runs once more after the update to make these copies
+- New website with features, screenshots, install guide and release notes:
+  [imex6k.github.io/ExtendedShops](https://imex6k.github.io/ExtendedShops/)
+- From 1.2.0 the mod is under PolyForm Strict 1.0.0: free to play, source to read, no re-uploads or reuse (terms of
+  use: `docs/TERMS.md`). Versions up to 1.1.2 were under GPL-3.0
 - The log says why bought styles left the character's look and what put them back on
 - After a crash, converted styles are switched off only if the game crashed while loading one; the message says what
   happened and how to switch them on again
-- From 1.2.0 the mod is under PolyForm Strict 1.0.0: free to play, source to read, no re-uploads or reuse (terms of
-  use: `docs/TERMS.md`). Versions up to 1.1.2 were under GPL-3.0
 
 ### Shops
 
@@ -60,7 +66,6 @@ Restart needed: yes
   - Fixed a short stutter every few seconds while the other character wears mod styles
   - Fixed hitches after loading a save and while the random look rolls hairstyles
 - **Shops**
-  - Fixed a style worn by Jason and Lucia (or an NPC) at the same time floating or sinking on one of them
   - Fixed stutter while browsing styles whose look is still loading
   - Fixed a short freeze when looking at a style that NPCs nearby also wear
   - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
