@@ -246,6 +246,8 @@ std::string load_state(uint64_t hash)
 std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
 std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
 std::vector<uintptr_t> g_own_kit_ctrl;                   // control bytes of own kits' slots (ownkit; 0x80 at restore)
+std::mutex g_own_kits_mx;                                // own kit -> the kit it copies (any thread asks)
+std::unordered_map<uint32_t, uint32_t> g_own_kits;
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
@@ -319,8 +321,12 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
         !rd(stores + 0x20, ctrl) || !rd(stores + 0x28, ready) || ready != 1 || !groups || (groups & (groups - 1)))
         return "store not ready";
     build_index();
-    if (kit_record(fresh))
-        return "the new kit is in the store already";
+    if (kit_record(fresh)) {
+        // a hot reload keeps the game's memory: the kit is there from the old copy
+        std::lock_guard<std::mutex> l(g_own_kits_mx);
+        g_own_kits[fresh] = kit;
+        return "the new kit is in the store already (from before a reload), known again as a copy";
+    }
     const uintptr_t rec = kit_record(kit);
     uint32_t cnt = 0;
     uintptr_t parts = 0;
@@ -389,6 +395,10 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
                 if (!write_mem(grp + 0x10 + i * 12, slot, sizeof slot) || !write_mem(grp + i, &h2, 1))
                     return "slot not writable";
                 g_own_kit_ctrl.push_back(grp + i);
+                {
+                    std::lock_guard<std::mutex> l(g_own_kits_mx);
+                    g_own_kits[fresh] = kit;
+                }
                 build_index();
                 snprintf(out, sizeof out,
                          "kit %08X in store 0 as a copy of %08X (record %p index %u, group %u byte %d, third %08X, "
@@ -472,6 +482,10 @@ void stream_test_line(const char* line)
         const uint8_t empty = 0x80;
         for (uintptr_t c : g_own_kit_ctrl)
             write_mem(c, &empty, 1);
+        {
+            std::lock_guard<std::mutex> l(g_own_kits_mx);
+            g_own_kits.clear();
+        }
         snprintf(out, sizeof out,
                  "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model, %zu own "
                  "kits left the store",
@@ -1373,6 +1387,12 @@ void body_fit_probe_log(const char* when)
         g_log(std::string("convert probe ") + when + ": converted " + load_state(g_probe.to) + "; original " +
               load_state(g_probe.from) + "; Lucia's grill " + load_state(0x9B29D574E588E437ull) + "; Jason's grill " +
               load_state(0x2767914AD41EAA07ull));
+}
+uint32_t body_fit_kit_copied_by(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_own_kits_mx);
+    const auto it = g_own_kits.find(kit);
+    return it == g_own_kits.end() ? 0 : it->second;
 }
 bool body_fit_probe_keeps() { return g_probe_keeps; }
 void body_fit_probe_end(uint32_t kit)
