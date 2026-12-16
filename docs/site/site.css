@@ -64,6 +64,14 @@
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
   .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
+  /* the hero's title card: a small slanted kicker, the logo, the line in the logo's slanted caps, three facts */
+  .kicker { @apply inline-block -skew-x-12 bg-pink-600 px-3 py-1 text-sm font-semibold text-white; box-shadow: 4px 4px 0 var(--color-ground); }
+  .tagline { @apply mt-[1.6vw] -skew-x-12 text-[clamp(1.5rem,2.5vw,3.25rem)] font-semibold uppercase leading-[1.05] text-white;
+    text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
+  .tagline span { @apply block text-pink-500; }
+  .tagline-small { @apply mt-4 text-2xl; }
+  .facts { @apply on-picture mt-[1.4vw] hidden lg:flex flex-wrap gap-x-5 gap-y-1 text-[clamp(.95rem,1vw,1.125rem)] font-medium text-white; }
+  .facts li + li::before { content: "/"; @apply mr-5 text-pink-500; }
   /* the navy edge at the foot of every scene, slanted like the band: the person's screenshot never shows its end */
   .scene-cut { @apply absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28 bg-ground [clip-path:polygon(0_40%,100%_0,100%_100%,0_100%)]; }
   /* what follows a scene starts over its person's lower half */
