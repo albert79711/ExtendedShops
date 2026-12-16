@@ -130,6 +130,14 @@ int scroll_of(const State& s, int page, int column)
     return std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span)));
 }
 
+bool has_button_row(const State& s, int page)
+{
+    const int n = static_cast<int>(s.pages.size());
+    if (page < 0 || page >= n)
+        return false;
+    return s.pages[page].popup || (s.setup && page > 0 && page + 1 == n);
+}
+
 bool game_in_front()
 {
     DWORD pid = 0;
@@ -999,6 +1007,20 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
     }
     if (fire & kColumn)
         switch_column(s);
+    if (has_button_row(s, s.page)) {
+        if (fire & kLeft)
+            move_cursor(s, -1);
+        else if (fire & kRight)
+            move_cursor(s, 1);
+        poke();
+        if ((fire & kA) && s.page < static_cast<int>(s.cursor.size())) {
+            const int c = s.cursor[s.page];
+            if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) &&
+                s.pages[s.page].rows[c].kind != GuiKind::Info)
+                out.push_back({s.pages[s.page].rows[c].id, 0});
+        }
+        return out;
+    }
     if (fire & kUp)
         move_cursor(s, -1);
     else if (fire & kDown)

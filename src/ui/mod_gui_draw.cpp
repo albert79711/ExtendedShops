@@ -655,7 +655,10 @@ void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* pa
     if (s.notes_open) {
         items = {{k.move, L"SCROLL"}, {k.page_l + L" " + k.page_r, L"PAGE"}, {k.column, L"GITHUB"}, {k.close, L"BACK"}};
     } else {
-        items = {{k.move, L"MOVE"}, {k.change, L"CHANGE"}};
+        if (has_button_row(s, s.page))
+            items = {{k.change, L"MOVE"}}; // the buttons stand side by side
+        else
+            items = {{k.move, L"MOVE"}, {k.change, L"CHANGE"}};
         if (!page || !page->popup)
             items.push_back({k.page_l + L" " + k.page_r, L"TAB"});
         if (page && right_column_start(*page) >= 0)

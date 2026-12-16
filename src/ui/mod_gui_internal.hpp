@@ -66,6 +66,9 @@ int row_slots(int page, int row);
 // How many rows from `first` (before `end`) fit into the list at once (at least one)
 int rows_in_view(int page, int first, int end);
 bool game_in_front();
+// The update popup and the setup's last step draw their buttons side by side: left / right moves between them, up /
+// down does nothing there (1.1.3-dev.465, Nico 2026-12-16)
+bool has_button_row(const State& s, int page);
 
 // ---- mod_gui_draw.cpp (UI thread) ----
 // The window's picture: a layered window's 32-bit bitmap and where it goes on the screen
