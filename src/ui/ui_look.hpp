@@ -96,6 +96,10 @@ public:
     // A HUD panel: dark glass with the top right and bottom left corners cut, a short pink mark at the top left
     // (`lit`: brighter, the mark across the whole top)
     void hud_panel(int x, int y, int w, int h, bool lit = false, COLORREF mark = look::kAccent);
+    // A HUD panel's cut top right corner (`w`, `h` the panel's size) and its pink mark: for a picture laid over the
+    // panel's top, which keeps to the cut and gets the mark again
+    double panel_cut(int w, int h) const;
+    void panel_mark(int x, int y, int w, int h, bool lit = false, COLORREF mark = look::kAccent);
     // A small slanted chip with text ("Recommended", "Active", "Tip"); returns its width. draw = false measures.
     int chip(int x, int y, const std::wstring& t, COLORREF fill, COLORREF ink, int tenths = 12, bool draw = true);
     // The row under the cursor: a white bar fading to grey towards its right end

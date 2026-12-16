@@ -59,6 +59,12 @@ ColumnSpan column_span(const GuiPage& page, int column);
 int column_of(const GuiPage& page, int row);
 // The first row shown in a column, kept inside the column
 int scroll_of(const State& s, int page, int column);
+// 1.1.3-dev.461: a long text row takes more than one row's height, so the list counts rows by what they take. The
+// drawing measures each row of the page it draws (set_row_slots); a page not drawn yet counts every row as one.
+void set_row_slots(int page, std::vector<int> slots);
+int row_slots(int page, int row);
+// How many rows from `first` (before `end`) fit into the list at once (at least one)
+int rows_in_view(int page, int first, int end);
 bool game_in_front();
 
 // ---- mod_gui_draw.cpp (UI thread) ----

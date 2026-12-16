@@ -128,7 +128,7 @@ Layout layout_for(int W, int H)
     l.list_y = l.tabs_y + l.tabs_h + u * 35 / 10;
     l.cap_h = u * 3;
     l.foot_y = H - l.top - l.cap_h - u * 2;
-    l.help_h = u * 10;
+    l.help_h = u * 12; // a head and three lines (1.1.3-dev.461: two lines did not fit, the second was cut)
     l.help_y = l.foot_y - u * 35 / 10 - l.help_h;
     l.row_h = u * 52 / 10;
     l.list_h = std::max(l.row_h * 4, l.help_y - u * 2 - l.list_y);
@@ -138,9 +138,11 @@ Layout layout_for(int W, int H)
 }
 
 // A picture made to cover x, y, w, h (cut to the middle, `focus_y` how far down the cut sits), opaque. `grey`: in
-// black and white at 70 %, as the presets not picked.
+// black and white at 70 %, as the presets not picked. `cut`: the top right corner stays free along the HUD panel's
+// cut edge, with a soft edge (1.1.3-dev.461: the picture's square corner and a ground-coloured patch over it showed
+// as a step at the cards' tops).
 void cover(Canvas& c, uint8_t* px, const uint8_t* data, size_t size, int src_w, int src_h, int x, int y, int w, int h,
-           Picture& keep, bool grey, double focus_y = 0.25)
+           Picture& keep, bool grey, double focus_y = 0.25, double cut = 0)
 {
     if (w <= 0 || h <= 0)
         return;
@@ -163,25 +165,21 @@ void cover(Canvas& c, uint8_t* px, const uint8_t* data, size_t size, int src_w, 
         for (int xx = 0; xx < w; ++xx) {
             if (x + xx < 0 || x + xx >= c.width())
                 continue;
+            // how much of this pixel lies inside the panel's cut edge (the line from (w - cut, 0) to (w, cut))
+            const double inside = cut > 0 ? std::clamp((yy + 0.5) - (xx + 0.5 - (w - cut)) + 0.5, 0.0, 1.0) : 1.0;
+            if (inside <= 0)
+                continue;
             const uint8_t* s = &keep.px[(static_cast<size_t>(oy + yy) * dw + ox + xx) * 4];
             uint8_t* d = &px[(static_cast<size_t>(y + yy) * c.width() + x + xx) * 4];
-            if (grey) {
-                const auto g = static_cast<uint8_t>((s[2] * 77 + s[1] * 150 + s[0] * 29) * 7 / 2560);
-                d[0] = d[1] = d[2] = g;
-            } else {
-                d[0] = s[0];
-                d[1] = s[1];
-                d[2] = s[2];
-            }
+            uint8_t b = s[0], g = s[1], r = s[2];
+            if (grey)
+                b = g = r = static_cast<uint8_t>((s[2] * 77 + s[1] * 150 + s[0] * 29) * 7 / 2560);
+            const int a = static_cast<int>(inside * 256);
+            d[0] = static_cast<uint8_t>((d[0] * (256 - a) + b * a) >> 8);
+            d[1] = static_cast<uint8_t>((d[1] * (256 - a) + g * a) >> 8);
+            d[2] = static_cast<uint8_t>((d[2] * (256 - a) + r * a) >> 8);
         }
     }
-}
-
-// The top right corner of a HUD panel cut again after a picture was laid over the panel's top
-void cut_corner(Canvas& c, int x, int y, int w, COLORREF ground)
-{
-    const double cut = c.u() * 2.2;
-    c.polygon({{x + w - cut, double(y) - 1}, {double(x + w) + 1, double(y) - 1}, {double(x + w) + 1, y + cut}}, ground);
 }
 
 // Pulls a part of the picture towards the ground (the column not in use)
@@ -203,6 +201,24 @@ void fade_area(Canvas& c, uint8_t* px, int x0, int y0, int x1, int y1)
 
 // ---- the parts of a page ----------------------------------------------------------------------------------------
 
+// The page's intro between the title and the tabs: whole, never cut. One line in the large size when it fits, else
+// smaller and wrapped, as long as the lines fit above the tabs (1.1.3-dev.461: long intros lost their end).
+void draw_intro(Canvas& c, COLORREF ink, int x, int top, int w, int bottom, const std::wstring& intro)
+{
+    if (intro.empty())
+        return;
+    for (int tenths : {20, 17, 15, 13}) {
+        HFONT f = c.text_font(tenths, FW_NORMAL);
+        const int h = c.wrapped(f, ink, RECT{x, 0, x + w, 10000}, intro, false);
+        if (top + h <= bottom || tenths == 13) {
+            // stands right above the tabs, so a short intro keeps its place under a tall title
+            const int y = std::max(top, bottom - h);
+            c.wrapped(f, ink, RECT{x, y, x + w, y + h}, intro);
+            return;
+        }
+    }
+}
+
 void draw_header(Canvas& c, const State& s, const Layout& l, const GuiPage* page)
 {
     const int u = l.u;
@@ -214,18 +230,18 @@ void draw_header(Canvas& c, const State& s, const Layout& l, const GuiPage* page
     const int kh = c.measure(c.text_font(14, FW_BOLD), kicker).cy + u * 4 / 10;
     c.plate(l.title_x + u * 4 / 10, l.top + u * 4 / 10, kw, kh, kInk, kh * 21 / 100); // the ink shadow
     c.chip(l.title_x, l.top, kicker, kAccent, kWhite, 14);
-    // the logo with its sun, top left
+    // the logo with its sun, top left, in the middle of the room above the tabs (1.1.3-dev.461: it stood low, on the
+    // tabs' line)
     const int lw = u * 22, lh = lw * kGuiArtLogo.height / kGuiArtLogo.width;
-    c.art(kGuiArtLogo, l.edge, l.top + u * 55 / 10, lw, lh, g_logo);
-    // the page's name as the marker title, the intro under it
+    c.art(kGuiArtLogo, l.edge, l.top + std::max(0, (l.tabs_y - u - l.top - lh) / 2), lw, lh, g_logo);
+    // the page's name as the marker title, the intro under its brush stroke
     const std::wstring title = page ? wide(page->name) : wide(s.title);
-    c.marker_title(l.title_x, l.top + u * 45 / 10, title, 56);
+    const SIZE ts = c.marker_title(l.title_x, l.top + u * 3, title, 56);
     std::wstring intro = page ? wide(page->intro) : std::wstring();
     if (s.waiting_vise)
         intro = L"Close the VISE menu to use this window";
-    HFONT f = c.text_font(20, FW_NORMAL);
-    c.text(f, s.waiting_vise ? kPink : kText2, l.title_x, l.tabs_y - u * 5,
-           c.fitted(f, intro, l.W - l.edge - l.title_x));
+    draw_intro(c, s.waiting_vise ? kPink : kText2, l.title_x, l.top + u * 3 + ts.cy, l.W - l.edge - l.title_x,
+               l.tabs_y - u, intro);
 }
 
 void draw_tabs(Canvas& c, const State& s, const Layout& l)
@@ -282,6 +298,15 @@ void draw_steps(Canvas& c, const State& s, int x, int y, int u)
     }
 }
 
+// A text row's font and margins: the height it needs in a column `w` wide
+constexpr int kTextRowTenths = 15;
+int text_row_height(Canvas& c, const std::wstring& t, int w)
+{
+    const int u = c.u();
+    return c.wrapped(c.text_font(kTextRowTenths, FW_NORMAL), kText2, RECT{0, 0, w - u * 4, 10000}, t, false) +
+           u * 2 / 3;
+}
+
 void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
 {
     const int u = c.u();
@@ -296,7 +321,8 @@ void draw_row(Canvas& c, const GuiRow& r, bool sel, int x, int y, int w, int h)
             c.marker_title(x + u, y, label, 34);
             return;
         }
-        c.wrapped(c.text_font(15, FW_NORMAL), kText2, RECT{x + u * 2, y + u / 3, x + w - u * 2, y + h}, label);
+        c.wrapped(c.text_font(kTextRowTenths, FW_NORMAL), kText2, RECT{x + u * 2, y + u / 3, x + w - u * 2, y + h},
+                  label);
         return;
     case GuiKind::Action: {
         const int ph = h - u, slant = ph / 4;
@@ -384,12 +410,13 @@ void draw_cards(Canvas& c, uint8_t* px, const State& s, const GuiRow& r, int x, 
         const GuiCard& card = r.cards[i];
         const bool on = i == pick;
         const int cx = x + i * (cw + gap), cy = y + (on ? 0 : u);
-        c.hud_panel(cx, cy, cw, ch - (on ? 0 : u), on);
-        cover(c, px, kGuiPresetPics[std::clamp(card.picture, 0, 3)], kGuiPresetPicSizes[std::clamp(card.picture, 0, 3)],
-              static_cast<int>(kGuiPresetPicWidth), static_cast<int>(kGuiPresetPicHeight), cx, cy + u / 2, cw, pic_h,
-              g_presets[std::clamp(card.picture, 0, 3)], !on);
-        cut_corner(c, cx, cy, cw, kGround);
-        c.hud_panel(cx, cy, std::min(cw, u * 9), std::max(2, u / 2), on); // the mark over the picture
+        const int card_h = ch - (on ? 0 : u), pic = std::clamp(card.picture, 0, 3);
+        c.hud_panel(cx, cy, cw, card_h, on);
+        // the picture fills the panel's top up to its cut edge, the pink mark lies over it
+        cover(c, px, kGuiPresetPics[pic], kGuiPresetPicSizes[pic], static_cast<int>(kGuiPresetPicWidth),
+              static_cast<int>(kGuiPresetPicHeight), cx, cy, cw, pic_h, g_presets[pic], !on, 0.25,
+              c.panel_cut(cw, card_h));
+        c.panel_mark(cx, cy, cw, card_h, on);
         int ty = cy + pic_h + u * 2;
         c.text(nf, on ? kWhite : kText2, cx + u * 22 / 10, ty, upper(wide(card.title)));
         ty += c.measure(nf, L"X").cy + u / 2;
@@ -416,8 +443,25 @@ void draw_cards(Canvas& c, uint8_t* px, const State& s, const GuiRow& r, int x, 
     }
 }
 
-// The rows of the page, in one or two columns; returns the row under the cursor (and the picked card)
-const GuiRow* draw_list(Canvas& c, uint8_t* px, const State& s, const Layout& l, const GuiPage& page, int* card)
+// The list rows each row of the page takes: one, or as many as a long text needs to show whole (1.1.3-dev.461: text
+// rows had one row's height and lost their third line under the next row)
+std::vector<int> measure_row_slots(Canvas& c, const Layout& l, const GuiPage& page, int column_w)
+{
+    std::vector<int> slots(page.rows.size(), 1);
+    for (size_t i = 0; i < page.rows.size(); ++i) {
+        const GuiRow& r = page.rows[i];
+        if (r.kind != GuiKind::Text || r.headline)
+            continue;
+        const int need = text_row_height(c, wide(r.label), column_w);
+        slots[i] = std::clamp((need + l.row_h - 1) / l.row_h, 1, std::max(1, l.visible - 1));
+    }
+    return slots;
+}
+
+// The rows of the page, in one or two columns; returns the row under the cursor (and the picked card). `bubbles`
+// gets where the "Switch column" box of the column not in use goes, drawn after the help panel.
+const GuiRow* draw_list(Canvas& c, uint8_t* px, const State& s, const Layout& l, const GuiPage& page, int* card,
+                        std::vector<RECT>& bubbles)
 {
     const int u = l.u;
     const GuiRow* selected = nullptr;
@@ -425,12 +469,14 @@ const GuiRow* draw_list(Canvas& c, uint8_t* px, const State& s, const Layout& l,
     const int columns = right_column_start(page) < 0 ? 1 : 2;
     const int gap = u * 28 / 10;
     const int cw = columns == 1 ? l.main_w : (l.main_w - gap) / 2;
+    set_row_slots(s.page, measure_row_slots(c, l, page, cw));
     for (int column = 0; column < columns; ++column) {
         const ColumnSpan span = column_span(page, column);
         const int first = scroll_of(s, s.page, column);
+        const int shown = rows_in_view(s.page, first, span.hi);
         const int x = l.main_x + column * (cw + gap);
         int y = l.list_y;
-        for (int i = first; i < span.hi && i < first + l.visible; ++i) {
+        for (int i = first; i < span.hi && i < first + shown; ++i) {
             const GuiRow& r = page.rows[i];
             const bool sel = i == cur;
             if (sel)
@@ -439,37 +485,50 @@ const GuiRow* draw_list(Canvas& c, uint8_t* px, const State& s, const Layout& l,
                 if (sel && card)
                     *card = picked_card(s, s.page, r);
                 draw_cards(c, px, s, r, x, y, cw, l.list_h + (l.help_y - l.list_y - l.list_h) - u * 2);
+                y = l.list_y + l.list_h;
                 break;
             }
-            draw_row(c, r, sel, x, y, cw, l.row_h);
-            y += l.row_h;
+            const int h = l.row_h * row_slots(s.page, i);
+            draw_row(c, r, sel, x, y, cw, h);
+            y += h;
         }
         const int span_n = span.hi - span.lo;
-        if (span_n > l.visible && !(span_n == 1 && page.rows[span.lo].kind == GuiKind::Cards)) {
+        if (shown < span_n && !(span_n == 1 && page.rows[span.lo].kind == GuiKind::Cards)) {
             // a thin scroll bar right of the column, the part in view in pink
             const int bw = std::max(3, u * 4 / 10), bx = x + cw + u * 6 / 10;
-            const int thumb_h = std::max(u * 3, l.list_h * l.visible / span_n);
-            const int thumb_y = l.list_y + (l.list_h - thumb_h) * std::clamp(first - span.lo, 0, span_n - l.visible) /
-                                               (span_n - l.visible);
+            const int thumb_h = std::max(u * 3, l.list_h * shown / span_n);
+            const int thumb_y = l.list_y + (l.list_h - thumb_h) * std::clamp(first - span.lo, 0, span_n - shown) /
+                                               std::max(1, span_n - shown);
             c.fill(bx, l.list_y, bw, l.list_h, kChip);
             c.fill(bx, thumb_y, bw, thumb_h, kAccent);
         }
         if (columns == 2 && column != column_of(page, std::max(cur, 0))) {
-            // dev.156 / dev.161 (Nico): the column not in use fades, with the key that brings the cursor there
+            // dev.156 / dev.161 (Nico): the column not in use fades, with the key that brings the cursor there.
+            // 1.1.3-dev.461: the box stands under the column's last row (it covered that row when it stood in the
+            // middle of the list), at the latest on the help panel's top edge.
             fade_area(c, px, x - u, l.list_y - u, x + cw + u * 2, l.list_y + l.list_h + u);
-            const Keys keys = keys_for(s.device, s.pad);
-            HFONT hf = c.label_font(20);
-            const std::wstring what = L"SWITCH COLUMN";
-            const SIZE ws = c.measure(hf, what);
-            const int cap_w = c.keycap(0, 0, u * 3, keys.column, false);
-            const int bw = ws.cx + u + cap_w + u * 5, bh = u * 6;
-            const int bx = x + (cw - bw) / 2, by = l.list_y + (l.list_h - bh) / 2;
-            c.hud_panel(bx, by, bw, bh, true);
-            c.text(hf, kWhite, bx + u * 25 / 10, by + (bh - ws.cy) / 2, what);
-            c.keycap(bx + u * 25 / 10 + ws.cx + u, by + (bh - u * 3) / 2, u * 3, keys.column);
+            const int bh = u * 6;
+            const int by = std::min(y + u, l.help_y - bh / 2);
+            bubbles.push_back(RECT{x, by, x + cw, by + bh});
         }
     }
     return selected;
+}
+
+// The box over the column not in use that says which key brings the cursor there
+void draw_column_bubble(Canvas& c, const State& s, const RECT& where)
+{
+    const int u = c.u();
+    const Keys keys = keys_for(s.device, s.pad);
+    HFONT hf = c.label_font(20);
+    const std::wstring what = L"SWITCH COLUMN";
+    const SIZE ws = c.measure(hf, what);
+    const int cap_w = c.keycap(0, 0, u * 3, keys.column, false);
+    const int bw = ws.cx + u + cap_w + u * 5, bh = where.bottom - where.top;
+    const int bx = where.left + (where.right - where.left - bw) / 2, by = where.top;
+    c.hud_panel(bx, by, bw, bh, true);
+    c.text(hf, kWhite, bx + u * 25 / 10, by + (bh - ws.cy) / 2, what);
+    c.keycap(bx + u * 25 / 10 + ws.cx + u, by + (bh - u * 3) / 2, u * 3, keys.column);
 }
 
 void draw_help(Canvas& c, const Layout& l, const GuiRow* selected, int card)
@@ -479,7 +538,7 @@ void draw_help(Canvas& c, const Layout& l, const GuiRow* selected, int card)
     c.hud_panel(x, y, w, l.help_h);
     if (!selected)
         return;
-    HFONT hf = c.text_font(20, FW_BOLD), tf = c.text_font(16, FW_NORMAL);
+    HFONT hf = c.text_font(20, FW_BOLD);
     const int tx = x + u * 28 / 10, ty = y + u * 2;
     std::wstring head, text, warning;
     std::wstring extra;
@@ -512,11 +571,21 @@ void draw_help(Canvas& c, const Layout& l, const GuiRow* selected, int card)
             c.text(cf, kText2, hx + u * 14 / 10, ty + (hs.cy - cs.cy) / 2, L"You changed this");
         }
     }
-    RECT tr{tx, ty + hs.cy + u * 6 / 10, x + w - u * 28 / 10, y + l.help_h - u};
-    const int used = c.wrapped(tf, kText2, tr, text);
-    if (!warning.empty()) {
-        RECT wr{tx, tr.top + used + u / 3, tr.right, y + l.help_h - u / 2};
-        c.wrapped(c.text_font(16, FW_SEMIBOLD), kWarn, wr, L"\x26A0 " + warning);
+    // the text whole: a smaller size when it is long, never cut
+    RECT tr{tx, ty + hs.cy + u * 6 / 10, x + w - u * 28 / 10, y + l.help_h - u / 2};
+    const std::wstring warn_line = warning.empty() ? std::wstring() : L"\x26A0 " + warning;
+    for (int tenths : {16, 15, 14, 13}) {
+        HFONT tf = c.text_font(tenths, FW_NORMAL);
+        HFONT wf = c.text_font(tenths, FW_SEMIBOLD);
+        const int text_h = c.wrapped(tf, kText2, RECT{tr.left, 0, tr.right, 10000}, text, false);
+        const int warn_h =
+            warn_line.empty() ? 0 : u / 3 + c.wrapped(wf, kWarn, RECT{tr.left, 0, tr.right, 10000}, warn_line, false);
+        if (tr.top + text_h + warn_h > tr.bottom && tenths > 13)
+            continue;
+        c.wrapped(tf, kText2, RECT{tr.left, tr.top, tr.right, tr.top + text_h}, text);
+        if (!warn_line.empty())
+            c.wrapped(wf, kWarn, RECT{tr.left, tr.top + text_h + u / 3, tr.right, tr.bottom}, warn_line);
+        break;
     }
 }
 
@@ -533,9 +602,8 @@ void draw_random_card(Canvas& c, uint8_t* px, const State& s, const Layout& l)
     const int h = ph + u * 2 + c.measure(hf, L"X").cy + u / 2 + note_h + u * 2 + line * 2 + u;
     c.hud_panel(x, l.list_y, w, h);
     cover(c, px, kGuiArtRandomCard.data, kGuiArtRandomCard.size, kGuiArtRandomCard.width, kGuiArtRandomCard.height, x,
-          l.list_y, w, ph, g_random_card, false, 0.5);
-    cut_corner(c, x, l.list_y, w, kGround);
-    c.hud_panel(x, l.list_y, std::min(w, u * 9), std::max(2, u / 2));
+          l.list_y, w, ph, g_random_card, false, 0.5, c.panel_cut(w, h));
+    c.panel_mark(x, l.list_y, w, h);
     int y = l.list_y + ph + u * 2;
     c.text(hf, kWhite, x + u * 24 / 10, y, L"RANDOM LOOK");
     y += c.measure(hf, L"X").cy + u / 2;
@@ -925,8 +993,11 @@ void render(const State& s, Drawing& out)
             else
                 draw_tabs(c, s, l);
             int card = -1;
-            const GuiRow* selected = page ? draw_list(c, px, s, l, *page, &card) : nullptr;
+            std::vector<RECT> bubbles;
+            const GuiRow* selected = page ? draw_list(c, px, s, l, *page, &card, bubbles) : nullptr;
             draw_help(c, l, selected, card);
+            for (const RECT& b : bubbles)
+                draw_column_bubble(c, s, b);
             if (l.side_w > 0 && !s.setup) {
                 draw_random_card(c, px, s, l);
                 draw_tip(c, l);
@@ -936,8 +1007,9 @@ void render(const State& s, Drawing& out)
             draw_info(c, s, l);
         else
             draw_controls(c, s, l, page);
-        // the world shows faintly behind, like the game's pause menu
-        c.finish_alpha(240);
+        // Opaque: the window opens from the game's pause menu, whose side bar and button hints stay drawn under it and
+        // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16)
+        c.finish_alpha(255);
     }
     SelectObject(mem, old_bmp);
     DeleteDC(mem);
