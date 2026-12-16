@@ -735,6 +735,18 @@ void note_scan_hits(const char* body, const uint8_t* bytes, size_t size, uintptr
 void scan_look_for_values(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
+    // dev.305: only looks whose kit list holds one of the values (dev.304 scanned NPC looks first)
+    const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
+    const uint8_t* const list = *reinterpret_cast<const uint8_t* const*>(look + 0x190);
+    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24))
+        return;
+    bool listed = false;
+    const size_t values = g_look_scan_value_count.load(std::memory_order_acquire);
+    for (uint32_t e = 0; e < count && !listed; ++e)
+        for (size_t i = 0; i < values && !listed; ++i)
+            listed = *reinterpret_cast<const uint32_t*>(list + size_t(e) * 24) == uint32_t(g_look_scan_values[i]);
+    if (!listed)
+        return;
     std::atomic<int>& done = key == kFemaleBodyKey ? g_look_scans_female : g_look_scans_male;
     if ((key != kFemaleBodyKey && key != kMaleBodyKey) || done.load() >= 2)
         return;
