@@ -35,6 +35,9 @@ constexpr uint32_t kGreenHairColourKit = 0x88C2987Du; // NPC hair colour "Green"
 constexpr uint32_t kSameStyleBrowsAndLashes[] = {0xFEA19074u, 0x28F74D48u};
 constexpr uint32_t kHeadNeckZone = 0x3F83FAF0u; // the studio's Head & neck row
 constexpr int kSceneNpcs = 4;
+// The game's kit categories of glasses (category names of ped_kits.tsv, gta6-runtime-hashes): sunglasses ("shades")
+// and glasses ("specs"). Nico 13:29: Jason always had the same sunglasses in the scenes.
+constexpr uint32_t kShadesCategory = 0xD49A5421u, kSpecsCategory = 0xAA762282u;
 
 struct SceneKind {
     const char* name;
@@ -76,6 +79,11 @@ std::atomic<int> g_pose_request{kNoPose}; // a pose (index into kPoses) asked fr
 std::atomic<int> g_pose_on{0};
 std::atomic<bool> g_mouth_open{false};
 
+enum class Glasses { Own, Off, Other, Count };
+constexpr const char* kGlassesNames[] = {"Their own", "Off", "Another pair"};
+static_assert(std::size(kGlassesNames) == static_cast<size_t>(Glasses::Count));
+std::atomic<int> g_glasses_request{-1};
+
 constexpr int kEndRequest = 100;
 std::atomic<int> g_request{-1};  // a scene (ShotScene) or kEndRequest, asked from the menu (any thread)
 std::atomic<int> g_scene_on{-1}; // the scene held now, for the menu
@@ -96,6 +104,13 @@ struct ShotPed {
     uint64_t dressed_ms = 0; // from the press to the look being on, for the log
     uint32_t model = 0;      // the two characters only: whose inventory the game books the scene's styles into
     std::vector<uint32_t> inventory_before; // styles the inventory wore before the scene
+    // Glasses (the two characters only): the pair worn before the first glasses pick, the pair the mod put on, and
+    // the glasses still to be put on with their own look load
+    bool own_glasses_known = false;
+    std::vector<uint32_t> own_glasses;
+    uint32_t glasses_put_on = 0;
+    std::vector<uint32_t> glasses_due;
+    LookLoad glasses_load;
 };
 
 struct ShotState {
@@ -107,7 +122,8 @@ struct ShotState {
     uint64_t since = 0;
     uint64_t kits_wait_from = 0; // the dressing waits from then for the scene's kits to be in the kit store
     bool kits_ready = false;
-    int body = 0; // the played character's: 1 female (Lucia), 2 male (Jason)
+    int body = 0;                       // the played character's: 1 female (Lucia), 2 male (Jason)
+    std::vector<uint32_t> glasses_used; // pairs put on in this scene, so the next pick is another one
 };
 ShotState g_shot;
 
@@ -285,9 +301,12 @@ void take_scene_styles_off(const ShotState& s)
 {
     take_scene_styles_out_of_inventories(s);
     for (const ShotPed& p : s.peds)
-        if (p.character)
+        if (p.character) {
             for (uint32_t kit : s.kits)
                 remove_kit_from_ped(p.ped, kit);
+            if (p.glasses_put_on)
+                remove_kit_from_ped(p.ped, p.glasses_put_on);
+        }
 }
 
 void begin_scene(ShotState& s, int scene, uint64_t now)
@@ -545,6 +564,103 @@ void take_pose_request(const vise::Host& host, EntityHandle player, const ShotSt
     log_shot("pose: %s (scenario %08X)", pose.name, pose.scenario);
 }
 
+bool is_glasses(uint32_t kit)
+{
+    const uint32_t category = kit_category(kit);
+    return category == kShadesCategory || category == kSpecsCategory;
+}
+
+std::vector<uint32_t> worn_glasses(EntityHandle ped)
+{
+    std::vector<uint32_t> worn, parts, glasses;
+    ped_worn_kits(ped, worn, parts);
+    for (uint32_t kit : worn)
+        if (is_glasses(kit))
+            glasses.push_back(kit);
+    return glasses;
+}
+
+// A pair an NPC near the player wears (it is in the kit store then), one of the played body's first, one not put on
+// in this scene yet where there is one
+uint32_t pick_other_glasses(const vise::Host& host, EntityHandle player, ShotState& s)
+{
+    std::vector<EntityHandle> nearby;
+    nearby_peds(player, nearby);
+    for (const EntityHandle& ped : test_peds(host))
+        nearby.push_back(ped);
+    std::vector<uint32_t> same_body, other_body;
+    for (const EntityHandle& ped : nearby) {
+        const int body = npc_body(host, ped);
+        for (uint32_t kit : worn_glasses(ped))
+            (body == s.body ? same_body : other_body).push_back(kit);
+    }
+    same_body.insert(same_body.end(), other_body.begin(), other_body.end());
+    if (same_body.empty())
+        return 0;
+    for (uint32_t kit : same_body)
+        if (std::find(s.glasses_used.begin(), s.glasses_used.end(), kit) == s.glasses_used.end()) {
+            s.glasses_used.push_back(kit);
+            return kit;
+        }
+    s.glasses_used = {same_body.front()}; // every pair was on once: round again
+    return same_body.front();
+}
+
+// The glasses pick of the panel, for the two characters of the scene held now
+void take_glasses_request(const vise::Host& host, EntityHandle player, ShotState& s)
+{
+    const int asked = g_glasses_request.exchange(-1);
+    if (asked < 0 || asked >= static_cast<int>(Glasses::Count))
+        return;
+    if (s.step != ShotStep::Hold) {
+        notify(Notice::Problem, "shot_glasses", "Glasses: start a scene first");
+        return;
+    }
+    const Glasses pick = static_cast<Glasses>(asked);
+    const uint32_t other = pick == Glasses::Other ? pick_other_glasses(host, player, s) : 0;
+    if (pick == Glasses::Other && !other) {
+        log_shots("glasses: no NPC near you wears glasses");
+        notify(Notice::Problem, "shot_glasses", "Glasses: no NPC near you wears glasses");
+        return;
+    }
+    for (ShotPed& p : s.peds) {
+        if (!p.character)
+            continue;
+        const std::vector<uint32_t> worn = worn_glasses(p.ped);
+        if (!p.own_glasses_known) {
+            p.own_glasses = worn;
+            p.own_glasses_known = true;
+        }
+        for (uint32_t kit : worn)
+            remove_kit_from_ped(p.ped, kit);
+        p.glasses_put_on = other;
+        p.glasses_due = pick == Glasses::Own ? p.own_glasses : std::vector<uint32_t>{};
+        if (other)
+            p.glasses_due.push_back(other);
+        p.glasses_load = LookLoad{};
+        log_shot("glasses: %s: %s, off%s, on%s", p.who.c_str(), kGlassesNames[asked], hex_list(worn).c_str(),
+                 hex_list(p.glasses_due).c_str());
+    }
+}
+
+// Puts the picked glasses on, each character with its own look load, while the scene holds
+void put_glasses_on(ShotState& s)
+{
+    if (g_state != Dress::Idle)
+        return;
+    for (ShotPed& p : s.peds) {
+        if (p.glasses_due.empty())
+            continue;
+        uint32_t no_saved_look = 0;
+        const LookLoadResult r = look_load_step(p.glasses_load, p.ped, no_saved_look, p.glasses_due, false);
+        if (r == LookLoadResult::Busy)
+            continue;
+        if (r != LookLoadResult::Applied || !p.glasses_load.left_out.empty())
+            log_shot("glasses: %s: the look did not take%s", p.who.c_str(), hex_list(p.glasses_due).c_str());
+        p.glasses_due.clear();
+    }
+}
+
 void end_scene(const vise::Host& host, ShotState& s, uint64_t now)
 {
     if (g_pose_on.exchange(0) != 0)
@@ -578,6 +694,12 @@ void kept_styles_set_shot_mouth(bool open)
     log_shots(open ? "mouth: open" : "mouth: closed");
 }
 bool kept_styles_shot_mouth() { return g_mouth_open.load(); }
+int kept_styles_shot_glasses_count() { return static_cast<int>(Glasses::Count); }
+const char* kept_styles_shot_glasses_name(int pick)
+{
+    return pick >= 0 && pick < kept_styles_shot_glasses_count() ? kGlassesNames[pick] : "";
+}
+void kept_styles_set_shot_glasses(int pick) { g_glasses_request = pick; }
 bool shot_mouth_wanted() { return g_mouth_open.load(std::memory_order_relaxed); }
 void kept_styles_end_shot_scene() { g_request = kEndRequest; }
 
@@ -595,9 +717,11 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
     const uint64_t now = GetTickCount64();
     s.body = model == 0x1545B75Du ? 2 : 1; // Jason male, Lucia female
     take_pose_request(host, player, s);
+    take_glasses_request(host, player, s);
     switch (s.step) {
     case ShotStep::Off:
     case ShotStep::Hold:
+        put_glasses_on(s);
         take_request(s, now);
         return;
     case ShotStep::Gather:

@@ -21,7 +21,7 @@ namespace extshops {
 
 namespace {
 
-enum class PanelRow { Scene, Pose, Mouth, End, Message, Line };
+enum class PanelRow { Scene, Pose, Mouth, Glasses, End, Message, Line };
 
 struct PanelItem {
     PanelRow row;
@@ -41,6 +41,8 @@ constexpr PanelItem kRows[] = {
     {PanelRow::Line, ShotScene::Count, "", ""},
     {PanelRow::Pose, ShotScene::Count, "Pose", "Left / right picks, select plays it; moving ends it"},
     {PanelRow::Mouth, ShotScene::Count, "Mouth open", "For grillz pictures"},
+    {PanelRow::Glasses, ShotScene::Count, "Glasses",
+     "In a scene: left / right picks own, off or a pair an NPC near you wears, select puts it on"},
     {PanelRow::Line, ShotScene::Count, "", ""},
     {PanelRow::End, ShotScene::Count, "End the scene", "Your look comes back, the NPCs go"},
     {PanelRow::Message, ShotScene::Count, "Show a sample message", "The mod's small message window"},
@@ -55,6 +57,7 @@ constexpr uint32_t kKeyUp = 0x0001, kKeyDown = 0x0002, kKeyLeft = 0x0004, kKeyRi
 // Script thread only
 int g_cursor = 0;
 int g_pose_pick = 1;
+int g_glasses_pick = 1;
 void (*g_show_sample)() = nullptr;
 
 bool is_selectable(int r) { return kRows[r].row != PanelRow::Line; }
@@ -81,6 +84,9 @@ void select_row()
     case PanelRow::Mouth:
         kept_styles_set_shot_mouth(!kept_styles_shot_mouth());
         break;
+    case PanelRow::Glasses:
+        kept_styles_set_shot_glasses(g_glasses_pick);
+        break;
     case PanelRow::End:
         kept_styles_end_shot_scene();
         break;
@@ -101,6 +107,9 @@ void change_value(int dir)
         g_pose_pick = (g_pose_pick + dir + count) % count;
     } else if (it.row == PanelRow::Mouth) {
         kept_styles_set_shot_mouth(dir > 0);
+    } else if (it.row == PanelRow::Glasses) {
+        const int count = kept_styles_shot_glasses_count();
+        g_glasses_pick = (g_glasses_pick + dir + count) % count;
     }
 }
 
@@ -139,6 +148,9 @@ std::string panel_text(bool keyboard)
             break;
         case PanelRow::Mouth:
             text += "[" + sel + (kept_styles_shot_mouth() ? "c" : "o") + "|Mouth open|\n";
+            break;
+        case PanelRow::Glasses:
+            text += "[" + sel + "v|Glasses|" + kept_styles_shot_glasses_name(g_glasses_pick) + "\n";
             break;
         default:
             text += "[" + sel + "b|" + it.label + "|\n";
