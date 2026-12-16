@@ -239,6 +239,9 @@ void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t 
 // kept_styles_copies_loop.cpp: copies_loop.request, several styles round after round on both characters and NPCs
 // kept_styles_inventory_test.cpp: inventory_test.request, one NPC style of every kind bought, checked, removed
 void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
+// True when the game names no inventory place for the item or the game item it copies (brows): only the mod's list
+// keeps it. Asked once per item.
+bool has_no_inventory_place(uint32_t inventory, uint32_t item);
 void book_kept_styles_of(uint32_t model); // kept_styles.cpp: as a kept random look, what the inventory lacks
 void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
 extern uint64_t g_verify_at;

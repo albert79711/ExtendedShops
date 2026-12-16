@@ -130,11 +130,16 @@ void log_used_up_styles()
         // A worn style is not used up while the game still works off its unequip request (inventory test of
         // 2026-12-16 10:58: the worn make-up stayed held at count 1, nails and piercing that were not worn left): it
         // is used again once the worn mark is gone.
-        if (held && c.tries < 4) {
+        if (held && c.tries < 6) {
+            // A worn mark that outlives the removal's unequip request (make-up 00436A15, 2026-12-16 11:35: off the
+            // ped, still marked after 6 s) is asked off again
             const bool worn = inventory_item_worn(c.inventory, c.item);
-            const bool sent = !worn && use_up_inventory_item(c.inventory, c.item);
+            const bool sent = worn ? take_off_inventory_item(c.inventory, c.item) == TakeOff::Asked
+                                   : use_up_inventory_item(c.inventory, c.item);
             log("used up: %08X in inventory %08X still held (count %u, %s): %s", c.item, c.inventory, held,
-                worn ? "worn" : "not worn", sent ? "the use record is sent again" : "looked at again in 1.5 s");
+                worn ? "worn" : "not worn",
+                worn ? (sent ? "asked off again" : "looked at again in 1.5 s")
+                     : (sent ? "the use record is sent again" : "looked at again in 1.5 s"));
             ++c.tries;
             c.at = now + 1500;
             return false;

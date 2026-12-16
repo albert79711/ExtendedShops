@@ -886,19 +886,22 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
         }
         const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
         const bool booked_back = !n && is_being_booked_back(model, kit);
+        // Brows have no inventory place, the game's own ones neither: the save holds them only through the look,
+        // so the mod's list keeps them (inventory test 2026-12-16: bought NPC brows at count 0 were left out)
+        const bool no_place = !n && !is_free && !booked_back && has_no_inventory_place(inv, kit);
         if (tell) {
             char part[40];
-            std::snprintf(part, sizeof part, " %08X:%u%s%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
-                          is_free ? "f" : "", booked_back ? "b" : "");
+            std::snprintf(part, sizeof part, " %08X:%u%s%s%s%s", kit, n, n && inventory_item_worn(inv, kit) ? "w" : "",
+                          is_free ? "f" : "", booked_back ? "b" : "", no_place ? "n" : "");
             line += part;
         }
-        if (n || is_free || booked_back)
+        if (n || is_free || booked_back || no_place)
             held.push_back(kit);
     }
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-            inv, line.c_str(), " -- styles with count 0 are not put on (b = being booked back)");
+            inv, line.c_str(), " -- styles with count 0 are not put on (b = being booked back, n = no place)");
     }
 
     {
@@ -5048,6 +5051,26 @@ EntityHandle companion_ped(uint32_t& model)
 {
     model = g_companion_model;
     return g_companion;
+}
+
+bool has_no_inventory_place(uint32_t inventory, uint32_t item)
+{
+    // Fixed game data: asked once per item and session
+    static SafeMutex known_mutex;
+    static std::unordered_map<uint32_t, bool> known;
+    {
+        std::lock_guard<SafeMutex> g(known_mutex);
+        if (const auto it = known.find(item); it != known.end())
+            return it->second;
+    }
+    if (!inventory || !inventory_calls_ready() || !is_virtual_item(item))
+        return false;
+    const uint32_t like = booking_template(item);
+    const bool none =
+        booking_places_of(inventory, item, like).empty() && (!like || booking_places_of(inventory, like, like).empty());
+    std::lock_guard<SafeMutex> g(known_mutex);
+    known[item] = none;
+    return none;
 }
 
 // The booking a kept random look uses, for the developer's inventory test (kept_styles_inventory_test.cpp)
