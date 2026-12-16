@@ -4498,13 +4498,15 @@ void kept_styles_tick(const vise::Host& host, double dt)
     show_refitted_style_in_shop_preview(ped, model);
     watch_shop_ped();
     tied_hair_tick(ped, model);
-    tick_step("look: face, NPC guard");
+    tick_step("look: face, shop priority");
     if (!g_in_loading)
         base_face_tick(ped, model);
     if (!g_in_loading)
         shop_priority_tick(host, ped, model);
+    tick_step("look: NPC guard");
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
+    tick_step("look: who holds busy slots");
     if (!g_in_loading)
         same_style_test_tick(host, ped, model);
     if (!g_in_loading)

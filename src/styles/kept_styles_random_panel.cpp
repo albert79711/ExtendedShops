@@ -638,7 +638,9 @@ void random_panel_tick()
         }
     }
     static int last = -1;
+    tick_step("random look panel: input");
     input_device_tick();
+    tick_step("random look panel: panel");
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();

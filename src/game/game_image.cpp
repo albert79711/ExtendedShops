@@ -28,6 +28,47 @@ bool readable(const void* p, size_t n, bool writable)
     return true;
 }
 
+namespace {
+
+// Whether every page of [at, end) is in the process's working set now (resident, so committed) with a protection that
+// allows the access. One query for all pages, and unlike VirtualQuery its cost does not grow with the size of the
+// region around them: a VirtualQuery in the game's large heap regions took up to 14 ms once the remembered region ran
+// out (menu binding: tile memory check, shop priority pool read, 1.1.3-dev.273). False sends the caller to
+// VirtualQuery, so a page that is merely paged out is still found readable there.
+bool pages_resident(uintptr_t at, uintptr_t end, bool writable)
+{
+    struct WorkingSetEntry {
+        void* address;
+        ULONG_PTR attributes;
+    };
+    using QueryFn = BOOL(WINAPI*)(HANDLE, void*, DWORD);
+    static const auto query = reinterpret_cast<QueryFn>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "K32QueryWorkingSetEx")));
+    constexpr uintptr_t kPage = 0x1000;
+    constexpr size_t kMaxPages = 64;
+    const uintptr_t first = at & ~(kPage - 1);
+    const size_t pages = (end - first + kPage - 1) / kPage;
+    if (!query || pages > kMaxPages)
+        return false;
+    WorkingSetEntry entries[kMaxPages];
+    for (size_t i = 0; i < pages; ++i)
+        entries[i] = {reinterpret_cast<void*>(first + i * kPage), 0};
+    if (!query(GetCurrentProcess(), entries, static_cast<DWORD>(pages * sizeof(WorkingSetEntry))))
+        return false;
+    for (size_t i = 0; i < pages; ++i) {
+        const ULONG_PTR a = entries[i].attributes;
+        const DWORD protect = static_cast<DWORD>((a >> 4) & 0x7FF);
+        if (!(a & 1) || !protect || (protect & (PAGE_NOACCESS | PAGE_GUARD)))
+            return false;
+        if (writable &&
+            !(protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_WRITECOPY)))
+            return false;
+    }
+    return true;
+}
+
+} // namespace
+
 bool readable_remembered(const void* p, size_t n, bool writable)
 {
     struct Region {
@@ -47,6 +88,8 @@ bool readable_remembered(const void* p, size_t n, bool writable)
         for (const Region& r : known)
             if (r.until > now && at >= r.from && at < r.to && (!writable || r.writable))
                 hit = &r;
+        if (!hit && pages_resident(at, end, writable))
+            return true;
         if (!hit) {
             MEMORY_BASIC_INFORMATION mbi{};
             if (!VirtualQuery(reinterpret_cast<const void*>(at), &mbi, sizeof mbi) || mbi.State != MEM_COMMIT ||

@@ -1028,6 +1028,11 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8
     const uint64_t r = g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
     if (is_listed_kit(kit))
         note_kit_fill(own ? own : kit, a3, kit_object);
+    // dev.292: the ped's worn list is read from +0x50 (ped_worn_kits, the game's natives, outfits written into the
+    // save): with the own kit there the mod saw no hairstyle and dressed Lucia every 0.6 s (dev.291, 08:17). Only the
+    // parts come from the own kit; the kit object names the game's kit again, and the resolve hook swaps it per call.
+    if (own)
+        *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
     return r;
 }
 

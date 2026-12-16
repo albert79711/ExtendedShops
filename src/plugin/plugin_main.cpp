@@ -23,7 +23,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.1.3-dev.291";
+constexpr const char* kVersion = "1.1.3-dev.292";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -712,6 +712,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::recorder_tick(vise::Host(g_host), dt);
     extshops::tick_step("wheel portrait");
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
+    extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
     extshops::game_dump_tick(dt);
     extshops::store_trace_tick(dt);
     extshops::tick_step("converter");
