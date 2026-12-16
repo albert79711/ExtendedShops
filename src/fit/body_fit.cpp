@@ -637,6 +637,15 @@ void stream_test_line(const char* line)
                 }
         }
         snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
+    } else if (!strcmp(cmd, "never") && n >= 2) {
+        // dev.293: a model that has its own copy per body keeps the game's own file in its slots for every body
+        size_t k = 0;
+        for (Repl& r : g_repl)
+            if (r.path.find(a) != std::string::npos && !r.never) {
+                r.never = true;
+                ++k;
+            }
+        snprintf(out, sizeof out, "stream test: never: %zu slots of %s keep the game's own file from now on", k, a);
     } else if (!strcmp(cmd, "kitparts") && n >= 2) {
         // dev.291: a kit record's chain (kit -> base -> ...) with each record's part models, to check own kits
         std::string text = "stream test: kitparts";
