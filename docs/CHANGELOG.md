@@ -9,6 +9,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
 ### Highlights
 
 - **Converted styles per character:** Jason, Lucia and NPCs can wear the same style at once, each fitted to their own
@@ -282,7 +284,8 @@ The first public release.
 - **Feels like the original:** bought styles follow the game's own flow (buy, tick, save, remove) and stay in your save.
 - **Off again any time:** "Remove Mod Styles" tiles in the shops, and a setup program with an uninstaller.
 
-[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/iMex6K/ExtendedShops/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/iMex6K/ExtendedShops/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/iMex6K/ExtendedShops/compare/v1.0.31...v1.1.0

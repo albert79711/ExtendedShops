@@ -9,7 +9,7 @@
 | Names of ten of the game's scenarios (`data/scenarios.tsv` of [gta6-runtime-hashes](https://github.com/shyncf-source/gta6-runtime-hashes)); the mod keeps their joaat hashes | the poses of the developer screenshot panel, `src/styles/kept_styles_shots.cpp` | shared for modding research, credit welcome |
 | Real piercing item hashes from the Kerosene / VISE wardrobe data, as shipped in Modmee (used to find the piercing kit categories) | `tools/gen_virtual_styles.py` | MIT |
 
-No code or data of the Modmee Character Editor or of the Z-ROX trainer data is used (since 1.1.3; the style tables of
+No code or data of the Modmee Character Editor or of the Z-ROX trainer data is used (since 1.2.0; the style tables of
 earlier versions came from the Z-ROX data). Its "re-apply the look after loading" idea inspired
 `kept_styles.cpp`, which is an own implementation on the game's outfit collection natives.
 
