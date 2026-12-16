@@ -83,6 +83,10 @@ struct ShotPed {
     std::string who;
     uint32_t saved = 0; // the look before the scene (the two characters only)
     bool character = false;
+    // A spawned NPC is dressed once the game has put its own clothes on: its worn kits stayed the same for a moment
+    // (Nico 13:34: the NPCs were always naked; dressed at once, the copy of their look held no clothes yet)
+    size_t worn_count = 0;
+    uint64_t worn_changed_at = 0, first_seen = 0;
 };
 
 struct ShotState {
@@ -270,6 +274,21 @@ bool gather_scene_peds(const vise::Host& host, EntityHandle player, uint32_t mod
 }
 
 // One step of dressing every ped in turn with the scene's styles (or, with `put_back`, the look from before)
+bool npc_dressed_by_game(ShotPed& p)
+{
+    std::vector<uint32_t> worn, parts;
+    ped_worn_kits(p.ped, worn, parts);
+    const uint64_t now = GetTickCount64();
+    if (!p.first_seen)
+        p.first_seen = now;
+    if (!p.worn_changed_at || worn.size() != p.worn_count) {
+        p.worn_count = worn.size();
+        p.worn_changed_at = now;
+    }
+    static constexpr uint64_t kSettledMs = 1500, kLongestWaitMs = 8000;
+    return now - p.worn_changed_at >= kSettledMs || now - p.first_seen >= kLongestWaitMs;
+}
+
 bool dress_scene_peds(ShotState& s, bool put_back)
 {
     while (s.next < s.peds.size()) {
@@ -278,6 +297,8 @@ bool dress_scene_peds(ShotState& s, bool put_back)
             ++s.next;
             continue;
         }
+        if (!put_back && !s.load.coll && !npc_dressed_by_game(p) && !p.character)
+            return false;
         const LookLoadResult r = look_load_step(s.load, p.ped, p.saved, s.kits, put_back);
         if (r == LookLoadResult::Busy)
             return false;
@@ -292,10 +313,10 @@ bool dress_scene_peds(ShotState& s, bool put_back)
 }
 
 // Which of the scene's styles each ped wears, a moment after the dressing
-void check_scene(const ShotState& s)
+void check_scene(ShotState& s)
 {
     int missing = 0;
-    for (const ShotPed& p : s.peds) {
+    for (ShotPed& p : s.peds) {
         std::vector<uint32_t> worn, parts;
         ped_worn_kits(p.ped, worn, parts);
         std::string text;
@@ -306,7 +327,8 @@ void check_scene(const ShotState& s)
             std::snprintf(part, sizeof part, " %08X %s;", kit, on ? "on" : "MISSING");
             text += part;
         }
-        log_shot("scene: %s:%s", p.who.c_str(), text.c_str());
+        log_shot("scene: %s:%s (%zu kits worn, %zu before the dressing)", p.who.c_str(), text.c_str(), worn.size(),
+                 p.worn_count);
     }
     notify(Notice::Action, "shot_scene",
            std::string("Scene: ") + kScenes[s.scene].name +

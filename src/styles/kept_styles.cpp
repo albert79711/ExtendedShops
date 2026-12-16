@@ -7,6 +7,7 @@
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
+#include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
@@ -2819,7 +2820,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
     // dev.182: the peds nearby are read a few per round under a time budget (~2 ms), the list made anew once all
     // were read. Read all at once, one round held a frame up to 24 ms in a busy street (Vodka 2026-12-15 21:00,
     // tick step "look: face, NPC guard").
-    static std::vector<EntityHandle> peds;
+    static std::vector<EntityHandle> peds, spawned;
     static size_t next_ped = 0;
     static uint64_t last = 0;
     const uint64_t now = GetTickCount64();
@@ -2833,6 +2834,9 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         if (!nearby_peds(player, peds))
             return;
         new_list = true;
+        // The developer's test NPCs wear the styles of a test or screenshot scene on purpose (dev.434: the guard
+        // took a beard off them while the scene dressed them)
+        spawned = test_peds(host);
     }
     LARGE_INTEGER slice_from, slice_freq;
     QueryPerformanceCounter(&slice_from);
@@ -2863,7 +2867,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
                              double(t.QuadPart - slice_from.QuadPart) * 1000.0 / double(slice_freq.QuadPart) > 2.0)
             break; // the rest in the next round
         const EntityHandle ped = peds[next_ped++];
-        if (ped == player || ped == comp)
+        if (ped == player || ped == comp || std::find(spawned.begin(), spawned.end(), ped) != spawned.end())
             continue;
         const uint32_t m = entity_model(host, ped);
         if (!m || m == 0x1545B75Du || m == 0x3F959856u || m == model)

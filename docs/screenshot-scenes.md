@@ -39,7 +39,9 @@ End the scene before saving the game, and before a hot reload: the scene is not 
 would stay.
 
 `logs\shots.log` names every scene with its kits and, two seconds after the dressing, which of them each ped wears
-(`scene: Lucia: 804836C5 on; C845A4DF MISSING;`). The small window says when a scene is on, and how many styles are
+(`scene: Lucia: 804836C5 on; C845A4DF MISSING; (52 kits worn, 50 before the dressing)`; a spawned NPC is dressed
+only once the game has put its clothes on, its worn kits unchanged for 1.5 s, at most 8 s after the spawn). The NPC
+guard leaves the spawned NPCs alone. The small window says when a scene is on, and how many styles are
 missing.
 
 Poses and the open mouth end with **End the scene**. A pose also ends when you move.
