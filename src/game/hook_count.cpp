@@ -39,6 +39,15 @@ bool make_room()
         return false;
     g_code = static_cast<uint8_t*>(p);
     std::memset(g_code, 0xCC, kPage);
+    // MH_CreateHook refuses a detour that is not executable (MH_ERROR_NOT_EXECUTABLE): from dev.371 to dev.432 every
+    // hook failed at a game start with developer=1, as the stubs became code only at the seal. The stub page is
+    // writable code until hook_count_seal makes it read-only.
+    DWORD old = 0;
+    if (!VirtualProtect(g_code, kPage, PAGE_EXECUTE_READWRITE, &old)) {
+        VirtualFree(p, 0, MEM_RELEASE);
+        g_code = nullptr;
+        return false;
+    }
     g_data = reinterpret_cast<StubData*>(g_code + kPage);
     return true;
 }
