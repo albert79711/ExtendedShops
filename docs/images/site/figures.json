@@ -1,0 +1,26 @@
+{
+  "hero": {
+    "left": 0.489,
+    "width": 0.3025
+  },
+  "features": {
+    "left": 0.394,
+    "width": 0.4925
+  },
+  "screenshots": {
+    "left": 0.4845,
+    "width": 0.3111
+  },
+  "presets": {
+    "left": 0.4906,
+    "width": 0.299
+  },
+  "install": {
+    "left": 0.4399,
+    "width": 0.401
+  },
+  "help": {
+    "left": 0.4076,
+    "width": 0.4657
+  }
+}

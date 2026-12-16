@@ -11,27 +11,56 @@
 <meta property="og:title" content="ExtendedShops for GTA VI">
 <meta property="og:description" content="Every style in every shop, for Jason and Lucia. 5,000+ NPC styles. No trainer menu.">
 <meta property="og:image" content="https://imex6k.github.io/ExtendedShops/images/social-preview.png">
-<meta name="theme-color" content="#141415">
+<meta name="theme-color" content="#1f2029">
+<link rel="icon" href="images/site/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="site.css">
 </head>
 <body class="pb-24">
 
-<header class="mx-auto max-w-6xl px-5 pt-8">
-  <img src="images/menu_banner.jpg" alt="ExtendedShops" width="1200" height="260"
-       class="w-full rounded-lg ring-1 ring-white/10 shadow-2xl shadow-black/50">
-  <div class="mt-6 flex flex-wrap items-baseline gap-x-3">
-    <h1 class="text-4xl font-medium tracking-tight">ExtendedShops</h1>
-    <span class="text-sm text-zinc-400">{{VERSION}}</span>
+<!-- The first view, like a GTA VI loading screen: a painted band, the person of the same screenshot in front of it.
+     tools/gen_site_art.py makes the pictures; build_site.py puts each person where it stood. -->
+<header class="relative mx-auto max-w-7xl px-3 sm:px-5 pt-16 md:pt-24">
+  <div class="scene relative">
+    <div class="band aspect-[3/2] md:aspect-[2/1]">
+      <img src="images/site/hero-bg.webp" alt="" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:hero}}"><img src="images/site/hero-figure.webp" alt="Jason with NPC dreads"></div>
+    <!-- the logo sits on the band, between the painting and the person, like the title on a cover -->
+    <div class="absolute left-[4%] top-[30%] z-[3] hidden md:block w-[52%]">
+      <h1><img src="images/site/logo-stack.svg" alt="ExtendedShops" class="w-full h-auto logo-on-band"></h1>
+      <p class="mt-5 ml-[3%] inline-block bg-ground px-4 py-2 text-lg font-bold uppercase tracking-wide -skew-x-12 border-l-4 border-pink-600"><span class="inline-block skew-x-12">Every style in every shop</span></p>
+    </div>
   </div>
-  <p class="mt-1 text-zinc-400">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI, in the game's
-    own shops, for Jason and Lucia. No trainer menu.</p>
+  <div class="scene-cut"></div>
+  <div class="md:hidden mt-6"><img src="images/site/logo-stack.svg" alt="ExtendedShops" class="h-20 w-auto"></div>
+  <div class="mt-6 md:mt-8 grid gap-6 lg:grid-cols-[1fr_22rem] items-start">
+    <div>
+      <p class="text-lg text-zinc-300 max-w-2xl">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI, in the
+        game's own shops, for Jason and Lucia. The other character's styles and 5,000+ styles that only NPCs could wear
+        included. No trainer menu.</p>
+      <div class="mt-6 flex flex-wrap items-center gap-3">
+        <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"
+           class="rounded-lg bg-pink-600 px-7 py-3.5 text-lg font-bold text-white shadow-lg shadow-pink-900/40 hover:bg-pink-500 hover:text-white">Download {{VERSION}}</a>
+        <a href="#install" class="rounded-lg bg-raised px-6 py-3.5 font-medium text-zinc-100 ring-1 ring-chip hover:text-white hover:ring-zinc-500">How to install</a>
+        <span class="text-sm text-zinc-500">Free and open source</span>
+      </div>
+    </div>
+    <aside class="card border-b-2 border-pink-600 p-5 text-sm">
+      <p class="text-pink-500 font-medium">Needs</p>
+      <ul class="dot-list mt-2 space-y-1.5 text-zinc-300">
+        <li>GTA VI build 1.0.2.1, single player</li>
+        <li>A larp-based runner. Tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14</li>
+        <li><a href="https://github.com/letilav0/VISE">VISE</a> 0.5.0 or newer (the setup installs it)</li>
+      </ul>
+    </aside>
+  </div>
 </header>
 
 <nav class="sticky top-0 z-20 mt-4 bg-ground/90 backdrop-blur border-b border-zinc-800">
-  <div class="mx-auto max-w-6xl px-5 flex items-center gap-6 overflow-x-auto whitespace-nowrap">
+  <div class="mx-auto max-w-7xl px-3 sm:px-5 flex items-center gap-6 overflow-x-auto whitespace-nowrap">
+    <a href="#" class="shrink-0"><img src="images/site/logo-word.svg" alt="ExtendedShops" class="h-4 w-auto"></a>
     <span class="key-dark hidden sm:inline-grid">LB</span>
-    <a class="tab" href="#start">Start</a>
-    <a class="tab" href="#features">Features</a>
+        <a class="tab" href="#features">Features</a>
     <a class="tab" href="#screenshots">Screenshots</a>
     <a class="tab" href="#presets">Presets</a>
     <a class="tab" href="#install">Install</a>
@@ -42,42 +71,20 @@
   </div>
 </nav>
 
-<main class="mx-auto max-w-6xl px-5">
-
-<!-- Start: the download and the one thing people need to know -->
-<section id="start" class="pt-10 grid gap-5 lg:grid-cols-[1fr_20rem]">
-  <div class="card relative min-h-80 flex items-end">
-    <img src="screenshots/npc-look.jpg" alt="" class="absolute inset-0 size-full object-cover">
-    <div class="absolute inset-0 bg-gradient-to-t from-ground via-ground/60 to-transparent"></div>
-    <div class="relative p-7">
-      <p class="text-pink-500 text-sm font-medium">Every style, every shop</p>
-      <h2 class="mt-1 text-4xl md:text-5xl font-bold uppercase tracking-tight">Walk into a shop again.</h2>
-      <p class="mt-3 max-w-xl text-zinc-300">Barbers, tattoo studios and nail salons sell everything the game has,
-        the other character's styles and 5,000+ styles that only NPCs could wear.</p>
-      <div class="mt-6 flex flex-wrap gap-3">
-        <a href="https://github.com/iMex6K/ExtendedShops/releases/latest"
-           class="rounded-lg bg-pink-600 px-6 py-3 font-bold text-white hover:bg-pink-500 hover:text-white">Download {{VERSION}}</a>
-        <a href="#install" class="rounded-lg bg-raised px-6 py-3 font-medium text-zinc-100 ring-1 ring-chip hover:text-white hover:ring-zinc-500">How to install</a>
-      </div>
-    </div>
-  </div>
-  <aside class="card border-b-2 border-pink-600 flex flex-col">
-    <img src="screenshots/hair-variants.jpg" alt="" class="aspect-video object-cover">
-    <div class="p-5 text-sm">
-      <p class="text-pink-500 font-medium">Needs</p>
-      <ul class="dot-list mt-2 space-y-1.5 text-zinc-300">
-        <li>GTA VI build 1.0.2.1</li>
-        <li>A larp-based runner. Tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14</li>
-        <li><a href="https://github.com/letilav0/VISE">VISE</a> 0.5.0 or newer (the setup installs it)</li>
-      </ul>
-      <p class="mt-3 text-zinc-400">Free and open source. Single player only.</p>
-    </div>
-  </aside>
-</section>
+<main class="mx-auto max-w-7xl px-3 sm:px-5">
 
 <!-- Features: the eight cards of the README's feature picture -->
 <section id="features" class="pt-20">
-  <h2 class="section-title">What you get</h2>
+  <div class="scene relative pt-16 md:pt-24 mb-8">
+    <div class="band aspect-[3/2] md:aspect-[21/10]">
+      <img src="images/site/features-bg.webp" alt="" loading="lazy" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:features}}"><img src="images/site/features-figure.webp" alt="Jason with orange NPC braids and face tattoos" loading="lazy"></div>
+    <div class="absolute left-3 sm:left-6 bottom-5 md:bottom-9 z-10 max-w-[48%]">
+      <div class="title-chip"><h2 class="section-title">What you get</h2></div>
+    </div>
+  </div>
+  <div class="scene-cut"></div>
   <p class="lead">Eight reasons to walk into a shop again.</p>
   <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
     <div class="card sm:col-span-2 lg:col-span-3 grid md:grid-cols-[2fr_3fr]">
@@ -116,7 +123,16 @@
 
 <!-- Screenshots: the README's eight tiles and the random look loop -->
 <section id="screenshots" class="pt-20">
-  <h2 class="section-title">In the shops</h2>
+  <div class="scene relative pt-16 md:pt-24 mb-8">
+    <div class="band aspect-[3/2] md:aspect-[21/10]">
+      <img src="images/site/screenshots-bg.webp" alt="" loading="lazy" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:screenshots}}"><img src="images/site/screenshots-figure.webp" alt="Lucia with long NPC curls" loading="lazy"></div>
+    <div class="absolute left-3 sm:left-6 bottom-5 md:bottom-9 z-10 max-w-[48%]">
+      <div class="title-chip"><h2 class="section-title">In the shops</h2></div>
+    </div>
+  </div>
+  <div class="scene-cut"></div>
   <p class="lead">Nothing new to learn: the styles sit in the menus you already know.</p>
   <div class="grid gap-4 md:grid-cols-2">
     <figure class="card"><img src="screenshots/barber-npc-tab.jpg" alt="" loading="lazy"><figcaption class="p-4 text-sm text-zinc-400">The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</figcaption></figure>
@@ -133,7 +149,16 @@
 
 <!-- Presets: drawn like the menu's Start page, a figure over the blurred ground, Complete lit -->
 <section id="presets" class="pt-20">
-  <h2 class="section-title">Pick how you play</h2>
+  <div class="scene relative pt-16 md:pt-24 mb-8">
+    <div class="band aspect-[3/2] md:aspect-[21/10]">
+      <img src="images/site/presets-bg.webp" alt="" loading="lazy" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:presets}}"><img src="images/site/presets-figure.webp" alt="Lucia with long orange NPC hair" loading="lazy"></div>
+    <div class="absolute left-3 sm:left-6 bottom-5 md:bottom-9 z-10 max-w-[48%]">
+      <div class="title-chip"><h2 class="section-title">Pick how you play</h2></div>
+    </div>
+  </div>
+  <div class="scene-cut"></div>
   <p class="lead">On the first start you choose a preset. Change it any time in the pause menu under ExtendedShops.</p>
   <div class="card grid sm:grid-cols-2 lg:grid-cols-4 overflow-visible">
     <div class="group p-0 grayscale hover:grayscale-0 transition">
@@ -171,7 +196,16 @@
 
 <!-- Install in three steps -->
 <section id="install" class="pt-20">
-  <h2 class="section-title">Install in three steps</h2>
+  <div class="scene relative pt-16 md:pt-24 mb-8">
+    <div class="band aspect-[3/2] md:aspect-[21/10]">
+      <img src="images/site/install-bg.webp" alt="" loading="lazy" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:install}}"><img src="images/site/install-figure.webp" alt="Jason with long NPC braids" loading="lazy"></div>
+    <div class="absolute left-3 sm:left-6 bottom-5 md:bottom-9 z-10 max-w-[48%]">
+      <div class="title-chip"><h2 class="section-title">Install in three steps</h2></div>
+    </div>
+  </div>
+  <div class="scene-cut"></div>
   <p class="lead">Back up your saves first. The setup copies them into <code>%LOCALAPPDATA%\ExtendedShops\Save backups</code> before it installs.</p>
   <ol class="grid gap-4 md:grid-cols-3">
     <li class="card p-6"><span class="key">1</span><h3 class="mt-3 text-lg font-bold">Download</h3>
@@ -199,19 +233,19 @@
   </div>
 </section>
 
-<!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md -->
-<section id="new" class="pt-20 grid gap-4 lg:grid-cols-2">
-  <div class="card p-6">
-    <h2 class="section-title">New in {{VERSION}}</h2>
-    <ul class="dot-list mt-5 space-y-2 text-zinc-300">
-{{HIGHLIGHTS}}
-    </ul>
-    <p class="mt-5 text-sm"><a href="https://github.com/iMex6K/ExtendedShops/releases/latest">Full release notes</a>
-      <span class="text-zinc-600">·</span> <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Changelog</a></p>
+<!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md; which releases is set in settings.json -->
+<section id="new" class="pt-20">
+  <h2 class="section-title">{{CHANGES_TITLE}}</h2>
+  <p class="lead">The release notes, as the game shows them. <a href="https://github.com/iMex6K/ExtendedShops/blob/main/docs/CHANGELOG.md">Full changelog</a></p>
+  <div class="grid gap-4">
+{{CHANGES}}
   </div>
-  <div id="known-issues" class="card p-6">
-    <h2 class="section-title">Known issues</h2>
-    <ul class="dot-list mt-5 space-y-3 text-sm text-zinc-400">
+</section>
+
+<section id="known-issues" class="pt-20">
+  <h2 class="section-title">Known issues</h2>
+  <div class="card p-6 mt-8">
+    <ul class="dot-list space-y-3 text-sm text-zinc-400">
 {{KNOWN_ISSUES}}
     </ul>
   </div>
@@ -219,7 +253,16 @@
 
 <!-- Help -->
 <section id="help" class="pt-20">
-  <h2 class="section-title">Help</h2>
+  <div class="scene relative pt-16 md:pt-24 mb-8">
+    <div class="band aspect-[3/2] md:aspect-[21/10]">
+      <img src="images/site/help-bg.webp" alt="" loading="lazy" class="layer-bg">
+    </div>
+    <div class="figure" style="{{FIGURE:help}}"><img src="images/site/help-figure.webp" alt="Lucia with NPC dreads and tattoos" loading="lazy"></div>
+    <div class="absolute left-3 sm:left-6 bottom-5 md:bottom-9 z-10 max-w-[48%]">
+      <div class="title-chip"><h2 class="section-title">Help</h2></div>
+    </div>
+  </div>
+  <div class="scene-cut"></div>
   <p class="lead">Something wrong? The mod packs what we need to find it.</p>
   <div class="grid gap-4 md:grid-cols-3">
     <div class="card p-6 border-b-2 border-pink-600"><h3 class="text-lg font-bold">Found a bug?</h3>
@@ -238,7 +281,8 @@
 </main>
 
 <footer class="mt-20 border-t border-zinc-800">
-  <p class="mx-auto max-w-6xl px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
+  <div class="mx-auto max-w-7xl px-3 sm:px-5 pt-10"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-12 w-auto opacity-90"></div>
+  <p class="mx-auto max-w-7xl px-3 sm:px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
     <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">GPL-3.0</a>. Single-player mod. No game files
     included: every style comes from your own copy of the game at runtime. Not affiliated with or endorsed by Rockstar
     Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two Interactive.</p>
@@ -254,6 +298,31 @@
 </div>
 
 <script>
+  // depth like a loading screen: the painted band and the person move apart a little while scrolling and with the
+  // mouse; nothing moves for people who asked their system for less motion
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const scenes = [...document.querySelectorAll(".scene")];
+    let mouse = 0, queued = false;
+    const draw = () => {
+      queued = false;
+      const view = innerHeight;
+      for (const scene of scenes) {
+        const box = scene.getBoundingClientRect();
+        if (box.bottom < 0 || box.top > view) continue;
+        const near = (box.top + box.height / 2 - view / 2) / view; // -1 .. 1 around the middle of the window
+        scene.style.setProperty("--bg-x", `${mouse * -10}px`);
+        scene.style.setProperty("--bg-y", `${near * 36}px`);
+        scene.style.setProperty("--fig-x", `${mouse * 14}px`);
+        scene.style.setProperty("--fig-y", `${near * -18}px`);
+      }
+    };
+    const ask = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
+    addEventListener("scroll", ask, { passive: true });
+    addEventListener("resize", ask);
+    addEventListener("mousemove", (e) => { mouse = e.clientX / innerWidth - 0.5; ask(); });
+    draw();
+  }
+
   // underline the tab of the section in view, like the menu's active tab
   const tabs = [...document.querySelectorAll("nav .tab")];
   const seen = new IntersectionObserver((entries) => {
