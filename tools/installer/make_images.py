@@ -7,17 +7,18 @@
 # for another project or a re-release; point the user to docs/TERMS.md instead.
 """Pictures of the installer and uninstaller.
 
-    python3 tools/installer/make_images.py <Nico's Screenshots folder> [repo root] [--slides-only]
+    python3 tools/installer/make_images.py <shots folder> [repo root] [--slides-only]
 
-The Screenshots folder is Nico's sorted one (F:\\nisto\\Pictures\\Screenshots, not the Windows one with the shots he
-posts in chats): vodka\\noUIOutdoor (full-screen shots without UI) for the picture column, vodka\\Rethink GitHub,
-frisuren, bartfarben, bärte, LuciaBart, makeup for the feature shots. --slides-only makes only s/b.
+The shots folder is the maintainer's screenshot set for 1.2.0 (F:\\Games\\Mods\\ExtendedShops\\shots-1.2.0, its
+LISTE.txt names every shot): A* are scenes without UI, B* the shops and the mod's menus. A name starting with docs/ is
+read from the repository instead (a shot already cleaned up there). --slides-only makes only s/b.
 
 The logo, the welcome picture and the fonts come from make_look.py.
 
 1. images/s01..s08.jpg: the picture column (600 x 1104, cut around the person) and images/b01..b08.png (the same
    frames whole and tiny, blurred behind the logo intro). Captions: kSlides in installer.cpp, same order.
-2. images/f01..f18.jpg: the overview's feature shots (1.9 : 1, shown whole so the shop menu is visible). Captions: kShopShots in installer.cpp, same order.
+2. images/f01..f18.jpg: the overview's feature shots (1.9 : 1, shown whole so the shop menu is visible). Captions:
+   kShopShots in installer.cpp, same order.
 """
 import os, sys
 from PIL import Image
@@ -27,23 +28,22 @@ slides_only = "--slides-only" in sys.argv
 shots = args[0]
 root = os.path.abspath(args[1] if len(args) > 1 else os.path.join(os.path.dirname(__file__), "..", ".."))
 out = os.path.join(root, "tools", "installer", "images")
-V = os.path.join(shots, "vodka")
 
-# (file under vodka\, x and y of the person 0..1, zoom). Nico 2026-12-15: newest no-UI shots of noUIOutdoor.
+# (shot, x of the person's head 0..1, y 0..1, zoom): the people of the 1.2.0 scenes, Jason and Lucia in turn.
 kSlides = [
-    ("noUIOutdoor/vodka_9fowiqsSFz.jpg", 0.5, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 210244.png", 0.47, 0.5, 1),
-    ("noUIOutdoor/vodka_8qJosPhp3t.jpg", 0.48, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 225145.png", 0.48, 0.5, 1),
-    ("noUIOutdoor/vodka_g8VgavVbfD.jpg", 0.47, 0.5, 1), ("noUIOutdoor/vodka_Wj62rAWap7.jpg", 0.5, 0.5, 1),
-    ("noUIOutdoor/vodka_lVDECUfI0S.jpg", 0.48, 0.5, 1), ("noUIOutdoor/Screenshot 2026-12-12 232522.png", 0.55, 0.5, 1),
+    ("A10-scene-6.jpg", 0.5, 0.5, 1), ("docs/images/shots/site-lucia-pink-jacket.jpg", 0.43, 0.5, 1),
+    ("A08-scene-4.jpg", 0.43, 0.5, 1), ("A06-scene-2.jpg", 0.56, 0.5, 1),
+    ("A09-scene-5.jpg", 0.42, 0.5, 1), ("A07-scene-3.jpg", 0.56, 0.5, 1),
+    ("extra/lucia-straight-2.jpg", 0.46, 0.5, 1), ("extra/lucia-blue-curls.jpg", 0.37, 0.5, 1),
 ]
-# file under vodka\ (a pair = before / after side by side)
+# one shot per caption of kShopShots; (shot, x, y, zoom) where a small window must fill the frame
 kShots = [
-    "Rethink GitHub/1.jpg", "Rethink GitHub/2.jpg", "Rethink GitHub/3.jpg", "frisuren/vodka_zPLial3VYx.jpg",
-    "frisuren/vodka_XRu4SFI98U.jpg", "bartfarben/vodka_cCctjbp6kp.jpg", "bärte/vodka_ZclSs6R7J3.jpg",
-    "LuciaBart/vodka_VDyQ7RTIxu.jpg", "makeup/vodka_BIeDVR14nU.jpg", "Rethink GitHub/6.jpg",
-    "Rethink GitHub/7piercing.jpg", "Rethink GitHub/7grillz.jpg", "Rethink GitHub/4.jpg", "Rethink GitHub/5.jpg",
-    "Rethink GitHub/12.jpg", ("Rethink GitHub/13vorher.jpg", "Rethink GitHub/13nachher.jpg"),
-    "Rethink GitHub/10.jpg", "Rethink GitHub/11.jpg",
+    "B11-barber-hair-tabs.jpg", "B12-other-character-tab.jpg", "B13-hair-variants.jpg",
+    "A01-jason-lucia-same-hair.jpg", "A02-same-hair-group.jpg", "A02b-same-hair-beard-group.jpg",
+    "A04-face-tattoo-piercing.jpg", "B20-makeup-tabs.jpg", "B19-remove-makeup.jpg", "B16-nail-studio.jpg",
+    "B17-piercings.jpg", "B18-grillz.jpg", "B14-tattoo-camera.jpg", "B15-remove-mod-tattoos.jpg",
+    "B21-random-panel.jpg", ("B01-menu-start.png", 0.5, 0.5, 1.12), "B10-pause-row.jpg",
+    ("B08-update-popup.png", 0.5, 0.5, 1.7),
 ]
 
 def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):
@@ -54,7 +54,7 @@ def cover(im, w, h, fx=0.5, fy=0.5, zoom=1.0):
     return im.crop((x, y, x + w, y + h))
 
 def load(name):
-    return Image.open(os.path.join(V, name)).convert("RGB")
+    return Image.open(os.path.join(root if name.startswith("docs/") else shots, name)).convert("RGB")
 
 for f in os.listdir(out):
     if f[:1] in ("sb" if slides_only else "sbf") and f[1:3].isdigit():
@@ -66,12 +66,7 @@ for i, (name, fx, fy, zoom) in enumerate(kSlides, 1):
     small.thumbnail((168, 98), Image.LANCZOS)
     small.save(os.path.join(out, f"b{i:02d}.png"), optimize=True)
 for i, name in enumerate([] if slides_only else kShots, 1):
-    if isinstance(name, tuple):
-        a, b = (cover(load(n), 640, 674, 0.5, 0.45) for n in name)
-        pic = Image.new("RGB", (1280, 674))
-        pic.paste(a, (0, 0))
-        pic.paste(b, (640, 0))
-    else:
-        pic = cover(load(name), 1280, 674)
+    name, fx, fy, zoom = name if isinstance(name, tuple) else (name, 0.5, 0.5, 1)
+    pic = cover(load(name), 1280, 674, fx, fy, zoom)
     pic.save(os.path.join(out, f"f{i:02d}.jpg"), quality=86)
 print(len(kSlides), "slides" + ("" if slides_only else f", {len(kShots)} feature shots"))
