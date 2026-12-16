@@ -9,6 +9,18 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- Works together with Wardrobe Studio
+
+Restart needed: yes
+
+### Bug Fixes
+
+- **Shops**
+  - Fixed NPC styles showing "Currently sold out" when another mod adds items with the same IDs (Wardrobe Studio)
+  - Fixed items of other mods getting ExtendedShops names
+
 ## [1.2.0] - 2026-12-16
 
 ### Highlights
