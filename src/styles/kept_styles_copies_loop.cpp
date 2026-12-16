@@ -42,13 +42,9 @@ struct LoopTest {
     int rounds = 0, round = 0;
     std::vector<LoopKind> kinds;
     std::vector<LoopPed> peds;
-    size_t next = 0;     // the ped dressed now
-    uint32_t coll = 0;   // its look, loading
-    OutfitRequest req{}; // the game's load of it
-    bool have_req = false;
-    uint64_t since = 0;    // the step began
-    uint64_t retry_at = 0; // the game did not take a look: asked again from then on
-    int tries = 0;
+    size_t next = 0;    // the ped dressed now
+    LookLoad load;      // its look
+    uint64_t since = 0; // the step began
     int checked_on = 0, checked_missing = 0;
 };
 LoopTest g_loop;
@@ -117,63 +113,12 @@ void choose_loop_npcs(const vise::Host& host, EntityHandle player, LoopTest& t)
 
 void log_line(const std::string& text) { log("%s", text.c_str()); }
 
-// After a hot reload the mod knows the other character only once it was seen again: looked for among the peds
-// nearby (dev.363 test: Lucia stood beside Jason, the test did not know her)
-void find_other_character(const vise::Host& host, EntityHandle player, uint32_t model)
-{
-    const uint32_t other = model == 0x1545B75Du ? 0x3F959856u : 0x1545B75Du;
-    std::vector<EntityHandle> around;
-    nearby_peds(player, around);
-    for (const EntityHandle& ped : around)
-        if (!(ped == player) && entity_model(host, ped) == other) {
-            g_companion = ped;
-            log("copies loop: the other character found among the peds nearby");
-            return;
-        }
-}
-
 // The player and the other character, with the look each has now
 void choose_loop_characters(EntityHandle player, uint32_t model, LoopTest& t)
 {
-    auto save_look = [](EntityHandle ped) {
-        const uint32_t coll = request_outfit_collection();
-        if (coll && !copy_ped_to_collection(ped, coll)) {
-            release_outfit_collection(coll);
-            return 0u;
-        }
-        return coll;
-    };
-    t.peds.push_back({player, model == 0x1545B75Du ? "Jason" : "Lucia", save_look(player)});
+    t.peds.push_back({player, model == 0x1545B75Du ? "Jason" : "Lucia", save_test_look(player)});
     if (g_companion.valid() && !(g_companion == player))
-        t.peds.push_back({g_companion, model == 0x1545B75Du ? "Lucia" : "Jason", save_look(g_companion)});
-}
-
-// A copy of the ped's look with `kits` in it, handed to the game to load. False: the game did not take it.
-bool start_loop_dressing(LoopTest& t, const LoopPed& p, const std::vector<uint32_t>& kits)
-{
-    const bool was = g_dressing.exchange(true);
-    t.coll = request_outfit_collection();
-    bool taken = false;
-    if (t.coll && p.saved && kits.empty()) {
-        taken = load_outfit_collection(p.saved);
-        release_outfit_collection(t.coll);
-        t.coll = p.saved;
-    } else if (t.coll && copy_ped_to_collection(p.ped, t.coll)) {
-        taken = true;
-        for (uint32_t kit : kits) {
-            remove_slot_rivals(t.coll, kit);
-            taken = insert_kit(t.coll, kit) && taken;
-        }
-        taken = load_outfit_collection(t.coll) && taken;
-    }
-    g_dressing = was;
-    t.have_req = false;
-    t.since = GetTickCount64();
-    if (!taken && t.coll) {
-        release_outfit_collection(t.coll);
-        t.coll = 0;
-    }
-    return taken;
+        t.peds.push_back({g_companion, model == 0x1545B75Du ? "Lucia" : "Jason", save_test_look(g_companion)});
 }
 
 // One step of dressing every ped in turn; true once all are done
@@ -185,41 +130,16 @@ bool dress_loop_peds(LoopTest& t, const std::vector<uint32_t>& kits, bool put_ba
             ++t.next;
             continue;
         }
-        if (!t.coll) {
-            // dev.362 test: right after a round the game refused every look at once; a second later it takes them
-            if (GetTickCount64() < t.retry_at)
-                return false;
-            if (!start_loop_dressing(t, p, put_back ? std::vector<uint32_t>{} : kits)) {
-                if (++t.tries < 5) {
-                    t.retry_at = GetTickCount64() + 1000;
-                    return false;
-                }
-                log("copies loop: round %d: %s: the game did not take the look (5 tries)", t.round + 1, p.who.c_str());
-                t.tries = 0;
-                ++t.next;
-                continue;
-            }
-            t.tries = 0;
+        const LookLoadResult r = look_load_step(t.load, p.ped, p.saved, kits, put_back);
+        if (r == LookLoadResult::Busy)
             return false;
-        }
-        if (!t.have_req) {
-            t.req = outfit_request(t.coll);
-            t.have_req = t.req.lo != 0 || t.req.hi != 0;
-        }
-        const bool loaded = t.have_req && outfit_request_loaded(t.req);
-        if (!loaded && GetTickCount64() - t.since < 8000)
-            return false;
-        const bool was = g_dressing.exchange(true);
-        const bool applied = loaded && apply_outfit_request(p.ped, t.req);
-        g_dressing = was;
-        if (!applied)
+        if (r == LookLoadResult::Refused)
+            log("copies loop: round %d: %s: the game did not take the look (5 tries)", t.round + 1, p.who.c_str());
+        else if (r == LookLoadResult::Failed)
             log("copies loop: round %d: %s: the look did not load within 8 s", t.round + 1, p.who.c_str());
-        release_outfit_collection(t.coll);
-        if (t.coll == p.saved)
-            p.saved = 0;
-        t.coll = 0;
         ++t.next;
-        return false;
+        if (r != LookLoadResult::Refused)
+            return false;
     }
     return true;
 }
@@ -266,8 +186,8 @@ void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t
         // NPCs appear in front of the player and the other character stands beside them, so the player sees all
         if (!spawn_test_peds_step(host, player, 4, &log_line) && now - t.since < 40000)
             return;
-        if (!g_companion.valid() || g_companion == player)
-            find_other_character(host, player, model);
+        if ((!g_companion.valid() || g_companion == player) && find_other_character(host, player, model))
+            log("copies loop: the other character found among the peds nearby");
         if (g_companion.valid() && !(g_companion == player))
             log("copies loop: the other character %s", bring_ped_beside(host, g_companion, player)
                                                            ? "stands beside the player"

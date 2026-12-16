@@ -90,7 +90,7 @@ jobs:
           d=dist/ExtendedShops-$VERSION
           mkdir -p "$d/bin/plugins/ExtendedShops"
           cp build/ExtendedShops.asi "$d/bin/plugins/"
-          cp assets/logo/logo_256.png "$d/bin/plugins/ExtendedShops/logo.png"
+          cp assets/logo/tile_256.png "$d/bin/plugins/ExtendedShops/logo.png"
           cp assets/symbol/symbol.png "$d/bin/plugins/ExtendedShops/symbol.png"
           # the converter and its list live in plugins\ExtendedShops\converter\ (1.1.0)
           mkdir -p "$d/bin/plugins/ExtendedShops/converter"

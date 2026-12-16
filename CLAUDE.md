@@ -46,7 +46,7 @@
   `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
-  that declares only what more than one of them uses: `kept_styles*` (seventeen units), `plugin_*` (namespace
+  that declares only what more than one of them uses: `kept_styles*` (twenty units), `plugin_*` (namespace
   `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
   `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
@@ -95,6 +95,11 @@
   does it go into a menu or a step. New shop tabs or menu entries need a fresh game start (the tree is read once).
 - Messages to the player go through `ui/notify.hpp` (the mod's own small window), never a full-screen box. A new
   setting goes into the mod's menu (`ui/mod_gui.cpp`) and the ini table "Switches" in `docs/guide.md`.
+- The mod's own windows share one look, the mod page's (dev.422): colours and shapes (HUD panels with cut corners,
+  slanted plates and chips, switches, key caps, marker titles) come from `ui/ui_look.hpp`, never drawn again in a unit;
+  their pictures (icon, logo, step numbers, shop tile `assets/logo/tile_256.png`, pause icon) are made by
+  `tools/gen_gui_art.py` (`generated/gui_art.hpp`; `PAUSE_ICON` picks the pause icon). The mod window's drawing is
+  `ui/mod_gui_draw.cpp`; it redraws only on a change (no animation, no timer redraw).
 - Hot reload: VISE shuts the old copy down, then loads the new one. Hooks come back by themselves, memory does not:
   state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
   The game's data the old copy changed stays changed (the shop trees): a step that edits it must find its own nodes

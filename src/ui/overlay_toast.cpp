@@ -1,17 +1,17 @@
 #include "ui/overlay_toast.hpp"
 #include "game/thread_stop.hpp"
-#include "ui_font.hpp"
+#include "ui/ui_look.hpp"
 #include "ui/game_window.hpp"
 #include "ui/input_device.hpp"
 #include "game/text.hpp"
 
-#include "shop/mod_picture.hpp"
 #include "ui/mod_gui.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <atomic>
+#include <cwctype>
 #include <deque>
 #include <map>
 #include <mutex>
@@ -24,11 +24,7 @@ namespace {
 
 constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
 constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
-constexpr BYTE kPanelAlpha = 228;
-constexpr COLORREF kPanel = RGB(20, 20, 21); // The installer's page colour (#141415)
-constexpr COLORREF kTitle = RGB(255, 255, 255);
-constexpr COLORREF kLine = RGB(205, 205, 210);
-constexpr COLORREF kAccent = RGB(232, 74, 160); // the pink of the game's menus
+constexpr BYTE kPanelAlpha = 236;
 
 struct Text {
     std::wstring title, line, key;
@@ -37,16 +33,16 @@ struct Text {
     bool list = false;  // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
     bool big = false;   // The centered window (bigger text, wider)
     bool first = false; // the start message: goes up before everything that waits (0.32.356)
+    OverlayTone tone = OverlayTone::Info;
 };
 // At game start the "loaded" message comes first. While this is set, messages only wait; the start
 // message (first) opens it.
 std::atomic<bool> g_hold{false};
-bool g_first_came = false; // UI thread: the start message arrived (it may have been dropped as a repeat)
-constexpr COLORREF kWarn = RGB(255, 92, 92);    // The part of a line after '\x01', on its own line
-constexpr UINT_PTR kWaitTimer = 3;              // looks every 200 ms whether the next waiting message can be shown
-constexpr ULONGLONG kMostWaitMs = 60000;        // a message that could not be shown for this long is dropped
-std::deque<Text*> g_waiting;                    // UI thread only
-constexpr ULONGLONG kCooldownMs = 10000;        // The same message at most every 10 s (Nico: a small cooldown)
+bool g_first_came = false;               // UI thread: the start message arrived (it may have been dropped as a repeat)
+constexpr UINT_PTR kWaitTimer = 3;       // looks every 200 ms whether the next waiting message can be shown
+constexpr ULONGLONG kMostWaitMs = 60000; // a message that could not be shown for this long is dropped
+std::deque<Text*> g_waiting;             // UI thread only
+constexpr ULONGLONG kCooldownMs = 10000; // The same message at most every 10 s (Nico: a small cooldown)
 std::map<std::wstring, ULONGLONG> g_last_shown; // title + line -> when it went up
 
 // While the mod's own menu or the random look panel is up, the conversion's messages are held back (Nico, 0.32.401
@@ -60,11 +56,9 @@ HANDLE g_thread = nullptr;
 std::atomic<DWORD> g_thread_id{0};
 HWND g_window = nullptr; // the first slot's window (ready test)
 RECT g_area{};
-std::wstring g_logo_file;
 int g_corner = 0;
-std::vector<uint8_t> g_logo; // RGBA, g_logo_size square
-uint32_t g_logo_size = 0;
-HBITMAP g_bitmap = nullptr; // build()'s result
+Picture g_icon, g_mark_icon; // the round ES icon (gui_art.hpp) at the sizes drawn, UI thread only
+HBITMAP g_bitmap = nullptr;  // build()'s result
 SIZE g_size{};
 
 // Up to four messages at once, stacked from the corner (Nico); one window each.
@@ -81,53 +75,9 @@ struct Slot {
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
 
-// Draws the card into a 32-bit picture with alpha: a dark panel with round corners, a pink bar, the logo, the
-// mod's name and the line.
-void build(const Text& t)
+// A 32-bit picture with alpha for a layered window, `w` x `h`, cleared (all transparent). nullptr when Windows refuses.
+HBITMAP new_picture(HDC dc, int w, int h, uint8_t** px)
 {
-    const RECT area = game_client_area();
-    const int screen_h = std::max(360L, area.bottom - area.top);
-    const int screen_w = std::max(640L, area.right - area.left);
-    const int unit = screen_h / 108; // 10 at 1080p
-    const int pad = unit + unit / 2;
-    const int logo = unit * 6;
-    const int fs = t.big ? 14 : 10; // font scale in tenths
-    HFONT title_font = ui_font(unit * 21 * fs / 100, FW_BOLD);
-    HFONT line_font = ui_font(t.list ? unit * 15 / 10 : unit * 19 * fs / 100, FW_NORMAL);
-
-    HDC screen = GetDC(nullptr);
-    HDC mem = CreateCompatibleDC(screen);
-    // Measure: the line wraps at about a quarter of the screen's width.
-    const int max_text = t.list ? std::max(unit * 40, screen_w * 9 / 20)
-                                : (t.big ? std::max(unit * 50, screen_w * 2 / 5) : std::max(unit * 26, screen_w / 4));
-    // Text after '\x01' is a warning: its own line(s), red
-    std::wstring main_line = t.line, warn_line;
-    if (const size_t cut = t.line.find(L'\x01'); cut != std::wstring::npos) {
-        main_line = t.line.substr(0, cut);
-        warn_line = t.line.substr(cut + 1);
-    }
-    const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
-    HGDIOBJ old_font = SelectObject(mem, title_font);
-    RECT title_r{0, 0, max_text, 0};
-    DrawTextW(mem, t.title.c_str(), -1, &title_r, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(mem, line_font);
-    RECT line_r{0, 0, max_text, 0};
-    DrawTextW(mem, main_line.c_str(), -1, &line_r, DT_CALCRECT | line_flags);
-    line_r.right = std::min<LONG>(line_r.right, max_text);
-    line_r.bottom = std::min<LONG>(line_r.bottom, screen_h * 3 / 4);
-    RECT warn_r{0, 0, 0, 0};
-    if (!warn_line.empty()) {
-        warn_r = {0, 0, max_text, 0};
-        DrawTextW(mem, warn_line.c_str(), -1, &warn_r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
-        warn_r.right = std::min<LONG>(warn_r.right, max_text);
-    }
-    const int warn_gap = warn_line.empty() ? 0 : unit / 2;
-    const int text_w = std::max({title_r.right, line_r.right, warn_r.right});
-    const int text_h = title_r.bottom + unit / 3 + line_r.bottom + warn_gap + warn_r.bottom;
-    const int has_logo = g_logo_size ? 1 : 0;
-    const int w = unit / 2 + pad + (has_logo ? logo + pad : 0) + text_w + pad + unit;
-    const int h = std::max(logo, text_h) + 2 * pad;
-
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof bi.bmiHeader;
     bi.bmiHeader.biWidth = w;
@@ -135,79 +85,106 @@ void build(const Text& t)
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     void* bits = nullptr;
-    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    HBITMAP bmp = w > 0 && h > 0 ? CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    *px = static_cast<uint8_t*>(bits);
+    return bmp;
+}
+
+// The colour of a message's stripe and title (dev.411, the drafts: pink for news, teal for something finished,
+// orange for a problem)
+COLORREF tone_colour(OverlayTone tone)
+{
+    return tone == OverlayTone::Done ? look::kTeal : tone == OverlayTone::Problem ? look::kWarn : look::kPink;
+}
+
+// Draws the card into a 32-bit picture with alpha (dev.411, the mod's look): dark glass with the top right corner
+// cut, a stripe in the message's colour on the left, the round ES icon, the title in condensed capitals in that colour
+// and the line under it.
+void build(const Text& t)
+{
+    const RECT area = game_client_area();
+    const int screen_h = std::max(360L, area.bottom - area.top);
+    const int screen_w = std::max(640L, area.right - area.left);
+    const int u = std::max(4, screen_h / 108); // 10 at 1080p
+    const int pad = u * 2, stripe = std::max(2, u * 4 / 10);
+    const int icon = t.big ? u * 8 : u * 6;
+    const int title_t = t.big ? 26 : 21, line_t = t.list ? 15 : (t.big ? 20 : 17);
+    const COLORREF tone = tone_colour(t.tone);
+
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    // the line wraps at about a quarter of the screen's width
+    const int max_text = t.list ? std::max(u * 40, screen_w * 9 / 20)
+                                : (t.big ? std::max(u * 50, screen_w * 2 / 5) : std::max(u * 26, screen_w / 4));
+    // Text after '\x01' is a warning: its own line(s), orange
+    std::wstring main_line = t.line, warn_line;
+    if (const size_t cut = t.line.find(L'\x01'); cut != std::wstring::npos) {
+        main_line = t.line.substr(0, cut);
+        warn_line = t.line.substr(cut + 1);
+    }
+    std::wstring title = t.title;
+    for (wchar_t& ch : title)
+        ch = static_cast<wchar_t>(std::towupper(ch));
+    const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
+    int w = 0, h = 0, text_w = 0, title_h = 0, line_h = 0, warn_h = 0;
+    {
+        Canvas m(mem, nullptr, 0, 0, u); // measures only
+        const SIZE ts = m.measure(m.label_font(title_t), title);
+        SelectObject(mem, m.text_font(line_t, FW_NORMAL));
+        RECT lr{0, 0, max_text, 0};
+        DrawTextW(mem, main_line.c_str(), -1, &lr, DT_CALCRECT | line_flags);
+        RECT wr{0, 0, 0, 0};
+        if (!warn_line.empty()) {
+            SelectObject(mem, m.text_font(line_t, FW_MEDIUM));
+            wr = {0, 0, max_text, 0};
+            DrawTextW(mem, warn_line.c_str(), -1, &wr, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        }
+        text_w = std::min<int>(
+            max_text, std::max<int>({static_cast<int>(ts.cx), static_cast<int>(lr.right), static_cast<int>(wr.right)}));
+        title_h = ts.cy;
+        line_h = std::min<int>(lr.bottom, screen_h * 3 / 4);
+        warn_h = wr.bottom;
+        const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
+        w = stripe + pad + icon + pad + text_w + pad * 2;
+        h = std::max(icon, text_h) + 2 * pad;
+    }
+    uint8_t* px = nullptr;
+    HBITMAP bmp = new_picture(screen, w, h, &px);
     if (!bmp) {
-        SelectObject(mem, old_font);
         DeleteDC(mem);
         ReleaseDC(nullptr, screen);
-        DeleteObject(title_font);
-        DeleteObject(line_font);
         return;
     }
     HGDIOBJ old_bmp = SelectObject(mem, bmp);
-    RECT all{0, 0, w, h};
-    HBRUSH panel = CreateSolidBrush(kPanel);
-    FillRect(mem, &all, panel);
-    DeleteObject(panel);
-    RECT bar{0, 0, unit / 2, h};
-    HBRUSH accent = CreateSolidBrush(kAccent);
-    FillRect(mem, &bar, accent);
-    DeleteObject(accent);
-    SetBkMode(mem, TRANSPARENT);
-    const int text_x = unit / 2 + pad + (has_logo ? logo + pad : 0);
-    const int text_y = t.list ? pad : (h - text_h) / 2;
-    SelectObject(mem, title_font);
-    SetTextColor(mem, kTitle);
-    RECT tr{text_x, text_y, text_x + text_w, text_y + title_r.bottom};
-    DrawTextW(mem, t.title.c_str(), -1, &tr, DT_SINGLELINE | DT_NOPREFIX);
-    SelectObject(mem, line_font);
-    SetTextColor(mem, kLine);
-    RECT lr{text_x, tr.bottom + unit / 3, text_x + text_w, tr.bottom + unit / 3 + line_r.bottom};
-    DrawTextW(mem, main_line.c_str(), -1, &lr, line_flags);
-    if (!warn_line.empty()) {
-        SetTextColor(mem, kWarn);
-        RECT wr{text_x, lr.bottom + warn_gap, text_x + text_w, h};
-        DrawTextW(mem, warn_line.c_str(), -1, &wr, DT_WORDBREAK | DT_NOPREFIX);
-    }
-    GdiFlush();
-
-    // The logo, scaled to its square by nearest pixel, laid over the panel.
-    auto* px = static_cast<uint8_t*>(bits); // BGRA
-    if (has_logo) {
-        const int lx = unit / 2 + pad, ly = t.list ? pad : (h - logo) / 2;
-        for (int y = 0; y < logo; ++y)
-            for (int x = 0; x < logo; ++x) {
-                const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
-                                            static_cast<size_t>(x * g_logo_size / logo)) *
-                                           4];
-                uint8_t* d = &px[(static_cast<size_t>(ly + y) * w + lx + x) * 4];
-                const int a = s[3];
-                d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
-                d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
-                d[2] = static_cast<uint8_t>((s[0] * a + d[2] * (255 - a)) / 255);
-            }
-    }
-    // Alpha: the panel see-through a little, round corners cut out; colours premultiplied.
-    const int r = unit;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            int a = kPanelAlpha;
-            const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
-            const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
-            if (cx && cy && cx * cx + cy * cy > r * r)
-                a = 0;
-            uint8_t* d = &px[(static_cast<size_t>(y) * w + x) * 4];
-            d[0] = static_cast<uint8_t>(d[0] * a / 255);
-            d[1] = static_cast<uint8_t>(d[1] * a / 255);
-            d[2] = static_cast<uint8_t>(d[2] * a / 255);
-            d[3] = static_cast<uint8_t>(a);
+    {
+        Canvas c(mem, px, w, h, u);
+        c.polygon({{0, 0}, {double(w), 0}, {double(w), double(h)}, {0, double(h)}}, look::kPanelTop, look::kGround);
+        c.fill(0, 0, stripe, h, tone);
+        const int ix = stripe + pad, iy = t.list ? pad : (h - icon) / 2;
+        c.art(kGuiArtIcon, ix, iy, icon, icon, g_icon);
+        const int tx = ix + icon + pad;
+        const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
+        const int ty = t.list ? pad : (h - text_h) / 2;
+        c.text(c.label_font(title_t), tone, tx, ty, title);
+        SelectObject(mem, c.text_font(line_t, FW_NORMAL));
+        SetTextColor(mem, look::kText);
+        RECT lr{tx, ty + title_h, tx + text_w, ty + title_h + line_h};
+        DrawTextW(mem, main_line.c_str(), -1, &lr, line_flags);
+        if (!warn_line.empty()) {
+            SelectObject(mem, c.text_font(line_t, FW_MEDIUM));
+            SetTextColor(mem, look::kWarn);
+            RECT wr{tx, lr.bottom + u / 2, tx + text_w, h};
+            DrawTextW(mem, warn_line.c_str(), -1, &wr, DT_WORDBREAK | DT_NOPREFIX);
         }
+        // the card's shape: the top right corner cut, the bottom left a little too
+        const double cut = u * 1.6, small = u * 0.8;
+        c.mask({{0, 0}, {w - cut, 0}, {double(w), cut}, {double(w), double(h)}, {small, double(h)}, {0, h - small}},
+               kPanelAlpha);
+        c.premultiply();
+    }
     SelectObject(mem, old_bmp);
-    SelectObject(mem, old_font);
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
-    DeleteObject(title_font);
-    DeleteObject(line_font);
 
     g_bitmap = bmp; // taken over by the slot that shows it
     g_size = {w, h};
@@ -495,10 +472,15 @@ void side_push(bool show)
 }
 
 // The panel is drawn from a small markup, one entry per line (Nico: the panel can look better):
-//   ~+text / ~-text  status line with a green / grey dot      =TEXT     small section label
-//   ^text            the big current value                    *i|a|b|c  chips, chip i lit
-//   >KEY|label       a key cap and what it does               -         a thin separator line
+//   ~+text / ~-text  a chip under the title (teal / grey)   =TEXT     small section label
+//   ^text            the big current value                  *i|a|b|c  chips, chip i lit
+//   >KEY|label       a key cap and what it does             -         a thin separator line
+//   %n               a bar (0..1000)                        ?text     the bubble beside the row above
+//   [<sel><type>|label|value  a row (type c / o tick on / off, v value, b button)
 //   anything else    a plain line
+// dev.411 (the unified design): a HUD panel with cut corners and the pink mark, the round ES icon, the title as a
+// marker title (random look) or in condensed capitals, chips under it, the row under the cursor as the white bar,
+// buttons as slanted plates ("Randomize" big and pink), white key caps.
 std::vector<std::wstring> split(const std::wstring& s, wchar_t sep)
 {
     std::vector<std::wstring> out(1);
@@ -511,6 +493,8 @@ std::vector<std::wstring> split(const std::wstring& s, wchar_t sep)
     return out;
 }
 
+bool g_side_marker = false; // UI thread: the title as a marker title (the random look)
+
 void side_build()
 {
     if (g_side_title.empty())
@@ -518,99 +502,69 @@ void side_build()
     const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top), screen_w = std::max(640L, area.right - area.left);
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
-    // 0.32.238 (Nico: look like the installer): no pink side bar any more; graphite surfaces, one pink accent
-    const int pad = u * 2, bar_w = 0, logo = u * 5;
-    auto font = [&](int tenths, int weight) { return ui_font(ui_text_px(u, tenths), weight); };
-    HFONT f_title = font(20, FW_SEMIBOLD), f_status = font(13, FW_NORMAL), f_label = font(12, FW_NORMAL),
-          f_big = font(22, FW_SEMIBOLD), f_chip = font(13, FW_NORMAL), f_key = font(13, FW_SEMIBOLD),
-          f_line = font(14, FW_NORMAL), f_group = font(14, FW_SEMIBOLD), f_arrow = font(19, FW_SEMIBOLD);
-    // the installer's palette (Tailwind zinc steps + pink-600)
-    constexpr COLORREF kDim = RGB(133, 133, 139), kText2 = RGB(161, 161, 166), kChipLine = RGB(63, 63, 70),
-                       kKeyBg = RGB(35, 35, 37), kRaised = RGB(35, 35, 37), kCard = RGB(25, 25, 27),
-                       kGreen = RGB(76, 195, 138), kSep = RGB(38, 38, 40), kText = RGB(237, 237, 237);
+    const int pad = u * 22 / 10, icon = u * 6;
     const std::vector<std::wstring> lines = split(g_side_text, L'\n');
 
     HDC screen = GetDC(nullptr);
     HDC mem = CreateCompatibleDC(screen);
-    SetBkMode(mem, TRANSPARENT);
-    auto measure = [&](HFONT f, const std::wstring& t) {
-        SelectObject(mem, f);
-        SIZE sz{};
-        GetTextExtentPoint32W(mem, t.c_str(), static_cast<int>(t.size()), &sz);
-        return sz;
-    };
-    auto text_at = [&](HFONT f, COLORREF c, int x, int y, const std::wstring& t) {
-        SelectObject(mem, f);
-        SetTextColor(mem, c);
-        TextOutW(mem, x, y, t.c_str(), static_cast<int>(t.size()));
-    };
-    auto round_box = [&](int x, int y, int w, int h, COLORREF fill, COLORREF line) {
-        HBRUSH b = CreateSolidBrush(fill);
-        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), line);
-        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
-        RoundRect(mem, x, y, x + w, y + h, std::min(h, u * 8 / 5), std::min(h, u * 8 / 5)); // rounded-md, no pills
-        SelectObject(mem, ob);
-        SelectObject(mem, op);
-        DeleteObject(b);
-        DeleteObject(pen);
-    };
-    // Key caps share one column width.
-    int key_col = u * 3;
-    for (const auto& l : lines)
-        if (!l.empty() && l[0] == L'>')
-            key_col = std::max<int>(key_col, measure(f_key, split(l.substr(1), L'|')[0]).cx + u * 2);
-
-    // Two passes: measure (draw = false), then draw at the measured size.
-    int w = 0, h = 0;
-    std::wstring bubble_text; // "?text": the tooltip of the row above it
-    int bubble_cy = 0, last_row_cy = 0;
-    int val_col = u * 9; // One width for all values between their arrows (measured in the first pass)
-    auto layout = [&](bool draw) {
-        const int x0 = bar_w + pad;
-        int y = pad, right = 0;
-        // header: logo, title, status line(s) beside it
-        const int head_x = x0 + (g_logo_size ? logo + u * 3 / 2 : 0);
-        const SIZE ts = measure(f_title, g_side_title);
+    // Key caps share one column width; values share one width between their arrows (both measured first).
+    int key_col = u * 3, val_col = u * 9;
+    std::wstring bubble_text; // "?text": the bubble of the row above it
+    int bubble_cy = 0, last_row_cy = 0, w = 0, h = 0;
+    auto layout = [&](Canvas& c, bool draw) {
+        HFONT f_line = c.text_font(16, FW_NORMAL), f_value = c.text_font(15, FW_NORMAL),
+              f_group = c.text_font(16, FW_SEMIBOLD), f_button = c.text_font(16, FW_SEMIBOLD),
+              f_label = c.label_font(16), f_big = c.label_font(26), f_arrow = c.text_font(17, FW_NORMAL);
+        const int x0 = pad;
+        int y = pad + u / 2, right = 0;
+        // header: icon, title, the chips under it
+        const int head_x = x0 + icon + u * 14 / 10;
+        int hy = y;
         if (draw)
-            text_at(f_title, kText, head_x, y, g_side_title);
-        int hy = y + ts.cy;
-        right = std::max<int>(right, head_x + ts.cx);
+            c.art(kGuiArtIcon, x0, y, icon, icon, g_icon);
+        if (g_side_marker) {
+            const SIZE ts = c.marker_title(head_x, hy - u / 2, g_side_title, 32, draw);
+            right = std::max<int>(right, head_x + ts.cx);
+            hy += ts.cy - u / 2;
+        } else {
+            std::wstring caps = g_side_title;
+            for (wchar_t& ch : caps)
+                ch = static_cast<wchar_t>(std::towupper(ch));
+            HFONT tf = c.label_font(24);
+            const SIZE ts = c.measure(tf, caps);
+            if (draw)
+                c.text(tf, look::kWhite, head_x, hy, caps);
+            right = std::max<int>(right, head_x + ts.cx);
+            hy += ts.cy + u / 4;
+        }
         size_t i = 0;
+        int chip_x = head_x;
+        const int chip_h = c.measure(c.text_font(11, FW_BOLD), L"X").cy + u * 4 / 10;
+        bool chips = false;
         for (; i < lines.size() && lines[i].size() > 1 && (lines[i][0] == L'~' || lines[i][0] == L'%'); ++i) {
             if (lines[i][0] == L'%') {
                 const int frac = std::clamp(_wtoi(lines[i].c_str() + 1), 0, 1000);
-                const int bh = std::max(2, u * 4 / 10), bw = u * 16;
-                if (draw) {
-                    RECT back{head_x, hy + u / 4, head_x + bw, hy + u / 4 + bh};
-                    HBRUSH b1 = CreateSolidBrush(kSep);
-                    FillRect(mem, &back, b1);
-                    DeleteObject(b1);
-                    RECT fill{head_x, hy + u / 4, head_x + bw * frac / 1000, hy + u / 4 + bh};
-                    HBRUSH b2 = CreateSolidBrush(kAccent);
-                    FillRect(mem, &fill, b2);
-                    DeleteObject(b2);
-                }
-                right = std::max(right, head_x + bw);
-                hy += bh + u / 2;
+                if (chips)
+                    hy += chip_h + u * 6 / 10;
+                chips = false;
+                chip_x = head_x;
+                const int bw = std::max(u * 20, right - head_x), bh = std::max(3, u * 6 / 10);
+                if (draw)
+                    c.progress(head_x, hy, bw, bh, frac);
+                hy += bh + u * 6 / 10;
                 continue;
             }
             const bool on = lines[i][1] == L'+';
             const std::wstring t = lines[i].substr(2);
-            const SIZE ss = measure(f_status, t);
-            const int dot = u * 6 / 10;
-            if (draw) {
-                HBRUSH b = CreateSolidBrush(on ? kGreen : kDim);
-                HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, GetStockObject(NULL_PEN));
-                Ellipse(mem, head_x, hy + (ss.cy - dot) / 2, head_x + dot, hy + (ss.cy - dot) / 2 + dot);
-                SelectObject(mem, ob);
-                SelectObject(mem, op);
-                DeleteObject(b);
-                text_at(f_status, on ? kText2 : kDim, head_x + dot + u * 2 / 3, hy, t);
-            }
-            right = std::max<int>(right, head_x + dot + u * 2 / 3 + ss.cx);
-            hy += ss.cy;
+            const int cw =
+                c.chip(chip_x, hy, t, on ? look::kTeal : look::kChip, on ? look::kInk : look::kWhite, 11, draw);
+            right = std::max(right, chip_x + cw);
+            chip_x += cw + u * 6 / 10;
+            chips = true;
         }
-        y = std::max(y + logo, hy) + u * 3 / 2;
+        if (chips)
+            hy += chip_h;
+        y = std::max(y + icon, hy) + u * 2;
         for (; i < lines.size(); ++i) {
             const std::wstring& l = lines[i];
             const wchar_t k = l.empty() ? L' ' : l[0];
@@ -618,87 +572,66 @@ void side_build()
             if (l.empty()) {
                 y += u;
             } else if (k == L'-' && l.size() == 1) {
-                if (draw) {
-                    RECT r{x0, y + u / 2, w - pad - u / 2, y + u / 2 + std::max(1, u / 8)};
-                    HBRUSH b = CreateSolidBrush(kSep);
-                    FillRect(mem, &r, b);
-                    DeleteObject(b);
-                }
+                if (draw)
+                    c.fill(x0 - u / 2, y + u / 2, w - 2 * pad + u, std::max(1, u / 10), look::kChip);
                 y += u * 3 / 2;
             } else if (k == L'%') {
-                // a thin progress bar (0..1000), as wide as the panel's text
                 const int frac = std::clamp(_wtoi(rest.c_str()), 0, 1000);
-                const int bh = std::max(2, u * 4 / 10), bw = u * 22;
-                if (draw) {
-                    RECT back{x0, y, x0 + bw, y + bh};
-                    HBRUSH b1 = CreateSolidBrush(kSep);
-                    FillRect(mem, &back, b1);
-                    DeleteObject(b1);
-                    RECT fill{x0, y, x0 + bw * frac / 1000, y + bh};
-                    HBRUSH b2 = CreateSolidBrush(kAccent);
-                    FillRect(mem, &fill, b2);
-                    DeleteObject(b2);
-                }
-                right = std::max(right, x0 + bw);
+                const int bh = std::max(3, u * 6 / 10), bw = std::max(u * 22, w - 2 * pad);
+                if (draw)
+                    c.progress(x0, y, bw, bh, frac);
+                right = std::max(right, x0 + u * 22);
                 y += bh + u / 2;
             } else if (k == L'=') {
-                const SIZE s2 = measure(f_label, rest);
+                const SIZE s2 = c.measure(f_label, rest);
                 if (draw)
-                    text_at(f_label, kDim, x0, y, rest);
+                    c.section_head(x0, y, rest, 16);
                 right = std::max<int>(right, x0 + s2.cx);
                 y += s2.cy + u / 4;
             } else if (k == L'^') {
-                const std::wstring t = L"‹  " + rest + L"  ›";
-                const SIZE s2 = measure(f_big, t);
+                const std::wstring t = L"\x2039  " + rest + L"  \x203A";
+                const SIZE s2 = c.measure(f_big, t);
                 if (draw)
-                    text_at(f_big, kText, x0, y, t);
+                    c.text(f_big, look::kWhite, x0, y, t);
                 right = std::max<int>(right, x0 + s2.cx);
                 y += s2.cy + u / 3;
             } else if (k == L'*') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const int lit = _wtoi(parts[0].c_str());
                 const int max_x = x0 + u * 36; // same in both passes
-                int cx = x0, rows_h = 0;
-                for (size_t c = 1; c < parts.size(); ++c) {
-                    const SIZE s2 = measure(f_chip, parts[c]);
-                    const int cw = s2.cx + u * 2, ch = s2.cy + u * 2 / 3;
+                int cx = x0, row_h = 0;
+                for (size_t n = 1; n < parts.size(); ++n) {
+                    const bool on = static_cast<int>(n) - 1 == lit;
+                    const int cw = c.chip(0, 0, parts[n], look::kRaised, look::kText, 13, false);
+                    const int ch = c.measure(c.text_font(13, FW_BOLD), L"X").cy + u * 4 / 10;
                     if (cx > x0 && cx + cw > max_x) {
                         cx = x0;
                         y += ch + u / 2;
                     }
-                    const bool on = static_cast<int>(c) - 1 == lit;
-                    if (draw) {
-                        round_box(cx, y, cw, ch, on ? kAccent : kCard, on ? kAccent : kChipLine);
-                        text_at(f_chip, on ? kTitle : kText2, cx + u, y + u / 3, parts[c]);
-                    }
+                    if (draw)
+                        c.chip(cx, y, parts[n], on ? look::kAccent : look::kRaised, on ? look::kWhite : look::kText2,
+                               13);
                     right = std::max(right, cx + cw);
                     cx += cw + u / 2;
-                    rows_h = ch;
+                    row_h = ch;
                 }
-                y += rows_h + u / 2;
+                y += row_h + u / 2;
             } else if (k == L'?') {
                 if (!draw) {
                     bubble_text = rest;
                     bubble_cy = last_row_cy;
                 }
             } else if (k == L'[' && rest.size() >= 2) {
-                // 0.32.102 menu row "[<sel><type>|label|value": type c = tick on, o = tick off, v = value, b = button.
-                // 0.32.126 (Nico 14:55: Tailwind-like): every row spans the full panel width, same height, rounded-md;
-                // the selected row gets a filled pink "hover" state with a bright left edge, buttons are full-width
-                // neutral fields that turn solid pink when selected, values sit right-aligned.
                 const bool sel = rest[0] == L'1';
                 const wchar_t type = rest[1];
                 const std::vector<std::wstring> parts = split(rest.substr(2), L'|');
                 std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                // 0.32.291 (Nico: "More" showed left / right arrows with nothing to choose): a value that starts with
-                // \x03 belongs to a row that only opens; it is shown plain at the right, without arrows
+                // 0.32.291: a value that starts with \x03 belongs to a row that only opens: shown plain, no arrows
                 const bool plain = type == L'v' && parts.size() > 2 && !parts[2].empty() && parts[2][0] == L'\x03';
                 const std::wstring value =
                     parts.size() > 2 && type == L'v' ? parts[2].substr(plain ? 1 : 0) : std::wstring();
-                // 0.32.274 (Nico: the open hint was far too big): "<pre>\x01<key>\x02<rest>" in a value row's label
-                // draws <key> as a small key cap inside the row (same row height)
+                // 0.32.274: "<pre>\x01<key>\x02<rest>" in a label draws <key> as a small key cap inside the row
                 std::wstring cap_pre, cap_key;
-                // 0.32.363 (Nico: the open key was missing on the category groups): tick rows (groups) too
                 if (type == L'v' || type == L'c' || type == L'o') {
                     const size_t k1 = label.find(L'\x01'), k2 = label.find(L'\x02');
                     if (k1 != std::wstring::npos && k2 != std::wstring::npos && k2 > k1) {
@@ -707,227 +640,179 @@ void side_build()
                         label = label.substr(k2 + 1);
                     }
                 }
-                // A group row (tick row with a right mark, no indent) reads as a heading: semibold
                 const bool group = (type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty() &&
                                    !label.empty() && label[0] != L' ';
-                HFONT lf = type == L'b' ? f_key : group ? f_group : f_line;
-                const SIZE ls0 = measure(lf, label), vs = measure(f_chip, value);
-                const int row = std::max<int>(ls0.cy, vs.cy) + u * 6 / 5, box = ls0.cy * 7 / 10, px = u; // px-3
-                SIZE ls = ls0;
+                const bool big = type == L'b' && label.rfind(L"Randomize", 0) == 0;
+                HFONT lf = big ? f_big : type == L'b' ? f_button : group ? f_group : f_line;
+                const std::wstring shown = big ? L"RANDOMIZE" + label.substr(9) : label;
+                const SIZE ls0 = c.measure(lf, shown), vs = c.measure(f_value, value);
+                const int row = big ? u * 58 / 10 : std::max<int>(ls0.cy, vs.cy) + u * 13 / 10;
+                const int box = u * 16 / 10, px = u * 14 / 10;
+                const int cap_h = std::max(u * 2, static_cast<int>(ls0.cy) * 9 / 10);
                 int cap_w = 0, pre_w = 0;
                 if (!cap_key.empty()) {
-                    const SIZE ks = measure(f_chip, cap_key);
-                    pre_w = cap_pre.empty() ? 0 : measure(lf, cap_pre).cx;
-                    cap_w = std::max<int>(ks.cx + u * 2 / 3, ks.cy);
-                    ls.cx += pre_w + cap_w + u / 2;
+                    pre_w = cap_pre.empty() ? 0 : c.measure(lf, cap_pre).cx;
+                    cap_w = c.keycap(0, 0, cap_h, cap_key, false);
                 }
-                const int rx = x0 - u / 2;
-                const int ab = row - u / 3; // The arrow buttons, big enough for the mouse
+                const int lw = ls0.cx + pre_w + (cap_w ? cap_w + u / 2 : 0);
+                const int ab = u * 22 / 10; // the room of one arrow
                 if (!draw && type == L'v' && !plain)
                     val_col = std::max<int>(val_col, vs.cx + u * 2);
-                const int row_w = std::max<int>(u * 30, px + box + u + ls.cx + u * 3 +
-                                                            (type == L'v' ? ab * 2 + val_col : vs.cx) + px);
-                const int full = std::max(row_w, w - pad - u / 2 - rx);
+                const int rx = x0 - u * 3 / 10;
+                const int row_w =
+                    std::max<int>(u * 34, px + ((type == L'c' || type == L'o') ? box + u : 0) + lw + u * 3 +
+                                              (type == L'v' && !plain ? ab * 2 + val_col : vs.cx) + px);
+                const int full = std::max(row_w, w - pad - u / 3 - rx);
                 if (draw) {
-                    // like the installer: buttons = card with a zinc-700 outline, pink fill when selected; the other
-                    // rows get a raised surface with a short pink edge under the cursor
-                    if (type == L'b')
-                        round_box(rx, y, full, row, sel ? kAccent : kCard, sel ? kAccent : kChipLine);
-                    else if (sel)
-                        round_box(rx, y, full, row, kRaised, kRaised);
-                    if (sel && type != L'b') {
-                        RECT edge{rx, y + row / 4, rx + std::max(2, u / 5), y + row - row / 4};
-                        HBRUSH eb = CreateSolidBrush(kAccent);
-                        FillRect(mem, &edge, eb);
-                        DeleteObject(eb);
-                    }
                     const int cy = y + row / 2;
-                    if (type == L'c' || type == L'o') {
-                        const bool on = type == L'c';
-                        const int bx = rx + px, by = cy - box / 2;
-                        HBRUSH b = CreateSolidBrush(on ? kAccent : kCard);
-                        HPEN pen = CreatePen(PS_SOLID, std::max(1, u / 8), on ? kAccent : kChipLine);
-                        HGDIOBJ ob = SelectObject(mem, b), op = SelectObject(mem, pen);
-                        RoundRect(mem, bx, by, bx + box, by + box, box / 3, box / 3);
-                        SelectObject(mem, ob);
-                        SelectObject(mem, op);
-                        DeleteObject(b);
-                        DeleteObject(pen);
-                        if (on) {
-                            HPEN tick = CreatePen(PS_SOLID, std::max(2, u / 5), kTitle);
-                            HGDIOBJ ot = SelectObject(mem, tick);
-                            MoveToEx(mem, bx + box / 4, by + box / 2, nullptr);
-                            LineTo(mem, bx + box * 2 / 5, by + box * 3 / 4);
-                            LineTo(mem, bx + box * 3 / 4, by + box / 4);
-                            SelectObject(mem, ot);
-                            DeleteObject(tick);
-                        }
-                        int tx = bx + box + u;
-                        if (!cap_key.empty()) {
-                            if (!cap_pre.empty())
-                                text_at(lf, sel || on ? kText : kText2, tx, cy - ls.cy / 2, cap_pre);
-                            tx += pre_w;
-                            const SIZE ks = measure(f_chip, cap_key);
-                            round_box(tx, cy - ks.cy / 2, cap_w, ks.cy, kCard, kChipLine);
-                            text_at(f_chip, kText, tx + (cap_w - ks.cx) / 2, cy - ks.cy / 2, cap_key);
-                            tx += cap_w + u / 2;
-                        }
-                        text_at(lf, sel || on ? kText : kText2, tx, cy - ls.cy / 2, label);
-                        // A tick row may carry a small mark on the right (a group's open / closed arrow)
-                        if (parts.size() > 2 && !parts[2].empty()) {
-                            const SIZE ms = measure(f_chip, parts[2]);
-                            text_at(f_chip, sel ? kText : kDim, rx + full - px - ms.cx, cy - ms.cy / 2, parts[2]);
-                        }
-                    } else if (type == L'b') {
-                        text_at(f_key, sel ? kTitle : kText, rx + (full - ls.cx) / 2, cy - ls.cy / 2, label);
+                    if (type == L'b') {
+                        // a slanted plate; selected or "Randomize" pink, else raised
+                        const int slant = row / 4;
+                        c.plate(rx, y, full, row, sel || big ? look::kAccent : look::kRaised, slant);
+                        if (big && sel)
+                            c.plate(rx, y, full, std::max(2, u / 4), look::kWhite, 0); // the cursor on it
+                        c.text(lf, look::kWhite, rx + (full - ls0.cx) / 2, cy - ls0.cy / 2, shown);
                     } else {
-                        int lx = rx + px;
+                        const COLORREF ink = sel ? look::kInk : look::kText;
+                        const COLORREF quiet = sel ? look::kInk : look::kText2;
+                        if (sel)
+                            c.selected_bar(rx, y, full, row);
+                        int tx = rx + px;
+                        if (type == L'c' || type == L'o') {
+                            const bool on = type == L'c';
+                            const int by = cy - box / 2;
+                            c.plate(tx, by, box, box, on ? look::kAccent : (sel ? look::kFadeGrey : look::kChip),
+                                    box / 5);
+                            if (on)
+                                c.text(c.text_font(13, FW_BOLD), look::kWhite, tx + box / 5,
+                                       cy - c.measure(c.text_font(13, FW_BOLD), L"\x2713").cy / 2, L"\x2713");
+                            tx += box + u;
+                        }
                         if (!cap_key.empty()) {
                             if (!cap_pre.empty())
-                                text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, cap_pre);
-                            lx += pre_w;
-                            const SIZE ks = measure(f_chip, cap_key);
-                            const int kh = ks.cy;
-                            round_box(lx, cy - kh / 2, cap_w, kh, kCard, kChipLine);
-                            text_at(f_chip, kText, lx + (cap_w - ks.cx) / 2, cy - ks.cy / 2, cap_key);
-                            lx += cap_w + u / 2;
+                                c.text(lf, quiet, tx, cy - ls0.cy / 2, cap_pre);
+                            tx += pre_w;
+                            tx += c.keycap(tx, cy - cap_h / 2, cap_h, cap_key) + u / 2;
                         }
-                        text_at(f_line, sel ? kText : kText2, lx, cy - ls.cy / 2, label);
-                        const int rb = rx + full - px / 3, lb = rb - ab - val_col - ab;
-                        const int abx[2] = {lb, rb - ab};
-                        for (int side = 0; side < 2 && !plain; ++side) {
-                            const std::wstring g = side ? L"\x203A" : L"\x2039";
-                            const SIZE gs = measure(f_arrow, g);
-                            text_at(f_arrow, sel ? kText : kDim, abx[side] + (ab - gs.cx) / 2, cy - gs.cy / 2 - u / 10,
-                                    g);
+                        c.text(lf, (type == L'c' || group) ? ink : (type == L'o' ? quiet : ink), tx, cy - ls0.cy / 2,
+                               label);
+                        if ((type == L'c' || type == L'o') && parts.size() > 2 && !parts[2].empty()) {
+                            const SIZE ms = c.measure(f_value, parts[2]);
+                            c.text(f_value, sel ? look::kInk : look::kDim, rx + full - px - ms.cx, cy - ms.cy / 2,
+                                   parts[2]);
+                        } else if (type == L'v') {
+                            const int rb = rx + full - px;
+                            if (plain) {
+                                c.text(f_value, quiet, rb - vs.cx, cy - vs.cy / 2, value);
+                            } else {
+                                const int lb = rb - ab * 2 - val_col;
+                                const SIZE as = c.measure(f_arrow, L"\x203A");
+                                c.text(f_arrow, sel ? look::kInk : look::kDim, lb + (ab - as.cx) / 2, cy - as.cy / 2,
+                                       L"\x2039");
+                                c.text(f_arrow, sel ? look::kInk : look::kDim, rb - ab + (ab - as.cx) / 2,
+                                       cy - as.cy / 2, L"\x203A");
+                                c.text(f_value, quiet, lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
+                            }
                         }
-                        text_at(f_chip, sel ? kText : kText2,
-                                plain ? rb - u / 2 - vs.cx : lb + ab + (val_col - vs.cx) / 2, cy - vs.cy / 2, value);
                     }
                 }
                 right = std::max<int>(right, rx + row_w);
                 last_row_cy = y + row / 2;
-                y += row + u / 4; // gap-1
+                y += row + (type == L'b' ? u * 7 / 10 : u / 5);
             } else if (k == L'>') {
                 const std::vector<std::wstring> parts = split(rest, L'|');
                 const std::wstring label = parts.size() > 1 ? parts[1] : std::wstring();
-                const SIZE ks = measure(f_key, parts[0]), ls = measure(f_line, label);
-                const int row = std::max<int>(ks.cy + u * 2 / 3, ls.cy);
+                const SIZE ls = c.measure(f_line, label);
+                const int cap_h = u * 26 / 10;
+                if (!draw)
+                    key_col = std::max(key_col, c.keycap(0, 0, cap_h, parts[0], false));
+                const int row = std::max<int>(cap_h, ls.cy);
                 if (draw) {
-                    round_box(x0, y + (row - ks.cy - u * 2 / 3) / 2, key_col, ks.cy + u * 2 / 3, kKeyBg, kChipLine);
-                    text_at(f_key, kText, x0 + (key_col - ks.cx) / 2, y + (row - ks.cy) / 2, parts[0]);
-                    text_at(f_line, kText2, x0 + key_col + u, y + (row - ls.cy) / 2, label);
+                    const int kw = c.keycap(0, 0, cap_h, parts[0], false);
+                    c.keycap(x0 + (key_col - kw) / 2, y + (row - cap_h) / 2, cap_h, parts[0]);
+                    c.text(f_line, look::kText2, x0 + key_col + u * 12 / 10, y + (row - ls.cy) / 2, label);
                 }
-                right = std::max<int>(right, x0 + key_col + u + ls.cx);
-                y += row + u / 2;
+                right = std::max<int>(right, x0 + key_col + u * 12 / 10 + ls.cx);
+                y += row + u * 6 / 10;
             } else {
-                const SIZE s2 = measure(f_line, l);
+                const SIZE s2 = c.measure(f_line, l);
                 if (draw)
-                    text_at(f_line, kLine, x0, y, l);
+                    c.text(f_line, look::kText, x0, y, l);
                 right = std::max<int>(right, x0 + s2.cx);
-                y += s2.cy;
+                y += s2.cy + u / 6;
             }
         }
         if (!draw) {
-            w = right + pad + u / 2;
+            w = right + pad;
             h = y - u / 2 + pad;
         }
     };
-    layout(false);
+    {
+        Canvas m(mem, nullptr, 0, 0, u); // measures only
+        layout(m, false);
+        layout(m, false); // again with the final width (rows and bars reach to the right edge)
+    }
 
-    // 0.32.280 (Nico: the tooltip as a speech bubble right of the panel, at the height of its row): the "?text"
-    // line. The picture gets wider by the bubble; only the panel and the bubble are opaque.
-    HFONT f_bubble = font(14, FW_NORMAL);
+    // 0.32.280 (Nico: the tooltip as a speech bubble right of the panel, at the height of its row): the "?text" line.
+    // The picture gets wider by the bubble; only the panel and the bubble are shown.
     int bub_w = 0, bub_h = 0, bub_x = 0, bub_y = 0;
     const int bub_gap = u * 3 / 2, bub_pad = u * 3 / 2;
     if (!bubble_text.empty()) {
-        SelectObject(mem, f_bubble);
-        RECT m{0, 0, u * 26, 10000};
-        DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &m,
+        Canvas m(mem, nullptr, 0, 0, u);
+        const int th =
+            m.wrapped(m.text_font(15, FW_NORMAL), look::kText, RECT{0, 0, u * 26, 10000}, bubble_text, false);
+        SelectObject(mem, m.text_font(15, FW_NORMAL));
+        RECT r{0, 0, u * 26, 10000};
+        DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &r,
                   DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
-        bub_w = (m.right - m.left) + bub_pad * 2;
-        bub_h = (m.bottom - m.top) + bub_pad * 2;
+        bub_w = (r.right - r.left) + bub_pad * 2;
+        bub_h = th + bub_pad * 2;
         bub_x = w + bub_gap;
         bub_y = std::max(0, bubble_cy - bub_h / 2);
     }
     const int tw = bub_w ? bub_x + bub_w + 1 : w, th = std::max(h, bub_y + bub_h + 1);
-
-    BITMAPINFO bi{};
-    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
-    bi.bmiHeader.biWidth = tw;
-    bi.bmiHeader.biHeight = -th;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
-    HBITMAP bmp = w > 0 && h > 0 ? CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    uint8_t* px = nullptr;
+    HBITMAP bmp = w > 0 && h > 0 ? new_picture(screen, tw, th, &px) : nullptr;
     if (bmp) {
         HGDIOBJ old_bmp = SelectObject(mem, bmp);
-        if (bub_w) {
-            // the bubble: a raised card with a hairline and a small tip pointing at the row
-            round_box(bub_x, bub_y, bub_w, bub_h, kRaised, kChipLine);
-            const int tip = u, ty = std::clamp(bubble_cy, bub_y + tip * 2, bub_y + bub_h - tip * 2);
-            const POINT tri[3] = {{bub_x - tip, ty}, {bub_x + 1, ty - tip}, {bub_x + 1, ty + tip}};
-            HBRUSH tb = CreateSolidBrush(kRaised);
-            HGDIOBJ ob = SelectObject(mem, tb), op = SelectObject(mem, GetStockObject(NULL_PEN));
-            Polygon(mem, tri, 3);
-            SelectObject(mem, ob);
-            SelectObject(mem, op);
-            DeleteObject(tb);
-            RECT tr{bub_x + bub_pad, bub_y + bub_pad, bub_x + bub_w - bub_pad, bub_y + bub_h - bub_pad};
-            SelectObject(mem, f_bubble);
-            SetTextColor(mem, kText);
-            DrawTextW(mem, bubble_text.c_str(), static_cast<int>(bubble_text.size()), &tr, DT_WORDBREAK | DT_NOPREFIX);
-        }
-        RECT all{0, 0, w, h};
-        HBRUSH panel_brush = CreateSolidBrush(kPanel);
-        FillRect(mem, &all, panel_brush);
-        DeleteObject(panel_brush);
-        RECT bar{0, 0, bar_w, h};
-        HBRUSH accent = CreateSolidBrush(kAccent);
-        FillRect(mem, &bar, accent);
-        DeleteObject(accent);
-        layout(true);
-        GdiFlush();
-        auto* px = static_cast<uint8_t*>(bits); // BGRA
-        if (g_logo_size) {
-            const int lx = bar_w + pad, ly = pad;
-            for (int y = 0; y < logo; ++y)
-                for (int x = 0; x < logo; ++x) {
-                    const uint8_t* s = &g_logo[(static_cast<size_t>(y * g_logo_size / logo) * g_logo_size +
-                                                static_cast<size_t>(x * g_logo_size / logo)) *
-                                               4];
-                    uint8_t* d = &px[(static_cast<size_t>(ly + y) * tw + lx + x) * 4];
-                    const int a = s[3];
-                    d[0] = static_cast<uint8_t>((s[2] * a + d[0] * (255 - a)) / 255);
-                    d[1] = static_cast<uint8_t>((s[1] * a + d[1] * (255 - a)) / 255);
-                    d[2] = static_cast<uint8_t>((s[0] * a + d[2] * (255 - a)) / 255);
-                }
-        }
-        const int r = u;
-        for (int y = 0; y < th; ++y)
-            for (int x = 0; x < tw; ++x) {
-                int a = kPanelAlpha;
-                uint8_t* d = &px[(static_cast<size_t>(y) * tw + x) * 4];
-                if (x >= w || y >= h) {
-                    // right of / below the panel: only what the bubble drew shows
-                    a = (d[0] | d[1] | d[2]) ? 250 : 0;
-                } else {
-                    const int cx = x < r ? r - x : (x >= w - r ? x - (w - r - 1) : 0);
-                    const int cy = y < r ? r - y : (y >= h - r ? y - (h - r - 1) : 0);
-                    if (cx && cy && cx * cx + cy * cy > r * r)
-                        a = 0;
-                }
-                d[0] = static_cast<uint8_t>(d[0] * a / 255);
-                d[1] = static_cast<uint8_t>(d[1] * a / 255);
-                d[2] = static_cast<uint8_t>(d[2] * a / 255);
-                d[3] = static_cast<uint8_t>(a);
+        {
+            Canvas c(mem, px, tw, th, u);
+            c.polygon({{0, 0}, {double(w), 0}, {double(w), double(h)}, {0, double(h)}}, look::kPanelTop,
+                      look::kPanelBottom);
+            const double cut = u * 2.2;
+            // the pink mark at the top left
+            c.polygon({{0, 0}, {u * 9.0, 0}, {u * 9.0 - u * 0.3, u * 0.5}, {0, u * 0.5}}, look::kAccent);
+            layout(c, true);
+            std::vector<PointF> shape{{0, 0},           {w - cut, 0}, {double(w), cut}, {double(w), double(h)},
+                                      {cut, double(h)}, {0, h - cut}};
+            if (bub_w) {
+                // the bubble: a raised card with a small tip pointing at the row
+                c.fill(bub_x, bub_y, bub_w, bub_h, look::kRaised);
+                const int tip = u, ty = std::clamp(bubble_cy, bub_y + tip * 2, bub_y + bub_h - tip * 2);
+                c.polygon({{double(bub_x - tip), double(ty)},
+                           {double(bub_x + 1), double(ty - tip)},
+                           {double(bub_x + 1), double(ty + tip)}},
+                          look::kRaised);
+                c.wrapped(c.text_font(15, FW_NORMAL), look::kText,
+                          RECT{bub_x + bub_pad, bub_y + bub_pad, bub_x + bub_w - bub_pad, bub_y + bub_h - bub_pad},
+                          bubble_text);
+                c.mask({{double(bub_x), double(bub_y)},
+                        {double(bub_x + bub_w), double(bub_y)},
+                        {double(bub_x + bub_w), double(bub_y + bub_h)},
+                        {double(bub_x), double(bub_y + bub_h)}},
+                       250);
+                c.mask({{double(bub_x - tip), double(ty)},
+                        {double(bub_x + 1), double(ty - tip)},
+                        {double(bub_x + 1), double(ty + tip)}},
+                       250);
             }
+            c.mask(shape, kPanelAlpha);
+            c.premultiply();
+        }
         SelectObject(mem, old_bmp);
     }
     DeleteDC(mem);
     ReleaseDC(nullptr, screen);
-    for (HFONT f : {f_title, f_status, f_label, f_big, f_chip, f_key, f_line, f_group, f_arrow, f_bubble})
-        DeleteObject(f);
     if (!bmp)
         return;
     if (g_side_bitmap)
@@ -950,39 +835,30 @@ void mark_push(bool show)
 {
     if (!g_mark_window)
         return;
-    if (!show || !g_logo_size) {
-        ShowWindow(g_mark_window, SW_HIDE);
-        return;
-    }
     const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top);
     const int n = std::max(48, screen_h / 9), margin = screen_h / 40;
-    BITMAPINFO bi{};
-    bi.bmiHeader.biSize = sizeof(bi.bmiHeader);
-    bi.bmiHeader.biWidth = n;
-    bi.bmiHeader.biHeight = -n;
-    bi.bmiHeader.biPlanes = 1;
-    bi.bmiHeader.biBitCount = 32;
-    void* bits = nullptr;
+    const Picture* icon = art_at(kGuiArtIcon, n, n, g_mark_icon);
+    if (!show || !icon) {
+        ShowWindow(g_mark_window, SW_HIDE);
+        return;
+    }
     HDC screen = GetDC(nullptr);
-    HBITMAP bmp = CreateDIBSection(screen, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    uint8_t* px = nullptr;
+    HBITMAP bmp = new_picture(screen, n, n, &px);
     if (!bmp) {
         ReleaseDC(nullptr, screen);
         return;
     }
-    auto* px = static_cast<uint8_t*>(bits);
-    for (int y = 0; y < n; ++y)
-        for (int x = 0; x < n; ++x) {
-            const uint8_t* src = &g_logo[(static_cast<size_t>(y * g_logo_size / n) * g_logo_size +
-                                          static_cast<size_t>(x * g_logo_size / n)) *
-                                         4];
-            uint8_t* d = &px[(static_cast<size_t>(y) * n + x) * 4];
-            const int a = src[3] * 230 / 255;
-            d[0] = static_cast<uint8_t>(src[2] * a / 255);
-            d[1] = static_cast<uint8_t>(src[1] * a / 255);
-            d[2] = static_cast<uint8_t>(src[0] * a / 255);
-            d[3] = static_cast<uint8_t>(a);
-        }
+    for (size_t i = 0; i < static_cast<size_t>(n) * n; ++i) {
+        const uint8_t* src = &icon->px[i * 4];
+        uint8_t* d = &px[i * 4];
+        const int a = src[3] * 230 / 255;
+        d[0] = static_cast<uint8_t>(src[0] * a / 255);
+        d[1] = static_cast<uint8_t>(src[1] * a / 255);
+        d[2] = static_cast<uint8_t>(src[2] * a / 255);
+        d[3] = static_cast<uint8_t>(a);
+    }
     HDC mem = CreateCompatibleDC(screen);
     HGDIOBJ old = SelectObject(mem, bmp);
     POINT place{area.right - n - margin, area.bottom - n - margin}, from{0, 0};
@@ -1054,20 +930,6 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 
 DWORD WINAPI ui_thread(void*)
 {
-    if (!g_logo_file.empty()) {
-        std::vector<uint8_t> pixels;
-        uint32_t size = 128;
-        uint32_t height = 128;
-        if (decode_png(g_logo_file, pixels, size, height) && size == height) {
-            // The decoded rows come out with red and blue the other way round from what the drawing below
-            // expects: the same swap the tiles need ([Developer] logo_swap_red_blue), else pink turns blue.
-            if (mod_picture_swaps_red_blue())
-                for (size_t i = 0; i + 3 < pixels.size(); i += 4)
-                    std::swap(pixels[i], pixels[i + 2]);
-            g_logo = std::move(pixels);
-            g_logo_size = size;
-        }
-    }
     HINSTANCE instance = GetModuleHandleW(nullptr);
     WNDCLASSW wc{};
     wc.lpfnWndProc = window_proc;
@@ -1102,6 +964,7 @@ DWORD WINAPI ui_thread(void*)
             auto* p = reinterpret_cast<std::pair<std::wstring, std::wstring>*>(msg.lParam);
             g_side_title = p->first;
             g_side_text = p->second;
+            g_side_marker = msg.wParam != 0;
             delete p;
             g_side_up = !g_side_title.empty();
             side_build();
@@ -1217,11 +1080,10 @@ DWORD WINAPI ui_thread(void*)
 
 } // namespace
 
-void overlay_start(const std::wstring& logo_file, int corner)
+void overlay_start(int corner)
 {
     if (g_thread)
         return;
-    g_logo_file = logo_file;
     g_corner = std::clamp(corner, 0, 3);
     g_thread = CreateThread(nullptr, 0, ui_thread, nullptr, 0, nullptr);
 }
@@ -1238,7 +1100,7 @@ bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
 bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key,
-               bool first = false)
+               bool first = false, OverlayTone tone = OverlayTone::Info)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -1247,6 +1109,7 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     auto* t = new Text{wide(title), wide(line), wide(key), static_cast<UINT>(std::max(1.0f, seconds) * 1000.0f)};
     t->list = list;
     t->first = first;
+    t->tone = tone;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
         return false;
@@ -1255,9 +1118,10 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
 }
 } // namespace
 
-bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key)
+bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key,
+                  OverlayTone tone)
 {
-    return post_text(title, line, seconds, false, key);
+    return post_text(title, line, seconds, false, key, false, tone);
 }
 
 bool overlay_show_first(const std::string& title, const std::string& line, float seconds)
@@ -1314,13 +1178,13 @@ void overlay_panel_hide()
         PostThreadMessageW(id, kPanelMsg, 0, 0);
 }
 
-bool overlay_side_panel(const std::string& title, const std::string& text)
+bool overlay_side_panel(const std::string& title, const std::string& text, bool marker_title)
 {
     const DWORD id = g_thread_id.load();
     if (!id)
         return false;
     auto* p = new std::pair<std::wstring, std::wstring>(wide(title), wide(text));
-    if (!PostThreadMessageW(id, kSideMsg, 0, reinterpret_cast<LPARAM>(p))) {
+    if (!PostThreadMessageW(id, kSideMsg, marker_title ? 1 : 0, reinterpret_cast<LPARAM>(p))) {
         delete p;
         return false;
     }

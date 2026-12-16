@@ -1878,23 +1878,28 @@ enum HotId {
 
 enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_INSTALL, PAGE_CHECK, PAGE_COUNT };
 
-// Look: a dark graphite ramp (Tailwind zinc steps, unslop's graphite tokens) with one accent, the pink of the
-// game's shop menus (Tailwind pink-600, so white text on it stays readable). The chrome stays quiet; the colour
-// lives in the in-game screenshots. Spacing is on a 4 px grid.
-const Color kSidebar(255, 15, 15, 16);      // #0f0f10
-const Color kBg(255, 20, 20, 21);           // #141415
-const Color kCard(255, 25, 25, 27);         // #19191b
-const Color kRaised(255, 35, 35, 37);       // #232325
-const Color kHairline(255, 38, 38, 40);     // primary text at ~8 % on the page
-const Color kControl(255, 63, 63, 70);      // zinc-700, outlines of tick boxes and secondary buttons
-const Color kText(255, 237, 237, 237);      // #ededed
-const Color kText2(255, 161, 161, 166);     // #a1a1a6
-const Color kMuted(255, 133, 133, 139);     // #85858b
+// Look: the mod's page and its window (docs/site, "unified design" 2026-12-16): the frame navy of GTA VI's loading
+// screens as the ground, titles in marker letters with an ink line and a pink brush stroke, labels in Anton caps,
+// HUD panels with cut corners and a pink mark, slanted plates for buttons and tags. Text is Roboto.
+const Color kSidebar(255, 22, 23, 30);      // #16171e
+const Color kBg(255, 31, 32, 41);           // #1f2029, the ground
+const Color kBarBg(255, 25, 26, 34);        // #191a22, the action bar
+const Color kCard(255, 39, 40, 51);         // #272833
+const Color kRaised(255, 48, 49, 61);       // #30313d, secondary plates
+const Color kRaisedHover(255, 62, 63, 80);  // #3e3f50
+const Color kHairline(15, 255, 255, 255);   // white at 6 %: dividers
+const Color kControl(255, 70, 71, 87);      // #464757, tracks and empty tick boxes
+const Color kInk(255, 20, 17, 43);          // #14112b, the logo's outline
+const Color kText(255, 244, 244, 245);      // #f4f4f5
+const Color kText2(255, 201, 201, 209);     // #c9c9d1
+const Color kMuted(255, 155, 155, 166);     // #9b9ba6
 const Color kWhite(255, 255, 255, 255);
-const Color kAccent(255, 219, 39, 119);     // pink-600
-const Color kAccentHover(255, 236, 72, 153);// pink-500
-const Color kGood(255, 76, 195, 138);       // #4cc38a
-const Color kWarn(255, 245, 165, 36);       // amber, toned
+const Color kPink(255, 255, 79, 135);       // #ff4f87, the logo's pink: strokes and marks
+const Color kAccent(255, 219, 39, 119);     // #db2777, the UI pink: main buttons (white text reads on it)
+const Color kAccentHover(255, 232, 60, 138);
+const Color kTeal(255, 47, 214, 201);       // #2fd6c9
+const Color kGood(255, 61, 220, 151);       // #3ddc97
+const Color kWarn(255, 245, 165, 36);       // #f5a524
 const Color kBad(255, 239, 83, 80);         // red, for what is known not to work
 
 struct Hot {
@@ -1911,7 +1916,7 @@ struct InstallLine {
 };
 
 constexpr int kShopShotCount = 18;
-enum Picture { PIC_LOGO, PIC_BANNER, PIC_G0, PIC_U0 = PIC_G0 + 8, PIC_COUNT = PIC_U0 + kShopShotCount };
+enum Picture { PIC_LOGO, PIC_HERO, PIC_ES_ICON, PIC_G0, PIC_U0 = PIC_G0 + 8, PIC_COUNT = PIC_U0 + kShopShotCount };
 
 // The showcase on the right: one in-game picture (images/s01..s12, make_images.py) and a line about a feature each.
 struct Slide {
@@ -2087,33 +2092,66 @@ Bitmap* cover(Image* src, int w, int h) {
 
 // ---- drawing helpers ----
 
-std::wstring pick_family(std::initializer_list<const wchar_t*> names) {
-    for (const wchar_t* n : names) {
-        FontFamily f(n);
-        if (f.IsAvailable()) return n;
+// The page's fonts travel inside the .exe (fonts/, make_look.py) and are read from there by GDI+; nothing is
+// installed on the PC. Their bytes must stay while the collection lives.
+std::unique_ptr<PrivateFontCollection> g_font_files;
+std::vector<std::string> g_font_bytes;
+
+void load_fonts() {
+    g_font_files = std::make_unique<PrivateFontCollection>();
+    for (int i = 0; i < 5; ++i) {
+        g_font_bytes.push_back(load_resource(IDR_FONT0 + i));
+        const std::string& b = g_font_bytes.back();
+        if (!b.empty()) g_font_files->AddMemoryFont(b.data(), (INT)b.size());
     }
-    return L"Arial";
+}
+
+// One of the Setup's own fonts by its family name, or a Windows font when it could not be read.
+std::unique_ptr<FontFamily> family(const wchar_t* name, std::initializer_list<const wchar_t*> fallbacks) {
+    if (g_font_files) {
+        INT count = g_font_files->GetFamilyCount(), found = 0;
+        std::vector<FontFamily> all(std::max(count, 1));
+        g_font_files->GetFamilies(count, all.data(), &found);
+        for (INT i = 0; i < found; ++i) {
+            wchar_t fam[LF_FACESIZE] = {};
+            all[i].GetFamilyName(fam);
+            if (wcscmp(fam, name) == 0) return std::unique_ptr<FontFamily>(all[i].Clone());
+        }
+    }
+    for (const wchar_t* n : fallbacks) {
+        auto f = std::make_unique<FontFamily>(n);
+        if (f->IsAvailable()) return f;
+    }
+    return std::make_unique<FontFamily>(L"Arial");
 }
 
 struct Fonts {
-    std::unique_ptr<Font> body, body_semi, small, small_semi, meta, title, brand;
+    std::unique_ptr<FontFamily> roboto, roboto_medium, anton, marker_family;
+    std::unique_ptr<Font> body, body_semi, small, small_semi, meta, lead, step, step_semi, plate, tag, caps, caps_small,
+        caps_title;
+    float marker_size = 50;  // the titles are paths (outline + fill), drawn from marker_family
     void make(float dpi) {
-        // Segoe UI is what Windows itself uses, so the installer reads like a part of the system.
-        std::wstring ui = pick_family({L"Segoe UI Variable Text", L"Segoe UI", L"Tahoma", L"DejaVu Sans"});
-        std::wstring semi = pick_family({L"Segoe UI Variable Text Semibold", L"Segoe UI Semibold", ui.c_str()});
-        std::wstring display = pick_family({L"Segoe UI Variable Display Semib", L"Segoe UI Semibold", ui.c_str()});
-        std::wstring mono = pick_family({L"Cascadia Mono", L"Consolas", L"DejaVu Sans Mono", L"Courier New"});
-        bool semi_is_ui = semi == ui;
-        auto f = [&](const std::wstring& fam, float px, int style) {
-            return std::make_unique<Font>(fam.c_str(), px * dpi, style, UnitPixel);
+        roboto = family(L"Roboto", {L"Segoe UI", L"Tahoma"});
+        roboto_medium = family(L"Roboto Medium", {L"Segoe UI Semibold", L"Segoe UI"});
+        anton = family(L"Anton", {L"Impact", L"Arial Narrow"});
+        marker_family = family(L"Permanent Marker", {L"Segoe Print", L"Comic Sans MS"});
+        auto f = [&](const FontFamily* fam, float px, int style = FontStyleRegular) {
+            return std::make_unique<Font>(fam, px * dpi, style, UnitPixel);
         };
-        body = f(ui, 14, FontStyleRegular);
-        body_semi = f(semi, 14, semi_is_ui ? FontStyleBold : FontStyleRegular);
-        small = f(ui, 13, FontStyleRegular);
-        small_semi = f(semi, 13, semi_is_ui ? FontStyleBold : FontStyleRegular);
-        meta = f(mono, 12, FontStyleRegular);
-        title = f(display, 24, display == ui ? FontStyleBold : FontStyleRegular);
-        brand = f(semi, 16, semi_is_ui ? FontStyleBold : FontStyleRegular);
+        body = f(roboto.get(), 15);
+        body_semi = f(roboto_medium.get(), 15);
+        small = f(roboto.get(), 14);
+        small_semi = f(roboto_medium.get(), 14);
+        meta = f(roboto.get(), 13);
+        lead = f(roboto.get(), 16);
+        step = f(roboto.get(), 17);
+        step_semi = f(roboto_medium.get(), 17);
+        plate = f(roboto.get(), 17, FontStyleBold);
+        tag = f(roboto.get(), 12, FontStyleBold);
+        caps = f(anton.get(), 24);
+        caps_small = f(anton.get(), 15);
+        caps_title = f(anton.get(), 30);
+        marker_size = 50 * dpi;
     }
 } g_fonts;
 
@@ -2164,11 +2202,31 @@ float text(Graphics& gc, const std::wstring& t, const Font* f, const Color& c, c
 
 float text_width(Graphics& gc, const std::wstring& t, const Font* f);
 
-// A small rounded label in `c` on a faint wash of it; returns its width.
+// A parallelogram leaning right like the page's plates: the top edge starts `slant` in, the bottom edge ends there.
+void slant_path(GraphicsPath& p, const RectF& r, float slant) {
+    PointF pts[4] = {PointF(r.X + slant, r.Y), PointF(r.X + r.Width, r.Y), PointF(r.X + r.Width - slant, r.Y + r.Height),
+                     PointF(r.X, r.Y + r.Height)};
+    p.AddPolygon(pts, 4);
+}
+
+void slant_fill(Graphics& gc, const RectF& r, float slant, const Brush& b) {
+    GraphicsPath p;
+    slant_path(p, r, slant);
+    gc.FillPath(&b, &p);
+}
+
+std::wstring upper(std::wstring s) {
+    if (!s.empty()) CharUpperBuffW(s.data(), (DWORD)s.size());
+    return s;
+}
+
+// A small slanted tag (Tested, Untested, ...): `c` behind, ink letters (white on red); returns its width.
 float pill(Graphics& gc, const std::wstring& label, const Color& c, float x, float y) {
-    float w = text_width(gc, label, g_fonts.small.get()) + g.s(16), h = g.s(20);
-    box(gc, RectF(x, y, w, h), h / 2, Color(46, c.GetR(), c.GetG(), c.GetB()));
-    text(gc, label, g_fonts.small.get(), c, RectF(x, y, w, h), StringAlignmentCenter, StringAlignmentCenter, true);
+    float w = text_width(gc, label, g_fonts.tag.get()) + g.s(18), h = g.s(20);
+    SolidBrush fill(c);
+    slant_fill(gc, RectF(x, y, w, h), g.s(4), fill);
+    const Color& ink = c.GetValue() == kBad.GetValue() ? kWhite : kInk;
+    text(gc, label, g_fonts.tag.get(), ink, RectF(x, y, w, h), StringAlignmentCenter, StringAlignmentCenter, true);
     return w;
 }
 
@@ -2182,31 +2240,27 @@ float text_width(Graphics& gc, const std::wstring& t, const Font* f) {
 
 void hot(const RectF& r, int id) { g.hots.push_back({r, id}); }
 
-// A button, 8 px radius. Primary = pink fill, secondary = raised surface with an outline.
+// A slanted plate as the page's buttons: the main action pink, the others a raised grey.
 float button_width(Graphics& gc, const std::wstring& label) {
-    return std::max(g.s(96), text_width(gc, label, g_fonts.body_semi.get()) + g.s(40));
+    return std::max(g.s(110), text_width(gc, label, g_fonts.plate.get()) + g.s(60));
 }
 
 void button(Graphics& gc, const RectF& r, const std::wstring& label, int id, bool primary, bool enabled = true) {
     bool over = enabled && g.hover == id;
     bool down = over && g.pressed == id;
     RectF rr = r;
-    if (down) rr.Inflate(-g.s(1), -g.s(1));  // a tiny press, nothing that jumps
-    if (primary) {
-        Color fill = !enabled ? kRaised : over ? kAccentHover : kAccent;
-        box(gc, rr, g.s(8), fill);
-    } else {
-        Color line = over ? Color(255, 82, 82, 91) : kControl;
-        box(gc, rr, g.s(8), over ? kRaised : kCard, &line);
-    }
-    text(gc, label, g_fonts.body_semi.get(), !enabled ? kMuted : primary ? kWhite : kText, rr, StringAlignmentCenter,
+    if (down) rr.Offset(0, g.s(1));  // a tiny press, nothing that jumps
+    Color fill = !enabled ? kCard : primary ? (over ? kAccentHover : kAccent) : over ? kRaisedHover : kRaised;
+    SolidBrush b(fill);
+    slant_fill(gc, rr, g.s(12), b);
+    text(gc, label, g_fonts.plate.get(), !enabled ? kMuted : primary ? kWhite : kText, rr, StringAlignmentCenter,
          StringAlignmentCenter, true);
     if (enabled) hot(r, id);
 }
 
-// A text link: muted, primary on hover.
+// A text link: muted, white on hover.
 void link(Graphics& gc, const RectF& r, const std::wstring& label, int id, StringAlignment align = StringAlignmentNear) {
-    text(gc, label, g_fonts.small.get(), g.hover == id ? kText : kText2, r, align, StringAlignmentCenter, true);
+    text(gc, label, g_fonts.meta.get(), g.hover == id ? kText : kMuted, r, align, StringAlignmentCenter, true);
     hot(r, id);
 }
 
@@ -2229,24 +2283,104 @@ void stroke_cross(Graphics& gc, float cx, float cy, float size, const Color& c, 
     gc.DrawLine(&pen, PointF(cx + h, cy - h), PointF(cx - h, cy + h));
 }
 
+// A slanted tick box, as the page's switches: pink with a white tick when on.
 void tick_box(Graphics& gc, const RectF& r, bool on, bool over) {
+    float slant = r.Height * 0.2f;
+    GraphicsPath p;
+    slant_path(p, RectF(r.X - slant / 2, r.Y, r.Width + slant, r.Height), slant);
     if (on) {
-        box(gc, r, g.s(4), over ? kAccentHover : kAccent);
-        stroke_check(gc, r.X + r.Width / 2, r.Y + r.Height / 2, r.Width * 0.62f, kWhite, g.s(1.75f));
+        SolidBrush b(over ? kAccentHover : kAccent);
+        gc.FillPath(&b, &p);
+        stroke_check(gc, r.X + r.Width / 2, r.Y + r.Height / 2, r.Width * 0.62f, kWhite, g.s(2));
     } else {
-        Color line = over ? Color(255, 113, 113, 122) : kControl;
-        box(gc, r, g.s(4), kCard, &line);
+        SolidBrush b(kCard);
+        gc.FillPath(&b, &p);
+        Pen pen(over ? kMuted : kControl, g.s(1.5f));
+        gc.DrawPath(&pen, &p);
     }
 }
 
 // A tick box with a label; the whole row is clickable.
 void option(Graphics& gc, const RectF& r, bool on, const std::wstring& label, int id, const Color& color) {
     bool over = g.hover == id;
-    float bs = g.s(18);
-    tick_box(gc, RectF(r.X, r.Y + (r.Height - bs) / 2, bs, bs), on, over);
-    text(gc, label, g_fonts.small.get(), color, RectF(r.X + bs + g.s(12), r.Y, r.Width - bs - g.s(12), r.Height),
+    float bs = g.s(20);
+    tick_box(gc, RectF(r.X + g.s(2), r.Y + (r.Height - bs) / 2, bs, bs), on, over);
+    text(gc, label, g_fonts.small.get(), color, RectF(r.X + bs + g.s(14), r.Y, r.Width - bs - g.s(14), r.Height),
          StringAlignmentNear, StringAlignmentCenter);
     hot(r, id);
+}
+
+// The page's HUD panel: dark glass from top left to bottom right, the top right and bottom left corners cut, a
+// short pink mark at the top left (lit: over the whole top, for the popup).
+void cut_path(GraphicsPath& p, const RectF& r, float cut) {
+    PointF pts[6] = {PointF(r.X, r.Y), PointF(r.X + r.Width - cut, r.Y), PointF(r.X + r.Width, r.Y + cut),
+                     PointF(r.X + r.Width, r.Y + r.Height), PointF(r.X + cut, r.Y + r.Height),
+                     PointF(r.X, r.Y + r.Height - cut)};
+    p.AddPolygon(pts, 6);
+}
+
+void panel(Graphics& gc, const RectF& r, bool lit = false) {
+    float cut = g.s(22);
+    GraphicsPath p;
+    cut_path(p, r, cut);
+    Color from = lit ? Color(255, 58, 59, 76) : Color(255, 44, 45, 59), to = lit ? Color(255, 35, 36, 47) : Color(255, 26, 27, 35);
+    LinearGradientBrush shade(RectF(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), from, to, 70.0f);  // CSS 160deg
+    gc.FillPath(&shade, &p);
+    SolidBrush mark(kAccent);
+    float mw = lit ? r.Width - cut : g.s(90), mh = g.s(5);
+    PointF pts[4] = {PointF(r.X, r.Y), PointF(r.X + mw, r.Y), PointF(r.X + mw - mh * 0.58f, r.Y + mh), PointF(r.X, r.Y + mh)};
+    gc.FillPolygon(&mark, pts, 4);
+}
+
+// A small slanted plate over a title (the page's kicker): `c` behind, a hard ink shadow; returns its height.
+float kicker(Graphics& gc, const std::wstring& label, const Color& c, float x, float y) {
+    float h = g.s(26), w = text_width(gc, label, g_fonts.small_semi.get()) + g.s(28), slant = h * 0.21f;
+    SolidBrush shadow(kInk), fill(c);
+    slant_fill(gc, RectF(x + g.s(4), y + g.s(4), w, h), slant, shadow);
+    slant_fill(gc, RectF(x, y, w, h), slant, fill);
+    bool dark = c.GetValue() == kTeal.GetValue() || c.GetValue() == kWarn.GetValue();
+    text(gc, label, g_fonts.small_semi.get(), dark ? kInk : kWhite, RectF(x, y, w, h), StringAlignmentCenter,
+         StringAlignmentCenter, true);
+    return h;
+}
+
+// A page title as the page's: marker letters, white with the logo's ink outline and shadow, on a pink brush stroke,
+// a little tilted. Returns its height.
+float marker_title(Graphics& gc, const std::wstring& title, float x, float y) {
+    float em = g_fonts.marker_size;
+    GraphicsPath glyphs;
+    StringFormat fmt(StringFormat::GenericTypographic());
+    glyphs.AddString(title.c_str(), (INT)title.size(), g_fonts.marker_family.get(), FontStyleRegular, em,
+                     PointF(x + em * 0.06f, y), &fmt);
+    RectF tb;
+    glyphs.GetBounds(&tb);
+    GraphicsState state = gc.Save();
+    gc.TranslateTransform(x, y + em * 0.6f);
+    gc.RotateTransform(-2.0f);
+    gc.TranslateTransform(-x, -(y + em * 0.6f));
+    // brush: the page's curve (588 x 36) under the letters, 106 % of their width
+    float bx = tb.X - tb.Width * 0.03f, bw = tb.Width * 1.06f, by = tb.Y + tb.Height * 0.8f, bh = em * 0.42f;
+    auto at = [&](float px, float py) { return PointF(bx + bw * px / 588, by + bh * py / 36); };
+    GraphicsPath brush;
+    brush.AddBezier(at(14, 22), at(182, 8), at(406, 6), at(574, 14));
+    for (int i = 0; i < 2; ++i) {
+        Pen pen(i ? kPink : kInk, g.s(i ? 6.0f : 13.0f));
+        pen.SetStartCap(LineCapRound);
+        pen.SetEndCap(LineCapRound);
+        gc.DrawPath(&pen, &brush);
+    }
+    // shadow, outline, letters
+    Pen outline(kInk, em * 0.14f);
+    outline.SetLineJoin(LineJoinRound);
+    SolidBrush ink(kInk), white(kWhite);
+    gc.TranslateTransform(em * 0.07f, em * 0.07f);
+    gc.FillPath(&ink, &glyphs);
+    gc.DrawPath(&outline, &glyphs);
+    gc.TranslateTransform(-em * 0.07f, -em * 0.07f);
+    gc.DrawPath(&outline, &glyphs);
+    gc.FillPath(&white, &glyphs);
+    gc.Restore(state);
+    return tb.Y + tb.Height - y + em * 0.3f;
 }
 
 void picture(Graphics& gc, Image* img, const RectF& r, float radius, float alpha = 1.0f) {
@@ -2294,10 +2428,11 @@ void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float ra
 
 // ---- layout ----
 
-constexpr float kSidebarW = 240;   // logical px
-constexpr float kBarH = 72;        // action bar under the content
-constexpr float kPad = 32;         // content padding
+constexpr float kSidebarW = 250;   // logical px
+constexpr float kBarH = 76;        // action bar under the content
+constexpr float kPad = 40;         // content padding
 constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height (installer only)
+constexpr float kLogoW = 200;      // the logo at the top of the sidebar
 
 struct Content {
     float x, y, w, h;  // inside the padding, above the action bar
@@ -2305,89 +2440,156 @@ struct Content {
 
 Content content_area(float W, float H) {
     float x = g.s(kSidebarW + kPad);
-    return {x, g.s(kPad), W - x - g.s(kShowW + kPad), H - g.s(kBarH) - g.s(kPad) * 2};
+    return {x, g.s(34), W - x - g.s(kShowW + kPad), H - g.s(kBarH) - g.s(34) - g.s(24)};
 }
 
-float page_title(Graphics& gc, const Content& c, const std::wstring& title, const std::wstring& sub) {
-    text(gc, title, g_fonts.title.get(), kText, RectF(c.x, c.y, c.w, g.s(32)), StringAlignmentNear, StringAlignmentNear, true);
-    float y = c.y + g.s(40);
-    if (!sub.empty()) y += text(gc, sub, g_fonts.body.get(), kText2, RectF(c.x, y, c.w, g.s(44))) + g.s(4);
-    return y + g.s(20);
+// Status plate (optional), the marker title and a line under it; returns where the page goes on.
+float page_title(Graphics& gc, const Content& c, const std::wstring& status, const Color& status_color,
+                 const std::wstring& title, const std::wstring& sub) {
+    float y = c.y;
+    if (!status.empty()) y += kicker(gc, status, status_color, c.x, y) + g.s(14);
+    y += marker_title(gc, title, c.x, y);
+    if (!sub.empty()) y += text(gc, sub, g_fonts.lead.get(), kText2, RectF(c.x, y, c.w, g.s(48))) + g.s(4);
+    return y + g.s(18);
 }
 
 // ---- sidebar ----
+
+// The step icons, drawn as the page's 24 px line icons.
+enum StepIcon { ICON_HOME, ICON_FOLDER, ICON_DOWNLOAD, ICON_CHECK, ICON_REMOVE };
+
+void step_icon(Graphics& gc, StepIcon icon, float x, float y, float size, const Color& c) {
+    float k = size / 24;
+    auto P = [&](float px, float py) { return PointF(x + px * k, y + py * k); };
+    Pen pen(c, g.s(2));
+    pen.SetLineJoin(LineJoinRound);
+    pen.SetStartCap(LineCapRound);
+    pen.SetEndCap(LineCapRound);
+    switch (icon) {
+    case ICON_HOME: {
+        PointF pts[5] = {P(3, 11), P(12, 4), P(21, 11), P(21, 20), P(3, 20)};
+        gc.DrawPolygon(&pen, pts, 5);
+        break;
+    }
+    case ICON_FOLDER: {
+        PointF pts[6] = {P(3, 6), P(10, 6), P(12, 8), P(21, 8), P(21, 19), P(3, 19)};
+        gc.DrawPolygon(&pen, pts, 6);
+        break;
+    }
+    case ICON_DOWNLOAD: {
+        gc.DrawLine(&pen, P(12, 4), P(12, 15));
+        PointF arrow[3] = {P(7, 10), P(12, 15), P(17, 10)};
+        gc.DrawLines(&pen, arrow, 3);
+        gc.DrawLine(&pen, P(4, 20), P(20, 20));
+        break;
+    }
+    case ICON_CHECK: {
+        PointF pts[3] = {P(5, 12), P(10, 17), P(19, 7)};
+        gc.DrawLines(&pen, pts, 3);
+        break;
+    }
+    case ICON_REMOVE: {
+        gc.DrawLine(&pen, P(4, 7), P(20, 7));
+        PointF lid[4] = {P(9, 7), P(9, 4), P(15, 4), P(15, 7)};
+        gc.DrawLines(&pen, lid, 4);
+        PointF can[4] = {P(6, 7), P(7, 20), P(17, 20), P(18, 7)};
+        gc.DrawLines(&pen, can, 4);
+        break;
+    }
+    }
+}
+
+// Where the logo sits in the sidebar (the intro's logo flies there).
+RectF sidebar_logo_rect() {
+    Image* logo = g.pics[PIC_LOGO].get();
+    float w = g.s(kLogoW), h = logo ? w * logo->GetHeight() / logo->GetWidth() : w * 0.58f;
+    return RectF(g.s(25), g.s(28), w, h);
+}
 
 void draw_sidebar(Graphics& gc, float H) {
     float W = g.s(kSidebarW);
     SolidBrush bg(g.clip_bg ? Color(150, kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()) : kSidebar);
     gc.FillRectangle(&bg, RectF(0, 0, W, H));
-    hairline(gc, W - 0.5f, 0, W - 0.5f, H);
 
-    // Brand: the mod's logo tile and its name.
-    float x = g.s(24), y = g.s(24);
+    // Brand: the logo with the sun.
+    RectF lr = sidebar_logo_rect();
     if (g.pics[PIC_LOGO] && !g.intro)  // during the intro the intro draws it (it flies here)
-        gc.DrawImage(g.pics[PIC_LOGO].get(), RectF(x - g.s(4), y - g.s(4), g.s(48), g.s(48)));
-    text(gc, L"ExtendedShops", g_fonts.brand.get(), kText, RectF(x + g.s(52), y + g.s(1), W - x - g.s(60), g.s(22)),
-         StringAlignmentNear, StringAlignmentNear, true);
-    text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(), kMuted, RectF(x + g.s(52), y + g.s(22), W - x - g.s(60), g.s(16)),
-         StringAlignmentNear, StringAlignmentNear, true);
+        gc.DrawImage(g.pics[PIC_LOGO].get(), lr);
 
-    // Steps.
+    // Steps: the current one is a white bar fading to grey with ink letters (GTA VI's pause menu).
     struct Step {
         Page page;
         const wchar_t* name;
+        StepIcon icon;
     };
-    static const Step install_steps[] = {{PAGE_WELCOME, L"Overview"}, {PAGE_FOLDER, L"Runner folders"},
-                                         {PAGE_INSTALL, L"Install"}, {PAGE_CHECK, L"Check"}};
-    static const Step remove_steps[] = {{PAGE_FOLDER, L"Runner folders"}, {PAGE_INSTALL, L"Remove"}};
+    static const Step install_steps[] = {{PAGE_WELCOME, L"Welcome", ICON_HOME},
+                                         {PAGE_FOLDER, L"Folder", ICON_FOLDER},
+                                         {PAGE_INSTALL, L"Install", ICON_DOWNLOAD},
+                                         {PAGE_CHECK, L"Check", ICON_CHECK}};
+    static const Step remove_steps[] = {{PAGE_FOLDER, L"Folder", ICON_FOLDER}, {PAGE_INSTALL, L"Remove", ICON_REMOVE}};
     const Step* steps = g.uninstall ? remove_steps : install_steps;
     int count = g.uninstall ? 2 : 4;
-    y = g.s(104);
-    text(gc, g.uninstall ? L"Uninstall" : L"Setup", g_fonts.small.get(), kMuted, RectF(x, y, W - x * 2, g.s(16)));
-    y += g.s(24);
-    float rx = g.s(12), rw = W - g.s(24), rh = g.s(36);
+    float y = lr.Y + lr.Height + g.s(30);
+    float rw = W - g.s(18), rh = g.s(48);
     for (int i = 0; i < count; ++i, y += rh + g.s(4)) {
         bool cur = steps[i].page == g.page;
-        bool done = steps[i].page < g.page;
-        RectF row(rx, y, rw, rh);
+        bool later = steps[i].page > g.page;
+        RectF row(0, y, rw, rh);
         if (cur) {
-            box(gc, row, g.s(8), kRaised);
-            Pen top(Color(18, 255, 255, 255), 1);  // the hairline highlight of an active row
-            gc.DrawLine(&top, PointF(row.X + g.s(8), row.Y + 0.5f), PointF(row.X + row.Width - g.s(8), row.Y + 0.5f));
+            LinearGradientBrush bar(RectF(row.X - 1, row.Y, row.Width + 2, row.Height), kWhite, kText2, 0.0f);
+            Color cols[3] = {kWhite, kWhite, kText2};
+            REAL pos[3] = {0.0f, 0.55f, 1.0f};
+            bar.SetInterpolationColors(cols, pos, 3);
+            gc.FillRectangle(&bar, row);
         }
-        float ix = row.X + g.s(12), icy = row.Y + rh / 2;
-        if (done) {
-            stroke_check(gc, ix + g.s(8), icy, g.s(12), kText2, g.s(1.5f));
-        } else {
-            text(gc, std::to_wstring(i + 1), g_fonts.meta.get(), cur ? kText : kMuted, RectF(ix, row.Y, g.s(16), rh),
-                 StringAlignmentCenter, StringAlignmentCenter, true);
-        }
-        text(gc, steps[i].name, cur ? g_fonts.body_semi.get() : g_fonts.body.get(), cur ? kText : done ? kText2 : kMuted,
-             RectF(ix + g.s(28), row.Y, rw - g.s(52), rh), StringAlignmentNear, StringAlignmentCenter, true);
+        const Color& c = cur ? kInk : later ? kMuted : kText;
+        step_icon(gc, steps[i].icon, g.s(20), row.Y + (rh - g.s(22)) / 2, g.s(22), c);
+        text(gc, steps[i].name, cur ? g_fonts.step_semi.get() : g_fonts.step.get(), c,
+             RectF(g.s(56), row.Y, rw - g.s(64), rh), StringAlignmentNear, StringAlignmentCenter, true);
     }
 
-    // Quiet links at the bottom.
-    float ly = H - g.s(24) - g.s(32);
-    link(gc, RectF(x, ly, W - x * 2, g.s(32)), L"Project page on GitHub", HOT_REPO);
-    link(gc, RectF(x, ly - g.s(36), W - x * 2, g.s(32)), L"Report a problem on GitHub", HOT_ISSUE);
+    // Quiet links and the version at the bottom.
+    float x = g.s(25), ly = H - g.s(22) - g.s(18);
+    text(gc, std::wstring(kIsUninstaller ? L"Uninstall " : L"Setup ") + kVersion, g_fonts.meta.get(), kMuted,
+         RectF(x, ly, W - x * 2, g.s(18)), StringAlignmentNear, StringAlignmentCenter, true);
+    ly -= g.s(44);
+    link(gc, RectF(x, ly, W - x * 2, g.s(28)), L"Project page on GitHub", HOT_REPO);
+    link(gc, RectF(x, ly - g.s(30), W - x * 2, g.s(28)), L"Report a problem on GitHub", HOT_ISSUE);
     if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.ini: tested, save folders, names
-        link(gc, RectF(x, ly - g.s(72), W - x * 2, g.s(32)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
+        link(gc, RectF(x, ly - g.s(60), W - x * 2, g.s(28)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
 }
 
 // ---- pages ----
 
-// The README's banner (images/banner.jpg, make_images.py): logo, figures, feature cards and tagline.
-float draw_banner(Graphics& gc, const Content& c) {
-    float h = c.w * 560.0f / 1600.0f;  // the README banner's shape
-    RectF r(c.x, c.y, c.w, h);
-    if (g.pics[PIC_BANNER]) picture(gc, g.pics[PIC_BANNER].get(), r, g.s(12));
-    else box(gc, r, g.s(12), kCard, &kHairline);
-    return c.y + h + g.s(18);
+// The page's hero street with Lucia (images/hero.jpg, make_look.py) over the page's width, its edges slanted, the
+// ground cutting in under it as on the mod's page. Returns its bottom.
+float draw_hero(Graphics& gc, float W) {
+    float x = g.s(kSidebarW), w = W - x - g.s(kShowW), top = g.s(20);
+    float h = std::min(w / 2.5f, g.s(250));  // lower than the draft: the shop shots under it stay whole
+    RectF r(x, top, w, h);
+    if (Bitmap* b = cover(g.pics[PIC_HERO].get(), (int)w, (int)h)) {
+        GraphicsPath p;
+        PointF pts[4] = {PointF(r.X, r.Y + h * 0.08f), PointF(r.X + w, r.Y), PointF(r.X + w, r.Y + h * 0.92f),
+                         PointF(r.X, r.Y + h)};
+        p.AddPolygon(pts, 4);
+        Region clip(&p);
+        gc.SetClip(&clip);
+        gc.DrawImage(b, Rect((INT)r.X, (INT)r.Y, (INT)b->GetWidth(), (INT)b->GetHeight()), 0, 0, b->GetWidth(),
+                     b->GetHeight(), UnitPixel);
+        gc.ResetClip();
+    }
+    float cut = h * 0.2f;  // the ground's slant into the picture (the page's 60 px band at 300 px)
+    PointF band[4] = {PointF(x, top + h - cut + cut * 0.55f), PointF(x + w, top + h - cut), PointF(x + w, top + h + g.s(2)),
+                      PointF(x, top + h + g.s(2))};
+    SolidBrush ground(kBg);
+    gc.FillPolygon(&ground, band, 4);
+    return top + h;
 }
 
 void draw_welcome(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
-    float y = draw_banner(gc, c);
+    float y = draw_hero(gc, W) - g.s(26);
+    y += marker_title(gc, L"Welcome", c.x, y);
     struct Row {
         const wchar_t* label;
         std::wstring value;
@@ -2396,34 +2598,34 @@ void draw_welcome(Graphics& gc, float W, float H) {
         {L"Adds", L"ExtendedShops.asi and its folder in your runner's plugins folder, and a pause-menu icon script in scripts"},
         {L"Needs", L"Game build 1.0.2.1 and VISE " + widen(kMinVise) + L" or newer. The installer can add VISE for you"},
         {L"Tested on", L"LarpCity and Vodka. Other larp forks should work"},
-        {L"Keeps", L"Your settings, kept styles and saves. The game files are not touched"},
+        {L"Keeps", L"Your settings, kept styles and saves. Saves are backed up first, the game files are not touched"},
     };
-    float lw = g.s(88);
-    hairline(gc, c.x, y, c.x + c.w, y);
+    float lw = g.s(96);
     for (const auto& r : rows) {
         RectF vr(c.x + lw, y + g.s(9), c.w - lw, g.s(40));
-        text(gc, r.label, g_fonts.small.get(), kMuted, RectF(c.x, y + g.s(9), lw, g.s(20)), StringAlignmentNear,
+        text(gc, upper(r.label), g_fonts.caps_small.get(), kTeal, RectF(c.x, y + g.s(8), lw, g.s(22)), StringAlignmentNear,
              StringAlignmentNear, true);
         float th = text(gc, r.value, g_fonts.small.get(), kText, vr);
-        y += std::max(g.s(20), th) + g.s(18);
+        y += std::max(g.s(20), th) + g.s(16);
         hairline(gc, c.x, y, c.x + c.w, y);
     }
     // a shop menu as it looks in the game, changing with the column on the right
     y += g.s(20);
-    float cap = g.s(28), pw = c.w;  // over the whole width, whole shot so the shop menu shows (Nico 2026-12-13)
-    float ph = std::min(c.y + c.h - y - cap, pw * 674 / 1280);
+    float cap = g.s(28);  // whole shot so the shop menu shows (Nico 2026-12-13): narrower when the height is short
+    float ph = std::min(c.y + c.h - y - cap, c.w * 674 / 1280), pw = ph * 1280 / 674;
     if (ph > g.s(120)) {
         RectF pr(c.x, y, pw, ph);
-        slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, g.s(12));
+        slide_picture(gc, g.shot_fade, g.pics[PIC_U0 + g.shot].get(), pr, 0);
         g.shot_rect = pr;
         hot(pr, HOT_SHOT);
         if (g.hover == HOT_SHOT) {
             // arrows while the mouse is on it: the left half goes back, the right half forward
-            float bs = g.s(32);
+            float bs = g.s(34);
             for (int side = 0; side < 2; ++side) {
-                RectF b(side ? pr.X + pw - bs - g.s(10) : pr.X + g.s(10), pr.Y + (ph - bs) / 2, bs, bs);
-                box(gc, b, bs / 2, Color(200, 15, 15, 16));
-                Pen pen(kText, g.s(1.75f));
+                RectF b(side ? pr.X + pw - bs - g.s(12) : pr.X + g.s(12), pr.Y + (ph - bs) / 2, bs, bs);
+                SolidBrush plate(Color(220, kInk.GetR(), kInk.GetG(), kInk.GetB()));
+                slant_fill(gc, b, g.s(7), plate);
+                Pen pen(kText, g.s(2));
                 pen.SetStartCap(LineCapRound);
                 pen.SetEndCap(LineCapRound);
                 float cx = b.X + bs / 2, cy = b.Y + bs / 2, d = g.s(5), k = side ? 1.0f : -1.0f;
@@ -2432,9 +2634,9 @@ void draw_welcome(Graphics& gc, float W, float H) {
             }
         }
         std::wstring count = std::to_wstring(g.shot + 1) + L" / " + std::to_wstring(kShopShotCount);
-        text(gc, kShopShots[g.shot], g_fonts.small.get(), kMuted, RectF(c.x, y + ph + g.s(8), c.w - g.s(56), g.s(20)),
+        text(gc, kShopShots[g.shot], g_fonts.small.get(), kText2, RectF(c.x, y + ph + g.s(8), pw - g.s(64), g.s(20)),
              StringAlignmentNear, StringAlignmentNear, true);
-        text(gc, count, g_fonts.meta.get(), kMuted, RectF(c.x + c.w - g.s(56), y + ph + g.s(8), g.s(56), g.s(20)),
+        text(gc, count, g_fonts.caps_small.get(), kMuted, RectF(c.x + pw - g.s(64), y + ph + g.s(6), g.s(64), g.s(22)),
              StringAlignmentFar, StringAlignmentNear, true);
     }
 }
@@ -2445,9 +2647,13 @@ float slide_progress() {
 
 void draw_progress(Graphics& gc) {
     const RectF& p = g.progress_rect;
-    SolidBrush track(Color(255, 44, 44, 47)), fill(kAccent);
+    SolidBrush track(kControl);
     gc.FillRectangle(&track, p);
-    gc.FillRectangle(&fill, RectF(p.X, p.Y, p.Width * slide_progress(), p.Height));
+    float w = p.Width * slide_progress();
+    if (w >= 1) {
+        LinearGradientBrush fill(RectF(p.X - 1, p.Y, p.Width + 2, p.Height), kAccent, kPink, 0.0f);
+        gc.FillRectangle(&fill, RectF(p.X, p.Y, w, p.Height));
+    }
 }
 
 // Between pictures only the bar moves: it is drawn into the frame buffer and just that strip goes to the screen.
@@ -2459,17 +2665,16 @@ void draw_showcase(Graphics& gc, float W, float H) {
     RectF r(W - g.s(kShowW), 0, g.s(kShowW), H);
     const Slide& sl = kSlides[g.slide];
     slide_picture(gc, g.show_fade, g.pics[PIC_G0 + g.slide].get(), r, 0);
-    hairline(gc, r.X + 0.5f, 0, r.X + 0.5f, H);
     // Caption over the full width at the bottom; its top edge is a bar that fills up until the next picture.
-    float pad = g.s(24), ch = g.s(150);
+    float pad = g.s(26), ch = g.s(158);
     RectF card(r.X, H - ch, r.Width, ch);
-    SolidBrush shade(Color(226, 15, 15, 16));
+    SolidBrush shade(Color(232, kSidebar.GetR(), kSidebar.GetG(), kSidebar.GetB()));
     gc.FillRectangle(&shade, card);
-    g.progress_rect = RectF(card.X, card.Y, card.Width, g.s(3));
+    g.progress_rect = RectF(card.X, card.Y, card.Width, g.s(4));
     draw_progress(gc);
-    text(gc, sl.title, g_fonts.body_semi.get(), kText, RectF(card.X + pad, card.Y + pad, card.Width - pad * 2, g.s(24)),
+    text(gc, upper(sl.title), g_fonts.caps.get(), kText, RectF(card.X + pad, card.Y + pad - g.s(2), card.Width - pad * 2, g.s(34)),
          StringAlignmentNear, StringAlignmentNear, true);
-    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(32), card.Width - pad * 2, g.s(62)));
+    text(gc, sl.text, g_fonts.small.get(), kText2, RectF(card.X + pad, card.Y + pad + g.s(38), card.Width - pad * 2, g.s(62)));
     hot(r, HOT_SHOW);
 }
 
@@ -2484,9 +2689,9 @@ bool needs_vise(const Runner& r) { return !r.vise || r.vise_too_old; }
 void draw_folder(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     float y = g.uninstall
-                  ? page_title(gc, c, L"Remove from runner folders",
+                  ? page_title(gc, c, L"", kTeal, L"Runner folders",
                                L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
-                  : page_title(gc, c, L"Choose runner folders",
+                  : page_title(gc, c, L"", kTeal, L"Runner folders",
                                L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
     if (g.uninstall) {
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
@@ -2497,9 +2702,9 @@ void draw_folder(Graphics& gc, float W, float H) {
         gc.MeasureString(kSaveWarning, -1, g_fonts.small.get(), RectF(0, 0, tw, 10000), &fmt, &bounds);
         float th = std::ceil(bounds.Height) + g.s(2);
         RectF note(c.x, y - g.s(8), c.w, th + g.s(24));
-        box(gc, note, g.s(8), Color(28, kWarn.GetR(), kWarn.GetG(), kWarn.GetB()), nullptr);
-        SolidBrush bar(kWarn);
-        gc.FillRectangle(&bar, RectF(note.X, note.Y, g.s(3), note.Height));
+        SolidBrush note_bg(Color(128, 10, 10, 16)), bar(kWarn);  // the page's note: dark, a coloured edge
+        gc.FillRectangle(&note_bg, note);
+        gc.FillRectangle(&bar, RectF(note.X, note.Y, g.s(4), note.Height));
         text(gc, kSaveWarning, g_fonts.small.get(), kText, RectF(note.X + g.s(16), note.Y + g.s(12), tw, th));
         y += note.Height + g.s(4);
     }
@@ -2507,7 +2712,7 @@ void draw_folder(Graphics& gc, float W, float H) {
     float opts_h = g.uninstall ? g.s(32) + g.s(10) : 0;  // the uninstaller's two options get their own row
     float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
-    box(gc, g.list_rect, g.s(12), kCard, &kHairline);
+    panel(gc, g.list_rect);
 
     if (g.scanning) {
         text(gc, L"Looking for runners on this PC", g_fonts.body.get(), kText2, g.list_rect, StringAlignmentCenter,
@@ -2526,9 +2731,7 @@ void draw_folder(Graphics& gc, float W, float H) {
         float inner_h = g.list_rect.Height - g.s(8);
         g.scroll_max = std::max(0.0f, content - inner_h);
         g.scroll = std::clamp(g.scroll, 0.0f, g.scroll_max);
-        GraphicsPath clip_path;
-        round_rect_path(clip_path, RectF(g.list_rect.X + 1, g.list_rect.Y + g.s(4), g.list_rect.Width - 2, inner_h), g.s(8));
-        Region clip(&clip_path);
+        Region clip(RectF(g.list_rect.X + 1, g.list_rect.Y + g.s(6), g.list_rect.Width - 2, inner_h - g.s(2)));
         gc.SetClip(&clip);
         float ry = g.list_rect.Y + g.s(4) - g.scroll;
         float sb = g.scroll_max > 0 ? g.s(8) : 0;
@@ -2540,8 +2743,8 @@ void draw_folder(Graphics& gc, float W, float H) {
             int id = HOT_ROW + (int)i;
             bool over = usable && g.hover == id;
             if (i > 0) hairline(gc, row.X + g.s(12), row.Y + 0.5f, row.X + row.Width - g.s(12), row.Y + 0.5f);
-            if (over) box(gc, RectF(row.X, row.Y + g.s(2), row.Width, row.Height - g.s(4)), g.s(8), kRaised);
-            float bs = g.s(18);
+            if (over) box(gc, RectF(row.X, row.Y + g.s(2), row.Width, row.Height - g.s(4)), 0, Color(14, 255, 255, 255));
+            float bs = g.s(20);
             if (usable) tick_box(gc, RectF(row.X + g.s(16), row.Y + (row_h - bs) / 2, bs, bs), r.checked, over);
             // Status first: VISE (it decides whether the mod runs), then the rest as quiet text.
             std::wstring vise;
@@ -2589,7 +2792,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             float track = inner_h - g.s(8);
             float thumb = std::max(g.s(32), track * (inner_h / content));
             float ty = g.list_rect.Y + g.s(8) + (track - thumb) * (g.scroll / g.scroll_max);
-            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(8), ty, g.s(4), thumb), g.s(2), kControl);
+            box(gc, RectF(g.list_rect.X + g.list_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
         }
     }
 
@@ -2621,7 +2824,7 @@ void draw_folder(Graphics& gc, float W, float H) {
 // The lines of the install (check = false) or of the install check (check = true), grouped by runner.
 void draw_lines(Graphics& gc, const RectF& rect, bool check) {
     g.log_rect = rect;
-    box(gc, g.log_rect, g.s(12), kCard, &kHairline);
+    panel(gc, g.log_rect);
     float inner_h = g.log_rect.Height - g.s(16);
     Region clip(RectF(g.log_rect.X + 1, g.log_rect.Y + g.s(8), g.log_rect.Width - 2, inner_h));
     gc.SetClip(&clip);
@@ -2651,18 +2854,18 @@ void draw_lines(Graphics& gc, const RectF& rect, bool check) {
             if (last != -1) hairline(gc, x, ly + g.s(8), x + w, ly + g.s(8));
             last = l.runner;
             const Runner& r = g.runners[l.runner];
-            float nw = std::min(text_width(gc, r.name, g_fonts.body_semi.get()) + g.s(16), w * 0.4f);
-            text(gc, r.name, g_fonts.body_semi.get(), kText, RectF(x, ly + g.s(16), nw, g.s(20)), StringAlignmentNear,
+            float nw = std::min(text_width(gc, upper(r.name), g_fonts.caps_small.get()) + g.s(16), w * 0.4f);
+            text(gc, upper(r.name), g_fonts.caps_small.get(), kText, RectF(x, ly + g.s(15), nw, g.s(22)), StringAlignmentNear,
                  StringAlignmentNear, true);
             text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(x + nw + g.s(8), ly + g.s(18), w - nw - g.s(8), g.s(18)),
                  StringAlignmentNear, StringAlignmentNear, true, true);
             ly += head_h;
         }
         float lh = line_h(l), icy = ly + g.s(14);  // the mark stays with the first text line
-        if (l.ok) stroke_check(gc, x + g.s(8), icy, g.s(12), kGood, g.s(1.5f));
+        if (l.ok) stroke_check(gc, x + g.s(8), icy, g.s(14), kTeal, g.s(2.5f));
         else if (l.warn)
             text(gc, L"!", g_fonts.body_semi.get(), kWarn, RectF(x, ly, g.s(16), g.s(28)), StringAlignmentCenter, StringAlignmentCenter, true);
-        else stroke_cross(gc, x + g.s(8), icy, g.s(12), kWarn, g.s(1.5f));
+        else stroke_cross(gc, x + g.s(8), icy, g.s(14), kWarn, g.s(2.5f));
         text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : kWarn, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), lh - g.s(5)));
         ly += lh;
     }
@@ -2678,6 +2881,7 @@ bool has_lines(bool check, bool failed_only) {
 void draw_install(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     std::wstring title, sub;
+    Color status_color = g.installing ? kAccent : g.failed_runners || has_lines(false, true) ? kWarn : kTeal;
     if (g.uninstall) {
         title = g.installing ? L"Removing" : g.failed_runners ? L"Removal finished with problems" : L"ExtendedShops removed";
         sub = g.installing ? L"Moving files to the Recycle Bin"
@@ -2689,7 +2893,7 @@ void draw_install(Graphics& gc, float W, float H) {
             : g.failed_runners || has_lines(false, false) ? L"The orange lines say what did not work or needs a look"
                                                           : L"Start the game. The mod opens its setup window on the first start";
     }
-    float y = page_title(gc, c, title, sub);
+    float y = page_title(gc, c, title, status_color, g.uninstall ? L"Remove" : L"Install", sub);
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), false);
 }
 
@@ -2698,6 +2902,7 @@ void draw_check(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool failed = has_lines(true, true), warned = has_lines(true, false);
     float y = page_title(gc, c, failed ? L"Something needs a look" : warned ? L"Installed, with notes" : L"Everything looks right",
+                         failed ? kWarn : kTeal, L"Check",
                          failed ? L"The orange crosses keep the mod from working. Each line says what to do"
                          : warned ? L"The mod is in place. The orange lines are worth reading before you play"
                                   : L"Start the game. The mod opens its setup window on the first start");
@@ -2708,14 +2913,15 @@ void draw_check(Graphics& gc, float W, float H) {
 void draw_bar(Graphics& gc, float W, float H) {
     float x0 = g.s(kSidebarW), by = H - g.s(kBarH);
     W -= g.s(kShowW);
-    hairline(gc, x0, by + 0.5f, W, by + 0.5f);
-    float bh = g.s(40), y = by + (g.s(kBarH) - bh) / 2;
-    float rx = W - g.s(kPad);
+    SolidBrush bar(kBarBg);
+    gc.FillRectangle(&bar, RectF(x0, by, W - x0, g.s(kBarH)));
+    float bh = g.s(42), y = by + (g.s(kBarH) - bh) / 2;
+    float rx = W - g.s(28);
     auto right = [&](const std::wstring& label, int id, bool primary, bool enabled) {
         float w = button_width(gc, label);
         rx -= w;
         button(gc, RectF(rx, y, w, bh), label, id, primary, enabled);
-        rx -= g.s(8);
+        rx -= g.s(10);
     };
     bool need = false;
     for (int i : g.install_targets) need |= !g.uninstall && needs_vise(g.runners[i]);
@@ -2865,35 +3071,41 @@ void draw_logo_screen(Graphics& gc, float W, float H, float t, float a, float fl
         }
         gc.ReleaseHDC(dc);
     }
-    float cx = W / 2, cy = H / 2 - g.s(40);
+    float cx = W / 2, cy = H / 2 - g.s(30);
+    float lw = g.s(420), lh = lw * 0.58f;
     if (Image* logo = g.pics[PIC_LOGO].get()) {
         float in = ease_out(t / 700);
-        float sz = g.s(176) * (0.82f + 0.18f * in);
+        lh = lw * logo->GetHeight() / logo->GetWidth();
+        float sw = lw * (0.82f + 0.18f * in), sh = lh * (0.82f + 0.18f * in);
         float la = in * (fly > 0 ? 1.0f : a);
         if (fly > 0) {
-            float f = ease_in_out(fly), end = g.s(48);
-            float ex = g.s(20) + end / 2, ey = g.s(20) + end / 2;  // where draw_sidebar puts it
-            cx += (ex - cx) * f;
-            cy += (ey - cy) * f;
-            sz += (end - sz) * f;
+            RectF end = sidebar_logo_rect();  // where draw_sidebar puts it
+            float f = ease_in_out(fly);
+            cx += (end.X + end.Width / 2 - cx) * f;
+            cy += (end.Y + end.Height / 2 - cy) * f;
+            sw += (end.Width - sw) * f;
+            sh += (end.Height - sh) * f;
         }
         ColorMatrix m = {{{1, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 0, la, 0}, {0, 0, 0, 0, 1}}};
         ImageAttributes ia;
         ia.SetColorMatrix(&m);
-        gc.DrawImage(logo, RectF(cx - sz / 2, cy - sz / 2, sz, sz), 0, 0, (REAL)logo->GetWidth(), (REAL)logo->GetHeight(),
+        gc.DrawImage(logo, RectF(cx - sw / 2, cy - sh / 2, sw, sh), 0, 0, (REAL)logo->GetWidth(), (REAL)logo->GetHeight(),
                      UnitPixel, &ia);
     }
-    float line = ease_out((t - 450) / 500) * g.s(160);
-    if (line > 0) {
-        SolidBrush pink(Color(BYTE(255 * a), kAccent.GetR(), kAccent.GetG(), kAccent.GetB()));
-        gc.FillRectangle(&pink, RectF(cx - line / 2, cy + g.s(104), line, g.s(2)));
+    // the page's pink brush draws out under the logo, then the version fades in
+    float line = ease_out((t - 450) / 500) * g.s(220);
+    if (line > 0 && a > 0.01f) {
+        Pen pink(Color(BYTE(255 * a), kPink.GetR(), kPink.GetG(), kPink.GetB()), g.s(5));
+        pink.SetStartCap(LineCapRound);
+        pink.SetEndCap(LineCapRound);
+        float ly = cy + lh / 2 + g.s(26);
+        gc.DrawBezier(&pink, PointF(cx - line / 2, ly + g.s(3)), PointF(cx - line / 6, ly - g.s(1)),
+                      PointF(cx + line / 6, ly - g.s(2)), PointF(cx + line / 2, ly));
     }
     float ta = ease_out((t - 700) / 450) * a;
-    if (ta > 0) {
-        text(gc, L"ExtendedShops", g_fonts.title.get(), Color(BYTE(255 * ta), kText.GetR(), kText.GetG(), kText.GetB()),
-             RectF(0, cy + g.s(120), W, g.s(32)), StringAlignmentCenter, StringAlignmentNear, true);
-        text(gc, std::wstring(L"Version ") + kVersion, g_fonts.meta.get(),
-             Color(BYTE(255 * ta), kMuted.GetR(), kMuted.GetG(), kMuted.GetB()), RectF(0, cy + g.s(158), W, g.s(20)),
+    if (ta > 0.01f) {
+        text(gc, upper(std::wstring(L"Setup ") + kVersion), g_fonts.caps_small.get(),
+             Color(BYTE(255 * ta), kText2.GetR(), kText2.GetG(), kText2.GetB()), RectF(0, cy + lh / 2 + g.s(44), W, g.s(24)),
              StringAlignmentCenter, StringAlignmentNear, true);
     }
 }
@@ -2968,16 +3180,17 @@ float text_height(Graphics& gc, const std::wstring& t, const Font* f, float widt
     return bounds.Height;
 }
 
-// A card in the middle of the window over the dimmed page. Everything under it stays as it was and can't be clicked.
+// A lit HUD panel in the middle of the window over the dimmed page. Everything under it stays as it was and can't be
+// clicked.
 void draw_update_popup(Graphics& gc, float W, float H) {
     g.hots.clear();
-    SolidBrush dim(Color(153, 0, 0, 0));
+    SolidBrush dim(Color(179, 12, 12, 18));
     gc.FillRectangle(&dim, 0.0f, 0.0f, W, H);
-    const float pad = g.s(28), cw = std::min(g.s(520), W - g.s(32)), tw = cw - pad * 2;
+    const float pad = g.s(30), cw = std::min(g.s(540), W - g.s(32)), tw = cw - pad * 2;
     const std::wstring version = widen(g.offer.version);
     const bool busy = g.update == UPDATE_DOWNLOADING || g.update == UPDATE_VERIFYING || g.update == UPDATE_STARTING;
 
-    std::wstring title, sub;
+    std::wstring kind = L"New setup", title, sub;
     if (g.update == UPDATE_OFFER) {
         title = L"Setup " + version + L" is available";
         sub = L"You have " + std::wstring(kVersion) + L". The new setup is " + megabytes(g.offer.asset.size) + L".";
@@ -2988,62 +3201,81 @@ void draw_update_popup(Graphics& gc, float W, float H) {
     } else if (g.update == UPDATE_STARTING) {
         title = L"Starting setup " + version;
     } else {
+        kind = L"Update";
         title = L"Update failed";
         sub = g.update_error;
     }
-    const float bullet_in = g.s(16), line_gap = g.s(8);  // 4 px grid, as the rest of the window
-    // the height first, so the card fits its text at any DPI
-    float h = pad + g.s(32);
-    if (!sub.empty()) h += g.s(8) + text_height(gc, sub, g_fonts.body.get(), tw);
+    if (busy) sub = L"Checked against GitHub's SHA-256 before it starts.";
+    title = upper(title);
+    const float icon = g.s(54), head_x = icon + g.s(16), head_w = tw - head_x;
+    const float bullet_in = g.s(16), line_gap = g.s(8);
+    // the height first, so the panel fits its text at any DPI
+    float title_h = text_height(gc, title, g_fonts.caps_title.get(), head_w);
+    float head_h = std::max(icon, g.s(20) + title_h);
+    float h = pad + g.s(6) + head_h;
+    if (busy) h += g.s(22) + g.s(12) + g.s(8) + g.s(20);
+    if (!sub.empty()) h += g.s(10) + text_height(gc, sub, busy ? g_fonts.small.get() : g_fonts.body.get(), tw);
     if (g.update == UPDATE_OFFER) {
         if (!g.offer.highlights.empty()) h += g.s(16);
         for (const auto& l : g.offer.highlights) h += text_height(gc, l, g_fonts.body.get(), tw - bullet_in) + line_gap;
         h += g.s(12) + g.s(20);
     }
-    if (busy) h += g.s(20) + g.s(4) + g.s(12) + g.s(20);
-    h += g.s(28) + g.s(40) + pad;
+    h += g.s(24) + g.s(42) + pad;
 
     RectF card((W - cw) / 2, (H - h) / 2, cw, h);
-    box(gc, card, g.s(12), kRaised, &kHairline);  // one surface step above the page, no shadow
-    float x = card.X + pad, y = card.Y + pad;
-    text(gc, title, g_fonts.title.get(), kText, RectF(x, y, tw, g.s(32)), StringAlignmentNear, StringAlignmentNear, true);
-    y += g.s(32);
+    panel(gc, card, true);
+    float x = card.X + pad, y = card.Y + pad + g.s(6);
+    if (Image* es = g.pics[PIC_ES_ICON].get()) gc.DrawImage(es, RectF(x, y + (head_h - icon) / 2, icon, icon));
+    float hy = y + (head_h - g.s(20) - title_h) / 2;
+    text(gc, upper(kind), g_fonts.caps_small.get(), g.update == UPDATE_FAILED ? kWarn : kTeal,
+         RectF(x + head_x, hy, head_w, g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
+    text(gc, title, g_fonts.caps_title.get(), kText, RectF(x + head_x, hy + g.s(20), head_w, title_h + g.s(4)));
+    y += head_h;
+    if (busy) {
+        y += g.s(22);
+        uint64_t got = g_update_got.load(), total = std::max<uint64_t>(g.offer.asset.size, 1);
+        float part = g.update == UPDATE_DOWNLOADING ? std::min(1.0f, float(got) / float(total)) : 1.0f;
+        RectF track(x, y, tw, g.s(12));
+        SolidBrush back(kControl);
+        slant_fill(gc, track, g.s(4), back);
+        if (part > 0) {
+            LinearGradientBrush fill(RectF(track.X - 1, track.Y, track.Width + 2, track.Height), kAccent, kPink, 0.0f);
+            slant_fill(gc, RectF(x, y, std::max(g.s(8), tw * part), g.s(12)), g.s(4), fill);
+        }
+        y += g.s(12) + g.s(8);
+        std::wstring amount = megabytes(std::min(got, total)) + L" of " + megabytes(g.offer.asset.size);
+        text(gc, amount, g_fonts.small.get(), kText2, RectF(x, y, tw, g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
+        text(gc, std::to_wstring(int(part * 100)) + L" %", g_fonts.small.get(), kText2, RectF(x, y, tw, g.s(20)),
+             StringAlignmentFar, StringAlignmentNear, true);
+        y += g.s(20);
+    }
     if (!sub.empty()) {
-        y += g.s(8);
-        y += text(gc, sub, g_fonts.body.get(), g.update == UPDATE_FAILED ? kWarn : kText2, RectF(x, y, tw, 10000));
+        y += g.s(10);
+        y += text(gc, sub, busy ? g_fonts.small.get() : g_fonts.body.get(), g.update == UPDATE_FAILED ? kWarn : kText2,
+                  RectF(x, y, tw, 10000));
     }
     if (g.update == UPDATE_OFFER) {
         if (!g.offer.highlights.empty()) y += g.s(16);
-        SolidBrush dot(kMuted);
+        SolidBrush mark(kPink);
         for (const auto& l : g.offer.highlights) {
-            gc.FillEllipse(&dot, x + g.s(2), y + g.s(8), g.s(4), g.s(4));
+            PointF tick[4] = {PointF(x + g.s(3), y + g.s(7)), PointF(x + g.s(9), y + g.s(7)), PointF(x + g.s(7), y + g.s(11)),
+                              PointF(x + g.s(1), y + g.s(11))};
+            gc.FillPolygon(&mark, tick, 4);
             y += text(gc, l, g_fonts.body.get(), kText, RectF(x + bullet_in, y, tw - bullet_in, 10000)) + line_gap;
         }
         y += g.s(12);
-        float lw = text_width(gc, L"Release notes", g_fonts.small.get()) + g.s(16);
+        float lw = text_width(gc, L"Release notes", g_fonts.meta.get()) + g.s(16);
         link(gc, RectF(x, y, lw, g.s(20)), L"Release notes", HOT_UPDATE_NOTES);
         y += g.s(20);
     }
-    if (busy) {
-        y += g.s(20);
-        uint64_t got = g_update_got.load(), total = std::max<uint64_t>(g.offer.asset.size, 1);
-        float part = g.update == UPDATE_DOWNLOADING ? std::min(1.0f, float(got) / float(total)) : 1.0f;
-        box(gc, RectF(x, y, tw, g.s(4)), g.s(2), kControl);
-        if (part > 0) box(gc, RectF(x, y, std::max(g.s(4), tw * part), g.s(4)), g.s(2), kAccent);
-        y += g.s(4) + g.s(12);
-        std::wstring amount = megabytes(std::min(got, total)) + L" of " + megabytes(g.offer.asset.size);
-        text(gc, amount, g_fonts.meta.get(), kMuted, RectF(x, y, tw, g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
-        text(gc, std::to_wstring(int(part * 100)) + L" %", g_fonts.meta.get(), kMuted, RectF(x, y, tw, g.s(20)),
-             StringAlignmentFar, StringAlignmentNear, true);
-    }
 
     // buttons: the main action on the right, as in the window's own bar
-    float by = card.Y + card.Height - pad - g.s(40), rx = x + tw;
+    float by = card.Y + card.Height - pad - g.s(42), rx = x + tw;
     auto right = [&](const std::wstring& label, int id, bool primary, bool enabled) {
         float w = button_width(gc, label);
         rx -= w;
-        button(gc, RectF(rx, by, w, g.s(40)), label, id, primary, enabled);
-        rx -= g.s(8);
+        button(gc, RectF(rx, by, w, g.s(42)), label, id, primary, enabled);
+        rx -= g.s(10);
     };
     if (g.update == UPDATE_OFFER) {
         right(L"Update", HOT_UPDATE_GO, true, true);
@@ -4020,9 +4252,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     ULONG_PTR token = 0;
     GdiplusStartup(&token, &gsi, nullptr);
     {
+        load_fonts();
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
         if (!kIsUninstaller) {
-            g.pics[PIC_BANNER] = image_from_resource(IDR_BANNER);
+            g.pics[PIC_HERO] = image_from_resource(IDR_HERO);
+            g.pics[PIC_ES_ICON] = image_from_resource(IDR_ES_ICON);
             for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
             for (int i = 0; i < kShopShotCount; ++i) g.pics[PIC_U0 + i] = image_from_resource(IDR_F0 + i);
             // each start: one random screenshot, blurred behind the logo; the picture column starts with it
@@ -4082,6 +4316,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g_scaled.clear();
         for (auto& p : g.pics) p.reset();
         g_fonts = Fonts();
+        g_font_files.reset();
     }
     GdiplusShutdown(token);
     CoUninitialize();

@@ -12,11 +12,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
+- New look for the mod menu, its panels and messages, in the style of the mod's page
 - Remove Makeup at the barber only removes the make-up of the open tab
 - NPC fingernails and toenails can be worn at the same time
-- Less stutter in shops and while playing
 - The Setup updates itself
-- New licence: PolyForm Strict 1.0.0
+- New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
 
 Restart needed: yes
 
@@ -26,6 +26,8 @@ Restart needed: yes
   beard, brows or lashes each show the version for their own body
 - The conversion runs once more after the update to make these copies
 - The log says why bought styles left the character's look and what put them back on
+- After a crash, converted styles are switched off only if the game crashed while loading one; the message says what
+  happened and how to switch them on again
 - New licence: PolyForm Strict 1.0.0, free to play, source to read, no re-uploads or reuse; see the terms of use
   (`docs/TERMS.md`). 1.1.2 and older stay under GPL-3.0
 
@@ -36,9 +38,18 @@ Restart needed: yes
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
 
+### Mod Menu
+
+- The mod menu, the first-start setup and the update window have a new look: logo at the top, titles in marker
+  letters, slanted tabs and buttons, cards with cut corners
+- The random look panel and the tattoo camera panel have the same new look
+- Messages are coloured by kind: pink for news, teal when something is finished, orange for a problem
+- New picture on the mod's shop tiles and a new icon for the mod's row in the pause menu
+
 ### Updates and Setup
 
 - The Setup checks GitHub for a newer Setup at the start and offers to update itself
+- The Setup and the uninstaller have the look of the mod's page: its logo, titles and buttons
 
 ### Bug Fixes
 
@@ -55,6 +66,13 @@ Restart needed: yes
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
   - Fixed a removed NPC make-up staying in the save
   - Fixed styles staying on when two remove tiles were used one right after the other
+  - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
+  - Fixed NPCs in the street losing clothes or their head after a visit to the barber
+  - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
+  - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
+- **Mod Menu**
+  - Fixed the random look taking off the character's own eyebrows
+  - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window
 
 ## [1.1.2] - 2026-12-15
 
