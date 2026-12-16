@@ -53,6 +53,7 @@ bool body_fit_style_missing(uint32_t kit);
 uint32_t body_fit_probe_begin(const std::wstring& dir);
 void body_fit_probe_log(const char* when);
 void body_fit_probe_end(uint32_t kit);
+bool body_fit_probe_keeps(); // the probe's kit stays on afterwards ("keep" in the request line)
 // Developer: plugins\\ExtendedShops\\stream_test.request (register / replace / restore / state lines), game thread.
 void body_fit_stream_test(const std::wstring& dir);
 // Developer test: also give swapped grills a material set that is known to work on the other body's grill.

@@ -3198,6 +3198,11 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
             log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit,
                 on ? "IS" : "is NOT", worn.size());
             body_fit_probe_end(probe_kit);
+            if (body_fit_probe_keeps()) {
+                log("convert probe: done, kit %08X stays on", probe_kit);
+                probe_kit = 0;
+                return false;
+            }
             take_style_off_ped(ped, probe_kit);
             if (probe_was_worn)
                 g_put_on_extra.push_back(probe_kit);

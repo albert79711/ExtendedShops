@@ -241,9 +241,11 @@ std::string load_state(uint64_t hash)
 //   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
 //   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
 //   kitmodel <kit> <from>=<to>  the kit's parts with model <from> point at <to> (1.1.3 copy research)
-//   restore                    replaced slots get their own handles back, kitmodel parts their model
+//   ownkit <new> <kit> <from>=<to>  a new kit in store 0: the kit's record with own parts (<from> -> <to>)
+//   restore                    replaced slots get their own handles back, kitmodel parts their model, own kits go
 std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
 std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
+std::vector<uintptr_t> g_own_kit_ctrl;                   // control bytes of own kits' slots (ownkit; 0x80 at restore)
 uint32_t raw_entry(const char* path)
 {
     uintptr_t inst = 0, vt = 0, fn = 0;
@@ -281,12 +283,133 @@ uint32_t str_of(uint64_t hash, uint32_t type = 4)
 } // namespace
 uint32_t body_fit_str_index(uint64_t hash) { return g_base ? str_of(hash) : 0xFFFFFFFF; }
 namespace {
+// 1.1.3 copy research: room for own kit records. The kit store finds a record as records + index * 0x58 (u32
+// index), so an own record must lie above the store's array, at a multiple of 0x58 from it.
+uintptr_t own_record_room(uintptr_t records, size_t bytes)
+{
+    static uintptr_t room = 0, used = 0, end = 0;
+    if (!room) {
+        for (uintptr_t hint = (records + 0x10000000) & ~uintptr_t(0xFFFF); hint < records + 0x4000000000ull;
+             hint += 0x10000000) {
+            void* p = VirtualAlloc(reinterpret_cast<void*>(hint), 0x100000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+            if (!p)
+                continue;
+            room = reinterpret_cast<uintptr_t>(p);
+            end = room + 0x100000;
+            used = room;
+            break;
+        }
+        if (!room)
+            return 0;
+    }
+    uintptr_t at = used + (0x58 - (used - records) % 0x58) % 0x58;
+    if (at + bytes > end)
+        return 0;
+    used = at + bytes;
+    return at;
+}
+// Inserts kit `fresh` into store 0 as a copy of `kit` whose parts draw `to` in place of `from`. Text for the log.
+std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to)
+{
+    uintptr_t stores = 0, records = 0, ctrl = 0;
+    uint32_t groups = 0;
+    uint8_t ready = 0;
+    char out[400];
+    if (!rd(g_base + kKitStoresRva, stores) || !stores || !rd(stores + 0x10, records) || !rd(stores + 0x18, groups) ||
+        !rd(stores + 0x20, ctrl) || !rd(stores + 0x28, ready) || ready != 1 || !groups || (groups & (groups - 1)))
+        return "store not ready";
+    build_index();
+    if (kit_record(fresh))
+        return "the new kit is in the store already";
+    const uintptr_t rec = kit_record(kit);
+    uint32_t cnt = 0;
+    uintptr_t parts = 0;
+    // a variant has no parts of its own: those of its base kit (up to 3 deep)
+    for (uintptr_t r = rec, depth = 0; r && depth < 4 && rd(r + 8, cnt) && rd(r + 0x10, parts) && !(cnt && parts);) {
+        uint32_t base = 0;
+        r = rd(r + 4, base) && base && r != kit_record(base) ? kit_record(base) : 0;
+        ++depth;
+    }
+    if (!rec || !cnt || !parts || cnt > 16)
+        return "kit or its parts not found";
+    // the kit's own slot: its third word goes along
+    uint32_t third = 0;
+    for (uint32_t g = (kit >> 7) & (groups - 1), n = 0; n < groups && !third; g = (g + 1) & (groups - 1), ++n) {
+        uint8_t grp[0xD0];
+        if (!copy(grp, ctrl + size_t(g) * 0xD0, sizeof grp))
+            break;
+        for (int i = 0; i < 16; ++i) {
+            uint32_t h = 0;
+            std::memcpy(&h, grp + 0x10 + i * 12, 4);
+            if (!(grp[i] & 0x80) && h == kit)
+                std::memcpy(&third, grp + 0x10 + i * 12 + 8, 4);
+        }
+        bool empty = false;
+        for (int i = 0; i < 16; ++i)
+            empty |= grp[i] == 0x80;
+        if (empty)
+            break;
+    }
+    const uintptr_t mine = own_record_room(records, 0x58 + size_t(cnt) * 184);
+    if (!mine)
+        return "no room for the record";
+    uint8_t r[0x58];
+    std::vector<uint8_t> pp(size_t(cnt) * 184);
+    if (!copy(r, rec, sizeof r) || !copy(pp.data(), parts, pp.size()))
+        return "record not readable";
+    int swapped = 0;
+    for (uint32_t i = 0; i < cnt; ++i) {
+        uint64_t m = 0;
+        std::memcpy(&m, pp.data() + size_t(i) * 184 + 8, 8);
+        if (m == from) {
+            std::memcpy(pp.data() + size_t(i) * 184 + 8, &to, 8);
+            ++swapped;
+        }
+    }
+    uint32_t first = 0;
+    std::memcpy(&first, r, 4);
+    if (first == kit)
+        std::memcpy(r, &fresh, 4);
+    const uintptr_t own_parts = mine + 0x58;
+    std::memcpy(r + 8, &cnt, 4);
+    std::memcpy(r + 0x10, &own_parts, 8);
+    std::memcpy(reinterpret_cast<void*>(own_parts), pp.data(), pp.size());
+    std::memcpy(reinterpret_cast<void*>(mine), r, sizeof r);
+    const uint32_t idx = uint32_t((mine - records) / 0x58);
+    // first free control byte on the new kit's probe path (the lookup stops at a group with one)
+    for (uint32_t g = (fresh >> 7) & (groups - 1), n = 0; n < groups; g = (g + 1) & (groups - 1), ++n) {
+        const uintptr_t grp = ctrl + size_t(g) * 0xD0;
+        uint8_t c[16];
+        if (!copy(c, grp, sizeof c))
+            break;
+        for (int i = 0; i < 16; ++i)
+            if (c[i] == 0x80) {
+                const uint32_t slot[3] = {fresh, idx, third};
+                const uint8_t h2 = uint8_t(fresh & 0x7F);
+                if (!write_mem(grp + 0x10 + i * 12, slot, sizeof slot) || !write_mem(grp + i, &h2, 1))
+                    return "slot not writable";
+                g_own_kit_ctrl.push_back(grp + i);
+                build_index();
+                snprintf(out, sizeof out,
+                         "kit %08X in store 0 as a copy of %08X (record %p index %u, group %u byte %d, third %08X, "
+                         "first word %08X, %u parts, %d pointed at %016llX), found again: %s",
+                         fresh, kit, reinterpret_cast<void*>(mine), idx, g, i, third, first, cnt, swapped,
+                         (unsigned long long)to, kit_record(fresh) == mine ? "yes" : "NO");
+                return out;
+            }
+    }
+    return "no free slot";
+}
 void stream_test_line(const char* line)
 {
     char cmd[16] = {}, a[300] = {}, b[300] = {};
     const int n = sscanf(line, "%15s %299s %299s", cmd, a, b);
     char out[700];
-    if (n >= 2 && !strcmp(cmd, "register")) {
+    unsigned fresh = 0, kit = 0;
+    unsigned long long from = 0, to = 0;
+    if (!strcmp(cmd, "ownkit") && sscanf(line, "%*s %x %x %llx=%llx", &fresh, &kit, &from, &to) == 4) {
+        snprintf(out, sizeof out, "stream test: ownkit: %s", add_own_kit(fresh, kit, from, to).c_str());
+    } else if (n >= 2 && !strcmp(cmd, "register")) {
         const uint32_t raw = raw_entry(a);
         uint32_t str = 0xFFFFFFFF;
         if (raw != 0xFFFF)
@@ -346,9 +469,14 @@ void stream_test_line(const char* line)
             }
         for (const auto& w : g_kit_words)
             write_mem(w.first, &w.second, sizeof w.second);
+        const uint8_t empty = 0x80;
+        for (uintptr_t c : g_own_kit_ctrl)
+            write_mem(c, &empty, 1);
         snprintf(out, sizeof out,
-                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model", k,
-                 g_replaced.size(), g_kit_words.size());
+                 "stream test: %d of %zu replaced slots got their own file back, %zu kit parts their model, %zu own "
+                 "kits left the store",
+                 k, g_replaced.size(), g_kit_words.size(), g_own_kit_ctrl.size());
+        g_own_kit_ctrl.clear();
         g_replaced.clear();
         g_kit_words.clear();
     } else if (n == 3 && !strcmp(cmd, "kitmodel")) {
@@ -1170,6 +1298,7 @@ bool body_fit_style_missing(uint32_t kit)
 namespace {
 RigPair g_probe{};
 bool g_probe_added = false;
+bool g_probe_keeps = false; // "keep" behind the kit: the kit stays on after the probe (1.1.3 own kit test)
 } // namespace
 uint32_t body_fit_probe_begin(const std::wstring& dir)
 {
@@ -1195,13 +1324,15 @@ uint32_t body_fit_probe_begin(const std::wstring& dir)
         }
     unsigned long long a = 0, b = 0;
     unsigned rig = 0, kit = 0;
-    if (sscanf(line, "%llx %llx %u %x", &a, &b, &rig, &kit) != 4 || !kit || (rig != 1 && rig != 2)) {
+    char keep[8] = {};
+    if (sscanf(line, "%llx %llx %u %x %7s", &a, &b, &rig, &kit, keep) < 4 || !kit || (rig != 1 && rig != 2)) {
         if (g_log)
             g_log("convert probe: request file not understood");
         return 0;
     }
     std::lock_guard<std::mutex> l(g_mx);
     g_probe = RigPair{a, b, uint8_t(rig)};
+    g_probe_keeps = !strcmp(keep, "keep");
     g_probe_added = true;
     for (const RigPair& p : g_converted)
         if (p.from == a && p.to == b && p.rig == rig)
@@ -1243,6 +1374,7 @@ void body_fit_probe_log(const char* when)
               load_state(g_probe.from) + "; Lucia's grill " + load_state(0x9B29D574E588E437ull) + "; Jason's grill " +
               load_state(0x2767914AD41EAA07ull));
 }
+bool body_fit_probe_keeps() { return g_probe_keeps; }
 void body_fit_probe_end(uint32_t kit)
 {
     body_fit_style_missing(kit); // parts back, converted model blocked for the session, kit fitted the normal way
