@@ -1,5 +1,6 @@
 #include "fit/body_fit.hpp"
 #include "game/log.hpp"
+#include "game/mod_files.hpp"
 
 #include "fit/body_fit_guard.hpp"
 #include "game/game_image.hpp"
@@ -702,8 +703,36 @@ struct Repl {
 // The base face pieces of Jason and Lucia (lashes, brows, stubble: player_story000_01 = Jason,
 // _00 = Lucia) are on the other character all the time. A copy fitted to the other body ended up on them at a
 // character switch (the slot is loaded before the switch is seen) - Jason had his lashes 9 cm too low.
+// Developer (copy research, dev.341): dev\copies_never.txt, one file name part per line: slots whose file name holds
+// it keep the game's own file from the start of the game, before the save loads (the "never" stream test came too
+// late: the slot was loaded with the other body's file by then and stayed so while a character wore it).
+bool listed_in_copies_never(const char* path)
+{
+    static std::vector<std::string> names;
+    static bool read = false;
+    if (!read) {
+        read = true;
+        if (dev_triggers())
+            if (FILE* f = _wfopen(mod_file(ModPlace::Dev, L"copies_never.txt").c_str(), L"r")) {
+                char line[200];
+                while (fgets(line, sizeof line, f)) {
+                    line[strcspn(line, "\r\n")] = 0;
+                    if (line[0])
+                        names.emplace_back(line);
+                }
+                fclose(f);
+            }
+    }
+    for (const std::string& name : names)
+        if (strstr(path, name.c_str()))
+            return true;
+    return false;
+}
+
 bool never_swap(const char* path)
 {
+    if (listed_in_copies_never(path))
+        return true;
     // Lashes whose strands could not be converted stand in with Jason's own lashes (rig_pairs.hpp)
     for (const char* k : {"lashesnatural_fr1_000_", "lashesnatural_fr1_001_", "lashesnatural_fr1_002_",
                           "lashesopen_fr1_001_", "lashesopen_fr1_002_"})
