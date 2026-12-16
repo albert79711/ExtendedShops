@@ -772,6 +772,26 @@ void scan_look_for_values(const uint8_t* look)
             continue;
         note_scan_hits(body, block.data(), n, p, (long long)o, out);
     }
+    // dev.306: the arrays the build fills from 0x278F750's ninth argument (look +0x2C0 .. +0x308: capacity, count,
+    // pointer); Jason's French Crop had the model in the one at +0x2F8, Lucia's copy did not (dev.305)
+    for (size_t at = 0x2C0; at <= 0x300; at += 0x10) {
+        const uint32_t n = *reinterpret_cast<const uint32_t*>(look + at + 4);
+        const uint8_t* const p = *reinterpret_cast<const uint8_t* const*>(look + at + 8);
+        char text[64];
+        snprintf(text, sizeof text, " | +%zX: %u", at + 8, n);
+        out += text;
+        const size_t width = at < 0x2E0 ? 16 : 4;
+        if (!p || !n || n > 64 || !readable(p, n * width))
+            continue;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint32_t* const w = reinterpret_cast<const uint32_t*>(p + i * width);
+            if (width == 16)
+                snprintf(text, sizeof text, " %08X.%08X.%08X.%08X", w[0], w[1], w[2], w[3]);
+            else
+                snprintf(text, sizeof text, " %08X", w[0]);
+            out += text;
+        }
+    }
     char head[160];
     snprintf(head, sizeof head, "look scan: %s look %llX (list +0x190 count %u):", body, (unsigned long long)look,
              *reinterpret_cast<const uint32_t*>(look + 0x18C));
