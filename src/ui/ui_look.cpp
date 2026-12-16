@@ -351,7 +351,7 @@ void Canvas::switch_at(int x, int y, bool on, bool selected)
             on ? look::kWhite : RGB(0xE4, 0xE4, 0xE7));
 }
 
-int Canvas::keycap(int x, int y, int h, const std::wstring& t, bool draw)
+int Canvas::keycap(int x, int y, int h, const std::wstring& t, bool draw, bool on_light)
 {
     HFONT f = text_font(h * 10 * 48 / 100 / std::max(1, u_), FW_BOLD);
     const SIZE s = measure(f, t);
@@ -367,9 +367,9 @@ int Canvas::keycap(int x, int y, int h, const std::wstring& t, bool draw)
             const double cy = yy + 0.5 < y + r ? y + r : (yy + 0.5 > y + h - r ? y + h - r : yy + 0.5);
             const double dist = std::hypot(xx + 0.5 - cx, yy + 0.5 - cy);
             const double a = std::clamp(r - dist + 0.5, 0.0, 1.0);
-            blend(xx, yy, RGB(0xF4, 0xF4, 0xF5), static_cast<int>(a * 256));
+            blend(xx, yy, on_light ? look::kInk : RGB(0xF4, 0xF4, 0xF5), static_cast<int>(a * 256));
         }
-    text(f, look::kGround, x + (w - s.cx) / 2, y + (h - s.cy) / 2, t);
+    text(f, on_light ? look::kWhite : look::kGround, x + (w - s.cx) / 2, y + (h - s.cy) / 2, t);
     return w;
 }
 

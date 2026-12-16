@@ -785,11 +785,8 @@ void base_face_tick(EntityHandle ped, uint32_t model)
         // colour or texture on the face, 776B20B8 / 72C83830): with them on, the base brows kit stayed off for good
         // after a random roll's brow make-up had taken it out, and make-ups that cover the face texture showed
         // Lucia without any brows (Nico 2026-12-14 10:47, NPC Makeup 14-45). Not in the kit store = counts.
-        for (uint32_t k : on) {
-            AppearanceItem a{};
-            if (!brows_on && describe(k, a) && a.group == StyleGroup::Brows && body_fit_kit_model_count(k) != 0)
-                brows_on = true;
-        }
+        for (uint32_t k : on)
+            brows_on = brows_on || brows_style_draws_brows(k);
         // Lashes too (a lash make-up taken off left the character without lashes)
         const bool lashes_on = has(lash_a) || has(lash_b) || (face & 1);
         if ((brows_on && lashes_on) || brow_tries >= 3)
