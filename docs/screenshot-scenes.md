@@ -42,7 +42,7 @@ Nothing goes into the inventory or the kept list, so a load or a character switc
 End the scene before saving the game, and before a hot reload: the scene is not handed over, its styles and NPCs
 would stay.
 
-`logs\shots.log` names every scene with its kits and, two seconds after the dressing, which of them each ped wears
+`logs\shots.log` names every scene with its kits and, a second after the dressing, which of them each ped wears
 (`scene: Lucia: 804836C5 on; C845A4DF MISSING; (52 kits worn, 50 before the dressing)`; a spawned NPC is dressed
 only once the game has put its clothes on, its worn kits unchanged for 1.5 s, at most 8 s after the spawn). The NPC
 guard leaves the spawned NPCs alone. The small window says when a scene is on, and how many styles are

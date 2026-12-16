@@ -91,8 +91,9 @@ struct ShotPed {
     // (Nico 13:34: the NPCs were always naked; dressed at once, the copy of their look held no clothes yet)
     size_t worn_count = 0;
     uint64_t worn_changed_at = 0, first_seen = 0;
-    LookLoad load;     // each ped's look loads at the same time as the others' (dev.452)
-    bool done = false; // dressed (or put back) in the step that runs
+    LookLoad load;           // each ped's look loads at the same time as the others' (dev.452)
+    bool done = false;       // dressed (or put back) in the step that runs
+    uint64_t dressed_ms = 0; // from the press to the look being on, for the log
 };
 
 struct ShotState {
@@ -417,6 +418,8 @@ bool dress_scene_peds(ShotState& s, bool put_back)
             log_shot("scene: %s: %s", p.who.c_str(),
                      r == LookLoadResult::Refused ? "the game did not take the look (5 tries)"
                                                   : "the look did not load within 8 s");
+        if (r == LookLoadResult::Applied && !put_back)
+            p.dressed_ms = GetTickCount64() - s.since;
         if (r == LookLoadResult::Applied && !put_back && !p.load.left_out.empty())
             log_shot("scene: %s: the look did not take%s", p.who.c_str(), hex_list(p.load.left_out).c_str());
         p.done = true;
@@ -439,8 +442,8 @@ void check_scene(ShotState& s)
             std::snprintf(part, sizeof part, " %08X %s;", kit, on ? "on" : "MISSING");
             text += part;
         }
-        log_shot("scene: %s:%s (%zu kits worn, %zu before the dressing)", p.who.c_str(), text.c_str(), worn.size(),
-                 p.worn_count);
+        log_shot("scene: %s:%s (%zu kits worn, %zu before the dressing; on %llu ms after the press)", p.who.c_str(),
+                 text.c_str(), worn.size(), p.worn_count, static_cast<unsigned long long>(p.dressed_ms));
     }
     notify(Notice::Action, "shot_scene",
            std::string("Scene: ") + kScenes[s.scene].name +
@@ -580,7 +583,7 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
         s.step = ShotStep::Check;
         return;
     case ShotStep::Check:
-        if (now - s.since < 2000)
+        if (now - s.since < 1000)
             return;
         check_scene(s);
         g_scene_on = s.scene;
