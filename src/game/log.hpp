@@ -102,6 +102,11 @@ bool log_crash_seen();
 // in front, the process killed) is named at the next start (CORE-W03): the summary is at most 30 s old, and at most
 // a second old after any warning or error.
 void log_watch_crashes();
+// Called by the exception filter after the crash is written, on the crashing thread, with the place and the last
+// game call (1.1.3: the body fit guard notes whether the crash came while a converted file was loading). It must
+// take no lock another thread may hold.
+using CrashHandler = void (*)(const char* where, const char* last_call);
+void log_on_crash(CrashHandler handler);
 
 bool log_wants(LogLevel level, LogArea area);
 void log_write(LogLevel level, LogArea area, const char* code, const std::string& text,
