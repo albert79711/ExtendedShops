@@ -228,7 +228,9 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look
-void set_beard_off_item(uint32_t item);       // The game's shave item on the NPC beard tab's Clean Shaven tile
+// A look the game puts on the player or the shop's ped in a style shop: styles the player no longer has out of it
+void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 1.1.3-dev.471
+void set_beard_off_item(uint32_t item); // The game's shave item on the NPC beard tab's Clean Shaven tile
 // The colour family of a hair colour (1-7 as in hair_colour_families.hpp, 0 not known yet): the generated table, else
 // the kit store's property 7B0E292D. Script thread. The barbers' hair colour tabs sort by it (1.1.0-dev.92).
 // hair_colour_family_of takes a correction made by hand (shop/category_fixes.hpp) first; _unfixed does not.

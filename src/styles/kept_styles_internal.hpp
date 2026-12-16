@@ -211,6 +211,10 @@ bool wears(const std::vector<uint32_t>& on, const std::vector<uint32_t>& parts, 
 extern std::atomic<bool> g_grill_previewed;
 extern std::atomic<bool> g_grill_check_due;
 void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits);
+// A kept style this save no longer holds (replaced by a purchase or used up): left out of every look from now on, not
+// only after the next check of the inventory.
+void note_not_held_now(uint32_t model, uint32_t kit);
+void note_held_again(uint32_t model, uint32_t kit); // bought again: in the looks again
 extern uint64_t g_store_due;
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
@@ -302,6 +306,7 @@ struct FilledCollection {
     bool beard_off = false;         // The look of the Clean Shaven tile: no beard goes in
     uint32_t held_tile = 0;         // A booked remove tile put in first: a pick only if more tiles follow
     uint64_t filled_ms = 0;         // when the game last put a kit into it
+    uint32_t first_kit = 0;         // the style the shop put in first (the tile the look is for)
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
@@ -765,6 +770,9 @@ void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
 uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
+// The kits of `worn` (other than `leaving`) the game's kit store does not hold: a copy of the ped's look applied to it
+// would lose them (an NPC's own clothes or head can be such kits). Asks the game for each kit.
+std::vector<uint32_t> kits_a_look_copy_would_lose(const std::vector<uint32_t>& worn, uint32_t leaving);
 // Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
 // the guard is busy with another job (ask again next tick).
 bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);

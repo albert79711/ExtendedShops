@@ -68,6 +68,9 @@ Restart needed: yes
   - Fixed a worn NPC make-up staying in the save after removing it
   - Fixed styles staying on when two remove tiles were used one right after the other
   - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
+  - Fixed NPCs in the street losing clothes or their head after a visit to the barber
+  - Fixed shop previews showing an old hair colour or hairstyle after buying a new one
+  - Fixed make-up removed with Remove Mod Make-up showing again on the next tile until the shop closed
 - **Mod Menu**
   - Fixed the random look taking off the character's own eyebrows
   - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window

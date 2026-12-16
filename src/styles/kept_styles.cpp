@@ -983,6 +983,25 @@ void filter_by_last_check(uint32_t model, std::vector<uint32_t>& kits)
         kits, [&](uint32_t kit) { return std::find(it->second.begin(), it->second.end(), kit) != it->second.end(); });
 }
 
+// 1.1.3-dev.471 (Nico 2026-12-16 15:29: a new hair colour bought, the hairstyles' previews still showed the old one):
+// a replaced style goes back onto the kept list for the saves that still hold it, and the previews took it in again
+// until the next dressing read the inventory (log 15:25:44-15:27:14: three old colours after the new one, the last
+// one put in wins the slot).
+void note_not_held_now(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_not_held_mutex);
+    std::vector<uint32_t>& gone = g_not_held[model];
+    if (std::find(gone.begin(), gone.end(), kit) == gone.end())
+        gone.push_back(kit);
+}
+
+void note_held_again(uint32_t model, uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_not_held_mutex);
+    if (const auto it = g_not_held.find(model); it != g_not_held.end())
+        std::erase(it->second, kit);
+}
+
 namespace {
 
 bool kept_hair_left_out(uint32_t model, const std::vector<uint32_t>& kits)
@@ -2821,15 +2840,36 @@ void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player)
     g_busy_preview = {shown, std::move(slots), preview_wearer.valid() ? preview_wearer : player, other_character_kit};
 }
 
+// 1.1.3-dev.471 (Nico 2026-12-16 15:34, after the barber: many NPCs naked, without a head or trousers): an NPC's own
+// clothes and head can be kits the game's kit store does not hold (the 24 kits lost at 15:31-15:32 were none of them
+// in it). A copy of the ped's look cannot carry such a kit, so applying the copy took it off for good, and putting it
+// back failed the same way. A ped that wears one is not dressed from a copy at all.
+bool look_copy_keeps_everything(const GuardJob& j, uint32_t take_off)
+{
+    if (!j.put_back.empty())
+        return true; // the kits to put back are the job; what they need is asked by the insert
+    const std::vector<uint32_t> lost = kits_a_look_copy_would_lose(j.before, take_off);
+    if (lost.empty())
+        return true;
+    static int lines = 0;
+    if (lines < 30 && ++lines)
+        log("NPC guard: the NPC wears %zu kits the game's kit store does not hold (first %08X): a copy of its look "
+            "would lose them, so it is not dressed anew%s",
+            lost.size(), lost.front(), j.why ? " (shop priority)" : "");
+    return false;
+}
+
 // Load put_on into a copy of the ped's look (take_off out); the guard's job then applies it and takes take_off off.
-// False: the copy or the load request did not start.
+// False: the copy or the load request did not start, or the copy would lose kits of the ped.
 bool start_guard_dressing(GuardJob& j, uint32_t take_off)
 {
-    const bool was = g_dressing.exchange(true);
-    g_npc_guard_dressing = true;
     std::vector<uint32_t> parts;
     j.before.clear();
     ped_worn_kits(j.ped, j.before, parts);
+    if (!look_copy_keeps_everything(j, take_off))
+        return false;
+    const bool was = g_dressing.exchange(true);
+    g_npc_guard_dressing = true;
     j.coll = request_outfit_collection();
     bool taken = false;
     if (j.coll && copy_ped_to_collection(j.ped, j.coll)) {
@@ -2982,6 +3022,15 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
 } // namespace
 
 void kept_styles_set_npc_guard(bool on) { g_npc_guard = on; }
+
+std::vector<uint32_t> kits_a_look_copy_would_lose(const std::vector<uint32_t>& worn, uint32_t leaving)
+{
+    std::vector<uint32_t> lost;
+    for (uint32_t kit : worn)
+        if (kit != leaving && !kit_in_store_now(kit))
+            lost.push_back(kit);
+    return lost;
+}
 
 bool npc_guard_on() { return g_npc_guard.load(std::memory_order_relaxed); }
 
@@ -4058,6 +4107,8 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
                 g_dirty = true;
             }
         }
+        if (used || (!had && is_virtual_item(kit)))
+            note_not_held_now(model, kit);
         log("NPC style %08X replaced by a newer purchase: inventory held %u, %s, taken off the player", kit, had,
             used        ? "taken out of this save with the game's use record"
             : look_kind ? "make-up or nails: used up by the purchase's passes"

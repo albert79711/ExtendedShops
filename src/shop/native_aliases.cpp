@@ -903,6 +903,7 @@ void detour(NativeCallContext* c)
         return;
     if (I == g_add_to_ped && c->arg_count >= 3 && c->args) {
         before_ped_dressed(low(c->args[2]));
+        refresh_shop_look(c->args[0], c->args[1], low(c->args[2]));
         before_player_dressed(c->args[0], c->args[1], low(c->args[2]));
     }
     if (I == g_fetch_kits && c->arg_count >= 1 && c->args)
