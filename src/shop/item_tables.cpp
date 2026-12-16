@@ -764,7 +764,10 @@ DWORD WINAPI early_extension_thread(void* param)
         return 0;
     uint16_t last = 0;
     int steady = 0;
-    for (int i = 0; i < 1800 && !g_early_stop.load(); ++i, Sleep(100)) { // up to 3 minutes
+    // No time limit: the game can stand still before its title for many minutes (Vodka 2026-12-16 17:28: 26 min
+    // without a single hook call). The thread used to give up after 3 minutes, so the tables were never readied for
+    // the save the title read afterwards. It reads one pointer every 100 ms and ends at the unload's stop signal.
+    for (; !g_early_stop.load(); Sleep(100)) {
         auto* db = *reinterpret_cast<uint8_t**>(image_base + t.global_rva);
         if (!db || !readable(db, t.count_off + 2))
             continue;
