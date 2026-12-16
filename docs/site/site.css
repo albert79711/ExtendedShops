@@ -1,0 +1,35 @@
+/* Tailwind input of the mod's page (docs/site/index.html). Built by the "pages" workflow with the Tailwind CLI.
+   Colours are the in-game menu's and the Setup's: Tailwind zinc steps, one pink-600 accent, Roboto. */
+@import "tailwindcss" source(none);
+@source "./index.html";
+
+@font-face { font-family: "Roboto"; font-weight: 400; font-display: swap; src: url("fonts/Roboto-Regular.ttf"); }
+@font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("fonts/Roboto-Medium.ttf"); }
+@font-face { font-family: "Roboto"; font-weight: 700; font-display: swap; src: url("fonts/Roboto-Bold.ttf"); }
+
+@theme {
+  --font-sans: "Roboto", system-ui, "Segoe UI", Arial, sans-serif;
+  --color-ground: #141415; /* the menu's ground */
+  --color-card: #19191b;   /* kCard */
+  --color-raised: #232325; /* kKeyBg */
+  --color-chip: #3f3f46;   /* kChipLine */
+}
+
+@layer base {
+  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; }
+  body { @apply bg-ground text-zinc-100 font-sans antialiased; }
+  a { @apply text-pink-400 hover:text-pink-300; }
+  code { @apply bg-raised rounded px-1.5 py-0.5 text-[0.9em] text-zinc-200; }
+}
+
+@layer components {
+  /* a key cap like the menu's LB / RB / A / B boxes */
+  .key { @apply inline-grid place-items-center min-w-7 h-7 px-1.5 rounded-md bg-zinc-100 text-ground text-xs font-bold; }
+  .key-dark { @apply inline-grid place-items-center min-w-8 h-7 px-1.5 rounded-md bg-raised ring-1 ring-chip text-zinc-300 text-xs font-bold; }
+  .section-title { @apply text-3xl md:text-4xl font-bold uppercase tracking-tight; }
+  .lead { @apply mt-2 mb-8 text-zinc-400 text-lg; }
+  .card { @apply bg-card ring-1 ring-white/8 rounded-xl overflow-hidden shadow-xl shadow-black/40; }
+  .tab { @apply py-4 text-[15px] font-medium text-zinc-300 border-b-2 border-transparent hover:text-white hover:border-pink-600; }
+  .tab.on { @apply text-white border-pink-600; }
+  .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }
+}

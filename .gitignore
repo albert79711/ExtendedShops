@@ -5,3 +5,4 @@ tools/bin/
 gamedata_dumps/
 *.log
 dist/
+_site/
