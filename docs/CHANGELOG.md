@@ -11,27 +11,28 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- The Setup updates itself to the newest version
-- NPC fingernails and toenails can be worn at the same time
-- The game loads the last save at the start again
-- Remove Makeup at the barber removes only the make-up of the open tab
 - Jason, Lucia and NPCs can wear the same style at once, each fitted to their own body
-- New licence: PolyForm Strict 1.0.0 (free to play, source to read, no reuse or re-uploads)
+- Remove Makeup at the barber only removes the make-up of the open tab
+- NPC fingernails and toenails can be worn at the same time
+- Less stutter in shops and while playing
+- The Setup updates itself
+- New licence: PolyForm Strict 1.0.0
 
 Restart needed: yes
 
 ### General
 
-- The log says why bought styles left the character's look and what put them back on
-- ExtendedShops is now under the PolyForm Strict License 1.0.0, see the terms of use (`docs/TERMS.md`); 1.1.2 and
-  older stay under GPL-3.0
-- The style tables now come from the game's own kit categories
-- A style fitted to the other character's body is now its own copy: Jason, Lucia and NPCs wearing the same hairstyle,
+- A style fitted to the other character's body is now a copy of its own: Jason, Lucia and NPCs in the same hairstyle,
   beard, brows or lashes each show the version for their own body
-- The converter runs once after the update to make these copies
+- The conversion runs once more after the update to make these copies
+- The log says why bought styles left the character's look and what put them back on
+- New licence: PolyForm Strict 1.0.0, free to play, source to read, no re-uploads or reuse; see the terms of use
+  (`docs/TERMS.md`). 1.1.2 and older stay under GPL-3.0
 
 ### Shops
 
+- Remove Makeup at the barber only shows in a make-up tab while that tab has a make-up on, and only removes that one
+- After Remove Makeup the tile shows the character without the make-up until you leave the tile
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
 
@@ -42,18 +43,17 @@ Restart needed: yes
 ### Bug Fixes
 
 - **General**
-  - Fixed the game's automatic loading of the last save at the start failing with "couldn't load" now and then
+  - Fixed the automatic loading of the last save at game start failing with "couldn't load" now and then
   - Fixed a short stutter every few seconds while the other character wears mod styles
   - Fixed hitches after loading a save and while the random look rolls hairstyles
 - **Shops**
+  - Fixed a style worn by Jason and Lucia (or an NPC) at the same time floating or sinking on one of them
   - Fixed stutter while browsing styles whose look is still loading
   - Fixed a short freeze when looking at a style that NPCs nearby also wear
   - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
   - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
-  - Remove Makeup shows in a make-up tab only while that tab has a make-up on
-  - After Remove Makeup the tile shows the character without its make-up until the tile is left
   - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
-  - Fixed a worn NPC make-up staying in the save after removing it
+  - Fixed a removed NPC make-up staying in the save
   - Fixed styles staying on when two remove tiles were used one right after the other
 
 ## [1.1.2] - 2026-12-15

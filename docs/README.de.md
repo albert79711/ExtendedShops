@@ -4,7 +4,7 @@
   <img src="images/readme/banner.jpg?v=1" alt="ExtendedShops für GTA VI: jeder Style, jeder Shop" width="100%">
 </p>
 
-<h3 align="center">Jede Frisur, jedes Tattoo, Piercing, Make-up, Nageldesign und jeder Grill von GTA VI,<br>in den Shops des Spiels, für Jason und Lucia. Kein Trainer-Menü.</h3>
+<h3 align="center">Jede Frisur, jedes Tattoo, Piercing, Make-up, Nageldesign und jeder Grill von GTA VI,<br>in den Shops des Spiels, angepasst an Jason und Lucia. Kein Trainer-Menü.</h3>
 
 <p align="center">
   <a href="https://github.com/iMex6K/ExtendedShops/releases"><img src="images/readme/download.de.png" alt="Herunterladen" width="358"></a>
@@ -27,6 +27,7 @@
   <a href="#screenshots">Bilder</a> ·
   <a href="#bekannte-probleme">Bekannte Probleme</a> ·
   <a href="#fehler-gefunden">Fehler melden</a> ·
+  <a href="https://imex6k.github.io/ExtendedShops/">Webseite</a> ·
   <a href="https://github.com/iMex6K/ExtendedShops/wiki/Startseite">Wiki</a> ·
   <a href="../README.md">English</a>
 </b></p>
@@ -47,14 +48,13 @@
 <img src="images/readme/section-installation.de.jpg" alt="Installation" width="100%">
 
 > [!WARNING]
-> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup des
-> Releases 1.1.0 macht das für dich: Es kopiert deine Spielstände vor der Installation nach
-> `%LOCALAPPDATA%\ExtendedShops\Save backups`. Mit einem älteren Setup oder der Zip-Datei kopier sie selbst an einen
-> sicheren Ort.
+> **Sichere zuerst deine Speicherstände.** Der Mod sollte ihnen nicht schaden, aber man weiß ja nie. Das Setup macht
+> das für dich: Es kopiert deine Spielstände vor der Installation nach `%LOCALAPPDATA%\ExtendedShops\Save backups`.
+> Mit der Zip-Datei kopier sie selbst an einen sicheren Ort.
 
 1. **Herunterladen:** `ExtendedShops-Setup-<version>.exe` von der [Releases-Seite](https://github.com/iMex6K/ExtendedShops/releases).
 2. **Starten.** Es findet deinen Runner (LarpCity, Vodka oder einen anderen larp-Fork), installiert auf Wunsch [VISE](https://github.com/letilav0/VISE)
-   und legt einen Uninstaller an. Ab dem nächsten Release sichert es auch deine Spielstände und prüft danach den Ordner.
+   und legt einen Uninstaller an. Vorher sichert es deine Spielstände, danach prüft es den Ordner.
 3. **Spiel starten** und eine Voreinstellung wählen. Dann zu einem Friseur, Tattoostudio oder Nagelstudio gehen.
 
 **Voraussetzungen:** GTA VI Build 1.0.2.1 auf einem larp-basierten Runner (getestet: LarpCity v1.2.6 / CNF, Vodka
@@ -71,9 +71,9 @@
 
 - **Von Hand:** den `bin`-Ordner des Releases in den `bin`-Ordner deines Runners kopieren (dort, wo `vise.ini` liegt;
   bei Vodka der Ordner mit `vodka.exe`). [Dateiliste](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#installieren)
-- **Aktualisieren:** ab Release 1.1.0 sagt dir der Mod beim Spielstart, wenn ein neues Release da ist: **Start update**
-  lädt es, prüft es und installiert es. Oder das neue Setup selbst starten. Deine Einstellungen bleiben. Neue Styles
-  brauchen einen Neustart des Spiels.
+- **Aktualisieren:** der Mod sagt dir beim Spielstart, wenn ein neues Release da ist: **Start update** lädt es, prüft
+  es und installiert es. Oder das Setup starten: Es bietet seine neueste Version selbst an. Deine Einstellungen
+  bleiben. Neue Styles brauchen einen Neustart des Spiels.
 - **Deinstallieren:** zuerst im Menü des Mods **Remove styles → Remove all styles of the mod** für Jason und Lucia benutzen und
   speichern. Dann **Uninstall ExtendedShops** starten (Windows *Installierte Apps*). [Mehr](https://github.com/iMex6K/ExtendedShops/wiki/Installieren#deinstallieren)
 
@@ -126,16 +126,14 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
   sitzen an der falschen Stelle.
-- **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, können Teile davon (Schnurrbart, Kinn)
-  bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Das Spiel hält von jedem Bart nur eine
-  Fassung für alle. Ein Fix ist für ein kommendes Update geplant, zusammen mit dem Fix für den gleichen Style unten.
+- **Bärte bei Lucia im Barbershop:** trägt ein NPC weiter weg denselben Bart, konnten Teile davon (Schnurrbart, Kinn)
+  bei Lucia zu hoch sitzen oder als dünner Balken vor ihrer Lippe erscheinen. Die Kopien pro Figur sollten das
+  beheben; bestätigt ist es noch nicht.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
-- **Jason und Lucia im selben Style:** das Spiel lädt jedes Style-Modell nur einmal für alle. Tragen beide Figuren
-  dieselbe Frisur (oder denselben Bart) und stehen nebeneinander, passt sie nur bei einer; bei der anderen schwebt sie
-  oder sinkt ein. NPCs mit diesem Style bekommen so lange einen anderen. Eine eigene Kopie pro Figur ist geplant.
-- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten, und ein Wurf kann ruckeln. Ein Fix
-  ist unterwegs.
+- **Lucias Styles an Jason:** Lucias Brauen an Jason gehen mit **Remove Mod Make-up** nicht ab, und ein Grill von Lucia,
+  den du für Jason kaufst, kann unsichtbar bleiben.
+- **Zufalls-Look:** die Einstellung für die Haarlänge wird nicht immer eingehalten.
 - **Kurz fehlende Haare nach dem Laden:** ein paar Sekunden nach dem Laden nimmt der Mod deine gekauften NPC-Styles ab
   und zieht sie wieder an, damit das Spiel sie richtig hält. Kurz kann deine Figur ohne sie dastehen.
 - **Haken bei Make-ups:** du kannst Make-ups mehrerer Kategorien zugleich tragen, aber das Spiel setzt immer nur bei
