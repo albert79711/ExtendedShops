@@ -956,6 +956,117 @@ void copy_entries_tick()
     DeleteFileW(path.c_str());
 }
 
+// ---- registry lookup (1.1.3): "registry_lookup.request" lines "<table> <hash>": table m = models (0x257FE90),
+// 0..3 = the registry's other tables (0x257FF60: 0 and 1 a part's sets, 2 its strand group). Logs the value found
+// and, where a word of it points into memory, the 0x80 bytes there.
+constexpr uint32_t kRegistryTableLookupRva = 0x257FF60;
+constexpr uint8_t kRegistryTableLookupCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x89, 0xD6, 0x44, 0x89, 0xC2};
+using RegistryTableLookup = uint64_t* (*)(void*, uint64_t, uint32_t);
+// 0x874510(u16 entry of the model's value +0x1C, component): the list of an archive entry's component, e.g.
+// A2C6E7B9 (read for a model's parts in 0x278CFF0): {?, u32 count, u32* items}.
+constexpr uint32_t kEntryComponentRva = 0x874510;
+constexpr uint8_t kEntryComponentCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xD6, 0xE8};
+using EntryComponent = uint8_t* (*)(uint32_t, uint32_t);
+
+void log_words(const char* what, uintptr_t at, size_t size)
+{
+    std::vector<uint64_t> words(size / 8);
+    if (!read_bytes(at, words.data(), size)) {
+        log(std::string("registry lookup: ") + what + " not readable");
+        return;
+    }
+    std::string text = std::string("registry lookup: ") + what + ":";
+    for (uint64_t w : words) {
+        char t[24];
+        snprintf(t, sizeof t, " %016llX", static_cast<unsigned long long>(w));
+        text += t;
+    }
+    log(text);
+}
+
+void registry_lookup_tick()
+{
+    const std::wstring path = g_dir + L"registry_lookup.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    uintptr_t reg = 0;
+    std::memcpy(&reg, reinterpret_cast<const void*>(g_base + kAssetTableRva), sizeof reg);
+    const bool code_ok =
+        code_matches(kRegistryTableLookupRva, kRegistryTableLookupCode, sizeof kRegistryTableLookupCode) &&
+        code_matches(kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode);
+    char line[200];
+    while (code_ok && reg && fgets(line, sizeof line, f)) {
+        char table[8] = {};
+        unsigned long long hash = 0;
+        if (sscanf(line, "%7s %llx", table, &hash) != 2)
+            continue;
+        uint64_t* value = nullptr;
+        if (table[0] == 'c') {
+            unsigned entry = 0, component = 0;
+            if (sscanf(line, "%*s %x %x", &entry, &component) != 2 ||
+                !code_matches(kEntryComponentRva, kEntryComponentCode, sizeof kEntryComponentCode))
+                continue;
+            auto get = reinterpret_cast<EntryComponent>(g_base + kEntryComponentRva);
+            const uint8_t* list = get(entry, component);
+            uint32_t count = 0;
+            uint64_t items = 0;
+            if (list) {
+                read_bytes(reinterpret_cast<uintptr_t>(list) + 4, &count, 4);
+                read_bytes(reinterpret_cast<uintptr_t>(list) + 8, &items, 8);
+            }
+            char what[120];
+            snprintf(what, sizeof what, "entry %04X component %08X: list %llX, %u items", entry, component,
+                     static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(list)), count);
+            if (!list || !count || !items) {
+                log(std::string("registry lookup: ") + what);
+                continue;
+            }
+            std::vector<uint32_t> words(std::min<uint32_t>(count, 64));
+            read_bytes(items, words.data(), words.size() * 4);
+            std::string text = std::string("registry lookup: ") + what + ":";
+            for (uint32_t w : words) {
+                char t[12];
+                snprintf(t, sizeof t, " %08X", w);
+                text += t;
+            }
+            log(text);
+            continue;
+        }
+        if (table[0] == 'm') {
+            uint32_t groups = 0;
+            void* entries = nullptr;
+            std::memcpy(&groups, reinterpret_cast<const void*>(reg), sizeof groups);
+            std::memcpy(&entries, reinterpret_cast<const void*>(reg + 8), sizeof entries);
+            auto lookup = reinterpret_cast<AssetLookup>(g_base + kAssetLookupRva);
+            value = lookup(groups, entries, hash);
+        } else {
+            auto lookup = reinterpret_cast<RegistryTableLookup>(g_base + kRegistryTableLookupRva);
+            value = lookup(reinterpret_cast<void*>(reg), hash, static_cast<uint32_t>(atoi(table)));
+        }
+        char what[80];
+        snprintf(what, sizeof what, "table %s %016llX value at %llX", table, hash,
+                 static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(value)));
+        if (!value) {
+            log(std::string("registry lookup: ") + what + " (none)");
+            continue;
+        }
+        log_words(what, reinterpret_cast<uintptr_t>(value) - 8, 0x40);
+        uint64_t words[4] = {};
+        read_bytes(reinterpret_cast<uintptr_t>(value), words, sizeof words);
+        for (uint64_t w : words)
+            if (w >= 0x10000 && w <= 0x7FFFFFFFFFFF) {
+                char t[64];
+                snprintf(t, sizeof t, "  at %llX", static_cast<unsigned long long>(w));
+                log_words(t, w, 0x80);
+            }
+    }
+    if (!code_ok)
+        log("registry lookup: the lookup functions are not as expected, nothing read");
+    fclose(f);
+    DeleteFileW(path.c_str());
+}
+
 } // namespace
 
 void store_trace_configure(uintptr_t image_base, const std::wstring& dir, void (*log_fn)(const std::string&))
@@ -980,6 +1091,7 @@ void store_trace_tick(double dt)
     hash_scan_tick();
     page_watch_tick(dt);
     copy_entries_tick();
+    registry_lookup_tick();
     ped_context_tick(dt);
     if (!g_running) {
         if (read_request())
