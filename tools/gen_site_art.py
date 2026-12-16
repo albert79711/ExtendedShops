@@ -40,6 +40,7 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
         (1.0, (254, 214, 160))]
 
 # name: (screenshot, colour stops, part of the screenshot kept (x0, y0, x1, y1), 0..1: no HUD, no logo corner)
+# What stood half behind the person is filled in with it (CUT_WITH_PERSON), or the fill leaves half of it standing.
 SCENES = {
     "hero": ("site-jason-purple.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
     "features": ("site-lucia-pink-jacket.jpg", DUSK, (0.0, 0.0, 0.72, 1.0)),
@@ -47,6 +48,10 @@ SCENES = {
     "presets": ("site-jason-beach.jpg", LIME, (0.12, 0.0, 0.9, 1.0)),
     "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
     "help": ("site-jason-street.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
+}
+# name: boxes (x0, y0, x1, y1) of the kept part, 0..1, filled in together with the person
+CUT_WITH_PERSON = {
+    "hero": [(0.37, 0.53, 0.47, 0.68)],  # the van behind Jason's arm
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
@@ -69,11 +74,14 @@ def person_mask(picture, session):
 SHADE = 0.8  # how dark the filled-in place gets at its middle: a hint of the person's shadow on the picture
 
 
-def without_person(picture, alpha):
+def without_person(picture, alpha, boxes=()):
     """Fills the person's place with the picture beside it, moved over by the place's width (a wall, a street or palms
     go on as they were), with soft seams. The picture pans behind the person, who stands smaller than in the
     screenshot, so the filled-in place shows beside them and must look like more of the same place, not a smear."""
     hole = cv2.dilate((alpha > 20).astype(np.uint8) * 255, np.ones((41, 41), np.uint8))
+    h, w = hole.shape
+    for x0, y0, x1, y1 in boxes:
+        hole[round(y0 * h):round(y1 * h), round(x0 * w):round(x1 * w)] = 255
     image = np.array(picture).astype(np.float32)
     xs = np.where(hole.any(0))[0]
     shift = int(xs[-1] - xs[0]) + 40
@@ -125,7 +133,7 @@ def make_scene(name, session):
     picture = picture.crop((int(keep[0] * w), int(keep[1] * h), int(keep[2] * w), int(keep[3] * h)))
     picture = picture.resize((WIDTH, round(picture.size[1] * WIDTH / picture.size[0])), Image.LANCZOS)
     alpha = person_mask(picture, session)
-    empty, hole = without_person(picture, alpha)
+    empty, hole = without_person(picture, alpha, CUT_WITH_PERSON.get(name, ()))
     shaded(toned(empty, stops), hole).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
     if name == PAGE_BACKGROUND:
         page_background(empty)
