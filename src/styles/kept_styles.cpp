@@ -2837,9 +2837,17 @@ bool start_guard_dressing(GuardJob& j, uint32_t take_off)
             remove_collection_item(j.coll, take_off);
         if (j.stand_in)
             remove_slot_rivals(j.coll, j.stand_in, &j.taken_on_purpose);
-        taken = j.stand_in ? insert_kit(j.coll, j.stand_in) : !j.put_back.empty();
+        taken = j.stand_in && insert_kit(j.coll, j.stand_in);
+        // Lost kits go back one by one: one kit the collection refused kept them all off (Vodka 15:30-15:32, dev.462:
+        // "the lost kits could not be loaded" seven times, an NPC in the barber stayed topless and without a head)
+        size_t refused = 0;
         for (uint32_t kit : j.put_back)
-            taken = insert_kit(j.coll, kit) && taken;
+            if (insert_kit(j.coll, kit))
+                taken = true;
+            else
+                ++refused;
+        if (refused)
+            log("NPC guard: %zu of %zu lost kits could not go into the NPC's look", refused, j.put_back.size());
         taken = taken && load_outfit_collection(j.coll);
     }
     g_npc_guard_dressing = false;
