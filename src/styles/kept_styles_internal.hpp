@@ -237,6 +237,9 @@ void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
 void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
 // kept_styles_copies_loop.cpp: copies_loop.request, several styles round after round on both characters and NPCs
+// kept_styles_inventory_test.cpp: inventory_test.request, one NPC style of every kind bought, checked, removed
+void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t model);   // developer=1
+void book_into_inventory(uint32_t inventory, const std::vector<uint32_t>& items);        // kept_styles.cpp
 void copies_loop_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
 extern uint64_t g_verify_at;
 void load_backup_file();

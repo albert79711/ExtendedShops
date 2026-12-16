@@ -4547,6 +4547,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (!g_in_loading)
         copies_loop_test_tick(host, ped, model);
     if (!g_in_loading)
+        inventory_test_tick(host, ped, model);
+    if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
     tick_step("look: other character, previews");
     note_other_characters_ped(host, model);
@@ -4981,5 +4983,8 @@ EntityHandle companion_ped(uint32_t& model)
     model = g_companion_model;
     return g_companion;
 }
+
+// The booking a kept random look uses, for the developer's inventory test (kept_styles_inventory_test.cpp)
+void book_into_inventory(uint32_t inventory, const std::vector<uint32_t>& items) { queue_booking(inventory, items); }
 
 } // namespace extshops

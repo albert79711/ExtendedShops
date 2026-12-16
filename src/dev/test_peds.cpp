@@ -385,7 +385,6 @@ bool spawn_test_peds_step(const vise::Host& host, EntityHandle player, int count
                 put_at(host, p.ped, p.at);
                 show(host, p.ped);
                 call_with_flags(host, kBlockEvents, p.ped, {true});
-                call_with_flags(host, kFreezeEntity, p.ped, {true});
                 p.step = Step::Done;
                 const vise::Vec3 got = coords_of(host, p.ped), me = coords_of(host, player);
                 char where[160];

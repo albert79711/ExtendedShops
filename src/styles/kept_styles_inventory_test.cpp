@@ -1,0 +1,219 @@
+// Developer inventory test (developer=1): one NPC style of every kind bought, checked in the inventory and on the
+// player, taken off again by the shops' remove tiles, checked again, and the player's own mod styles put back.
+#include "styles/kept_styles_internal.hpp"
+
+#include "dev/dev_triggers.hpp"
+#include "game/mod_files.hpp"
+#include "generated/virtual_hair.hpp"
+#include "generated/virtual_styles.hpp"
+#include "shop/style_copies.hpp"
+#include "shop/virtual_items.hpp"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
+// inventory_test.request beside the ini (Nico 2026-12-16 10:53 local: "a full self-test whether our systems can put
+// on, take off and keep in the inventory everything"). It buys the way a kept random look is bought (the mod's list,
+// the inventory booking, the mod's dressing), removes by the shops' remove tiles (the same steps as a purchase of
+// such a tile) and writes per style what the inventory and the player show. The character's mod styles the remove
+// tiles took along are bought back at the end.
+
+namespace extshops {
+
+namespace {
+
+enum class InventoryStep { Off, Bought, Removed, PutBack };
+
+struct TestStyle {
+    const char* kind;
+    uint32_t kit;
+};
+
+struct InventoryTest {
+    InventoryStep step = InventoryStep::Off;
+    uint64_t since = 0;
+    uint32_t model = 0;
+    uint32_t inventory = 0;
+    std::vector<TestStyle> styles;
+    std::vector<uint32_t> kept_before; // the character's mod styles before the test
+    int passed = 0, failed = 0;
+};
+InventoryTest g_inventory_test;
+
+constexpr const char* kKindNames[] = {"hair", "beard", "brows", "make-up", "nails", "tattoo", "grill", "piercing"};
+
+bool usable_test_kit(uint32_t kit, const InventoryTest& t)
+{
+    return kit_in_store_now(kit) && !is_left_out_copy(kit) && inventory_item_count(t.inventory, kit) == 0 &&
+           std::find(t.kept_before.begin(), t.kept_before.end(), kit) == t.kept_before.end();
+}
+
+// One style of each kind the character does not own yet
+void choose_test_styles(InventoryTest& t)
+{
+    for (uint32_t kit : kVirtualHairKits)
+        if (usable_test_kit(kit, t)) {
+            t.styles.push_back({kKindNames[0], kit});
+            break;
+        }
+    for (int group = 1; group < int(std::size(kKindNames)); ++group)
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (int(a.group) == group && usable_test_kit(a.hash, t)) {
+                t.styles.push_back({kKindNames[group], a.hash});
+                break;
+            }
+}
+
+bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
+{
+    const std::wstring file = mod_folder() + L"inventory_test.request";
+    if (GetFileAttributesW(file.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return false;
+    DeleteFileW(file.c_str());
+    t = InventoryTest{};
+    t.model = model;
+    t.inventory = inventory_of_model(model);
+    if (!t.inventory || !player.valid()) {
+        log("inventory test: the character's inventory is not known yet: not run");
+        return false;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            t.kept_before = it->second;
+    }
+    choose_test_styles(t);
+    std::vector<uint32_t> kits;
+    for (const TestStyle& s : t.styles) {
+        note_bought(model, s.kit);
+        kits.push_back(s.kit);
+    }
+    book_into_inventory(t.inventory, kits);
+    g_redress_asked = true;
+    std::string list;
+    for (const TestStyle& s : t.styles) {
+        char b[48];
+        std::snprintf(b, sizeof b, " %s %08X;", s.kind, s.kit);
+        list += b;
+    }
+    log("inventory test: %zu styles bought for model %08X (inventory %08X, %zu mod styles before):%s", t.styles.size(),
+        model, t.inventory, t.kept_before.size(), list.c_str());
+    return true;
+}
+
+// What the inventory and the player show of each test style; `want_on`: they should be there
+void check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, const char* when)
+{
+    for (const TestStyle& s : t.styles) {
+        const uint32_t count = inventory_item_count(t.inventory, s.kit);
+        const bool worn = inventory_item_worn(t.inventory, s.kit);
+        const bool on = style_on_ped(player, s.kit);
+        const bool kept = [&] {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            const auto it = g_kept.find(t.model);
+            return it != g_kept.end() && std::find(it->second.begin(), it->second.end(), s.kit) != it->second.end();
+        }();
+        const bool ok = want_on ? (count > 0 && on && kept) : (!on && !worn && !kept);
+        (ok ? t.passed : t.failed)++;
+        log("inventory test: %s: %s %08X: inventory holds %u, worn %s, on the player %s, on the mod's list %s -> %s",
+            when, s.kind, s.kit, count, worn ? "yes" : "no", on ? "yes" : "no", kept ? "yes" : "no",
+            ok ? "OK" : "WRONG");
+    }
+}
+
+// Every remove tile of the shops, as if bought
+void remove_with_every_tile(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    std::vector<uint32_t> done;
+    for (const ResetAction& a : kResetActions)
+        if (a.item && std::find(done.begin(), done.end(), a.item) == done.end()) {
+            done.push_back(a.item);
+            remove_styles(host, player, model, a.item, true);
+        }
+    log("inventory test: %zu remove tiles used", done.size());
+}
+
+// The character's mod styles the remove tiles took along, bought back
+void put_own_styles_back(InventoryTest& t)
+{
+    std::vector<uint32_t> back;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_kept.find(t.model);
+        for (uint32_t k : t.kept_before)
+            if (it == g_kept.end() || std::find(it->second.begin(), it->second.end(), k) == it->second.end())
+                back.push_back(k);
+    }
+    for (uint32_t k : back)
+        note_bought(t.model, k);
+    std::vector<uint32_t> book;
+    for (uint32_t k : back)
+        if (is_virtual_item(k))
+            book.push_back(k);
+    book_into_inventory(t.inventory, book);
+    g_redress_asked = true;
+    log("inventory test: %zu of the character's %zu mod styles put back", back.size(), t.kept_before.size());
+}
+
+void check_own_styles_back(EntityHandle player, const InventoryTest& t)
+{
+    int on = 0;
+    std::string missing;
+    for (uint32_t k : t.kept_before) {
+        if (style_on_ped(player, k)) {
+            ++on;
+        } else {
+            char b[16];
+            std::snprintf(b, sizeof b, " %08X", k);
+            missing += b;
+        }
+    }
+    log("inventory test: the character's own mod styles back on: %d of %zu%s%s", on, t.kept_before.size(),
+        missing.empty() ? "" : "; not on:", missing.c_str());
+}
+
+} // namespace
+
+void inventory_test_tick(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    if (!dev_triggers() || !outfit_calls_ready())
+        return;
+    InventoryTest& t = g_inventory_test;
+    const uint64_t now = GetTickCount64();
+    switch (t.step) {
+    case InventoryStep::Off:
+        if (start_inventory_test(player, model, t)) {
+            t.step = InventoryStep::Bought;
+            t.since = now;
+        }
+        return;
+    case InventoryStep::Bought:
+        if (now - t.since < 25000 || g_state != Dress::Idle)
+            return;
+        check_test_styles(player, t, true, "after the purchase");
+        remove_with_every_tile(host, player, model);
+        t.step = InventoryStep::Removed;
+        t.since = now;
+        return;
+    case InventoryStep::Removed:
+        if (now - t.since < 15000 || g_state != Dress::Idle)
+            return;
+        check_test_styles(player, t, false, "after the removal");
+        put_own_styles_back(t);
+        t.step = InventoryStep::PutBack;
+        t.since = now;
+        return;
+    case InventoryStep::PutBack:
+        if (now - t.since < 20000 || g_state != Dress::Idle)
+            return;
+        check_own_styles_back(player, t);
+        log("inventory test: done, %d checks OK, %d WRONG", t.passed, t.failed);
+        t = InventoryTest{};
+        return;
+    }
+}
+
+} // namespace extshops

@@ -3316,6 +3316,10 @@ uint64_t body_fit_kit_clash(uint32_t kit, int body)
     uint64_t hit = 0;
     each_kit_repl(kit, [&](uint64_t m, uint32_t q) {
         const Repl& r = g_repl[q];
+        // 1.1.3-dev.366 (Nico 10:55 local: a test NPC stood naked): a ped of a body that has its own copy of the
+        // model draws the copy, never this slot; the guard took the female NPC's chops beard off for Jason's own fit
+        if (copies_has_copy(m, r.type, body))
+            return false;
         if (r.ours && r.rig != body) {
             hit = m;
             return true;
