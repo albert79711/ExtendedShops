@@ -8,6 +8,8 @@
 @font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("fonts/Roboto-Medium.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 600; font-display: swap; src: url("fonts/Roboto-Bold.ttf"); }
 @font-face { font-family: "Anton"; font-weight: 400; font-display: swap; src: url("fonts/Anton-Regular.woff2"); }
+/* the marker of the logo's "EXTENDED": the section titles over their brush stroke */
+@font-face { font-family: "Permanent Marker"; font-weight: 400; font-display: swap; src: url("fonts/PermanentMarker-Regular.woff2"); }
 
 @theme {
   --font-sans: "Roboto", system-ui, "Segoe UI", Arial, sans-serif;
@@ -20,6 +22,8 @@
 /* the slow pan of every scene: picture and person wander left together, then back right (one value for both, so
    the person never leaves its place on the picture) */
 @property --drift { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* how far the screenshots' next step is, drawn along the slanted lower edge of their scene */
+@property --rail-p { syntax: "<percentage>"; inherits: true; initial-value: 0%; }
 @keyframes drift { from { --drift: 3vw; } to { --drift: -3vw; } }
 /* on a phone the scene is small: the picture is drawn much wider there, so the pan has room to be seen */
 @keyframes drift-phone { from { --drift: 16vw; } to { --drift: -16vw; } }
@@ -31,6 +35,8 @@
   html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; overflow-x: clip; }
   body { @apply bg-ground text-zinc-100 font-sans antialiased; }
   a { @apply text-pink-400 hover:text-pink-300; }
+  /* everything that reacts to the pointer shows the hand (Tailwind 4 leaves buttons on the arrow) */
+  button, summary, [role="button"], label[for] { @apply cursor-pointer; }
   code { @apply bg-raised rounded px-1.5 py-0.5 text-[0.9em] text-zinc-200; }
 }
 
@@ -64,9 +70,11 @@
   .figure { @apply absolute -bottom-6 z-[5] pointer-events-none [clip-path:inset(-50%_-10%_1.5rem_-10%)];
     left: calc((100% - var(--bgw)) / 2 + var(--bgw) * (var(--left) + var(--shift, 0) + var(--width) * (1 - var(--scale)) / 2));
     width: calc(var(--bgw) * var(--width) * var(--scale)); }
+  /* the person drifts the other way, much slower, so it seems to stand in front of the picture */
+  .figure { transform: translateX(calc(var(--drift) * -.25)); }
   .figure img { @apply w-full h-auto drop-shadow-[0_18px_30px_rgba(0,0,0,.45)]; }
   /* the logo printed on the picture: a hard navy shadow like the game's posters, no box */
-  .logo-on-band { filter: drop-shadow(7px 7px 0 var(--color-ground)) drop-shadow(0 10px 24px rgba(31,32,41,.35)); }
+  .logo-on-band { filter: drop-shadow(0 10px 24px rgba(20,17,43,.45)); }
   /* the hero's title card: a small slanted kicker, the logo, the line in the logo's slanted caps; on wide screens it
      stands on the band with the box and the in-game pictures right under it */
   .over-hero { @apply relative z-[7] mt-6 md:-mt-[35vw]; }
@@ -85,12 +93,15 @@
   .over-person { @apply md:-mt-[16vw]; }
   /* a section's title sits on the picture above where the content starts */
   .scene-title { @apply absolute inset-x-0 bottom-[22%] z-10 md:bottom-[calc(16vw+3rem)]; }
-  .title-chip { @apply inline-block -skew-x-6; }
-  .title-chip .section-title { @apply text-3xl md:text-6xl text-white;
-    text-shadow: 5px 5px 0 var(--color-ground), 0 6px 30px rgba(16, 17, 24, .6); }
-  .title-chip::after { content: ""; @apply mt-2 block h-1.5 w-24 bg-pink-600; box-shadow: 4px 4px 0 var(--color-ground); }
+  /* a section's title like the logo's "EXTENDED": marker letters with an ink line, tilted a little, the pink brush
+     stroke under them as long as the title (the stroke keeps its thickness: #brush-pink, vector-effect) */
+  .title-chip { @apply relative isolate inline-block -rotate-2 pb-[.3em] text-3xl md:text-6xl; }
+  .title-chip-small { @apply md:text-5xl; }
+  .section-title { @apply text-white; font-size: 1em; font-family: "Permanent Marker", var(--font-sans); font-weight: 400;
+    -webkit-text-stroke: .14em #14112b; paint-order: stroke fill; text-shadow: .07em .07em 0 #14112b; letter-spacing: .01em; }
+  /* as in the logo: under the letters, touching their foot, its line about a fifth of their height */
+  .brush { @apply absolute -left-[3%] -z-10 h-[.4em] w-[106%]; top: .9em; --brush-ink: .2em; --brush-color: .09em; }
   .lead-on-scene { @apply on-picture mt-4 max-w-lg text-lg font-medium text-white hidden md:block; }
-  .section-title { @apply text-3xl md:text-4xl font-semibold; }
   .lead { @apply mt-2 mb-8 text-zinc-300 text-lg; }
   /* a panel of the loading screens' HUD: dark glass with cut corners and a pink mark, no rounded box */
   .card { @apply relative overflow-hidden backdrop-blur-md;
@@ -103,7 +114,7 @@
   .note { @apply relative bg-ground/70 backdrop-blur-md border-l-4 border-pink-600 px-5 py-4; }
   /* a link block with no box at all: a hairline on top and a short pink mark */
   .plain { @apply on-picture relative border-t border-white/10 pt-5 text-zinc-100; }
-  .plain::before { content: ""; @apply absolute -top-px left-0 h-0.5 w-12 bg-pink-600; }
+  .plain::before { content: ""; @apply absolute -top-2.5 -left-1 h-4 w-20 bg-[url(images/site/logo/stroke-teal-short.svg)] bg-contain bg-no-repeat; }
   /* a button as a slanted plate */
   .btn { @apply inline-block [clip-path:polygon(.6rem_0,100%_0,calc(100%-.6rem)_100%,0_100%)]; }
   /* a feature: its picture with its text printed on the lower part */
@@ -123,7 +134,9 @@
   /* a chapter of the features: a big slanted number, its title and one line */
   .chapter { @apply mt-24 mb-10 flex items-end gap-5 border-b border-white/10 pb-5; }
   .chapter-first { @apply mt-6; }
-  .chapter-no { @apply -skew-x-12 text-7xl md:text-8xl font-semibold leading-none text-pink-600; }
+  /* the chapter's number in the letters of the logo's SHOPS (tools/gen_site_numbers.py), like the install steps */
+  .chapter-no { @apply h-20 w-auto shrink-0 md:h-24; }
+  .step-no { @apply h-14 w-auto; }
   .chapter-title { @apply text-2xl md:text-3xl font-semibold text-white; }
   .chapter-line { @apply on-picture mt-1 font-medium text-zinc-100; }
   /* short points under a chapter's pictures */
@@ -132,7 +145,9 @@
   .rail { @apply -mx-3 flex snap-x snap-mandatory gap-8 overflow-x-auto px-3 pt-8 pb-6 sm:-mx-5 sm:px-5
     [scrollbar-color:var(--color-pink-600)_transparent] [scrollbar-width:thin]; }
   .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
+  .rail { @apply cursor-grab; }
   .rail.dragging { @apply cursor-grabbing snap-none select-none; }
+  .rail.dragging .zoom { @apply cursor-grabbing; }
   .rail-box { @apply relative; }
   /* the rail's arrows stand on the edges of the column, beside the pictures */
   .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
@@ -141,8 +156,9 @@
   /* on the column's edge, left of the pictures and clear of the side menu */
   .rail-prev { @apply left-0 md:-left-7; }
   .rail-next { @apply right-0 md:-right-7; }
-  .rail-progress { @apply mx-auto mt-2 h-1 w-48 bg-white/10; }
-  .rail-progress span { @apply block h-full w-0 bg-pink-600; }
+  .rail-progress { @apply pointer-events-none absolute inset-x-0 -bottom-7 z-[6] h-20 md:h-28;
+    clip-path: polygon(0 40%, 100% 0, 100% 4px, 0 calc(40% + 4px));
+    background: linear-gradient(90deg, rgba(219, 39, 119, .85) var(--rail-p), rgba(255, 255, 255, .08) var(--rail-p)); }
   /* a question of the FAQ: folded, a slanted plus, the answer under it */
   .faq { @apply bg-ground/70 backdrop-blur-md border-l-4 border-transparent open:border-pink-600 transition-colors; }
   .faq summary { @apply flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium text-zinc-100 hover:text-white; }
@@ -163,7 +179,7 @@
   .shot-label p { @apply md:skew-x-6; }
   .feature-no { @apply mb-2 inline-block -skew-x-12 bg-pink-600 px-2.5 py-0.5 text-sm font-semibold text-white; }
   /* a picture that opens full screen on a click, and the hint that says so under the pointer */
-  .zoom { @apply cursor-zoom-in transition-[filter] duration-200; }
+  .zoom { @apply cursor-pointer transition-[filter] duration-200; }
   .zoom-wrap { @apply relative; }
   .zoom-wrap:hover .zoom { @apply brightness-110; }
   .zoom-hint { @apply pointer-events-none absolute right-3 top-3 z-[4] flex items-center gap-1.5 bg-ground/85 px-2.5 py-1 text-sm
@@ -187,13 +203,20 @@
   /* folded: only the icons and a smaller mark */
   @media (width >= 48rem) and (width < 120rem) {
     .side:not(:hover, :focus-within) .side-item span { @apply opacity-0; }
-    .side:not(:hover, :focus-within) .side-head { @apply h-9 px-1; }
+    .side:not(:hover, :focus-within) .side-head img { @apply w-14; }
   }
   @media (width >= 120rem) {
     .side, .side:hover { @apply w-72 px-5 bg-[#1c1d27]/75; }
   }
-  .side-head { @apply mb-14 block h-14 shrink-0; }
-  .side-head img { @apply h-full w-auto max-w-none; }
+  .side-head { @apply mb-10 flex h-28 shrink-0 items-center; }
+  .side-head img { @apply h-auto w-48 max-w-none; }
+  /* the big logo in small, top left: it comes in with a little bounce once the hero's logo has left the screen */
+  .small-logo { @apply pointer-events-none opacity-0 -translate-y-3 scale-50 -rotate-6;
+    transition: width .3s, opacity .25s ease-out, translate .55s cubic-bezier(.34,1.56,.64,1),
+      scale .55s cubic-bezier(.34,1.56,.64,1), rotate .55s cubic-bezier(.34,1.56,.64,1); }
+  .hero-logo-gone .small-logo { @apply pointer-events-auto opacity-100 translate-y-0 scale-100 rotate-0; }
+  .corner-logo { @apply fixed left-3 top-3 z-40 w-28 md:hidden; }
+  .corner-logo img { @apply w-full drop-shadow-[0_6px_14px_rgba(20,17,43,.5)]; }
   .side-list { @apply relative flex flex-col gap-2; }
   .side-light { @apply pointer-events-none absolute inset-x-0 top-0 opacity-0 transition-[transform,height,opacity] duration-300 ease-out;
     background: linear-gradient(90deg, #fafafa 0%, #ededef 45%, rgba(170, 170, 182, .75) 100%);
@@ -216,16 +239,19 @@
   background: var(--color-ground); transition: opacity .75s ease-out;
 }
 .with-intro body { overflow: hidden; }
-.intro.intro-out { opacity: 0; pointer-events: none; }
+.intro.intro-out { pointer-events: none; background: transparent; transition: background .7s ease-out; }
+.intro.intro-out > :not(.intro-logo), .intro-out .intro-logo > :not(.intro-mark) { opacity: 0 !important; transition: opacity .5s ease-out; }
+.intro-out .intro-mark:not(.intro-flying) { opacity: 0 !important; transition: opacity .5s ease-out; }
+.intro-mark.intro-flying { transition: transform .75s cubic-bezier(.65,0,.35,1); }
 .intro-bg {
   position: absolute; inset: -40px; opacity: 0; filter: blur(28px) saturate(1.2);
   background: linear-gradient(rgba(16,17,24,.45), rgba(16,17,24,.75)), url("images/site/hero-bg.webp") center / cover;
   animation: intro-fade .9s ease-out forwards, intro-zoom 6s ease-out forwards;
 }
 .intro-logo { position: relative; display: flex; flex-direction: column; align-items: center; margin-top: -4vh; }
-.intro-logo img { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
+.intro-mark { width: min(36rem, 80vw); opacity: 0; animation: intro-grow .7s ease-out forwards; }
 .intro-line {
-  margin-top: 1.5rem; height: 2px; width: 10rem; background: var(--color-pink-600);
+  margin-top: .5rem; width: min(22rem, 60vw); height: auto; transform-origin: left;
   transform: scaleX(0); animation: intro-line .5s ease-out .45s forwards;
 }
 .intro-version { opacity: 0; animation: intro-fade .45s ease-out .7s forwards; }

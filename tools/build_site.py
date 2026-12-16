@@ -186,6 +186,11 @@ def main():
     # Anton: the condensed caps of the game's controls line at the bottom right
     for name in ("Anton-Regular.woff2", "Anton-OFL.txt"):
         shutil.copyfile(os.path.join(ROOT, "assets", "logo", "fonts", name), os.path.join(out, "fonts", name))
+    # Permanent Marker: the logo's marker, for the section titles
+    shutil.copyfile(os.path.join(ROOT, "assets", "logo", "fonts", "alt_PermanentMarker.woff2"),
+                    os.path.join(out, "fonts", "PermanentMarker-Regular.woff2"))
+    shutil.copyfile(os.path.join(ROOT, "assets", "logo", "fonts", "PermanentMarker-LICENSE.txt"),
+                    os.path.join(out, "fonts", "PermanentMarker-LICENSE.txt"))
     open(os.path.join(out, ".nojekyll"), "w").close()
     print(f"build_site: {version}, {pictures} pictures -> {out}")
 
