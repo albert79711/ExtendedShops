@@ -82,11 +82,27 @@ finished_analysis() {
     jq -er "select(.data.attributes.status == \"completed\") | .data.attributes.stats | $stats_jq" <<< "$answer"
 }
 
+# Prints "Engine (detection name)" for every engine that reports the file, one per line. The names say what a
+# scanner reacts to (a heuristic or machine-learning verdict, a dropper rule, ...) and which vendor a false-positive
+# report goes to.
+engine_hits() {
+    local answer
+    sleep "$poll_seconds"  # the free key allows 4 requests a minute
+    answer="$(vt "$api/files/$1" 2> /dev/null)" || return 1
+    jq -r '.data.attributes.last_analysis_results // {} | to_entries[]
+           | select(.value.category == "malicious" or .value.category == "suspicious")
+           | "\(.key) (\(.value.result // .value.category))"' <<< "$answer"
+}
+
 add_row() {
-    local name="$1" sha="$2" result="$3" malicious suspicious engines
+    local name="$1" sha="$2" result="$3" malicious suspicious engines hits
     read -r malicious suspicious engines <<< "$result"
     rows+=("| \`$name\` | $((malicious + suspicious)) / $engines | [report](https://www.virustotal.com/gui/file/$sha) |")
     echo "$name: $((malicious + suspicious)) of $engines engines report it (sha256 $sha)"
+    if ((malicious + suspicious > 0)) && hits="$(engine_hits "$sha")" && [[ -n "$hits" ]]; then
+        echo "$hits" | sed 's/^/  /'
+        hit_lines+=("- \`$name\`: $(paste -sd, <<< "$hits" | sed 's/,/, /g')")
+    fi
 }
 
 # Known files are answered at once; the others are all uploaded first and then waited for together, one request at
@@ -142,6 +158,7 @@ fi
 [[ -z "$only" ]] && add_asi_from_zip
 
 rows=()
+hit_lines=()
 scan_files
 if ((${#rows[@]} == 0)); then
     warn "no files to scan in release $release_id"
@@ -150,6 +167,10 @@ fi
 
 table="$(printf '%s\n' "### VirusTotal" "" "| File | Engines reporting it | |" "|---|---|---|" "${rows[@]}" "" \
     "_Hits from a few engines are usually heuristic (the setup carries programs inside and is not code-signed)._")"
+if ((${#hit_lines[@]} > 0)); then
+    table="$(printf '%s\n' "$table" "" "<details><summary>Engines and what they report</summary>" "" "${hit_lines[@]}" "" \
+        "</details>")"
+fi
 summary "$table"
 if [[ "$update_notes" == "true" ]]; then
     write_notes "$table" || warn "could not write the table into the release notes"

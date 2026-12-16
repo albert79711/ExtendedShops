@@ -1222,20 +1222,17 @@ ViseBundle& vise_bundle() {
         b.error = L"VISE download failed: " + err;
         return b;
     }
-    // Windows 10/11 ship bsdtar, which unpacks zip files; PowerShell as a fallback.
+    // Windows 10 (1803 and later) and 11 ship bsdtar, which unpacks zip files. No hidden PowerShell fallback:
+    // scanners count a hidden "powershell -Command" in a downloader as a sign of malware.
     int rc = run_hidden(L"\"" + join(system_dir(), L"tar.exe") + L"\" -xf \"" + zip + L"\" -C \"" + out + L"\"", 120000);
+    if (rc == -1 && !file_exists(join(system_dir(), L"tar.exe"))) {
+        b.error = L"this Windows has no tar.exe to unpack VISE (Windows 10 1803 or newer has it)";
+        return b;
+    }
     std::string stem = url.substr(url.find_last_of('/') + 1);
     stem.resize(stem.size() - 4);
     std::wstring root = join(out, widen(stem));
     if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
-    if (rc != 0 || !file_exists(join(root, L"Install-VISE.cmd"))) {
-        run_hidden(L"\"" + join(system_dir(), L"WindowsPowerShell\\v1.0\\powershell.exe") +
-                       L"\" -NoProfile -NonInteractive -Command \"Expand-Archive -LiteralPath '" + zip +
-                       L"' -DestinationPath '" + out + L"' -Force\"",
-                   180000);
-        root = join(out, widen(stem));
-        if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
-    }
     if (!file_exists(join(root, L"Install-VISE.cmd")) || !file_exists(join(root, L"vise_core.dll")) ||
         !file_exists(join(root, L"xinput1_4.dll"))) {
         b.error = L"the VISE download could not be unpacked";
@@ -1505,6 +1502,24 @@ std::wstring self_path() {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH * 2);
     return std::wstring(buf, n);
+}
+
+// The uninstaller runs from a copy in %TEMP% (a running .exe can't be deleted). That copy can't remove itself
+// either, so every start of the Setup or the uninstaller removes the copies earlier runs left there. A copy that
+// is still running stays (DeleteFile fails on it). No hidden "cmd /c ping ... & del" deletes it after the exit:
+// that is a pattern virus scanners know from malware, and it made the Setup look like one.
+void remove_old_uninstaller_copies() {
+    wchar_t tmp[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH, tmp)) return;
+    std::wstring dir = tmp, self = lower(self_path());
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(join(dir, L"ExtendedShops-Uninstall-*.exe").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring path = join(dir, fd.cFileName);
+        if (lower(path) != self) DeleteFileW(path.c_str());
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
 }
 
 // Reports the save backup for one runner. False when a backup was needed and failed: then nothing may be
@@ -1975,7 +1990,7 @@ struct App {
     RectF shot_rect, progress_rect;
     Fader show_fade, shot_fade;
     std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
-    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (it deletes itself at the end)
+    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (the next Setup or uninstaller removes it)
     bool intro = !kIsUninstaller;  // logo intro at start; a click or key skips it
     DWORD intro_start = 0;
     std::string clip;                     // intro clip (make_intro.py), frames as JPEG
@@ -3853,23 +3868,6 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DESTROY:
-        if (g.relaunched) {
-            // the copy in %TEMP% removes itself once it has exited
-            // CREATE_NO_WINDOW alone: cmd and the ping it runs share one hidden console (with DETACHED_PROCESS the
-            // ping opened a console window of its own)
-            wchar_t comspec[MAX_PATH];
-            if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
-            std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
-            STARTUPINFOW si{};
-            si.cb = sizeof si;
-            si.dwFlags = STARTF_USESHOWWINDOW;
-            si.wShowWindow = SW_HIDE;
-            PROCESS_INFORMATION pi{};
-            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-                CloseHandle(pi.hThread);
-                CloseHandle(pi.hProcess);
-            }
-        }
         PostQuitMessage(0);
         return 0;
     default: break;
@@ -3976,6 +3974,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
+    remove_old_uninstaller_copies();
     if (kIsUninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];

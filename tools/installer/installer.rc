@@ -61,15 +61,19 @@ BEGIN
       VALUE "CompanyName", "iMex6K"
 #ifdef ES_UNINSTALLER
       VALUE "FileDescription", "ExtendedShops Uninstall"
+      VALUE "InternalName", "ExtendedShops Uninstall"
       VALUE "OriginalFilename", "Uninstall ExtendedShops.exe"
+      VALUE "Comments", "Removes the ExtendedShops mod from GTA VI runners. Source: github.com/iMex6K/ExtendedShops"
 #else
       VALUE "FileDescription", "ExtendedShops Setup"
+      VALUE "InternalName", "ExtendedShops Setup"
       VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
+      VALUE "Comments", "Installs the ExtendedShops mod for GTA VI runners. Source: github.com/iMex6K/ExtendedShops"
 #endif
       VALUE "FileVersion", ES_VER_STR
       VALUE "ProductName", "ExtendedShops"
       VALUE "ProductVersion", ES_VER_STR
-      VALUE "LegalCopyright", "GPL-3.0"
+      VALUE "LegalCopyright", "Copyright (C) 2026 iMex6K, GPL-3.0"
     END
   END
   BLOCK "VarFileInfo"
