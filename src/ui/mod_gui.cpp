@@ -1,6 +1,7 @@
 #include "ui/mod_gui.hpp"
 #include "ui/mod_gui_internal.hpp"
 #include "game/thread_stop.hpp"
+#include "game/safe_lock.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
 #include "game/text.hpp"
@@ -18,6 +19,7 @@
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <utility>
 
 namespace extshops::mod_gui_parts {
 
@@ -63,6 +65,61 @@ int column_of(const GuiPage& page, int row)
     return split >= 0 && row >= split ? 1 : 0;
 }
 
+namespace {
+SafeMutex g_slots_mutex;
+std::vector<std::vector<int>> g_row_slots; // per page, per row: the list rows it takes (the last drawing's measure)
+} // namespace
+
+void set_row_slots(int page, std::vector<int> slots)
+{
+    if (page < 0)
+        return;
+    std::lock_guard<SafeMutex> lock(g_slots_mutex);
+    if (static_cast<int>(g_row_slots.size()) <= page)
+        g_row_slots.resize(page + 1);
+    g_row_slots[page] = std::move(slots);
+}
+
+int row_slots(int page, int row)
+{
+    std::lock_guard<SafeMutex> lock(g_slots_mutex);
+    if (page < 0 || page >= static_cast<int>(g_row_slots.size()) || row < 0 ||
+        row >= static_cast<int>(g_row_slots[page].size()))
+        return 1;
+    return std::max(1, g_row_slots[page][row]);
+}
+
+int rows_in_view(int page, int first, int end)
+{
+    const int most = g_visible.load(std::memory_order_relaxed);
+    int used = 0, n = 0;
+    for (int i = first; i < end; ++i) {
+        const int k = row_slots(page, i);
+        if (n > 0 && used + k > most)
+            break;
+        used += k;
+        ++n;
+    }
+    return std::max(1, n);
+}
+
+namespace {
+// The last first row that still shows the column's end: scrolling further would leave room empty
+int last_first_row(int page, const ColumnSpan& span)
+{
+    const int most = g_visible.load(std::memory_order_relaxed);
+    int used = 0, i = span.hi;
+    while (i > span.lo) {
+        const int k = row_slots(page, i - 1);
+        if (used + k > most && i < span.hi)
+            break;
+        used += k;
+        --i;
+    }
+    return std::max(span.lo, i);
+}
+} // namespace
+
 int scroll_of(const State& s, int page, int column)
 {
     if (page < 0 || page >= static_cast<int>(s.pages.size()))
@@ -70,7 +127,7 @@ int scroll_of(const State& s, int page, int column)
     const std::vector<int>& v = column ? s.scroll_right : s.scroll;
     const ColumnSpan span = column_span(s.pages[page], column);
     const int sc = page < static_cast<int>(v.size()) ? v[page] : 0;
-    return std::clamp(sc, span.lo, std::max(span.lo, span.hi - g_visible.load(std::memory_order_relaxed)));
+    return std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span)));
 }
 
 bool game_in_front()
@@ -128,7 +185,6 @@ void fix_cursor(State& s, int page, int dir)
             i = (i + (dir < 0 ? -1 : 1) + n) % n;
         c = selectable(rows[i]) ? i : -1;
     }
-    const int kVisible = g_visible.load(std::memory_order_relaxed);
     for (int column = 0; column < 2; ++column) {
         int& sc = column ? s.scroll_right[page] : s.scroll[page];
         const ColumnSpan span = column_span(pg, column);
@@ -137,10 +193,10 @@ void fix_cursor(State& s, int page, int dir)
             const int top = (c > span.lo && rows[c - 1].kind == GuiKind::Section) ? c - 1 : c;
             if (top < sc)
                 sc = top;
-            if (c >= sc + kVisible)
-                sc = c - kVisible + 1;
+            while (sc < c && c >= sc + rows_in_view(page, sc, span.hi))
+                ++sc;
         }
-        sc = std::clamp(sc, span.lo, std::max(span.lo, span.hi - kVisible));
+        sc = std::clamp(sc, span.lo, std::max(span.lo, last_first_row(page, span)));
     }
 }
 

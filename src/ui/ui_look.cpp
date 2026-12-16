@@ -284,13 +284,21 @@ void Canvas::plate(int x, int y, int w, int h, COLORREF c, int slant)
             c);
 }
 
+double Canvas::panel_cut(int w, int h) const { return std::min({u_ * 2.2, w / 3.0, h / 3.0}); }
+
 void Canvas::hud_panel(int x, int y, int w, int h, bool lit, COLORREF mark)
 {
-    const double cut = std::min({u_ * 2.2, w / 3.0, h / 3.0});
+    const double cut = panel_cut(w, h);
     const double X = x, Y = y, R = x + w, B = y + h;
     polygon({{X, Y}, {R - cut, Y}, {R, Y + cut}, {R, B}, {X + cut, B}, {X, B - cut}},
             lit ? look::kLitTop : look::kPanelTop, lit ? look::kLitBottom : look::kPanelBottom);
-    const double mh = std::max(2.0, u_ * 0.5), mw = lit ? w - cut : std::min(w * 0.5, u_ * 9.0);
+    panel_mark(x, y, w, h, lit, mark);
+}
+
+void Canvas::panel_mark(int x, int y, int w, int h, bool lit, COLORREF mark)
+{
+    const double X = x, Y = y;
+    const double mh = std::max(2.0, u_ * 0.5), mw = lit ? w - panel_cut(w, h) : std::min(w * 0.5, u_ * 9.0);
     polygon({{X, Y}, {X + mw, Y}, {X + mw - mh * 0.58, Y + mh}, {X, Y + mh}}, mark);
 }
 
@@ -374,11 +382,18 @@ SIZE Canvas::marker_title(int x, int y, const std::wstring& t, int tenths, bool 
     const SIZE out{s.cx + em / 8, s.cy + rise + em / 6};
     if (!draw)
         return out;
-    // the pink brush stroke under the letters, as wide as the word and a little more
+    // The pink brush stroke under the letters, as wide as the word and a little more. It hangs from the baseline
+    // (the font's own ascent, not a share of its size: the marker font's letters stand low in their cell), taken in
+    // the middle of the rising line, so most of it shows below the letters as on the page (1.1.3-dev.461: it sat at
+    // the letters' middle and showed only between them).
+    TEXTMETRICW tm{};
+    SelectObject(dc_, f);
+    GetTextMetricsW(dc_, &tm);
+    const int ty = y + rise, baseline = ty + tm.tmAscent - rise / 2;
     const int bw = s.cx * 106 / 100, bh = std::max(4, em * 42 / 100);
-    art(kGuiArtBrush, x - s.cx * 3 / 100, y + rise / 2 + em * 80 / 100, bw, bh, brush_);
+    art(kGuiArtBrush, x - s.cx * 3 / 100, baseline - bh / 4, bw, bh, brush_);
     // ink: the shadow down right, then the outline around the letters, then the white letters
-    const int o = std::max(1, em * 7 / 100), ty = y + rise;
+    const int o = std::max(1, em * 7 / 100);
     for (int dy = -o; dy <= o; ++dy)
         for (int dx = -o; dx <= o; ++dx)
             if (dx * dx + dy * dy <= o * o + 1)
