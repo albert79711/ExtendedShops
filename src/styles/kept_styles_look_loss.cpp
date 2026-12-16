@@ -5,6 +5,8 @@
 // is put back on (the mod never fights a look the game chose, CLAUDE.md), and an unchanged look writes nothing.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/recorder.hpp"
+#include "game/game_call_mark.hpp"
+#include "shop/item_texts.hpp"
 #include <string>
 
 namespace extshops {
