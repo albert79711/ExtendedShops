@@ -1980,28 +1980,33 @@ int body_fit_kit_model_count(uint32_t kit)
         cache[kit] = models;
     return models;
 }
-bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
+uintptr_t body_fit_kit_property_entry(uint32_t kit, uint32_t key)
 {
     if (!g_base)
-        return false;
+        return 0;
     const uintptr_t rec = KitLookup()(kit);
     if (!rec)
-        return false;
+        return 0;
     uintptr_t props = 0;
     uint16_t n = 0;
     if (!rd(rec + 0x30, props) || !rd(rec + 0x38, n) || !props || !n || n > 64)
-        return false;
+        return 0;
     for (uint16_t i = 0; i < n; ++i) {
         const uintptr_t e = props + size_t(i) * 24;
-        uint32_t k = 0, c = 0;
-        uintptr_t v = 0;
-        if (!rd(e, k) || k != key)
-            continue;
-        if (!rd(e + 8, c) || !rd(e + 16, v) || !c || c > 16 || !v)
-            return false;
-        return rd(v, value);
+        uint32_t k = 0;
+        if (rd(e, k) && k == key)
+            return e;
     }
-    return false;
+    return 0;
+}
+bool body_fit_kit_property(uint32_t kit, uint32_t key, uint32_t& value)
+{
+    const uintptr_t e = body_fit_kit_property_entry(kit, key);
+    uint32_t c = 0;
+    uintptr_t v = 0;
+    if (!e || !rd(e + 8, c) || !rd(e + 16, v) || !c || c > 16 || !v)
+        return false;
+    return rd(v, value);
 }
 namespace {
 std::mutex g_prev_mx;

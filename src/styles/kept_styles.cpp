@@ -8,6 +8,7 @@
 #include "dev/dev_triggers.hpp"
 #include "dev/store_trace.hpp"
 #include "fit/copies.hpp"
+#include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
 
 namespace extshops {
@@ -4538,6 +4539,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     body_fit_swap_tick();
     tick_step("copies");
     copies_tick();
+    tick_step("kit templates");
+    make_template_kits_wearable();
     tick_step("shop priority walk");
     shop_priority_walk_tick(host);
     if (g_since_watch < 0.5)
