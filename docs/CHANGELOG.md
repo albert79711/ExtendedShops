@@ -68,6 +68,9 @@ Restart needed: yes
   - Fixed a worn NPC make-up staying in the save after removing it
   - Fixed styles staying on when two remove tiles were used one right after the other
   - Fixed two NPC Grillz that were bought and marked worn but never showed on the character
+- **Mod Menu**
+  - Fixed the random look taking off the character's own eyebrows
+  - Fixed the own eyebrows and lashes coming back only seconds after removing make-up in the mod window
 
 ## [1.1.2] - 2026-12-15
 
