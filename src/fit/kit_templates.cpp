@@ -28,8 +28,16 @@ constexpr uint32_t kKitTypeKey = 0x2D497CDBu;
 constexpr uint32_t kKitTypeGarment = 0x3AA5D196u; // joaat "garment"
 constexpr uint32_t kShownSlotsKey = 0x1C65C1AAu;
 constexpr size_t kEntrySize = 24, kPartSize = 184, kMaxEntries = 16, kMaxParts = 32;
-// Only these two templates are in the mod's style tables.
-constexpr uint32_t kTemplateKits[] = {0x3B367C8Fu, 0x9CB0EAB2u};
+// Only these two templates are in the mod's style tables. Their records leave the colour unset (+0x1C 0, tints
+// FF FF FF at +0x20); they get those of the game's grill made from them (2D949F89, 052BB0D0), as every ped wears them,
+// not only the player's kits that body_fit colours (dev.407: kittype and slots alone, still missing on NPCs).
+struct TemplateKit {
+    uint32_t kit;
+    uint32_t colour_field; // record +0x1C
+    uint32_t tints;        // record +0x20, three bytes
+};
+constexpr TemplateKit kTemplateKits[] = {{0x3B367C8Fu, 0x2071BB12u, 0x003B1D3Bu},
+                                         {0x9CB0EAB2u, 0x2071BB12u, 0x003F1D3Bu}};
 
 bool read(uintptr_t at, void* out, size_t n)
 {
@@ -119,12 +127,35 @@ void point_record_at(uintptr_t rec, const Template& t)
     write_game_memory(reinterpret_cast<void*>(rec + 0x38), counts, sizeof counts);
 }
 
-void keep_template_wearable(uint32_t kit, Template& t)
+// The colour of the game's grill made from it, where the record leaves it unset
+void colour_template(uintptr_t rec, const TemplateKit& k)
 {
+    uint32_t colour[2] = {};
+    if (!read(rec + 0x1C, colour, sizeof colour) || (colour[1] & 0xFFFFFFu) != 0xFFFFFFu)
+        return;
+    colour[0] = k.colour_field;
+    colour[1] = (colour[1] & 0xFF000000u) | k.tints;
+    if (!write_game_memory(reinterpret_cast<void*>(rec + 0x1C), colour, sizeof colour))
+        return;
+    // once per record: the store writes its records anew when NPC outfits come and go
+    static uintptr_t told[2] = {};
+    if (told[0] == rec || told[1] == rec)
+        return;
+    told[k.kit == kTemplateKits[0].kit ? 0 : 1] = rec;
+    char line[160];
+    std::snprintf(line, sizeof line, "kit %08X (template): colour of the game's grill made from it, tints %06X", k.kit,
+                  k.tints);
+    log_write(LogLevel::Info, LogArea::Fit, nullptr, line);
+}
+
+void keep_template_wearable(const TemplateKit& k, Template& t)
+{
+    const uint32_t kit = k.kit;
     const uintptr_t rec = body_fit_kit_store_record(kit);
     uint64_t props = 0;
     if (!rec || !read(rec + 0x30, &props, 8))
         return;
+    colour_template(rec, k);
     if (t.entries && props == reinterpret_cast<uintptr_t>(t.entries))
         return;
     if (!t.entries && !make_entries(rec, t))
@@ -132,7 +163,7 @@ void keep_template_wearable(uint32_t kit, Template& t)
     point_record_at(rec, t);
     if (!t.told) {
         t.told = true;
-        char line[200];
+        char line[256];
         std::snprintf(line, sizeof line,
                       "kit %08X is a template the game leaves off every ped: given kittype garment and %u shown "
                       "part slots (%u properties)",
