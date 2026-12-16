@@ -113,13 +113,13 @@ def home(src, other):
     german = src.endswith(".de.md")
     rows = "\n".join(f"| **[{page.replace('-', ' ')}]({page})** | {line} |" for _, page, line in PAGES[src])
     if german:
-        return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=1" alt="ExtendedShops" width="100%"></p>\n\n'
+        return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=2" alt="ExtendedShops" width="100%"></p>\n\n'
                 f"**Deutsch** · [English]({HOME[other]})\n\n"
                 "Hier steht alles, was nicht ins kurze README passt. Such dir aus, was du brauchst:\n\n"
                 f"| Seite | Was dort steht |\n|---|---|\n{rows}\n\n"
                 f"[Herunterladen]({WEB}/releases) · [Kurzes README]({WEB}/blob/{BRANCH}/docs/README.de.md) · "
                 f"[Fehler melden]({WEB}/issues/new)\n")
-    return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=1" alt="ExtendedShops" width="100%"></p>\n\n'
+    return (f'<p align="center"><img src="{RAW}/docs/images/readme/banner.jpg?v=2" alt="ExtendedShops" width="100%"></p>\n\n'
             f"**English** · [Deutsch]({HOME[other]})\n\n"
             "Everything that does not fit into the short README. Pick what you need:\n\n"
             f"| Page | What it holds |\n|---|---|\n{rows}\n\n"

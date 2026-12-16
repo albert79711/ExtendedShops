@@ -1,7 +1,7 @@
 <a name="top"></a>
 
 <p align="center">
-  <img src="docs/images/readme/banner.jpg?v=1" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
+  <img src="docs/images/readme/banner.jpg?v=2" alt="ExtendedShops for GTA VI: every style, every shop" width="100%">
 </p>
 
 <h3 align="center">Every hairstyle, tattoo, piercing, make-up, nail style and grill of GTA VI,<br>in the game's own shops, fitted to Jason and Lucia. No trainer menu.</h3>
@@ -35,12 +35,12 @@
 <a name="features"></a>
 
 <p align="center">
-  <img src="docs/images/readme/features.jpg?v=5" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
+  <img src="docs/images/readme/features.jpg?v=6" alt="Every style in every shop · Jason and Lucia · 5,000+ NPC styles · Fitted to your body · Random look · Your rules · Feels like the original · Off again any time" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/random-loop.gif" alt="The random look in a loop" width="100%"><br>
-  <sub>The random look: a new look every few seconds</sub>
+  <img src="docs/screenshots/random-panel.jpg" alt="The random look panel" width="100%"><br>
+  <sub>The random look: a new look at the press of a button, with its own panel</sub>
 </p>
 
 <a name="install"></a>
@@ -104,12 +104,12 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
-    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="docs/screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 142 on Lucia"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 142 on Lucia</sub></td>
+    <td width="50%"><img src="docs/screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
-    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="docs/screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
@@ -117,7 +117,7 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
+    <td width="50%"><img src="docs/screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
   </tr>
 </table>
 

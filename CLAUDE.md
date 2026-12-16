@@ -214,6 +214,10 @@
   come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
   `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change
   together with the README's.
+- The README's and guide's pictures (banner, chapter banners, feature cards, download button) and the social preview
+  come from `tools/gen_github_art.py` (what goes where: `tools/github_art.json`) in the page's look: people and
+  backgrounds are the page's scenes, so a new screenshot reaches page, README and wiki the same way. Change the json
+  or the script, never a picture by hand; the social preview is uploaded in the repository's settings.
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - This file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.

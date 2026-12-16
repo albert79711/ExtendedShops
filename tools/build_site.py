@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the mod's page for GitHub Pages into a folder (default _site/): docs/site/index.html with its {{...}} places
-filled, every picture the page or its style sheet names copied from docs/ (cut-out figures made smaller), and the
+filled, every picture the page or its style sheet names copied from docs/, and the
 fonts from assets/fonts. The "pages" workflow then runs the Tailwind CLI on docs/site/site.css into the same folder.
 
 Filled from the repository, so the page never needs its own copy:
@@ -19,11 +19,9 @@ import re
 import shutil
 import sys
 
-from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "docs", "site")
-FIGURE_HEIGHT = 640  # the cut-outs are 1240 px high; the preset cards show them at about 256 px
 
 
 def inline_markdown(text):
@@ -144,12 +142,7 @@ def copy_pictures(page, out):
             sys.exit(f"build_site: the page names {name}, which is not in docs/ or assets/")
         target = os.path.join(out, name)
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        if name.startswith("images/cutouts/"):
-            figure = Image.open(source)
-            width = round(figure.size[0] * FIGURE_HEIGHT / figure.size[1])
-            figure.resize((width, FIGURE_HEIGHT), Image.LANCZOS).save(target, optimize=True)
-        else:
-            shutil.copyfile(source, target)
+        shutil.copyfile(source, target)
     return len(names)
 
 

@@ -35,12 +35,12 @@ DUSK = [(0.0, (60, 46, 110)), (0.3, (120, 84, 170)), (0.55, (204, 110, 170)), (0
 
 # name: (screenshot, colour stops, part of the screenshot kept (x0, y0, x1, y1), 0..1: no HUD, no logo corner)
 SCENES = {
-    "hero": ("site-lucia-crosswalk.jpg", SUNSET, (0.0, 0.18, 0.92, 1.0)),
-    "features": ("new-jason-orange.jpg", DUSK, (0.0, 0.0, 0.92, 1.0)),
-    "screenshots": ("site-lucia-door.jpg", DUSK, (0.0, 0.03, 0.95, 1.0)),
-    "presets": ("site-jason-dreads.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
-    "install": ("feat-jason-braids.jpg", LIME, (0.0, 0.0, 0.92, 1.0)),
-    "help": ("site-jason-afro-chair.jpg", SUNSET, (0.12, 0.0, 0.86, 1.0)),
+    "hero": ("site-lucia-balcony.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
+    "features": ("site-jason-purple.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
+    "screenshots": ("site-lucia-blue-curls.jpg", DUSK, (0.0, 0.0, 0.9, 1.0)),
+    "presets": ("site-jason-beach.jpg", LIME, (0.12, 0.0, 0.9, 1.0)),
+    "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
+    "help": ("site-jason-street.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
@@ -54,10 +54,9 @@ def person_mask(picture, session):
     limited to the biggest piece it finds and a margin around it."""
     alpha = np.array(remove(picture, session=session, only_mask=True))
     labels, count = ndimage.label(alpha > 60)
-    if count > 1:
-        sizes = ndimage.sum(alpha > 60, labels, range(1, count + 1))
-        keep = cv2.dilate((labels == 1 + int(np.argmax(sizes))).astype(np.uint8), np.ones((25, 25), np.uint8))
-        alpha[keep == 0] = 0
+    sizes = ndimage.sum(alpha > 60, labels, range(1, count + 1))
+    keep = cv2.dilate((labels == 1 + int(np.argmax(sizes))).astype(np.uint8), np.ones((25, 25), np.uint8))
+    alpha[keep == 0] = 0  # also the faint specks the model leaves elsewhere, which would widen the figure's box
     return alpha
 
 
