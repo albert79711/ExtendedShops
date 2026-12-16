@@ -190,7 +190,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 568 an Lucia</sub></td>
     <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
