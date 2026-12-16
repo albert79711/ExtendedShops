@@ -164,8 +164,11 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
     const uint64_t at = g_event_ms.load(std::memory_order_relaxed);
     if (!g_events.load(std::memory_order_relaxed) || GetTickCount64() - at < kQuietAfterEventMs)
         return;
-    if (shop_menu_open())
-        return; // previews and purchases change the look and the bought list together: the check waits for the exit
+    // Previews and purchases change the look and the bought list together: the check waits for a style shop's exit.
+    // Only a style shop: the game's own outfits (the sleepwear of a bed, 2026-12-16 07:56) fill collections too and
+    // count as previews for shop_menu_open(), which held the check back until the next look.
+    if (shop_menu_open() && in_style_shop())
+        return;
     const uint32_t events = g_events.exchange(0, std::memory_order_relaxed);
     std::string cause;
     {
