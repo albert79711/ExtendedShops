@@ -638,7 +638,9 @@ void random_panel_tick()
         }
     }
     static int last = -1;
+    tick_step("random look panel: input");
     input_device_tick();
+    tick_step("random look panel: panel");
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
     const bool lucia = g_player_model.load() == kLuciaModel;
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
@@ -1076,6 +1078,7 @@ void random_pad_tick(const vise::Host& host)
         // 0.32.272 (Nico: the camera could not be moved with the panel open): no gameplay control block any more
         // (it held the look axes too); the pad mask hides every button from the game while the panel shows.
     }
+    tick_step("random look panel: copy check");
     if (g_copy_check.load() && !g_random_on.load())
         copy_check_stop(); // random mode ended (loading screen, the menu window)
     copy_check_tick();

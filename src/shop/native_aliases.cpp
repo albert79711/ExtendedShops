@@ -1248,6 +1248,11 @@ void detour(NativeCallContext* c)
         std::strstr(kAliasSites[I].name, "PRICE_MODIFIERS") && !is_virtual_item(low(c->args[0])) &&
         g_compare_key.exchange(low(c->args[0])) != low(c->args[0]))
         g_compare_lines = 0;
+    // Every native that changes what a ped wears: an event for the "why did the bought styles leave" line. Noted
+    // before the call: the check waits for quiet anyway, and a call that runs long (a scene outfit, 2026-12-16
+    // 07:59:14) was missing from the log when noted after it.
+    if (g_look_site[I] && c->arg_count > 0 && c->args && !is_own_code(caller))
+        on_player_look_call(kAliasSites[I].name, c->args, c->arg_count, other_caller(caller));
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
     if (watched)
@@ -1266,9 +1271,6 @@ void detour(NativeCallContext* c)
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
-    // Every native that changes what a ped wears: an event for the "why did the bought styles leave" line.
-    if (g_look_site[I] && c->arg_count > 0 && c->args && !is_own_code(caller))
-        on_player_look_call(kAliasSites[I].name, c->args, c->arg_count, other_caller(caller));
 }
 
 template <size_t... I>

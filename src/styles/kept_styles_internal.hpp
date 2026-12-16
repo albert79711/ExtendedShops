@@ -235,6 +235,7 @@ std::vector<uint32_t> off_styles_worn(EntityHandle ped, uint32_t model);
 bool style_on_ped(EntityHandle ped, uint32_t style);
 void face_camera(const vise::Host& host, EntityHandle ped);
 void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model);
+void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model); // developer=1
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;
@@ -285,6 +286,7 @@ extern std::atomic<bool> g_tie_hair_keys;
 bool tied_hair_in_use();
 bool tied_hair_hides_kit(uint32_t model, uint32_t kit); // the hair is tied back now and the kit is hair or beard
 void tied_hair_tick(EntityHandle ped, uint32_t model);
+void tied_hair_beside_tick();
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);

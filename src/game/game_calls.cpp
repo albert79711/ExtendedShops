@@ -632,9 +632,10 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out)
 // log 2026-12-15 18:20). Same pool table and in-use test as nearby_peds; the pool's +0xC and +0x10 are the two size
 // fields the game's pool statistics read (0x88AE4A): the larger one bounds the walk, both must be sane, and the
 // per-index words and the items are checked readable() before they are read.
-bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2])
+bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vector<EntityHandle>& out,
+                        uint32_t (&size_read)[2], bool& done)
 {
-    out.clear();
+    done = false;
     size_read[0] = size_read[1] = 0;
     constexpr uintptr_t kEntityPools = 0x0ABBE7C0, kHandleOfEntity = 0x01FBBAC0, kSkipEntity = 0x04E59120;
     const Wearer w = wearer_of(ped);
@@ -642,7 +643,8 @@ bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t 
         return false;
     const auto* pools = reinterpret_cast<uint8_t* const*>(w.base + kEntityPools);
     const uint8_t* pool = pools[(w.id >> 17) & 0x1F];
-    if (!pool || !readable(pool, 0x34))
+    // Remembered: three VirtualQuery calls per slice cost ~17 ms in the game's large regions (dev.271 log).
+    if (!pool || !readable_remembered(pool, 0x34))
         return false;
     size_read[0] = *reinterpret_cast<const uint32_t*>(pool + 0xC);
     size_read[1] = *reinterpret_cast<const uint32_t*>(pool + 0x10);
@@ -652,12 +654,20 @@ bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t 
     const uint32_t mask = *reinterpret_cast<const uint32_t*>(pool + 0x30);
     uint8_t* base = *reinterpret_cast<uint8_t* const*>(pool);
     if (!size || size > 0x4000 || (w.id & 0x1FFFF) >= size || stride < 0xA0 || stride > 0x10000 || !mask || !base ||
-        !words || !readable(words, size_t(size) * 4) || !readable(base, size_t(size) * stride))
+        !words)
         return false;
-    for (uint32_t idx = 0; idx < size; ++idx) {
-        if ((words[idx] & mask) != mask)
+    if (at >= size) {
+        done = true;
+        return true;
+    }
+    const uint32_t to = std::min(size, at + count);
+    if (!readable_remembered(words + at, size_t(to - at) * 4) ||
+        !readable_remembered(base + size_t(at) * stride, size_t(to - at) * stride))
+        return false;
+    for (; at < to; ++at) {
+        if ((words[at] & mask) != mask)
             continue;
-        uint8_t* entity = base + size_t(idx) * stride;
+        uint8_t* entity = base + size_t(at) * stride;
         if (reinterpret_cast<bool (*)(uint32_t)>(w.base + kSkipEntity)(*reinterpret_cast<uint32_t*>(entity + 0x9C)))
             continue;
         alignas(16) uint64_t h[2] = {0, 0};
@@ -665,7 +675,16 @@ bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t 
         if (h[0] || h[1])
             out.push_back({h[0], h[1]});
     }
+    done = at >= size;
     return true;
+}
+
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2])
+{
+    out.clear();
+    uint32_t at = 0;
+    bool done = false;
+    return peds_in_pool_slice(ped, at, 0x4000, out, size_read, done) && done;
 }
 
 int kit_known_for_ped(EntityHandle ped, uint32_t kit)

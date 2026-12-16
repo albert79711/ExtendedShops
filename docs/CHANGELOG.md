@@ -35,7 +35,12 @@ Restart needed: yes
 
 - **General**
   - Fixed the game's automatic loading of the last save at the start failing with "couldn't load" now and then
+  - Fixed a short stutter every few seconds while the other character wears mod styles
+  - Fixed hitches after loading a save and while the random look rolls hairstyles
 - **Shops**
+  - Fixed stutter while browsing styles whose look is still loading
+  - Fixed a short freeze when looking at a style that NPCs nearby also wear
+  - Fixed the hair flickering at the first tile after tying it back or letting it down in the tattoo studio
   - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
   - Remove Makeup shows in a make-up tab only while that tab has a make-up on
   - After Remove Makeup the tile shows the character without its make-up until the tile is left

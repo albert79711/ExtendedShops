@@ -22,7 +22,12 @@ constexpr const char* kNames[kSlots] = {"tick",
                                         "pictures",
                                         "shop look (mod's part)",
                                         "previewed kit (mod's part)",
-                                        "remove tile preview"};
+                                        "remove tile preview",
+                                        "item lists: tabs (mod's part)",
+                                        "item lists: set entries",
+                                        "menu binding: tile",
+                                        "menu binding: tile memory check",
+                                        "menu binding: 3 s round"};
 // Below these the mod cannot be what makes the game stutter (one frame at 60 fps: 16.7 ms).
 constexpr double kHitchMs = 16.0;      // one call as long as a frame at 60 fps
 constexpr double kBusySecondMs = 60.0; // a second in which the hooks took this long in all

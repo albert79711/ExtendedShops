@@ -869,6 +869,7 @@ void detour_set_entries(NativeCallContext* c)
 {
     const GameCallMark mark("shop hook", "detour_set_entries");
     const HookTimer timer(Timed::ItemLists);
+    const HookTimer entries_timer(Timed::ItemListsEntries);
     std::lock_guard<std::recursive_mutex> tree(g_tree_mutex);
     answer_set_entries(c);
     if (c->arg_count < 2 || !c->result || !g_rules->settings().enabled || g_rules->settings().all_styles_everywhere)
