@@ -634,9 +634,9 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 
 <img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
 
-- **Ein paar Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
-  Jason und Lucia an, und die meisten sitzen. Ein paar noch nicht: Haare können schweben oder durchragen, oder Grillz
-  sitzen an der falschen Stelle.
+- **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
+  Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
+  durchragen, oder ein Grill sitzt an der falschen Stelle.
 - **Lucia nach einem männlichen NPC-Bart:** nimmst du den Bart wieder ab, kann ein schwarzer Schatten an ihrem Kiefer
   bleiben.
 - **Lucias Grill an Jason:** ein Grill von Lucia, den du für Jason kaufst, kann unsichtbar bleiben.
