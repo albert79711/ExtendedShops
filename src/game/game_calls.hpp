@@ -140,6 +140,8 @@ bool nearby_peds(EntityHandle ped, std::vector<EntityHandle>& out);
 // or not readable.
 bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vector<EntityHandle>& out,
                         uint32_t (&size_read)[2], bool& done);
+// The whole pool at once, for one-off developer tests only (16-20 ms).
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2]);
 // Whether the game's removal would act for this ped: 1 kit of the ped's kit store, 2 a part of it, 0 neither
 // (then PED::_REMOVE_OUTFIT_KIT_FROM_PED does nothing), -1 ped not found.
 int kit_known_for_ped(EntityHandle ped, uint32_t kit);

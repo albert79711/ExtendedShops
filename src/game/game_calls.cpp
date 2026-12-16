@@ -677,6 +677,14 @@ bool peds_in_pool_slice(EntityHandle ped, uint32_t& at, uint32_t count, std::vec
     return true;
 }
 
+bool peds_in_pool_of(EntityHandle ped, std::vector<EntityHandle>& out, uint32_t (&size_read)[2])
+{
+    out.clear();
+    uint32_t at = 0;
+    bool done = false;
+    return peds_in_pool_slice(ped, at, 0x4000, out, size_read, done) && done;
+}
+
 int kit_known_for_ped(EntityHandle ped, uint32_t kit)
 {
     const Wearer w = wearer_of(ped);
