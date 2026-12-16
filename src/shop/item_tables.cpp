@@ -737,10 +737,14 @@ bool extend_tables(uintptr_t image_base)
 }
 
 // Start thread: a saved game is loaded (and its inventory checked against the item tables) before the first
-// plugin tick runs, so bought NPC styles were dropped (bald Jason after loading). This thread extends the tables
-// as soon as the game has built them, with templates by group (the kit categories are not loaded yet); the tick
-// later refines the templates by kit category, which only the shop preview and pose use.
+// plugin tick runs, so bought NPC styles were dropped (bald Jason after loading). This thread waits until the game
+// has built the tables and works out templates by group (the kit categories are not loaded yet); the tick later
+// refines them, which only the shop preview and pose use.
+// dev.215: the thread no longer swaps the tables itself. It finished exactly while the title read the last save
+// (Vodka 2026-12-16 01:08:48: the read began 0.4 s before, the game then said "couldn't load" and never got to the
+// save's inventory). The thread that reads the save now extends them itself, at its next item lookup.
 std::atomic<bool> g_early_stop{false};
+std::atomic<bool> g_tables_ready{false}; // templates worked out, the tables wait for the next item lookup
 HANDLE g_early_thread = nullptr;
 
 DWORD WINAPI early_extension_thread(void* param)
@@ -761,13 +765,17 @@ DWORD WINAPI early_extension_thread(void* param)
         if (steady < 5)
             continue;
         size_t total = 0;
-        work_out_style_templates(image_base, total, false);
+        {
+            std::lock_guard<SafeMutex> lock(g_extend_mutex);
+            work_out_style_templates(image_base, total, false);
+        }
         if (total == 0)
             continue;
         if (g_log)
             g_log("start: NPC style templates by group: " + std::to_string(total) + " of " +
-                  std::to_string(std::size(kVirtualStyleKits)));
-        extend_tables(image_base);
+                  std::to_string(std::size(kVirtualStyleKits)) +
+                  " (the tables are extended at the game's next item lookup)");
+        g_tables_ready.store(true, std::memory_order_release);
         return 0;
     }
     return 0;
@@ -811,6 +819,22 @@ bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key)
     }
     extend_tables_locked(image_base);
     return g_tables[2].db != nullptr;
+}
+
+bool extend_tables_on_game_thread(uintptr_t image_base)
+{
+    if (!image_base || !g_tables_ready.load(std::memory_order_acquire))
+        return false;
+    // Once: whatever happens in extend_tables_locked, the tick does any table that is left
+    if (!g_tables_ready.exchange(false, std::memory_order_acq_rel))
+        return false;
+    std::lock_guard<SafeMutex> lock(g_extend_mutex);
+    if (g_tables[2].db)
+        return false;
+    if (g_log)
+        g_log("start: the game looked up an item: the item tables are extended on its own thread");
+    extend_tables_locked(image_base);
+    return true;
 }
 
 void start_item_tables(uintptr_t image_base, void (*log)(const std::string&))

@@ -26,7 +26,8 @@ struct UiLabel {
 };
 static_assert(sizeof(UiLabel) == 24);
 
-// Starts a thread that extends the tables as soon as the game has built them (templates by kind of style).
+// Starts a thread that waits until the game has built the tables and works out templates by kind of style; the
+// tables are then extended by the game's own thread at its next item lookup (extend_tables_on_game_thread).
 void start_item_tables(uintptr_t image_base, void (*log)(const std::string&));
 void stop_item_tables();
 // From the VISE tick: works out the final templates (by kit category, once kit data has streamed in) and extends
@@ -35,6 +36,9 @@ void item_tables_tick(uintptr_t image_base);
 // From the item definition lookup when an NPC style is missing: extends the tables at once if the start thread has
 // not done it yet (a saved game read early). True when the lookup is worth asking again.
 bool extend_tables_on_lookup(uintptr_t image_base, uint32_t key);
+// From the item definition lookup, before the game's own lookup: once the start thread is ready, extends the tables
+// on the thread that looks items up (the one reading a save at the title), never beside it. True when it did.
+bool extend_tables_on_game_thread(uintptr_t image_base);
 // Developer aid: write every kit of the game's kit store here once the templates are worked out.
 void set_kit_dump_path(const std::wstring& path);
 // Hairstyle kits in the kit store that neither the game sells nor the mod lists (script thread).
