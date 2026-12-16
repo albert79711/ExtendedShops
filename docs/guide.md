@@ -113,6 +113,11 @@ can take a few seconds to fill; if a list looks short, leave the menu and open i
 
 ### Updating
 
+<p align="center">
+  <img src="screenshots/update-popup.jpg" alt="The mod's update window at game start" width="100%"><br>
+  <sub>The mod's update window at game start</sub>
+</p>
+
 Run the setup program; it keeps your settings and asks before it would install an older version over a newer
 one. At its start the setup asks GitHub for a newer setup and offers to update itself first (**Update** / **Cancel**;
 the download is checked against GitHub's SHA-256 and size). By hand: close the game and copy the release's `bin` folder over the old files. With `enable_plugin_watch = true`
@@ -168,7 +173,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 [Settings](#settings).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=2" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=3" alt="The mod's menu, opened from the game's pause menu" width="100%"><br>
   <sub>The mod's menu, opened from the game's pause menu: four presets and a page for every setting</sub>
 </p>
 
@@ -178,12 +183,12 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason"><br><sub>The NPCs tab at the barber: tiles with the mod's logo, here NPC Hairstyle 455 on Jason</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucia's hairstyles in Jason's barber, in a tab of their own"><br><sub>Lucia's hairstyles in Jason's barber, in a tab of their own</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 142 on Lucia"><br><sub>NPC hairstyles by length at the barber, tiles with the mod's logo, here NPC Hairstyle 142 on Lucia</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jason's hairstyles in Lucia's barber, in a tab of their own"><br><sub>Jason's hairstyles in Lucia's barber, in a tab of their own</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg" alt="One tile, several variants: D-pad up / down switches between them"><br><sub>One tile, several variants: D-pad up / down switches between them</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC face tattoo with the camera panel"><br><sub>An NPC face tattoo with the camera panel</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="An NPC neck tattoo with the camera panel"><br><sub>An NPC neck tattoo with the camera panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos in the tattoo studio, with its two tiles"><br><sub>Remove Mod Tattoos in the tattoo studio, with its two tiles</sub></td>
@@ -191,7 +196,7 @@ the mod's menu (pause menu → **ExtendedShops**) or in `ExtendedShops.ini`. Eve
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC piercings"><br><sub>NPC piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC grillz"><br><sub>NPC grillz</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz in the tattoo studio, with the mod's tiles"><br><sub>Grillz in the tattoo studio, with the mod's tiles</sub></td>
   </tr>
 </table>
 
@@ -331,7 +336,7 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 ### Removing the mod's styles again
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
+  <img src="screenshots/menu-remove.jpg" alt="The Remove styles page of the mod's menu takes the mod's styles off without a shop" width="100%"><br>
   <sub>The Remove styles page of the mod's menu takes the mod's styles off without a shop</sub>
 </p>
 
@@ -343,6 +348,11 @@ the next game start):
 |---|---|---|
 | Barber / hair salon | **Remove Mod Styles**, in the main list | one kind per tile: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (make-up and brows) |
 | Tattoo studio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, beside Grillz | one kind each; tattoos and piercings have a second tile that takes off **all** of them, the game's own too |
+
+<p align="center">
+  <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up at the barber" width="100%"><br>
+  <sub>Remove Mod Make-up at the barber</sub>
+</p>
 | Nail salon | **Remove Mod Nails**, a tab | nails |
 
 Highlight the tile to preview yourself without those styles, buy it (free) to take them off.
@@ -373,7 +383,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
   </tr>
 </table>
 
@@ -557,6 +567,13 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 
 ### Logs
 
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-status.jpg" alt="The Status page: what each part of the mod is doing"><br><sub>The Status page: what each part of the mod is doing</sub></td>
+    <td width="50%"><img src="screenshots/menu-logs.jpg" alt="The Logs page: the log files and the space they use"><br><sub>The Logs page: the log files and the space they use</sub></td>
+  </tr>
+</table>
+
 `ExtendedShops.log` holds the header (version, runner, game, character, settings), the core and every warning and
 error of all parts. Each part writes its own file in `logs\`: `shop`, `styles`, `random`, `convert`, `fit`, `ui`,
 `update`, `dev`, `reload` (hot reloads) and `install` (the install check). `logs\summary.txt` counts the lines and codes of each session and says how
@@ -622,7 +639,10 @@ player. Nothing is bought, and your own look comes back when you stop.
 3. Pick a tool and press <kbd>A</kbd> / <kbd>✕</kbd> / <kbd>Enter</kbd>. The menu closes, the camera turns to your
    character's face and the tool's panel opens. Every style is put on your character in turn.
 
-<!-- Picture: the Sort & check page of the mod's menu (docs/screenshots/menu-sort-check.jpg) -->
+<p align="center">
+  <img src="screenshots/menu-sort-check.jpg" alt="The Sort & check page of the mod's menu" width="100%"><br>
+  <sub>The Sort & check page of the mod's menu</sub>
+</p>
 
 The panel always lists its buttons at the bottom, for the controller or keyboard you use.
 
@@ -709,6 +729,11 @@ The mod sends nothing by itself. All buttons and details of both tools: [copy-ch
 
 > [!TIP]
 > Look at [Known issues](#known-issues) first; floating hair or misplaced grillz are known and depend on the style.
+
+<p align="center">
+  <img src="screenshots/menu-about.jpg" alt="The About page with Report a problem on GitHub" width="100%"><br>
+  <sub>The About page with Report a problem on GitHub</sub>
+</p>
 
 [Open an issue](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). The quickest way: in the mod's menu, **About** →
 **Report a problem on GitHub** packs `reports\ExtendedShops_report_<time>.zip` in `plugins\ExtendedShops\`: `report.txt` (version,

@@ -14,7 +14,7 @@ PICS = [
     ("screenshots/pause-menu.jpg", 0.5, 0.5, 1.0, 480, 270),        # 4 controls
     ("screenshots/hair-variants.jpg", 0.5, 0.5, 1.0, 480, 270),     # 5 hair variants
     ("screenshots/tattoo-camera.jpg", 0.5, 0.5, 1.0, 480, 270),     # 6 tattoo camera
-    ("screenshots/menu-help.jpg", 0.5, 0.5, 1.0, 480, 270),         # 7 help tab
+    ("screenshots/menu-remove.jpg", 0.5, 0.5, 1.0, 480, 270),         # 7 help tab
     ("screenshots/remove-tiles.jpg", 0.5, 0.5, 1.0, 480, 270),      # 8 remove tiles
     ("screenshots/barber-npc-tab.jpg", 0.5, 0.5, 1.0, 480, 270),    # 9 presets / settings
     ("screenshots/fit-before-after.jpg", 0.5, 0.5, 1.0, 480, 270),  # 10 conversion

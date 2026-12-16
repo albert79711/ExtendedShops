@@ -35,12 +35,12 @@
 <a name="funktionen"></a>
 
 <p align="center">
-  <img src="images/readme/features.de.jpg?v=5" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
+  <img src="images/readme/features.de.jpg?v=6" alt="Jeder Style in jedem Shop · Jason und Lucia · Über 5.000 NPC-Styles · Passend für deinen Körper · Zufalls-Look · Deine Regeln · Wie im Original · Jederzeit wieder weg" width="100%">
 </p>
 
 <p align="center">
-  <img src="screenshots/random-loop.gif" alt="Der Zufalls-Look in der Schleife" width="100%"><br>
-  <sub>Der Zufalls-Look: alle paar Sekunden ein neuer Look</sub>
+  <img src="screenshots/random-panel.jpg" alt="Das Feld des Zufalls-Looks" width="100%"><br>
+  <sub>Der Zufalls-Look: ein neuer Look auf Knopfdruck, mit eigenem Feld</sub>
 </p>
 
 <a name="installieren"></a>
@@ -102,12 +102,12 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
@@ -115,7 +115,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
   </tr>
 </table>
 

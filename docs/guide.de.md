@@ -117,6 +117,11 @@ zeigt, ein neuer Tab kann also ein paar Sekunden zum Füllen brauchen; wirkt ein
 
 ### Aktualisieren
 
+<p align="center">
+  <img src="screenshots/update-popup.jpg" alt="Das Update-Fenster des Mods beim Spielstart" width="100%"><br>
+  <sub>Das Update-Fenster des Mods beim Spielstart</sub>
+</p>
+
 Das Setup-Programm starten; es behält deine Einstellungen und fragt nach, bevor es eine ältere Version über eine
 neuere installieren würde. Beim Start fragt das Setup GitHub nach einem neueren Setup und bietet an, sich zuerst selbst
 zu aktualisieren (**Update** / **Cancel**; der Download wird gegen die SHA-256 und die Größe geprüft, die GitHub
@@ -175,7 +180,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 `ExtendedShops.ini`. Jeder Schalter steht unter [Einstellungen](#einstellungen).
 
 <p align="center">
-  <img src="screenshots/menu.jpg?v=2" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
+  <img src="screenshots/menu.jpg?v=3" alt="Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels" width="100%"><br>
   <sub>Das Menü des Mods, geöffnet aus dem Pause-Menü des Spiels: vier Voreinstellungen und eine Seite für jede Einstellung</sub>
 </p>
 
@@ -185,12 +190,12 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
 
 <table>
   <tr>
-    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason"><br><sub>Der NPCs-Tab beim Friseur: Kacheln mit dem Logo des Mods, hier NPC Hairstyle 455 an Jason</sub></td>
-    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab"><br><sub>Lucias Frisuren bei Jasons Friseur, in einem eigenen Tab</sub></td>
+    <td width="50%"><img src="screenshots/barber-npc-tab.jpg" alt="NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia"><br><sub>NPC-Frisuren nach Länge beim Friseur, Kacheln mit dem Logo des Mods, hier NPC Hairstyle 142 an Lucia</sub></td>
+    <td width="50%"><img src="screenshots/partner-tab.jpg" alt="Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab"><br><sub>Jasons Frisuren bei Lucias Friseur, in einem eigenen Tab</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/hair-variants.jpg" alt="Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen"><br><sub>Eine Kachel, mehrere Varianten: Steuerkreuz hoch / runter wechselt zwischen ihnen</sub></td>
-    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Gesichtstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Gesichtstattoo mit dem Kamera-Panel</sub></td>
+    <td width="50%"><img src="screenshots/tattoo-camera.jpg" alt="Ein NPC-Halstattoo mit dem Kamera-Panel"><br><sub>Ein NPC-Halstattoo mit dem Kamera-Panel</sub></td>
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/remove-tiles.jpg" alt="Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln"><br><sub>Remove Mod Tattoos im Tattoostudio, mit seinen zwei Kacheln</sub></td>
@@ -198,7 +203,7 @@ Einstellungen änderst du jederzeit im Menü des Mods (Pause-Menü → **Extende
   </tr>
   <tr>
     <td width="50%"><img src="screenshots/piercings.jpg" alt="NPC-Piercings"><br><sub>NPC-Piercings</sub></td>
-    <td width="50%"><img src="screenshots/grillz.jpg" alt="NPC-Grillz"><br><sub>NPC-Grillz</sub></td>
+    <td width="50%"><img src="screenshots/grillz.jpg" alt="Grillz im Tattoostudio, mit den Kacheln des Mods"><br><sub>Grillz im Tattoostudio, mit den Kacheln des Mods</sub></td>
   </tr>
 </table>
 
@@ -343,7 +348,7 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 ### Mod-Styles wieder entfernen
 
 <p align="center">
-  <img src="screenshots/menu-help.jpg?v=2" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
+  <img src="screenshots/menu-remove.jpg" alt="Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab" width="100%"><br>
   <sub>Die Seite Remove styles im Menü des Mods nimmt die Styles des Mods ohne Shop ab</sub>
 </p>
 
@@ -355,6 +360,11 @@ Spielstart ab):
 |---|---|---|
 | Friseur / Haarsalon | **Remove Mod Styles**, in der Hauptliste | je Kachel eine Art: **Remove Mod Hairstyles**, **Remove Mod Beards**, **Remove Mod Make-up** (Make-up und Brauen) |
 | Tattoostudio | **Remove Mod Tattoos**, **Remove Mod Piercings**, **Remove Mod Grillz**, neben Grillz | je eine Art; Tattoos und Piercings haben eine zweite Kachel, die **alle** abnimmt, auch die des Spiels |
+
+<p align="center">
+  <img src="screenshots/remove-makeup.jpg" alt="Remove Mod Make-up beim Friseur" width="100%"><br>
+  <sub>Remove Mod Make-up beim Friseur</sub>
+</p>
 | Nagelstudio | **Remove Mod Nails**, ein Tab | Nägel |
 
 Markieren zeigt dich in der Vorschau ohne diese Styles, Kaufen (kostenlos) nimmt sie ab.
@@ -386,7 +396,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="Die ExtendedShops-Zeile im Pause-Menü des Spiels"><br><sub>Die ExtendedShops-Zeile im Pause-Menü des Spiels</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=2" alt="Die Seite Conversion"><br><sub>Die Seite Conversion</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="Die Seite Conversion"><br><sub>Die Seite Conversion</sub></td>
   </tr>
 </table>
 
@@ -573,6 +583,13 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 
 ### Logs
 
+<table>
+  <tr>
+    <td width="50%"><img src="screenshots/menu-status.jpg" alt="Die Seite Status: was jeder Teil des Mods gerade tut"><br><sub>Die Seite Status: was jeder Teil des Mods gerade tut</sub></td>
+    <td width="50%"><img src="screenshots/menu-logs.jpg" alt="Die Seite Logs: die Logdateien und ihr Platz"><br><sub>Die Seite Logs: die Logdateien und ihr Platz</sub></td>
+  </tr>
+</table>
+
 `ExtendedShops.log` enthält den Kopf (Version, Runner, Spiel, Figur, Einstellungen), den Kern und jede Warnung und
 jeden Fehler aller Teile. Jeder Teil schreibt seine eigene Datei in `logs\`: `shop`, `styles`, `random`, `convert`,
 `fit`, `ui`, `update`, `dev`, `reload` (Hot Reloads) und `install` (die Installationsprüfung). `logs\summary.txt` zählt die Zeilen und Codes jeder Sitzung und
@@ -647,7 +664,10 @@ wenn du aufhörst.
    dreht sich zum Gesicht deiner Figur und das Feld des Werkzeugs geht auf. Deine Figur trägt einen Style nach dem
    anderen.
 
-<!-- Bild: die Seite Sort & check im Menü des Mods (docs/screenshots/menu-sort-check.jpg) -->
+<p align="center">
+  <img src="screenshots/menu-sort-check.jpg" alt="Die Seite Sort & check im Menü des Mods" width="100%"><br>
+  <sub>Die Seite Sort & check im Menü des Mods</sub>
+</p>
 
 Das Feld zeigt unten immer seine Tasten, für den Controller oder die Tastatur, die du benutzt. Die Texte im Spiel
 sind Englisch; hier stehen sie so, wie du sie siehst.
@@ -741,6 +761,11 @@ Der Mod selbst sendet nichts. Alle Tasten und Einzelheiten beider Werkzeuge: [co
 > [!TIP]
 > Schau vorher in die [Bekannten Probleme](#bekannte-probleme); schwebende Haare oder falsch sitzende Grillz sind
 > bekannt und hängen vom Style ab.
+
+<p align="center">
+  <img src="screenshots/menu-about.jpg" alt="Die Seite About mit Report a problem on GitHub" width="100%"><br>
+  <sub>Die Seite About mit Report a problem on GitHub</sub>
+</p>
 
 [Issue öffnen](https://github.com/iMex6K/ExtendedShops/issues/new?template=bug_report.yml). Am schnellsten: im Menü des Mods packt **About** →
 **Report a problem on GitHub** `reports\ExtendedShops_report_<Zeit>.zip` in `plugins\ExtendedShops\`: `report.txt` (Version, Runner,

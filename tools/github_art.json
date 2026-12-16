@@ -159,9 +159,9 @@
         "big_de": "Über 5.000",
         "shot": [
           "images/shots/feat-face-tattoo",
-          0.65,
+          0.62,
           0.4,
-          0.9
+          0.95
         ]
       },
       {
@@ -171,9 +171,9 @@
         "text_de": "Friseure, Tattoo- und Nagelstudios verkaufen alles. Gesperrte Styles sind frei.",
         "shot": [
           "screenshots/hair-variants",
-          0.62,
-          0.46,
-          0.66
+          0.55,
+          0.4,
+          0.8
         ]
       },
       {
@@ -183,9 +183,9 @@
         "text_de": "Jede Figur kann die Styles der anderen kaufen, in einem eigenen Tab.",
         "shot": [
           "screenshots/partner-tab",
-          0.6,
-          0.48,
-          0.68
+          0.55,
+          0.35,
+          0.8
         ]
       },
       {
@@ -197,7 +197,7 @@
           "images/shots/feat-same-hair-group",
           0.5,
           0.35,
-          0.8
+          0.75
         ]
       },
       {
@@ -207,9 +207,9 @@
         "text_de": "Ein komplett neuer Look auf Knopfdruck, kostenlos. Deiner kommt danach zurück.",
         "shot": [
           "screenshots/random-panel",
-          0.36,
-          0.5,
-          0.7
+          0.3,
+          0.35,
+          0.85
         ]
       },
       {
@@ -219,9 +219,9 @@
         "text_de": "Vier Voreinstellungen, Preise an oder aus, alles im Pause-Menü einstellbar.",
         "shot": [
           "screenshots/menu",
-          0.5,
-          0.4,
-          0.72
+          0.3,
+          0.3,
+          0.6
         ]
       },
       {
@@ -230,22 +230,22 @@
         "title_de": "Wie im Original",
         "text_de": "Gekauft, abgehakt und gespeichert wie die Styles des Spiels. Kein Trainer-Menü.",
         "shot": [
-          "screenshots/barber-npc-tab",
-          0.6,
-          0.42,
-          0.6
+          "screenshots/makeup-tabs",
+          0.5,
+          0.4,
+          0.8
         ]
       },
       {
         "title_en": "Off again any time",
-        "text_en": "One tile in the shop or the Help page takes the mod's styles off.",
+        "text_en": "One tile in the shop or the mod's menu takes the mod's styles off.",
         "title_de": "Jederzeit wieder weg",
-        "text_de": "Eine Kachel im Shop oder die Help-Seite nimmt die Styles des Mods wieder ab.",
+        "text_de": "Eine Kachel im Shop oder das Menü des Mods nimmt die Styles des Mods wieder ab.",
         "shot": [
           "screenshots/remove-tiles",
-          0.42,
-          0.5,
-          0.8
+          0.0,
+          0.8,
+          0.7
         ]
       }
     ]
