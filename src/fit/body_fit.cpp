@@ -241,7 +241,8 @@ std::string load_state(uint64_t hash)
 //   register <path>            RawStreamer GetEntryIndex (vtbl +0x2A8) + RegisterStreamingFile 0x258E220
 //   replace <hash64> <path>    the model's slot gets the file's handle (SetObjectHandle, SetResourceFlag) if not loaded
 //   kitmodel <kit> <from>=<to>  the kit's parts with model <from> point at <to> (1.1.3 copy research)
-//   ownkit <new> <kit> <from>=<to>  a new kit in store 0: the kit's record with own parts (<from> -> <to>)
+//   ownkit <new> <kit> <from>=<to> [<own base>]  a new kit in store 0: the kit's record with own parts
+//                              (<from> -> <to>), or a variant of an own base kit made before
 //   restore                    replaced slots get their own handles back, kitmodel parts their model, own kits go
 std::vector<std::pair<uint32_t, uint32_t>> g_replaced;   // str index, old handle
 std::vector<std::pair<uintptr_t, uint64_t>> g_kit_words; // kit part model word, its model before (kitmodel)
@@ -311,7 +312,9 @@ uintptr_t own_record_room(uintptr_t records, size_t bytes)
     return at;
 }
 // Inserts kit `fresh` into store 0 as a copy of `kit` whose parts draw `to` in place of `from`. Text for the log.
-std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to)
+// own_base: a variant keeps its own record and gets that own base kit (made before by this call) in place of its
+// game base kit; 0: the record gets own parts.
+std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to, uint32_t own_base)
 {
     uintptr_t stores = 0, records = 0, ctrl = 0;
     uint32_t groups = 0;
@@ -325,10 +328,7 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
         // a hot reload keeps the game's memory: the kit is there from the old copy
         std::lock_guard<std::mutex> l(g_own_kits_mx);
         g_own_kits[fresh] = kit;
-        // dev.234: an own kit an older build made keeps its base kit; it gets none, as add_own_kit does now
-        const uint32_t no_base = 0;
-        write_mem(kit_record(fresh) + 4, &no_base, 4);
-        return "the new kit is in the store already (from before a reload), known again as a copy, base kit cleared";
+        return "the new kit is in the store already (from before a reload), known again as a copy";
     }
     const uintptr_t rec = kit_record(kit);
     uint32_t cnt = 0;
@@ -380,12 +380,20 @@ std::string add_own_kit(uint32_t fresh, uint32_t kit, uint64_t from, uint64_t to
     if (first == kit)
         std::memcpy(r, &fresh, 4);
     const uintptr_t own_parts = mine + 0x58;
-    // no base kit: the look build draws a variant's base kit's parts, not the record's own (dev.233: Lucia drew the
-    // original model through base E0946339)
-    const uint32_t no_base = 0;
-    std::memcpy(r + 4, &no_base, 4);
-    std::memcpy(r + 8, &cnt, 4);
-    std::memcpy(r + 0x10, &own_parts, 8);
+    if (own_base) {
+        // dev.235: a variant without a base kit does not go into a look (dev.234 "not loaded?"), and with the game's
+        // base kit it draws that kit's parts (dev.233): the copy keeps the variant's form with an own base kit
+        std::memcpy(r + 4, &own_base, 4);
+    } else {
+        uint32_t own_count = 0;
+        std::memcpy(&own_count, r + 8, 4);
+        if (!own_count) {
+            const uint32_t no_base = 0;
+            std::memcpy(r + 4, &no_base, 4);
+        }
+        std::memcpy(r + 8, &cnt, 4);
+        std::memcpy(r + 0x10, &own_parts, 8);
+    }
     std::memcpy(reinterpret_cast<void*>(own_parts), pp.data(), pp.size());
     std::memcpy(reinterpret_cast<void*>(mine), r, sizeof r);
     const uint32_t idx = uint32_t((mine - records) / 0x58);
@@ -422,10 +430,10 @@ void stream_test_line(const char* line)
     char cmd[16] = {}, a[300] = {}, b[300] = {};
     const int n = sscanf(line, "%15s %299s %299s", cmd, a, b);
     char out[700];
-    unsigned fresh = 0, kit = 0;
+    unsigned fresh = 0, kit = 0, own_base = 0;
     unsigned long long from = 0, to = 0;
-    if (!strcmp(cmd, "ownkit") && sscanf(line, "%*s %x %x %llx=%llx", &fresh, &kit, &from, &to) == 4) {
-        snprintf(out, sizeof out, "stream test: ownkit: %s", add_own_kit(fresh, kit, from, to).c_str());
+    if (!strcmp(cmd, "ownkit") && sscanf(line, "%*s %x %x %llx=%llx %x", &fresh, &kit, &from, &to, &own_base) >= 4) {
+        snprintf(out, sizeof out, "stream test: ownkit: %s", add_own_kit(fresh, kit, from, to, own_base).c_str());
     } else if (n >= 2 && !strcmp(cmd, "register")) {
         const uint32_t raw = raw_entry(a);
         uint32_t str = 0xFFFFFFFF;
