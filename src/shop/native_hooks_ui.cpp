@@ -214,6 +214,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
             using Getter = uintptr_t (*)(void*);
             const uintptr_t size = reinterpret_cast<Getter>(vtable[kSizeSlot])(source);
             if (size == 8 || size == 1) { // also with the logo off: the tile's style is asked for (kit loading)
+                const HookTimer tile_timer(Timed::MenuBindingTile);
                 const int tile =
                     mark_tile_picture(reinterpret_cast<void*>(reinterpret_cast<Getter>(vtable[kAddressSlot])(source)),
                                       size, mod_picture_key());
@@ -237,6 +238,7 @@ uint64_t detour_bind_value(void* binding, void* source, uint32_t flags, void* a4
         const uint64_t now = GetTickCount64();
         uint64_t due = next.load(std::memory_order_relaxed);
         if (now >= due && next.compare_exchange_strong(due, now + 3000)) {
+            const HookTimer round_timer(Timed::MenuBindingRound);
             std::string line = tile_picture_counts();
             if (!mod_picture_key())
                 line += "; the logo's picture key is NOT set";

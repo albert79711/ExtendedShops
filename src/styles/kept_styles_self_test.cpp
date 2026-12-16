@@ -1,6 +1,9 @@
 // Developer self-tests and the kit probe (run from the menu or a request file).
 #include "styles/kept_styles_internal.hpp"
 
+#include "dev/dev_triggers.hpp"
+#include "game/mod_files.hpp"
+
 namespace extshops {
 
 namespace {
@@ -600,5 +603,50 @@ void run_self_test(const vise::Host& host, EntityHandle ped, uint32_t model)
 }
 
 uint64_t g_verify_at = 0; // a moment after the mod dressed the player: note which kept styles did go on
+
+// 1.1.3 per-character copies (developer=1, Nico 2026-12-16 07:02 local: "give all NPCs and both characters the same
+// hairstyle"): same_style.request "<kit for male bodies> <kit for female bodies>" dresses every human NPC of the
+// ped pool with the kit of its body, one at a time through the guard's job, at most 60.
+void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t model)
+{
+    static std::vector<std::pair<EntityHandle, uint32_t>> queue;
+    static size_t dressed = 0, total = 0;
+    if (!dev_triggers())
+        return;
+    if (queue.empty()) {
+        const std::wstring file = mod_folder() + L"same_style.request";
+        FILE* f = _wfopen(file.c_str(), L"r");
+        if (!f)
+            return;
+        unsigned male = 0, female = 0;
+        const int n = fscanf(f, "%x %x", &male, &female);
+        fclose(f);
+        DeleteFileW(file.c_str());
+        std::vector<EntityHandle> peds;
+        uint32_t size_read[2] = {};
+        if (n != 2 || !peds_in_pool_of(player, peds, size_read)) {
+            log("same style test: request not understood or ped pool not read");
+            return;
+        }
+        for (const EntityHandle& ped : peds) {
+            const uint32_t m = entity_model(host, ped);
+            if (ped == player || !m || m == model || m == 0x1545B75Du || m == 0x3F959856u)
+                continue;
+            const int body = npc_body(host, ped);
+            if (body && queue.size() < 60)
+                queue.push_back({ped, body == 2 ? male : female});
+        }
+        dressed = 0;
+        total = queue.size();
+        log("same style test: %zu NPCs of %zu peds get kit %08X (male) / %08X (female)", total, peds.size(), male,
+            female);
+        return;
+    }
+    if (!npc_guard_dress(queue.front().first, 0, queue.front().second, "same style test"))
+        return; // the guard is busy: next tick
+    queue.erase(queue.begin());
+    if (++dressed == total)
+        log("same style test: %zu NPCs dressed", dressed);
+}
 
 } // namespace extshops

@@ -3198,6 +3198,11 @@ bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
             log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit,
                 on ? "IS" : "is NOT", worn.size());
             body_fit_probe_end(probe_kit);
+            if (body_fit_probe_keeps()) {
+                log("convert probe: done, kit %08X stays on", probe_kit);
+                probe_kit = 0;
+                return false;
+            }
             take_style_off_ped(ped, probe_kit);
             if (probe_was_worn)
                 g_put_on_extra.push_back(probe_kit);
@@ -4486,8 +4491,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     unmark_game_hair_beside_kept_hair(model);
     if (park_companions_styles_with_old_shape(host, model))
         return;
-    tick_step("look: body fit lists, shop ped");
+    tick_step("look: body fit lists");
     tell_body_fit_both_characters_styles(model);
+    tick_step("look: shop preview, shop ped, tied hair");
     show_refitted_style_in_shop_preview(ped, model);
     watch_shop_ped();
     tied_hair_tick(ped, model);
@@ -4498,6 +4504,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         shop_priority_tick(host, ped, model);
     if (!g_in_loading)
         npc_guard_tick(host, ped, model);
+    if (!g_in_loading)
+        same_style_test_tick(host, ped, model);
     if (!g_in_loading)
         report_who_holds_busy_slots(host, ped);
     tick_step("look: other character, previews");

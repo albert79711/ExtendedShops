@@ -198,7 +198,7 @@ void tell_hits(bool all)
     }
     g_busy.clear(std::memory_order_release);
     for (const Hit& h : copy) {
-        char line[400];
+        char line[500];
         int at = 0;
         if (h.what == 1)
             at = snprintf(line, sizeof line, "Find %016llX -> index %08X", static_cast<unsigned long long>(h.key),
@@ -617,9 +617,83 @@ std::atomic<bool> g_ped_context_on{false};
 double g_ped_context_left = 0.0;
 size_t g_look_objects_told = 0;
 
+// look body (1.1.3): does a look object name the body it is built for? "look_body.request" scans each new look
+// object for 120 s for the two characters' model hashes and keeps the places it found them at.
+struct LookBodySeen {
+    std::atomic<uintptr_t> look{0};
+    uint32_t jason[4] = {}, lucia[4] = {}; // offsets (+4 so 0 means none)
+    uint64_t words[4] = {};                // +0xB0 .. +0xC8
+    uint8_t store = 0;                     // +0x10C
+    uint32_t french_crop = 0;              // offset+4 of kit A0803A27 in the object (the test hair)
+    uint64_t at_ms = 0;
+    char owner = 0;        // 'J' / 'L': a kit only that character wears hangs off the object
+    uint32_t owner_at = 0; // the pointer's offset
+    std::atomic<bool> ready{false};
+};
+std::array<LookBodySeen, 400> g_look_bodies;
+std::atomic<bool> g_look_body_on{false};
+size_t g_look_bodies_told = 0;
+
+void scan_look_for_body(uintptr_t at)
+{
+    for (LookBodySeen& s : g_look_bodies) {
+        uintptr_t expected = 0;
+        if (s.look.load(std::memory_order_relaxed) == at)
+            return;
+        if (!s.look.compare_exchange_strong(expected, at))
+            continue;
+        std::array<uint8_t, 0x1000> b{};
+        SIZE_T got = 0;
+        ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), b.data(), b.size(), &got);
+        int nj = 0, nl = 0;
+        for (size_t o = 0; o + 4 <= got; o += 4) {
+            uint32_t v = 0;
+            std::memcpy(&v, b.data() + o, 4);
+            if (v == 0x1545B75Du && nj < 4)
+                s.jason[nj++] = uint32_t(o + 4);
+            if (v == 0x3F959856u && nl < 4)
+                s.lucia[nl++] = uint32_t(o + 4);
+            if (v == 0xA0803A27u && !s.french_crop)
+                s.french_crop = uint32_t(o + 4);
+        }
+        // dev.240: the kit list hangs off the object: one pointer step, looking for a kit only Jason (B6FB7B39) or
+        // only Lucia (36E0CEE5, 4183C2DD) wears in this save
+        for (size_t o = 0; o + 8 <= got && o < 0x800 && !s.owner; o += 8) {
+            uint64_t p = 0;
+            std::memcpy(&p, b.data() + o, 8);
+            if (p < 0x10000 || p > 0x7FFFFFFFFFFF || (p & 3))
+                continue;
+            std::array<uint8_t, 0x600> c{};
+            SIZE_T n = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(p), c.data(), c.size(), &n))
+                continue;
+            for (size_t q = 0; q + 4 <= n; q += 4) {
+                uint32_t v = 0;
+                std::memcpy(&v, c.data() + q, 4);
+                if (v == 0xB6FB7B39u)
+                    s.owner = 'J';
+                else if (v == 0x36E0CEE5u || v == 0x4183C2DDu)
+                    s.owner = 'L';
+                if (s.owner) {
+                    s.owner_at = uint32_t(o);
+                    break;
+                }
+            }
+        }
+        if (got >= 0x110) {
+            std::memcpy(s.words, b.data() + 0xB0, sizeof s.words);
+            s.store = b[0x10C];
+        }
+        s.at_ms = GetTickCount64();
+        s.ready = true;
+        return;
+    }
+}
+
 void detour_look_build(void* look)
 {
     GameCallMark mark("dev", "ped context: look build");
+
     if (g_ped_context_on.load(std::memory_order_relaxed)) {
         g_look_calls.fetch_add(1, std::memory_order_relaxed);
         const uintptr_t at = reinterpret_cast<uintptr_t>(look);
@@ -637,6 +711,9 @@ void detour_look_build(void* look)
     t_look_object = look;
     g_orig_look_build(look);
     t_look_object = before;
+    // dev.238: read after the build (at its start the object was still empty, dev.237)
+    if (g_look_body_on.load(std::memory_order_relaxed))
+        scan_look_for_body(reinterpret_cast<uintptr_t>(look));
 }
 
 std::atomic<uint64_t> g_context_hash{0};
@@ -816,6 +893,214 @@ void describe_marked_object(uintptr_t obj)
     }
     log("ped context: from the object to the ped:" + (links.empty() ? std::string(" none") : links));
     find_paths_from_ped(ped, obj);
+}
+
+// kit swap (1.1.3): the look build resolves each kit of a look in 0x278F750 (look, ..., kit object, ...), the kit
+// object's hash at +0x50. The look object names its body at +0xB0 (female 3639210EAB791B13, male AE1C116888BE974A,
+// dev.240: Lucia's and Jason's looks). "kit_swap.request" lines "<kit> <own kit for female bodies> <own kit for male
+// bodies>" (0: none) let that call resolve the own kit for the body; the kit object gets its own hash back after it,
+// so whatever reads the ped's kits later (the save, the mod) sees the game's kit.
+constexpr uint32_t kResolveKitRva = 0x278F750;
+constexpr uint8_t kResolveKitCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53};
+constexpr uint64_t kFemaleLookKey = 0x3639210EAB791B13ull, kMaleLookKey = 0xAE1C116888BE974Aull;
+using ResolveKit = uint64_t (*)(uint8_t*, void*, void*, void*, void*, void*, void*, void*, void*, uint8_t*, uint64_t);
+ResolveKit g_orig_resolve_kit = nullptr;
+struct KitSwap {
+    uint32_t kit = 0, female = 0, male = 0;
+    bool keep = false; // dev.243: the kit object keeps the own kit after the call (is it read again later?)
+};
+std::array<KitSwap, 64> g_kit_swaps{};
+std::atomic<size_t> g_kit_swap_count{0};
+std::atomic<uint32_t> g_kit_swapped_female{0}, g_kit_swapped_male{0}, g_kit_swap_no_body{0};
+std::atomic<uint64_t> g_kit_swap_other_key{0};
+std::atomic<uint32_t> g_kit_swap_from_build{0};
+std::atomic<uintptr_t> g_kit_swap_first{0}, g_kit_swap_build{0}; // research: the first argument and the build's look
+std::atomic<uint32_t> g_kit_swap_store{
+    0}; // research: the kit store the call looks the kit up in (first argument +0x10C)
+
+uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8,
+                            void* a9, uint8_t* kit_object, uint64_t a11)
+{
+    GameCallMark mark("dev", "kit swap: resolve kit");
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    uint32_t own = 0, kit = 0;
+    bool keep = false;
+    if (n && kit_object && look) {
+        kit = *reinterpret_cast<uint32_t*>(kit_object + 0x50);
+        for (size_t i = 0; i < n; ++i)
+            if (g_kit_swaps[i].kit == kit) {
+                // dev.242: the first argument holds no key (0 in dev.241): the look object of the build this
+                // thread runs (0x2795BD0, t_look_object) is asked
+                uint64_t key = *reinterpret_cast<uint64_t*>(look + 0xB0);
+                g_kit_swap_first.store(reinterpret_cast<uintptr_t>(look), std::memory_order_relaxed);
+                g_kit_swap_build.store(reinterpret_cast<uintptr_t>(t_look_object), std::memory_order_relaxed);
+                g_kit_swap_store.store(look[0x10C], std::memory_order_relaxed);
+                keep = g_kit_swaps[i].keep;
+                if (!key && t_look_object) {
+                    key = *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0);
+                    g_kit_swap_from_build.fetch_add(1, std::memory_order_relaxed);
+                }
+                if (key == kFemaleLookKey) {
+                    own = g_kit_swaps[i].female;
+                    g_kit_swapped_female.fetch_add(own ? 1 : 0, std::memory_order_relaxed);
+                } else if (key == kMaleLookKey) {
+                    own = g_kit_swaps[i].male;
+                    g_kit_swapped_male.fetch_add(own ? 1 : 0, std::memory_order_relaxed);
+                } else {
+                    g_kit_swap_no_body.fetch_add(1, std::memory_order_relaxed);
+                    g_kit_swap_other_key.store(key, std::memory_order_relaxed);
+                }
+                break;
+            }
+    }
+    if (!own)
+        return g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
+    *reinterpret_cast<uint32_t*>(kit_object + 0x50) = own;
+    const uint64_t r = g_orig_resolve_kit(look, a2, a3, a4, a5, a6, a7, a8, a9, kit_object, a11);
+    if (!keep)
+        *reinterpret_cast<uint32_t*>(kit_object + 0x50) = kit;
+    return r;
+}
+
+// dev.262: the resolve call alone left Lucia bald (dev.261, Nico 07:53 and 08:02): the kit object was already filled
+// from the game kit's record (0x3E4AB30, its only caller is the look build's 0x2791FA0), so the copy model was never
+// asked for. Here the kit object is filled from the own kit's record in the first place.
+constexpr uint32_t kFillKitObjectRva = 0x3E4AB30;
+constexpr uint8_t kFillKitObjectCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53};
+using FillKitObject = uint64_t (*)(uint32_t, uint32_t, uint32_t, uint8_t*);
+FillKitObject g_orig_fill_kit_object = nullptr;
+std::atomic<uint32_t> g_kit_fill_female{0}, g_kit_fill_male{0}, g_kit_fill_no_key{0};
+
+uint32_t own_kit_for_build(uint32_t kit)
+{
+    const size_t n = g_kit_swap_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_kit_swaps[i].kit == kit) {
+            const uint64_t key =
+                t_look_object ? *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0) : 0;
+            if (key == kFemaleLookKey) {
+                g_kit_fill_female.fetch_add(g_kit_swaps[i].female ? 1 : 0, std::memory_order_relaxed);
+                return g_kit_swaps[i].female;
+            }
+            if (key == kMaleLookKey) {
+                g_kit_fill_male.fetch_add(g_kit_swaps[i].male ? 1 : 0, std::memory_order_relaxed);
+                return g_kit_swaps[i].male;
+            }
+            g_kit_fill_no_key.fetch_add(1, std::memory_order_relaxed);
+            return 0;
+        }
+    return 0;
+}
+
+uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t a3, uint8_t* kit_object)
+{
+    GameCallMark mark("dev", "kit swap: fill kit object");
+    const uint32_t own = own_kit_for_build(kit);
+    return g_orig_fill_kit_object(store, own ? own : kit, a3, kit_object);
+}
+
+void kit_swap_tick()
+{
+    const std::wstring path = g_dir + L"kit_swap.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        size_t n = g_kit_swap_count.load();
+        char text[128];
+        while (n < g_kit_swaps.size() && fgets(text, sizeof text, f)) {
+            unsigned kit = 0, female = 0, male = 0;
+            char word[16] = {};
+            if (sscanf(text, "%x %x %x %15s", &kit, &female, &male, word) < 3)
+                continue;
+            // a kit already listed is changed in place, so "keep" can be switched on without a reload
+            size_t i = 0;
+            while (i < n && g_kit_swaps[i].kit != kit)
+                ++i;
+            g_kit_swaps[i] = {kit, female, male, strcmp(word, "keep") == 0};
+            if (i == n)
+                g_kit_swap_count.store(++n, std::memory_order_release);
+        }
+        fclose(f);
+        DeleteFileW(path.c_str());
+        if (!g_orig_look_build)
+            log(std::string("kit swap: look build hook ") +
+                (hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                                     &g_orig_look_build)
+                     ? "on"
+                     : "not placed"));
+        if (!g_orig_resolve_kit) {
+            const bool ok = hook_store_function(kResolveKitRva, kResolveKitCode, sizeof kResolveKitCode,
+                                                &detour_resolve_kit, &g_orig_resolve_kit);
+            log(std::string("kit swap: resolve hook ") + (ok ? "on" : "not placed"));
+        }
+        if (!g_orig_fill_kit_object) {
+            const bool ok = hook_store_function(kFillKitObjectRva, kFillKitObjectCode, sizeof kFillKitObjectCode,
+                                                &detour_fill_kit_object, &g_orig_fill_kit_object);
+            log(std::string("kit swap: kit object hook ") + (ok ? "on" : "not placed"));
+        }
+        log("kit swap: " + std::to_string(n) + " kits swapped per body");
+        return;
+    }
+    const uint32_t f = g_kit_swapped_female.exchange(0), m = g_kit_swapped_male.exchange(0),
+                   x = g_kit_swap_no_body.exchange(0);
+    if (f || m || x) {
+        char line[400];
+        snprintf(line, sizeof line,
+                 "kit swap: own kits resolved for %u female and %u male looks; %u looks of another body (key %016llX); "
+                 "%u keys from the build's look object (last first argument %llX, build look %llX, kit store %u)",
+                 f, m, x, (unsigned long long)g_kit_swap_other_key.load(), g_kit_swap_from_build.exchange(0),
+                 (unsigned long long)g_kit_swap_first.load(), (unsigned long long)g_kit_swap_build.load(),
+                 g_kit_swap_store.load());
+        log(line);
+    }
+    const uint32_t ff = g_kit_fill_female.exchange(0), fm = g_kit_fill_male.exchange(0),
+                   fx = g_kit_fill_no_key.exchange(0);
+    if (ff || fm || fx)
+        log("kit swap: kit objects filled from own kits for " + std::to_string(ff) + " female and " +
+            std::to_string(fm) + " male looks; " + std::to_string(fx) + " without a body key yet");
+}
+
+void look_body_tick()
+{
+    const std::wstring path = g_dir + L"look_body.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        fclose(f);
+        DeleteFileW(path.c_str());
+        if (!g_orig_look_build) {
+            const bool ok = hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode,
+                                                &detour_look_build, &g_orig_look_build);
+            log(std::string("look body: look build hook ") + (ok ? "on" : "not placed"));
+            if (!ok)
+                return;
+        }
+        for (LookBodySeen& s : g_look_bodies) {
+            s.ready = false;
+            s.look = 0;
+            s.owner = 0;
+            s.owner_at = 0;
+            s.french_crop = 0;
+        }
+        g_look_bodies_told = 0;
+        g_look_body_on = true;
+        log("look body: scanning new look objects");
+        return;
+    }
+    for (; g_look_bodies_told < g_look_bodies.size() && g_look_bodies[g_look_bodies_told].ready.load();
+         ++g_look_bodies_told) {
+        const LookBodySeen& s = g_look_bodies[g_look_bodies_told];
+        char line[500];
+        snprintf(
+            line, sizeof line,
+            "look body: look %llX: Jason's model at +%X +%X +%X, Lucia's at +%X +%X +%X (0 = none, offset+4); "
+            "+B0 %016llX %016llX %016llX %016llX, +10C %u, French Crop at +%X, %llu ms ago, owner %c (pointer at +%X)",
+            (unsigned long long)s.look.load(), s.jason[0], s.jason[1], s.jason[2], s.lucia[0], s.lucia[1], s.lucia[2],
+            (unsigned long long)s.words[0], (unsigned long long)s.words[1], (unsigned long long)s.words[2],
+            (unsigned long long)s.words[3], s.store, s.french_crop, (unsigned long long)(GetTickCount64() - s.at_ms),
+            s.owner ? s.owner : '-', s.owner_at);
+        log(line);
+    }
+    if (g_look_bodies_told == g_look_bodies.size() && g_look_body_on) {
+        g_look_body_on = false;
+        log("look body: done");
+    }
 }
 
 void ped_context_tick(double dt)
@@ -1118,6 +1403,68 @@ uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
     return g_orig_model_data(hash, flags);
 }
 
+// ---- strand LODs of copies: 0x2BD1980(out, strand hash) finds a strand's LOD hashes ({pointer, count 3}); a line
+// "lods <copy strand> <original strand> <copy lod1> <copy lod2> <copy lod3>" in model_data.request answers for the
+// copy with its own LODs.
+constexpr uint32_t kStrandLodsRva = 0x2BD1980;
+constexpr uint8_t kStrandLodsCode[] = {0x56, 0x57, 0x44, 0x8B, 0x0D};
+struct StrandLodList {
+    void* items;
+    uint32_t count, pad;
+};
+using StrandLods = void (*)(StrandLodList*, uint64_t);
+struct CopyLods {
+    uint64_t copy = 0;
+    uint64_t lods[3] = {};
+};
+std::array<CopyLods, 64> g_copy_lods{};
+std::atomic<size_t> g_copy_lods_count{0};
+std::atomic<uint32_t> g_lods_answers{0};
+StrandLods g_orig_strand_lods = nullptr;
+
+void detour_strand_lods(StrandLodList* out, uint64_t hash)
+{
+    GameCallMark mark("dev", "copy entries: strand lods");
+    const size_t n = g_copy_lods_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_copy_lods[i].copy == hash) {
+            g_lods_answers.fetch_add(1, std::memory_order_relaxed);
+            out->items = g_copy_lods[i].lods;
+            out->count = 3;
+            out->pad = 0;
+            return;
+        }
+    g_orig_strand_lods(out, hash);
+}
+
+void add_copy_lods(const char* line)
+{
+    if (!g_orig_strand_lods) {
+        const bool ok = hook_store_function(kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode,
+                                            &detour_strand_lods, &g_orig_strand_lods);
+        log(std::string("model data: strand lod hook ") + (ok ? "on" : "not placed"));
+        if (!ok)
+            return;
+    }
+    unsigned long long copy = 0, orig = 0, l1 = 0, l2 = 0, l3 = 0;
+    const size_t n = g_copy_lods_count.load();
+    if (sscanf(line, "lods %llx %llx %llx %llx %llx", &copy, &orig, &l1, &l2, &l3) != 5 || n >= g_copy_lods.size())
+        return;
+    StrandLodList list{};
+    g_orig_strand_lods(&list, orig);
+    g_copy_lods[n] = {copy, {l1, l2, l3}};
+    g_copy_lods_count.store(n + 1, std::memory_order_release);
+    char t[200];
+    uint64_t first = 0;
+    if (list.items && list.count)
+        read_bytes(reinterpret_cast<uintptr_t>(list.items), &first, 8);
+    snprintf(t, sizeof t, "model data: strand %016llX gets lods like %016llX (original: %u lods, first %016llX)", copy,
+             orig, list.count, static_cast<unsigned long long>(first));
+    log(t);
+}
+
+void add_model_data(const char* line);
+
 void add_model_data(const char* line)
 {
     std::istringstream in(line);
@@ -1167,6 +1514,9 @@ void model_data_tick()
     const uint32_t answers = g_model_data_answers.exchange(0);
     if (answers)
         log("model data: " + std::to_string(answers) + " lookups answered for copies");
+    const uint32_t lods = g_lods_answers.exchange(0);
+    if (lods)
+        log("model data: " + std::to_string(lods) + " strand lod lookups answered for copies");
     const std::wstring path = g_dir + L"model_data.request";
     FILE* f = _wfopen(path.c_str(), L"r");
     if (!f)
@@ -1177,8 +1527,12 @@ void model_data_tick()
         log(std::string("model data: hook ") + (ok ? "on" : "not placed"));
     }
     char line[600];
-    while (g_orig_model_data && fgets(line, sizeof line, f))
-        add_model_data(line);
+    while (g_orig_model_data && fgets(line, sizeof line, f)) {
+        if (!std::strncmp(line, "lods ", 5))
+            add_copy_lods(line);
+        else
+            add_model_data(line);
+    }
     fclose(f);
     DeleteFileW(path.c_str());
 }
@@ -1204,14 +1558,26 @@ void store_trace_tick(double dt)
 {
     if (!g_base || !dev_triggers())
         return;
-    hash_scan_tick();
-    page_watch_tick(dt);
-    copy_entries_tick();
-    registry_lookup_tick();
-    model_data_tick();
-    ped_context_tick(dt);
+    // 1.1.3-dev.251: the request files are looked for twice a second, not every frame (seven file opens a frame
+    // cost ~27 ms a second with developer=1); a running scan or watch goes on every frame.
+    static double since_files = 0.0;
+    const bool files_due = (since_files += dt) >= 0.5;
+    if (files_due)
+        since_files = 0.0;
+    if (files_due || g_scanning)
+        hash_scan_tick();
+    if (files_due || g_handler)
+        page_watch_tick(g_handler ? dt : 0.5);
+    if (files_due) {
+        copy_entries_tick();
+        registry_lookup_tick();
+        model_data_tick();
+        ped_context_tick(0.5);
+        look_body_tick();
+        kit_swap_tick();
+    }
     if (!g_running) {
-        if (read_request())
+        if (files_due && read_request())
             start_trace();
         return;
     }

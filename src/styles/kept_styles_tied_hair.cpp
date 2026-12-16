@@ -40,6 +40,8 @@ std::vector<uint32_t> take_beard_note(uint32_t model)
 // Script thread: kits_of_item reads the game's outfit records (cached there).
 bool is_hair_kit(uint32_t kit)
 {
+    if (const uint32_t copied = body_fit_kit_copied_by(kit))
+        kit = copied; // an own kit is hair when the kit it copies is
     std::lock_guard<SafeMutex> g(g_tied_mutex);
     if (!g_hair_kit_set_made && outfit_calls_ready()) {
         g_hair_kit_set_made = true;

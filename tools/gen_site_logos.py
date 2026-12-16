@@ -2,7 +2,6 @@
 """Makes the page's logos as SVG paths (no font needed to show them), in the plain style of the game's sports brands:
 capitals, slanted, nothing else.
   docs/images/site/logo-word.svg   EXTENDEDSHOPS in one line (the page's top bar)
-  docs/images/site/logo-stack.svg  EXTENDED / SHOPS on two lines with a pink dot (the first view, banners)
   docs/images/site/logo-mark.svg   ES in a slanted frame with the name beside it (the footer)
   docs/images/site/icon.svg        ES in its frame alone (the browser tab)
 Font: Inter Display (SIL Open Font License), from the system or the folder given:
@@ -67,20 +66,6 @@ def main():
     word = Word("InterDisplay-ExtraBold.otf", "EXTENDEDSHOPS", 100)
     x0, y0, x1, y1 = word.bounds
     svg("logo-word.svg", x1 - x0 + 2 * pad, y1 - y0 + 2 * pad, [word.path(pad - x0, pad - y0, WHITE)])
-
-    top = Word("InterDisplay-Black.otf", "EXTENDED", 100)
-    low = Word("InterDisplay-Black.otf", "SHOPS", 100)
-    line = 86  # tight lines, like a sports print
-    shift = SLANT * line  # the second line starts further left, under the slant
-    left = min(top.bounds[0] + shift, low.bounds[0])
-    dot = 15
-    dot_x = low.bounds[2] + 10 + dot
-    width = max(top.bounds[2] + shift, dot_x + dot) - left + 2 * pad
-    height = line + low.bounds[3] - top.bounds[1] + 2 * pad
-    base = pad - top.bounds[1]
-    svg("logo-stack.svg", width, height, [
-        top.path(pad - left + shift, base, WHITE), low.path(pad - left, base + line, WHITE),
-        f'<circle cx="{pad - left + dot_x:.1f}" cy="{base + line - dot:.1f}" r="{dot}" fill="{PINK}"/>'])
 
     letters = Word("InterDisplay-Black.otf", "ES", 120)
     lx0, ly0, lx1, ly1 = letters.bounds
