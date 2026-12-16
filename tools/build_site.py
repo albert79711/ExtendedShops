@@ -183,6 +183,9 @@ def main():
                         os.path.join(out, "fonts", f"Roboto-{weight}.ttf"))
     shutil.copyfile(os.path.join(ROOT, "assets", "fonts", "Roboto-LICENSE.txt"),
                     os.path.join(out, "fonts", "Roboto-LICENSE.txt"))
+    # Anton: the condensed caps of the game's controls line at the bottom right
+    for name in ("Anton-Regular.woff2", "Anton-OFL.txt"):
+        shutil.copyfile(os.path.join(ROOT, "assets", "logo", "fonts", name), os.path.join(out, "fonts", name))
     open(os.path.join(out, ".nojekyll"), "w").close()
     print(f"build_site: {version}, {pictures} pictures -> {out}")
 

@@ -92,20 +92,23 @@
   </div>
 </header>
 
-<!-- the page's menu, drawn like the game's tab strip: a slanted plate that floats over the scenes, the shown section lit -->
-<nav class="menu-strip">
-  <div class="menu-plate">
-    <a href="#" class="menu-logo"><img src="images/site/logo-word.svg" alt="ExtendedShops" class="h-4 w-auto"></a>
-    <span class="key-dark hidden sm:inline-grid">LB</span>
-    <a class="tab" href="#features">Features</a>
-    <a class="tab" href="#screenshots">Screenshots</a>
-    <a class="tab" href="#presets">Presets</a>
-    <a class="tab" href="#install">Install</a>
-    <a class="tab" href="#new">What's new</a>
-    <a class="tab" href="#known-issues">Known issues</a>
-    <a class="tab" href="#faq">FAQ</a>
-    <a class="tab" href="#help">Help</a>
-    <span class="key-dark hidden sm:inline-grid">RB</span>
+<!-- the page's menu, drawn like GTA VI's pause menu: a dark panel on the left, the mark on top, a line icon per
+     section, the section in view lit as a white bar that fades out to the right and slides along -->
+<button class="side-open" type="button" aria-controls="side" aria-expanded="false" aria-label="Menu">
+  <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+</button>
+<nav id="side" class="side" aria-label="Sections">
+  <a href="#" class="side-head"><img src="images/site/logo-outline.svg" alt="ExtendedShops"></a>
+  <div class="side-list">
+    <span class="side-light" aria-hidden="true"></span>
+    <a class="side-item" href="#features"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Features</span></a>
+    <a class="side-item" href="#screenshots"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg><span>Screenshots</span></a>
+    <a class="side-item" href="#presets"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><circle cx="5" cy="15" r="2.2" fill="currentColor"/><circle cx="12" cy="8" r="2.2" fill="currentColor"/><circle cx="19" cy="13" r="2.2" fill="currentColor"/></svg><span>Presets</span></a>
+    <a class="side-item" href="#install"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Install</span></a>
+    <a class="side-item" href="#new"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9 21 9.5 16 14l1.6 6.5L12 17l-5.6 3.5L8 14 3 9.5 9.5 9z"/></svg><span>What's new</span></a>
+    <a class="side-item" href="#known-issues"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg><span>Known issues</span></a>
+    <a class="side-item" href="#faq"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.6 2.6 0 1 1 3.6 2.4c-.7.3-1.1.9-1.1 1.6v.5M12 17v.01"/></svg><span>FAQ</span></a>
+    <a class="side-item" href="#help"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg><span>Help</span></a>
   </div>
 </nav>
 
@@ -411,8 +414,8 @@
 </main>
 
 <footer class="relative z-10 mt-20 border-t border-zinc-800 bg-ground">
-  <div class="mx-auto max-w-7xl px-3 sm:px-5 pt-10"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-12 w-auto opacity-90"></div>
-  <p class="mx-auto max-w-7xl px-3 sm:px-5 py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
+  <div class="column pt-10"><img src="images/site/logo-mark.svg" alt="ExtendedShops" class="h-12 w-auto opacity-90"></div>
+  <p class="column py-8 text-xs text-zinc-500">Made by iMex6K, built with the help of Claude.
     <a href="https://github.com/iMex6K/ExtendedShops/blob/main/LICENSE">GPL-3.0</a>. Single-player mod. No game files
     included: every style comes from your own copy of the game at runtime. Not affiliated with or endorsed by Rockstar
     Games or Take-Two. GTA and Grand Theft Auto are trademarks of Take-Two Interactive.</p>
@@ -431,10 +434,10 @@
 
 <!-- The menu's controls line, as links -->
 <div class="controls">
-  <div class="flex gap-7 text-lg font-medium">
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/releases/latest">Download <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg></span></a>
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="https://github.com/iMex6K/ExtendedShops/wiki">Wiki <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 5.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M8 12.6v.1"/></svg></span></a>
-    <a class="flex items-center gap-2 text-zinc-100 hover:text-white" href="#">Top <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5V3M4.5 6.5 8 3l3.5 3.5"/></svg></span></a>
+  <div class="flex items-center gap-7">
+    <a class="control" href="https://github.com/iMex6K/ExtendedShops/releases/latest">DOWNLOAD <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M3 13.5h10"/></svg></span></a>
+    <a class="control" href="https://github.com/iMex6K/ExtendedShops/wiki">WIKI <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.8 5.6a2.3 2.3 0 1 1 3.3 2.1c-.7.4-1.1.9-1.1 1.7v.4"/><path d="M8 12.6v.1"/></svg></span></a>
+    <a class="control" href="#">TOP <span class="key"><svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13.5V3M4.5 6.5 8 3l3.5 3.5"/></svg></span></a>
   </div>
 </div>
 
@@ -535,13 +538,28 @@
     if (e.key === "ArrowRight") show(at + 1);
   });
 
-  // underline the tab of the section in view, like the menu's active tab
-  const tabs = [...document.querySelectorAll("nav .tab")];
-  const seen = new IntersectionObserver((entries) => {
-    for (const e of entries) if (e.isIntersecting)
-      tabs.forEach((t) => t.classList.toggle("on", t.hash === "#" + e.target.id));
-  }, { rootMargin: "-40% 0px -55% 0px" });
-  tabs.forEach((t) => { const s = document.querySelector(t.hash); if (s) seen.observe(s); });
+  // the side menu: the section in view gets the white bar, which slides there; on small screens the menu opens from
+  // a button and closes after a pick
+  (function () {
+    const side = document.getElementById("side"), light = side.querySelector(".side-light");
+    const items = [...side.querySelectorAll(".side-item")], open = document.querySelector(".side-open");
+    const lightUp = (item) => {
+      items.forEach((i) => i.classList.toggle("on", i === item));
+      if (!item) { light.style.opacity = "0"; return; }
+      light.style.opacity = "1";
+      light.style.transform = `translateY(${item.offsetTop}px)`;
+      light.style.height = `${item.offsetHeight}px`;
+    };
+    const seen = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) lightUp(items.find((i) => i.hash === "#" + e.target.id));
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    items.forEach((i) => { const s = document.querySelector(i.hash); if (s) seen.observe(s); });
+    new IntersectionObserver((entries) => { if (entries[0].isIntersecting) lightUp(null); })
+      .observe(document.querySelector("header"));
+    const show = (yes) => { side.classList.toggle("side-shown", yes); open.setAttribute("aria-expanded", String(yes)); };
+    open.addEventListener("click", () => show(!side.classList.contains("side-shown")));
+    items.forEach((i) => i.addEventListener("click", () => show(false)));
+  })();
 </script>
 </body>
 </html>

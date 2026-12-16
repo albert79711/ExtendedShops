@@ -4,6 +4,7 @@ page's type, with a pink bar under it (Nico 2026-12-16 picked this out of three 
   docs/images/site/logo-word.svg   the mark and EXTENDED SHOPS in one line (the page's top bar)
   docs/images/site/logo-mark.svg   the mark with the name in two lines and the pink bar (hero, intro, footer)
   docs/images/site/icon.svg        the mark alone on the page's navy (the browser tab)
+  docs/images/site/logo-outline.svg the mark as a pink outline (the head of the page's side menu, like the game's "VI")
   python3 tools/gen_site_logos.py [font_folder]   (Debian/Ubuntu: apt install fonts-inter)"""
 
 import os
@@ -118,6 +119,14 @@ def main():
     shift_x, shift_y = (side - tab_w) / 2, (side - 160) / 2
     svg("icon.svg", side, side, [f'<rect width="{side}" height="{side}" rx="36" fill="{NAVY}"/>',
                                  f'<path transform="translate({shift_x:.1f} {shift_y:.1f})" fill="{WHITE}" d="{tab}"/>'])
+    # the side menu's head: the mark drawn as a pink outline, like the "VI" over the game's pause menu. The parts overlap,
+    # so each is stroked twice as wide and a mask keeps only the half outside the filled mark: one line around the whole
+    line = 7
+    outline, outline_w = bars_mark(2 * line, 2 * line, 200)
+    width, height = outline_w + 4 * line, 200 + 4 * line
+    svg("logo-outline.svg", width, height, [
+        f'<mask id="outside"><rect width="{width:.0f}" height="{height:.0f}" fill="#fff"/><path fill="#000" d="{outline}"/></mask>',
+        f'<path mask="url(#outside)" fill="none" stroke="{PINK}" stroke-width="{2 * line}" stroke-linejoin="miter" d="{outline}"/>'])
     print("logos written to", OUT)
 
 

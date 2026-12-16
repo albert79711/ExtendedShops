@@ -7,6 +7,7 @@
 @font-face { font-family: "Roboto"; font-weight: 400; font-display: swap; src: url("fonts/Roboto-Regular.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 500; font-display: swap; src: url("fonts/Roboto-Medium.ttf"); }
 @font-face { font-family: "Roboto"; font-weight: 600; font-display: swap; src: url("fonts/Roboto-Bold.ttf"); }
+@font-face { font-family: "Anton"; font-weight: 400; font-display: swap; src: url("fonts/Anton-Regular.woff2"); }
 
 @theme {
   --font-sans: "Roboto", system-ui, "Segoe UI", Arial, sans-serif;
@@ -27,7 +28,7 @@
 @utility on-picture { text-shadow: 3px 3px 0 var(--color-ground), 0 2px 18px rgba(16, 17, 24, .75); }
 
 @layer base {
-  html { scroll-behavior: smooth; scroll-padding-top: 4.5rem; overflow-x: clip; }
+  html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; overflow-x: clip; }
   body { @apply bg-ground text-zinc-100 font-sans antialiased; }
   a { @apply text-pink-400 hover:text-pink-300; }
   code { @apply bg-raised rounded px-1.5 py-0.5 text-[0.9em] text-zinc-200; }
@@ -42,6 +43,8 @@
   .page-bg { @apply fixed inset-0 -z-10 bg-ground bg-cover bg-center; background-image:
     linear-gradient(180deg, rgba(31, 32, 41, .35), rgba(31, 32, 41, .7)), url("images/site/page-bg.webp"); }
   .column { @apply mx-auto max-w-7xl px-3 sm:px-5; }
+  /* room for the side menu's icons where the column would reach under them */
+  @media (width >= 48rem) and (width < 120rem) { .column { padding-left: max(1.25rem, calc(6.25rem - (100vw - 80rem) / 2)); } }
   /* a loading-screen scene over the whole width: the toned picture band with slanted edges, the person standing in
      front of it and reaching above the band */
   .scene { @apply relative [overflow-x:clip]; }
@@ -131,13 +134,13 @@
   .rail > .shot { @apply w-[85%] shrink-0 snap-start md:w-[46%]; }
   .rail.dragging { @apply cursor-grabbing snap-none select-none; }
   .rail-box { @apply relative; }
-  /* the rail's arrows stand outside the text column on wide screens, on the pictures' edges on small ones */
+  /* the rail's arrows stand on the edges of the column, beside the pictures */
   .rail-arrow { @apply absolute top-[calc(50%-1.25rem)] z-[8] grid size-12 place-items-center -skew-x-12 bg-ground/85 text-white
     backdrop-blur-md transition-colors hover:bg-pink-600 hover:text-white; }
   .rail-arrow svg { @apply skew-x-12; }
-  .rail-prev { @apply left-0 2xl:-left-20; }
-  .rail-next { @apply right-0 2xl:-right-20; }
-  @media (width >= 80rem) and (width < 96rem) { .rail-prev { left: -3.5rem; } .rail-next { right: -3.5rem; } }
+  /* on the column's edge, left of the pictures and clear of the side menu */
+  .rail-prev { @apply left-0 md:-left-7; }
+  .rail-next { @apply right-0 md:-right-7; }
   .rail-progress { @apply mx-auto mt-2 h-1 w-48 bg-white/10; }
   .rail-progress span { @apply block h-full w-0 bg-pink-600; }
   /* a question of the FAQ: folded, a slanted plus, the answer under it */
@@ -147,9 +150,12 @@
   .faq summary::after { content: "+"; @apply -skew-x-12 text-2xl leading-none text-pink-500 transition-transform; }
   .faq[open] summary::after { @apply rotate-45; }
   .faq p { @apply px-5 pb-5 text-sm text-zinc-300; }
-  /* the menu's controls line at the bottom right, only as wide as its keys */
-  .controls { @apply fixed bottom-4 right-4 z-20 hidden md:block -skew-x-12 bg-ground/75 px-6 py-2.5 backdrop-blur-md; box-shadow: 6px 6px 0 rgba(16,17,24,.6); }
-  .controls > div { @apply skew-x-12; }
+  /* the game's controls line at the bottom right: condensed caps, white key caps, nothing behind them */
+  .controls { @apply fixed bottom-5 right-6 z-20 hidden md:block; }
+  .control { @apply flex items-center gap-2.5 text-[1.6rem] leading-none tracking-wide text-white hover:text-white;
+    font-family: "Anton", var(--font-sans); text-shadow: 0 2px 10px rgba(16, 17, 24, .85), 0 0 2px rgba(16, 17, 24, .9); }
+  .control .key { @apply size-8 rounded-[5px] bg-white text-ground shadow-md shadow-black/40; }
+  .control:hover .key { @apply bg-pink-500 text-white; }
   /* a screenshot's caption: a dark slanted label on the picture's top edge, like a menu's title strip */
   .shot .feature-body::after { @apply hidden; }
   .shot-label { @apply relative mt-3 text-sm text-zinc-300 md:absolute md:-top-4 md:left-4 md:mt-0 md:max-w-[85%]
@@ -168,17 +174,38 @@
   .slider img { @apply absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-700; }
   .slider img.on { @apply opacity-100; }
   .slider-label { @apply absolute left-3 top-4 z-[3] -skew-x-6 bg-ground px-3 py-1 text-sm font-medium text-white; }
-  /* the page's menu: a slanted dark plate floating at the top, its tabs slanted plates, the shown one pink */
-  .menu-strip { @apply sticky top-3 z-20 mt-6 px-3 flex justify-center pointer-events-none; }
-  .menu-plate { @apply pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto whitespace-nowrap -skew-x-12
-    bg-ground/80 px-4 py-2 backdrop-blur-md shadow-xl shadow-black/40 [scrollbar-width:none]; box-shadow: 6px 6px 0 rgba(16,17,24,.6); }
-  .menu-plate > * { @apply skew-x-12; }
-  .menu-logo { @apply mr-3 shrink-0; }
-  .tab { @apply relative px-3 py-1.5 text-[15px] font-medium text-zinc-300 transition-colors hover:text-white; }
-  .tab::before { content: ""; @apply absolute inset-0 -z-10 -skew-x-12 bg-transparent transition-colors; }
-  .tab:hover::before { @apply bg-white/10; }
-  .tab.on { @apply text-white; }
-  .tab.on::before { @apply bg-pink-600; }
+  /* the page's menu like GTA VI's pause menu: a dark, see-through panel down the left side with the mark in pink outline,
+     a line icon and the name per section, the section in view a white bar fading to grey on the right. Wide screens show
+     it whole, middle ones show the icons and open it under the pointer, phones open it from a button */
+  .side { @apply fixed inset-y-0 left-0 z-30 flex w-72 -translate-x-full flex-col bg-[#1c1d27]/85 px-5 pt-10 backdrop-blur-xl
+    transition-[translate,width] duration-300 ease-out shadow-2xl shadow-black/50; }
+  .side.side-shown { @apply translate-x-0; }
+  @media (width >= 48rem) {
+    .side { @apply w-20 translate-x-0 overflow-hidden px-3 bg-[#1c1d27]/70; }
+    .side:hover, .side:focus-within { @apply w-72 px-5 bg-[#1c1d27]/90; }
+  }
+  /* folded: only the icons and a smaller mark */
+  @media (width >= 48rem) and (width < 120rem) {
+    .side:not(:hover, :focus-within) .side-item span { @apply opacity-0; }
+    .side:not(:hover, :focus-within) .side-head { @apply h-9 px-1; }
+  }
+  @media (width >= 120rem) {
+    .side, .side:hover { @apply w-72 px-5 bg-[#1c1d27]/75; }
+  }
+  .side-head { @apply mb-14 block h-14 shrink-0; }
+  .side-head img { @apply h-full w-auto max-w-none; }
+  .side-list { @apply relative flex flex-col gap-2; }
+  .side-light { @apply pointer-events-none absolute inset-x-0 top-0 opacity-0 transition-[transform,height,opacity] duration-300 ease-out;
+    background: linear-gradient(90deg, #fafafa 0%, #ededef 45%, rgba(170, 170, 182, .75) 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
+  .side-item span { @apply transition-opacity duration-200; }
+  .side-head { @apply transition-[height] duration-300; }
+  .side-item { @apply relative flex items-center gap-4 whitespace-nowrap px-3.5 py-3 text-xl font-medium text-zinc-100 transition-colors
+    hover:bg-white/10 hover:text-white; }
+  .side-item.on { @apply text-ground hover:bg-transparent hover:text-ground; }
+  .side-icon { @apply size-7 shrink-0; }
+  .side-open { @apply fixed bottom-4 left-4 z-40 grid size-12 place-items-center bg-[#1c1d27]/90 text-white backdrop-blur-md md:hidden; }
+
   .dot-list li { @apply relative pl-4 before:absolute before:left-0 before:top-[0.6em] before:size-1 before:rounded-full before:bg-zinc-500; }
 }
 
