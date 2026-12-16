@@ -9,7 +9,7 @@ beard 7B5B5658
 brows 00B91C72
 ```
 
-The first line is the seconds per round and the number of rounds; every other line a kind (any word, for the log)
+The first line is the seconds per round (up to 600) and the number of rounds; every other line a kind (any word, for the log)
 and its kits (hex). Round r puts the r-th kit of every line (from the start again when a line is shorter) on the
 player, the other character and up to three human NPCs nearby, one after another through a copy of their look. After
 the seconds of the round the log (`styles` area) says per ped which kits are worn:
