@@ -39,6 +39,7 @@ constexpr size_t kTemplateCount = sizeof kTemplateKits / sizeof kTemplateKits[0]
 
 struct Template {
     uint8_t* parts = nullptr; // the template's own parts without choice lists, made once
+    uint64_t store_parts = 0; // the store's parts of the record, which a rewrite of the record brings back
     uint32_t part_count = 0;
     bool told = false;
 };
@@ -85,6 +86,7 @@ bool make_parts(uintptr_t rec, Template& t)
         std::memset(block + size_t(i) * kPartSize + kChoicesAt, 0, kChoicesSize);
     t.parts = block;
     t.part_count = count;
+    t.store_parts = parts;
     return true;
 }
 
@@ -115,8 +117,8 @@ void keep_template_wearable(const TemplateKit& k, Template& t)
     if (!rec || !read(rec + 0x10, &parts, 8))
         return;
     colour_template(rec, k);
-    if (t.parts && parts == reinterpret_cast<uintptr_t>(t.parts))
-        return;
+    if (t.parts && parts != t.store_parts)
+        return; // ours, or another tool's (dev/template_probe)
     if (!t.parts && !make_parts(rec, t))
         return;
     point_record_at(rec, t);

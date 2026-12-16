@@ -48,6 +48,48 @@ std::string record_words(uintptr_t rec)
     return text;
 }
 
+// The materials (+0x10, three of 8 bytes) and palette name (+0x40) of <from>'s part in the same slot
+std::string take_materials(uintptr_t rec, uintptr_t from)
+{
+    uint32_t count = 0, from_count = 0;
+    uint64_t parts = 0, from_parts = 0;
+    if (!from || !read(rec + 8, &count, 4) || !read(rec + 0x10, &parts, 8) || !read(from + 8, &from_count, 4) ||
+        !read(from + 0x10, &from_parts, 8) || !parts || !from_parts || count > 32 || from_count > 32)
+        return "material: parts not readable";
+    int taken = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint32_t slot = 0;
+        read(parts + size_t(i) * kPartSize, &slot, 4);
+        for (uint32_t j = 0; j < from_count; ++j) {
+            uint8_t other[kPartSize];
+            if (!read(from_parts + size_t(j) * kPartSize, other, sizeof other) || std::memcmp(other, &slot, 4) != 0)
+                continue;
+            write(parts + size_t(i) * kPartSize + 0x10, other + 0x10, 24);
+            write(parts + size_t(i) * kPartSize + 0x40, other + 0x40, 4);
+            ++taken;
+            break;
+        }
+    }
+    return "materials of " + std::to_string(taken) + " of " + std::to_string(count) + " parts taken";
+}
+
+// <from>'s parts copied into the mod's own memory (never freed), the kit's record pointing there
+std::string point_at_copied_parts(uintptr_t rec, uintptr_t from)
+{
+    uint32_t counts[2] = {};
+    uint64_t parts = 0;
+    if (!from || !read(from + 8, counts, sizeof counts) || !read(from + 0x10, &parts, 8) || !parts || counts[0] > 32)
+        return "copyparts: parts not readable";
+    const size_t size = size_t(counts[0]) * kPartSize;
+    auto* const copy = static_cast<uint8_t*>(VirtualAlloc(nullptr, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!copy || !read(parts, copy, size))
+        return "copyparts: no copy";
+    const uint64_t pointer = reinterpret_cast<uintptr_t>(copy);
+    write(rec + 0x10, &pointer, 8);
+    write(rec + 8, counts, sizeof counts);
+    return "parts of the other kit copied into the mod's memory";
+}
+
 // One line of the request; the answer for the log.
 std::string run_line(const char* line)
 {
@@ -84,6 +126,10 @@ std::string run_line(const char* line)
         for (uint32_t i = 0; i < count; ++i)
             write(parts + size_t(i) * kPartSize + 0x40, &zero, 4);
         answer = "palette names of " + std::to_string(count) + " parts set to 0";
+    } else if (op == "material" && got >= 3) {
+        answer = take_materials(rec, body_fit_kit_store_record(b));
+    } else if (op == "copyparts" && got >= 3) {
+        answer = point_at_copied_parts(rec, body_fit_kit_store_record(b));
     } else if (op == "colour" && got >= 4) {
         uint32_t colour[2] = {};
         if (!read(rec + 0x1C, colour, sizeof colour))
