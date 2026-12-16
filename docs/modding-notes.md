@@ -393,6 +393,21 @@ void developer_find_picture_key(uintptr_t image_base, uint64_t key, uint32_t tex
 - The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
   loop at 0x33AE66); not used yet.
 
+## The barber's remove prompt (2026-12-16, 1.1.3-dev.301)
+
+- Every make-up, game or NPC, is held in inventory slot `D1845892`; the game marks one of them worn. The prompt
+  ("Remove Makeup" `F8C0D865`, action `184FA700`; nails "Remove Polish" `EF364213`) and its remove ask that slot's
+  children (`_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM`, 64-byte record: item +0x10, worn byte +0x28) and take the first
+  one marked worn (shared.cs func_60592A). The focus and press paths ask `ITEMDATABASE_FILLOUT_ITEM_INFO` of the
+  tile right before; the confirm asks it of `184FA700`. The game's dressing asks the same slot with the kit
+  category in the slot argument's high half.
+- func_43AD46 sets the prompt only on make-up (`4BDD4939`) and nails (`2610E645`) tiles and returns on any other
+  item without touching it. Its UI object: text field +0x98 (`_CREATE_LOCALIZED_TEXT` result, then
+  `_EVENTS_UI_NOTIFY_FIELD_CHANGED(&+0x98)`), shown bytes +0x90 and +0x91 (func_29B1BB / func_29B272, each told to
+  the UI with `_EVENTS_UI_NOTIFY_FIELD_CHANGED` on its own address).
+- After a remove the item-changed callback (reason `518E5C1C`) sets the prompt off by itself; a purchase (reasons
+  `C2BB4AFA`, `05A6C39D`) sets it on.
+
 ## Things that did not work
 
 - Keeping hidden NPCs spawned for their kits (worked, but nine extra peds; replaced by the outfit requests above).

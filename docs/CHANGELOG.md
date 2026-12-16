@@ -14,6 +14,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - The Setup updates itself to the newest version
 - NPC fingernails and toenails can be worn at the same time
 - The game loads the last save at the start again
+- Remove Makeup at the barber removes only the make-up of the open tab
 
 Restart needed: yes
 
@@ -34,6 +35,11 @@ Restart needed: yes
 
 - **General**
   - Fixed the game's automatic loading of the last save at the start failing with "couldn't load" now and then
+- **Shops**
+  - Fixed Remove Makeup at the barber taking off the make-up of another tab (Lipstick, Eyeshadow, ...)
+  - Remove Makeup shows in a make-up tab only while that tab has a make-up on
+  - After Remove Makeup the tile shows the character without its make-up until the tile is left
+  - Fixed "Remove Makeup" staying in the corner on hairstyle and beard tiles
 
 ## [1.1.2] - 2026-12-15
 
