@@ -912,6 +912,8 @@ std::array<KitSwap, 64> g_kit_swaps{};
 std::atomic<size_t> g_kit_swap_count{0};
 std::atomic<uint32_t> g_kit_swapped_female{0}, g_kit_swapped_male{0}, g_kit_swap_no_body{0};
 std::atomic<uint64_t> g_kit_swap_other_key{0};
+std::atomic<uint32_t> g_kit_swap_from_build{0};
+std::atomic<uintptr_t> g_kit_swap_first{0}, g_kit_swap_build{0}; // research: the first argument and the build's look
 
 uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a5, void* a6, void* a7, void* a8,
                             void* a9, uint8_t* kit_object, uint64_t a11)
@@ -923,7 +925,15 @@ uint64_t detour_resolve_kit(uint8_t* look, void* a2, void* a3, void* a4, void* a
         kit = *reinterpret_cast<uint32_t*>(kit_object + 0x50);
         for (size_t i = 0; i < n; ++i)
             if (g_kit_swaps[i].kit == kit) {
-                const uint64_t key = *reinterpret_cast<uint64_t*>(look + 0xB0);
+                // dev.242: the first argument holds no key (0 in dev.241): the look object of the build this
+                // thread runs (0x2795BD0, t_look_object) is asked
+                uint64_t key = *reinterpret_cast<uint64_t*>(look + 0xB0);
+                g_kit_swap_first.store(reinterpret_cast<uintptr_t>(look), std::memory_order_relaxed);
+                g_kit_swap_build.store(reinterpret_cast<uintptr_t>(t_look_object), std::memory_order_relaxed);
+                if (!key && t_look_object) {
+                    key = *reinterpret_cast<uint64_t*>(static_cast<uint8_t*>(t_look_object) + 0xB0);
+                    g_kit_swap_from_build.fetch_add(1, std::memory_order_relaxed);
+                }
                 if (key == kFemaleLookKey) {
                     own = g_kit_swaps[i].female;
                     g_kit_swapped_female.fetch_add(own ? 1 : 0, std::memory_order_relaxed);
@@ -957,6 +967,12 @@ void kit_swap_tick()
         }
         fclose(f);
         DeleteFileW(path.c_str());
+        if (!g_orig_look_build)
+            log(std::string("kit swap: look build hook ") +
+                (hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                                     &g_orig_look_build)
+                     ? "on"
+                     : "not placed"));
         if (!g_orig_resolve_kit) {
             const bool ok = hook_store_function(kResolveKitRva, kResolveKitCode, sizeof kResolveKitCode,
                                                 &detour_resolve_kit, &g_orig_resolve_kit);
@@ -968,10 +984,12 @@ void kit_swap_tick()
     const uint32_t f = g_kit_swapped_female.exchange(0), m = g_kit_swapped_male.exchange(0),
                    x = g_kit_swap_no_body.exchange(0);
     if (f || m || x) {
-        char line[200];
+        char line[400];
         snprintf(line, sizeof line,
-                 "kit swap: own kits resolved for %u female and %u male looks; %u looks of another body (key %016llX)",
-                 f, m, x, (unsigned long long)g_kit_swap_other_key.load());
+                 "kit swap: own kits resolved for %u female and %u male looks; %u looks of another body (key %016llX); "
+                 "%u keys from the build's look object (last first argument %llX, build look %llX)",
+                 f, m, x, (unsigned long long)g_kit_swap_other_key.load(), g_kit_swap_from_build.exchange(0),
+                 (unsigned long long)g_kit_swap_first.load(), (unsigned long long)g_kit_swap_build.load());
         log(line);
     }
 }
