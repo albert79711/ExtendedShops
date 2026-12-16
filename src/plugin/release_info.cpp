@@ -277,6 +277,35 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
     return out;
 }
 
+std::vector<std::string> release_highlights(const std::string& notes, size_t max_lines)
+{
+    std::vector<std::string> out;
+    bool inside = false;
+    size_t at = 0;
+    while (at < notes.size() && out.size() < max_lines) {
+        size_t nl = notes.find('\n', at);
+        if (nl == std::string::npos)
+            nl = notes.size();
+        std::string line = notes.substr(at, nl - at);
+        at = nl + 1;
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
+        const size_t lead = line.find_first_not_of(' ');
+        if (lead == std::string::npos)
+            continue;
+        if (line[lead] == '#') {
+            if (inside)
+                break; // the next heading ends the Highlights
+            const size_t text = line.find_first_not_of("# ", lead);
+            inside = text != std::string::npos && starts_with_no_case(line.substr(text), "highlights");
+            continue;
+        }
+        if (inside && lead == 0 && line.size() > 2 && (line[0] == '-' || line[0] == '*') && line[1] == ' ')
+            out.push_back(without_markup(line.substr(2)));
+    }
+    return out;
+}
+
 RestartNeed restart_need(const std::string& notes)
 {
     std::string lower;

@@ -37,6 +37,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write  # start the VirusTotal scan of a release published here
 
 jobs:
   release:
@@ -136,3 +137,11 @@ jobs:
           setup="dist/ExtendedShops-Setup-$VERSION.exe"
           [[ -f "$setup" ]] && files+=("$setup")
           gh release create "$TAG" "${args[@]}" "${files[@]}"
+
+      # A release published straight from here with GITHUB_TOKEN fires no "release" or tag event for other workflows
+      # (1.1.1 and 1.1.2 got no scan), so the scan is started by hand here. A draft is scanned when it is published.
+      - name: Start the VirusTotal scan
+        if: ${{ !inputs.draft }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .id)"
+          gh workflow run virustotal.yml --ref "$GITHUB_REF_NAME" -f release_id="$id" || echo "::warning::VirusTotal scan not started"

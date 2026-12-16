@@ -403,6 +403,13 @@ void release_notes_become_plain_lines()
     CHECK(restart_need("### Highlights\n\n- a\n\nRestart needed: yes\n") == RestartNeed::Yes);
     CHECK(restart_need("**Restart needed:** No") == RestartNeed::No);
     CHECK(restart_need("nothing said") == RestartNeed::Unknown);
+    const std::vector<std::string> high = release_highlights(
+        "## [1.1.2]\r\n\r\n### Highlights\r\n\r\n- **Buying** works\r\n- Lashes [stay](https://x)\r\n\r\n"
+        "Restart needed: no\r\n\r\n### Bug Fixes\r\n\r\n- **Shops**\r\n",
+        6);
+    CHECK(high.size() == 2 && high[0] == "Buying works" && high[1] == "Lashes stay");
+    CHECK(release_highlights("### Highlights\n- a\n- b\n- c\n", 2).size() == 2);
+    CHECK(release_highlights("## Notes\n- a\n", 6).empty());
     const std::string json =
         R"({"body":"## What's new\r\n\r\n- **Bold** and [a link](https://x) ä \"q\"\n| a | b |\n<!-- hidden -->\n"})";
     const std::string notes = json_text(json, "body");

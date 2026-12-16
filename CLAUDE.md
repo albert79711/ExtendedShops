@@ -35,7 +35,7 @@
   developer output; `logs\`, `update\` as before). A file an earlier version wrote elsewhere gets its line in
   `plugin/folder_migration.cpp`, which moves it at the start (never deletes the player's files).
 - `tests/` tests, `tools/` generators, the installer and the search of recordings (`logq.py`), `docs/` the guide
-  (source of the wiki) and pictures, `assets/` what ships beside the .asi, `third_party/` other people's code with
+  (source of the wiki), pictures and the mod's page (`docs/site/`), `assets/` what ships beside the .asi, `third_party/` other people's code with
   its licence.
 - The repository's first page stays short: only what a tool looks for there lies beside `README.md` (`build.sh`,
   `CMakeLists.txt`, `LICENSE`, the dot files). Anything else goes into a folder.
@@ -184,6 +184,9 @@
   install time, so a change there reaches players at once; `conflicts.ini` lists mods known to get in the way. The
   mod has `conflicts.ini` built in for its Install page (`.incbin` in `plugin/install_check_lists.cpp`; `build.sh`
   compiles a file again when a file it `.incbin`s changed): one list for both, never a copy.
+- The Setup and the uninstaller start no hidden shell to do a job Windows' API does (no `cmd ... del`, no
+  `powershell -Command`), stay unpacked and unobfuscated and keep their version info complete: virus scanners count
+  those patterns (`docs/false-positives.md`, with the texts for false-positive reports).
 
 ## Changing a lot at once
 - Moving code is its own commit, with no other change in it. After a move, compare the lines of old and new (as a
@@ -198,6 +201,13 @@
 - Known issues are listed in the README and in the guide (both languages): change all four together.
 - The wiki is made from `docs/guide.md` / `docs/guide.de.md` on every push to `main` (`tools/sync_wiki.py`): never edit
   the wiki itself; a new chapter goes into `PAGES` there, in both languages, in the same order.
+- The mod's page on GitHub Pages (`docs/site/index.html`, Tailwind in `docs/site/site.css`, the mod's menu elements)
+  in the look of GTA VI's loading screens (pictures: `tools/gen_site_art.py` and the logos `tools/gen_site_logos.py` -> `docs/images/site/`, a painted
+  background and the person of the same screenshot in front of it) is built by `pages.yml` with
+  `tools/build_site.py` on every push to `main`: version, highlights and known issues
+  come from `docs/CHANGELOG.md` and the README by themselves (which releases' notes it shows is set in
+  `docs/site/settings.json`, the page's settings the maintainer edits on GitHub); its other texts (features, presets, install) change
+  together with the README's.
 - A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - This file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.

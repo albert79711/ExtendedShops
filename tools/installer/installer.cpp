@@ -11,6 +11,8 @@
 //   --scan <out.txt>              write the runner folders that were found, one per line, and quit
 //   --install <folder> <log.txt> [--with-vise]
 //                                 back up saves, install into <folder> (a runner folder), check it, and quit
+//   --no-update-check             (with the window) don't ask GitHub for a newer setup; /skipupdate does the same
+//   --updated-from <version>      (with the window) started by an older setup after its update: no check either
 //   --update-after <pid> <folder> <log.txt>
 //                                 wait without a window until process <pid> (the game) has ended, then --install
 //                                 (the mod's auto-update starts this once the player chose to install)
@@ -39,6 +41,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -49,6 +52,7 @@
 #include "resource.h"
 
 #include "game/semver.hpp"
+#include "plugin/release_info.hpp"  // the Setup asset of a release, its highlights
 
 using namespace Gdiplus;
 
@@ -1016,8 +1020,9 @@ bool write_file_atomic(const std::wstring& target, const void* data, size_t size
 // ---------------------------------------------------------------------------------------------------------
 
 // GET over HTTPS. Into `body` when `save_to` is empty, else into that file. Follows redirects.
+// `progress` gets the bytes so far after each piece; when it returns false the download stops ("cancelled").
 bool http_get(const std::wstring& url, const wchar_t* extra_headers, std::string* body, const std::wstring& save_to,
-              std::wstring& err) {
+              std::wstring& err, const std::function<bool(uint64_t)>& progress = {}) {
     URL_COMPONENTS uc{};
     uc.dwStructSize = sizeof uc;
     wchar_t host[256], path[2048];
@@ -1078,6 +1083,11 @@ bool http_get(const std::wstring& url, const wchar_t* extra_headers, std::string
                         }
                     } else if (body) {
                         body->append(buf.data(), got);
+                    }
+                    if (progress && !progress(total)) {
+                        ok = false;
+                        err = L"cancelled";
+                        break;
                     }
                 }
                 if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
@@ -1212,20 +1222,17 @@ ViseBundle& vise_bundle() {
         b.error = L"VISE download failed: " + err;
         return b;
     }
-    // Windows 10/11 ship bsdtar, which unpacks zip files; PowerShell as a fallback.
+    // Windows 10 (1803 and later) and 11 ship bsdtar, which unpacks zip files. No hidden PowerShell fallback:
+    // scanners count a hidden "powershell -Command" in a downloader as a sign of malware.
     int rc = run_hidden(L"\"" + join(system_dir(), L"tar.exe") + L"\" -xf \"" + zip + L"\" -C \"" + out + L"\"", 120000);
+    if (rc == -1 && !file_exists(join(system_dir(), L"tar.exe"))) {
+        b.error = L"this Windows has no tar.exe to unpack VISE (Windows 10 1803 or newer has it)";
+        return b;
+    }
     std::string stem = url.substr(url.find_last_of('/') + 1);
     stem.resize(stem.size() - 4);
     std::wstring root = join(out, widen(stem));
     if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
-    if (rc != 0 || !file_exists(join(root, L"Install-VISE.cmd"))) {
-        run_hidden(L"\"" + join(system_dir(), L"WindowsPowerShell\\v1.0\\powershell.exe") +
-                       L"\" -NoProfile -NonInteractive -Command \"Expand-Archive -LiteralPath '" + zip +
-                       L"' -DestinationPath '" + out + L"' -Force\"",
-                   180000);
-        root = join(out, widen(stem));
-        if (!file_exists(join(root, L"Install-VISE.cmd"))) root = out;
-    }
     if (!file_exists(join(root, L"Install-VISE.cmd")) || !file_exists(join(root, L"vise_core.dll")) ||
         !file_exists(join(root, L"xinput1_4.dll"))) {
         b.error = L"the VISE download could not be unpacked";
@@ -1495,6 +1502,24 @@ std::wstring self_path() {
     wchar_t buf[MAX_PATH * 2];
     DWORD n = GetModuleFileNameW(nullptr, buf, MAX_PATH * 2);
     return std::wstring(buf, n);
+}
+
+// The uninstaller runs from a copy in %TEMP% (a running .exe can't be deleted). That copy can't remove itself
+// either, so every start of the Setup or the uninstaller removes the copies earlier runs left there. A copy that
+// is still running stays (DeleteFile fails on it). No hidden "cmd /c ping ... & del" deletes it after the exit:
+// that is a pattern virus scanners know from malware, and it made the Setup look like one.
+void remove_old_uninstaller_copies() {
+    wchar_t tmp[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH, tmp)) return;
+    std::wstring dir = tmp, self = lower(self_path());
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW(join(dir, L"ExtendedShops-Uninstall-*.exe").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        std::wstring path = join(dir, fd.cFileName);
+        if (lower(path) != self) DeleteFileW(path.c_str());
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
 }
 
 // Reports the save backup for one runner. False when a backup was needed and failed: then nothing may be
@@ -1824,7 +1849,7 @@ bool uninstall_from(const Runner& r, bool keep_settings, bool remove_vise, Repor
 // Window
 // ---------------------------------------------------------------------------------------------------------
 
-enum : UINT { WM_APP_SCANNED = WM_APP + 1, WM_APP_STEP, WM_APP_INSTALLED };
+enum : UINT { WM_APP_SCANNED = WM_APP + 1, WM_APP_STEP, WM_APP_INSTALLED, WM_APP_UPDATE_CHECKED, WM_APP_UPDATE_PROGRESS, WM_APP_UPDATE_DONE };
 
 enum HotId {
     HOT_NONE = 0,
@@ -1843,6 +1868,9 @@ enum HotId {
     HOT_REMOVE_VISE_TOGGLE,
     HOT_BACKUPS,
     HOT_OWN_RUNNERS,
+    HOT_UPDATE_GO,      // update popup: Update / Try again
+    HOT_UPDATE_CANCEL,  // update popup: Cancel / Continue with this version
+    HOT_UPDATE_NOTES,   // update popup: Release notes
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
@@ -1923,7 +1951,7 @@ const wchar_t* const kShopShots[kShopShotCount] = {
     L"Its row in the pause menu",
 };
 constexpr int kSlideCount = sizeof kSlides / sizeof kSlides[0];
-constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3;  // kSlideTimer: ~30 fps clock for both picture sets
+constexpr UINT_PTR kSlideTimer = 1, kFadeTimer = 2, kIntroTimer = 3, kUpdateWaitTimer = 4;  // kSlideTimer: ~30 fps clock for both picture sets
 constexpr DWORD kIntroHold = 1500, kIntroOut = 750;  // ms: logo screen, then it fades into the window
 constexpr DWORD kClipIn = 600, kClipOut = 800;       // ms: logo -> clip and clip -> window fades
 constexpr UINT kShotMs = 7000;  // the overview's menu shots change on their own clock
@@ -1933,6 +1961,18 @@ struct Fader {
     Image* shown = nullptr;  // picture on screen now, and the one it fades from
     Image* from = nullptr;
     DWORD start = 0;
+};
+
+// The Setup's own update, in the order it goes: asked GitHub, nothing newer or a newer setup offered, the popup's
+// download, its check, the new setup started. CLOSED: the player went on with this setup (asked once per run).
+enum UpdateState { UPDATE_OFF, UPDATE_CHECKING, UPDATE_NONE, UPDATE_OFFER, UPDATE_DOWNLOADING, UPDATE_VERIFYING,
+                   UPDATE_STARTING, UPDATE_FAILED, UPDATE_CLOSED };
+
+struct UpdateOffer {
+    std::string version;                  // 1.1.2
+    extshops::SetupAsset asset;           // ExtendedShops-Setup-1.1.2.exe, its address, size and SHA-256
+    std::vector<std::wstring> highlights; // the release's "Highlights" lines
+    std::wstring notes_url;               // the release page on GitHub
 };
 
 struct App {
@@ -1950,7 +1990,7 @@ struct App {
     RectF shot_rect, progress_rect;
     Fader show_fade, shot_fade;
     std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
-    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (it deletes itself at the end)
+    bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (the next Setup or uninstaller removes it)
     bool intro = !kIsUninstaller;  // logo intro at start; a click or key skips it
     DWORD intro_start = 0;
     std::string clip;                     // intro clip (make_intro.py), frames as JPEG
@@ -1977,6 +2017,11 @@ struct App {
     int failed_runners = 0;
     float log_scroll = 0, log_scroll_max = 0;
     RectF log_rect;
+
+    UpdateState update = UPDATE_OFF;   // the Setup's own update: see "Update of the Setup itself"
+    UpdateOffer offer;
+    std::wstring update_error;         // what the popup says when the update failed
+    bool install_after_update = false; // Install was pressed while the check ran: install once it has answered
 
     float s(float v) const { return v * dpi; }
 };
@@ -2899,6 +2944,118 @@ void skip_intro() {
     }
 }
 
+// ---- the update popup ----
+
+bool update_popup_open() {
+    if (g.intro || g.uninstall || g.installing || g.installed) return false;
+    return g.update == UPDATE_OFFER || g.update == UPDATE_DOWNLOADING || g.update == UPDATE_VERIFYING ||
+           g.update == UPDATE_STARTING || g.update == UPDATE_FAILED;
+}
+
+std::wstring megabytes(uint64_t bytes) {
+    wchar_t buf[32];
+    swprintf(buf, 32, L"%.1f MB", bytes / (1024.0 * 1024.0));
+    return buf;
+}
+
+std::atomic<uint64_t> g_update_got{0};       // bytes of the new setup downloaded so far
+std::atomic<bool> g_update_cancel{false};    // the player pressed Cancel during the download
+
+float text_height(Graphics& gc, const std::wstring& t, const Font* f, float width) {
+    RectF bounds;
+    StringFormat fmt;
+    gc.MeasureString(t.c_str(), (INT)t.size(), f, RectF(0, 0, width, 10000), &fmt, &bounds);
+    return bounds.Height;
+}
+
+// A card in the middle of the window over the dimmed page. Everything under it stays as it was and can't be clicked.
+void draw_update_popup(Graphics& gc, float W, float H) {
+    g.hots.clear();
+    SolidBrush dim(Color(153, 0, 0, 0));
+    gc.FillRectangle(&dim, 0.0f, 0.0f, W, H);
+    const float pad = g.s(28), cw = std::min(g.s(520), W - g.s(32)), tw = cw - pad * 2;
+    const std::wstring version = widen(g.offer.version);
+    const bool busy = g.update == UPDATE_DOWNLOADING || g.update == UPDATE_VERIFYING || g.update == UPDATE_STARTING;
+
+    std::wstring title, sub;
+    if (g.update == UPDATE_OFFER) {
+        title = L"Setup " + version + L" is available";
+        sub = L"You have " + std::wstring(kVersion) + L". The new setup is " + megabytes(g.offer.asset.size) + L".";
+    } else if (g.update == UPDATE_DOWNLOADING) {
+        title = L"Downloading setup " + version;
+    } else if (g.update == UPDATE_VERIFYING) {
+        title = L"Checking the download";
+    } else if (g.update == UPDATE_STARTING) {
+        title = L"Starting setup " + version;
+    } else {
+        title = L"Update failed";
+        sub = g.update_error;
+    }
+    const float bullet_in = g.s(16), line_gap = g.s(8);  // 4 px grid, as the rest of the window
+    // the height first, so the card fits its text at any DPI
+    float h = pad + g.s(32);
+    if (!sub.empty()) h += g.s(8) + text_height(gc, sub, g_fonts.body.get(), tw);
+    if (g.update == UPDATE_OFFER) {
+        if (!g.offer.highlights.empty()) h += g.s(16);
+        for (const auto& l : g.offer.highlights) h += text_height(gc, l, g_fonts.body.get(), tw - bullet_in) + line_gap;
+        h += g.s(12) + g.s(20);
+    }
+    if (busy) h += g.s(20) + g.s(4) + g.s(12) + g.s(20);
+    h += g.s(28) + g.s(40) + pad;
+
+    RectF card((W - cw) / 2, (H - h) / 2, cw, h);
+    box(gc, card, g.s(12), kRaised, &kHairline);  // one surface step above the page, no shadow
+    float x = card.X + pad, y = card.Y + pad;
+    text(gc, title, g_fonts.title.get(), kText, RectF(x, y, tw, g.s(32)), StringAlignmentNear, StringAlignmentNear, true);
+    y += g.s(32);
+    if (!sub.empty()) {
+        y += g.s(8);
+        y += text(gc, sub, g_fonts.body.get(), g.update == UPDATE_FAILED ? kWarn : kText2, RectF(x, y, tw, 10000));
+    }
+    if (g.update == UPDATE_OFFER) {
+        if (!g.offer.highlights.empty()) y += g.s(16);
+        SolidBrush dot(kMuted);
+        for (const auto& l : g.offer.highlights) {
+            gc.FillEllipse(&dot, x + g.s(2), y + g.s(8), g.s(4), g.s(4));
+            y += text(gc, l, g_fonts.body.get(), kText, RectF(x + bullet_in, y, tw - bullet_in, 10000)) + line_gap;
+        }
+        y += g.s(12);
+        float lw = text_width(gc, L"Release notes", g_fonts.small.get()) + g.s(16);
+        link(gc, RectF(x, y, lw, g.s(20)), L"Release notes", HOT_UPDATE_NOTES);
+        y += g.s(20);
+    }
+    if (busy) {
+        y += g.s(20);
+        uint64_t got = g_update_got.load(), total = std::max<uint64_t>(g.offer.asset.size, 1);
+        float part = g.update == UPDATE_DOWNLOADING ? std::min(1.0f, float(got) / float(total)) : 1.0f;
+        box(gc, RectF(x, y, tw, g.s(4)), g.s(2), kControl);
+        if (part > 0) box(gc, RectF(x, y, std::max(g.s(4), tw * part), g.s(4)), g.s(2), kAccent);
+        y += g.s(4) + g.s(12);
+        std::wstring amount = megabytes(std::min(got, total)) + L" of " + megabytes(g.offer.asset.size);
+        text(gc, amount, g_fonts.meta.get(), kMuted, RectF(x, y, tw, g.s(20)), StringAlignmentNear, StringAlignmentNear, true);
+        text(gc, std::to_wstring(int(part * 100)) + L" %", g_fonts.meta.get(), kMuted, RectF(x, y, tw, g.s(20)),
+             StringAlignmentFar, StringAlignmentNear, true);
+    }
+
+    // buttons: the main action on the right, as in the window's own bar
+    float by = card.Y + card.Height - pad - g.s(40), rx = x + tw;
+    auto right = [&](const std::wstring& label, int id, bool primary, bool enabled) {
+        float w = button_width(gc, label);
+        rx -= w;
+        button(gc, RectF(rx, by, w, g.s(40)), label, id, primary, enabled);
+        rx -= g.s(8);
+    };
+    if (g.update == UPDATE_OFFER) {
+        right(L"Update", HOT_UPDATE_GO, true, true);
+        right(L"Cancel", HOT_UPDATE_CANCEL, false, true);
+    } else if (busy) {
+        right(L"Cancel", HOT_UPDATE_CANCEL, false, g.update == UPDATE_DOWNLOADING);
+    } else {
+        right(L"Continue with " + std::wstring(kVersion), HOT_UPDATE_CANCEL, true, true);
+        right(L"Try again", HOT_UPDATE_GO, false, true);
+    }
+}
+
 void paint(HDC hdc, const RECT& rc) {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0 || !g_back.make(W, H)) return;
@@ -2935,6 +3092,7 @@ void paint(HDC hdc, const RECT& rc) {
             draw_sidebar(gc, (float)H);
             draw_bar(gc, (float)W, (float)H);
             draw_showcase(gc, (float)W, (float)H);
+            if (update_popup_open()) draw_update_popup(gc, (float)W, (float)H);
             gc.Flush(FlushIntentionSync);
             if (g.intro && g_ui.make(W, H)) {
                 BitBlt(g_ui.dc, 0, 0, W, H, g_back.dc, 0, 0, SRCCOPY);
@@ -2954,6 +3112,7 @@ void paint(HDC hdc, const RECT& rc) {
 }
 
 void tick_progress() {
+    if (update_popup_open()) return;  // the bar sits under the dimmed page
     if (kShowW <= 0 || g.show_fade.from || g.progress_rect.Width <= 0) return;
     RECT rc;
     GetClientRect(g.hwnd, &rc);
@@ -3233,9 +3392,246 @@ void start_install() {
     }).detach();
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Update of the Setup itself: at the start the Setup asks GitHub for the newest release (releases/latest, so no
+// pre-releases or drafts). When that has a higher version (SemVer order, game/semver.hpp), a popup offers it once
+// per run. Update downloads the release's Setup, checks size and SHA-256 against what GitHub lists for the file
+// (as the mod's own auto-update does), starts it and closes this one. Cancel goes on with this setup.
+// ---------------------------------------------------------------------------------------------------------
+
+const wchar_t* const kLatestReleaseApi = L"https://api.github.com/repos/iMex6K/ExtendedShops/releases/latest";
+
+// Off for scripts and tests (--no-update-check, /skipupdate), right after an update (--updated-from) and with
+// "[Setup] update_check = no" in a runners.ini next to the setup.
+bool update_check_wanted(int argc, wchar_t** argv) {
+    for (int i = 1; i < argc; ++i) {
+        std::wstring a = lower(argv[i]);
+        if (a == L"--no-update-check" || a == L"/skipupdate" || a == L"--updated-from") return false;
+    }
+    for (const auto& sec : parse_ini(read_file(join(exe_dir(), L"runners.ini"), 256 * 1024)))
+        if (lower(sec.name) == L"setup")
+            for (const auto& [key, value] : sec.values)
+                if (key == L"update_check" && !is_yes(value)) return false;
+    return true;
+}
+
+// nullptr when GitHub can't be reached or has nothing newer: then the Setup just goes on, nothing is shown.
+UpdateOffer* find_newer_setup() {
+    std::string json;
+    std::wstring err;
+    if (!http_get(kLatestReleaseApi, L"Accept: application/vnd.github+json\r\n", &json, L"", err)) return nullptr;
+    std::string tag = extshops::json_string(json, "tag_name");
+    std::string version = tag;
+    if (!version.empty() && (version[0] == 'v' || version[0] == 'V')) version.erase(0, 1);
+    if (version.empty() || extshops::is_prerelease(version) || compare_versions(version, narrow(kVersion)) <= 0) return nullptr;
+    auto* offer = new UpdateOffer;
+    if (!extshops::find_setup_asset(json, offer->asset)) {
+        delete offer;
+        return nullptr;
+    }
+    offer->version = version;
+    for (const auto& l : extshops::release_highlights(extshops::json_text(json, "body"), 6)) offer->highlights.push_back(widen(l));
+    offer->notes_url = std::wstring(kRepoUrl) + L"/releases/tag/" + widen(tag);
+    return offer;
+}
+
+void start_update_check() {
+    g.update = UPDATE_CHECKING;
+    std::thread([hwnd = g.hwnd]() {
+        PostMessageW(hwnd, WM_APP_UPDATE_CHECKED, 0, reinterpret_cast<LPARAM>(find_newer_setup()));
+    }).detach();
+}
+
+struct UpdateResult {
+    bool ok = false;
+    bool cancelled = false;
+    std::wstring path;   // the new setup, checked
+    std::wstring error;  // what the popup says
+};
+
+// Where the new setup goes: next to this one, else (a folder it can't write to) %LOCALAPPDATA%\ExtendedShops\Setup.
+std::vector<std::wstring> setup_folders() {
+    std::vector<std::wstring> dirs{exe_dir()};
+    std::wstring local = expand_env(L"%LOCALAPPDATA%");
+    if (!local.empty()) dirs.push_back(join(local, L"ExtendedShops\\Setup"));
+    return dirs;
+}
+
+bool can_write_in(const std::wstring& dir) {
+    if (!make_dirs(dir)) return false;
+    std::wstring probe = join(dir, L"ExtendedShops-Setup.write-test");
+    HANDLE f = CreateFileW(probe.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(f);
+    return true;
+}
+
+bool file_matches(const std::wstring& path, const extshops::SetupAsset& a) {
+    WIN32_FILE_ATTRIBUTE_DATA d{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d)) return false;
+    uint64_t size = (uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
+    return size == a.size && sha256_file(path) == a.sha256;
+}
+
+UpdateResult* download_setup(const extshops::SetupAsset& a, HWND hwnd) {
+    auto* r = new UpdateResult;
+    const std::wstring name = widen(a.name);
+    if (!extshops::is_own_release_download(a.url) || name.find_first_of(L"\\/:") != std::wstring::npos) {
+        r->error = L"The file is not on the mod's GitHub page. It was not downloaded.";
+        return r;
+    }
+    if (a.sha256.size() != 64 || a.size == 0) {
+        r->error = L"GitHub lists no checksum for this file. It was not downloaded.";
+        return r;
+    }
+    std::wstring dir;
+    for (const auto& d : setup_folders())
+        if (can_write_in(d)) {
+            dir = d;
+            break;
+        }
+    if (dir.empty()) {
+        r->error = L"Could not save the new setup: no folder to write to.";
+        return r;
+    }
+    const std::wstring target = join(dir, name), part = target + L".part";
+    if (file_matches(target, a)) {  // downloaded before and still the same file
+        r->ok = true;
+        r->path = target;
+        return r;
+    }
+    ULONGLONG last_post = 0;
+    std::wstring err;
+    bool got = http_get(widen(a.url), nullptr, nullptr, part, err, [&](uint64_t bytes) {
+        g_update_got = bytes;
+        ULONGLONG now = GetTickCount64();
+        if (now - last_post >= 100) {
+            last_post = now;
+            PostMessageW(hwnd, WM_APP_UPDATE_PROGRESS, 0, 0);
+        }
+        return !g_update_cancel.load();
+    });
+    if (!got || g_update_cancel) {
+        DeleteFileW(part.c_str());
+        r->cancelled = g_update_cancel;
+        r->error = L"The download stopped (" + err + L"). Nothing was changed.";
+        return r;
+    }
+    PostMessageW(hwnd, WM_APP_UPDATE_PROGRESS, 1, 0);  // checking
+    if (!file_matches(part, a)) {
+        DeleteFileW(part.c_str());
+        r->error = L"The file does not match GitHub's checksum and was deleted. Nothing was changed.";
+        return r;
+    }
+    if (g_update_cancel) {
+        DeleteFileW(part.c_str());
+        r->cancelled = true;
+        return r;
+    }
+    if (!MoveFileExW(part.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        r->error = L"Could not save the new setup: " + error_text(GetLastError());
+        DeleteFileW(part.c_str());
+        return r;
+    }
+    r->ok = true;
+    r->path = target;
+    return r;
+}
+
+void start_update_download() {
+    g.update = UPDATE_DOWNLOADING;
+    g_update_got = 0;
+    g_update_cancel = false;
+    std::thread([asset = g.offer.asset, hwnd = g.hwnd]() {
+        PostMessageW(hwnd, WM_APP_UPDATE_DONE, 0, reinterpret_cast<LPARAM>(download_setup(asset, hwnd)));
+    }).detach();
+}
+
+// The player goes on with this setup; when Install was waiting for the check, it starts now.
+void close_update_popup() {
+    if (g.update == UPDATE_DOWNLOADING || g.update == UPDATE_VERIFYING) g_update_cancel = true;  // the download thread deletes its file
+    g.update = UPDATE_CLOSED;
+    if (g.install_after_update) {
+        g.install_after_update = false;
+        start_install();
+    }
+}
+
+void on_update_checked(UpdateOffer* found) {
+    std::unique_ptr<UpdateOffer> offer(found);
+    if (g.update != UPDATE_CHECKING) return;  // Install already went on without it
+    KillTimer(g.hwnd, kUpdateWaitTimer);
+    if (offer) {
+        g.offer = *offer;
+        g.update = UPDATE_OFFER;
+    } else {
+        g.update = UPDATE_NONE;
+        if (g.install_after_update) close_update_popup();
+    }
+}
+
+// Install pressed while GitHub has not answered yet: wait for it, at most a few seconds.
+bool install_waits_for_update_check() {
+    if (g.update != UPDATE_CHECKING) return false;
+    g.install_after_update = true;
+    SetTimer(g.hwnd, kUpdateWaitTimer, 5000, nullptr);
+    return true;
+}
+
+void on_update_wait_over() {
+    KillTimer(g.hwnd, kUpdateWaitTimer);
+    if (g.update == UPDATE_CHECKING) close_update_popup();
+}
+
+void on_update_downloaded(UpdateResult* done) {
+    std::unique_ptr<UpdateResult> r(done);
+    if (g.update != UPDATE_DOWNLOADING && g.update != UPDATE_VERIFYING) return;  // cancelled in the meantime
+    if (!r->ok) {
+        g.update = UPDATE_FAILED;
+        g.update_error = r->error;
+        return;
+    }
+    g.update = UPDATE_STARTING;
+    redraw();
+    UpdateWindow(g.hwnd);
+    std::wstring cmd = L"\"" + r->path + L"\" --updated-from " + kVersion;
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, parent_of(r->path).c_str(), &si, &pi)) {
+        g.update = UPDATE_FAILED;
+        g.update_error = L"Could not start the new setup: " + error_text(GetLastError());
+        return;
+    }
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    DestroyWindow(g.hwnd);
+}
+
+void on_update_click(int id) {
+    if (id == HOT_UPDATE_GO) start_update_download();
+    else if (id == HOT_UPDATE_CANCEL) close_update_popup();
+    else if (id == HOT_UPDATE_NOTES) ShellExecuteW(g.hwnd, L"open", g.offer.notes_url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
+
+// Enter = the main button, Esc = Cancel / Continue.
+void on_update_key(WPARAM key) {
+    if (key == VK_RETURN) {
+        if (g.update == UPDATE_OFFER) on_update_click(HOT_UPDATE_GO);
+        else if (g.update == UPDATE_FAILED) on_update_click(HOT_UPDATE_CANCEL);
+    } else if (key == VK_ESCAPE && (g.update == UPDATE_OFFER || g.update == UPDATE_DOWNLOADING || g.update == UPDATE_FAILED)) {
+        on_update_click(HOT_UPDATE_CANCEL);
+    }
+}
+
 void open_url(const wchar_t* url) { ShellExecuteW(g.hwnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL); }
 
 void on_click(int id) {
+    if (id == HOT_UPDATE_GO || id == HOT_UPDATE_CANCEL || id == HOT_UPDATE_NOTES) {
+        on_update_click(id);
+        redraw();
+        return;
+    }
     if (id == HOT_SHOT) {
         bool back = g.click_x < g.shot_rect.X + g.shot_rect.Width / 2;
         g.shot = (g.shot + (back ? kShopShotCount - 1 : 1)) % kShopShotCount;
@@ -3262,7 +3658,7 @@ void on_click(int id) {
             g.log_scroll = 0;
         } else if (g.page == PAGE_FOLDER) {
             if (g.uninstall) start_uninstall();
-            else start_install();
+            else if (!install_waits_for_update_check()) start_install();
         } else {
             g.page = PAGE_FOLDER;
             if (g.page == PAGE_FOLDER && !g.scanned_once) start_scan();
@@ -3325,6 +3721,9 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_TIMER:
         if (wp == kFadeTimer) {
             if (!g.show_fade.from && !g.shot_fade.from) KillTimer(hwnd, kFadeTimer);
+            redraw();
+        } else if (wp == kUpdateWaitTimer) {
+            on_update_wait_over();
             redraw();
         } else if (wp == kIntroTimer) {
             redraw();
@@ -3394,6 +3793,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_MOUSEWHEEL: {
+        if (update_popup_open()) return 0;
         float d = -GET_WHEEL_DELTA_WPARAM(wp) / 120.0f * g.s(60);
         if (g.page == PAGE_FOLDER) g.scroll = std::clamp(g.scroll + d, 0.0f, g.scroll_max);
         if (g.page >= PAGE_INSTALL && !g.installing) g.log_scroll = std::clamp(g.log_scroll + d, 0.0f, g.log_scroll_max);
@@ -3403,6 +3803,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_KEYDOWN:
         if (g.intro) {
             skip_intro();
+            return 0;
+        }
+        if (update_popup_open()) {
+            on_update_key(wp);
+            redraw();
             return 0;
         }
         if (wp == VK_RETURN) {
@@ -3418,6 +3823,18 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (wp == VK_BACK && g.page > PAGE_WELCOME && g.page < PAGE_INSTALL) {
             on_click(HOT_BACK);
         }
+        return 0;
+    case WM_APP_UPDATE_CHECKED:
+        on_update_checked(reinterpret_cast<UpdateOffer*>(lp));
+        redraw();
+        return 0;
+    case WM_APP_UPDATE_PROGRESS:
+        if (wp == 1 && g.update == UPDATE_DOWNLOADING) g.update = UPDATE_VERIFYING;
+        redraw();
+        return 0;
+    case WM_APP_UPDATE_DONE:
+        on_update_downloaded(reinterpret_cast<UpdateResult*>(lp));
+        redraw();
         return 0;
     case WM_APP_SCANNED: on_scanned(reinterpret_cast<std::pair<RunnerList, std::vector<Runner>>*>(lp)); return 0;
     case WM_APP_STEP: {
@@ -3451,23 +3868,6 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_DESTROY:
-        if (g.relaunched) {
-            // the copy in %TEMP% removes itself once it has exited
-            // CREATE_NO_WINDOW alone: cmd and the ping it runs share one hidden console (with DETACHED_PROCESS the
-            // ping opened a console window of its own)
-            wchar_t comspec[MAX_PATH];
-            if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
-            std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /c ping -n 3 127.0.0.1 >nul & del /f /q \"" + self_path() + L"\"";
-            STARTUPINFOW si{};
-            si.cb = sizeof si;
-            si.dwFlags = STARTF_USESHOWWINDOW;
-            si.wShowWindow = SW_HIDE;
-            PROCESS_INFORMATION pi{};
-            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
-                CloseHandle(pi.hThread);
-                CloseHandle(pi.hProcess);
-            }
-        }
         PostQuitMessage(0);
         return 0;
     default: break;
@@ -3574,6 +3974,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
+    remove_old_uninstaller_copies();
     if (kIsUninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];
@@ -3671,6 +4072,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
+        if (!kIsUninstaller && update_check_wanted(argc, argv)) start_update_check();
 
         MSG m;
         while (GetMessageW(&m, nullptr, 0, 0) > 0) {

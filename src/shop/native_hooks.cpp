@@ -370,6 +370,7 @@ const void* detour_item_def_lookup(const void* db, uint32_t key)
     const GameCallMark mark("shop hook", "detour_item_def_lookup");
     const HookTimer timer(Timed::ItemLookup);
     body_fit_early_hook(); // Converted files on while the save is read, before its look streams
+    extend_tables_on_game_thread(g_game_base);
     const void* entry = g_orig_item_def_lookup(db, key);
     if (!entry && db && is_virtual_item(key) && extend_tables_on_lookup(g_game_base, key)) {
         entry = g_orig_item_def_lookup(db, key);
