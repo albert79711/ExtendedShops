@@ -1,133 +1,86 @@
 # The mod's own grill colours (tools/gen_grill_colours.py writes src/generated/grill_colours.hpp from this list).
-# number (never given again: kit name E57D6000 + number)<TAB>game grill<TAB>tint bytes of zones 1 2 3 (00-3F)<TAB>name in the
-# shops<TAB>1 = developer only
-# Palette test (1.1.3-dev.497, numbers 1024-1151): the game's Gold Panels of each body with all three zones in one
-# palette colour, to find the colours. The players' colours follow once the palette is known.
-1024	14A3ED98	000000	Grill palette 00 (Lucia)	1
-1025	14A3ED98	010101	Grill palette 01 (Lucia)	1
-1026	14A3ED98	020202	Grill palette 02 (Lucia)	1
-1027	14A3ED98	030303	Grill palette 03 (Lucia)	1
-1028	14A3ED98	040404	Grill palette 04 (Lucia)	1
-1029	14A3ED98	050505	Grill palette 05 (Lucia)	1
-1030	14A3ED98	060606	Grill palette 06 (Lucia)	1
-1031	14A3ED98	070707	Grill palette 07 (Lucia)	1
-1032	14A3ED98	080808	Grill palette 08 (Lucia)	1
-1033	14A3ED98	090909	Grill palette 09 (Lucia)	1
-1034	14A3ED98	0A0A0A	Grill palette 0A (Lucia)	1
-1035	14A3ED98	0B0B0B	Grill palette 0B (Lucia)	1
-1036	14A3ED98	0C0C0C	Grill palette 0C (Lucia)	1
-1037	14A3ED98	0D0D0D	Grill palette 0D (Lucia)	1
-1038	14A3ED98	0E0E0E	Grill palette 0E (Lucia)	1
-1039	14A3ED98	0F0F0F	Grill palette 0F (Lucia)	1
-1040	14A3ED98	101010	Grill palette 10 (Lucia)	1
-1041	14A3ED98	111111	Grill palette 11 (Lucia)	1
-1042	14A3ED98	121212	Grill palette 12 (Lucia)	1
-1043	14A3ED98	131313	Grill palette 13 (Lucia)	1
-1044	14A3ED98	141414	Grill palette 14 (Lucia)	1
-1045	14A3ED98	151515	Grill palette 15 (Lucia)	1
-1046	14A3ED98	161616	Grill palette 16 (Lucia)	1
-1047	14A3ED98	171717	Grill palette 17 (Lucia)	1
-1048	14A3ED98	181818	Grill palette 18 (Lucia)	1
-1049	14A3ED98	191919	Grill palette 19 (Lucia)	1
-1050	14A3ED98	1A1A1A	Grill palette 1A (Lucia)	1
-1051	14A3ED98	1B1B1B	Grill palette 1B (Lucia)	1
-1052	14A3ED98	1C1C1C	Grill palette 1C (Lucia)	1
-1053	14A3ED98	1D1D1D	Grill palette 1D (Lucia)	1
-1054	14A3ED98	1E1E1E	Grill palette 1E (Lucia)	1
-1055	14A3ED98	1F1F1F	Grill palette 1F (Lucia)	1
-1056	14A3ED98	202020	Grill palette 20 (Lucia)	1
-1057	14A3ED98	212121	Grill palette 21 (Lucia)	1
-1058	14A3ED98	222222	Grill palette 22 (Lucia)	1
-1059	14A3ED98	232323	Grill palette 23 (Lucia)	1
-1060	14A3ED98	242424	Grill palette 24 (Lucia)	1
-1061	14A3ED98	252525	Grill palette 25 (Lucia)	1
-1062	14A3ED98	262626	Grill palette 26 (Lucia)	1
-1063	14A3ED98	272727	Grill palette 27 (Lucia)	1
-1064	14A3ED98	282828	Grill palette 28 (Lucia)	1
-1065	14A3ED98	292929	Grill palette 29 (Lucia)	1
-1066	14A3ED98	2A2A2A	Grill palette 2A (Lucia)	1
-1067	14A3ED98	2B2B2B	Grill palette 2B (Lucia)	1
-1068	14A3ED98	2C2C2C	Grill palette 2C (Lucia)	1
-1069	14A3ED98	2D2D2D	Grill palette 2D (Lucia)	1
-1070	14A3ED98	2E2E2E	Grill palette 2E (Lucia)	1
-1071	14A3ED98	2F2F2F	Grill palette 2F (Lucia)	1
-1072	14A3ED98	303030	Grill palette 30 (Lucia)	1
-1073	14A3ED98	313131	Grill palette 31 (Lucia)	1
-1074	14A3ED98	323232	Grill palette 32 (Lucia)	1
-1075	14A3ED98	333333	Grill palette 33 (Lucia)	1
-1076	14A3ED98	343434	Grill palette 34 (Lucia)	1
-1077	14A3ED98	353535	Grill palette 35 (Lucia)	1
-1078	14A3ED98	363636	Grill palette 36 (Lucia)	1
-1079	14A3ED98	373737	Grill palette 37 (Lucia)	1
-1080	14A3ED98	383838	Grill palette 38 (Lucia)	1
-1081	14A3ED98	393939	Grill palette 39 (Lucia)	1
-1082	14A3ED98	3A3A3A	Grill palette 3A (Lucia)	1
-1083	14A3ED98	3B3B3B	Grill palette 3B (Lucia)	1
-1084	14A3ED98	3C3C3C	Grill palette 3C (Lucia)	1
-1085	14A3ED98	3D3D3D	Grill palette 3D (Lucia)	1
-1086	14A3ED98	3E3E3E	Grill palette 3E (Lucia)	1
-1087	14A3ED98	3F3F3F	Grill palette 3F (Lucia)	1
-1088	27DAF62E	000000	Grill palette 00 (Jason)	1
-1089	27DAF62E	010101	Grill palette 01 (Jason)	1
-1090	27DAF62E	020202	Grill palette 02 (Jason)	1
-1091	27DAF62E	030303	Grill palette 03 (Jason)	1
-1092	27DAF62E	040404	Grill palette 04 (Jason)	1
-1093	27DAF62E	050505	Grill palette 05 (Jason)	1
-1094	27DAF62E	060606	Grill palette 06 (Jason)	1
-1095	27DAF62E	070707	Grill palette 07 (Jason)	1
-1096	27DAF62E	080808	Grill palette 08 (Jason)	1
-1097	27DAF62E	090909	Grill palette 09 (Jason)	1
-1098	27DAF62E	0A0A0A	Grill palette 0A (Jason)	1
-1099	27DAF62E	0B0B0B	Grill palette 0B (Jason)	1
-1100	27DAF62E	0C0C0C	Grill palette 0C (Jason)	1
-1101	27DAF62E	0D0D0D	Grill palette 0D (Jason)	1
-1102	27DAF62E	0E0E0E	Grill palette 0E (Jason)	1
-1103	27DAF62E	0F0F0F	Grill palette 0F (Jason)	1
-1104	27DAF62E	101010	Grill palette 10 (Jason)	1
-1105	27DAF62E	111111	Grill palette 11 (Jason)	1
-1106	27DAF62E	121212	Grill palette 12 (Jason)	1
-1107	27DAF62E	131313	Grill palette 13 (Jason)	1
-1108	27DAF62E	141414	Grill palette 14 (Jason)	1
-1109	27DAF62E	151515	Grill palette 15 (Jason)	1
-1110	27DAF62E	161616	Grill palette 16 (Jason)	1
-1111	27DAF62E	171717	Grill palette 17 (Jason)	1
-1112	27DAF62E	181818	Grill palette 18 (Jason)	1
-1113	27DAF62E	191919	Grill palette 19 (Jason)	1
-1114	27DAF62E	1A1A1A	Grill palette 1A (Jason)	1
-1115	27DAF62E	1B1B1B	Grill palette 1B (Jason)	1
-1116	27DAF62E	1C1C1C	Grill palette 1C (Jason)	1
-1117	27DAF62E	1D1D1D	Grill palette 1D (Jason)	1
-1118	27DAF62E	1E1E1E	Grill palette 1E (Jason)	1
-1119	27DAF62E	1F1F1F	Grill palette 1F (Jason)	1
-1120	27DAF62E	202020	Grill palette 20 (Jason)	1
-1121	27DAF62E	212121	Grill palette 21 (Jason)	1
-1122	27DAF62E	222222	Grill palette 22 (Jason)	1
-1123	27DAF62E	232323	Grill palette 23 (Jason)	1
-1124	27DAF62E	242424	Grill palette 24 (Jason)	1
-1125	27DAF62E	252525	Grill palette 25 (Jason)	1
-1126	27DAF62E	262626	Grill palette 26 (Jason)	1
-1127	27DAF62E	272727	Grill palette 27 (Jason)	1
-1128	27DAF62E	282828	Grill palette 28 (Jason)	1
-1129	27DAF62E	292929	Grill palette 29 (Jason)	1
-1130	27DAF62E	2A2A2A	Grill palette 2A (Jason)	1
-1131	27DAF62E	2B2B2B	Grill palette 2B (Jason)	1
-1132	27DAF62E	2C2C2C	Grill palette 2C (Jason)	1
-1133	27DAF62E	2D2D2D	Grill palette 2D (Jason)	1
-1134	27DAF62E	2E2E2E	Grill palette 2E (Jason)	1
-1135	27DAF62E	2F2F2F	Grill palette 2F (Jason)	1
-1136	27DAF62E	303030	Grill palette 30 (Jason)	1
-1137	27DAF62E	313131	Grill palette 31 (Jason)	1
-1138	27DAF62E	323232	Grill palette 32 (Jason)	1
-1139	27DAF62E	333333	Grill palette 33 (Jason)	1
-1140	27DAF62E	343434	Grill palette 34 (Jason)	1
-1141	27DAF62E	353535	Grill palette 35 (Jason)	1
-1142	27DAF62E	363636	Grill palette 36 (Jason)	1
-1143	27DAF62E	373737	Grill palette 37 (Jason)	1
-1144	27DAF62E	383838	Grill palette 38 (Jason)	1
-1145	27DAF62E	393939	Grill palette 39 (Jason)	1
-1146	27DAF62E	3A3A3A	Grill palette 3A (Jason)	1
-1147	27DAF62E	3B3B3B	Grill palette 3B (Jason)	1
-1148	27DAF62E	3C3C3C	Grill palette 3C (Jason)	1
-1149	27DAF62E	3D3D3D	Grill palette 3D (Jason)	1
-1150	27DAF62E	3E3E3E	Grill palette 3E (Jason)	1
-1151	27DAF62E	3F3F3F	Grill palette 3F (Jason)	1
+# number (never given again: kit name E57D6000 + number)<TAB>game grill<TAB>tint bytes of zones 1 2 3 (00-3F)<TAB>name
+# in the shops<TAB>1 = developer only
+# Every design of the game's grills (Lucia's from 5E8B3D38, Jason's from 11E6C54D) with all three zones in one of the
+# palette colours Nico picked from the palette test of 1.1.3-dev.499 (numbers 1024-1151, taken out again). The palette
+# holds shades of these colours only; other colours would need textures of the mod's own.
+1	14A3ED98	060606	White Panels	0
+2	14A3ED98	0C0C0C	Gunmetal Panels	0
+3	14A3ED98	181818	Orange Panels	0
+4	14A3ED98	1E1E1E	Pink Panels	0
+5	14A3ED98	212121	Cyan Panels	0
+6	14A3ED98	242424	Lime Panels	0
+7	14A3ED98	3A3A3A	Red Panels	0
+8	14A3ED98	3B3B3B	Beige Panels	0
+9	E267091F	060606	White Bejeweled	0
+10	E267091F	0C0C0C	Gunmetal Bejeweled	0
+11	E267091F	181818	Orange Bejeweled	0
+12	E267091F	1E1E1E	Pink Bejeweled	0
+13	E267091F	212121	Cyan Bejeweled	0
+14	E267091F	242424	Lime Bejeweled	0
+15	E267091F	3A3A3A	Red Bejeweled	0
+16	E267091F	3B3B3B	Beige Bejeweled	0
+17	F33AAAC6	060606	White Window Frame	0
+18	F33AAAC6	0C0C0C	Gunmetal Window Frame	0
+19	F33AAAC6	181818	Orange Window Frame	0
+20	F33AAAC6	1E1E1E	Pink Window Frame	0
+21	F33AAAC6	212121	Cyan Window Frame	0
+22	F33AAAC6	242424	Lime Window Frame	0
+23	F33AAAC6	3A3A3A	Red Window Frame	0
+24	F33AAAC6	3B3B3B	Beige Window Frame	0
+25	492B56B6	060606	White Canine Panels	0
+26	492B56B6	0C0C0C	Gunmetal Canine Panels	0
+27	492B56B6	181818	Orange Canine Panels	0
+28	492B56B6	1E1E1E	Pink Canine Panels	0
+29	492B56B6	212121	Cyan Canine Panels	0
+30	492B56B6	242424	Lime Canine Panels	0
+31	492B56B6	3A3A3A	Red Canine Panels	0
+32	492B56B6	3B3B3B	Beige Canine Panels	0
+33	2D949F89	060606	White Gem Bejeweled	0
+34	2D949F89	0C0C0C	Gunmetal Gem Bejeweled	0
+35	2D949F89	181818	Orange Gem Bejeweled	0
+36	2D949F89	1E1E1E	Pink Gem Bejeweled	0
+37	2D949F89	212121	Cyan Gem Bejeweled	0
+38	2D949F89	242424	Lime Gem Bejeweled	0
+39	2D949F89	3A3A3A	Red Gem Bejeweled	0
+40	2D949F89	3B3B3B	Beige Gem Bejeweled	0
+41	27DAF62E	060606	White Panels	0
+42	27DAF62E	0C0C0C	Gunmetal Panels	0
+43	27DAF62E	181818	Orange Panels	0
+44	27DAF62E	1E1E1E	Pink Panels	0
+45	27DAF62E	212121	Cyan Panels	0
+46	27DAF62E	242424	Lime Panels	0
+47	27DAF62E	3A3A3A	Red Panels	0
+48	27DAF62E	3B3B3B	Beige Panels	0
+49	3FC7A60F	060606	White Bejeweled	0
+50	3FC7A60F	0C0C0C	Gunmetal Bejeweled	0
+51	3FC7A60F	181818	Orange Bejeweled	0
+52	3FC7A60F	1E1E1E	Pink Bejeweled	0
+53	3FC7A60F	212121	Cyan Bejeweled	0
+54	3FC7A60F	242424	Lime Bejeweled	0
+55	3FC7A60F	3A3A3A	Red Bejeweled	0
+56	3FC7A60F	3B3B3B	Beige Bejeweled	0
+57	AD01C06A	060606	White Window Frame	0
+58	AD01C06A	0C0C0C	Gunmetal Window Frame	0
+59	AD01C06A	181818	Orange Window Frame	0
+60	AD01C06A	1E1E1E	Pink Window Frame	0
+61	AD01C06A	212121	Cyan Window Frame	0
+62	AD01C06A	242424	Lime Window Frame	0
+63	AD01C06A	3A3A3A	Red Window Frame	0
+64	AD01C06A	3B3B3B	Beige Window Frame	0
+65	B29F0BB8	060606	White Canine Panels	0
+66	B29F0BB8	0C0C0C	Gunmetal Canine Panels	0
+67	B29F0BB8	181818	Orange Canine Panels	0
+68	B29F0BB8	1E1E1E	Pink Canine Panels	0
+69	B29F0BB8	212121	Cyan Canine Panels	0
+70	B29F0BB8	242424	Lime Canine Panels	0
+71	B29F0BB8	3A3A3A	Red Canine Panels	0
+72	B29F0BB8	3B3B3B	Beige Canine Panels	0
+73	052BB0D0	060606	White Gem Bejeweled	0
+74	052BB0D0	0C0C0C	Gunmetal Gem Bejeweled	0
+75	052BB0D0	181818	Orange Gem Bejeweled	0
+76	052BB0D0	1E1E1E	Pink Gem Bejeweled	0
+77	052BB0D0	212121	Cyan Gem Bejeweled	0
+78	052BB0D0	242424	Lime Gem Bejeweled	0
+79	052BB0D0	3A3A3A	Red Gem Bejeweled	0
+80	052BB0D0	3B3B3B	Beige Gem Bejeweled	0
