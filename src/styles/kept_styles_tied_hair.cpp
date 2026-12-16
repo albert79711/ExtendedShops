@@ -19,6 +19,12 @@ uint32_t g_real_hair_model = 0;
 
 std::atomic<uint64_t> g_tied_ms{0};    // when the tied hair last went into a preview
 std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
+// Research (1.1.3-dev.471, Nico 2026-12-16 15:43: the studio's ped shows the own hair while tiles are scrolled, the
+// tied hair only after stopping; every preview the mod filled held the tied hair): the last look the game dressed a
+// ped with through the hooked call and what tie_hair_in_look did with it, named when hair_ensure finds the own hair.
+std::atomic<uint32_t> g_last_dressed_look{0};
+std::atomic<uint64_t> g_last_dressed_ms{0};
+std::atomic<int> g_last_dressed_tie{0}; // 0 left as it was, 1 tied hair put in, 2 own hair put in
 
 // The beard taken off together with the hair while it is tied back (it hides chin and neck tattoos alike), and whose
 // it is: back on with the own hair.
@@ -500,6 +506,15 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         log("tied-back hair %s: %s gets%s%s, off:%s (%s%s)", tied ? "on" : "off", t.name, a.c_str(),
             missing ? "" : " (already on)", b.empty() ? " none" : b.c_str(), ok ? "look handed to the game" : "FAILED",
             beside && ok ? ", beside the first" : "");
+        if (tied && !off.empty()) {
+            static const char* const kTie[] = {"left as it was", "tied hair put in", "own hair put in"};
+            const uint64_t at = g_last_dressed_ms.load(std::memory_order_relaxed);
+            log("dev: tied-back hair: %s wore hair it should not; last look the game dressed a ped with: %08X, %llu ms "
+                "ago (%s)",
+                t.name, g_last_dressed_look.load(std::memory_order_relaxed),
+                static_cast<unsigned long long>(at ? now - at : 0),
+                kTie[g_last_dressed_tie.load(std::memory_order_relaxed)]);
+        }
         if (ok && !beside) {
             if (!switched)
                 return; // one look at a time
@@ -1038,13 +1053,20 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 void tie_hair_in_look(uint32_t coll)
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (coll) {
+        g_last_dressed_look.store(coll, std::memory_order_relaxed);
+        g_last_dressed_ms.store(GetTickCount64(), std::memory_order_relaxed);
+        g_last_dressed_tie.store(0, std::memory_order_relaxed);
+    }
     if (!coll || g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !studio_menu_open() ||
         g_tied_model.load(std::memory_order_relaxed) != model || !outfit_calls_ready())
         return;
     if (!tied_hair_item(model)) {
         own_hair_into_preview(coll, model);
+        g_last_dressed_tie.store(2, std::memory_order_relaxed);
         return;
     }
+    g_last_dressed_tie.store(1, std::memory_order_relaxed);
     const std::vector<uint32_t> tied = tied_hair_kits(model);
     is_hair_kit(0); // makes the list once
     std::vector<uint32_t> out;
