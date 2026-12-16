@@ -145,6 +145,24 @@ bool is_right(const StyleState& st, bool want_on)
     return want_on ? (st.count > 0 && st.on && st.kept) : (!st.on && st.count == 0 && !st.kept);
 }
 
+// Which of the style's kits the player wears (b = also a base face kit of the character)
+std::string worn_kits_of_style(EntityHandle player, uint32_t style)
+{
+    std::vector<uint32_t> on, parts;
+    std::string text;
+    if (!ped_worn_kits(player, on, parts))
+        return "player not read";
+    std::vector<uint32_t> kits = kits_of_item(style);
+    kits.insert(kits.begin(), style);
+    for (uint32_t k : kits)
+        if (wears(on, parts, k)) {
+            char b[24];
+            std::snprintf(b, sizeof b, " %08X%s", k, is_base_face_kit(k) ? "b" : "");
+            text += b;
+        }
+    return text.empty() ? "none" : text;
+}
+
 // Every test style checked; `want_on`: they should be there. Counted and written only when every style is right or
 // `last` (a style the body fit parks comes back some seconds later). True: all right.
 bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, const char* when, bool last)
@@ -160,6 +178,8 @@ bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, cons
         log("inventory test: %s: %s %08X: inventory holds %u, worn %s, on the player %s, on the mod's list %s -> %s",
             when, s.kind, s.kit, st.count, st.worn ? "yes" : "no", st.on ? "yes" : "no", st.kept ? "yes" : "no",
             ok ? "OK" : "WRONG");
+        if (!ok && st.on)
+            log("inventory test: %08X is on the player through: %s", s.kit, worn_kits_of_style(player, s.kit).c_str());
     }
     return all;
 }
