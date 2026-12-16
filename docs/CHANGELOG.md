@@ -37,6 +37,7 @@ Restart needed: yes
 - After Remove Makeup the tile shows the character without the make-up until you leave the tile
 - Buying NPC toenails no longer takes off NPC fingernails, and the other way round; the game's own nails only replace
   fingernails
+- The nail salon's Toenails tab shows the feet
 
 ### Mod Menu
 

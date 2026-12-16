@@ -75,6 +75,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"STYL-W12", "an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back",
      "the copy of the NPC's look the stand-in went into lacked them (the line names the kits)",
      "styles/kept_styles.cpp"},
+    {"STYL-W13", "the nail salon's camera on the feet could not be made", "the game refused a scripted camera",
+     "styles/kept_styles_toenail_camera.cpp"},
     {"RAND-W01", "the random look's face camera could not be made", "the game refused a scripted camera",
      "styles/kept_styles_face_camera.cpp"},
     {"RAND-W02", "the clothes could not be saved: nothing was taken off for underwear", "the outfit was not readable",

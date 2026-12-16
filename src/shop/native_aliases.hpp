@@ -30,6 +30,11 @@ void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED(field*): a script UI field the mod changed is shown anew (game script
 // thread). False when the native is not hooked.
 bool notify_ui_field_changed(uint64_t field);
+// The game's own calls of the CAMERA natives that end a script camera (RENDER_SCRIPT_CAMS, SET_CAM_ACTIVE, DESTROY_CAM)
+// pass `filter` first (name, arguments): true skips the call. The nail salon's feet camera
+// (kept_styles_toenail_camera.cpp) keeps its camera on with it; nullptr: every call goes through.
+using ScriptCamFilter = bool (*)(const char* native, const uint64_t* args, int arg_count);
+void set_script_cam_filter(ScriptCamFilter filter);
 // Developer mode: logs the tag questions the shop asks about items (first 80).
 void set_alias_developer_log(void (*log)(const std::string&));
 // NPC styles cost money (the price of the item they stand on, or of a stand-in that has one), or nothing.
