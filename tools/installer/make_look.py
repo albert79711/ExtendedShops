@@ -110,8 +110,8 @@ def make_pictures():
         Image.open(j["out"]).convert("RGBA").save(j["out"], optimize=True)
         print(os.path.relpath(j["out"], here), Image.open(j["out"]).size)
 
-    # Welcome band: the street at 2.4 : 1 with Lucia where the page puts her (left 35.33 %, width 28.96 % of the
-    # picture, feet 2 % under its bottom); the band shows the upper part as the draft does.
+    # Welcome band: the street with the hero's person where the page puts them (figures.json: left and width of the
+    # picture, feet 2 % under its bottom).
     bg = Image.open(os.path.join(site, "hero-bg.webp")).convert("RGB")
     fig = Image.open(os.path.join(site, "hero-figure.webp")).convert("RGBA")
     figures = json.load(open(os.path.join(site, "figures.json"), encoding="utf-8")) if os.path.exists(
@@ -122,9 +122,11 @@ def make_pictures():
     fh = round(fw * fig.height / fig.width)
     fig = fig.resize((fw, fh), Image.LANCZOS)
     bg.paste(fig, (round(bg.width * left), bg.height + round(bg.height * 0.02) - fh), fig)
-    # the draft's band is 2.5 : 1 and starts 1 % under the picture's top (the street sign and the sky stay)
+    # the band is 2.5 : 1; the Setup shows only its middle (cover into a much flatter box, the ground's slant over the
+    # lower fifth), so the person's head goes into the upper third of the picture, not wherever the page has it
     band_h = round(bg.width / 2.5)
-    top = round(bg.height * 0.0106)
+    head = bg.height + round(bg.height * 0.02) - fh
+    top = min(max(head - round(band_h * 0.27), 0), bg.height - band_h)
     band = bg.crop((0, top, bg.width, top + band_h)).resize((1500, 600), Image.LANCZOS)
     band.save(os.path.join(out, "hero.jpg"), quality=86, optimize=True, progressive=False)
     print("images/hero.jpg", band.size)
