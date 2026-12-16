@@ -719,6 +719,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
     extshops::game_dump_tick(dt);
     extshops::store_trace_tick(dt);
+    extshops::template_probe_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
     extshops::tick_step("install check");
