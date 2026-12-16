@@ -4,6 +4,7 @@
 
 #include "dev/dev_triggers.hpp"
 #include "game/mod_files.hpp"
+#include "generated/style_rigs.hpp"
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/style_copies.hpp"
@@ -55,20 +56,42 @@ bool usable_test_kit(uint32_t kit, const InventoryTest& t)
            std::find(t.kept_before.begin(), t.kept_before.end(), kit) == t.kept_before.end();
 }
 
-// One style of each kind the character does not own yet
+// The body a style was made for (1 female, 2 male; 0 both or unknown)
+int rig_of_style(uint32_t kit)
+{
+    const auto it = std::lower_bound(std::begin(kStyleRigs), std::end(kStyleRigs), kit,
+                                     [](const StyleRig& r, uint32_t k) { return r.kit < k; });
+    return it != std::end(kStyleRigs) && it->kit == kit ? it->rig : 0;
+}
+
+// One style of each kind the character does not own yet, made for the other body where there is one: those are worn
+// as the mod's per-character copies, the path with the most steps
 void choose_test_styles(InventoryTest& t)
 {
-    for (uint32_t kit : kVirtualHairKits)
-        if (usable_test_kit(kit, t)) {
-            t.styles.push_back({kKindNames[0], kit});
-            break;
-        }
-    for (int group = 1; group < int(std::size(kKindNames)); ++group)
-        for (const AppearanceItem& a : kVirtualStyleKits)
-            if (int(a.group) == group && usable_test_kit(a.hash, t)) {
-                t.styles.push_back({kKindNames[group], a.hash});
-                break;
+    const int other_rig = t.model == 0x1545B75Du ? 1 : 2;
+    const auto pick = [&](const char* kind, auto&& candidates) {
+        uint32_t any = 0;
+        for (uint32_t kit : candidates) {
+            if (!usable_test_kit(kit, t))
+                continue;
+            if (rig_of_style(kit) == other_rig) {
+                t.styles.push_back({kind, kit});
+                return;
             }
+            if (!any)
+                any = kit;
+        }
+        if (any)
+            t.styles.push_back({kind, any});
+    };
+    pick(kKindNames[0], kVirtualHairKits);
+    for (int group = 1; group < int(std::size(kKindNames)); ++group) {
+        std::vector<uint32_t> kits;
+        for (const AppearanceItem& a : kVirtualStyleKits)
+            if (int(a.group) == group)
+                kits.push_back(a.hash);
+        pick(kKindNames[group], kits);
+    }
 }
 
 bool start_inventory_test(EntityHandle player, uint32_t model, InventoryTest& t)
@@ -145,6 +168,24 @@ bool is_right(const StyleState& st, bool want_on)
     return want_on ? (st.count > 0 && st.on && st.kept) : (!st.on && st.count == 0 && !st.kept);
 }
 
+// Which of the style's kits the player wears (b = also a base face kit of the character)
+std::string worn_kits_of_style(EntityHandle player, uint32_t style)
+{
+    std::vector<uint32_t> on, parts;
+    std::string text;
+    if (!ped_worn_kits(player, on, parts))
+        return "player not read";
+    std::vector<uint32_t> kits = kits_of_item(style);
+    kits.insert(kits.begin(), style);
+    for (uint32_t k : kits)
+        if (wears(on, parts, k)) {
+            char b[24];
+            std::snprintf(b, sizeof b, " %08X%s", k, is_base_face_kit(k) ? "b" : "");
+            text += b;
+        }
+    return text.empty() ? "none" : text;
+}
+
 // Every test style checked; `want_on`: they should be there. Counted and written only when every style is right or
 // `last` (a style the body fit parks comes back some seconds later). True: all right.
 bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, const char* when, bool last)
@@ -160,6 +201,8 @@ bool check_test_styles(EntityHandle player, InventoryTest& t, bool want_on, cons
         log("inventory test: %s: %s %08X: inventory holds %u, worn %s, on the player %s, on the mod's list %s -> %s",
             when, s.kind, s.kit, st.count, st.worn ? "yes" : "no", st.on ? "yes" : "no", st.kept ? "yes" : "no",
             ok ? "OK" : "WRONG");
+        if (!ok && st.on)
+            log("inventory test: %08X is on the player through: %s", s.kit, worn_kits_of_style(player, s.kit).c_str());
     }
     return all;
 }

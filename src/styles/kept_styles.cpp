@@ -1681,6 +1681,8 @@ struct BookJob {
     // did not take one.
     std::unordered_map<uint32_t, std::vector<BookPlace>> placed;
     std::vector<uint32_t> used_slots; // slots this job booked into: one worn item per slot
+    // Styles whose place held another item: the place they were booked into and how often it was freed
+    std::unordered_map<uint32_t, std::pair<BookPlace, int>> freed;
     uint64_t next_at = 0;
     uint64_t check_at = 0;
     // The equip request is worked off later: what the marked styles read a few seconds on (dev.80; the line at the
@@ -2129,6 +2131,28 @@ void search_use_record_type_step()
 
 namespace {
 
+// The item a booking copies its place from: the template the shops gave the style, else a game item of the same kind
+// and page (NPC brows have no template until a barber listed them, and no place of their own: inventory test
+// 2026-12-16).
+uint32_t booking_template(uint32_t item)
+{
+    if (const uint32_t t = virtual_template(item))
+        return t;
+    AppearanceItem a{};
+    if (!describe(item, a))
+        return 0;
+    uint32_t same_group = 0;
+    for (const AppearanceItem& g : kAppearanceItems) {
+        if (g.group != a.group || is_virtual_item(g.hash))
+            continue;
+        if (g.sub_page == a.sub_page)
+            return g.hash;
+        if (!same_group)
+            same_group = g.hash;
+    }
+    return same_group;
+}
+
 // The places to try for a style, best first. A slot holds one worn item (dev.82: nine NPC tattoos asked one after the
 // other in slot 1E13E02C, each was worn until the next one came), and the game lists that one shared slot for every
 // NPC tattoo, while its own dressing gave NPC styles the slot of a game item (68146FBF, C428C925). So first the slot
@@ -2159,7 +2183,7 @@ void log_booking(const BookJob& job, uint32_t item, const BookPlace* place, Book
             where, sizeof where, "into %llX:%llX slot %08X%s", static_cast<unsigned long long>(place->parent[0]),
             static_cast<unsigned long long>(place->parent[1]), place->slot,
             std::count(job.used_slots.begin(), job.used_slots.end(), place->slot) > 1 ? " (slot used twice)" : "");
-    log("booking: %08X (placed like %08X) into inventory %08X %s: %s (answer %llX)", item, virtual_template(item),
+    log("booking: %08X (placed like %08X) into inventory %08X %s: %s (answer %llX)", item, booking_template(item),
         job.inventory, where,
         step == BookItem::Asked       ? "the game was asked to add it"
         : step == BookItem::NoPathset ? "the item database names no place for it"
@@ -2168,13 +2192,43 @@ void log_booking(const BookJob& job, uint32_t item, const BookPlace* place, Book
 }
 
 // Books the style into the first of its places; the rest wait for the check. False when no place was asked.
+// A place that takes one item (the hair or beard slot) and holds another: the other one is taken out first, as the
+// game's own purchase does ("out A0803A27, in AEF8B93E", 2026-12-16 07:53). The game itself books a worn hairstyle
+// into it, but not a copy of the other body's style (inventory test 2026-12-16 11:18: Lucia's hairstyle 0060FE0E on
+// Jason stayed at count 0 beside A0803A27). True when something was asked to leave.
+bool make_room_in_place(const BookJob& job, uint32_t item, const BookPlace& place)
+{
+    BookPlace now;
+    if (!booking_place_of(job.inventory, item, booking_template(item), now) || now.slot != place.slot ||
+        now.quantity != 0)
+        return false;
+    bool asked = false;
+    for (const auto& record : children_in_slot(job.inventory, place.parent, place.slot)) {
+        uint32_t other = 0;
+        std::memcpy(&other, record.data() + 0x10, 4);
+        if (!other || other == item)
+            continue;
+        const bool worn = inventory_item_worn(job.inventory, other);
+        const bool sent = worn ? take_off_inventory_item(job.inventory, other) == TakeOff::Asked
+                               : use_up_inventory_item(job.inventory, other);
+        log("booking: slot %08X takes one item and holds %08X: %s, so that %08X goes in", place.slot, other,
+            worn ? (sent ? "taken off first" : "could not be taken off")
+                 : (sent ? "taken out with the use record" : "could not be taken out"),
+            item);
+        asked = asked || sent;
+    }
+    return asked;
+}
+
 bool book_into_next_place(BookJob& job, uint32_t item, std::vector<BookPlace> places)
 {
     while (!places.empty()) {
         const BookPlace place = places.front();
         places.erase(places.begin());
+        if (make_room_in_place(job, item, place))
+            job.freed[item] = {place, 1};
         int64_t answer = -1;
-        const BookItem step = book_inventory_item(job.inventory, item, virtual_template(item), &answer, &place);
+        const BookItem step = book_inventory_item(job.inventory, item, booking_template(item), &answer, &place);
         job.used_slots.push_back(place.slot);
         log_booking(job, item, &place, step, answer);
         if (step == BookItem::Asked) {
@@ -2194,7 +2248,7 @@ void book_one_style(BookJob& job, uint32_t item)
         log("booking: %08X is in inventory %08X already (%u)", item, job.inventory, before);
         return;
     }
-    const uint32_t place_like = virtual_template(item);
+    const uint32_t place_like = booking_template(item);
     // Into a place like a shop's purchase: only there can it be worn (the pathset form held styles at count 1 that
     // never got a worn mark, 2026-12-15).
     if (g_options.developer) {
@@ -2224,11 +2278,23 @@ bool book_unplaced_styles_again(BookJob& job)
         if (inventory_item_count(job.inventory, item))
             continue;
         again = true;
+        // The place was freed of another item: a worn one leaves only after its unequip request, so it is freed
+        // again and the style booked into the same place, up to three times
+        if (const auto f = job.freed.find(item); f != job.freed.end() && f->second.second < 3) {
+            const BookPlace place = f->second.first;
+            ++f->second.second;
+            make_room_in_place(job, item, place);
+            int64_t answer = -1;
+            const BookItem step = book_inventory_item(job.inventory, item, booking_template(item), &answer, &place);
+            log_booking(job, item, &place, step, answer);
+            job.placed[item] = std::move(rest);
+            continue;
+        }
         log("booking: %08X was not taken into that place", item);
         if (book_into_next_place(job, item, std::move(rest)))
             continue;
         int64_t answer = -1;
-        const BookItem step = book_inventory_item(job.inventory, item, virtual_template(item), &answer);
+        const BookItem step = book_inventory_item(job.inventory, item, booking_template(item), &answer);
         warn(LogArea::Styles, "STYL-W08",
              "booking: %08X not taken into any place the game named, booked by its pathset (%s, answer %llX)", item,
              step == BookItem::Asked ? "asked" : "not possible", static_cast<unsigned long long>(answer));
