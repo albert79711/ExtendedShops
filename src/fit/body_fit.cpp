@@ -120,6 +120,7 @@ std::unordered_map<uint32_t, uintptr_t> g_index;
 void build_index_into(std::unordered_map<uint32_t, uintptr_t>& g_index);
 bool kit_probe_ok();
 uintptr_t probe_kit_record(uint32_t kit);
+size_t keep_game_file_in_slots_of(const char* name);
 // The whole index (~29,000 kits, 3-9 ms) is only built while the game's own probe is not known to work.
 void build_index()
 {
@@ -639,12 +640,7 @@ void stream_test_line(const char* line)
         snprintf(out, sizeof out, "stream test: kit %s: %d parts %s -> %s", a, k, b, k ? "pointed" : "not found");
     } else if (!strcmp(cmd, "never") && n >= 2) {
         // dev.293: a model that has its own copy per body keeps the game's own file in its slots for every body
-        size_t k = 0;
-        for (Repl& r : g_repl)
-            if (r.path.find(a) != std::string::npos && !r.never) {
-                r.never = true;
-                ++k;
-            }
+        const size_t k = keep_game_file_in_slots_of(a);
         snprintf(out, sizeof out, "stream test: never: %zu slots of %s keep the game's own file from now on", k, a);
     } else if (!strcmp(cmd, "kitparts") && n >= 2) {
         // dev.291: a kit record's chain (kit -> base -> ...) with each record's part models, to check own kits
@@ -719,6 +715,17 @@ bool never_swap(const char* path)
     return false;
 }
 std::vector<Repl> g_repl;
+// The slots whose file name holds `name` keep the game's own file for every body (stream test "never").
+size_t keep_game_file_in_slots_of(const char* name)
+{
+    size_t k = 0;
+    for (Repl& r : g_repl)
+        if (r.path.find(name) != std::string::npos && !r.never) {
+            r.never = true;
+            ++k;
+        }
+    return k;
+}
 std::string g_dir_utf8;
 // The slots of each model and body in list order, rebuilt when the list changes. dev.182: replaced_now and
 // listed_for walked all ~13,700 lines for every part of every kit; a refit of the worn and previewed kits after a
