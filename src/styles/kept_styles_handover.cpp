@@ -81,7 +81,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     g_shop_ped_gone_ms = time_of(visit[kShopPedGoneAge], now);
     g_shop_ped_alive_ms = time_of(visit[kShopPedAliveAge], now);
     note_bought_makeup(static_cast<uint32_t>(visit[kBoughtMakeup])); // its category only; the others: the look
-    g_bought_nails = static_cast<uint32_t>(visit[kBoughtNails]);
+    note_bought_nails(static_cast<uint32_t>(visit[kBoughtNails]));   // fingernails or toenails; the other: the look
     g_bought_look_ms = time_of(visit[kBoughtLookAge], now);
     g_shop_visited = visit[kShopVisited] != 0;
     const std::vector<uint64_t>& removed = list("removed_in_shop");

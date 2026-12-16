@@ -237,7 +237,7 @@ like the game's own.
   **Buns**, **Ponytails**, **Dreads**, **Afro** and **Mohawk**, NPC beards and moustaches (and their colours) have a
   tab each, NPC hair colours one per colour family (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
   **Red & Fantasy**, **Other Colors**), NPC make-up one tab per kind, one of each kind worn at once (**Lipstick**, **Eyeshadow**, **Eyeliner**, **Blush**,
-  **Brow Makeup**, **Lashes**, **Other Makeup**). The nail salon has **Fingernails** and **Toenails**, the tattoo
+  **Brow Makeup**, **Lashes**, **Other Makeup**). The nail salon has **Fingernails** and **Toenails**, both worn at once, the tattoo
   studio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** and **Other Piercings**, and every tattoo zone an
   **NPCs** tab. Facial Hair Color and Grillz, lists without tabs in the game, get one tab for the game's
   own items and one for the NPC styles

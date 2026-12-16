@@ -1,0 +1,1000 @@
+#include "dev/store_trace.hpp"
+
+#include "dev/dev_triggers.hpp"
+#include "fit/body_fit.hpp"
+#include "game/game_call_mark.hpp"
+
+#include <windows.h>
+
+#include <MinHook.h>
+
+#include <array>
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+namespace extshops {
+namespace {
+
+// Find (module, &index, key {kind, pad, hash64}) is the method every streaming store shares (zdd, zdr, zft, ztd);
+// IsLoaded (strIndex) is the streaming manager's loaded bit.
+constexpr uint32_t kStoreFindRva = 0x2226C20;
+constexpr uint8_t kStoreFindCode[] = {0x4D, 0x8B, 0x48, 0x08, 0x44, 0x8B, 0x99, 0x98, 0x00, 0x00, 0x00};
+constexpr uint32_t kIsLoadedRva = 0x4E51F40;
+constexpr uint8_t kIsLoadedCode[] = {0x56, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xCE, 0xE8};
+constexpr double kRunSeconds = 600.0;
+constexpr size_t kWatchMax = 16;
+constexpr size_t kHitMax = 256;
+constexpr int kFrames = 5;
+
+struct StoreKey {
+    uint32_t kind, pad;
+    uint64_t hash;
+};
+using StoreFind = uint32_t* (*)(void*, uint32_t*, const StoreKey*);
+using IsLoaded = uint8_t (*)(uint32_t);
+
+struct Hit {
+    uint8_t what = 0; // 1 Find, 2 IsLoaded
+    uint64_t key = 0; // the hash (Find) or the strIndex (IsLoaded)
+    uint32_t answer = 0;
+    uintptr_t frames[kFrames] = {};
+    uint32_t count = 0, told = 0;
+};
+
+uintptr_t g_base = 0;
+std::wstring g_dir;
+void (*g_log)(const std::string&) = nullptr;
+StoreFind g_orig_store_find = nullptr;
+IsLoaded g_orig_is_loaded = nullptr;
+bool g_installed = false, g_running = false;
+double g_left = 0.0, g_flush = 0.0;
+std::array<std::atomic<uint64_t>, kWatchMax> g_hashes{};
+std::array<std::atomic<uint32_t>, kWatchMax> g_strs{};
+std::vector<uint64_t> g_watch;
+std::atomic_flag g_busy = ATOMIC_FLAG_INIT;
+std::array<Hit, kHitMax> g_hits{};
+size_t g_hit_count = 0;
+std::atomic<uint32_t> g_dropped{0};
+thread_local bool t_own_lookup = false; // the trace's own Find calls (refresh_watched_slots) are not hits
+
+void log(const std::string& s)
+{
+    if (g_log)
+        g_log("dev: store trace: " + s);
+}
+
+void note_hit(uint8_t what, uint64_t key, uint32_t answer)
+{
+    void* frames[kFrames + 1] = {};
+    const USHORT n = RtlCaptureStackBackTrace(1, kFrames, frames, nullptr);
+    if (g_busy.test_and_set(std::memory_order_acquire)) {
+        g_dropped.fetch_add(1, std::memory_order_relaxed);
+        return;
+    }
+    Hit* slot = nullptr;
+    for (size_t i = 0; i < g_hit_count && !slot; ++i) {
+        Hit& h = g_hits[i];
+        if (h.what == what && h.key == key && !std::memcmp(h.frames, frames, sizeof h.frames))
+            slot = &h;
+    }
+    if (!slot && g_hit_count < kHitMax) {
+        slot = &g_hits[g_hit_count++];
+        slot->what = what;
+        slot->key = key;
+        for (int i = 0; i < kFrames; ++i)
+            slot->frames[i] = i < n ? reinterpret_cast<uintptr_t>(frames[i]) : 0;
+    }
+    if (slot) {
+        slot->answer = answer;
+        ++slot->count;
+    } else {
+        g_dropped.fetch_add(1, std::memory_order_relaxed);
+    }
+    g_busy.clear(std::memory_order_release);
+}
+
+bool watched_hash(uint64_t h)
+{
+    for (const auto& w : g_hashes)
+        if (w.load(std::memory_order_relaxed) == h && h)
+            return true;
+    return false;
+}
+
+uint32_t* detour_store_find(void* module, uint32_t* out, const StoreKey* key)
+{
+    GameCallMark mark("dev", "store trace: Find");
+    uint32_t* r = g_orig_store_find(module, out, key);
+    if (key && !t_own_lookup && watched_hash(key->hash))
+        note_hit(1, key->hash, out ? *out : 0xFFFFFFFF);
+    return r;
+}
+
+uint8_t detour_is_loaded(uint32_t str)
+{
+    GameCallMark mark("dev", "store trace: IsLoaded");
+    const uint8_t r = g_orig_is_loaded(str);
+    const uint32_t s = str & 0xFFFFFFF;
+    for (const auto& w : g_strs)
+        if (w.load(std::memory_order_relaxed) == s && s) {
+            note_hit(2, s, r);
+            break;
+        }
+    return r;
+}
+
+bool code_matches(uint32_t rva, const uint8_t* code, size_t n)
+{
+    return !std::memcmp(reinterpret_cast<const void*>(g_base + rva), code, n);
+}
+
+template <typename Fn>
+bool hook_store_function(uint32_t rva, const uint8_t* code, size_t n, Fn detour, Fn* original)
+{
+    if (!code_matches(rva, code, n))
+        return false;
+    void* target = reinterpret_cast<void*>(g_base + rva);
+    void* trampoline = nullptr;
+    if (MH_CreateHook(target, reinterpret_cast<void*>(detour), &trampoline) != MH_OK)
+        return false;
+    *original = reinterpret_cast<Fn>(trampoline);
+    return MH_EnableHook(target) == MH_OK;
+}
+
+bool read_request()
+{
+    const std::wstring path = g_dir + L"store_trace.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return false;
+    g_watch.clear();
+    char line[128];
+    while (fgets(line, sizeof line, f) && g_watch.size() < kWatchMax) {
+        unsigned long long h = 0;
+        if (sscanf(line, "%llx", &h) == 1 && h)
+            g_watch.push_back(h);
+    }
+    fclose(f);
+    DeleteFileW(path.c_str());
+    return true;
+}
+
+void refresh_watched_slots()
+{
+    t_own_lookup = true;
+    for (size_t i = 0; i < kWatchMax; ++i) {
+        const uint64_t h = i < g_watch.size() ? g_watch[i] : 0;
+        g_hashes[i].store(h, std::memory_order_relaxed);
+        uint32_t s = h ? body_fit_str_index(h) : 0xFFFFFFFF;
+        g_strs[i].store(s == 0xFFFFFFFF ? 0 : (s & 0xFFFFFFF), std::memory_order_relaxed);
+    }
+    t_own_lookup = false;
+}
+
+std::string hash_of_str(uint32_t s)
+{
+    char t[24] = "?";
+    for (size_t i = 0; i < kWatchMax; ++i)
+        if (g_strs[i].load() == s && i < g_watch.size())
+            snprintf(t, sizeof t, "%016llX", static_cast<unsigned long long>(g_watch[i]));
+    return t;
+}
+
+// Every hit not logged yet, or come again since: one line per caller chain
+void tell_hits(bool all)
+{
+    std::vector<Hit> copy;
+    while (g_busy.test_and_set(std::memory_order_acquire)) {
+    }
+    for (size_t i = 0; i < g_hit_count; ++i) {
+        Hit& h = g_hits[i];
+        if (h.count != h.told && (all || !h.told)) {
+            copy.push_back(h);
+            h.told = h.count;
+        }
+    }
+    g_busy.clear(std::memory_order_release);
+    for (const Hit& h : copy) {
+        char line[400];
+        int at = 0;
+        if (h.what == 1)
+            at = snprintf(line, sizeof line, "Find %016llX -> index %08X", static_cast<unsigned long long>(h.key),
+                          h.answer);
+        else
+            at = snprintf(line, sizeof line, "IsLoaded str %llu (%s) -> %u", static_cast<unsigned long long>(h.key),
+                          hash_of_str(static_cast<uint32_t>(h.key)).c_str(), h.answer);
+        at += snprintf(line + at, sizeof line - at, ", %u times, from", h.count);
+        for (int i = 0; i < kFrames && h.frames[i]; ++i) {
+            const uintptr_t f = h.frames[i];
+            if (f > g_base && f - g_base < 0x10000000)
+                at += snprintf(line + at, sizeof line - at, " %07llX", static_cast<unsigned long long>(f - g_base));
+            else
+                at += snprintf(line + at, sizeof line - at, " (outside the game)");
+        }
+        log(line);
+    }
+}
+
+void start_trace()
+{
+    if (!g_installed) {
+        const bool find = hook_store_function(kStoreFindRva, kStoreFindCode, sizeof kStoreFindCode, &detour_store_find,
+                                              &g_orig_store_find);
+        const bool loaded = hook_store_function(kIsLoadedRva, kIsLoadedCode, sizeof kIsLoadedCode, &detour_is_loaded,
+                                                &g_orig_is_loaded);
+        g_installed = find || loaded;
+        log(std::string("hooks: Find ") + (find ? "on" : "not placed") + ", IsLoaded " +
+            (loaded ? "on" : "not placed"));
+        if (!g_installed)
+            return;
+    }
+    refresh_watched_slots();
+    g_running = true;
+    g_left = kRunSeconds;
+    std::string list;
+    for (size_t i = 0; i < g_watch.size(); ++i) {
+        char t[64];
+        snprintf(t, sizeof t, " %016llX (str %u)", static_cast<unsigned long long>(g_watch[i]), g_strs[i].load());
+        list += t;
+    }
+    log("watching" + list + " for 10 minutes");
+}
+
+void stop_trace()
+{
+    tell_hits(true);
+    for (auto& w : g_hashes)
+        w.store(0);
+    for (auto& w : g_strs)
+        w.store(0);
+    g_running = false;
+    log("done (" + std::to_string(g_hit_count) + " caller chains, " + std::to_string(g_dropped.load()) +
+        " hits not kept)");
+}
+
+// ---- hash scan (1.1.3): where else the game keeps a model hash. A file "hash_scan.request" (hex hashes, one per
+// line) walks the readable memory once, ~2 ms per tick, and logs every place with the bytes around it.
+constexpr size_t kScanHashes = 8;
+constexpr size_t kScanHitMax = 300;
+std::array<uint64_t, kScanHashes> g_scan_inverted{}; // stored inverted: the list itself is no hit
+size_t g_scan_count = 0, g_scan_hits = 0;
+bool g_scanning = false;
+uintptr_t g_scan_at = 0, g_scan_region_end = 0;
+bool g_scan_region_readable = false;
+std::vector<uint8_t> g_scan_buffer;
+DWORD g_scan_started = 0;
+uint64_t g_scan_bytes = 0;
+
+bool read_scan_request()
+{
+    const std::wstring path = g_dir + L"hash_scan.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return false;
+    g_scan_count = 0;
+    char line[128];
+    while (fgets(line, sizeof line, f) && g_scan_count < kScanHashes) {
+        unsigned long long h = 0;
+        if (sscanf(line, "%llx", &h) == 1 && h)
+            g_scan_inverted[g_scan_count++] = ~static_cast<uint64_t>(h);
+    }
+    fclose(f);
+    DeleteFileW(path.c_str());
+    return g_scan_count > 0;
+}
+
+void tell_scan_hit(uintptr_t at, uint64_t hash, const uint8_t* data, size_t from, size_t to, size_t pos,
+                   const MEMORY_BASIC_INFORMATION& mbi)
+{
+    char line[700];
+    int n =
+        snprintf(line, sizeof line, "hash scan: %016llX at %llX (%s%s +%llX)", static_cast<unsigned long long>(hash),
+                 static_cast<unsigned long long>(at), at >= g_base && at - g_base < 0x10000000 ? "game image " : "",
+                 mbi.Type == MEM_IMAGE    ? "image"
+                 : mbi.Type == MEM_MAPPED ? "mapped"
+                                          : "heap",
+                 static_cast<unsigned long long>(at - reinterpret_cast<uintptr_t>(mbi.AllocationBase)));
+    if (at >= g_base && at - g_base < 0x10000000)
+        n += snprintf(line + n, sizeof line - n, " rva %llX", static_cast<unsigned long long>(at - g_base));
+    n += snprintf(line + n, sizeof line - n, ":");
+    for (size_t i = from; i < to && n < static_cast<int>(sizeof line) - 4; ++i)
+        n += snprintf(line + n, sizeof line - n, i == pos ? " [%02X" : (i == pos + 7 ? "%02X]" : "%02X"), data[i]);
+    log(line);
+}
+
+void scan_chunk(uintptr_t at, size_t size, const MEMORY_BASIC_INFORMATION& mbi)
+{
+    g_scan_buffer.resize(size);
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), g_scan_buffer.data(), size, &got))
+        return;
+    g_scan_bytes += got;
+    const uint8_t* d = g_scan_buffer.data();
+    for (size_t i = 0; i + 8 <= got; i += 4) {
+        uint64_t v;
+        std::memcpy(&v, d + i, 8);
+        const uint64_t inv = ~v;
+        for (size_t k = 0; k < g_scan_count; ++k)
+            if (g_scan_inverted[k] == inv && g_scan_hits < kScanHitMax) {
+                ++g_scan_hits;
+                tell_scan_hit(at + i, v, d, i >= 48 ? i - 48 : 0, i + 56 <= got ? i + 56 : got, i, mbi);
+            }
+    }
+}
+
+// One step of the walk: VirtualQuery once per region (its end is kept), 1 MB read per chunk, ~2 ms per tick
+void hash_scan_step()
+{
+    const LARGE_INTEGER t0 = [] {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        return t;
+    }();
+    LARGE_INTEGER freq;
+    QueryPerformanceFrequency(&freq);
+    static MEMORY_BASIC_INFORMATION mbi{};
+    for (;;) {
+        LARGE_INTEGER now;
+        QueryPerformanceCounter(&now);
+        if ((now.QuadPart - t0.QuadPart) * 1000 / freq.QuadPart >= 2)
+            return;
+        if (g_scan_at >= g_scan_region_end) {
+            if (!VirtualQuery(reinterpret_cast<const void*>(g_scan_at), &mbi, sizeof mbi)) {
+                g_scanning = false;
+                log("hash scan: done, " + std::to_string(g_scan_hits) + " places in " +
+                    std::to_string(g_scan_bytes >> 20) + " MB, " +
+                    std::to_string((GetTickCount() - g_scan_started) / 1000) + " s");
+                return;
+            }
+            g_scan_region_end = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+            const DWORD p = mbi.Protect & 0xFF;
+            g_scan_region_readable = mbi.State == MEM_COMMIT && !(mbi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                                     (p == PAGE_READWRITE || p == PAGE_READONLY || p == PAGE_WRITECOPY);
+            if (!g_scan_region_readable) {
+                g_scan_at = g_scan_region_end;
+                continue;
+            }
+        }
+        const size_t chunk = g_scan_region_end - g_scan_at < (1u << 20) ? g_scan_region_end - g_scan_at : (1u << 20);
+        scan_chunk(g_scan_at, chunk, mbi);
+        g_scan_at += chunk > 8 ? chunk - 4 : chunk; // overlap: a hash across two chunks is found too
+        if (chunk <= 8)
+            g_scan_at = g_scan_region_end;
+    }
+}
+
+void hash_scan_tick()
+{
+    if (g_scanning) {
+        hash_scan_step();
+        return;
+    }
+    if (!read_scan_request())
+        return;
+    g_scanning = true;
+    g_scan_at = 0x10000;
+    g_scan_region_end = 0;
+    g_scan_hits = 0;
+    g_scan_bytes = 0;
+    g_scan_started = GetTickCount();
+    log("hash scan: started for " + std::to_string(g_scan_count) + " hashes");
+}
+
+// ---- page watch (1.1.3): which game code reads a place the hash scan found. A file "page_watch.request" (hex
+// addresses) guards their pages for 30 s; a vectored handler notes every distinct instruction (RVA) and offset that
+// touches them, then the guard is put back after one single step. Research only, taken away at the end and the unload.
+constexpr size_t kWatchPages = 4;
+constexpr size_t kTouchMax = 200;
+constexpr int kTouchFrames = 6;
+struct Touch {
+    uint32_t rva = 0;
+    uint16_t page = 0, offset = 0;
+    uint32_t count = 0;
+    uint32_t callers[kTouchFrames] = {}; // RVAs of the callers (0: outside the game or not found)
+};
+std::array<uintptr_t, kWatchPages> g_pages{};
+std::array<DWORD, kWatchPages> g_page_protect{};
+std::atomic<size_t> g_page_count{0};
+std::atomic<bool> g_watching{false};
+void* g_handler = nullptr;
+double g_watch_left = 0.0;
+std::array<Touch, kTouchMax> g_touches{};
+size_t g_touch_count = 0;
+std::atomic_flag g_touch_busy = ATOMIC_FLAG_INIT;
+thread_local int t_rearm_page = -1;
+
+uint32_t rva_of(uintptr_t a) { return a > g_base && a - g_base < 0x10000000 ? static_cast<uint32_t>(a - g_base) : 0; }
+
+// The callers of the touching instruction, unwound from its context with the game's own unwind data
+void callers_of(const CONTEXT& at, uint32_t (&out)[kTouchFrames])
+{
+    CONTEXT c = at;
+    for (int i = 0; i < kTouchFrames; ++i) {
+        DWORD64 image = 0;
+        PRUNTIME_FUNCTION f = RtlLookupFunctionEntry(c.Rip, &image, nullptr);
+        if (!f) { // a leaf function: the return address is on top of the stack
+            if (!c.Rsp)
+                return;
+            c.Rip = *reinterpret_cast<const DWORD64*>(c.Rsp);
+            c.Rsp += 8;
+        } else {
+            void* handler_data = nullptr;
+            DWORD64 frame = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, image, c.Rip, f, &c, &handler_data, &frame, nullptr);
+        }
+        if (!c.Rip)
+            return;
+        out[i] = rva_of(c.Rip);
+    }
+}
+
+void note_touch(uint32_t rva, size_t page, uintptr_t at, const CONTEXT& ctx)
+{
+    uint32_t callers[kTouchFrames] = {};
+    callers_of(ctx, callers);
+    if (g_touch_busy.test_and_set(std::memory_order_acquire))
+        return;
+    const uint16_t off = static_cast<uint16_t>(at & 0xFFF);
+    Touch* t = nullptr;
+    for (size_t i = 0; i < g_touch_count && !t; ++i)
+        if (g_touches[i].rva == rva && g_touches[i].offset == off && g_touches[i].page == page &&
+            !std::memcmp(g_touches[i].callers, callers, sizeof callers))
+            t = &g_touches[i];
+    if (!t && g_touch_count < kTouchMax) {
+        t = &g_touches[g_touch_count++];
+        t->rva = rva;
+        t->page = static_cast<uint16_t>(page);
+        t->offset = off;
+        std::memcpy(t->callers, callers, sizeof callers);
+    }
+    if (t)
+        ++t->count;
+    g_touch_busy.clear(std::memory_order_release);
+}
+
+LONG CALLBACK on_page_touched(EXCEPTION_POINTERS* e)
+{
+    const DWORD code = e->ExceptionRecord->ExceptionCode;
+    if (code == STATUS_GUARD_PAGE_VIOLATION && g_watching.load()) {
+        const uintptr_t at = e->ExceptionRecord->ExceptionInformation[1];
+        for (size_t i = 0; i < g_page_count.load(); ++i)
+            if ((at & ~uintptr_t(0xFFF)) == g_pages[i]) {
+                note_touch(rva_of(e->ContextRecord->Rip), i, at, *e->ContextRecord);
+                t_rearm_page = static_cast<int>(i);
+                e->ContextRecord->EFlags |= 0x100; // one step, then the guard goes back on
+                return EXCEPTION_CONTINUE_EXECUTION;
+            }
+        return EXCEPTION_CONTINUE_SEARCH;
+    }
+    if (code == STATUS_SINGLE_STEP && t_rearm_page >= 0) {
+        const int i = t_rearm_page;
+        t_rearm_page = -1;
+        DWORD old = 0;
+        if (g_watching.load())
+            VirtualProtect(reinterpret_cast<void*>(g_pages[i]), 0x1000, g_page_protect[i] | PAGE_GUARD, &old);
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+void end_page_watch()
+{
+    if (!g_handler)
+        return;
+    g_watching = false;
+    for (size_t i = 0; i < g_page_count.load(); ++i) {
+        DWORD old = 0;
+        VirtualProtect(reinterpret_cast<void*>(g_pages[i]), 0x1000, g_page_protect[i], &old);
+    }
+    Sleep(50); // a thread inside its single step finds the watch over and leaves the page alone
+    RemoveVectoredExceptionHandler(g_handler);
+    g_handler = nullptr;
+    while (g_touch_busy.test_and_set(std::memory_order_acquire)) {
+    }
+    for (size_t i = 0; i < g_touch_count; ++i) {
+        const Touch& t = g_touches[i];
+        char line[300];
+        int n = snprintf(line, sizeof line, "page watch: page %u +%03X read by %s%07X, %u times, called from", t.page,
+                         t.offset, t.rva ? "" : "(outside the game) ", t.rva, t.count);
+        for (int k = 0; k < kTouchFrames; ++k)
+            n += snprintf(line + n, sizeof line - n, t.callers[k] ? " %07X" : " -", t.callers[k]);
+        log(line);
+    }
+    log("page watch: done, " + std::to_string(g_touch_count) + " places");
+    g_touch_count = 0;
+    g_touch_busy.clear(std::memory_order_release);
+}
+
+void page_watch_tick(double dt)
+{
+    if (g_handler) {
+        if ((g_watch_left -= dt) <= 0.0)
+            end_page_watch();
+        return;
+    }
+    const std::wstring path = g_dir + L"page_watch.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    size_t n = 0;
+    char line[64];
+    while (fgets(line, sizeof line, f) && n < kWatchPages) {
+        unsigned long long a = 0;
+        MEMORY_BASIC_INFORMATION mbi{};
+        if (sscanf(line, "%llx", &a) == 1 && a && VirtualQuery(reinterpret_cast<void*>(a), &mbi, sizeof mbi) &&
+            mbi.State == MEM_COMMIT && (mbi.Protect & 0xFF) == PAGE_READWRITE) {
+            g_pages[n] = static_cast<uintptr_t>(a) & ~uintptr_t(0xFFF);
+            g_page_protect[n] = mbi.Protect;
+            ++n;
+        }
+    }
+    fclose(f);
+    DeleteFileW(path.c_str());
+    if (!n) {
+        log("page watch: no usable page in the request");
+        return;
+    }
+    g_page_count = n;
+    g_handler = AddVectoredExceptionHandler(1, &on_page_touched);
+    g_watching = true;
+    g_watch_left = 30.0;
+    for (size_t i = 0; i < n; ++i) {
+        DWORD old = 0;
+        VirtualProtect(reinterpret_cast<void*>(g_pages[i]), 0x1000, g_page_protect[i] | PAGE_GUARD, &old);
+    }
+    log("page watch: " + std::to_string(n) + " pages guarded for 30 s");
+}
+
+// ---- copy entries (1.1.3): the game finds a ped model's drawable and its +lo/+hi models through a table of its
+// archives (lookup 0x257FE90 (groups, table, hash) -> 32 B value {drawable, lo, hi, u32, u32}; table at
+// [0x9DC62C8]). A model the mod registered under a new name is not in it, so kits never request it. A file
+// "copy_entry.request" with lines "<original> <copy> <copy +lo> <copy +hi>" makes the lookup answer for the copy with
+// the original's value and the copy's names.
+constexpr uint32_t kAssetLookupRva = 0x257FE90;
+constexpr uint8_t kAssetLookupCode[] = {0x48, 0x89, 0xD0, 0x89, 0xCA, 0x4C, 0x89, 0xC1, 0x49, 0x89, 0xC0, 0xE9};
+constexpr uint32_t kAssetTableRva = 0x9DC62C8;
+constexpr size_t kCopyMax = 64;
+struct CopyEntry {
+    uint64_t key = 0;
+    bool player_only = false; // key is the original: answered with the copy only for the played character's looks
+    uint64_t value[4] = {};   // drawable, lo, hi, the original's two words
+};
+using AssetLookup = uint64_t* (*)(uint32_t, void*, uint64_t);
+AssetLookup g_orig_asset_lookup = nullptr;
+std::array<CopyEntry, kCopyMax> g_copies{};
+std::atomic<size_t> g_copy_count{0};
+std::atomic<uint32_t> g_copy_answers{0};
+
+void count_lookup_context(uint64_t hash);
+bool look_is_for_player();
+std::atomic<uint32_t> g_player_answers{0};
+std::atomic<uint32_t> g_other_peds{0};
+std::atomic<uintptr_t> g_last_match{0};               // holder index << 16 | offset of the ped in it
+std::array<std::atomic<uintptr_t>, 3> g_last_other{}; // look, its +0x358, that +0x280
+uint32_t g_main_thread = 0;                           // the thread the mod's tick runs on
+
+uint64_t* detour_asset_lookup(uint32_t groups, void* table, uint64_t hash)
+{
+    GameCallMark mark("dev", "copy entries: asset lookup");
+    count_lookup_context(hash);
+    uint64_t* r = g_orig_asset_lookup(groups, table, hash);
+    const size_t n = g_copy_count.load(std::memory_order_acquire);
+    for (size_t i = 0; i < n; ++i)
+        if (g_copies[i].key == hash) {
+            if (g_copies[i].player_only) {
+                if (!r || !look_is_for_player())
+                    continue;
+                g_player_answers.fetch_add(1, std::memory_order_relaxed);
+                return g_copies[i].value;
+            }
+            if (r)
+                continue;
+            g_copy_answers.fetch_add(1, std::memory_order_relaxed);
+            return g_copies[i].value;
+        }
+    return r;
+}
+
+// ---- ped context (1.1.3): which ped a model lookup is made for. 0x2795BD0 builds one look (its object holds the
+// parts); "ped_context.request" hooks it for 30 s, marks the thread while it runs, counts the asset lookups made
+// inside it, and looks for the link between the played character's ped and the objects it saw.
+constexpr uint32_t kLookBuildRva = 0x2795BD0;
+constexpr uint8_t kLookBuildCode[] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x38, 0x48, 0x89, 0xCE};
+constexpr uint32_t kPlayerPedRva = 0x0AB56E38;
+constexpr size_t kLookObjectMax = 64;
+using LookBuild = void (*)(void*);
+LookBuild g_orig_look_build = nullptr;
+thread_local void* t_look_object = nullptr;
+std::array<std::atomic<uintptr_t>, kLookObjectMax> g_look_objects{};
+std::array<std::atomic<uint32_t>, kLookObjectMax> g_look_threads{};
+std::atomic<uint32_t> g_look_calls{0};
+std::atomic<uint32_t> g_lookups_inside{0};
+std::atomic<uint32_t> g_lookups_outside{0};
+std::atomic<bool> g_ped_context_on{false};
+double g_ped_context_left = 0.0;
+size_t g_look_objects_told = 0;
+
+void detour_look_build(void* look)
+{
+    GameCallMark mark("dev", "ped context: look build");
+    if (g_ped_context_on.load(std::memory_order_relaxed)) {
+        g_look_calls.fetch_add(1, std::memory_order_relaxed);
+        const uintptr_t at = reinterpret_cast<uintptr_t>(look);
+        for (size_t i = 0; i < kLookObjectMax; ++i) {
+            uintptr_t expected = 0;
+            if (g_look_objects[i].load(std::memory_order_relaxed) == at)
+                break;
+            if (g_look_objects[i].compare_exchange_strong(expected, at)) {
+                g_look_threads[i].store(GetCurrentThreadId());
+                break;
+            }
+        }
+    }
+    void* before = t_look_object;
+    t_look_object = look;
+    g_orig_look_build(look);
+    t_look_object = before;
+}
+
+std::atomic<uint64_t> g_context_hash{0};
+std::atomic<uintptr_t> g_marked_object{0};
+bool g_marked_told = false;
+
+void count_lookup_context(uint64_t hash)
+{
+    if (!g_ped_context_on.load(std::memory_order_relaxed))
+        return;
+    (t_look_object ? g_lookups_inside : g_lookups_outside).fetch_add(1, std::memory_order_relaxed);
+    if (t_look_object && hash == g_context_hash.load(std::memory_order_relaxed)) {
+        uintptr_t expected = 0;
+        g_marked_object.compare_exchange_strong(expected, reinterpret_cast<uintptr_t>(t_look_object));
+    }
+}
+
+bool read_bytes(uintptr_t at, void* out, size_t size)
+{
+    SIZE_T got = 0;
+    return at && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(at), out, size, &got) &&
+           got == size;
+}
+
+// The ped a look is built for: look +0x358 -> +0x280 (found by the ped context probe, dev.210).
+bool look_is_for_player()
+{
+    if (!t_look_object)
+        return false;
+    // The look's holders: u32 count at +0x350, pointers from +0x358; one of them holds the ped (dev.210: +0x358 ->
+    // +0x280, dev.212: +0x360 -> +0x300).
+    const uintptr_t look = reinterpret_cast<uintptr_t>(t_look_object);
+    uintptr_t player = 0;
+    uint32_t count = 0;
+    if (!read_bytes(g_base + kPlayerPedRva, &player, 8) || !player || !read_bytes(look + 0x350, &count, 4))
+        return false;
+    std::array<uint64_t, 8> holders{};
+    const size_t n = std::min<size_t>(count, holders.size());
+    if (!n || !read_bytes(look + 0x358, holders.data(), n * 8))
+        return false;
+    std::array<uint64_t, 0x400 / 8> words{};
+    for (size_t i = 0; i < n; ++i) {
+        if (!read_bytes(holders[i], words.data(), sizeof words))
+            continue;
+        for (size_t k = 0; k < words.size(); ++k)
+            if (words[k] == player) {
+                g_last_match = (i << 16) | (k * 8);
+                return true;
+            }
+    }
+    g_other_peds.fetch_add(1, std::memory_order_relaxed);
+    g_last_other[0] = look;
+    g_last_other[1] = n;
+    g_last_other[2] = holders[0];
+    return false;
+}
+
+// Pointer paths from the ped (three steps: 0x2000, 0x800, 0x400 bytes per step) to the look object or a word equal
+// to its key (+8) or to the key of the look it names (+0x198 list, first word).
+bool is_pointer(uint64_t p) { return p >= 0x10000 && p <= 0x7FFFFFFFFFFF && !(p & 7); }
+
+void find_paths_from_ped(uintptr_t ped, uintptr_t obj)
+{
+    uint32_t keys[2] = {};
+    read_bytes(obj + 8, &keys[0], 4);
+    uint64_t parent_list = 0;
+    read_bytes(obj + 0x1A0, &parent_list, 8);
+    if (is_pointer(parent_list))
+        read_bytes(parent_list, &keys[1], 4);
+    std::string paths;
+    size_t reads = 0;
+    const auto check = [&](const std::vector<uint64_t>& words, const char* prefix) {
+        for (size_t k = 0; k < words.size() && paths.size() < 1500; ++k) {
+            const uint64_t w = words[k];
+            const char* what = nullptr;
+            if (w >= obj && w < obj + 0x480)
+                what = "obj";
+            for (uint32_t key : keys)
+                if (key && (static_cast<uint32_t>(w) == key || static_cast<uint32_t>(w >> 32) == key))
+                    what = key == keys[0] ? "key" : "parent key";
+            if (what) {
+                char t[120];
+                snprintf(t, sizeof t, " %s+%zX=%s", prefix, k * 8, what);
+                paths += t;
+            }
+        }
+    };
+    std::vector<uint64_t> a(0x2000 / 8), b(0x800 / 8), c(0x400 / 8);
+    if (!read_bytes(ped, a.data(), 0x2000))
+        return;
+    check(a, "ped");
+    for (size_t i = 0; i < a.size(); ++i) {
+        if (!is_pointer(a[i]) || a[i] == ped || !read_bytes(a[i], b.data(), 0x800))
+            continue;
+        ++reads;
+        char p1[40];
+        snprintf(p1, sizeof p1, "ped+%zX", i * 8);
+        check(b, p1);
+        for (size_t j = 0; j < b.size(); ++j) {
+            if (!is_pointer(b[j]) || b[j] == a[i] || b[j] == ped || !read_bytes(b[j], c.data(), 0x400))
+                continue;
+            ++reads;
+            char p2[60];
+            snprintf(p2, sizeof p2, "ped+%zX+%zX", i * 8, j * 8);
+            check(c, p2);
+        }
+    }
+    char head[160];
+    snprintf(head, sizeof head, "ped context: paths from the ped (%zu places read, keys %08X %08X):", reads, keys[0],
+             keys[1]);
+    log(head + (paths.empty() ? std::string(" none") : paths));
+}
+
+// Where the look object that looked up the watched hash leads: every pointer of it (two steps deep) that reaches the
+// played character's ped, and all its words, for reading by hand.
+void describe_marked_object(uintptr_t obj)
+{
+    uintptr_t ped = 0;
+    read_bytes(g_base + kPlayerPedRva, &ped, sizeof ped);
+    std::vector<uint64_t> body(0x480 / 8);
+    if (!read_bytes(obj, body.data(), 0x480)) {
+        log("ped context: marked object not readable");
+        return;
+    }
+    std::string words;
+    for (size_t i = 0; i < body.size(); ++i)
+        if (body[i]) {
+            char t[40];
+            snprintf(t, sizeof t, " +%zX=%llX", i * 8, static_cast<unsigned long long>(body[i]));
+            words += t;
+        }
+    char head[120];
+    snprintf(head, sizeof head, "ped context: object %llX looked up the watched hash; player ped %llX; words:",
+             static_cast<unsigned long long>(obj), static_cast<unsigned long long>(ped));
+    log(head + words);
+    std::string links;
+    std::vector<uint64_t> a(0x800 / 8), b(0x400 / 8);
+    for (size_t i = 0; i < body.size(); ++i) {
+        const uint64_t p = body[i];
+        if (p < 0x10000 || p > 0x7FFFFFFFFFFF || !read_bytes(p, a.data(), 0x800))
+            continue;
+        for (size_t j = 0; j < a.size(); ++j) {
+            char t[80];
+            if (a[j] == ped) {
+                snprintf(t, sizeof t, " obj+%zX+%zX=ped", i * 8, j * 8);
+                links += t;
+            }
+            const uint64_t q = a[j];
+            if (j >= 0x200 / 8 || q < 0x10000 || q > 0x7FFFFFFFFFFF || !read_bytes(q, b.data(), 0x400))
+                continue;
+            for (size_t k = 0; k < b.size(); ++k)
+                if (b[k] == ped) {
+                    snprintf(t, sizeof t, " obj+%zX+%zX+%zX=ped", i * 8, j * 8, k * 8);
+                    links += t;
+                }
+        }
+    }
+    // The look's lists: {u32 count, u32 capacity} then a pointer, from +0x188 on.
+    for (size_t o = 0x188; o + 16 <= 0x340; o += 16) {
+        uint32_t count = 0;
+        std::memcpy(&count, reinterpret_cast<const uint8_t*>(body.data()) + o, 4);
+        const uint64_t list = body[(o + 8) / 8];
+        if (!count || count > 0x400 || list < 0x10000 || list > 0x7FFFFFFFFFFF)
+            continue;
+        std::vector<uint32_t> items(std::min<size_t>(count * 4, 256));
+        if (!read_bytes(list, items.data(), items.size() * 4))
+            continue;
+        std::string text;
+        for (uint32_t w : items) {
+            char t[12];
+            snprintf(t, sizeof t, " %X", w);
+            text += t;
+        }
+        char head2[80];
+        snprintf(head2, sizeof head2, "ped context: list +%zX (%u):", o, count);
+        log(head2 + text);
+    }
+    log("ped context: from the object to the ped:" + (links.empty() ? std::string(" none") : links));
+    find_paths_from_ped(ped, obj);
+}
+
+void ped_context_tick(double dt)
+{
+    g_main_thread = GetCurrentThreadId();
+    const std::wstring path = g_dir + L"ped_context.request";
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        unsigned long long watched = 0x9B29D574E588E437ull;
+        fscanf(f, "%llx", &watched);
+        fclose(f);
+        DeleteFileW(path.c_str());
+        g_context_hash = watched;
+        g_marked_object = 0;
+        g_marked_told = false;
+        if (!g_orig_look_build) {
+            const bool ok = hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode,
+                                                &detour_look_build, &g_orig_look_build);
+            log(std::string("ped context: look build hook ") + (ok ? "on" : "not placed"));
+            if (!ok)
+                return;
+        }
+        if (!g_orig_asset_lookup) {
+            const bool ok = hook_store_function(kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
+                                                &detour_asset_lookup, &g_orig_asset_lookup);
+            log(std::string("ped context: lookup hook ") + (ok ? "on" : "not placed"));
+        }
+        for (auto& o : g_look_objects)
+            o.store(0);
+        g_look_objects_told = 0;
+        g_look_calls = g_lookups_inside = g_lookups_outside = 0;
+        g_ped_context_left = 120.0;
+        g_ped_context_on = true;
+        log("ped context: watching for 120 s");
+        return;
+    }
+    if (!g_ped_context_on)
+        return;
+    if (!g_marked_told && g_marked_object.load()) {
+        g_marked_told = true;
+        describe_marked_object(g_marked_object.load());
+    }
+    g_ped_context_left -= dt;
+    if (g_ped_context_left > 0.0)
+        return;
+    g_ped_context_on = false;
+    log("ped context: done, " + std::to_string(g_look_calls.load()) + " look builds, asset lookups inside one " +
+        std::to_string(g_lookups_inside.load()) + ", outside " + std::to_string(g_lookups_outside.load()));
+}
+
+void copy_entries_tick()
+{
+    static double told = 0.0;
+    const std::wstring path = g_dir + L"copy_entry.request";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f) {
+        const uint32_t answers = g_copy_answers.exchange(0);
+        if (answers)
+            log("copy entries: " + std::to_string(answers) + " lookups answered for copies");
+        const uint32_t player = g_player_answers.exchange(0), others = g_other_peds.exchange(0);
+        if (player) {
+            char t[120];
+            snprintf(t, sizeof t, "copy entries: player found in holder %llu at +%llX",
+                     static_cast<unsigned long long>(g_last_match.load() >> 16),
+                     static_cast<unsigned long long>(g_last_match.load() & 0xFFFF));
+            log(t);
+        }
+        if (player || others)
+            log("copy entries: originals answered with the copy for the played character " + std::to_string(player) +
+                " times, left for other peds " + std::to_string(others) + " times");
+        if (others) {
+            uintptr_t player_ped = 0;
+            read_bytes(g_base + kPlayerPedRva, &player_ped, 8);
+            uint32_t key = 0;
+            read_bytes(g_last_other[0].load() + 8, &key, 4);
+            char t[200];
+            snprintf(t, sizeof t, "copy entries: last other look %llX (key %08X) holders %llu first %llX, player %llX",
+                     static_cast<unsigned long long>(g_last_other[0].load()), key,
+                     static_cast<unsigned long long>(g_last_other[1].load()),
+                     static_cast<unsigned long long>(g_last_other[2].load()),
+                     static_cast<unsigned long long>(player_ped));
+            log(t);
+        }
+        (void)told;
+        return;
+    }
+    if (!g_orig_asset_lookup) {
+        const bool ok = hook_store_function(kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode,
+                                            &detour_asset_lookup, &g_orig_asset_lookup);
+        log(std::string("copy entries: lookup hook ") + (ok ? "on" : "not placed"));
+        if (!ok) {
+            fclose(f);
+            DeleteFileW(path.c_str());
+            return;
+        }
+    }
+    if (!g_orig_look_build) {
+        const bool ok = hook_store_function(kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                                            &g_orig_look_build);
+        log(std::string("copy entries: look build hook ") + (ok ? "on" : "not placed"));
+    }
+    uintptr_t reg = 0;
+    std::memcpy(&reg, reinterpret_cast<const void*>(g_base + kAssetTableRva), sizeof reg);
+    char line[200];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long orig = 0, copy = 0, lo = 0, hi = 0;
+        char who[16] = {};
+        const int fields = sscanf(line, "%llx %llx %llx %llx %15s", &orig, &copy, &lo, &hi, who);
+        if (fields < 4 || !reg)
+            continue;
+        const bool player_only = fields == 5 && !std::strcmp(who, "player");
+        uint32_t groups = 0;
+        void* table = nullptr;
+        std::memcpy(&groups, reinterpret_cast<const void*>(reg), sizeof groups);
+        std::memcpy(&table, reinterpret_cast<const void*>(reg + 8), sizeof table);
+        const uint64_t* v = g_orig_asset_lookup(groups, table, orig);
+        const size_t n = g_copy_count.load();
+        char out[300];
+        if (!v || n >= kCopyMax) {
+            snprintf(out, sizeof out, "copy entries: %016llX has no entry (or the list is full)", orig);
+            log(out);
+            continue;
+        }
+        CopyEntry& e = g_copies[n];
+        e.key = player_only ? orig : copy;
+        e.player_only = player_only;
+        e.value[0] = copy;
+        e.value[1] = v[1] ? lo : 0;
+        e.value[2] = v[2] ? hi : 0;
+        e.value[3] = v[3];
+        g_copy_count.store(n + 1, std::memory_order_release);
+        snprintf(out, sizeof out,
+                 "copy entries: %016llX answers like %016llX%s (original value %016llX %016llX %016llX %016llX)", copy,
+                 orig, player_only ? " for the played character" : "", static_cast<unsigned long long>(v[0]),
+                 static_cast<unsigned long long>(v[1]), static_cast<unsigned long long>(v[2]),
+                 static_cast<unsigned long long>(v[3]));
+        log(out);
+    }
+    fclose(f);
+    DeleteFileW(path.c_str());
+}
+
+} // namespace
+
+void store_trace_configure(uintptr_t image_base, const std::wstring& dir, void (*log_fn)(const std::string&))
+{
+    g_base = image_base;
+    g_dir = dir;
+    if (!g_dir.empty() && g_dir.back() != L'\\')
+        g_dir += L'\\';
+    g_log = log_fn;
+}
+
+bool store_trace_waiting()
+{
+    return dev_triggers() && !g_running &&
+           GetFileAttributesW((g_dir + L"store_trace.request").c_str()) != INVALID_FILE_ATTRIBUTES;
+}
+
+void store_trace_tick(double dt)
+{
+    if (!g_base || !dev_triggers())
+        return;
+    hash_scan_tick();
+    page_watch_tick(dt);
+    copy_entries_tick();
+    ped_context_tick(dt);
+    if (!g_running) {
+        if (read_request())
+            start_trace();
+        return;
+    }
+    if ((g_flush += dt) >= 2.0) {
+        g_flush = 0.0;
+        refresh_watched_slots(); // a model the mod registered since gets its slot watched too
+        tell_hits(false);
+    }
+    if ((g_left -= dt) <= 0.0)
+        stop_trace();
+}
+
+void store_trace_stop() { end_page_watch(); }
+
+} // namespace extshops

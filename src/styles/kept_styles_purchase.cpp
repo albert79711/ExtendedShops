@@ -73,6 +73,7 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
         break;
     case PriceKind::Nails:
         groups = group_bit(StyleGroup::Nails);
+        sub = 18; // the game's nails are all fingernails (kit category B7F3ECA1): the NPC toenails stay
         break;
     case PriceKind::Grillz:
         groups = group_bit(StyleGroup::Grills);
@@ -258,10 +259,13 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
             kept_one = std::find(kept.begin(), kept.end(), kit) != kept.end();
             if (!kept_one && a.group != StyleGroup::Tattoos && a.group != StyleGroup::Piercings) {
-                filled.worn_out = worn_game_kits_of_kind(a.group);
+                // The game's nails are fingernails: NPC toenails leave them on (1.1.3).
+                if (a.group != StyleGroup::Nails || a.sub_page == 18)
+                    filled.worn_out = worn_game_kits_of_kind(a.group);
                 // and the worn NPC style of its kind (log 07:51:30: the kept NPC beard stood in every NPC beard's look)
                 const bool by_sub = a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair ||
-                                    a.group == StyleGroup::Makeup; // one make-up of each category
+                                    a.group == StyleGroup::Makeup || // one make-up of each category
+                                    a.group == StyleGroup::Nails;    // fingernails and toenails
                 for (uint32_t k : kept) {
                     AppearanceItem b{};
                     if (k != kit && describe(k, b) && b.group == a.group && (!by_sub || b.sub_page == a.sub_page))
@@ -514,10 +518,10 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
         if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
             groups = group_bit(a.group);
             sub = 3;
-        } else if (a.group == StyleGroup::Makeup) {
+        } else if (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails) {
             groups = group_bit(a.group);
-            sub = a.sub_page; // make-ups of other categories stay (Nico 2026-12-15)
-        } else if (a.group == StyleGroup::Nails || a.group == StyleGroup::Grills) {
+            sub = a.sub_page; // make-ups of other categories stay (Nico 2026-12-15), toenails beside fingernails
+        } else if (a.group == StyleGroup::Grills) {
             groups = group_bit(a.group);
         }
     } else if (!game_item_kind(in, groups, sub)) {
@@ -973,9 +977,7 @@ void on_item_used_up(uint32_t inventory, uint32_t item)
         std::lock_guard<SafeMutex> g(g_removed_mutex);
         g_removed_in_shop.insert(item);
     }
-    forget_bought_makeup_of(item);
-    if (g_bought_nails.load() == item)
-        g_bought_nails = 0;
+    forget_bought_style_of(item);
     log("the game used NPC style %08X of inventory %08X up (the shop's remove): %s", item, inventory,
         kept ? "count 0 in this save, it is not put on here" : "it was not on the kept list");
 }
@@ -991,13 +993,13 @@ int npc_style_applied(uint32_t kit)
     if (!g_options.applied_fix)
         return -1;
     if (AppearanceItem a{}; (g_bought_makeup.load() || g_bought_nails.load()) && describe(kit, a)) {
-        // One set of nails at a time, one make-up of each category (a game make-up is a whole look: FFFFFFFF, none
-        // of the NPC ones): the one bought last. A category nothing was bought of in this visit: the shop's look.
-        const uint32_t last =
-            a.group == StyleGroup::Makeup
-                ? (g_bought_makeup.load() == 0xFFFFFFFFu ? 0xFFFFFFFFu : bought_makeup_of_page(a.sub_page))
-            : a.group == StyleGroup::Nails ? g_bought_nails.load()
-                                           : 0;
+        // One make-up of each category, one pair of fingernails and one of toenails (a game make-up is a whole
+        // look: FFFFFFFF, none of the NPC ones; game nails are fingernails): the one bought last. A category nothing
+        // was bought of in this visit: the shop's look.
+        const uint32_t last = a.group == StyleGroup::Makeup
+                                  ? (g_bought_makeup.load() == 0xFFFFFFFFu ? 0xFFFFFFFFu : bought_of_page(a.sub_page))
+                              : a.group == StyleGroup::Nails ? bought_of_page(a.sub_page)
+                                                             : 0;
         if (last)
             return kit == last ? 1 : 0;
     }
