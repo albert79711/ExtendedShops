@@ -1,0 +1,81 @@
+/* ExtendedShops GitHub pictures (README banner, chapter banners, feature cards, download button, social preview):
+   the look of the mod's page (docs/site/site.css) and the approved design drafts of 2026-12-16. */
+@font-face { font-family: "Roboto"; font-weight: 400; src: url("../../assets/fonts/Roboto-Regular.ttf"); }
+@font-face { font-family: "Roboto"; font-weight: 500; src: url("../../assets/fonts/Roboto-Medium.ttf"); }
+@font-face { font-family: "Roboto"; font-weight: 700; src: url("../../assets/fonts/Roboto-Bold.ttf"); }
+@font-face { font-family: "Anton"; src: url("../../assets/logo/fonts/Anton-Regular.woff2"); }
+@font-face { font-family: "Marker"; src: url("../../assets/logo/fonts/alt_PermanentMarker.woff2"); }
+
+:root {
+  --ground: #1f2029;   /* frame of the loading screens, the page's ground */
+  --card: #272833;
+  --raised: #30313d;
+  --ink: #14112b;      /* logo outline */
+  --depth: #1f4d7a;    /* logo extrusion */
+  --pink: #ff4f87;     /* logo pink: strokes, marks */
+  --accent: #db2777;   /* UI pink: plates and buttons with white text */
+  --teal: #2fd6c9;
+  --peach: #ff9f6b;
+  --cream: #fff4e2;
+  --text: #f4f4f5;
+  --text2: #c9c9d1;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: "Roboto", system-ui, sans-serif; color: var(--text); background: var(--ground); -webkit-font-smoothing: antialiased;
+  position: relative; overflow: hidden; }
+body.transparent { background: transparent; }
+.fill { position: absolute; inset: 0; }
+
+/* titles: marker letters with the ink line and the pink brush under them */
+.marker-wrap { position: relative; isolation: isolate; display: inline-block; padding-bottom: .3em; }
+.marker { font-family: "Marker"; color: #fff; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill;
+  text-shadow: .07em .07em 0 var(--ink); letter-spacing: .01em; position: relative; display: inline-block; transform: rotate(-2deg); white-space: nowrap; }
+.marker .brush { position: absolute; left: -3%; width: 106%; height: .42em; top: .92em; z-index: -1; }
+
+/* condensed caps of the game's controls line, tabs, labels */
+.caps { font-family: "Anton"; text-transform: uppercase; letter-spacing: .02em; font-weight: 400; }
+.slant { display: inline-block; transform: skewX(-12deg); }
+
+/* small slanted plate */
+.kicker { display: inline-block; transform: skewX(-12deg); background: var(--accent); color: #fff; padding: 3px 12px; font-weight: 700; font-size: 15px; box-shadow: 4px 4px 0 var(--ink); }
+.kicker > span { display: inline-block; transform: skewX(12deg); }
+
+/* tight shadow for small text over pictures */
+.on-pic { text-shadow: 0 1px 2px rgba(10,10,16,.95), 0 0 6px rgba(10,10,16,.7); }
+.on-pic-big { text-shadow: 4px 4px 0 var(--ground), 0 4px 22px rgba(16,17,24,.6); }
+
+/* a slanted band with the loading-screen picture, and the ground cutting in below it */
+.band { position: absolute; left: 0; right: 0; overflow: hidden; clip-path: polygon(0 8%, 100% 0, 100% 92%, 0 100%); }
+.band img.bg { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.cut { position: absolute; left: 0; right: 0; bottom: -2px; background: var(--ground); clip-path: polygon(0 55%, 100% 0, 100% 100%, 0 100%); }
+.figure { position: absolute; filter: drop-shadow(0 14px 22px rgba(10,10,16,.45)); }
+.logo-shadow { filter: drop-shadow(0 10px 24px rgba(20,17,43,.5)); }
+
+/* HUD panel: dark glass, cut corners, short pink mark top left (feature cards) */
+.panel { position: relative; overflow: hidden; background: linear-gradient(160deg, #2c2d3c, #1a1b24);
+  clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+.panel::before { content: ""; position: absolute; left: 0; top: 0; height: 6px; width: 110px; background: var(--accent); transform: skewX(-30deg); transform-origin: top left; z-index: 3; }
+.panel .pic { position: absolute; left: 0; right: 0; top: 0; background-repeat: no-repeat; }
+.panel .pic::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, #1d1e28 92%); }
+.panel .words { position: absolute; left: 32px; right: 32px; bottom: 30px; }
+.panel .no { font-family: "Anton"; color: var(--teal); font-size: 26px; letter-spacing: .04em; }
+.panel h2 { margin: 2px 0 10px; font-family: "Anton"; font-weight: 400; text-transform: uppercase; font-size: 44px; line-height: 1.05; letter-spacing: .01em;
+  color: #fff; text-shadow: 3px 3px 0 var(--ink); }
+.panel p { margin: 0; font-size: 25px; line-height: 1.38; color: var(--text2); max-width: 30em; }
+
+/* the big number in the logo's look: sunset bands, ink line, blue extrusion */
+.big-number { font-family: "Anton"; font-size: 150px; white-space: nowrap; line-height: .95; display: inline-block; transform: skewX(-7deg);
+  background: linear-gradient(180deg, var(--cream) 0 46%, var(--peach) 46% 72%, var(--pink) 72% 100%); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill;
+  filter: drop-shadow(5px 5px 0 var(--depth)) drop-shadow(4px 4px 0 var(--depth)) drop-shadow(2px 2px 0 var(--ink)); }
+
+/* the download button: a slanted pink plate */
+.plate { position: absolute; inset: 4px 12px 8px 10px; transform: skewX(-12deg); background: var(--accent); box-shadow: 4px 4px 0 var(--ink);
+  display: flex; align-items: center; padding: 0 22px; }
+.plate > * { transform: skewX(12deg); }
+
+/* placeholder stamp: only with --placeholder, for previews made before the new screenshots are there */
+.placeholder { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; pointer-events: none; }
+.placeholder span { font-family: "Anton"; text-transform: uppercase; font-size: 46px; color: #fff; background: rgba(200,20,40,.82); padding: 4px 22px;
+  transform: rotate(-6deg); letter-spacing: .06em; }
