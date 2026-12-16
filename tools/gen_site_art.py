@@ -23,7 +23,6 @@ import sys
 
 import cv2
 import numpy as np
-import onnxruntime as ort
 from PIL import Image, ImageFilter, ImageOps
 from rembg import new_session, remove
 from scipy import ndimage
@@ -49,10 +48,10 @@ SCENES = {
     "install": ("site-lucia-tattoos.jpg", LIME, (0.0, 0.0, 0.88, 1.0)),
     "help": ("site-jason-street.jpg", SUNSET, (0.0, 0.0, 0.9, 1.0)),
 }
-# name: (screenshot, part kept) of another place behind the scene's person, where its own place does not fill in
-# cleanly (Jason stood half in front of a van and a sign); its person is filled in and the scene's person stands there
+# name: (screenshot, part kept) of another place behind the scene's person, a part where nobody stood: where the
+# person's own place does not fill in cleanly (Jason stood half in front of a van and a sign), nothing is filled in
 OTHER_BACKGROUND = {
-    "hero": ("site-lucia-balcony.jpg", (0.0, 0.0, 0.9, 1.0)),
+    "hero": ("site-lucia-balcony.jpg", (0.0, 0.2, 0.43, 0.92)),  # the sea and the skyline left of Lucia
 }
 # the page's own background behind everything: one scene's picture without its person, in the frame's navy
 NIGHT = [(0.0, (16, 17, 24)), (0.45, (31, 32, 41)), (0.8, (52, 46, 74)), (1.0, (78, 62, 104))]
@@ -138,27 +137,22 @@ def make_scene(name, session):
     figure = picture.copy()
     figure.putalpha(Image.fromarray(alpha))
     box = figure.getbbox()
-    left = box[0]
     if name in OTHER_BACKGROUND:
-        picture = kept_part(*OTHER_BACKGROUND[name])
-        alpha = person_mask(picture, session)
-        place = Image.fromarray(alpha).getbbox()
-        # the scene's person stands centred on the filled-in place, so it covers the seams
-        left = min(max((place[0] + place[2] - (box[2] - box[0])) // 2, 0), WIDTH - (box[2] - box[0]))
-    empty, hole = without_person(picture, alpha)
+        empty = kept_part(*OTHER_BACKGROUND[name])
+        hole = np.zeros((empty.size[1], empty.size[0]), np.uint8)
+    else:
+        empty, hole = without_person(picture, alpha)
     shaded(toned(empty, stops), hole).save(os.path.join(OUT, f"{name}-bg.webp"), quality=82)
     if name == PAGE_BACKGROUND:
         page_background(empty)
     figure.crop(box).save(os.path.join(OUT, f"{name}-figure.webp"), quality=88)
     print(f"{name}: {shot}, figure {box}")
-    return {"left": round(left / WIDTH, 4), "width": round((box[2] - box[0]) / WIDTH, 4)}
+    return {"left": round(box[0] / WIDTH, 4), "width": round((box[2] - box[0]) / WIDTH, 4)}
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    options = ort.SessionOptions()
-    options.enable_cpu_mem_arena = False  # without it a second picture in one run doubles the memory (two per scene)
-    session = new_session("birefnet-portrait", sess_opts=options)
+    session = new_session("birefnet-portrait")
     places = os.path.join(OUT, "figures.json")
     centres = json.load(open(places)) if os.path.isfile(places) else {}
     for name in sys.argv[1:] or SCENES:
