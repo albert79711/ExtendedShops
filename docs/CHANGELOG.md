@@ -18,7 +18,6 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - **New website:** [imex6k.github.io/ExtendedShops](https://imex6k.github.io/ExtendedShops/)
 - **New licence:** PolyForm Strict 1.0.0
 - New look for the mod menu, its panels and messages
-- Remove Makeup at the barber only removes the make-up of the open tab
 - The Setup updates itself
 - 80 new grillz in bright colours
 
