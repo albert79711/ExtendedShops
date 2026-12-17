@@ -85,6 +85,8 @@ void gui_open_over_pause_menu(); // From the game's pause menu entry (no own pau
 void gui_close();
 bool gui_is_open();      // any thread; other input users (random look panel) stay quiet while true
 bool gui_shows_window(); // any thread: the window is up now (also while the plugin's tick stands still)
+// Called on the window's thread when the window is closed while the plugin's tick stands still (LarpCity's pause menu).
+void gui_on_closed_while_tick_stands(void (*then)());
 bool gui_in_setup();
 // Plugin thread, every frame: reads the keys, hides them from the game, returns what was chosen. A closed window
 // returns {"__closed", setup ? 1 : 0} once. `vise_menu_open`: the VISE menu is still open (opened from there): the

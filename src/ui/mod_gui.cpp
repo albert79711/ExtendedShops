@@ -323,7 +323,11 @@ void keep_above_other_windows()
         return;
     for (HWND w = GetWindow(g_window, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
         RECT r{}, both{};
-        if (!IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) || !IntersectRect(&both, &mine, &r))
+        DWORD owner = 0;
+        GetWindowThreadProcessId(w, &owner);
+        // another program's window (a phone app's alert, Nico 2026-12-17) is left over the window
+        if (owner != GetCurrentProcessId() || !IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) ||
+            !IntersectRect(&both, &mine, &r))
             continue;
         HWND above = GetWindow(w, GW_HWNDPREV);
         SetWindowPos(g_window, above ? above : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
@@ -332,11 +336,8 @@ void keep_above_other_windows()
             wchar_t cls[64] = {}, title[64] = {};
             GetClassNameW(w, cls, 64);
             GetWindowTextW(w, title, 64);
-            DWORD pid = 0;
-            GetWindowThreadProcessId(w, &pid);
-            log("menu window: another window had come over it (class \"" + narrow(cls) + "\", title \"" +
-                narrow(title) + "\", " + (pid == GetCurrentProcessId() ? "the game's process" : "another program") +
-                "): put back on top");
+            log("another window of the game had come over it (class \"" + narrow(cls) + "\", title \"" + narrow(title) +
+                "\"): put back on top");
         }
         return;
     }
@@ -679,6 +680,9 @@ bool g_look_played = false;
 std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
 std::mutex g_input_mutex;               // the input state below: gui_tick, or the window's thread while the tick stands
 std::vector<GuiInput> g_pending_inputs; // chosen while the tick stood still, handed out by the next tick
+std::atomic<void (*)()> g_on_closed_while_still{nullptr}; // the pause row gives the pause menu its commands back
+bool g_closed_while_still = false; // window thread: the close while the tick stood still was handled
+uint64_t g_closed_still_at = 0;
 uint64_t g_held_since = 0, g_last_repeat = 0;
 double g_after_close = 0.0; // blocking goes on a moment after closing, until the buttons are let go
 bool g_closed_pending = false;
@@ -880,13 +884,24 @@ void drive_while_tick_stands()
     if (!g_open_flag.load())
         return;
     if (!open) {
-        // closed here: the game gets its keys back once they are let go (the press that closed is no pause command)
-        if (g_key_filter && read_buttons(nullptr) == 0) {
+        // closed here (dev.1151, Nico: after closing with Circle the pause menu stayed deaf): the pause menu gets its
+        // commands back at once, the game its pad and keys once they are let go (at most 1 s), so the closing press
+        // does not also go to the pause menu
+        if (!g_closed_while_still) {
+            g_closed_while_still = true;
+            g_closed_still_at = now_ms;
+            log("closed while the mod's tick stood still: the pause menu has its commands again");
+            if (void (*then)() = g_on_closed_while_still.load())
+                then();
+        }
+        if (read_buttons(nullptr) == 0 || now_ms - g_closed_still_at > 1000) {
             set_mask(0);
             g_key_filter = false;
+            g_open_flag = false;
         }
         return;
     }
+    g_closed_while_still = false;
     install_key_filter();
     g_key_filter = true;
     set_mask(0xFFFF);
@@ -928,6 +943,7 @@ void gui_open_over_pause_menu()
 }
 void gui_close() { g_open_request = 3; }
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
+void gui_on_closed_while_tick_stands(void (*then)()) { g_on_closed_while_still = then; }
 bool gui_shows_window()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
