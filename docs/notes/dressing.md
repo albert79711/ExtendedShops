@@ -100,10 +100,15 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Physics is per strand part file: the rope from the hanging part (bun2) fell, the one from the bun stood. Both letters
   are made from the bun now (tools/esconvert/src/special.rs).
 - Strand file (type 88) words, offsets from the virtual block: 6 roots (12 B), 12 per-strand f16 length, 13 two f16 per
-  point (unknown, left), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
+  point (first unknown; second how firmly the point keeps its place: bun 9.9 at the root down to 0.07 from the
+  middle, bun2 20 down to 0.02 from point 6), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
   off the real segment in game files), 15 per segment 4 B (unknown, left), 16 triangles over the roots, 17/18 points
   (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
-- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). Not proven in game yet (dev.1131).
+- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). In game (dev.1231) the
+  soft second half of the bun's strands curled the long letters into two horns; dev.1281 gives every point the root's
+  firmness (word 13) and writes special\recipe.txt, a set with an older recipe is made again by one short run.
+- Word 15 per segment: a unit vector (3 B, b/127.5-1) and a 0/1 byte; at the root at right angles to the strand,
+  towards the tip along it backwards. Meaning not found, left as it is.
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
   under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
