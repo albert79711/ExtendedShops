@@ -42,6 +42,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `CONV-W01` | esconvert could not be tied to the game: it may outlive a game crash | Windows refused the job object | `src/fit/convert.cpp` |
 | `CONV-W02` | measuring a kind of style failed | see convert_measure_errors.txt | `src/fit/convert.cpp` |
 | `CONV-W03` | the short run for reported styles could not start | esconvert.exe missing or blocked | `src/fit/convert.cpp` |
+| `CONV-W04` | esconvert stood still for 15 minutes and was ended (started again up to twice a session) | a damaged game file, a blocked disk or a converter bug: send convert_errors.txt | `src/fit/convert.cpp` |
 | `FIT-E01` | the game cannot open a converted file: the game's own model is used for it | the file is damaged or was deleted while the game ran | `src/fit/body_fit_guard.cpp` |
 | `FIT-W01` | converted styles are off for this version: the last session crashed while a converted file was loading | a crash while the game loaded a converted file (up to 30 s after the mod switched one on, or inside one of the mod's converted-file hooks), or two sessions in a row that ended without a close or crash the mod saw | `src/plugin/plugin_main.cpp` |
 | `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are not checked | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |

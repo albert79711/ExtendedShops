@@ -33,6 +33,11 @@ Restart needed: no
     setting `other_look_mods` is gone)
   - A spot another mod fills with its own item (hair, beard, make-up ...) now stays with that mod, also after loading,
     until you put a style on there in a shop again
+- **Fitting styles to the body**
+  - Fixed the counter going past the total (e.g. 2702 of 2564); it is full only when fitting is done
+  - Fixed fitting that never finished because the same styles were fitted again every game start
+  - Fixed the fitted files' folders growing with every run: files no longer used are deleted
+  - Fitting can no longer run twice at once; a run that stands still is restarted
 
 ## [1.2.1] - 2026-12-16
 
