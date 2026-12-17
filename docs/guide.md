@@ -630,6 +630,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   - **Wardrobe: On**. With Off, Protagonist Swap keeps its menu's outfit on and the shops' previews don't show.
   - After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
     autosave). Only then do the wardrobe and the shops work for the new character.
+  - Pick one character at a time and wait about a second until the change is done: picking several quickly can crash
+    the game inside Protagonist Swap ([Known issues](#known-issues)).
 
   Bought styles go back on right after a character is picked and stay on through saving and loading. When the
   character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
@@ -649,6 +651,9 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
+- **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
+  Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
+  about a second, until the character has changed, before you pick the next one.
 
 <a name="help-sorting"></a>
 
