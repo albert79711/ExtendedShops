@@ -1448,14 +1448,25 @@ void ask_about_face(const vise::Host& host, double dt)
     if (!waiting)
         waiting = extshops::face_sets_question();
     static double in_game = 0.0;
-    if (!waiting || !g_setup_done || extshops::gui_is_open() || extshops::shop_menu_open() ||
-        !extshops::player_in_game(host)) {
+    // Nico 12-17: the popup came only minutes later; what held it back is written once per reason
+    static const char* held_by = nullptr;
+    const char* why = !waiting                          ? nullptr
+                      : !g_setup_done                   ? "the setup is not done"
+                      : extshops::gui_is_open()         ? "the mod's window is open"
+                      : extshops::shop_menu_open()      ? "a shop menu is open"
+                      : !extshops::player_in_game(host) ? "the player is not in the game (loading)"
+                                                        : nullptr;
+    if (why && why != held_by)
+        log_line(std::string("face popup waits: ") + why);
+    held_by = why;
+    if (!waiting || why) {
         in_game = 0.0;
         return;
     }
     if ((in_game += dt) < 3.0)
         return;
     if (waiting != extshops::face_sets_worn_unfitted()) {
+        log_line("face popup not shown: the face is not worn any more or its run started");
         waiting = 0; // the face is gone again
         return;
     }
