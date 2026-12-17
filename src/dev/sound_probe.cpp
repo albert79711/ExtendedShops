@@ -30,9 +30,15 @@ constexpr uint32_t kSoundStartRva = 0x014A55D0u; // (sound metadata, &slot, init
 constexpr uint8_t kSoundStartCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
                                        0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x28};
 
+constexpr uint32_t kSetLookupRva = 0x01789170u; // (&set reference, set name hash), as game/frontend_sound.cpp
+constexpr uint8_t kSetLookupCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x8B,
+                                      0x41, 0x08, 0x48, 0x89, 0xCE, 0x89, 0xD7, 0x85};
+
+using SetLookupFn = void (*)(void**, uint32_t);
 using MetadataOfFn = void* (*)(void*, uint32_t, uint32_t);
 using ReferenceOfFn = void (*)(void*, uint32_t*, uint32_t);
 using SoundStartFn = void (*)(void*, void*, void*, void*, int32_t, uint8_t);
+SetLookupFn g_orig_set_lookup = nullptr;
 MetadataOfFn g_orig_metadata_of = nullptr;
 ReferenceOfFn g_orig_reference_of = nullptr;
 SoundStartFn g_orig_sound_start = nullptr;
@@ -56,9 +62,19 @@ struct NameSlot {
 NameSlot g_names[kTable];
 
 constexpr size_t kStarts = 2048;
+// The sound set this thread looked up last: a menu looks its set up right before it starts the sound.
+struct LastSet {
+    uint32_t hash = 0;
+    uintptr_t meta = 0;
+    uint64_t at_ms = 0;
+};
+thread_local LastSet t_last_set;
+
 struct Start {
     uintptr_t meta;
-    uint32_t caller;
+    uint32_t caller[4]; // return addresses up the stack: the first ones are the sound engine's own wrappers
+    uint32_t set_hash;
+    uintptr_t set_meta;
     uint64_t at_ms;
     bool menu_open;
 };
@@ -123,6 +139,13 @@ uint32_t name_of(uint32_t reference)
     return 0;
 }
 
+void detour_set_lookup(void** reference, uint32_t set_hash)
+{
+    const GameCallMark mark("sound probe", "detour_set_lookup");
+    g_orig_set_lookup(reference, set_hash);
+    t_last_set = {set_hash, reference ? reinterpret_cast<uintptr_t>(*reference) : 0, GetTickCount64()};
+}
+
 void* detour_metadata_of(void* store, uint32_t reference, uint32_t kind)
 {
     const GameCallMark mark("sound probe", "detour_metadata_of");
@@ -143,8 +166,14 @@ void detour_reference_of(void* store, uint32_t* out, uint32_t hash)
 void detour_sound_start(void* meta, void* slot, void* init, void* requests, int32_t a, uint8_t b)
 {
     const GameCallMark mark("sound probe", "detour_sound_start");
-    const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    const uint64_t key = ((from - g_base) << 40) ^ reinterpret_cast<uintptr_t>(meta);
+    void* frames[4] = {};
+    RtlCaptureStackBackTrace(1, 4, frames, nullptr);
+    uint32_t caller[4] = {};
+    for (int f = 0; f < 4; ++f)
+        caller[f] = frames[f] ? static_cast<uint32_t>(reinterpret_cast<uintptr_t>(frames[f]) - g_base) : 0;
+    const uint64_t now = GetTickCount64();
+    const bool set_fresh = now - t_last_set.at_ms < 100;
+    const uint64_t key = (uint64_t(caller[1] ^ (caller[2] << 7) ^ caller[3]) << 32) ^ reinterpret_cast<uintptr_t>(meta);
     bool is_new = false;
     for (size_t k = slot_of(key), n = 0; n < 32; ++n, k = (k + 1) & (kTable - 1)) {
         uint64_t was = g_start_keys[k].load(std::memory_order_relaxed);
@@ -157,9 +186,32 @@ void detour_sound_start(void* meta, void* slot, void* init, void* requests, int3
     }
     const size_t i = is_new ? g_start_count.fetch_add(1) : kStarts;
     if (i < kStarts)
-        g_starts[i] = {reinterpret_cast<uintptr_t>(meta), static_cast<uint32_t>(from - g_base), GetTickCount64(),
+        g_starts[i] = {reinterpret_cast<uintptr_t>(meta),
+                       {caller[0], caller[1], caller[2], caller[3]},
+                       set_fresh ? t_last_set.hash : 0u,
+                       set_fresh ? t_last_set.meta : 0u,
+                       now,
                        gui_is_open()};
     g_orig_sound_start(meta, slot, init, requests, a, b);
+}
+
+// The sound's name hash in the list of the set at `meta`, 0 if it is not there.
+uint32_t sound_in_set(uintptr_t meta, uint32_t reference)
+{
+    const auto* p = reinterpret_cast<const uint8_t*>(meta);
+    uint32_t count = 0;
+    if (!meta || !readable(p, 0x11))
+        return 0;
+    std::memcpy(&count, p + 0x0D, 4);
+    if (count == 0 || count > 4096 || !readable(p + 0x11, size_t(count) * 8))
+        return 0;
+    for (uint32_t k = 0; k < count; ++k) {
+        uint32_t entry[2];
+        std::memcpy(entry, p + 0x11 + size_t(k) * 8, 8);
+        if (entry[1] == reference)
+            return entry[0];
+    }
+    return 0;
 }
 
 // The sound set whose list holds `reference`, and the sound's name hash in it.
@@ -192,17 +244,20 @@ bool set_of_sound(uint32_t reference, uint32_t& set_reference, uint32_t& sound_h
 void name_start(const Start& st)
 {
     const MetaSlot* m = find_meta(st.meta);
-    uint32_t set_reference = 0, sound_hash = 0;
-    const bool in_set = m && set_of_sound(m->reference, set_reference, sound_hash);
+    const uint32_t reference = m ? m->reference : 0u;
+    uint32_t set_hash = st.set_hash;
+    uint32_t sound_hash = m ? sound_in_set(st.set_meta, reference) : 0u;
+    uint32_t set_reference = 0;
+    if (!sound_hash && m && set_of_sound(reference, set_reference, sound_hash))
+        set_hash = name_of(set_reference);
     SYSTEMTIME t{};
     GetLocalTime(&t);
-    char line[300];
+    char line[320];
     std::snprintf(line, sizeof line,
-                  "dev: sound probe: %02u:%02u:%02u started by %08X%s: sound ref %08X name %08X, set ref %08X name "
-                  "%08X, sound in set %08X",
-                  t.wHour, t.wMinute, t.wSecond, st.caller, st.menu_open ? " (mod window open)" : "",
-                  m ? m->reference : 0u, m ? name_of(m->reference) : 0u, set_reference,
-                  in_set ? name_of(set_reference) : 0u, sound_hash);
+                  "dev: sound probe: %02u:%02u:%02u from %08X<%08X<%08X<%08X%s: sound ref %08X, set %08X (last "
+                  "looked up %08X), sound %08X",
+                  t.wHour, t.wMinute, t.wSecond, st.caller[0], st.caller[1], st.caller[2], st.caller[3],
+                  st.menu_open ? " (mod window open)" : "", reference, set_hash, st.set_hash, sound_hash);
     if (g_log)
         g_log(line);
 }
@@ -221,6 +276,8 @@ int hook_sound_probe(uintptr_t image_base, std::string& details)
         return 0;
     g_base = image_base;
     int placed = 0;
+    placed += hook_code(image_base, kSetLookupRva, kSetLookupCode, sizeof kSetLookupCode, &detour_set_lookup,
+                        &g_orig_set_lookup, "sound probe: sound set lookup (developer)", details);
     placed += hook_code(image_base, kMetadataOfRva, kMetadataOfCode, sizeof kMetadataOfCode, &detour_metadata_of,
                         &g_orig_metadata_of, "sound probe: metadata lookup (developer)", details);
     placed += hook_code(image_base, kReferenceOfRva, kReferenceOfCode, sizeof kReferenceOfCode, &detour_reference_of,
