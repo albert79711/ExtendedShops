@@ -110,6 +110,9 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   these directions give a smooth shape the game pulls the strand back into (the bun's rise from the crown and curl).
   Left as the bun's, the letters became two horns (dev.1231/1281) and loose curls (dev.1361, strands rooted along the
   letter). dev.1362: written from the letter's own segments, strands from the crown again.
+- Placement: the male bun sits at the back of the crown, under the head's top, so letters laid there were hidden
+  behind the head seen from the front. dev.1363: letters stand on top in the middle (7.5 cm forward of the bun, 7 cm
+  over its roots), SCALE 3.2 (Nico: big, out of proportion, clearly readable).
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
   under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap

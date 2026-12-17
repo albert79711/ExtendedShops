@@ -47,7 +47,7 @@ const LOGO: Recipe = Recipe {
 };
 const STANDING_PART: &str = "_bun";
 /// Letter size against the first game test (0.8 there: Nico wants 2-3 times that)
-const SCALE: f64 = 2.0;
+const SCALE: f64 = 3.2; // Nico: big, out of proportion to the head, clearly readable
 
 pub fn special_name(stem: &str, rig: u8) -> Option<String> {
     let at = stem.find("_mr1_")? + 1;
@@ -115,15 +115,17 @@ fn spline(pts: &[P3], n: usize) -> Vec<P3> {
 }
 
 /// The centre lines of a letter's strokes (x right seen from the front, z up), each from the crown `c`
-fn letter_paths(letter: Letter, c: P3, base_z: f64) -> Vec<Vec<P3>> {
-    let y = c[1];
-    let x = |v: f64| c[0] + v * SCALE;
-    let z = |v: f64| base_z + v * SCALE;
-    let up = [c[0], y, c[2] + 0.012];
+fn letter_paths(letter: Letter, c: P3, base: P3) -> Vec<Vec<P3>> {
+    let y = base[1];
+    let x = |v: f64| base[0] + v * SCALE;
+    let z = |v: f64| base[2] + v * SCALE;
+    // from the crown straight up first, then forward over the scalp to the letters' foot
+    let up = [c[0], c[1], c[2] + 0.05];
+    let over = [base[0], (c[1] + y) / 2.0, base[2] - 0.01];
     let strokes: Vec<Vec<P3>> = match letter {
         Letter::E => {
             let (cb, ct) = ([x(-0.050), y, z(0.0)], [x(-0.052), y, z(0.070)]);
-            let start = [c, up, [x(-0.030), y, z(-0.004)], cb];
+            let start = [c, up, over, [x(-0.030), y, z(-0.004)], cb];
             let with = |rest: &[P3]| -> Vec<P3> { start.iter().chain(rest.iter()).copied().collect() };
             vec![
                 // spine and top arm, bottom arm, middle arm
@@ -133,7 +135,7 @@ fn letter_paths(letter: Letter, c: P3, base_z: f64) -> Vec<Vec<P3>> {
             ]
         }
         Letter::S => vec![vec![
-            c, up, [x(0.020), y, z(-0.004)], [x(0.040), y, z(-0.001)], [x(0.053), y, z(0.014)], [x(0.048), y, z(0.030)],
+            c, up, over, [x(0.020), y, z(-0.004)], [x(0.040), y, z(-0.001)], [x(0.053), y, z(0.014)], [x(0.048), y, z(0.030)],
             [x(0.030), y, z(0.037)], [x(0.014), y, z(0.048)], [x(0.016), y, z(0.064)], [x(0.034), y, z(0.073)],
             [x(0.054), y, z(0.066)],
         ]],
@@ -242,8 +244,11 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
     let roots: Vec<P3> = (0..count).map(|i| src.points[i * per]).collect();
     let mut c = [0.0; 3];
     for r in &roots { c = add(c, mulf(*r, 1.0 / count as f64)); }
-    let base_z = roots.iter().map(|r| r[2]).fold(f64::MIN, f64::max) + 0.03;
-    let paths = letter_paths(letter, c, base_z);
+    // the letters stand in the middle of the head, on top of it: the bun sits at the back of the crown, about 7.5 cm
+    // behind the head's middle and 5 cm under its top (Jason's scalp strands; Lucia's head is moved the same way)
+    let top = roots.iter().map(|r| r[2]).fold(f64::MIN, f64::max);
+    let base = [c[0], c[1] - 0.075, top + 0.07];
+    let paths = letter_paths(letter, c, base);
     // the strokes' share of strands: E spine 1/2, the two short arms 1/4 each
     let mut order: Vec<usize> = (0..count).collect();
     order.sort_by(|a, b| roots[*a][0].partial_cmp(&roots[*b][0]).unwrap());
@@ -321,7 +326,7 @@ pub struct Sources<'a> {
 /// her (converted\r1); without it only Jason's are made.
 /// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
 /// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
-pub const RECIPE: u32 = 4;
+pub const RECIPE: u32 = 5;
 
 pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
     let mut lines = Vec::new();
