@@ -119,7 +119,7 @@
 110	052BB0D0	3B243B	Gold & Lime Gem Bejeweled	0
 111	052BB0D0	3B3A3B	Gold & Red Gem Bejeweled	0
 112	052BB0D0	063B06	White & Gold Gem Bejeweled	0
-# Texture test (developer, 1.2.2-dev.1711): every part draws another texture of the game's texture stores instead of
+# Texture test (developer, 1.2.2-dev.1721): every part draws another texture of the game's texture stores instead of
 # its own (sixth column, the 64-bit texture name at part +0x10). Shows whether the grill takes the texture's colours
 # (then gradients need a texture of the mod's own) or only uses it as a mask under the palette colour.
 113	E267091F	133B13	Texture test teal (Lucia)	1	42633fdcfca6128a
