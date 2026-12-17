@@ -505,6 +505,43 @@ void add_missing_tabs()
 
 } // namespace
 
+namespace {
+
+// The time of each step of one job, for one developer line (QueryPerformanceCounter, only while hook times are on).
+class StepTimes {
+public:
+    void run(const char* name, void (*step)())
+    {
+        if (!hook_times_on()) {
+            step();
+            return;
+        }
+        LARGE_INTEGER from, to, frequency;
+        QueryPerformanceCounter(&from);
+        step();
+        QueryPerformanceCounter(&to);
+        QueryPerformanceFrequency(&frequency);
+        const double ms = static_cast<double>(to.QuadPart - from.QuadPart) * 1000.0 / frequency.QuadPart;
+        total_ms_ += ms;
+        char part[64];
+        std::snprintf(part, sizeof part, "%s%s %.1f ms", text_.empty() ? "" : ", ", name, ms);
+        text_ += part;
+    }
+    double total_ms() const { return total_ms_; }
+    std::string text() const
+    {
+        char total[32];
+        std::snprintf(total, sizeof total, "%.1f ms: ", total_ms_);
+        return total + text_;
+    }
+
+private:
+    double total_ms_ = 0.0;
+    std::string text_;
+};
+
+} // namespace
+
 // The shop trees are the game's own data, and more than one script asks for them at a time (the barber's and the
 // nail salon's menus were seen in the same moment). The mod changes the trees, so both natives that read them take
 // turns: without this, a tab being moved by one call was read half-moved by the other, and a barber showed no menu.
@@ -514,11 +551,16 @@ std::recursive_mutex g_tree_mutex;
 // tab). Each step runs until it is done once per load of the mod.
 void prepare_shop_trees()
 {
-    add_npc_tab();
-    add_missing_tabs();
-    add_npc_kind_tabs();
-    add_npc_nails_tab(); // before the entry that stands behind it
-    add_reset_entry();
+    // Developer: the steps are timed one by one, the first shop open after a load took 47-56 ms here (dev.603).
+    StepTimes times;
+    times.run("NPC tab", add_npc_tab);
+    times.run("missing tabs", add_missing_tabs);
+    times.run("NPC kind tabs", add_npc_kind_tabs);
+    times.run("NPC nails tab", add_npc_nails_tab); // before the entry that stands behind it
+    times.run("remove entry", add_reset_entry);
+    times.run("logo", load_logo_now);
+    if (g_log && times.total_ms() >= 5.0)
+        g_log("dev: shop trees prepared at a menu's tabs in " + times.text());
 }
 
 void detour_subsets(NativeCallContext* c)
@@ -532,7 +574,6 @@ void detour_subsets(NativeCallContext* c)
         const HookTimer tabs_timer(Timed::ItemListsTabs);
         // A shop menu is about to ask for its tabs: this is the script thread, and nothing is on screen yet.
         prepare_shop_trees();
-        load_logo_now();
     }
     g_orig_subsets(c);
     if (g_rules->settings().developer)
