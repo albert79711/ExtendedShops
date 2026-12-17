@@ -53,6 +53,7 @@ Restart needed: no
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
 - NPC Grillz in the studio show the open mouth with the grill camera
 - Grill colours list only the designs of the character played (the other character's all looked alike)
+- The Piercing Sets tab lists each set once (79 sets were copies of six others and looked the same)
 
 ### Mod Menu
 
@@ -97,8 +98,8 @@ Restart needed: no
   - Fixed stutter while a shop tab builds the previews of its tiles
   - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
     has its own part of them
-  - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck, also on
-    the first tile after switching between tied-back and own hair
+  - Tattoo studio: the own hair no longer pops in between tiles when the hair is tied back for Head & Neck, also on
+    the first tile and on the first tile after switching between tied-back and own hair
   - Tattoo studio: the tied-back hair panel no longer disappears when the mod updates during a visit
   - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
     characters
