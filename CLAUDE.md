@@ -21,9 +21,9 @@ when the work touches one of them.
   access to the game and shared helpers; `dev/` research and developer tools; `generated/` tables written by
   `tools/` scripts (change the script, never the table; not formatted by hand). A new file goes into its module.
 - A module too big for one file: units `<module>_<part>.cpp` and one `<module>_internal.hpp` that declares only what
-  more than one part uses (`kept_styles*`, `plugin_*` in `es_plugin`, `native_hooks*` in
-  `extshops::shop_hooks`, `recorder*` in `extshops::recorder_parts`). What one unit alone needs lives in its unnamed
-  namespace.
+  more than one part uses (`kept_styles*`, partly in `kept_styles_parts`; `body_fit*` in `body_fit_parts`; `plugin_*`
+  in `es_plugin`; `native_hooks*` in `shop_hooks`; `recorder*` in `recorder_parts`; all under `extshops`). What one
+  unit alone needs lives in its unnamed namespace.
 - What we learned about the game (hashes, offsets, call orders): `docs/modding-notes.md`. Logs: `docs/logging.md`;
   `tools/logsum.py` sums up a session's warnings and errors, `tools/logq.py` searches the developer recorder.
 - Repository root: only what a tool looks for there; everything else in a folder. A file nothing uses any more is
