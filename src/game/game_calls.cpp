@@ -636,7 +636,7 @@ constexpr uint8_t kNoComponent = 0x1E;
 template <typename T>
 bool read_at(const uint8_t* at, T& out)
 {
-    if (!at || !readable(at, sizeof(T)))
+    if (!at || !readable_remembered(at, sizeof(T)))
         return false;
     std::memcpy(&out, at, sizeof(T));
     return true;
@@ -693,15 +693,30 @@ bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
     uint32_t count = 0;
     if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, count) || !count || count > 50000)
         return false;
-    read_at(body + 0x68, values);
+    // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
+    // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
+    if (!readable_remembered(entries, size_t(count) * 12))
+        return false;
+    std::vector<uint8_t> list(size_t(count) * 12);
+    std::memcpy(list.data(), entries, list.size());
+    uint32_t value_count = 0;
     for (uint32_t i = 0; i < count; ++i) {
-        const uint8_t* entry = entries + i * 12;
+        uint16_t index = 0;
+        std::memcpy(&index, list.data() + i * 12 + 0xA, sizeof index);
+        value_count = std::max<uint32_t>(value_count, index + 1u);
+    }
+    if (!read_at(body + 0x68, values) || !values || !readable_remembered(values, size_t(value_count) * 4))
+        return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t* entry = list.data() + i * 12;
         uint32_t hash = 0, kind = 0;
         uint16_t index = 0;
-        if (!read_at(entry, hash) || !read_at(entry + 4, kind) || !read_at(entry + 0xA, index))
-            break;
+        std::memcpy(&hash, entry, 4);
+        std::memcpy(&kind, entry + 4, 4);
+        std::memcpy(&index, entry + 0xA, 2);
         float value = 0.0f;
-        if (kind == kFloatControl && values && read_at(values + index * 4, value) && std::isfinite(value))
+        std::memcpy(&value, values + index * 4, 4);
+        if (kind == kFloatControl && std::isfinite(value))
             controls.push_back({hash, value});
     }
     return true;
