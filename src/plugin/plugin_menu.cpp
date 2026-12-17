@@ -1501,7 +1501,7 @@ void gui_main_tick(double dt)
     if (!extshops::gui_is_open()) {
         // dev.1112 (Nico 2026-12-17, LarpCity: the window from the pause menu came up empty): there the window opens
         // while this tick stands still, so its pages must be there before it opens; built every 2 s while closed
-        static double idle = 0.0;
+        static double idle = 2.0; // the first tick after a load or hot reload builds them at once
         if ((idle += dt) < 2.0)
             return;
         idle = 0.0;
