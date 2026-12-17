@@ -79,6 +79,7 @@ void save_kept_list_if_changed()
         if (g_dirty) {
             g_dirty = false;
             save_locked();
+            note_kept_lists_changed();
         }
     }
 }

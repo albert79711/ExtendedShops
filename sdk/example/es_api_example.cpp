@@ -57,3 +57,26 @@ void list_every_style(FILE* out)
                          (info.flags & ES_STYLE_IN_SHOPS) ? "" : "\t(not listed)");
     }
 }
+
+// API 1.1: whether `piece` of your look would replace a bought style ExtendedShops keeps on (then leave it out, unless
+// the player picked it for that slot in your menu: then call player_chose_slot below first).
+bool replaces_bought_style(uint32_t model, uint32_t piece)
+{
+    const ES_Api* api = es_api_get();
+    if (!api || api->size < ES_API_SIZE_1_1)
+        return false;
+    std::vector<uint32_t> active(api->active_styles(model, nullptr, 0));
+    active.resize(api->active_styles(model, active.data(), static_cast<uint32_t>(active.size())));
+    for (uint32_t kit : active)
+        if (kit == piece || api->same_slot(kit, piece))
+            return true;
+    return false;
+}
+
+// API 1.1: the player emptied or replaced the slot of `kit` in your menu on purpose: the slot is your mod's now.
+void player_chose_slot(uint32_t model, uint32_t kit)
+{
+    const ES_Api* api = es_api_get();
+    if (api && api->size >= ES_API_SIZE_1_1)
+        api->release_slot(model, kit);
+}

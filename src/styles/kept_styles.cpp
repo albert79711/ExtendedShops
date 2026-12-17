@@ -985,6 +985,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_dressing = false;
         g_take_off.clear();
     }
+    if (release_asked_slots(ped, model))
+        return;
     if (do_what_was_asked(host, ped, model))
         return;
     if (show_remove_tile_look(ped, model))
