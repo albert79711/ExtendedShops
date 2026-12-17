@@ -31,7 +31,7 @@ each with a line about a feature (click for the next one, the mouse on it holds 
 5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
    the installer in place with the right SHA-256; the installed version; other mods known to get in the way
    ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
-   Orange crosses keep the mod from working, orange "!" lines are notes. "Install log" goes back to step 3,
+   Red crosses keep the mod from working, yellow "!" lines are notes. "Install log" goes back to step 4,
    "Save backups" opens the backup folder.
 
 ## Newer setup

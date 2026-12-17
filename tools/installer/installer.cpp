@@ -1379,7 +1379,7 @@ std::wstring install_vise(const std::wstring& dir) {
 struct InstallStep {
     bool ok;
     std::wstring text;
-    bool warn = false;  // not a failure, but something the player should read (orange "!")
+    bool warn = false;  // not a failure, but something the player should read (yellow "!")
 };
 
 // ---------------------------------------------------------------------------------------------------------
@@ -2145,7 +2145,8 @@ const Color kAccentHover(255, 232, 60, 138);
 const Color kTeal(255, 47, 214, 201);       // #2fd6c9
 const Color kGood(255, 61, 220, 151);       // #3ddc97
 const Color kWarn(255, 245, 165, 36);       // #f5a524
-const Color kBad(255, 239, 83, 80);         // red, for what is known not to work
+const Color kBad(255, 239, 83, 80);         // red, for what is known not to work and for errors
+const Color kNote(255, 250, 204, 21);       // #facc15 yellow: notes worth reading, not errors (Nico 2026-12-17)
 
 struct Hot {
     RectF r;
@@ -2156,7 +2157,7 @@ struct InstallLine {
     int runner;
     bool ok;
     std::wstring text;
-    bool warn = false;   // orange "!": worth reading, not a failure
+    bool warn = false;   // yellow "!": worth reading, not a failure
     int stage = 0;       // LineStage: the page the line belongs to
 };
 
@@ -3154,9 +3155,10 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         float lh = line_h(l), icy = ly + g.s(14);  // the mark stays with the first text line
         if (l.ok) stroke_check(gc, x + g.s(8), icy, g.s(14), kTeal, g.s(2.5f));
         else if (l.warn)
-            text(gc, L"!", g_fonts.body_semi.get(), kWarn, RectF(x, ly, g.s(16), g.s(28)), StringAlignmentCenter, StringAlignmentCenter, true);
-        else stroke_cross(gc, x + g.s(8), icy, g.s(14), kWarn, g.s(2.5f));
-        text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : kWarn, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), lh - g.s(5)));
+            text(gc, L"!", g_fonts.body_semi.get(), kNote, RectF(x, ly, g.s(16), g.s(28)), StringAlignmentCenter, StringAlignmentCenter, true);
+        else stroke_cross(gc, x + g.s(8), icy, g.s(14), kBad, g.s(2.5f));
+        // Errors red, notes yellow (Nico 2026-12-17).
+        text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : l.warn ? kNote : kBad, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), lh - g.s(5)));
         ly += lh;
     }
     gc.ResetClip();
@@ -3171,16 +3173,16 @@ bool has_lines(int stage, bool failed_only) {
 void draw_install(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     std::wstring title, sub;
-    Color status_color = g.installing ? kAccent : g.failed_runners || has_lines(STAGE_INSTALL, true) ? kWarn : kTeal;
+    Color status_color = g.installing ? kAccent : g.failed_runners || has_lines(STAGE_INSTALL, true) ? kBad : kTeal;
     if (g.uninstall) {
         title = g.installing ? L"Removing" : g.failed_runners ? L"Removal finished with problems" : L"ExtendedShops removed";
         sub = g.installing ? L"Moving files to the Recycle Bin"
-            : g.failed_runners ? L"The orange lines say what did not work and why"
+            : g.failed_runners ? L"The red lines say what did not work and why"
                                : L"You can get removed files back from the Recycle Bin";
     } else {
         title = g.installing ? L"Installing" : g.failed_runners ? L"Install finished with problems" : L"ExtendedShops is installed";
         sub = g.installing ? L"Backing up saves, then copying files"
-            : g.failed_runners || has_lines(STAGE_INSTALL, false) ? L"The orange lines say what did not work or needs a look"
+            : g.failed_runners || has_lines(STAGE_INSTALL, false) ? L"Red lines did not work, yellow lines are worth a look"
                                                           : L"Start the game. The mod opens its setup window on the first start";
     }
     float y = page_title(gc, c, title, status_color, g.uninstall ? L"Remove" : L"Install", sub);
@@ -3192,9 +3194,9 @@ void draw_check(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool failed = has_lines(STAGE_CHECK, true), warned = has_lines(STAGE_CHECK, false);
     float y = page_title(gc, c, failed ? L"Something needs a look" : warned ? L"Installed, with notes" : L"Everything looks right",
-                         failed ? kWarn : kTeal, L"Check",
-                         failed ? L"The orange crosses keep the mod from working. Each line says what to do"
-                         : warned ? L"The mod is in place. The orange lines are worth reading before you play"
+                         failed ? kBad : kTeal, L"Check",
+                         failed ? L"The red crosses keep the mod from working. Each line says what to do"
+                         : warned ? L"The mod is in place. The yellow lines are worth reading before you play"
                                   : L"Start the game. The mod opens its setup window on the first start");
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_CHECK);
 }
@@ -3204,7 +3206,7 @@ void draw_overview(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool notes = has_lines(STAGE_OVERVIEW, false);
     float y = page_title(gc, c, g.overview_blocked ? L"Something is in the way" : notes ? L"Ready, with notes" : L"Ready to install",
-                         g.overview_blocked ? kWarn : kTeal, L"Overview",
+                         g.overview_blocked ? kBad : kTeal, L"Overview",
                          g.overview_blocked ? L"Fix the lines marked Before Install, then press Check again"
                          : notes            ? L"Other mods in your runners and what is known about them. Nothing changes until Install"
                                             : L"Nothing in the way. Nothing changes until you press Install");
