@@ -66,6 +66,9 @@ namespace kept_styles_parts {
 // first, the head stood bare for the whole load (game start, dev.65 log 2026-12-15 09:10:00: Jason 1.6 s, Lucia
 // beside him 3.4 s), and for good when the load did not come in time. Script thread only.
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply; // per model, for its next dressing
+// Bought styles whose slot another mod's look filled with something of its own: the next dressing of that model leaves
+// them off, so the other mod's choice stays (issue 309). Script thread only.
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 } // namespace kept_styles_parts
 
 namespace {
@@ -666,6 +669,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
+    if (const auto it = g_leave_off_once.find(model); it != g_leave_off_once.end()) {
+        std::erase_if(
+            kits, [&](uint32_t k) { return std::find(it->second.begin(), it->second.end(), k) != it->second.end(); });
+        g_leave_off_once.erase(it);
+    }
     if ((kits.empty() && !refresh && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> renew;

@@ -7,8 +7,10 @@
 // Why bought styles left the player's look, and what brought them back (Nico 2026-12-16: a player's styles were gone
 // for a while after sleeping). Event-based only: the hooks that see the game (or another mod) put a look on the
 // player note the event; one check about a second after the last event of a burst compares the bought styles the
-// player wears with the last check and writes one line when that changed. Nothing runs while no event came, nothing
-// is put back on (the mod never fights a look the game chose, CLAUDE.md), and an unchanged look writes nothing.
+// player wears with the last check and writes one line when that changed. Nothing runs while no event came, and an
+// unchanged look writes nothing. A look the game chose stays as it is (CLAUDE.md). After another mod's look the styles
+// it took off go back on where its look left their slot empty (issue 309: glasses put on by a VISE plugin took the
+// bought hairstyle with them); a style of its own in that slot stays.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/recorder.hpp"
 #include "game/game_call_mark.hpp"
@@ -99,6 +101,47 @@ void tell_lost(const std::vector<uint32_t>& lost, size_t kept, const std::string
              {{"cause", cause}, {"clock", clock_text(clock)}});
 }
 
+// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
+// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot.
+bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
+{
+    if (other == kit || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
+        return false;
+    if (a.group == StyleGroup::Hair && a.sub_page == 0 && is_hair_kit(other))
+        return true;
+    AppearanceItem b{};
+    return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
+}
+
+// Another mod's look took bought styles off: the ones whose slot it left empty go on again with one dressing, the
+// others stay off for it. The character's own hairstyle (the one the bought hair replaced) fills no slot: a look built
+// from the base outfit brings it back without the other mod choosing a hairstyle.
+void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& lost,
+                                  const std::string& by)
+{
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
+    std::erase_if(on, [&](uint32_t k) { return holds(own_hair, k); });
+    std::vector<uint32_t> back, filled;
+    for (uint32_t kit : lost) {
+        AppearanceItem a{};
+        const bool taken =
+            describe(kit, a) && std::any_of(on.begin(), on.end(), [&](uint32_t k) { return fills_slot_of(kit, a, k); });
+        (taken ? filled : back).push_back(kit);
+    }
+    log_info(LogArea::Styles,
+             "another mod's look took bought styles off: " + std::to_string(back.size()) +
+                 " go on again where its look left the slot empty, " + std::to_string(filled.size()) +
+                 " stay off (its own style in their slot)",
+             {{"by", by}, {"back", back.empty() ? "-" : styles_text(back)}});
+    if (back.empty())
+        return;
+    g_leave_off_once[model] = filled;
+    g_redress_asked = true;
+}
+
 void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int clock)
 {
     std::string text = std::to_string(back.size()) + " bought styles are on the player again: " + styles_text(back);
@@ -176,10 +219,11 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
     if (shop_menu_open() && in_style_shop())
         return;
     const uint32_t events = g_events.exchange(0, std::memory_order_relaxed);
-    std::string cause;
+    std::string cause, by;
     {
         std::lock_guard<SafeMutex> g(g_event_mutex);
         cause = g_event_what + " by " + g_event_by;
+        by = g_event_by;
     }
     if (events > 1)
         cause += " (last of " + std::to_string(events) + " looks)";
@@ -206,6 +250,8 @@ void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t mode
         tell_back(back, cause, clock);
     if (!lost.empty())
         tell_lost(lost, kept.size(), cause, clock);
+    if (!lost.empty() && by != "game" && by != "the mod")
+        put_back_where_slot_is_empty(ped, model, lost, by);
     recorder_trigger(lost.empty() ? "styles back" : "styles lost", lost.empty() ? back.front() : lost.front());
 }
 

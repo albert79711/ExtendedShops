@@ -885,6 +885,7 @@ extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
 extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
+extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;
