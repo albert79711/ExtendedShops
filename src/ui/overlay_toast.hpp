@@ -33,7 +33,9 @@ bool overlay_show(const std::string& title, const std::string& line, float secon
 // A busy message: the card with a spinner around the icon while something loads, for `key` (not empty), up until
 // overlay_busy_clear(key). It goes up only if the wait lasts longer than a moment (a clear before that shows nothing),
 // a newer one with the same key changes its text, and it goes by itself after two minutes if nobody clears it.
-bool overlay_busy(const std::string& key, const std::string& title, const std::string& line);
+// Without `spinner` it is a message that holds while the player looks at something (the focused shop tile).
+bool overlay_busy(const std::string& key, const std::string& title, const std::string& line, bool spinner = true,
+                  OverlayTone tone = OverlayTone::Info);
 void overlay_busy_clear(const std::string& key);
 // A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
 // overlay_hold(true) makes every message wait until one sent with overlay_show_first went up (the

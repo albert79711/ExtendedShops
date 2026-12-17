@@ -96,7 +96,8 @@ void notify_alert(const char* key, const std::string& text)
     log(std::string("alert waits for the world: ") + text);
 }
 
-void show_busy(const char* key, const std::string& text)
+namespace {
+void show_until_cleared(const char* key, const std::string& text, bool spinner, OverlayTone tone)
 {
     std::string title;
     {
@@ -105,7 +106,15 @@ void show_busy(const char* key, const std::string& text)
             return;
         title = g_title;
     }
-    overlay_busy(key, title, text);
+    overlay_busy(key, title, text, spinner, tone);
+}
+} // namespace
+
+void show_busy(const char* key, const std::string& text) { show_until_cleared(key, text, true, OverlayTone::Info); }
+
+void show_while_it_holds(const char* key, const std::string& text)
+{
+    show_until_cleared(key, text, false, OverlayTone::Problem);
 }
 
 void clear_busy(const char* key) { overlay_busy_clear(key); }
