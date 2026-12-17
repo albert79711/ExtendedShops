@@ -13,14 +13,18 @@
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
 #include "game/hook_code.hpp"
+#include "game/log.hpp"
 #include "game/safe_lock.hpp"
 
 #include <windows.h>
 
 #include <algorithm>
 #include <array>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
+#include <unordered_set>
 
 namespace extshops::copies_parts {
 namespace {
@@ -189,8 +193,11 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
 
 // ---- special styles (fit/special_styles.hpp) ------------------------------------------------------------------------
 // A special kit's record: its game kit's record under the special kit's name, the parts that draw the game model drawing
-// the special model (Jason's; Lucia's looks take hers through the own kits above). Made again when the game's record
-// changed; the old one stays (a look may still hold it).
+// the special model (Jason's; Lucia's looks take hers through the own kits above). The game kit of the logo (623A3675)
+// is a variant: its base kit's parts hold the model (CNF 12-17 16:03, the kit was never answered). So every kit of the
+// base chain gets a special record of its own, level L under the special kit's name + L * kSpecialBaseStep, each naming
+// the next as its base. Made again when the game's record changed; the old one stays (a look may still hold it).
+constexpr uint32_t kSpecialBaseStep = 0x400, kSpecialLevels = 4;
 struct SpecialMade {
     const uint8_t* game = nullptr;
     uint8_t seen[kRecordSize] = {};
@@ -201,53 +208,100 @@ SafeMutex g_special_mutex;
 std::unordered_map<uint64_t, SpecialMade> g_special_made; // store << 32 | kit
 std::atomic<uint32_t> g_special_answers{0};
 
-uint8_t* make_special_record(uint32_t kit, const SpecialStyle& style, const uint8_t* game, uint64_t model)
+// The special style a kit name belongs to and its level in the base chain; nullptr for any other kit.
+const SpecialStyle* special_of_level(uint32_t kit, uint32_t& level)
+{
+    for (level = 0; level < kSpecialLevels; ++level)
+        if (const SpecialStyle* s = special_style_of(kit - level * kSpecialBaseStep))
+            return s;
+    return nullptr;
+}
+
+void note_special_once(uint32_t kit, const char* why)
+{
+    static SafeMutex mutex;
+    static std::unordered_set<std::string> told;
+    char line[200];
+    std::snprintf(line, sizeof line, "dev: special style kit %08X: %s", kit, why);
+    std::lock_guard<SafeMutex> g(mutex);
+    if (told.insert(line).second)
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+}
+
+uint8_t* make_special_record(uint32_t kit, uint32_t level, const SpecialStyle& style, const uint8_t* game,
+                             uint64_t model)
 {
     uint8_t rec[kRecordSize];
     std::memcpy(rec, game, kRecordSize);
     std::memcpy(rec, &kit, 4);
-    uint32_t count = 0;
+    uint32_t base = 0, count = 0, game_kit = 0;
     uint64_t parts = 0;
+    std::memcpy(&game_kit, game, 4);
+    std::memcpy(&base, rec + 4, 4);
     std::memcpy(&count, rec + 8, 4);
     std::memcpy(&parts, rec + 0x10, 8);
-    if (!count || count > 32 || !parts)
-        return nullptr;
-    std::vector<uint8_t> own_parts(size_t(count) * kPartSize);
-    if (!read_record(reinterpret_cast<const uint8_t*>(parts), own_parts.size(), own_parts.data()))
-        return nullptr;
-    bool drawn = false;
-    for (uint32_t i = 0; i < count; ++i) {
-        uint8_t* const at = own_parts.data() + size_t(i) * kPartSize + 8;
-        uint64_t m = 0;
-        std::memcpy(&m, at, 8);
-        if (m == style.source_model) {
-            std::memcpy(at, &model, 8);
-            drawn = true;
+    if (base && base != game_kit && level + 1 < kSpecialLevels) {
+        const uint32_t own_base = style.kit + (level + 1) * kSpecialBaseStep;
+        std::memcpy(rec + 4, &own_base, 4);
+    }
+    std::vector<uint8_t> own_parts;
+    if (count && count <= 32 && parts) {
+        own_parts.resize(size_t(count) * kPartSize);
+        if (!read_record(reinterpret_cast<const uint8_t*>(parts), own_parts.size(), own_parts.data()))
+            return nullptr;
+        for (uint32_t i = 0; i < count; ++i) {
+            uint8_t* const at = own_parts.data() + size_t(i) * kPartSize + 8;
+            uint64_t m = 0;
+            std::memcpy(&m, at, 8);
+            if (m == style.source_model)
+                std::memcpy(at, &model, 8);
         }
     }
-    uint8_t* const own = drawn ? lasting_bytes(kRecordSize + own_parts.size()) : nullptr;
+    uint8_t* const own = lasting_bytes(kRecordSize + own_parts.size());
     if (!own)
         return nullptr;
-    std::memcpy(own + kRecordSize, own_parts.data(), own_parts.size());
-    const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(own + kRecordSize);
-    std::memcpy(rec + 0x10, &own_parts_at, 8);
+    if (!own_parts.empty()) {
+        std::memcpy(own + kRecordSize, own_parts.data(), own_parts.size());
+        const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(own + kRecordSize);
+        std::memcpy(rec + 0x10, &own_parts_at, 8);
+    }
     std::memcpy(own, rec, kRecordSize);
     return own;
 }
 
+// The game record at `level` of the special style's game kit's base chain
+const uint8_t* special_game_record(uint32_t store, const SpecialStyle& style, uint32_t level, KitLookup lookup)
+{
+    const uint8_t* rec = lookup(store, style.source_kit);
+    for (uint32_t i = 0; rec && i < level; ++i) {
+        uint32_t kit = 0, base = 0;
+        if (!read_record(rec, 4, &kit) || !read_record(rec + 4, 4, &base) || !base || base == kit)
+            return nullptr;
+        rec = lookup(store, base);
+    }
+    return rec;
+}
+
 uint8_t* special_record(uint32_t store, uint32_t kit, KitLookup lookup)
 {
-    const SpecialStyle* const style = special_style_of(kit);
+    uint32_t level = 0;
+    const SpecialStyle* const style = special_of_level(kit, level);
     if (!style)
         return nullptr;
     const uint64_t model = copies_special_model(style->source_model);
-    const uint8_t* const game = model ? lookup(store, style->source_kit) : nullptr;
-    if (!game)
-        return nullptr; // not made by the converter yet, or its game kit is not in the store now
+    if (!model) {
+        note_special_once(kit, "its model is not listed or not registered (no special lines in converted.txt?)");
+        return nullptr;
+    }
+    const uint8_t* const game = special_game_record(store, *style, level, lookup);
+    if (!game) {
+        note_special_once(kit, "its game kit is not in the kit store now");
+        return nullptr;
+    }
     std::lock_guard<SafeMutex> g(g_special_mutex);
     SpecialMade& m = g_special_made[uint64_t(store) << 32 | kit];
     if (!m.own || m.game != game || m.model != model || std::memcmp(m.seen, game, kRecordSize)) {
-        uint8_t* const own = make_special_record(kit, *style, game, model);
+        uint8_t* const own = make_special_record(kit, level, *style, game, model);
         if (!own)
             return m.own;
         m.game = game;
@@ -604,7 +658,8 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2])
 
 const uint8_t* copies_special_record_made(uint32_t store, uint32_t kit)
 {
-    if (!special_style_of(kit))
+    uint32_t level = 0;
+    if (!special_of_level(kit, level))
         return nullptr;
     std::lock_guard<SafeMutex> g(g_special_mutex);
     const auto it = g_special_made.find(uint64_t(store) << 32 | kit);
