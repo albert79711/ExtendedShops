@@ -14,6 +14,10 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | `logs\archive\` | Files that grew too big (4 MB main, 2 MB a part) and older sessions; deleted after 14 days or above 64 MB (oldest first), checked at every game start |
 | `logs\version.txt` | The version that last cleaned up: the first start of a new version removes log files nothing writes any more (`copy_check.log`, `hot_reload.log`, `AllStyles*.log`, area files of areas that are gone) |
 
+## Reading a session quickly
+
+`tools/logsum.py --dir <plugins\ExtendedShops>` (repository tool, not shipped) prints how the session ended and its warnings and errors grouped by code, with counts, first and last time and a few example texts; `--previous` for the session before, `--code CONV-W02` for every line of one code, `--file logs\styles.log` for one part's file. `tools/logq.py` searches the developer recorder (below).
+
 ## A line
 
 ```
