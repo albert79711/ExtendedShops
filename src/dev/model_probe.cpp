@@ -10,6 +10,7 @@
 #include "fit/body_fit.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
+#include "game/game_image.hpp"
 #include "game/mod_files.hpp"
 #include "game/played_body.hpp"
 #include "game/text.hpp"
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cmath>
 #include <cwctype>
 #include <string>
 #include <vector>
@@ -47,6 +49,7 @@ struct Seen {
     int human = -1, male = -1;
     bool shop = false;
     std::vector<uint32_t> kits, parts;
+    std::vector<BodyControl> controls; // sorted by hash; empty: not found
 };
 Seen g_last;
 bool g_any = false;
@@ -104,6 +107,9 @@ bool read_seen(const vise::Host& host, Seen& s)
         std::sort(s.kits.begin(), s.kits.end());
         std::sort(s.parts.begin(), s.parts.end());
     }
+    ped_body_controls(player, s.controls);
+    std::sort(s.controls.begin(), s.controls.end(),
+              [](const BodyControl& a, const BodyControl& b) { return a.hash < b.hash; });
     return true;
 }
 
@@ -118,6 +124,25 @@ const char* kind_of_swap(const Seen& s)
     if (by_character != Lead::None)
         return "another model that plays a lead's character (identity lent, like Body: theirs)";
     return "another model and no lead's character (a whole other ped, like Become)";
+}
+
+// The game sets some controls anew every frame (breathing, blinking), so only a clear step counts as a change.
+bool controls_differ(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b)
+{
+    if (a.size() != b.size())
+        return true;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].hash != b[i].hash || std::fabs(a[i].value - b[i].value) > 0.01f)
+            return true;
+    return false;
+}
+
+float value_of(const std::vector<BodyControl>& controls, uint32_t hash, bool& found)
+{
+    const auto it = std::lower_bound(controls.begin(), controls.end(), hash,
+                                     [](const BodyControl& c, uint32_t h) { return c.hash < h; });
+    found = it != controls.end() && it->hash == hash;
+    return found ? it->value : 0.0f;
 }
 
 std::string why_changed(const Seen& now)
@@ -136,6 +161,8 @@ std::string why_changed(const Seen& now)
         add("other body");
     if (now.kits != g_last.kits || now.parts != g_last.parts)
         add("other kits");
+    if (controls_differ(now.controls, g_last.controls))
+        add("other body controls");
     if (now.shop != g_last.shop)
         add(now.shop ? "shop opened" : "shop closed");
     return why;
@@ -154,6 +181,28 @@ void write_kit(FILE* f, uint32_t kit, char mark)
         std::fprintf(f, " (none known)");
     for (uint64_t m : models)
         std::fprintf(f, " %016llX", static_cast<unsigned long long>(m));
+    std::fprintf(f, "\n");
+}
+
+// All controls with their value; a mark where the value changed since the last block (* changed, + new).
+void write_controls(FILE* f, const Seen& s)
+{
+    if (s.controls.empty()) {
+        std::fprintf(f, "body controls: not found (ped, its body or the code of this game build)\n");
+        return;
+    }
+    std::fprintf(f, "body controls %zu (hash=value, * changed since the last block, + new):", s.controls.size());
+    int on_line = 6;
+    for (const BodyControl& c : s.controls) {
+        bool found = false;
+        const float before = value_of(g_last.controls, c.hash, found);
+        const char* mark = !g_any || (found && std::fabs(before - c.value) <= 0.01f) ? "" : found ? "*" : "+";
+        if (++on_line > 6) {
+            std::fprintf(f, "\n ");
+            on_line = 1;
+        }
+        std::fprintf(f, " %08X=%.3f%s", c.hash, c.value, mark);
+    }
     std::fprintf(f, "\n");
 }
 
@@ -176,6 +225,7 @@ void write_block(const Seen& s, const std::string& why)
     std::fprintf(f, "stored outfit: collection %08X character %08X outfit %08X\n", stored, stored_character,
                  stored_outfit);
     std::fprintf(f, "kind: %s\n", kind_of_swap(s));
+    write_controls(f, s);
     std::fprintf(f, "kits %zu (+ came since the last block, - went, = stayed):\n", s.kits.size());
     for (uint32_t kit : s.kits)
         write_kit(f, kit, g_any && !holds(g_last.kits, kit) ? '+' : '=');
@@ -208,6 +258,8 @@ bool names_a_head(std::wstring name)
 {
     for (wchar_t& c : name)
         c = static_cast<wchar_t>(std::towlower(c));
+    if (name.find(L"interface") != std::wstring::npos) // shader files (*.compute.interface), not heads
+        return false;
     for (const wchar_t* word : {L"head", L"face", L"player_story", L"player_zero", L"player_one"})
         if (name.find(word) != std::wstring::npos)
             return true;
@@ -235,11 +287,19 @@ void walk_game_folder_step()
         return;
     if (!g_walk.started) {
         g_walk.started = true;
-        wchar_t exe[MAX_PATH] = {};
-        const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
-        std::wstring dir(exe, n);
-        dir.resize(dir.find_last_of(L"\\/") + 1);
-        g_walk.folders.push_back({dir, 0});
+        // The runner's folder and, where the game's image is a module of its own, the game's folder.
+        for (HMODULE module : {HMODULE(nullptr), reinterpret_cast<HMODULE>(find_game_image())}) {
+            wchar_t path[MAX_PATH] = {};
+            const DWORD n = GetModuleFileNameW(module, path, MAX_PATH);
+            std::wstring dir(path, n);
+            const size_t slash = dir.find_last_of(L"\\/");
+            if (slash == std::wstring::npos)
+                continue;
+            dir.resize(slash + 1);
+            if (std::none_of(g_walk.folders.begin(), g_walk.folders.end(),
+                             [&](const auto& f) { return _wcsicmp(f.first.c_str(), dir.c_str()) == 0; }))
+                g_walk.folders.push_back({dir, 0});
+        }
     }
     size_t budget = kWalkEntriesPerTick;
     while (budget && !g_walk.folders.empty() && g_walk.entries < kWalkEntries) {
@@ -296,8 +356,10 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (why.empty())
         return;
     write_block(now, why);
-    log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits -> dev\\model_probe.txt", why.c_str(),
-        now.model, lead_name(lead_of_model(now.model)), now.character, now.male, now.kits.size());
+    log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits, %zu body controls -> "
+        "dev\\model_probe.txt",
+        why.c_str(), now.model, lead_name(lead_of_model(now.model)), now.character, now.male, now.kits.size(),
+        now.controls.size());
     g_last = std::move(now);
     g_any = true;
     if (++g_blocks == kMaxBlocks)

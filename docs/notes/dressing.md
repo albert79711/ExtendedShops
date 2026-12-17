@@ -92,3 +92,15 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   a look held the slot (dev.341).
 - Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
   player again every 0.6 s (dev.261).
+
+## Other player models and body controls (2026-12-17, 1.2.2-dev.561)
+
+- A swap mod's look on Jason or Lucia (Protagonist Swap default mode) keeps the lead's model, `IS_PED_MALE` and
+  played character; only the worn kits change (about 30 to 40). Its "Body: theirs" changes the model only after a
+  save and load (e.g. `E4A0783A`), and the played character stays the lead's (`D058819F` for Lucia).
+- The head kits (category `378AD10C`) of Lucia (`E76EE9CC`) and a story woman (`144E6EE3`) carry the same model
+  `CABDB7BFF241A3EC` = `head_fr1_base_000_m_full`; Jason's (`1FFA54DC`) carries `512D17003DF0721D`. A face is the
+  shared base head, its face and skin parts and the ped's body controls.
+- Body controls: shape values keyed by hash, about 150 to 190 a ped, read by `ped_body_controls`
+  (`src/game/game_calls.cpp`, path through the entity object described there). The value setter is at `0x4F95310`
+  (body, control hash, float).

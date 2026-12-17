@@ -26,6 +26,8 @@ ped 0000...:0000...  model 3F959856 (Lucia)  human 1 male 0  shop closed
 character D058819F (Lucia)  partner 072B3FF4 (Jason)
 stored outfit: collection ... character ... outfit ...
 kind: a lead's own model (a look or head swap shows in the kits below)
+body controls 184 (hash=value, * changed since the last block, + new):
+  0A1B2C3D=0.250 ...
 kits 31 (+ came since the last block, - went, = stayed):
   + kit 1A2B3C4D category 5E6F7A8B models 0123456789ABCDEF ...
   - kit ...
@@ -52,5 +54,15 @@ show the same hashes as without it, so once a session the probe also walks the g
 `player_zero` or `player_one`, with its size, in a block `== loose files of the game folder ...`. The converter will
 read a head from such a file and key its results by the file's content, not its name.
 
-Face morphs held only in memory are not read: the game's native table (1.0.2.1) has no head blend or face feature
-calls, so a morph mod would have to change memory the probe does not know yet.
+Shop and shader files named `*interface*` are left out. The walk covers the runner's folder and, where the game's
+image is a module of its own, the game's folder.
+
+## Body controls
+
+A story character's face on the lead's head is not another head file: the head kit keeps the shared base head
+(`head_fr1_base_000_m_full` for Lucia and the women, its `mr1` twin for Jason) and the face comes from other skin
+and face parts plus the ped's body controls, shape values keyed by hash (about 150 to 190 a ped). Every block lists
+them (`body controls N (hash=value ...)`, `*` changed, `+` new) and a clear change of one of them is a reason for a
+block (`other body controls`). The game sets a few of them anew every frame, so changes under 0.01 do not count.
+`body controls: not found` means the ped, its body or the code at the looked-up address was not found (another game
+build). How they are found: `ped_body_controls` in `src/game/game_calls.cpp`.
