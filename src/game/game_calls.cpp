@@ -688,9 +688,16 @@ bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<B
     return false;
 }
 
-bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
+namespace {
+// A ped's control table: its entries (hash, kind, value index; 12 bytes each, copied) and its value array.
+struct ControlTable {
+    std::vector<uint8_t> list;
+    uint8_t* values = nullptr;
+    uint32_t count = 0, value_count = 0;
+};
+
+bool control_table_of(EntityHandle ped, ControlTable& t)
 {
-    controls.clear();
     const Wearer w = wearer_of(ped);
     if (!w.ped ||
         std::memcmp(reinterpret_cast<const void*>(w.base + kObjectOfId), kObjectOfIdCode, sizeof kObjectOfIdCode) != 0)
@@ -699,37 +706,80 @@ bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
     const auto* object = reinterpret_cast<const uint8_t* (*)(uint32_t)>(w.base + kObjectOfId)(w.id);
     const uint8_t* body = object ? body_of_object(w.base, object) : nullptr;
     const uint8_t* entries = nullptr;
-    const uint8_t* values = nullptr;
-    uint32_t count = 0;
-    if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, count) || !count || count > 50000)
+    if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, t.count) || !t.count || t.count > 50000)
         return false;
     // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
     // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
-    if (!readable_remembered(entries, size_t(count) * 12))
+    if (!readable_remembered(entries, size_t(t.count) * 12))
         return false;
-    std::vector<uint8_t> list(size_t(count) * 12);
-    std::memcpy(list.data(), entries, list.size());
-    uint32_t value_count = 0;
-    for (uint32_t i = 0; i < count; ++i) {
+    t.list.resize(size_t(t.count) * 12);
+    std::memcpy(t.list.data(), entries, t.list.size());
+    t.value_count = 0;
+    for (uint32_t i = 0; i < t.count; ++i) {
         uint16_t index = 0;
-        std::memcpy(&index, list.data() + i * 12 + 0xA, sizeof index);
-        value_count = std::max<uint32_t>(value_count, index + 1u);
+        std::memcpy(&index, t.list.data() + i * 12 + 0xA, sizeof index);
+        t.value_count = std::max<uint32_t>(t.value_count, index + 1u);
     }
-    if (!read_at(body + 0x68, values) || !values || !readable_remembered(values, size_t(value_count) * 4))
+    return read_at(body + 0x68, t.values) && t.values && readable_remembered(t.values, size_t(t.value_count) * 4);
+}
+
+// Entry i: its hash, whether it is a float control, and its value's place.
+float* control_value(const ControlTable& t, uint32_t i, uint32_t& hash, bool& is_float)
+{
+    const uint8_t* entry = t.list.data() + i * 12;
+    uint32_t kind = 0;
+    uint16_t index = 0;
+    std::memcpy(&hash, entry, 4);
+    std::memcpy(&kind, entry + 4, 4);
+    std::memcpy(&index, entry + 0xA, 2);
+    is_float = kind == kFloatControl;
+    return reinterpret_cast<float*>(t.values + index * 4);
+}
+} // namespace
+
+bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
+{
+    controls.clear();
+    ControlTable t;
+    if (!control_table_of(ped, t))
         return false;
-    for (uint32_t i = 0; i < count; ++i) {
-        const uint8_t* entry = list.data() + i * 12;
-        uint32_t hash = 0, kind = 0;
-        uint16_t index = 0;
-        std::memcpy(&hash, entry, 4);
-        std::memcpy(&kind, entry + 4, 4);
-        std::memcpy(&index, entry + 0xA, 2);
+    for (uint32_t i = 0; i < t.count; ++i) {
+        uint32_t hash = 0;
+        bool is_float = false;
         float value = 0.0f;
-        std::memcpy(&value, values + index * 4, 4);
-        if (kind == kFloatControl && std::isfinite(value))
+        std::memcpy(&value, control_value(t, i, hash, is_float), 4);
+        if (is_float && std::isfinite(value))
             controls.push_back({hash, value});
     }
     return true;
+}
+
+int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& wanted)
+{
+    ControlTable t;
+    if (!control_table_of(ped, t))
+        return -1;
+    MEMORY_BASIC_INFORMATION mbi{};
+    constexpr DWORD kWritable = PAGE_READWRITE | PAGE_EXECUTE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_WRITECOPY;
+    if (!VirtualQuery(t.values, &mbi, sizeof mbi) || !(mbi.Protect & kWritable) ||
+        reinterpret_cast<uintptr_t>(t.values) + size_t(t.value_count) * 4 >
+            reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize)
+        return -1;
+    int written = 0;
+    for (uint32_t i = 0; i < t.count; ++i) {
+        uint32_t hash = 0;
+        bool is_float = false;
+        float* at = control_value(t, i, hash, is_float);
+        if (!is_float)
+            continue;
+        for (const BodyControl& c : wanted)
+            if (c.hash == hash) {
+                std::memcpy(at, &c.value, 4);
+                ++written;
+                break;
+            }
+    }
+    return written;
 }
 
 namespace {

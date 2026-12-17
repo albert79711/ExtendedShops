@@ -7,6 +7,7 @@
 // Faces another mod gives a lead: the face is read from the skeleton, the converter fits a set of the lead's styles
 // to it, the body fit uses that set while the face is worn.
 #include "fit/face_sets.hpp"
+#include "dev/dev_triggers.hpp"
 
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
@@ -752,7 +753,7 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
         }
     }
     const Lead lead = lead_of_model(model);
-    if (lead == Lead::None || !ped.valid())
+    if (lead == Lead::None || !ped.valid() || g_skin_probe_holds_head.load())
         return;
     const uint32_t head = worn_head_kit(ped);
     if (!head)
