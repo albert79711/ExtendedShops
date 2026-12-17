@@ -73,11 +73,30 @@ std::wstring set_dir(uint32_t head) { return faces_dir() + hex(head) + L"\\"; }
 std::wstring face_file(uint32_t head) { return faces_dir() + L"face_" + hex(head) + L".txt"; }
 std::wstring own_face_file(int rig) { return faces_dir() + L"own_" + std::to_wstring(rig) + L".txt"; }
 
-// The set is done: the mod saw its run end well (set_done.txt), and no run is writing into it
+// A run that ended well while no copy of the mod watched it (the game closed, or a hot reload while the tick stood
+// still in a pause menu: Vicki's set, CNF 12-17 16:37) is taken as done: esconvert writes "done" last
+bool ended_well_unseen(uint32_t head)
+{
+    if ((g_run && g_run_head == head) || !exists(set_dir(head) + L"converted.txt"))
+        return false;
+    ConvertProgress p;
+    if (!read_convert_progress(set_dir(head), p) || p.state != "done" || !p.total || p.done != p.total)
+        return false;
+    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
+        std::fputs("esconvert ended well (seen afterwards)\n", f);
+        std::fclose(f);
+    }
+    log("the styles are fitted to face " + narrow(hex(head)) + " (the run ended while the mod did not watch it)");
+    return true;
+}
+
+// The set is done: its run ended well (set_done.txt), and no run is writing into it
 bool set_done(uint32_t head)
 {
-    return exists(set_dir(head) + L"set_done.txt") && exists(set_dir(head) + L"converted.txt") &&
-           !exists(set_dir(head) + L"convert_running.txt");
+    if (exists(set_dir(head) + L"convert_running.txt"))
+        return false;
+    return (exists(set_dir(head) + L"set_done.txt") || ended_well_unseen(head)) &&
+           exists(set_dir(head) + L"converted.txt");
 }
 
 // A face set some of whose parts are fitted (a run going or cut off): those parts are used already
@@ -730,6 +749,28 @@ void face_sets_answer(uint32_t head, bool fit)
                      8.0f);
     else
         overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
+}
+
+void face_sets_hand_over(std::vector<uint64_t>& out)
+{
+    if (!g_run)
+        return;
+    // the process handle stays valid in the same game process: the next copy watches the run to its end
+    out = {reinterpret_cast<uint64_t>(g_run), g_run_head, uint64_t(g_run_rig), uint64_t(g_live_off)};
+    g_run = nullptr;
+    g_run_head = 0;
+}
+
+size_t face_sets_take_over(const std::vector<uint64_t>& in)
+{
+    if (in.size() < 4 || g_run || !in[0])
+        return 0;
+    g_run = reinterpret_cast<HANDLE>(in[0]);
+    g_run_head = static_cast<uint32_t>(in[1]);
+    g_run_rig = static_cast<int>(in[2]);
+    g_live_off = 0; // the set is read whole again when the face is checked
+    log("the run fitting styles to face " + narrow(hex(g_run_head)) + " goes on (handed over by the copy before)");
+    return 1;
 }
 
 void face_sets_stop_run()

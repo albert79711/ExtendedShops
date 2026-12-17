@@ -337,7 +337,10 @@ bool take_next_path(Repl& r)
         return true;
     if (r.ours) {
         const uint32_t str = str_of(r.hash, r.type);
-        if (str == 0xFFFFFFFF || (slot_loaded(str) && !slot_evict(str)))
+        // During a shop visit a loaded slot is not unloaded for its new file: the shop's tiles and preview draw the
+        // styles they loaded, and a style unloaded under them stayed invisible (Vicki's face run, CNF 12-17 16:34).
+        // The new file comes once the shop is left (the previews no longer hold slots).
+        if (str == 0xFFFFFFFF || (slot_loaded(str) && (!g_need_prev.empty() || !slot_evict(str))))
             return false; // held by the game: tried again by the next pass
         if (r.own)
             set_handle(str, r.own);

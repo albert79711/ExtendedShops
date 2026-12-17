@@ -38,7 +38,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1281";
+constexpr const char* kVersion = "1.2.2-dev.1291";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1258,6 +1258,7 @@ void hand_over_to_next_copy()
     extshops::Handover h;
     extshops::shop_visit_state(h.values);
     h.values["marks"] = extshops::handed_out_labels();
+    extshops::face_sets_hand_over(h.values["face_run"]);
     extshops::handover_leave(h);
     log_reload(std::string(kVersion) +
                " shutting down, handed over: " + std::to_string(h.values["previewed"].size() / 2) +
@@ -1285,6 +1286,8 @@ void take_over_from_copy_before()
     g_redraw_shop_menu = extshops::shop_menu_open_for_guard();
     log_reload("  labels of the other character's styles: " +
                std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
+    if (const auto* run = h.find("face_run"))
+        log_reload("  face runs going on: " + std::to_string(extshops::face_sets_take_over(*run)));
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
 }
 

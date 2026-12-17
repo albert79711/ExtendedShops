@@ -58,5 +58,9 @@ std::string face_sets_lead_name();
 void face_sets_answer(uint32_t head, bool fit);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
 void face_sets_stop_run();
+// Hot reload: a face run going on is handed to the next copy (process handle, head kit, rig, live offset), which
+// watches it to its end. take_over returns how many runs it took (0 or 1).
+void face_sets_hand_over(std::vector<uint64_t>& out);
+size_t face_sets_take_over(const std::vector<uint64_t>& in);
 
 } // namespace extshops
