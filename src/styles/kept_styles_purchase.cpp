@@ -252,6 +252,18 @@ bool finish_renewal()
     return false;
 }
 
+// Developer log: which look the notice waits for, once per look (the focused tile and the look put on last)
+void note_waiting_tile(const TileWithoutKit& t, uint32_t focused)
+{
+    static uint32_t told = 0;
+    if (t.coll == told)
+        return;
+    told = t.coll;
+    log("dev: \"Loading\" notice: shop look %08X of tile %08X waits for its kit (focused tile %08X, look put on "
+        "last %08X, %zu looks without their kit)",
+        t.coll, t.kit, focused, g_shown_coll, g_tiles_without_kit.size());
+}
+
 } // namespace
 
 // The game puts a look on a ped: the look of the tile the menu shows now
@@ -291,19 +303,26 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
         clear_busy(kBusyKey);
         return;
     }
-    show_busy(kBusyKey, is_hair_kit(t->kit) ? "Loading hairstyle..." : "Loading style...");
-    if (!kit_in_store_now(hair_variant_chosen(t->kit)))
+    if (!kit_in_store_now(hair_variant_chosen(t->kit))) {
+        show_busy(kBusyKey, is_hair_kit(t->kit) ? "Loading hairstyle..." : "Loading style...");
+        note_waiting_tile(*t, focused);
         return;
-    const EntityHandle ped = t->coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shop_ped();
-    if (!ped.valid())
+    }
+    // The kit is in: the loading is over, whether or not the old look can be put on again
+    clear_busy(kBusyKey);
+    const TileWithoutKit tile = *t;
+    const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shop_ped();
+    const OutfitRequest request = ped.valid() ? outfit_request(tile.coll) : OutfitRequest{};
+    if (request.lo == 0 && request.hi == 0) {
+        // 1.2.2-dev.672 (Nico 12:44: the notice stayed on the next tile): the shop builds its looks anew as the
+        // focus moves, so an old one can be gone; waiting for it kept the notice up
+        log("dev: shop look %08X of tile %08X: kit in, the look itself is gone (ped %s): left to the shop", tile.coll,
+            tile.kit, ped.valid() ? "known" : "unknown");
+        forget_tile_look(tile.coll);
         return;
-    const OutfitRequest request = outfit_request(t->coll);
-    if (request.lo == 0 && request.hi == 0)
-        return;
-    g_renewal = {*t, ped, request};
+    }
+    g_renewal = {tile, ped, request};
     finish_renewal();
-    if (!g_renewal.tile.coll)
-        clear_busy(kBusyKey);
 }
 
 // Hot reload: the looks built without their kit, as coll, kit, age
