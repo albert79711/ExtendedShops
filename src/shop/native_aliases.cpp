@@ -16,7 +16,6 @@
 #include "styles/hair_variants.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"
-#include "dev/pathset_probe.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
@@ -243,7 +242,6 @@ size_t g_validate_item_list = SIZE_MAX;
 size_t g_use_stackable = SIZE_MAX;
 size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
-size_t g_pathset_deep = SIZE_MAX; // research probe (dev/pathset_probe.hpp)
 size_t g_apply_item_collection = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
@@ -1286,10 +1284,6 @@ void detour(NativeCallContext* c)
     call_with_alias(I, c);
     if (watched)
         log_watched_call(I, c, watched);
-    if (g_dev_log && I == g_pathset_deep)
-        pathset_probe_after_deep(c, g_dev_log);
-    if (g_dev_log && I == g_is_equipped)
-        pathset_probe_after_equipped(c, g_dev_log);
     // _INVENTORY_GET_CHILDREN_IN_SLOT_ITEM(inventory, parent*, slot, index, out record) -> found. The game's dressing
     // asks the make-up slot with the category in the high half; the barber's prompt with 1 there.
     if (I == g_children_in_slot_item && c->arg_count >= 5 && c->args && c->result && (c->result[0] & 0xFF) &&
@@ -1360,8 +1354,6 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_compare_guids = i;
         else if (std::strcmp(name, "INVENTORY::INVENTORY_IS_INVENTORY_ITEM_EQUIPPED") == 0)
             g_is_equipped = i;
-        else if (std::strcmp(name, "INVENTORY::_INVENTORY_TRY_GET_ITEMS_BY_PATHSET_DEEP") == 0)
-            g_pathset_deep = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
             g_apply_item_collection = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)

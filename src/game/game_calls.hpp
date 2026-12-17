@@ -149,7 +149,7 @@ bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
 // size x y z). Body controls move the face bones, so the difference is the played face's shape (plus whatever an
 // animation moves). Read only; developer research for now. False: ped or skeleton not found.
 struct BonePose {
-    uint32_t hash = 0; // 0: the skeleton data's bone list was not readable (the index is the file's bone order)
+    uint32_t hash = 0; // 0: no skeleton piece names this pose (its data was not readable)
     float rest[10] = {};
     float now[10] = {};
 };
