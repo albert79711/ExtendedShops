@@ -12,8 +12,8 @@
 # The payload folder holds the files as they go next to the runner .exe (plugins\ExtendedShops.asi,
 # plugins\ExtendedShops\...). Default: dist/bin, the folder the CI build assembles. Without it, the mod is
 # built first and a payload is assembled from build/ExtendedShops.asi + assets.
-# Output: build/ExtendedShops-Setup-<version>.exe (and build/Uninstall ExtendedShops.exe, which it carries inside, and
-# build/ExtendedShops Converter.exe, which goes into the payload's converter folder)
+# Output: build/ExtendedShops-Setup-<version>.exe (renamed "Uninstall ExtendedShops.exe" it removes the mod) and
+# build/ExtendedShops Converter.exe, which goes into the payload's converter folder
 # Needs: MinGW-w64 (g++-mingw-w64-x86-64-posix), python3 with Pillow (for the icon).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -79,11 +79,9 @@ shared+=("$root/src/fit/convert_files.cpp" "$root/src/game/state_file.cpp")
 # scanners' models learned from such files, and a header that looks unusual counts against a file there.
 ldflags=(-Wl,--tsaware -Wl,--build-id)
 libs=("${ldflags[@]}" -static -static-libgcc -static-libstdc++ -lgdiplus -lwinhttp -lbcrypt -lshell32 -lole32 -luuid -lcomdlg32 -ladvapi32 -lmsimg32)
-# 1. the uninstaller (no mod files inside); the installer writes it next to the mod
-"$WINDRES" "${rcdefs[@]}" -DES_UNINSTALLER installer.rc -O coff -o build/installer/uninstall.res
-"$CXX" "${cxxflags[@]}" -DES_UNINSTALLER installer.cpp "${shared[@]}" build/installer/uninstall.res -o build/installer/uninstall.exe "${libs[@]}"
-"$STRIP" build/installer/uninstall.exe
-# 2. the converter window (fits the styles without the game); it goes into the payload next to esconvert.exe
+# One program: the Setup writes a copy of itself next to the mod as "Uninstall ExtendedShops.exe", which removes
+# instead of installing (no second .exe inside the Setup: scanners count that as a dropper).
+# 1. the converter window (fits the styles without the game); it goes into the payload next to esconvert.exe
 "$WINDRES" "${rcdefs[@]}" -DES_CONVERTER_APP installer.rc -O coff -o build/installer/converter.res
 "$CXX" "${cxxflags[@]}" -DES_CONVERTER_APP installer.cpp "${shared[@]}" build/installer/converter.res -o build/installer/converter.exe "${libs[@]}"
 "$STRIP" build/installer/converter.exe
@@ -91,9 +89,8 @@ mkdir -p "$payload/plugins/ExtendedShops/converter"
 cp build/installer/converter.exe "$payload/plugins/ExtendedShops/converter/ExtendedShops Converter.exe"
 cp build/installer/converter.exe "$root/build/ExtendedShops Converter.exe"
 python3 pack_payload.py "$payload" build/installer/payload.bin
-# 3. the installer
+# 2. the Setup
 "$WINDRES" "${rcdefs[@]}" installer.rc -O coff -o build/installer/installer.res
 "$CXX" "${cxxflags[@]}" installer.cpp "${shared[@]}" build/installer/installer.res -o "$root/build/ExtendedShops-Setup-$version.exe" "${libs[@]}"
 "$STRIP" "$root/build/ExtendedShops-Setup-$version.exe"
-cp build/installer/uninstall.exe "$root/build/Uninstall ExtendedShops.exe"
 echo "built build/ExtendedShops-Setup-$version.exe"

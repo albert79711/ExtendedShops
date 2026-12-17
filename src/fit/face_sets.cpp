@@ -120,7 +120,8 @@ bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstr
     if (std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size())) < kFaceBonesAtLeast) {
         static std::set<uint32_t> told;
         if (told.insert(head).second)
-            log("face " + narrow(hex(head)) + ": the skeleton has only " + std::to_string(r.words[1]) +
+            log("face " + narrow(hex(head)) + ": the skeleton has only " +
+                std::to_string(std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()))) +
                 " bones yet (no face bones), read again later");
         return false;
     }
@@ -529,6 +530,11 @@ void face_sets_start(uint32_t head)
     const std::string title = "Fitting styles for " + face_title_name(head, rig);
     if (g_run && g_run_head == head)
         return;
+    // a fitted face is not run again from the menu: the run would take the set away while it goes (Nico 12-17)
+    if (set_done(head)) {
+        overlay_show(title, "Already fitted", 4.0f);
+        return;
+    }
     if (g_run || !can_run(rig, head)) {
         overlay_show(title,
                      g_run ? std::string("Starts when the run now going has finished")

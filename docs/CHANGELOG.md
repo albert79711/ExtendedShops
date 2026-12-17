@@ -50,6 +50,10 @@ Restart needed: no
 ### Updates and Setup
 
 - The Setup shows where it found each runner's saves, and **Change save folder** lets you pick another folder
+- The Setup shows an Overview before it installs: every other mod in the runner folder and whether it works with
+  ExtendedShops, and what is in the way (the game still running, no write access, too little space)
+- The Setup shows when a newer VISE is out and can update it
+- The Setup checks its own files before it installs them
 
 ### Bug Fixes
 
@@ -58,6 +62,8 @@ Restart needed: no
     copies for the other character pause instead
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
+  - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its
+    clothes
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles

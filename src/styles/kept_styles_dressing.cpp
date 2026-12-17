@@ -705,6 +705,30 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
             jason ? "Jason" : "Lucia", put);
     return out + put;
 }
+// Pieces the player wears that the kit store no longer holds (another mod's outfit, e.g. Modmee's "keep current
+// clothing" after a look of another person, let go of its memory) are still drawn, but a look loaded anew leaves them
+// out: Jason went naked at the mod's next dressing and that look went into his stored outfit (Nico 2026-12-17,
+// shirt D79C53C7, trousers CEFAA225 and hair BFE8C7D1 of Drequan's look). Like the NPC guard, the look is then left
+// as it is until the game dresses the player itself.
+bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const std::vector<uint32_t>& take_off)
+{
+    std::vector<uint32_t> lost = kits_a_look_copy_would_lose(on_ped, 0);
+    std::erase_if(lost, [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
+    static std::vector<uint32_t> told;
+    if (!lost.empty() && lost != told) {
+        std::string list;
+        char k[12];
+        for (size_t i = 0; i < lost.size() && i < 8; ++i) {
+            std::snprintf(k, sizeof k, " %08X", lost[i]);
+            list += k;
+        }
+        log("dressing: the player wears %zu pieces the game's kit store no longer holds (%s): a look loaded now would "
+            "leave them out, so it is not dressed anew until the game dresses the player",
+            lost.size(), list.c_str() + 1);
+    }
+    told = lost;
+    return !lost.empty();
+}
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -774,6 +798,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::vector<uint32_t> on_ped, ped_parts;
     const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
     step("ped read (%d)", int(ped_read));
+    if (ped_read && look_load_would_lose_worn_kits(on_ped, take_off)) {
+        g_dressing = false;
+        if (coll)
+            release_outfit_collection(coll);
+        return;
+    }
     if (coll && ped_read && !other_char.on)
         renew_worn_kits_fitted_now(on_ped, kits, put_extra, renew);
     // only what the ped wears now can be renewed; the rest goes on like any kit
