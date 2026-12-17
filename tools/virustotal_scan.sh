@@ -9,7 +9,8 @@
 # release notes (between the markers below, so a second run replaces the table instead of adding one).
 #
 # Usage: tools/virustotal_scan.sh <release id> [only] [update notes: true|false]
-#   only          scan only assets whose name contains this text (empty = Setup .exe, zip and the .asi from the zip)
+#   only          scan only assets whose name contains this text (empty = Setup .exe, zip, and the .asi and
+#                 esconvert.exe from the zip)
 #   update notes  false = print the table to the run summary only, leave the release untouched
 # Needs: VT_API_KEY (free VirusTotal key), GH_TOKEN and GITHUB_REPOSITORY (owner/name), gh, curl, jq, unzip.
 #
@@ -54,12 +55,14 @@ download_assets() {
     done <<< "$assets"
 }
 
-# The .asi is what scanners look at most, so it gets its own line next to the zip that carries it.
+# The .asi is what scanners look at most, so it gets its own line next to the zip that carries it. The converter
+# (esconvert.exe) gets one too: a hit on the zip then says whether it means the Setup or the converter.
 add_asi_from_zip() {
     local zip
     for zip in "$work"/*.zip; do
         [[ -f "$zip" ]] || continue
-        unzip -q -j -o "$zip" '*/bin/plugins/ExtendedShops.asi' -d "$work" 2> /dev/null || true
+        unzip -q -j -o "$zip" '*/bin/plugins/ExtendedShops.asi' '*/bin/plugins/ExtendedShops/converter/esconvert.exe' \
+            -d "$work" 2> /dev/null || true
     done
 }
 
