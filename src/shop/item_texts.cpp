@@ -288,6 +288,22 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     g_ready = true;
 }
 
+bool item_texts_ready() { return g_ready.load(); }
+
+std::string style_name_of(uint32_t kit)
+{
+    if (!g_ready.load())
+        return {};
+    const uint32_t label = mix(kit);
+    // A tile's own text is rewritten while its variants are stepped through: its base name stays.
+    for (const VariantName& v : g_variant_names)
+        if (v.label == label)
+            return v.base;
+    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
+                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
+    return it != g_texts.end() && it->label == label ? it->words : std::string();
+}
+
 void item_texts_add(uint32_t label, const std::string& words)
 {
     std::lock_guard<SafeMutex> g(g_late_mutex);
