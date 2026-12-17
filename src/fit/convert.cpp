@@ -17,6 +17,7 @@
 #include "dev/dev_triggers.hpp"
 
 #include "fit/body_fit.hpp"
+#include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "styles/kept_styles.hpp"
 #include "ui/notify.hpp"
@@ -50,6 +51,7 @@ HANDLE g_proc = nullptr;
 double g_poll = 0.0, g_since_start = 0.0;
 bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
+bool g_special_run = false;  // g_proc is the short run that makes the special styles of an older set
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
 // 1.2.2 (Nico: guard against a hanging converter): the progress line of the run under way, when it last changed and
 // how often a run was restarted this session because it stood still
@@ -646,7 +648,7 @@ static void merge_converted_list()
     std::vector<std::string> lines;
     char line[512];
     while (fgets(line, sizeof line, f))
-        if (!strncmp(line, "replace", 7))
+        if (!strncmp(line, "replace", 7) || !strncmp(line, "special", 7))
             lines.emplace_back(line);
     fclose(f);
     body_fit_add_lines_later(std::move(lines), false);
@@ -843,6 +845,21 @@ static void forget_conversion_of_lost_folder()
                        "back on their own when that is done.");
 }
 
+// 1.2.2-dev.1101: a set fitted by an earlier converter has no special styles (fit/special_styles.hpp). Every run makes
+// them at its end, so one short run (a few seconds, no style fitted again) makes them; once per session.
+static bool start_special_run_once()
+{
+    static bool tried = false;
+    if (tried || copies_has_specials() || esconvert_running_elsewhere() || !exists(g_dir + L"converted.txt") ||
+        exists(g_dir + L"convert_running.txt"))
+        return false;
+    tried = true;
+    log("the fitted set has no special styles yet: a short run makes them");
+    start_priority_run();
+    g_special_run = g_proc != nullptr;
+    return g_special_run;
+}
+
 static void refresh_old_conversion()
 {
     static bool checked = false, redone = false, reloaded = false;
@@ -885,6 +902,8 @@ static void refresh_old_conversion()
         reloaded = true; // a run of the earlier instance finished: use its list
         merge_converted_list();
     }
+    if (start_special_run_once())
+        return;
     if (checked)
         return;
     checked = true;
@@ -1046,7 +1065,8 @@ void convert_tick(double dt)
     const unsigned long long bytes = p.bytes;
     const std::string& state = p.state;
     if (!ended) {
-        show_progress(have, p);
+        if (!g_special_run) // a few seconds, nothing the player waits for
+            show_progress(have, p);
         return;
     }
     DWORD code = 1;
@@ -1064,11 +1084,17 @@ void convert_tick(double dt)
     if (code == 0 && !g_prio_pending)
         if (const std::string tidy = compact_priority_list(g_dir); !tidy.empty())
             log(tidy);
+    const bool was_special = g_special_run;
+    g_special_run = false;
     if (was_only) {
-        log("short run for reported styles ended with " + std::to_string(code));
+        log(std::string(was_special ? "short run for the special styles" : "short run for reported styles") +
+            " ended with " + std::to_string(code));
         merge_converted_list();
-        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
-                     OverlayTone::Done);
+        if (was_special)
+            overlay_busy_clear(kProgressKey);
+        else
+            overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
+                         OverlayTone::Done);
         if (g_prio_pending) {
             g_prio_pending = false;
             start_priority_run();

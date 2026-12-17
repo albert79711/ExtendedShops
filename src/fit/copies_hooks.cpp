@@ -8,6 +8,7 @@
 #include "fit/copies_internal.hpp"
 #include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
+#include "fit/special_styles.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
@@ -186,13 +187,88 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
     return at;
 }
 
-// The game's record of a kit, or the record of one of the mod's own grill colours (fit/grill_colours.hpp)
+// ---- special styles (fit/special_styles.hpp) ------------------------------------------------------------------------
+// A special kit's record: its game kit's record under the special kit's name, the parts that draw the game model drawing
+// the special model (Jason's; Lucia's looks take hers through the own kits above). Made again when the game's record
+// changed; the old one stays (a look may still hold it).
+struct SpecialMade {
+    const uint8_t* game = nullptr;
+    uint8_t seen[kRecordSize] = {};
+    uint64_t model = 0;
+    uint8_t* own = nullptr; // lasting
+};
+SafeMutex g_special_mutex;
+std::unordered_map<uint64_t, SpecialMade> g_special_made; // store << 32 | kit
+std::atomic<uint32_t> g_special_answers{0};
+
+uint8_t* make_special_record(uint32_t kit, const SpecialStyle& style, const uint8_t* game, uint64_t model)
+{
+    uint8_t rec[kRecordSize];
+    std::memcpy(rec, game, kRecordSize);
+    std::memcpy(rec, &kit, 4);
+    uint32_t count = 0;
+    uint64_t parts = 0;
+    std::memcpy(&count, rec + 8, 4);
+    std::memcpy(&parts, rec + 0x10, 8);
+    if (!count || count > 32 || !parts)
+        return nullptr;
+    std::vector<uint8_t> own_parts(size_t(count) * kPartSize);
+    if (!read_record(reinterpret_cast<const uint8_t*>(parts), own_parts.size(), own_parts.data()))
+        return nullptr;
+    bool drawn = false;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint8_t* const at = own_parts.data() + size_t(i) * kPartSize + 8;
+        uint64_t m = 0;
+        std::memcpy(&m, at, 8);
+        if (m == style.source_model) {
+            std::memcpy(at, &model, 8);
+            drawn = true;
+        }
+    }
+    uint8_t* const own = drawn ? lasting_bytes(kRecordSize + own_parts.size()) : nullptr;
+    if (!own)
+        return nullptr;
+    std::memcpy(own + kRecordSize, own_parts.data(), own_parts.size());
+    const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(own + kRecordSize);
+    std::memcpy(rec + 0x10, &own_parts_at, 8);
+    std::memcpy(own, rec, kRecordSize);
+    return own;
+}
+
+uint8_t* special_record(uint32_t store, uint32_t kit, KitLookup lookup)
+{
+    const SpecialStyle* const style = special_style_of(kit);
+    if (!style)
+        return nullptr;
+    const uint64_t model = copies_special_model(style->source_model);
+    const uint8_t* const game = model ? lookup(store, style->source_kit) : nullptr;
+    if (!game)
+        return nullptr; // not made by the converter yet, or its game kit is not in the store now
+    std::lock_guard<SafeMutex> g(g_special_mutex);
+    SpecialMade& m = g_special_made[uint64_t(store) << 32 | kit];
+    if (!m.own || m.game != game || m.model != model || std::memcmp(m.seen, game, kRecordSize)) {
+        uint8_t* const own = make_special_record(kit, *style, game, model);
+        if (!own)
+            return m.own;
+        m.game = game;
+        m.model = model;
+        std::memcpy(m.seen, game, kRecordSize);
+        m.own = own;
+    }
+    g_special_answers.fetch_add(1, std::memory_order_relaxed);
+    return m.own;
+}
+
+// The game's record of a kit, or the record of one of the mod's own grill colours (fit/grill_colours.hpp) or special
+// styles
 const uint8_t* game_record(uint32_t store, uint32_t kit)
 {
     const KitLookup lookup = game_fn(g_orig_kit_lookup, kKitLookupRva);
     if (const uint8_t* const found = lookup(store, kit))
         return found;
-    return grill_colour_record(store, kit, lookup);
+    if (const uint8_t* const grill = grill_colour_record(store, kit, lookup))
+        return grill;
+    return special_record(store, kit, lookup);
 }
 
 // g_own_mutex held. `waiting`: the kit has copies that are not registered yet.
@@ -347,6 +423,9 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     found = grill_colour_record(store & 0xFF, hash, g_orig_kit_lookup);
     if (found)
         return found;
+    found = special_record(store & 0xFF, hash, g_orig_kit_lookup);
+    if (found)
+        return found;
     const CopyList* list = list_now();
     if (!list || list->models.empty())
         return found;
@@ -475,15 +554,16 @@ std::string hook_counts_text()
     const uint32_t female = c.female.exchange(0), male = c.male.exchange(0), made = c.own_made.exchange(0),
                    answers = c.own_answers.exchange(0), asset = c.asset.exchange(0), data = c.data.exchange(0),
                    lods = c.lods.exchange(0), list = c.list.exchange(0), items = c.items.exchange(0),
-                   no_list = c.no_list.exchange(0);
+                   no_list = c.no_list.exchange(0), specials = g_special_answers.exchange(0);
     const std::string grills = grill_colour_counts();
-    if (!(female | male | made | answers | asset | data | lods | no_list))
+    if (!(female | male | made | answers | asset | data | lods | no_list | specials))
         return grills;
-    char line[400];
+    char line[440];
     snprintf(line, sizeof line,
              "kits swapped in looks: %u female, %u male (look list %u, items %u, not in the list %u); own kit "
-             "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u",
-             female, male, list, items, no_list, made, answers, asset, data, lods);
+             "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u; special "
+             "style records %u",
+             female, male, list, items, no_list, made, answers, asset, data, lods, specials);
     return grills.empty() ? std::string(line) : std::string(line) + "; " + grills;
 }
 
@@ -520,6 +600,15 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2])
         if (const auto it = g_own_names.find(own_kit_hash(kit, rig)); it != g_own_names.end() && it->second == kit)
             own[n++] = it->first;
     return n;
+}
+
+const uint8_t* copies_special_record_made(uint32_t store, uint32_t kit)
+{
+    if (!special_style_of(kit))
+        return nullptr;
+    std::lock_guard<SafeMutex> g(g_special_mutex);
+    const auto it = g_special_made.find(uint64_t(store) << 32 | kit);
+    return it == g_special_made.end() ? nullptr : it->second.own;
 }
 
 uint32_t copies_game_kit_of(uint32_t kit)

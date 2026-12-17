@@ -93,6 +93,22 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
   player again every 0.6 s (dev.261).
 
+## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
+
+- A hair model's strand parts can be replaced by files with other points: a male topknot's bun and bun2 laid along
+  ropes in letter shapes rendered as braided ropes on Lucia (game test 12-17 13:40, written over the converted files).
+- Physics is per strand part file: the rope from the hanging part (bun2) fell, the one from the bun stood. Both letters
+  are made from the bun now (tools/esconvert/src/special.rs).
+- Strand file (type 88) words, offsets from the virtual block: 6 roots (12 B), 12 per-strand f16 length, 13 two f16 per
+  point (unknown, left), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
+  off the real segment in game files), 15 per segment 4 B (unknown, left), 16 triangles over the roots, 17/18 points
+  (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
+- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). Not proven in game yet (dev.1131).
+- A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
+  under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
+  style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
+  it for hers through the copies' own kits (model_of_original[1] keyed by Jason's special model).
+
 ## Other player models and body controls (2026-12-17, 1.2.2-dev.561)
 
 - A swap mod's look on Jason or Lucia (Protagonist Swap default mode) keeps the lead's model, `IS_PED_MALE` and

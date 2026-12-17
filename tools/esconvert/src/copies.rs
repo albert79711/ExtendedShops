@@ -69,7 +69,7 @@ fn strand_copy_hash(stem: &str, hash: u64, rig: u8) -> Option<u64> {
 }
 
 /// Replaces the dictionary's own name ("<name>.#dr") and its key; how many of each were found.
-fn patch_name(body: &mut [u8], from: &str, to: &str) -> (usize, usize) {
+pub fn patch_name(body: &mut [u8], from: &str, to: &str) -> (usize, usize) {
     let (f, t) = (format!("{from}.#dr"), format!("{to}.#dr"));
     let (f, t) = (f.as_bytes(), t.as_bytes());
     let mut names = 0;
