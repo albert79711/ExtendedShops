@@ -74,7 +74,7 @@ Restart needed: no
 ### For Mod Authors
 
 - Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
-  show and save them by name ([mod API](mod-api.md))
+  show and save them by name ([mod API](guide.md#mod-api))
 
 ### Bug Fixes
 

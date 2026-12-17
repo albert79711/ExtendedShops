@@ -1,7 +1,8 @@
 /* ExtendedShops mod API - Copyright (c) 2026 iMex6K. https://github.com/iMex6K/ExtendedShops
  * This header (and only this file and sdk/example/) may be copied unchanged into another mod and shipped with it, so
  * that the mod can talk to ExtendedShops. Everything else of ExtendedShops stays under its own licence (LICENSE). */
-/* ExtendedShops - the API other mods use to ask ExtendedShops about its styles (docs/mod-api.md).
+/* ExtendedShops - the API other mods use to ask ExtendedShops about its styles.
+ * Documentation: https://github.com/iMex6K/ExtendedShops/wiki/Mod-API
  *
  * ExtendedShops puts every NPC style of the game (hair, beards, brows, make-up, nails, tattoos, piercings, grillz) into
  * the shops. The game has no names for them; this API gives another mod each style's name and kind, tells whether a
