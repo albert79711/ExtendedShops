@@ -27,7 +27,8 @@ Restart needed: no
 - Fitting does the quick styles first, so many styles are ready early
 - Starting the game during the fitting is fine: the game takes it over where it stopped
 - Faces another mod gave Jason or Lucia are listed there too, so their styles can be fitted before playing
-- A face from another mod gets its own fitted set in the background; worn styles take it when it is done
+- A face from another mod: the mod asks once whether to fit the styles to it, then does it in the background;
+  later from the Conversion page
 
 ### Shops
 

@@ -3603,6 +3603,30 @@ bool face_set_done(const FitTarget& t) {
     return file_exists(join(t.dir, L"set_done.txt")) && file_exists(join(t.dir, L"converted.txt")) &&
            !file_exists(join(t.dir, L"convert_running.txt"));
 }
+// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
+// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
+int face_choice_of(const FitTarget& t) {
+    int choice = -1;
+    std::string all = read_file(t.conv + L"faces\\choices.txt");
+    size_t at = 0;
+    while (at < all.size()) {
+        size_t end = all.find('\n', at);
+        std::string line = all.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        unsigned head = 0;
+        char word[8] = {};
+        if (sscanf(line.c_str(), "%x %7s", &head, word) == 2 && head == t.face) choice = strcmp(word, "yes") == 0 ? 1 : 0;
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return choice;
+}
+void save_face_yes(const FitTarget& t) {
+    if (face_choice_of(t) == 1) return;
+    if (FILE* f = _wfopen((t.conv + L"faces\\choices.txt").c_str(), L"a")) {
+        fprintf(f, "%08X yes\n", t.face);
+        fclose(f);
+    }
+}
 bool normal_set_there(const FitTarget& t) { return file_exists(join(t.conv, L"converted.txt")); }
 
 // One target per face the game has seen, after the runner's normal set (a face set needs the normal one first)
@@ -3623,7 +3647,7 @@ void add_face_targets(const FitTarget& base) {
         t.name = L"Face " + std::wstring(hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
         t.status = extshops::read_fit_status(t.dir);
         if (t.status.state == extshops::FitState::kFitted && !face_set_done(t)) t.status.state = extshops::FitState::kNone;
-        t.ticked = !face_set_done(t) && file_exists(own_face_of(t));
+        t.ticked = !face_set_done(t) && file_exists(own_face_of(t)) && face_choice_of(t) != 0;
         g_fit.targets.push_back(t);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -3687,6 +3711,7 @@ bool start_fit_run(int i) {
     if (t.face) {
         make_dirs(t.dir);
         DeleteFileW(join(t.dir, L"set_done.txt").c_str());
+        save_face_yes(t);  // the game asks no more about this face
         cmd += L" --rig " + std::to_wstring(t.rig) + L" --face \"" + face_file_of(t) + L"\" --face-own \"" + own_face_of(t) + L"\"";
     }
     DeleteFileW(join(t.dir, L"convert_progress.txt").c_str());
@@ -3837,6 +3862,8 @@ std::wstring fit_status_text(const FitTarget& t) {
     if (!file_exists(join(t.conv, L"esconvert.exe"))) return L"The converter is missing here: install ExtendedShops again";
     if (t.face && !file_exists(own_face_of(t)))
         return std::wstring(L"Play ") + (t.rig == 2 ? L"Jason" : L"Lucia") + L" once with the own face first";
+    if (t.face && t.status.state == extshops::FitState::kNone && face_choice_of(t) == 0)
+        return L"You chose not to fit this face: tick it to fit it anyway";
     switch (t.status.state) {
     case extshops::FitState::kFitted: return L"Fitted (" + std::to_wstring(t.status.files) + L" files)";
     case extshops::FitState::kOlder: return L"Fitted by an older version: fitting again makes them fit better";
