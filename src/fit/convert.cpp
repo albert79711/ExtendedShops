@@ -924,7 +924,7 @@ static void show_progress(bool have, const ConvertProgress& p)
     const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing")
                                     : fitting_progress_line(have, p, g_time_left) +
                                           "\x01Until this is finished, more styles can look broken";
-    overlay_busy(kProgressKey, "Fitting styles to the body", line);
+    overlay_busy(kProgressKey, "Fitting styles for Jason and Lucia", line); // both bodies in one run
 }
 
 // 1.2.2 (Nico: guard against a hanging converter): a run whose progress line has not changed for 15 minutes is
