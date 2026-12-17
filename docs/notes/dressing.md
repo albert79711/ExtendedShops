@@ -124,6 +124,9 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   top of the cap; the cap folds into one point inside the head, so the topknot's strands (the kit's own parts, kept
   from the game) show under the letters. Index data: meshlets (layout in special.rs); their cone bytes are set so they
   are never culled; drawable box/sphere and the geometry boxes grow to the letters.
+- The game keeps what it read of a loose file it opened once (size, layout): the special model rewritten with
+  another size by the short run while the game ran stopped it at the barber (dev.1511, int3 in the loader's pointer
+  check at +0x4DA6315, pointer 0x50000D70 past the old file). Each recipe now writes into special\r<rig>\<recipe>\.
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy (until dev.1431 with
   strand parts under their own hashes, every LOD of the game part pointing at them); no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap

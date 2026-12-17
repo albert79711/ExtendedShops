@@ -20,7 +20,10 @@
 //! The special model stands in for the topknot's model in the special kit (src/fit/special_styles.hpp); the topknot's
 //! strand parts stay the game's. converted.txt line (after the copy lines; the mod registers it as it does copies,
 //! never in place of a game file):
-//!   special <game model> <special model> <rig> special\r<rig>\<name>.zdd
+//!   special <game model> <special model> <rig> special\r<rig>\<recipe>\<name>.zdd
+//! Each recipe writes into a folder of its own: the game keeps what it read of a file it has opened once (its size
+//! and layout), so a file rewritten with another size while the game runs made it stop (dev.1511, 20:03 CNF: the
+//! loader's pointer check). A run never deletes the previous recipe's folder; older ones go.
 //!
 //! Model layout read here (zdd, the parts retarget in main.rs reads plus): geometry +0x40 -> holder -> index object
 //! (+0x08 size in u32 words, +0x18 data). Index data: u16 meshlet count, 6 bytes, u32 vertex list length, then 16 bytes per
@@ -474,8 +477,9 @@ fn make_one(out: &Path, src: &Sources, r: &Recipe, rig: u8) -> Result<Vec<String
     let mesh = format!("{}_full", r.mesh);
     let special = special_name(&full, rig).context("no body tag")?;
     ensure!(!(src.game_names)(name64(&special)), "a game file has the name {special}");
-    let dir = out.join("special").join(format!("r{rig}"));
+    let dir = out.join("special").join(format!("r{rig}")).join(RECIPE.to_string());
     std::fs::create_dir_all(&dir)?;
+    remove_old_recipes(&out.join("special").join(format!("r{rig}")));
     // the letters' model: Jason's from the game, Lucia's from her converted file (the same head place as hers)
     let (head, d) = if rig == 2 {
         let (d, virt) = (src.read)(&mesh)?;
@@ -489,12 +493,24 @@ fn make_one(out: &Path, src: &Sources, r: &Recipe, rig: u8) -> Result<Vec<String
     let virt = (u32::from_le_bytes(head[8..12].try_into()?) & 0x7FFF_FFF0) as usize;
     let mut body = letters_model(&d, virt)?;
     ensure!(rename_model(&mut body, &mesh, &special), "the model's name is not inside it");
-    // older recipes made letters of strands: their files go
-    for part in ["_bun", "_bun2"] {
-        let _ = std::fs::remove_file(dir.join(format!("{}.strands", special_name(&format!("{}{part}", r.model), rig).unwrap_or_default())));
-    }
     write_whole(&dir.join(format!("{special}.zdd")), &head, &body)?;
-    Ok(vec![format!("special {:016X} {:016X} {rig} special\\r{rig}\\{special}.zdd", name64(&full), name64(&special))])
+    Ok(vec![format!("special {:016X} {:016X} {rig} special\\r{rig}\\{RECIPE}\\{special}.zdd", name64(&full), name64(&special))])
+}
+
+/// Deletes the special files of recipes before the previous one (the game may still hold the previous one's files
+/// open until it restarts); the files of recipe 7 and older lay loose in the body's folder
+fn remove_old_recipes(body_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(body_dir) else { return };
+    for e in entries.flatten() {
+        let path = e.path();
+        let old = match path.file_name().and_then(|n| n.to_str()).map(|n| n.parse::<u32>()) {
+            Some(Ok(n)) => n + 1 < RECIPE,
+            _ => path.is_file() && RECIPE > 8,
+        };
+        if old {
+            let _ = if path.is_dir() { std::fs::remove_dir_all(&path) } else { std::fs::remove_file(&path) };
+        }
+    }
 }
 
 #[cfg(test)]
