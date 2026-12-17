@@ -377,12 +377,16 @@ void ui_update()
     g_shown = true;
 }
 
+void drive_while_tick_stands();
+
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
     case WM_TIMER:
-        if (wp == kTimer)
+        if (wp == kTimer) {
+            drive_while_tick_stands();
             ui_update();
+        }
         return 0;
     case WM_NCHITTEST:
         return HTTRANSPARENT;
@@ -668,6 +672,13 @@ void remove_key_filter()
 }
 
 unsigned g_was = 0;
+// Opened from the game's pause menu, which already lays its own pause look over the world. The window
+// then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
+std::atomic<bool> g_open_without_look{false};
+bool g_look_played = false;
+std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
+std::mutex g_input_mutex;               // the input state below: gui_tick, or the window's thread while the tick stands
+std::vector<GuiInput> g_pending_inputs; // chosen while the tick stood still, handed out by the next tick
 uint64_t g_held_since = 0, g_last_repeat = 0;
 double g_after_close = 0.0; // blocking goes on a moment after closing, until the buttons are let go
 bool g_closed_pending = false;
@@ -687,6 +698,200 @@ void send_insert(bool down)
     SendInput(1, &in, sizeof in);
 }
 
+// The pad and keys turned into moves in the window; what the plugin must do (rows chosen, values changed) goes to `out`.
+void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
+{
+    if (!game_in_front()) {
+        g_was = b;
+        return;
+    }
+    const unsigned pressed = b & ~g_was;
+    unsigned fire = pressed;
+    if (pressed & (kUp | kDown | kLeft | kRight)) {
+        g_held_since = g_last_repeat = now_ms;
+    } else if ((b & (kUp | kDown | kLeft | kRight)) && now_ms - g_held_since >= 350 && now_ms - g_last_repeat >= 90) {
+        g_last_repeat = now_ms;
+        fire |= b & (kUp | kDown | kLeft | kRight);
+    }
+    g_was = b;
+    if (!fire)
+        return;
+    std::lock_guard<std::mutex> lock(g_mutex);
+    State& s = g_state;
+    if (s.notes_open) {
+        // the changelog: scroll, open the release page on GitHub, or close it (back to the menu)
+        const int most = g_notes_most.load();
+        if (fire & kB)
+            s.notes_open = false;
+        else if (fire & kColumn)
+            out.push_back({"upd_github", 0});
+        else if (fire & kUp)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
+        else if (fire & kDown)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
+        else if (fire & kLB)
+            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
+        else if (fire & kRB)
+            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
+        ++s.serial;
+        poke();
+        return;
+    }
+    if (s.info_open) {
+        // the info window: scroll, or close it (back to the menu, which stays open)
+        const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
+        if (fire & (kB | kA))
+            s.info_open = false;
+        else if (fire & kUp)
+            s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
+        else if (fire & kDown)
+            s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
+        else if (fire & kLB)
+            s.info_scroll = std::clamp(s.info_scroll - g_info_visible.load(), 0, most);
+        else if (fire & kRB)
+            s.info_scroll = std::clamp(s.info_scroll + g_info_visible.load(), 0, most);
+        ++s.serial;
+        poke();
+        return;
+    }
+    if (fire & kB) {
+        g_closed_setup = s.setup;
+        s.open = false;
+        s.setup = false;
+        g_closed_pending = true;
+        ++s.serial;
+        poke();
+        return;
+    }
+    const int pages = static_cast<int>(s.pages.size());
+    if (pages && (fire & (kLB | kRB))) {
+        s.page = (s.page + ((fire & kRB) ? 1 : -1) + pages) % pages;
+        fix_cursor(s, s.page, 1);
+        ++s.serial;
+    }
+    if (fire & kColumn)
+        switch_column(s);
+    if (has_button_row(s, s.page)) {
+        if (fire & kLeft)
+            move_cursor(s, -1);
+        else if (fire & kRight)
+            move_cursor(s, 1);
+        poke();
+        if ((fire & kA) && s.page < static_cast<int>(s.cursor.size())) {
+            const int c = s.cursor[s.page];
+            if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) &&
+                s.pages[s.page].rows[c].kind != GuiKind::Info)
+                out.push_back({s.pages[s.page].rows[c].id, 0});
+        }
+        return;
+    }
+    if (fire & kUp)
+        move_cursor(s, -1);
+    else if (fire & kDown)
+        move_cursor(s, 1);
+    if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
+        const int c = s.cursor[s.page];
+        if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size())) {
+            const GuiRow& r = s.pages[s.page].rows[c];
+            if (r.kind == GuiKind::Cards) {
+                const int n = static_cast<int>(r.cards.size());
+                int pick = picked_card(s, s.page, r);
+                if (fire & (kLeft | kRight)) {
+                    pick = std::clamp(pick + ((fire & kRight) ? 1 : -1), 0, std::max(0, n - 1));
+                    s.card.resize(s.pages.size(), -1);
+                    s.card[s.page] = pick;
+                    ++s.serial;
+                }
+                if (fire & kA)
+                    out.push_back({r.id, pick});
+            } else if ((fire & kA) && r.kind != GuiKind::Info)
+                out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
+            else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
+                out.push_back({r.id, (fire & kRight) ? 1 : -1});
+        }
+    }
+    poke();
+}
+
+// Opens the window (req 1, or 2 as the first-start setup); true when it was closed before. The pause look is left to
+// the caller (it needs the game's tick).
+bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
+{
+    bool was_open;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        was_open = g_state.open;
+        g_state.open = true;
+        g_state.setup = req == 2 || (was_open && g_state.setup);
+        if (!was_open) {
+            g_state.page = 0;
+            g_state.info_open = false;
+            g_state.notes_open = false;
+        }
+        g_state.waiting_vise = vise_menu_open;
+        g_state.device = last_input_device();
+        g_state.pad = last_pad_kind();
+        fix_cursor(g_state, g_state.page, 1);
+        ++g_state.serial;
+    }
+    if (!was_open) {
+        g_was = read_buttons(nullptr); // a key still held from opening is no press
+        g_insert_sent = 0;
+        g_vise_since = now_ms;
+        g_look_played = !g_open_without_look.exchange(false);
+        log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
+            (vise_menu_open ? ", VISE menu open" : ""));
+    }
+    g_open_flag = true;
+    poke();
+    return !was_open;
+}
+
+std::vector<GuiInput> take_pending_inputs()
+{
+    std::vector<GuiInput> out;
+    out.swap(g_pending_inputs);
+    return out;
+}
+
+// dev.1111 (Nico 2026-12-17, CNF/LarpCity, log 14:42:02 UI-W04: the window chosen in the pause menu opened 1250 ms
+// later, once the pause menu was closed): under LarpCity the game's scripts, and with them VISE's tick of the mod, stand
+// still while the pause menu is open. A window opened from the pause row is then opened and run from this thread
+// (the window's own, every 33 ms) until the tick comes back: moves, pages and closing work at once; rows chosen and
+// values changed wait for the tick (after the pause menu). Nothing here calls the game.
+constexpr uint64_t kTickStillMs = 150;
+void drive_while_tick_stands()
+{
+    const uint64_t now_ms = GetTickCount64();
+    if (now_ms - g_last_tick_ms.load() < kTickStillMs)
+        return;
+    std::lock_guard<std::mutex> input(g_input_mutex);
+    if (g_open_request.load() == 1 && g_open_without_look.load()) {
+        g_open_request = 0;
+        open_window(1, false, now_ms);
+        log("the mod's tick does not run while the pause menu is open: the window is run from its own thread until "
+            "it does");
+    }
+    bool open;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        open = g_state.open;
+    }
+    if (!g_open_flag.load())
+        return;
+    if (!open) {
+        // closed here: the game gets its keys back once they are let go (the press that closed is no pause command)
+        if (g_key_filter && read_buttons(nullptr) == 0) {
+            set_mask(0);
+            g_key_filter = false;
+        }
+        return;
+    }
+    install_key_filter();
+    g_key_filter = true;
+    set_mask(0xFFFF);
+    apply_buttons(read_buttons(nullptr), now_ms, g_pending_inputs);
+}
 } // namespace
 
 void gui_start(void (*logf)(const std::string&))
@@ -716,10 +921,6 @@ void gui_stop()
 }
 
 void gui_open(bool setup) { g_open_request = setup ? 2 : 1; }
-// Opened from the game's pause menu, which already lays its own pause look over the world. The window
-// then neither plays nor stops HUD_PauseMenu (stopping it would take the pause menu's own look away).
-std::atomic<bool> g_open_without_look{false};
-bool g_look_played = false;
 void gui_open_over_pause_menu()
 {
     g_open_without_look = true;
@@ -727,6 +928,11 @@ void gui_open_over_pause_menu()
 }
 void gui_close() { g_open_request = 3; }
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
+bool gui_shows_window()
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_state.open;
+}
 bool gui_in_setup()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -860,7 +1066,6 @@ bool gui_notice_waiting() { return g_notice_up.load(); }
 
 std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu_open)
 {
-    std::vector<GuiInput> out;
     find_pad();
     {
         // a pause look left on by a copy of the mod that was unloaded while its window was open
@@ -871,38 +1076,14 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
                 pause_look(host, false);
         }
     }
-    const int req = g_open_request.exchange(0);
     const uint64_t now_ms = GetTickCount64();
+    g_last_tick_ms = now_ms;
+    std::lock_guard<std::mutex> input(g_input_mutex);
+    std::vector<GuiInput> out = take_pending_inputs();
+    const int req = g_open_request.exchange(0);
     if (req == 1 || req == 2) {
-        bool was_open;
-        {
-            std::lock_guard<std::mutex> lock(g_mutex);
-            was_open = g_state.open;
-            g_state.open = true;
-            g_state.setup = req == 2 || (was_open && g_state.setup);
-            if (!was_open) {
-                g_state.page = 0;
-                g_state.info_open = false;
-                g_state.notes_open = false;
-            }
-            g_state.waiting_vise = vise_menu_open;
-            g_state.device = last_input_device();
-            g_state.pad = last_pad_kind();
-            fix_cursor(g_state, g_state.page, 1);
-            ++g_state.serial;
-        }
-        if (!was_open) {
-            g_was = read_buttons(nullptr); // a key still held from opening is no press
-            g_insert_sent = 0;
-            g_vise_since = now_ms;
-            g_look_played = !g_open_without_look.exchange(false);
-            if (g_look_played)
-                pause_look(host, true);
-            log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
-                (vise_menu_open ? ", VISE menu open" : ""));
-        }
-        g_open_flag = true;
-        poke();
+        if (open_window(req, vise_menu_open, now_ms) && g_look_played)
+            pause_look(host, true);
     } else if (req == 3 && g_open_flag.load()) {
         std::lock_guard<std::mutex> lock(g_mutex);
         g_closed_setup = g_state.setup;
@@ -985,116 +1166,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         g_was = b;
         return out;
     }
-    if (!game_in_front()) {
-        g_was = b;
-        return out;
-    }
-    const unsigned pressed = b & ~g_was;
-    unsigned fire = pressed;
-    if (pressed & (kUp | kDown | kLeft | kRight)) {
-        g_held_since = g_last_repeat = now_ms;
-    } else if ((b & (kUp | kDown | kLeft | kRight)) && now_ms - g_held_since >= 350 && now_ms - g_last_repeat >= 90) {
-        g_last_repeat = now_ms;
-        fire |= b & (kUp | kDown | kLeft | kRight);
-    }
-    g_was = b;
-    if (!fire)
-        return out;
-    std::lock_guard<std::mutex> lock(g_mutex);
-    State& s = g_state;
-    if (s.notes_open) {
-        // the changelog: scroll, open the release page on GitHub, or close it (back to the menu)
-        const int most = g_notes_most.load();
-        if (fire & kB)
-            s.notes_open = false;
-        else if (fire & kColumn)
-            out.push_back({"upd_github", 0});
-        else if (fire & kUp)
-            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_step.load(), 0, most);
-        else if (fire & kDown)
-            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_step.load(), 0, most);
-        else if (fire & kLB)
-            s.notes_scroll = std::clamp(s.notes_scroll - g_notes_page.load(), 0, most);
-        else if (fire & kRB)
-            s.notes_scroll = std::clamp(s.notes_scroll + g_notes_page.load(), 0, most);
-        ++s.serial;
-        poke();
-        return out;
-    }
-    if (s.info_open) {
-        // the info window: scroll, or close it (back to the menu, which stays open)
-        const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
-        if (fire & (kB | kA))
-            s.info_open = false;
-        else if (fire & kUp)
-            s.info_scroll = std::clamp(s.info_scroll - 1, 0, most);
-        else if (fire & kDown)
-            s.info_scroll = std::clamp(s.info_scroll + 1, 0, most);
-        else if (fire & kLB)
-            s.info_scroll = std::clamp(s.info_scroll - g_info_visible.load(), 0, most);
-        else if (fire & kRB)
-            s.info_scroll = std::clamp(s.info_scroll + g_info_visible.load(), 0, most);
-        ++s.serial;
-        poke();
-        return out;
-    }
-    if (fire & kB) {
-        g_closed_setup = s.setup;
-        s.open = false;
-        s.setup = false;
-        g_closed_pending = true;
-        ++s.serial;
-        poke();
-        return out;
-    }
-    const int pages = static_cast<int>(s.pages.size());
-    if (pages && (fire & (kLB | kRB))) {
-        s.page = (s.page + ((fire & kRB) ? 1 : -1) + pages) % pages;
-        fix_cursor(s, s.page, 1);
-        ++s.serial;
-    }
-    if (fire & kColumn)
-        switch_column(s);
-    if (has_button_row(s, s.page)) {
-        if (fire & kLeft)
-            move_cursor(s, -1);
-        else if (fire & kRight)
-            move_cursor(s, 1);
-        poke();
-        if ((fire & kA) && s.page < static_cast<int>(s.cursor.size())) {
-            const int c = s.cursor[s.page];
-            if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) &&
-                s.pages[s.page].rows[c].kind != GuiKind::Info)
-                out.push_back({s.pages[s.page].rows[c].id, 0});
-        }
-        return out;
-    }
-    if (fire & kUp)
-        move_cursor(s, -1);
-    else if (fire & kDown)
-        move_cursor(s, 1);
-    if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
-        const int c = s.cursor[s.page];
-        if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size())) {
-            const GuiRow& r = s.pages[s.page].rows[c];
-            if (r.kind == GuiKind::Cards) {
-                const int n = static_cast<int>(r.cards.size());
-                int pick = picked_card(s, s.page, r);
-                if (fire & (kLeft | kRight)) {
-                    pick = std::clamp(pick + ((fire & kRight) ? 1 : -1), 0, std::max(0, n - 1));
-                    s.card.resize(s.pages.size(), -1);
-                    s.card[s.page] = pick;
-                    ++s.serial;
-                }
-                if (fire & kA)
-                    out.push_back({r.id, pick});
-            } else if ((fire & kA) && r.kind != GuiKind::Info)
-                out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
-            else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
-                out.push_back({r.id, (fire & kRight) ? 1 : -1});
-        }
-    }
-    poke();
+    apply_buttons(b, now_ms, out);
     return out;
 }
 

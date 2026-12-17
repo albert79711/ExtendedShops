@@ -30,7 +30,10 @@ constexpr uint64_t kLateOpenMs = 1000; // a window opened later than this after 
 
 std::atomic<bool> g_pause_owned{false}; // the window was opened from the row and holds the pause commands
 
-std::atomic<uint64_t> g_pause_release_at{0}; // window closed: commands still swallowed until then (the closing press)
+std::atomic<uint64_t> g_pause_release_at{0};
+
+std::atomic<bool> g_window_seen{
+    false}; // the window was seen up since the row's select (pause commands, UI thread) // window closed: commands still swallowed until then (the closing press)
 
 // 0.32.239 (Nico 08:49: in the barber's menu "Facial Hair Style" opened the mod's window; log 08:45:57-08:49:53: 13
 // "row chosen" while a shop menu was open, none before the pause menu was first used that session): VISE reports an
@@ -125,7 +128,10 @@ int32_t VISE_CALL on_pause_select(void*, vise_handle_t)
     }
     g_pause_select_at = now;
     g_pause_owned = true;
+    g_window_seen = false;
     extshops::gui_open_over_pause_menu();
+    // dev.1111: the pause commands are held from here, not from the tick, which stands still in LarpCity's pause menu
+    vise::Host(g_host).set_pause_page_active(g_pause_entry, true);
     return 1; // handled: no VISE default page, no cloned Settings action
 }
 
@@ -135,6 +141,15 @@ int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_comman
         return 0;
     if (!g_pause_owned.load())
         return GetTickCount64() < g_pause_release_at.load() ? 1 : 0;
+    // closed while the tick stood still (dev.1111): the pause menu gets its commands back after the closing press
+    if (extshops::gui_shows_window()) {
+        g_window_seen = true;
+    } else if (g_window_seen.load()) {
+        g_pause_owned = false;
+        g_pause_release_at = GetTickCount64() + 400;
+        vise::Host(g_host).set_pause_page_active(g_pause_entry, false);
+        return 1;
+    }
     // the window should be up within a moment; if the tick never opens it, the pause menu must not stay deaf
     if (!extshops::gui_is_open() && GetTickCount64() - g_pause_select_at.load() > 3000)
         return 0;
@@ -209,8 +224,7 @@ void pause_entry_tick()
         // closed: back to the pause menu, on this row, game still paused
         g_pause_release_at = GetTickCount64() + 400;
         g_pause_owned = false;
-        if (page_active)
-            h.set_pause_page_active(g_pause_entry, false);
+        h.set_pause_page_active(g_pause_entry, false); // also when the row's select made it active (dev.1111)
         page_active = false;
         // 0.32.275 (Nico 13:15: after one visit the row stayed drawn as highlighted, also once left): the row never
         // opened a page of its own (the select is answered as handled), so VISE's "back to the entry" put the row's
@@ -223,9 +237,8 @@ void pause_entry_tick()
             log_line("pause menu: window closed, the pause menu has the keys again");
         }
     } else if (g_pause_owned && !open && GetTickCount64() - g_pause_select_at.load() > 3000) {
-        g_pause_owned = false; // never opened (should not happen): give the commands back
-        if (page_active)
-            h.set_pause_page_active(g_pause_entry, false);
+        g_pause_owned = false;                         // never opened (should not happen): give the commands back
+        h.set_pause_page_active(g_pause_entry, false); // also when the row's select made it active (dev.1111)
         page_active = false;
         log_line("pause menu: window did not open within 3 s, pause commands given back");
     } else if (!g_pause_owned && page_active) {
