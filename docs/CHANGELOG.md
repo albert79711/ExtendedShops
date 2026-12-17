@@ -58,6 +58,8 @@ Restart needed: no
     copies for the other character pause instead
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
+  - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its
+    clothes
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
