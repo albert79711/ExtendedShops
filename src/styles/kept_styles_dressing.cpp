@@ -742,7 +742,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         if (it != g_kept.end())
             kits = it->second;
     }
-    step("start (model %08X)", model);
+    // which call asked for it (research: a dressing every few seconds in the barber with Vicki's face, 12-17)
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&start_dressing), &self);
+    const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - reinterpret_cast<uintptr_t>(self);
+    step("start (model %08X, asked from +%llX%s%s)", model, static_cast<unsigned long long>(from), why ? ", " : "",
+         why ? why : "");
     filter_by_save(model, kits, true);
     step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
