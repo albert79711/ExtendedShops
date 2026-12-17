@@ -906,25 +906,24 @@ static void refresh_old_conversion()
     convert_start();
 }
 
+std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft& time)
+{
+    if (!have || p.state != "converting")
+        return "reading the game files";
+    time.add(GetTickCount64() / 1000.0, p);
+    const std::string left = narrow(time_left_text(time.seconds_left()));
+    return std::to_string(std::min(p.done, p.total)) + " of " + std::to_string(p.total) + " models, " + mb(p.bytes) +
+           (left.empty() ? std::string() : "\n" + left);
+}
+
 // The progress of the run under way, with a spinner while it goes, refreshed every second; the success message (same
 // key) takes its place at the end. 0.32.378 (Nico): its warning says that more styles can look broken until the run
 // is finished (half of a style's parts fitted, the rest not yet). 1.2.2 (Nico): the time left in it.
 static void show_progress(bool have, const ConvertProgress& p)
 {
-    const bool converting = have && p.state == "converting";
-    if (converting)
-        g_time_left.add(GetTickCount64() / 1000.0, p);
-    std::string line;
-    if (g_only) {
-        line = "Fitting the reported style\x01You can keep playing";
-    } else if (converting) {
-        const std::string left = narrow(time_left_text(g_time_left.seconds_left()));
-        line = std::to_string(std::min(p.done, p.total)) + " of " + std::to_string(p.total) + " models, " +
-               mb(p.bytes) + (left.empty() ? std::string() : "\n" + left) +
-               "\x01Until this is finished, more styles can look broken";
-    } else {
-        line = "reading the game files\x01Until this is finished, more styles can look broken";
-    }
+    const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing")
+                                    : fitting_progress_line(have, p, g_time_left) +
+                                          "\x01Until this is finished, more styles can look broken";
     overlay_busy(kProgressKey, "Fitting styles to the body", line);
 }
 
