@@ -6,7 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first.
+        Look at the [Known issues](https://github.com/iMex6K/ExtendedShops/wiki/Known-issues) first. An idea or a wish? Use
+        **Feature request** instead.
 
         **Quickest way:** in the mod's menu (pause menu → ExtendedShops), **About → Report a problem on GitHub**. It
         packs the logs into a zip in `bin\plugins\ExtendedShops\reports\` (your Windows user name and computer name
