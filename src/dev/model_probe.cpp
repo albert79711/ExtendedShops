@@ -275,8 +275,9 @@ void write_face_file(const Seen& s, const SkeletonReading& r, const wchar_t* nam
     SYSTEMTIME t;
     GetLocalTime(&t);
     const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
-    std::fprintf(f, "# played face %02u:%02u:%02u  model %08X  character %08X  head kit %08X  controls %zu  body bones %u\n",
-                 t.wHour, t.wMinute, t.wSecond, s.model, s.character, worn_head_kit(s), s.controls.size(), body);
+    std::fprintf(
+        f, "# played face %02u:%02u:%02u  model %08X  character %08X  head kit %08X  controls %zu  body bones %u\n",
+        t.wHour, t.wMinute, t.wSecond, s.model, s.character, worn_head_kit(s), s.controls.size(), body);
     std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
     for (uint32_t i = 0; i < body; ++i) {
         const BonePose& b = r.bones[i];
