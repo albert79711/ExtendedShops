@@ -14,5 +14,8 @@ namespace extshops {
 
 inline std::atomic<bool> g_dev_triggers{false};
 inline bool dev_triggers() { return g_dev_triggers.load(std::memory_order_relaxed); }
+// The skin probe (styles/kept_styles_skin_probe.cpp) has put an NPC's head on the lead: the face sets and the look
+// swap dressing leave that head alone (it is not another mod's face).
+inline std::atomic<bool> g_skin_probe_holds_head{false};
 
 } // namespace extshops

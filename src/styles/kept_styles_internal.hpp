@@ -296,6 +296,7 @@ struct LookLoad {
     uint64_t retry_at = 0; // the game did not take a look: asked again from then on
     int tries = 0;
     std::vector<uint32_t> left_out; // kits the copy of the look did not take
+    std::vector<uint32_t> take_out; // kits taken out of the copy first (kits of no style group: a head)
 };
 enum class LookLoadResult { Busy, Applied, Failed, Refused };
 // The ped's look now as a collection to put back later (0: the game gave none).
@@ -307,6 +308,10 @@ LookLoadResult look_load_step(LookLoad& l, EntityHandle ped, uint32_t& saved, co
                               bool put_back);
 // Sets g_companion to the other character among the peds nearby; false when it is not there.
 bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t model);
+// kept_styles_skin_probe.cpp (developer=1): an NPC's head kit on the lead with the lead's own face shape written back.
+void skin_probe_tick(EntityHandle player, uint32_t model, bool loading);
+void skin_probe_hand_over(std::vector<uint64_t>& out);
+size_t skin_probe_take_over(const std::vector<uint64_t>& in);
 extern uint64_t g_verify_at;
 void load_backup_file();
 extern SafeMutex g_preview_mutex;

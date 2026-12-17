@@ -84,6 +84,34 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
     put_new_version(f, path);
     return models.size();
 }
+// Every kit in store 0 whose parts (a variant's through its base kit) draw `model`; developer research (skin probe:
+// the NPC head kits built on the lead's base head).
+std::vector<uint32_t> body_fit_kits_with_model(uint64_t model)
+{
+    std::vector<uint32_t> out;
+    if (!g_base)
+        return out;
+    std::unordered_map<uint32_t, uintptr_t> index;
+    build_index_into(index);
+    auto kit_rec = [&](uint32_t k) -> uintptr_t {
+        const auto it = index.find(k);
+        return it == index.end() ? 0 : it->second;
+    };
+    for (const auto& [kit, rec] : index) {
+        uint32_t cnt = 0;
+        uintptr_t pp = 0;
+        parts_of_kit_record(rec, kit_rec, cnt, pp);
+        for (uint32_t i = 0; pp && i < cnt && i < 32; ++i) {
+            uint64_t m = 0;
+            if (rd(pp + size_t(i) * 184 + 8, m) && m == model) {
+                out.push_back(kit);
+                break;
+            }
+        }
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
 // Which kits bring their own lashes (1) / brows (2): the model of the first record with parts (variants
 // through their base kit), looked up in kFacePartModels. Kit records do not change: one answer per kit, cached.
 std::vector<uint8_t> body_fit_face_parts(const std::vector<uint32_t>& kits)

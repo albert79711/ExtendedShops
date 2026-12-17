@@ -145,6 +145,9 @@ struct BodyControl {
     float value = 0.0f;
 };
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
+// Developer research (skin probe): writes the given values into the ped's controls of those hashes. Returns how many
+// it wrote, -1 when the table was not found or not writable.
+int set_ped_body_controls(EntityHandle ped, const std::vector<BodyControl>& wanted);
 // Two readings sorted by hash differ by a clear step (the game sets some controls anew every frame: breathing, blinking).
 bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b);
 // A ped's skeleton as it stands now and as its file sets it up, bone by bone (rotation x y z w, position x y z,
