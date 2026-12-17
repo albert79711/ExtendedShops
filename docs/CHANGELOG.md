@@ -106,6 +106,7 @@ Restart needed: no
   - Tattoo studio: the own hair no longer pops in between tiles when the hair is tied back for Head & Neck, also on
     the first tile and on the first tile after switching between tied-back and own hair
   - Tattoo studio: the tied-back hair panel no longer disappears when the mod updates during a visit
+  - Tattoo studio: the tied-back hair no longer stays on after standing up from the chair
   - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
     characters
   - Fixed an NPC's own brows staying on under bought brows or make-up when another mod makes you that NPC

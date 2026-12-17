@@ -22,8 +22,12 @@ namespace extshops {
 
 namespace {
 
-// A kit record (0x58 bytes): +0 kit, +4 base kit, +0x20 three tint bytes (the fourth byte is 0 on every grill).
-constexpr size_t kRecordSize = 0x58, kKitAt = 0, kTintsAt = 0x20;
+// A kit record (0x58 bytes): +0 kit, +4 base kit, +8 and +0xC part count, +0x10 parts, +0x20 three tint bytes (the
+// fourth byte is 0 on every grill). A part is 184 bytes, +0x10 the texture it draws (64-bit name in the game's
+// texture stores), then its normal and third map; the game's grills have no parts of their own and draw their base's.
+constexpr size_t kRecordSize = 0x58, kKitAt = 0, kBaseAt = 4, kPartCountAt = 8, kPartsAt = 0x10, kTintsAt = 0x20;
+constexpr size_t kPartSize = 184, kPartTextureAt = 0x10;
+constexpr uint32_t kMaxParts = 32;
 
 struct Made {
     const uint8_t* game = nullptr; // the game grill's record it was made from
@@ -36,12 +40,39 @@ std::unordered_map<uint64_t, Made> g_made; // store << 32 | kit
 std::atomic<uint32_t> g_records{0}, g_answers{0};
 std::atomic<int> g_played_body{0};
 
-uint8_t* make_record(const GrillColour& c, const uint8_t* game)
+// The parts of the grill's base, each drawing `texture`: the record's own parts (lasting memory), nullptr while the
+// base is not in the store.
+const uint8_t* parts_with_texture(uint64_t texture, const uint8_t* base, uint32_t& count)
+{
+    const uint8_t* parts = nullptr;
+    std::memcpy(&count, base + kPartCountAt, 4);
+    std::memcpy(&parts, base + kPartsAt, 8);
+    if (!parts || !count || count > kMaxParts)
+        return nullptr;
+    uint8_t* const own = lasting_bytes(size_t(count) * kPartSize);
+    if (!own)
+        return nullptr;
+    std::memcpy(own, parts, size_t(count) * kPartSize);
+    for (uint32_t i = 0; i < count; ++i)
+        std::memcpy(own + size_t(i) * kPartSize + kPartTextureAt, &texture, 8);
+    return own;
+}
+
+uint8_t* make_record(const GrillColour& c, const uint8_t* game, const uint8_t* base)
 {
     uint8_t rec[kRecordSize];
     std::memcpy(rec, game, kRecordSize);
     std::memcpy(rec + kKitAt, &c.kit, 4);
     std::memcpy(rec + kTintsAt, &c.tints, 3);
+    if (c.texture) {
+        uint32_t count = 0;
+        const uint8_t* const parts = base ? parts_with_texture(c.texture, base, count) : nullptr;
+        if (!parts)
+            return nullptr;
+        std::memcpy(rec + kPartCountAt, &count, 4);
+        std::memcpy(rec + kPartCountAt + 4, &count, 4);
+        std::memcpy(rec + kPartsAt, &parts, 8);
+    }
     uint8_t* const own = lasting_bytes(kRecordSize);
     if (own) {
         std::memcpy(own, rec, kRecordSize);
@@ -67,11 +98,14 @@ uint8_t* grill_colour_record(uint32_t store, uint32_t kit, KitRecordLookup looku
     const uint8_t* const game = lookup(store, c->source);
     if (!game)
         return nullptr;
+    uint32_t base_kit = 0;
+    std::memcpy(&base_kit, game + kBaseAt, 4);
+    const uint8_t* const base = c->texture && base_kit ? lookup(store, base_kit) : nullptr;
     std::lock_guard<SafeMutex> g(g_mutex);
     Made& m = g_made[uint64_t(store) << 32 | kit];
     // the store writes a record anew when NPC outfits come and go: the own one follows the game's
     if (!m.own || m.game != game || std::memcmp(m.seen, game, kRecordSize)) {
-        uint8_t* const own = make_record(*c, game);
+        uint8_t* const own = make_record(*c, game, base);
         if (!own)
             return m.own;
         m.game = game;
