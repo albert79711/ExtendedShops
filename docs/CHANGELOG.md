@@ -27,6 +27,7 @@ Restart needed: no
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
 - **Other mods**
+  - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
   - Fixed bought styles no longer being put on for the rest of the session once another mod changed the look (the
     setting `other_look_mods` is gone)
