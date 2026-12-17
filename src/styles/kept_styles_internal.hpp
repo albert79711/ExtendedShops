@@ -119,6 +119,16 @@ void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
+// head kit -> the game kits (hair, beard, make-up, brows) a swap mod's character wore when they were given to the lead
+extern std::map<uint32_t, std::vector<uint32_t>> g_character_look;
+// The groups a swap mod's character keeps their own look in: what the remove tiles give back
+constexpr uint32_t kCharacterLookGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
+                                          group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows);
+// Remembers the look a swap mod gave the lead with the head kit `head`, if not known yet. Takes g_mutex.
+void remember_character_look(EntityHandle ped, uint32_t model, uint32_t head);
+// The kits of `groups` of the look of the swap mod's character the lead of `model` plays now; empty while the lead
+// wears their own face or the character's look is not known. Takes g_mutex.
+std::vector<uint32_t> character_look_kits(EntityHandle ped, uint32_t model, uint32_t groups);
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;

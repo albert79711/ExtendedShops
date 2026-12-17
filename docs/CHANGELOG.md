@@ -42,6 +42,7 @@ Restart needed: no
 - Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
 - After a swap, the game's hairstyle, make-up and other styles you wore go onto the new character too
 - A remove tile no longer gives you the hairstyle of a character you played before with a swap mod
+- With a swap mod, the remove tiles give the played character their own hairstyle, beard and make-up back
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
 - When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts

@@ -634,7 +634,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
     autosave). Only then do the wardrobe and the shops work for the new character.
 
   Bought styles, the mod's and the game's, go onto the picked character and stay on through saving and loading: they
-  belong to Jason or Lucia, whoever you play. When the
+  belong to Jason or Lucia, whoever you play. The barber's remove tiles give the played character their own
+  hairstyle, beard and make-up back. When the
   character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
   page of the mod's menu).
 - **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own

@@ -176,6 +176,7 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
         return;
     const uint32_t before = g_look_swap.head;
     g_look_swap.head = head;
+    remember_character_look(ped, model, head);
     if (!before)
         return;
     // The lead keeps what they wore, as in the game: the styles their inventory wears go onto the new look too

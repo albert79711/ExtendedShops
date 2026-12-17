@@ -654,7 +654,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
     laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
 
   Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
-  an: sie gehören Jason oder Lucia, egal wen du spielst. Hat
+  an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
+  Figur ihre eigene Frisur, ihren Bart und ihr Make-up zurück. Hat
   die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
   im Menü des Mods).
 - **Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt
