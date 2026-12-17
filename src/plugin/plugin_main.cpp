@@ -1168,23 +1168,28 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// The mod window's sounds (ui/menu_sound.hpp): the mod's own tones until the game's menu sounds are found. Until
-// they are confirmed in the game they are a developer test: [Developer] menu_sounds (default 1 with developer=1),
-// menu_sound_volume (0-100) and menu_sound_<cue> = "own" or "SET SOUND" of the game (names or 0x hashes).
+// The mod window's sounds (ui/menu_sound.hpp): the mod's own tones until the game's menu sounds are found.
+// [ExtendedShops] menu_sound_volume 0-100 (0 = off, the menu's "Menu sounds" choice). With developer=1 a cue can name
+// a game sound instead: [Developer] menu_sound_<cue> = "SET SOUND" (names or 0x hashes), default "own".
 void configure_menu_sounds(const extshops::RuleSettings& s)
 {
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"menu_sound_volume", L"20", g_ini.c_str());
+    const int volume = std::clamp(
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", 20, g_ini.c_str())), 0, 100);
     extshops::MenuSoundSettings m;
-    m.on = s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sounds", 1, g_ini.c_str()) != 0;
+    m.on = volume > 0;
     for (int i = 0; i < static_cast<int>(extshops::MenuSound::kCount); ++i) {
         const std::wstring key =
             L"menu_sound_" + extshops::wide(extshops::menu_sound_name(static_cast<extshops::MenuSound>(i)));
-        wchar_t text[128] = {};
-        GetPrivateProfileStringW(L"Developer", key.c_str(), L"own", text, 128, g_ini.c_str());
+        wchar_t text[128] = L"own";
+        if (s.developer)
+            GetPrivateProfileStringW(L"Developer", key.c_str(), L"own", text, 128, g_ini.c_str());
         m.cue[i] = extshops::narrow(text);
     }
     extshops::frontend_sound_configure(g_image_base, &log_ui);
     if (m.on)
-        extshops::own_tones_prepare(GetPrivateProfileIntW(L"Developer", L"menu_sound_volume", 40, g_ini.c_str()));
+        extshops::own_tones_prepare(volume);
     extshops::menu_sound_configure(m, &log_ui);
     // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
     extshops::sound_probe_enable(

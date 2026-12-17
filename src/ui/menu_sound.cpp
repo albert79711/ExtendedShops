@@ -35,7 +35,7 @@ struct Waiting {
     uint64_t at_ms = 0;
 };
 
-bool g_on = false;
+std::atomic<bool> g_on{false}; // the window thread reads it too
 Pair g_pairs[kCues];
 void (*g_log)(const std::string&) = nullptr;
 // The newest cue wins: one sound per tick, as the game's own menus give one per press.
@@ -130,6 +130,8 @@ void menu_sound_configure(const MenuSoundSettings& s, void (*log_fn)(const std::
             g_pairs[i] = Pair{};
     }
 }
+
+void menu_sound_set_on(bool on) { g_on = on; }
 
 void menu_sound(MenuSound cue)
 {
