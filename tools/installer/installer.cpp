@@ -3603,22 +3603,39 @@ bool face_set_done(const FitTarget& t) {
     return file_exists(join(t.dir, L"set_done.txt")) && file_exists(join(t.dir, L"converted.txt")) &&
            !file_exists(join(t.dir, L"convert_running.txt"));
 }
-// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
-// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
-int face_choice_of(const FitTarget& t) {
-    int choice = -1;
-    std::string all = read_file(t.conv + L"faces\\choices.txt");
+// The text after the face's head kit on the last line naming it in a faces\ list ("<head> <text>"); empty if none
+std::string face_line_of(const FitTarget& t, const wchar_t* list) {
+    std::string found;
+    std::string all = read_file(t.conv + L"faces\\" + list);
     size_t at = 0;
     while (at < all.size()) {
         size_t end = all.find('\n', at);
         std::string line = all.substr(at, end == std::string::npos ? std::string::npos : end - at);
         unsigned head = 0;
-        char word[8] = {};
-        if (sscanf(line.c_str(), "%x %7s", &head, word) == 2 && head == t.face) choice = strcmp(word, "yes") == 0 ? 1 : 0;
+        int rest = 0;
+        if (sscanf(line.c_str(), "%x %n", &head, &rest) == 1 && rest > 0 && head == t.face)
+        {
+            found = line.substr(rest);
+            found.erase(found.find_last_not_of(" \r") + 1);
+        }
         if (end == std::string::npos) break;
         at = end + 1;
     }
-    return choice;
+    return found;
+}
+// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
+// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
+int face_choice_of(const FitTarget& t) {
+    std::string word = face_line_of(t, L"choices.txt");
+    return word.empty() ? -1 : word == "yes" ? 1 : 0;
+}
+// The face's name as the mod read it from the mod that gave it (faces\names.txt), else its head kit
+std::wstring face_name_of(const FitTarget& t, const wchar_t* hex) {
+    std::string name = face_line_of(t, L"names.txt");
+    if (name.empty()) return L"Face " + std::wstring(hex);
+    wchar_t wide[64] = {};
+    MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, wide, 63);
+    return wide;
 }
 void save_face_yes(const FitTarget& t) {
     if (face_choice_of(t) == 1) return;
@@ -3644,7 +3661,7 @@ void add_face_targets(const FitTarget& base) {
         wchar_t hex[12];
         swprintf(hex, 12, L"%08X", head);
         t.dir = faces_dir_of(base) + hex + L"\\";
-        t.name = L"Face " + std::wstring(hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
+        t.name = face_name_of(t, hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
         t.status = extshops::read_fit_status(t.dir);
         if (t.status.state == extshops::FitState::kFitted && !face_set_done(t)) t.status.state = extshops::FitState::kNone;
         t.ticked = !face_set_done(t) && file_exists(own_face_of(t)) && face_choice_of(t) != 0;
