@@ -323,7 +323,8 @@ vollständigen Listen stehen in [`docs/styles`](styles).
   Fortschritt und die Restzeit. Du kannst sie jederzeit schließen, und startest du das Spiel während des Anpassens,
   übernimmt das Spiel an derselben Stelle. Den Spielordner kennt sie vom Mod (er notiert ihn in `game_folder.txt`,
   wenn das Spiel läuft), aus `[Convert] game_folder=` oder den üblichen Installationsorten; "Game folder" auf der Seite
-  wählt ihn von Hand
+  wählt ihn von Hand. Gesichter, die ein anderer Mod Jason oder Lucia gegeben hat, stehen darunter, sobald das Spiel
+  sie einmal gesehen hat, jedes mit einem eigenen Satz zum Anpassen
 - **Du wählst, was umgewandelt wird:** Frisuren, Piercings, Grillz sowie Make-up, Brauen, Nägel und Bärte
 - **Falschen Style melden:** ein Style, der noch falsch aussieht, lässt sich im Shop melden (<kbd>R3</kbd> +
   Steuerkreuz runter oder <kbd>Strg</kbd> + <kbd>Umschalt</kbd> + <kbd>C</kbd>); er wird dann sorgfältiger neu angepasst

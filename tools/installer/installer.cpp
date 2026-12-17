@@ -3531,7 +3531,10 @@ enum class FitOutcome { kWaiting, kRunning, kDone, kFailed, kHandedOver, kStoppe
 struct FitTarget {
     std::wstring runner;  // runner folder
     std::wstring name;    // shown name
-    std::wstring dir;     // the converter's folder, with the backslash
+    std::wstring conv;    // the converter's folder (esconvert, its lists), with the backslash
+    std::wstring dir;     // where this run writes: the converter's folder, or faces\<head>\ for a face set
+    uint32_t face = 0;    // a face another mod gave a lead (its head kit, the mod's face sets); 0 = the normal set
+    int rig = 0;          // a face set's lead: 1 Lucia, 2 Jason
     std::wstring game;    // the game folder (packs.rpf), with the backslash; empty when not found
     extshops::FitStatus status;
     bool ticked = true;
@@ -3571,7 +3574,7 @@ std::wstring game_folder_of(const FitTarget& t) {
     wchar_t buf[MAX_PATH] = {};
     GetPrivateProfileStringW(L"Convert", L"game_folder", L"", buf, MAX_PATH, mod_ini_of(t.runner).c_str());
     if (std::wstring g = extshops::with_slash(trim(buf)); extshops::has_packs(g)) return g;
-    std::wstring seen = trim(widen(read_file(join(t.dir, L"game_folder.txt"), 4096)));
+    std::wstring seen = trim(widen(read_file(join(t.conv, L"game_folder.txt"), 4096)));
     if (std::wstring g = extshops::with_slash(seen); extshops::has_packs(g)) return g;
     return extshops::find_game_on_drives();
 }
@@ -3580,11 +3583,80 @@ FitTarget fit_target_for(const std::wstring& runner, const std::wstring& name) {
     FitTarget t;
     t.runner = normalize(runner);
     t.name = name;
-    t.dir = converter_dir_of(t.runner);
+    t.conv = t.dir = converter_dir_of(t.runner);
     t.game = game_folder_of(t);
     t.status = extshops::read_fit_status(t.dir);
     t.ticked = t.status.state != extshops::FitState::kFitted;
     return t;
+}
+
+// Faces another mod gave a lead (src/fit/face_sets.cpp): the game writes faces\face_<head>.txt when such a face is
+// worn and faces\own_<rig>.txt for the lead's own face; a set goes into faces\<head>\ and is done with set_done.txt.
+std::wstring faces_dir_of(const FitTarget& base) { return base.conv + L"faces\\"; }
+std::wstring own_face_of(const FitTarget& t) { return t.conv + L"faces\\own_" + std::to_wstring(t.rig) + L".txt"; }
+std::wstring face_file_of(const FitTarget& t) {
+    wchar_t h[12];
+    swprintf(h, 12, L"%08X", t.face);
+    return t.conv + L"faces\\face_" + h + L".txt";
+}
+bool face_set_done(const FitTarget& t) {
+    return file_exists(join(t.dir, L"set_done.txt")) && file_exists(join(t.dir, L"converted.txt")) &&
+           !file_exists(join(t.dir, L"convert_running.txt"));
+}
+// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
+// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
+int face_choice_of(const FitTarget& t) {
+    int choice = -1;
+    std::string all = read_file(t.conv + L"faces\\choices.txt");
+    size_t at = 0;
+    while (at < all.size()) {
+        size_t end = all.find('\n', at);
+        std::string line = all.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        unsigned head = 0;
+        char word[8] = {};
+        if (sscanf(line.c_str(), "%x %7s", &head, word) == 2 && head == t.face) choice = strcmp(word, "yes") == 0 ? 1 : 0;
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return choice;
+}
+void save_face_yes(const FitTarget& t) {
+    if (face_choice_of(t) == 1) return;
+    if (FILE* f = _wfopen((t.conv + L"faces\\choices.txt").c_str(), L"a")) {
+        fprintf(f, "%08X yes\n", t.face);
+        fclose(f);
+    }
+}
+bool normal_set_there(const FitTarget& t) { return file_exists(join(t.conv, L"converted.txt")); }
+
+// One target per face the game has seen, after the runner's normal set (a face set needs the normal one first)
+void add_face_targets(const FitTarget& base) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((faces_dir_of(base) + L"face_*.txt").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        unsigned head = 0;
+        if (swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head) continue;
+        FitTarget t = base;
+        t.face = head;
+        std::string first = read_file(faces_dir_of(base) + fd.cFileName, 512);
+        t.rig = first.find("model 1545B75D") != std::string::npos ? 2 : 1;  // Jason's model, else Lucia's
+        wchar_t hex[12];
+        swprintf(hex, 12, L"%08X", head);
+        t.dir = faces_dir_of(base) + hex + L"\\";
+        t.name = L"Face " + std::wstring(hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
+        t.status = extshops::read_fit_status(t.dir);
+        if (t.status.state == extshops::FitState::kFitted && !face_set_done(t)) t.status.state = extshops::FitState::kNone;
+        t.ticked = !face_set_done(t) && file_exists(own_face_of(t)) && face_choice_of(t) != 0;
+        g_fit.targets.push_back(t);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+
+void add_fit_targets(const std::wstring& runner, const std::wstring& name) {
+    FitTarget base = fit_target_for(runner, name);  // a copy: the face targets grow the list it would point into
+    g_fit.targets.push_back(base);
+    add_face_targets(base);
 }
 
 // The kinds the player chose in the mod ([Convert] convert_hair, ...; all when the ini has none yet)
@@ -3602,7 +3674,8 @@ void poll_fit_neighbours() {
 }
 
 bool fit_can_start(const FitTarget& t) {
-    return !t.game.empty() && file_exists(join(t.dir, L"esconvert.exe")) && file_exists(join(t.dir, L"convert_models.txt"));
+    return !t.game.empty() && file_exists(join(t.conv, L"esconvert.exe")) && file_exists(join(t.conv, L"convert_models.txt")) &&
+           (!t.face || file_exists(own_face_of(t)));
 }
 
 int fit_ticked_count() {
@@ -3625,11 +3698,22 @@ bool start_fit_run(int i) {
         t.note = L"All kinds are switched off in the mod's menu (Fitting styles)";
         return false;
     }
+    if (t.face && !normal_set_there(t)) {
+        t.note = L"Waits for the normal set: a face's set is fitted from it";
+        return false;
+    }
     std::wstring game = t.game.substr(0, t.game.size() - 1), out = t.dir.substr(0, t.dir.size() - 1);
-    std::wstring cmd = L"\"" + join(t.dir, L"esconvert.exe") + L"\" --game \"" + game + L"\" --out \"" + out +
-                       L"\" --list \"" + join(t.dir, L"convert_models.txt") + L"\" --kinds " + kinds;
+    std::wstring cmd = L"\"" + join(t.conv, L"esconvert.exe") + L"\" --game \"" + game + L"\" --out \"" + out +
+                       L"\" --list \"" + join(t.conv, L"convert_models.txt") + L"\" --kinds " + kinds;
     // the kits the game held when it last ran (the mod writes the list): models that convert_models.txt misses
-    if (file_exists(join(t.dir, L"kit_models.txt"))) cmd += L" --kitmodels \"" + join(t.dir, L"kit_models.txt") + L"\"";
+    if (file_exists(join(t.conv, L"kit_models.txt"))) cmd += L" --kitmodels \"" + join(t.conv, L"kit_models.txt") + L"\"";
+    // a face set: the same command as the game's (face_sets.cpp), the change the face makes against the lead's own
+    if (t.face) {
+        make_dirs(t.dir);
+        DeleteFileW(join(t.dir, L"set_done.txt").c_str());
+        save_face_yes(t);  // the game asks no more about this face
+        cmd += L" --rig " + std::to_wstring(t.rig) + L" --face \"" + face_file_of(t) + L"\" --face-own \"" + own_face_of(t) + L"\"";
+    }
     DeleteFileW(join(t.dir, L"convert_progress.txt").c_str());
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
     HANDLE err = CreateFileW(join(t.dir, L"convert_errors.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,
@@ -3716,7 +3800,16 @@ void finish_fit_run(DWORD code) {
     g_fit.running = -1;
     extshops::read_convert_progress(t.dir, t.progress);
     t.status = extshops::read_fit_status(t.dir);
-    if (code == 0) {
+    if (code == 0 && t.face) {
+        if (FILE* f = _wfopen(join(t.dir, L"set_done.txt").c_str(), L"w")) {
+            fputs("esconvert ended well\n", f);  // as the game writes it: the set is used while that face is worn
+            fclose(f);
+        }
+        t.status.state = extshops::FitState::kFitted;
+        t.outcome = FitOutcome::kDone;
+        t.ticked = false;
+        t.note = L"Fitted to this face. The game uses the set while the face is worn";
+    } else if (code == 0) {
         extshops::compact_priority_list(t.dir);
         if (FILE* f = _wfopen(join(t.dir, L"convert_tidy.request").c_str(), L"w")) fclose(f);
         t.outcome = FitOutcome::kDone;
@@ -3744,8 +3837,9 @@ void tick_fit() {
     if (g_fit.handover && WaitForSingleObject(g_fit.handover, 0) == WAIT_OBJECT_0) {
         end_fit_process(5000);
         t.outcome = FitOutcome::kHandedOver;
-        t.note = L"The game started and took over at " + std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) +
-                 L": it goes on in the game from there";
+        t.note = t.face ? L"The game started: this face's set goes on where it stopped, in the game when the face is worn or here"
+                        : L"The game started and took over at " + std::to_wstring(t.progress.done) + L" of " +
+                              std::to_wstring(t.progress.total) + L": it goes on in the game from there";
         for (auto& o : g_fit.targets)
             if (o.outcome == FitOutcome::kWaiting && o.ticked) o.note = L"Waits: the game is running";
         return;
@@ -3765,7 +3859,11 @@ std::wstring fit_status_text(const FitTarget& t) {
     if (t.outcome == FitOutcome::kRunning) return L"Fitting now";
     if (t.outcome == FitOutcome::kHandedOver) return L"Goes on in the game";
     if (t.game.empty()) return L"Game folder not found: pick it with \"Game folder\"";
-    if (!file_exists(join(t.dir, L"esconvert.exe"))) return L"The converter is missing here: install ExtendedShops again";
+    if (!file_exists(join(t.conv, L"esconvert.exe"))) return L"The converter is missing here: install ExtendedShops again";
+    if (t.face && !file_exists(own_face_of(t)))
+        return std::wstring(L"Play ") + (t.rig == 2 ? L"Jason" : L"Lucia") + L" once with the own face first";
+    if (t.face && t.status.state == extshops::FitState::kNone && face_choice_of(t) == 0)
+        return L"You chose not to fit this face: tick it to fit it anyway";
     switch (t.status.state) {
     case extshops::FitState::kFitted: return L"Fitted (" + std::to_wstring(t.status.files) + L" files)";
     case extshops::FitState::kOlder: return L"Fitted by an older version: fitting again makes them fit better";
@@ -3819,7 +3917,7 @@ void draw_fit(Graphics& gc, float W, float H) {
         const FitTarget& t = g_fit.targets[i];
         bool is_running = (int)i == g_fit.running;
         bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
-        float h = g.s(show_bar ? 162 : t.note.empty() ? 104 : 122);
+        float h = g.s((show_bar ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
         RectF row(c.x, y, c.w, h);
         panel(gc, row, is_running);
         float x = row.X + g.s(22), w = row.Width - g.s(44);
@@ -3837,14 +3935,20 @@ void draw_fit(Graphics& gc, float W, float H) {
                                                                                                    : kText2;
         text(gc, fit_status_text(t), g_fonts.small.get(), sc, RectF(x + w * 0.4f, row.Y + g.s(22), w * 0.6f, g.s(20)),
              StringAlignmentFar, StringAlignmentNear, true);
-        text(gc, t.runner, g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear,
-             StringAlignmentNear, true, true);
-        std::wstring game = L"Game: " + (t.game.empty() ? std::wstring(L"not found") : t.game);
-        float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(4), w * 0.75f);
-        text(gc, game, g_fonts.meta.get(), t.game.empty() ? kWarn : kMuted, RectF(x, row.Y + g.s(70), gw, g.s(18)),
-             StringAlignmentNear, StringAlignmentNear, true, true);
-        if (!running) link(gc, RectF(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26)), L"Game folder", HOT_FIT_GAME + (int)i);
         float ny = row.Y + g.s(98);
+        if (t.face) {  // the runner and its game are those of the row above
+            text(gc, std::wstring(L"The styles for a face another mod gave ") + (t.rig == 2 ? L"Jason" : L"Lucia"),
+                 g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
+            ny = row.Y + g.s(76);
+        } else {
+            text(gc, t.runner, g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear,
+                 StringAlignmentNear, true, true);
+            std::wstring game = L"Game: " + (t.game.empty() ? std::wstring(L"not found") : t.game);
+            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(4), w * 0.75f);
+            text(gc, game, g_fonts.meta.get(), t.game.empty() ? kWarn : kMuted, RectF(x, row.Y + g.s(70), gw, g.s(18)),
+                 StringAlignmentNear, StringAlignmentNear, true, true);
+            if (!running) link(gc, RectF(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26)), L"Game folder", HOT_FIT_GAME + (int)i);
+        }
         if (show_bar) {
             draw_fit_progress(gc, t, RectF(x, ny, w, g.s(36)));
             ny += g.s(40);
@@ -3904,8 +4008,11 @@ void pick_fit_game_folder(int i) {
         t.note = L"No packs.rpf in " + picked + L": that is not the game folder";
         return;
     }
-    t.game = dir;
-    t.note.clear();
+    for (auto& o : g_fit.targets)  // the runner's normal set and its faces' sets share the game
+        if (o.runner == t.runner) {
+            o.game = dir;
+            o.note.clear();
+        }
     WritePrivateProfileStringW(L"Convert", L"game_folder", dir.substr(0, dir.size() - 1).c_str(), mod_ini_of(t.runner).c_str());
 }
 
@@ -3914,7 +4021,7 @@ void open_fit_page_after_install() {
     g_fit.targets.clear();
     for (int i : g.install_targets) {
         const Runner& r = g.runners[i];
-        if (r.es_installed) g_fit.targets.push_back(fit_target_for(r.dir, r.name));
+        if (r.es_installed) add_fit_targets(r.dir, r.name);
     }
     poll_fit_neighbours();
     g.page = PAGE_FIT;
@@ -5080,7 +5187,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             Runner r;  // its shown name as the Setup knows it (Vodka, LarpCity, ...), else the folder's name
             std::wstring name = normalize(runner).substr(normalize(runner).find_last_of(L'\\') + 1);
             if (Finder::resolve_pick(build_runner_list(false), runner, r) && !r.name.empty()) name = r.name;
-            g_fit.targets.push_back(fit_target_for(runner, name));
+            add_fit_targets(runner, name);
         }
         g.page = PAGE_FIT;
     } else if (!load_payload()) {

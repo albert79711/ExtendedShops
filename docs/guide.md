@@ -309,7 +309,8 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
   (or a double click on `esconvert.exe` there) opens the same page. It shows the progress and the time left. You can
   close it at any time, and if you start the game during the fitting, the game takes it over where it stopped. The
   game folder comes from the mod (it notes it in `game_folder.txt` when the game runs), from `[Convert] game_folder=`
-  or the usual install places; "Game folder" on the page picks it by hand
+  or the usual install places; "Game folder" on the page picks it by hand. Faces another mod gave Jason or Lucia
+  are listed below the runner once the game has seen them, each with its own set to fit
 - **You choose what is converted:** hairstyles, piercings, grillz, and make-up, brows, nails and beards
 - **Report a wrong style:** a style that still looks wrong can be reported in the shop (<kbd>R3</kbd> + D-pad down,
   or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>); it is fitted again with more care

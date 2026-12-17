@@ -29,6 +29,10 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    there. The game never fits at the same time: the mod holds `Local\ExtendedShopsGame` (the page then waits), and
    when the game starts during a run it sets `Local\ExtendedShopsConvertHandOver`; the page ends its run and the game
    goes on where it stopped. A finished run tidies up as one in the game does (`convert_tidy.request`).
+   Below each runner come the faces another mod gave a lead that the game has seen (`converter\faces\face_<head>.txt`,
+   src/fit/face_sets.cpp): the same command as the game's (`--rig`, `--face`, `--face-own faces\own_<rig>.txt`, out
+   `faces\<head>\`), after the runner's normal set; a finished set gets `set_done.txt`. A face whose lead's own face
+   the game has not written yet can't be fitted.
 
 The same page is a program of its own, `ExtendedShops Converter.exe` (built from `installer.cpp` with
 `-DES_CONVERTER_APP`, no mod files inside), in the payload's `plugins\ExtendedShops\converter\` folder, so the
