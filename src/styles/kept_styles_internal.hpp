@@ -318,6 +318,7 @@ struct FilledCollection {
     uint32_t held_tile = 0;         // A booked remove tile put in first: a pick only if more tiles follow
     uint64_t filled_ms = 0;         // when the game last put a kit into it
     uint32_t first_kit = 0;         // the style the shop put in first (the tile the look is for)
+    std::vector<uint32_t> kept_in;  // kept styles the mod put in last and that are still in
 };
 extern SafeMutex g_filled_mutex;
 extern std::unordered_map<uint32_t, FilledCollection> g_filled;
