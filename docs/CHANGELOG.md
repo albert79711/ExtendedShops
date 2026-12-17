@@ -77,6 +77,7 @@ Restart needed: no
   ExtendedShops, and what is in the way (the game still running, no write access, too little space)
 - The Setup shows when a newer VISE is out and can update it
 - The Setup checks its own files before it installs them
+- The Setup shows each runner's own save folder: where AmericasLauncher, the Vodka launcher or VILauncher keep it, not the shared larp folder
 
 ### For Mod Authors
 

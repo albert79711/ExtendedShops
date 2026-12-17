@@ -1484,19 +1484,85 @@ std::wstring save_folder_from(std::wstring typed) {
     return {};
 }
 
-// The save folders (larp's "data" folders) this runner may use: the one the player set by hand first, then every
-// "saves" line that exists and holds saves.
+// A launcher that builds runners keeps each one in <launcher>\target\<target>\... and its saves in
+// <launcher>\data\<target> (VILauncher: target\larpcity_larp\from-release\app\Larp, data\larpcity_larp). Finds
+// the innermost "target" folder above the runner; false when there is none.
+bool find_launcher_target(const std::wstring& runner_dir, std::wstring& launcher, std::wstring& target) {
+    std::wstring below = normalize(runner_dir);
+    for (std::wstring dir = parent_of(below); !dir.empty() && dir != below; below = dir, dir = parent_of(dir)) {
+        if (lower(dir.substr(dir.find_last_of(L'\\') + 1)) != L"target") continue;
+        launcher = parent_of(dir);
+        target = below.substr(below.find_last_of(L'\\') + 1);
+        return !launcher.empty() && !target.empty();
+    }
+    return false;
+}
+
+// Whether `dir` is `root` or a folder inside it.
+bool is_inside(const std::wstring& dir, const std::wstring& root) {
+    std::wstring d = lower(normalize(dir)), r = lower(normalize(root));
+    if (r.empty()) return false;
+    if (r.back() != L'\\') r += L'\\';
+    return (d + L'\\').compare(0, r.size(), r) == 0;
+}
+
+// A path value of a launcher's JSON settings, empty when it isn't there.
+std::wstring json_path(const std::string& json, const char* key) {
+    return trim(widen(extshops::json_text(json, key)));
+}
+
+// Where a launcher tells the runner to keep its saves. Launchers start larp and its forks with LARP_DATA_DIR, which
+// wins over every folder the runner would pick itself, so the launcher's own settings are the truth:
+// - AmericasLauncher (%LOCALAPPDATA%\AmericasLauncher\config.json): Vodka from its runners folder keeps saves in
+//   <VodkaRoot>\data; LarpCity in <CnfCommunityFolder / CnfFolder / CnfAmdFolder>\data.
+// - Vodka's own launcher (launcher-config.json beside it, or %APPDATA%\app.skuza.vodka): paths.dataDir.
+std::vector<std::wstring> launcher_save_folders(const Runner& r) {
+    std::vector<std::wstring> out;
+    std::string americas = read_file(expand_env(L"%LOCALAPPDATA%\\AmericasLauncher\\config.json"), 256 * 1024);
+    if (!americas.empty()) {
+        std::wstring runners = json_path(americas, "CustomRunnersDir"), vodka = json_path(americas, "VodkaRoot");
+        if (lower(r.exe) == L"vodka.exe" && !vodka.empty() && (runners.empty() || is_inside(r.dir, runners)))
+            out.push_back(join(vodka, L"data"));
+        for (const char* key : {"CnfCommunityFolder", "CnfFolder", "CnfAmdFolder"}) {
+            std::wstring cnf = json_path(americas, key);
+            if (!cnf.empty() && is_inside(r.dir, cnf)) out.push_back(join(cnf, L"data"));
+        }
+    }
+    for (const auto& config : {join(r.dir, L"launcher-config.json"), join(parent_of(r.dir), L"launcher-config.json"),
+                               expand_env(L"%APPDATA%\\app.skuza.vodka\\launcher-config.json")}) {
+        std::wstring data = json_path(read_file(config, 256 * 1024), "dataDir");
+        if (!data.empty()) {
+            out.push_back(data);
+            break;
+        }
+    }
+    return out;
+}
+
+// The save folders (larp's "data" folders) this runner may use: the one the player set by hand first, then the one
+// its launcher gives it, then every "saves" line that exists and holds saves.
 std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) {
     std::vector<std::wstring> out;
     std::wstring own = own_save_folder(r.dir);
     if (!own.empty() && dir_exists(own) && !save_titles(own).empty()) out.push_back(normalize(own));
+    for (const auto& dir : launcher_save_folders(r)) {
+        bool known = false;
+        for (auto& o : out) known |= lower(o) == lower(normalize(dir));
+        if (!known && dir_exists(dir) && !save_titles(dir).empty()) out.push_back(normalize(dir));
+    }
+    std::wstring launcher, target;
+    bool in_launcher = find_launcher_target(r.dir, launcher, target);
     for (std::wstring line : list.saves_for(lower(r.exe), r.name)) {
         auto put = [&](const std::wstring& key, const std::wstring& value) {
             for (size_t at; (at = line.find(key)) != std::wstring::npos;) line.replace(at, key.size(), value);
         };
         if (line.find(L"<exe>") != std::wstring::npos && r.exe.empty()) continue;
+        bool needs_launcher = line.find(L"<launcher>") != std::wstring::npos || line.find(L"<target>") != std::wstring::npos;
+        if (needs_launcher && !in_launcher) continue;
         put(L"<runner>", r.dir);
         put(L"<exe>", file_stem(r.exe));
+        put(L"<launcher>", launcher);
+        put(L"<target>", target);
         std::wstring dir = expand_env(line);
         if (dir.empty() || !dir_exists(dir)) continue;
         dir = normalize(dir);
