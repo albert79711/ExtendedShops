@@ -12,11 +12,11 @@ IDI_APP ICON "build/installer/app.ico"
 1 24 "installer.manifest"
 IDR_NOTICE RCDATA "build/installer/notice.txt"
 
-#if !defined(ES_UNINSTALLER) && !defined(ES_CONVERTER_APP)
+#ifndef ES_CONVERTER_APP
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
-IDR_UNINSTALLER RCDATA "build/installer/uninstall.exe"
 IDR_RUNNERS RCDATA "runners.ini"
 IDR_CONFLICTS RCDATA "conflicts.ini"
+IDR_MODS RCDATA "mods.ini"
 130 RCDATA "images/b01.png"
 131 RCDATA "images/b02.png"
 132 RCDATA "images/b03.png"
@@ -54,7 +54,7 @@ IDR_CONFLICTS RCDATA "conflicts.ini"
 IDR_HERO RCDATA "images/hero.jpg"
 IDR_ES_ICON RCDATA "images/es_icon.png"
 #endif
-// the look (make_look.py): the logo with the sun and the page's fonts, in the uninstaller and the converter window too
+// the look (make_look.py): the logo with the sun and the page's fonts, in the converter window too
 IDR_LOGO RCDATA "images/logo.png"
 200 RCDATA "fonts/Roboto-Regular.ttf"
 201 RCDATA "fonts/Roboto-Medium.ttf"
@@ -73,12 +73,7 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "iMex6K"
-#ifdef ES_UNINSTALLER
-      VALUE "FileDescription", "ExtendedShops Uninstall"
-      VALUE "InternalName", "ExtendedShops Uninstall"
-      VALUE "OriginalFilename", "Uninstall ExtendedShops.exe"
-      VALUE "Comments", "Removes the ExtendedShops mod from GTA VI runners. Source: github.com/iMex6K/ExtendedShops"
-#elif defined(ES_CONVERTER_APP)
+#ifdef ES_CONVERTER_APP
       VALUE "FileDescription", "ExtendedShops Converter"
       VALUE "InternalName", "ExtendedShops Converter"
       VALUE "OriginalFilename", "ExtendedShops Converter.exe"
@@ -87,7 +82,7 @@ BEGIN
       VALUE "FileDescription", "ExtendedShops Setup"
       VALUE "InternalName", "ExtendedShops Setup"
       VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
-      VALUE "Comments", "Installs the ExtendedShops mod for GTA VI runners. Source: github.com/iMex6K/ExtendedShops"
+      VALUE "Comments", "Installs the ExtendedShops mod for GTA VI runners (and removes it, as Uninstall ExtendedShops.exe). Source: github.com/iMex6K/ExtendedShops"
 #endif
       VALUE "FileVersion", ES_VER_STR
       VALUE "ProductName", "ExtendedShops"
