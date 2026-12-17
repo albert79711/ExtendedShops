@@ -1090,9 +1090,12 @@ void detour(NativeCallContext* c)
             // recorded so that its sorting can be fixed later.
             // Counted per style: the shop asks for the stand-in's other kits in between (83AA2AEA ... in the
             // log of 01:58), so only the last key would never repeat.
+            // Only NPC styles are counted: they are the only keys the mod answers. The game's own kits of the
+            // stand-in come up once per tile while the shop builds a tab's looks (Vodka 2026-12-17 09:04:57: 83AA2AEA,
+            // 1CA0B427, 95D358B0 flagged as loops), which is no loop.
             thread_local std::unordered_map<uint32_t, std::pair<int, uint64_t>> t_loop_asks;
             bool looping = false;
-            if (key && asked) {
+            if (key && asked && is_virtual_item(key)) {
                 const uint64_t now = GetTickCount64();
                 if (t_loop_asks.size() > 256)
                     t_loop_asks.clear();

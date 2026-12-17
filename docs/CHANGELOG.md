@@ -9,6 +9,11 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Bug Fixes
+
+- **Shops**
+  - Fixed stutter while a shop tab builds the previews of its tiles
+
 ## [1.2.1] - 2026-12-16
 
 ### Highlights
