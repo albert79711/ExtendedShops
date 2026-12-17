@@ -172,25 +172,6 @@ const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
 const char* kMenuSoundNames[] = {"Off", "Quiet", "Normal", "Loud"};
 constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
 
-int menu_sound_level()
-{
-    const int v = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", 20, g_ini.c_str()));
-    int best = 0;
-    for (int i = 1; i < 4; ++i)
-        if (std::abs(kMenuSoundVolumes[i] - v) < std::abs(kMenuSoundVolumes[best] - v))
-            best = i;
-    return best;
-}
-
-void set_menu_sound_level(int level)
-{
-    const int v = kMenuSoundVolumes[std::clamp(level, 0, 3)];
-    ini_write(L"ExtendedShops", L"menu_sound_volume", std::to_wstring(v));
-    if (v > 0)
-        extshops::own_tones_prepare(v);
-    extshops::menu_sound_set_on(v > 0);
-}
-
 // "report a wrong style" buttons (with R3 held) and keys
 const std::pair<const char*, uint16_t> kReportPads[] = {
     {"R3 + D-pad down", 0x0002}, {"R3 + Y / triangle", 0x8000}, {"R3 + X / square", 0x4000}, {"Off", 0}};
@@ -682,6 +663,25 @@ void add_update_rows(extshops::GuiPage& page, bool setup)
     // The popup's "Open changelog" here too (Nico 2026-12-15: the About page had no way to the notes).
     if (u.stage != extshops::UpdateStage::None)
         page.rows.push_back(changelog_row(u.version));
+}
+
+int menu_sound_level()
+{
+    const int v = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", 20, g_ini.c_str()));
+    int best = 0;
+    for (int i = 1; i < 4; ++i)
+        if (std::abs(kMenuSoundVolumes[i] - v) < std::abs(kMenuSoundVolumes[best] - v))
+            best = i;
+    return best;
+}
+
+void set_menu_sound_level(int level)
+{
+    const int v = kMenuSoundVolumes[std::clamp(level, 0, 3)];
+    ini_write(L"ExtendedShops", L"menu_sound_volume", std::to_wstring(v));
+    if (v > 0)
+        extshops::own_tones_prepare(v);
+    extshops::menu_sound_set_on(v > 0);
 }
 
 // The message rows (the old Messages tab, dev.152 on the Settings page): the small window and its buttons
