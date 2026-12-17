@@ -947,8 +947,18 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     log("tied-back hair of Head & Neck was on the player (%zu kits): taken off, %zu kits of the own hair put back on",
         worn.size(), real.size());
     start_dressing(ped, model, true);
-    if (g_state == Dress::Loading)
+    if (g_state == Dress::Loading) {
         take_off_when_look_applies(worn);
+        return;
+    }
+    // The dressing did not start: it skips a look while the player wears a kit the kit store no longer holds, and
+    // the tied hair stayed after standing up (Nico 2026-12-17 23:53, log 23:52:30-32: four tries, each stopped after
+    // "ped read"). The hair alone is swapped then, as during the visit: the rest of the look stays as it is.
+    g_take_off.clear();
+    g_put_on_extra.clear();
+    const bool swapped = hair_swap(ped, real, worn);
+    log("tied-back hair: the dressing did not start, the hair alone swapped on the player (%s)",
+        swapped ? "look handed to the game" : "FAILED");
 }
 
 // The characters' base face kits (Jason, Lucia). A style kit that brings its own lashes or brows (NPC
