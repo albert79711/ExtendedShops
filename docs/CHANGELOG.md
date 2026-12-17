@@ -43,6 +43,8 @@ Restart needed: no
 - The barber's Special tab has the mod's own hairstyle "ExtendedShops Logo" (an ES in hair); it is made with the
   fitted styles, so it shows up after the first fitting
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
+- NPC Grillz in the studio show the open mouth with the grill camera
+- Grill colours list only the designs of the character played (the other character's all looked alike)
 
 ### Mod Menu
 
