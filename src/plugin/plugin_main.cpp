@@ -32,13 +32,14 @@
 #include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
 #include "ui/menu_sound.hpp"
+#include "ui/own_tones.hpp"
 
 #include <algorithm>
 
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1311";
+constexpr const char* kVersion = "1.2.2-dev.1321";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1167,29 +1168,27 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// The mod window's sounds: the game's own interface sounds (ui/menu_sound.hpp). Until the pause menu's own sounds are
-// confirmed in the game they are a developer test: [Developer] menu_sounds (default 1 with developer=1) and
-// menu_sound_<cue> = "SET SOUND" (names or 0x hashes); the defaults are the weapon wheel's sounds.
+// The mod window's sounds (ui/menu_sound.hpp): the mod's own tones until the game's menu sounds are found. Until
+// they are confirmed in the game they are a developer test: [Developer] menu_sounds (default 1 with developer=1),
+// menu_sound_volume (0-100) and menu_sound_<cue> = "own" or "SET SOUND" of the game (names or 0x hashes).
 void configure_menu_sounds(const extshops::RuleSettings& s)
 {
-    static const wchar_t* const kDefaults[] = {
-        L"INVENTORY_WEAPON_MENU_SOUNDSET ENTER_MOD", L"INVENTORY_WEAPON_MENU_SOUNDSET EXIT_MOD",
-        L"INVENTORY_WEAPON_MENU_SOUNDSET NEXT_ITEM", L"INVENTORY_WEAPON_MENU_SOUNDSET NAV_RIGHT",
-        L"INVENTORY_WEAPON_MENU_SOUNDSET ENTER_MOD", L"INVENTORY_WEAPON_MENU_SOUNDSET EXIT_MOD"};
     extshops::MenuSoundSettings m;
     m.on = s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sounds", 1, g_ini.c_str()) != 0;
     for (int i = 0; i < static_cast<int>(extshops::MenuSound::kCount); ++i) {
         const std::wstring key =
             L"menu_sound_" + extshops::wide(extshops::menu_sound_name(static_cast<extshops::MenuSound>(i)));
         wchar_t text[128] = {};
-        GetPrivateProfileStringW(L"Developer", key.c_str(), kDefaults[i], text, 128, g_ini.c_str());
+        GetPrivateProfileStringW(L"Developer", key.c_str(), L"own", text, 128, g_ini.c_str());
         m.cue[i] = extshops::narrow(text);
     }
     extshops::frontend_sound_configure(g_image_base, &log_ui);
+    if (m.on)
+        extshops::own_tones_prepare(GetPrivateProfileIntW(L"Developer", L"menu_sound_volume", 40, g_ini.c_str()));
     extshops::menu_sound_configure(m, &log_ui);
     // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
     extshops::sound_probe_enable(
-        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
+        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the
@@ -1491,6 +1490,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
+    extshops::stop_own_tones();
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
     extshops::start_watch_end();
     extshops::store_trace_stop();

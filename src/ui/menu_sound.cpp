@@ -8,6 +8,7 @@
 
 #include "dev/dev_triggers.hpp"
 #include "game/frontend_sound.hpp"
+#include "ui/own_tones.hpp"
 
 #include <windows.h>
 
@@ -25,6 +26,7 @@ constexpr int kCues = static_cast<int>(MenuSound::kCount);
 constexpr uint64_t kFreshMs = 200; // a cue older than this when the tick comes is dropped
 
 struct Pair {
+    bool own = false; // "own": the mod's own tone (ui/own_tones.hpp), else a sound of the game
     uint32_t set = 0, sound = 0;
     std::string set_name, sound_name;
 };
@@ -57,7 +59,13 @@ uint32_t hash_of(const std::string& word, bool exact_case)
 bool parse_pair(const std::string& text, Pair& out)
 {
     std::istringstream in(text);
-    if (!(in >> out.set_name >> out.sound_name))
+    if (!(in >> out.set_name))
+        return false;
+    if (out.set_name == "own") {
+        out.own = true;
+        return true;
+    }
+    if (!(in >> out.sound_name))
         return false;
     out.set = hash_of(out.set_name, false);
     out.sound = hash_of(out.sound_name, false);
@@ -125,6 +133,11 @@ void menu_sound_configure(const MenuSoundSettings& s, void (*log_fn)(const std::
 
 void menu_sound(MenuSound cue)
 {
+    const int i = static_cast<int>(cue);
+    if (g_on && i >= 0 && i < kCues && g_pairs[i].own) {
+        play_own_tone(cue); // at once, from any thread: also while the tick stands still
+        return;
+    }
     const uint64_t now = GetTickCount64() & 0x00FFFFFFFFFFFFFFull;
     g_waiting.store((uint64_t(static_cast<int>(cue)) + 1) << 56 | now, std::memory_order_relaxed);
 }
@@ -140,7 +153,7 @@ void menu_sound_tick(const std::wstring& ini_folder, double dt)
     const int cue = static_cast<int>(w >> 56) - 1;
     const uint64_t at = w & 0x00FFFFFFFFFFFFFFull;
     const uint64_t now = GetTickCount64() & 0x00FFFFFFFFFFFFFFull;
-    if (cue < 0 || cue >= kCues || now - at > kFreshMs || !g_pairs[cue].set)
+    if (cue < 0 || cue >= kCues || now - at > kFreshMs || !g_pairs[cue].set || g_pairs[cue].own)
         return;
     const FrontendSoundResult r = play_pair(g_pairs[cue]);
     if (r != FrontendSoundResult::kPlayed) {
