@@ -126,7 +126,8 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 <a name="other-mods"></a>
 > [!TIP]
 > **Protagonist Swap:** in its F5 menu set **Body: Lucia's own** and **Wardrobe: On** under the character, then save and load
-> once. With Body: theirs it leaves out the game's shops. **Modmee Character Editor:** support is expected and depends
+> once. With Body: theirs it leaves out the game's shops. Wait about a second between two picks in its menu, quick
+> picks can crash the game in Protagonist Swap. **Modmee Character Editor:** support is expected and depends
 > on Modmee's developer. [Other mods in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
 
 <a name="known-issues"></a>
@@ -136,6 +137,13 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
+- **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
+  Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
+  about a second, until the character has changed, before you pick the next one.
+- **Protagonist Swap is unfinished: not every character works everywhere, for example in the tattoo studio.** With
+  some of Jason's characters (e.g. Raul) the studio's previews show the character's plain look, without bought styles
+  or grillz, and switching tiles looks odd. Protagonist Swap puts its own look over the studio's previews there; this
+  has nothing to do with ExtendedShops.
 
 <a name="upcoming"></a>
 

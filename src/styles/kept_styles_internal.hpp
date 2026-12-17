@@ -913,6 +913,13 @@ extern std::atomic<bool> g_loading_now;
 extern std::atomic<bool> g_other_char_dressing;
 extern std::atomic<bool> g_npc_guard_dressing;
 void save_locked();
+// The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
+// the kept lists; both move the API's change count.
+void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);
+void note_kept_lists_changed();
+std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, bought style), see release_asked_slots
+// Script thread: the slots other mods gave up through the mod API go to them (taken off the player). True: it dressed.
+bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
 extern std::vector<uint32_t> g_use_up;

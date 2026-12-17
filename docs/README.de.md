@@ -124,7 +124,8 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 <a name="andere-mods"></a>
 > [!TIP]
 > **Protagonist Swap:** in seinem F5-Menü unter der Figur **Body: Lucia's own** und **Wardrobe: On** einstellen, dann einmal
-> speichern und laden. Mit Body: theirs lässt er die Shops des Spiels aus. **Modmee Character Editor:** Unterstützung
+> speichern und laden. Mit Body: theirs lässt er die Shops des Spiels aus. Zwischen zwei Figuren in seinem Menü etwa
+> eine Sekunde warten, schnelles Wählen kann das Spiel in Protagonist Swap abstürzen lassen. **Modmee Character Editor:** Unterstützung
 > wird erwartet und hängt vom Entwickler von Modmee ab. [Andere Mods im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
 
 <a name="bekannte-probleme"></a>
@@ -134,6 +135,13 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
+  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
+  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
+- **Protagonist Swap ist leider unvollständig: nicht alle Figuren funktionieren überall, zum Beispiel im
+  Tattoostudio.** Bei manchen von Jasons Figuren (z. B. Raul) zeigen die Vorschauen im Studio den Grundlook der Figur,
+  ohne gekaufte Styles und Grillz, und ein Kachelwechsel sieht seltsam aus. Protagonist Swap legt dort seinen eigenen
+  Look über die Vorschauen des Studios; das hat nichts mit ExtendedShops zu tun.
 
 <a name="geplant"></a>
 

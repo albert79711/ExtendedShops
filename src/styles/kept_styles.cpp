@@ -316,14 +316,6 @@ void save_locked()
             std::snprintf(line, sizeof line, "face %08X %08X\n", model, k);
             text += line;
         }
-    if (!g_own_face.empty())
-        text += "; \"face\": the own brows and lashes of a ped model other than Jason's and Lucia's (left out under a "
-                "style that brings its own, put back after it).\n";
-    for (const auto& [model, kits] : g_own_face)
-        for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "face %08X %08X\n", model, k);
-            text += line;
-        }
     if (!g_other_mod_slots.empty())
         text += "; \"other\": bought styles whose slot another mod's look took over (bought again = worn again).\n";
     for (const auto& [model, kits] : g_other_mod_slots)
@@ -993,6 +985,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
         g_dressing = false;
         g_take_off.clear();
     }
+    if (release_asked_slots(ped, model))
+        return;
     if (do_what_was_asked(host, ped, model))
         return;
     if (show_remove_tile_look(ped, model))

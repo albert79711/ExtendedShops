@@ -131,6 +131,12 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   strand parts under their own hashes, every LOD of the game part pointing at them); no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
   it for hers through the copies' own kits (model_of_original[1] keyed by Jason's special model).
+- dev.1591 (RECIPE 9, tools/esconvert/src/shaved.rs): "ExtendedShops Shaved Logo" (kit E57D7002, game kit 02469F79,
+  crew cut `haircrew_mr1_000_wavy_l03_non_sl_n`). Strands whose root lies in a letter stroke on a side of the head
+  (|x - middle| > 4.5 cm; letters 5 cm high, strokes 1.3 cm, foot 11.5 cm under the highest root) are folded into the
+  head: short, pointing inside, length tables (words 12, 14) and rest directions (word 15) to match. Every part gets a
+  specialt line. Seen from the +x side the viewer's right is +y (the back of the head; the bun sits at +y). Untested in
+  game: whether the game's sparse guide strands (a bob has 273) draw the letters sharply enough.
 
 ## Other player models and body controls (2026-12-17, 1.2.2-dev.561)
 

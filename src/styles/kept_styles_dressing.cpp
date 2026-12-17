@@ -750,6 +750,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     step("start (model %08X, asked from +%llX%s%s)", model, static_cast<unsigned long long>(from), why ? ", " : "",
          why ? why : "");
     filter_by_save(model, kits, true);
+    note_active_styles(model, kits);
     step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);

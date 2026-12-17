@@ -652,6 +652,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
     erscheinen nicht.
   - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
     laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
+  - Immer nur eine Figur wählen und etwa eine Sekunde warten, bis der Wechsel fertig ist: mehrere schnell
+    hintereinander können das Spiel in Protagonist Swap abstürzen lassen ([Bekannte Probleme](#bekannte-probleme)).
 
   Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
   an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
@@ -682,6 +684,13 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
+  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
+  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
+- **Protagonist Swap ist leider unvollständig: nicht alle Figuren funktionieren überall, zum Beispiel im
+  Tattoostudio.** Bei manchen von Jasons Figuren (z. B. Raul) zeigen die Vorschauen im Studio den Grundlook der Figur,
+  ohne gekaufte Styles und Grillz, und ein Kachelwechsel sieht seltsam aus. Protagonist Swap legt dort seinen eigenen
+  Look über die Vorschauen des Studios; das hat nichts mit ExtendedShops zu tun.
 
 <a name="sortieren-helfen"></a>
 
@@ -891,8 +900,8 @@ Outfit-Speicher bekommt Name und Art jedes NPC-Styles, den ExtendedShops in die 
 einer davon ist, und sieht, welche Styles eine Figur gekauft hat. So kann er "NPC Hairstyle 17" anzeigen und
 speichern statt eines unbekannten Kits, und einen gekauften Style anlassen, statt sein eigenes Teil darüberzulegen.
 
-- **Liest nur.** Die API ruft nichts im Spiel auf, hookt nichts und ändert nichts. Solange keine Mod fragt, kostet
-  sie nichts.
+- **Liest.** Die API ruft nichts im Spiel auf und hookt nichts. Das Einzige, was sie ändert, ist ein Platz, den der
+  Spieler im Menü deiner Mod geleert oder ersetzt hat (`release_slot`). Solange keine Mod fragt, kostet sie nichts.
 - **Keine harte Abhängigkeit.** Ohne ExtendedShops (oder mit einer Version vor 1.2.2) bekommt deine Mod einfach keine
   Tabelle und läuft weiter wie bisher.
 - **Jede Sprache, die C aufrufen kann.** Ein Header, keine Bibliothek zum Linken, kein Export zum Suchen.
@@ -908,6 +917,11 @@ speichern statt eines unbekannten Kits, und einen gekauften Style anlassen, stat
 | Ist dieses Kit ein Style von ExtendedShops, und wie heißt er? | `find_style` |
 | Welche Styles hat Jason (oder Lucia, oder ein anderes Modell) gekauft? | `bought_styles` |
 | Ist gerade ein Style-Shop offen? | `is_shop_open` |
+| Welche gekauften Styles lässt ExtendedShops im geladenen Spielstand an? | `active_styles` (1.1) |
+| Ist dieser Style gekauft, an, oder hat der Look einer anderen Mod seinen Platz genommen? | `style_state` (1.1) |
+| Nehmen zwei Kits denselben Platz am Körper ein? | `same_slot` (1.1) |
+| Hat sich davon etwas geändert, seit ich zuletzt gefragt habe? | `change_count` (1.1) |
+| Der Spieler hat in meinem Menü den Platz eines gekauften Styles geleert oder ersetzt: an meine Mod geben | `release_slot` (1.1) |
 
 ### Die Dateien
 
@@ -963,6 +977,8 @@ Beim Laden schreibt ExtendedShops die Adresse seiner Funktionstabelle als Hex-Za
   gemerkter Tabellenzeiger antwortet also weiter mit aktuellen Daten. Solange keine Kopie geladen ist (zwischen dem
   Ende der alten und dem Start der neuen, oder nach dem Ende der letzten), antwortet jeder Aufruf "nicht bereit":
   `is_ready` 0, Anzahlen 0, `find_style` 0.
+- **Änderungszähler.** `change_count` beginnt bei jeder Kopie wieder bei 0, nach einem Hot Reload kann er also
+  kleiner sein als vorher: auf "ungleich" vergleichen, nie auf "größer".
 - **Threads.** Jede Funktion darf aus jedem Thread aufgerufen werden, auch während der Skript-Thread des Spiels
   läuft. Keine wartet auf das Spiel.
 - **Kosten.** `find_style` ist eine binäre Suche über etwa 6.300 Styles; `style_count` und `style_at` sind ein Blick
@@ -984,6 +1000,13 @@ Alle Funktionen sind Einträge der Tabelle (`api->find_style(...)`).
 | `int32_t find_style(uint32_t kit, ES_StyleInfo* out)` | 1, wenn `kit` ein Style von ExtendedShops ist (und `out` gefüllt, wenn es nicht `NULL` ist), sonst 0. Mit `NULL` fragst du nur, ob ein Kit unseres ist. |
 | `uint32_t bought_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` | Die in den Shops gekauften Styles eines Spielermodells. Schreibt bis zu `capacity` Kits nach `kits` (darf `NULL` sein) und gibt zurück, wie viele es sind: einmal mit `NULL, 0` für die Anzahl aufrufen, dann mit einem so großen Puffer. |
 | `int32_t is_shop_open(void)` | 1, solange das Menü eines Style-Shops offen ist (Friseur, Tattoostudio, Nagelstudio). Ein Look-Editor kann warten, bis es zu ist, bevor er die Figur anzieht. |
+| `uint32_t active_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` (1.1) | Die gekauften Styles, die ExtendedShops diesem Modell im geladenen Spielstand anzieht: `bought_styles` ohne die, die dieser Spielstand nicht hat, und ohne die, deren Platz der Look einer anderen Mod genommen hat. **Diese Styles in Ruhe lassen.** Gleiche Argumente wie `bought_styles`. |
+| `uint32_t style_state(uint32_t model, uint32_t kit)` (1.1) | Flags: `ES_STATE_BOUGHT` (in `bought_styles`), `ES_STATE_ACTIVE` (in `active_styles`), `ES_STATE_OTHER_MODS_SLOT` (gekauft, aber der Look einer anderen Mod hat seinen Platz gefüllt: der Platz gehört dieser Mod). 0: ExtendedShops hat mit diesem Kit an diesem Modell nichts zu tun. |
+| `int32_t same_slot(uint32_t a, uint32_t b)` (1.1) | 1, wenn ein Kit das andere am Körper ersetzt: zwei beliebige Frisuren oder zwei Styles derselben Art und Seite (zwei Bärte, zwei Lippen-Make-ups). Geht auch mit den Kits des Spiels. Tattoos und Piercings stapeln sich: immer 0. |
+| `uint32_t change_count(void)` (1.1) | Steigt, sobald sich die drei Antworten darüber geändert haben können: ein Kauf, ein Entfernen, ein Platz, der an eine andere Mod geht oder zurückkommt, ein geladener Spielstand, ein Figurenwechsel. Bei deinen eigenen Ereignissen lesen und die Listen nur neu holen, wenn er sich geändert hat. |
+| `uint32_t release_slot(uint32_t model, uint32_t kit)` (1.1) | **Nur wenn der Spieler im Menü deiner Mod einen gekauften Style bewusst entfernt oder ersetzt hat.** Die gekauften Styles von `model` auf dem Platz von `kit` (der gekaufte Style selbst oder ein beliebiges Kit dieses Platzes, auch eines des Spiels) gehen an deine Mod: ExtendedShops nimmt sie beim nächsten Tick ab und überlässt den Platz deiner Mod, auch nach dem Laden, bis der Spieler in einem Shop wieder einen Style dafür wählt. Sie bleiben gekauft. Gibt zurück, wie viele gekaufte Styles das sind (0: keiner da). |
+
+Die Funktionen von 1.1 gibt es nur, wenn `api->size >= ES_API_SIZE_1_1`; das vor dem Aufruf prüfen.
 
 `style_at` und `find_style` schreiben nur in ein `ES_StyleInfo`, dessen `size` mindestens die ihnen bekannte Größe
 hat; setze `info.size = sizeof info` vor jedem Aufruf.
@@ -1060,20 +1083,71 @@ std::vector<uint32_t> kits(api->bought_styles(0x1545B75Du, nullptr, 0));
 kits.resize(api->bought_styles(0x1545B75Du, kits.data(), (uint32_t)kits.size()));
 ```
 
-**Einen gekauften Style anlassen**, wenn deine Mod einen Look anlegt:
+**Die gekauften Styles anlassen**, wenn deine Mod einen Look anlegt (API 1.1):
 
 ```cpp
+static uint32_t seen = ~0u;
+static std::vector<uint32_t> active;
+if (api->change_count() != seen) {   // die Liste nur neu holen, wenn sie sich geändert hat
+    seen = api->change_count();
+    active.resize(api->active_styles(model, nullptr, 0));
+    active.resize(api->active_styles(model, active.data(), (uint32_t)active.size()));
+}
 for (uint32_t kit : pieces_of_my_look) {
-    ES_StyleInfo info = {};
-    info.size = sizeof info;
-    if (api->find_style(kit, &info) && slot_holds_bought_style(info.kind, info.page))
+    bool taken = false;
+    for (uint32_t bought : active)
+        taken = taken || api->same_slot(kit, bought);
+    if (taken && !player_chose_this_slot_in_my_menu(kit))
         continue; // der Spieler hat für diesen Platz einen Style in ExtendedShops gekauft: anlassen
     apply(kit);
 }
+// und nie ein Kit aus `active` aus deinem Look nehmen
 ```
 
 **Eine Version, die du brauchst** (eine Funktion, die nach 1.0 kam): `api->version_minor` vergleichen und prüfen,
 dass `api->size` über diese Funktion hinausreicht, bevor du sie aufrufst.
+
+### Mit ExtendedShops zusammenarbeiten
+
+Wie ExtendedShops mit Styles umgeht, und was eine Mod, die die Figur anzieht (ein Look-Editor, ein Figurentausch,
+ein Outfit-Speicher), tun sollte, damit beide Mods nebeneinander funktionieren.
+
+**Wie ExtendedShops mit seinen Styles umgeht**
+
+- Ein Style gehört dem Spieler nur, wenn er **in einem Shop gekauft** wurde. ExtendedShops bucht ihn wie das Spiel
+  seine eigenen Items ins Inventar der Figur, so behält ihn der Spielstand, und merkt ihn sich je Spielermodell.
+- ExtendedShops zieht die gekauften Styles nur bei eigenen Ereignissen an: geladener Spielstand, Figurenwechsel,
+  Kauf, das eigene Anziehen und eine Prüfung kurz danach. Nichts prüft nach einem Timer, ob sie noch an sind.
+- Lässt der Look einer anderen Mod einen gekauften Style weg und den Platz **leer**, legt ExtendedShops den Style
+  zurück (in diesen Look, bevor das Spiel ihn anlegt, oder gleich danach).
+- Legt der Look einer anderen Mod **ein eigenes Teil auf den Platz** eines gekauften Styles, gehört dieser Platz ab
+  dann der anderen Mod, auch nach Laden und Neustart. Der Style bleibt gekauft, `style_state` meldet
+  `ES_STATE_OTHER_MODS_SLOT`, und er fällt aus `active_styles`. Der Platz kommt zu ExtendedShops zurück, wenn der
+  Spieler in einem Shop einen Style dafür kauft oder anlegt.
+- Ein Kit von ExtendedShops, das **eine andere Mod selbst anlegt** (nicht gekauft), gehört für ExtendedShops nicht
+  dem Spieler: es steht nie in `bought_styles`, und ExtendedShops legt es nach dem Laden nicht wieder an. Es nimmt
+  es auch nicht ab, aber NPC-Kits laden nach dem Spielstart spät, und NPC-Tattoos legt das Spiel nach dem Laden
+  nicht selbst wieder an. So ein Teil kommt meist erst zurück, wenn deine Mod ihren Look wieder anlegt. NPC-Make-up
+  und -Nägel, die ungetragen und nicht gekauft im Inventar liegen, werden nach dem Spielstart einmal verbraucht.
+
+**Was deine Mod tun sollte**
+
+1. `es_api_get()` fragen, wenn du es brauchst. `NULL`: ExtendedShops ist nicht da, mach alles wie bisher.
+2. Vor **jedem** Look, den du anlegst, die gekauften Styles kennen: `active_styles(model)`. Neu lesen, wenn sich
+   `change_count()` geändert hat; Pollen ist nicht nötig.
+3. **Nie ein Kit aus `active_styles` abnehmen** und es nie aus einem Look weglassen, den du baust.
+4. **Nie ein eigenes Teil auf einen Platz legen, der einen davon hält** (`same_slot(dein_teil, gekauft) == 1`). Den
+   gekauften Style dort lassen.
+5. **Nur wenn der Spieler im Menü deiner Mod etwas für genau diesen Platz wählt**, darf dein Teil den gekauften Style
+   ersetzen, und nur dann darf der Platz leer werden. Genau dann `release_slot(model, kit)` aufrufen, beim Ersetzen
+   und beim Entfernen: ExtendedShops nimmt den gekauften Style ab und überlässt den Platz deiner Mod (ohne den Aufruf
+   sähe es ein Ersetzen erst, wenn dein Look angelegt wird, und einen geleerten Platz gar nicht: es legt den Style
+   wieder an). Ein Teil, das deine Mod nur gemerkt, gewürfelt oder von einer anderen Figur übernommen hat, ist keine
+   solche Wahl.
+6. Nicht gekaufte Styles aus den Looks lassen, die deine Mod speichert, oder sie nach Kit speichern und damit rechnen,
+   dass sie ohne ExtendedShops fehlen (`ES_STYLE_MOD_MADE`).
+7. Keine Kits von ExtendedShops selbst ins Inventar buchen. Kaufen ist Sache der Shops.
+8. Mit dem eigenen Anziehen warten, solange `is_shop_open()` 1 sagt: der Shop zeigt seine Vorschauen an der Figur.
 
 ### Versionen der API
 
@@ -1085,6 +1159,7 @@ dass `api->size` über diese Funktion hinausreicht, bevor du sie aufrufst.
 | API | ExtendedShops | Was kam |
 | --- | --- | --- |
 | 1.0 | 1.2.2 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
+| 1.1 | 1.2.2 | `active_styles`, `style_state`, `same_slot`, `change_count`, `release_slot` |
 
 ### Fragen
 
@@ -1092,7 +1167,8 @@ dass `api->size` über diese Funktion hinausreicht, bevor du sie aufrufst.
   ExtendedShops findet".
 - **`find_style` sagt 0 für ein Kit, das ein NPC trägt.** Dann verkauft das Spiel es in einem eigenen Shop (ein
   Spiel-Item, kein NPC-Style), oder ExtendedShops bietet es nicht an (Outfits und Kleidung sind keine Styles).
-- **Kann meine Mod über die API Styles kaufen oder anziehen?** Nein. Die API liest nur. Zum Anziehen die Natives
+- **Kann meine Mod über die API Styles kaufen oder anziehen?** Nein. Sie kann nur den Platz eines gekauften Styles
+  an deine Mod geben (`release_slot`). Zum Anziehen die Natives
   des Spiels mit dem Kit nutzen; ExtendedShops sieht das wie jeden anderen Look-Wechsel.
 - **Komme ich an die Shop-Bilder eines Styles?** Nicht über die API; die Shops zeichnen sie zur Laufzeit aus dem
   Spiel.

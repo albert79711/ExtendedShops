@@ -939,6 +939,15 @@ std::vector<uint32_t> bought(uint32_t model)
     return model == extshops::kJasonModel ? std::vector<uint32_t>{0x10u, 0x20u, 0x30u} : std::vector<uint32_t>{};
 }
 bool shop_open() { return true; }
+std::vector<uint32_t> active(uint32_t model)
+{
+    return model == extshops::kJasonModel ? std::vector<uint32_t>{0x10u} : std::vector<uint32_t>{};
+}
+uint32_t state(uint32_t, uint32_t kit) { return kit == 0x10u ? ES_STATE_BOUGHT | ES_STATE_ACTIVE : 0; }
+bool same_slot(uint32_t a, uint32_t b) { return a == b; }
+uint32_t g_changes = 0;
+uint32_t changes() { return g_changes; }
+uint32_t release(uint32_t, uint32_t kit) { return kit == 0x10u ? 1 : 0; }
 
 // A second copy's table (as after a hot reload): only its version answer differs.
 uint32_t newer_version(char* text, uint32_t size)
@@ -946,6 +955,7 @@ uint32_t newer_version(char* text, uint32_t size)
     std::snprintf(text, size, "next");
     return 4;
 }
+uint32_t newer_changes() { return 9; }
 
 } // namespace mod_api_test
 
@@ -962,6 +972,11 @@ void mod_api_answers_and_hands_over_after_a_reload()
     source.styles = &mod_api_test::styles;
     source.bought = &bought;
     source.shop_open = &shop_open;
+    source.active = &active;
+    source.state = &state;
+    source.same_slot = &same_slot;
+    source.changes = &changes;
+    source.release = &release;
     mod_api_publish(source);
     const ES_Api* api = es_api_get();
     CHECK(api == mod_api_table());
@@ -983,6 +998,15 @@ void mod_api_answers_and_hands_over_after_a_reload()
     uint32_t kits[2] = {};
     CHECK(api->bought_styles(kJasonModel, kits, 2) == 3 && kits[0] == 0x10u && kits[1] == 0x20u);
     CHECK(api->bought_styles(kLuciaModel, nullptr, 0) == 0 && api->is_shop_open() == 1);
+    // Version 1.1
+    CHECK(api->version_minor == 1 && api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
+    CHECK(api->active_styles(kJasonModel, kits, 2) == 1 && kits[0] == 0x10u);
+    CHECK(api->style_state(kJasonModel, 0x10u) == (ES_STATE_BOUGHT | ES_STATE_ACTIVE) &&
+          api->style_state(kJasonModel, 0x30u) == 0);
+    CHECK(api->same_slot(0x10u, 0x10u) == 1 && api->same_slot(0x10u, 0x20u) == 0);
+    g_changes = 7;
+    CHECK(api->change_count() == 7);
+    CHECK(api->release_slot(kJasonModel, 0x10u) == 1 && api->release_slot(kJasonModel, 0x30u) == 0);
 
     // Shut down with no copy after it: every call answers "not ready", the variable is gone.
     mod_api_retire();
@@ -992,10 +1016,16 @@ void mod_api_answers_and_hands_over_after_a_reload()
     // A newer copy published its table: the old one hands the call on.
     ES_Api newer = *api;
     newer.mod_version = &newer_version;
+    newer.change_count = &newer_changes;
     char text[32];
     std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&newer)));
     SetEnvironmentVariableA(ES_API_ENV, text);
     CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
+    CHECK(api->change_count() == 9); // handed on to the newer table
+    // A newer copy of version 1.0 (an older build loaded after this one) has no 1.1 functions: never called
+    newer.size = ES_API_SIZE_1_0;
+    newer.change_count = nullptr;
+    CHECK(api->change_count() == 0 && api->active_styles(kJasonModel, nullptr, 0) == 0);
     SetEnvironmentVariableA(ES_API_ENV, nullptr);
 }
 
