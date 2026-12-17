@@ -350,7 +350,9 @@ void tied_hair_beside_tick();
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
-void tie_hair_in_look(uint32_t coll); // a look the game reads to dress a ped: the wanted hair while in the studio
+// A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair
+// while in the studio.
+void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();

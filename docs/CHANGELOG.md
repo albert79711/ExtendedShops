@@ -33,11 +33,16 @@ Restart needed: no
 
 - Every key and controller combo on the Controls tab can be switched off one by one
 
+### Messages
+
+- The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
+
 ### Bug Fixes
 
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
+  - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck
 - **Other mods**
   - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
