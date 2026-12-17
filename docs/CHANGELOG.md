@@ -44,7 +44,7 @@ Restart needed: no
 
 ### Messages
 
-- No more "New underwear set found" in shops while playing another character than Jason or Lucia
+- The notice "New underwear set found" is gone; new sets are still learned in shops, for every character
 - The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
 
 ### Updates and Setup
