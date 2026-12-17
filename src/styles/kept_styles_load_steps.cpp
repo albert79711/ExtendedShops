@@ -125,45 +125,6 @@ void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading
     }
 }
 
-bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading)
-{
-    // A loaded save starts from its own inventory: the styles bought there go on again, even when another mod put a
-    // look on the player earlier. A VISE script that dressed the player once right after the first load stopped every
-    // later load from putting them back (outside report, 1.0.20 log 12:15:14). Yielding starts again only when the
-    // other mod changes the look after this load.
-    if (loading && g_other_mod.exchange(false, std::memory_order_acq_rel))
-        log("loading screen: the other look mod (%s) seen before no longer counts, the styles bought in the loaded "
-            "save go on again",
-            g_other_mod_name);
-    if (other_mod_changes_look()) {
-        // Only what the player asks for by hand; and a word in the shop, at most every five minutes.
-        static double since_warning = 1e9;
-        since_warning += 0.5;
-        if (g_shop_visited.exchange(false) && since_warning > 300.0 && !loading && ped.valid() &&
-            (ms_since_last_preview() < kShopQuietMs
-                 ? show_shop_hint(host, g_options.mod_name, g_options.other_mod_text, 8.0f)
-                 : show_message(host, g_options.mod_name, g_options.other_mod_text, 9.0f, g_log)))
-            since_warning = 0.0;
-        g_last_ped = ped;
-        g_state = Dress::Idle;
-        g_retry_at = g_refresh_at = 0.0;
-        if (const uint32_t tile = ped.valid() && !loading ? g_remove_asked.exchange(0) : 0)
-            remove_styles(host, ped, model, tile);
-        else if (const uint32_t hr = ped.valid() && !loading ? g_help_remove_asked.exchange(0) : 0)
-            help_remove_styles(host, ped, model, hr);
-        else if (ped.valid() && !loading && g_restore_asked.load() && !underwear_busy() && restore_look(ped, model))
-            g_restore_asked = false;
-        else if (ped.valid() && !loading && g_random_asked.exchange(false))
-            apply_random_look(host, ped, model);
-        else if (const uint32_t cg = ped.valid() && !loading ? g_clear_asked.exchange(0) : 0)
-            clear_style_groups(ped, model, cg);
-        else if ((check_random_wait(), g_redress_asked.exchange(false)) && ped.valid() && !loading)
-            start_dressing(ped, model, true);
-        return true;
-    }
-    return false;
-}
-
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_last_ped)) {

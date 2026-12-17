@@ -41,6 +41,8 @@ constexpr int kMaxBlocks = 300; // a session's worth; a swap mod that redresses 
 void (*g_log)(const std::string&) = nullptr;
 double g_since_check = 0.0;
 int g_blocks = 0;
+int g_skeleton_blocks = 0;
+constexpr int kMaxSkeletonBlocks = 40; // a whole skeleton is ~60 KB
 
 // What the probe saw last time it wrote.
 struct Seen {
@@ -53,6 +55,7 @@ struct Seen {
 };
 Seen g_last;
 bool g_any = false;
+bool g_face_unsettled = false; // the controls changed; the face is written once they stay the same for a second
 
 void log(const char* fmt, ...)
 {
@@ -206,6 +209,103 @@ void write_controls(FILE* f, const Seen& s)
     std::fprintf(f, "\n");
 }
 
+// The skeleton beside the body controls: every bone on the first reading (to check the layout), afterwards the
+// bones that stand away from their file's rest values (the face shape, and what an animation moves right now).
+void write_skeleton(const Seen& s, const std::string& why, bool all)
+{
+    SkeletonReading r;
+    const bool found = ped_skeleton_pose({s.ped_lo, s.ped_hi}, r);
+    const std::wstring path = mod_file(ModPlace::Dev, L"model_probe_bones.txt");
+    FILE* f = _wfopen(path.c_str(), L"a");
+    if (!f)
+        return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    std::fprintf(f, "== %02u:%02u:%02u  %s  model %08X  controls %zu\n", t.wHour, t.wMinute, t.wSecond, why.c_str(),
+                 s.model, s.controls.size());
+    std::fprintf(
+        f, "ped %llX, player ped at the game's place %llX, skeleton %llX data %llX, words %u %u %u %u, data count %u\n",
+        static_cast<unsigned long long>(r.ped), static_cast<unsigned long long>(r.player_ped),
+        static_cast<unsigned long long>(r.skeleton), static_cast<unsigned long long>(r.data), r.words[0], r.words[1],
+        r.words[2], r.words[3], r.data_count);
+    if (!found) {
+        std::fprintf(f, "skeleton: not found (%s)\n\n", r.failed_at);
+        std::fclose(f);
+        return;
+    }
+    std::fprintf(f, "skeleton %llX data %llX  pose count %u  data count %u\n",
+                 static_cast<unsigned long long>(r.skeleton), static_cast<unsigned long long>(r.data), r.pose_count,
+                 r.data_count);
+    std::fprintf(f, "index hash: rest rot x y z w pos x y z size x y z | now (same)\n");
+    for (size_t i = 0; i < r.bones.size(); ++i) {
+        const BonePose& b = r.bones[i];
+        bool moved = false;
+        for (int k = 0; k < 10; ++k)
+            moved = moved || (b.hash && std::fabs(b.rest[k] - b.now[k]) > 0.0005f);
+        if (!all && !moved && b.hash) // bones without a name: always, compared with the file's order afterwards
+            continue;
+        std::fprintf(f, "%4zu %08X:", i, b.hash);
+        for (float v : b.rest)
+            std::fprintf(f, " %.4f", v);
+        std::fprintf(f, " |");
+        for (float v : b.now)
+            std::fprintf(f, " %.4f", v);
+        std::fprintf(f, "%s\n", moved ? " *" : "");
+    }
+    std::fprintf(f, "\n");
+    std::fclose(f);
+}
+
+// The worn head kit (category 378AD10C): names the face's file, so a lead's own face and a foreign one both stay.
+uint32_t worn_head_kit(const Seen& s)
+{
+    constexpr uint32_t kHeadCategory = 0x378AD10C;
+    for (uint32_t kit : s.kits)
+        if (kit_category(kit) == kHeadCategory)
+            return kit;
+    return 0;
+}
+
+void write_face_file(const Seen& s, const SkeletonReading& r, const wchar_t* name)
+{
+    const std::wstring path = mod_file(ModPlace::Dev, name);
+    FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
+    std::fprintf(
+        f, "# played face %02u:%02u:%02u  model %08X  character %08X  head kit %08X  controls %zu  body bones %u\n",
+        t.wHour, t.wMinute, t.wSecond, s.model, s.character, worn_head_kit(s), s.controls.size(), body);
+    std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
+    for (uint32_t i = 0; i < body; ++i) {
+        const BonePose& b = r.bones[i];
+        if (!b.hash || !b.has_in_ped)
+            continue;
+        std::fprintf(f, "%08X:", b.hash);
+        for (float v : b.in_ped)
+            std::fprintf(f, " %.5f", v);
+        std::fprintf(f, "\n");
+    }
+    std::fclose(f);
+}
+
+// The settled face (its body controls the same for a second): every body bone in the ped's space, the converter's
+// input for a face other than the lead's own (docs/model-probe.md). played_face.txt is the latest,
+// played_face_<head kit>.txt one per head.
+void write_played_face(const Seen& s)
+{
+    SkeletonReading r;
+    if (!ped_skeleton_pose({s.ped_lo, s.ped_hi}, r))
+        return;
+    wchar_t per_head[48];
+    std::swprintf(per_head, 48, L"played_face_%08X.txt", worn_head_kit(s));
+    write_face_file(s, r, L"played_face.txt");
+    write_face_file(s, r, per_head);
+    log("dev: model probe: settled face written (head kit %08X) -> dev\\played_face.txt", worn_head_kit(s));
+}
+
 void write_block(const Seen& s, const std::string& why)
 {
     const std::wstring path = mod_file(ModPlace::Dev, L"model_probe.txt");
@@ -353,9 +453,17 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (!read_seen(host, now))
         return;
     const std::string why = why_changed(now);
-    if (why.empty())
+    if (why.empty()) {
+        if (g_face_unsettled)
+            write_played_face(now);
+        g_face_unsettled = false;
         return;
+    }
+    if (!g_any || controls_differ(now.controls, g_last.controls))
+        g_face_unsettled = true;
     write_block(now, why);
+    if ((!g_any || controls_differ(now.controls, g_last.controls)) && g_skeleton_blocks++ < kMaxSkeletonBlocks)
+        write_skeleton(now, why, !g_any);
     log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits, %zu body controls -> "
         "dev\\model_probe.txt",
         why.c_str(), now.model, lead_name(lead_of_model(now.model)), now.character, now.male, now.kits.size(),

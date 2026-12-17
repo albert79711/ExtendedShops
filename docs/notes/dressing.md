@@ -104,3 +104,19 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Body controls: shape values keyed by hash, about 150 to 190 a ped, read by `ped_body_controls`
   (`src/game/game_calls.cpp`, path through the entity object described there). The value setter is at `0x4F95310`
   (body, control hash, float).
+
+### The skeleton a face is shaped on (2026-12-17, 1.2.2-dev.631 to dev.671, CNF)
+
+- The ped's virtual function at vtable + 0xA8 gives the skeleton object (the player's ped, also found at
+  game + 0xAB56E38). `[+0]` is the pose list, `[+8]` points back into the ped (not the skeleton data).
+- `[+0x14]` is the number of skeleton pieces, their skeleton data at `+0x18 + 8 * i`: the body first (560 bones on
+  Jason), then pieces of hair and clothes (5 to 69 bones each; one data can be listed twice). Each piece is laid out
+  as the skeleton in the files: bones at `[+0x28]`, 0x50 bytes each, name hash (joaat of the lower-case name) at
+  bone + 0x1C, the count as u16 at +0x6C. `+0x1D0` is the body's bone count, `+0x1D4` and `+0x1D8` the pose count.
+- The pose list holds `2n + 1` entries of 0x30 bytes (rotation x y z w, position x y z, w, size x y z, w): first the
+  n local poses (the pieces one after another), then one entry that stays the identity, then the n poses in the
+  ped's space, in the same order.
+- A face from a look mod (Modmee, same model, other head kit with the same base head mesh `512D17003DF0721D`)
+  changes about 160 bone sizes and 330 bone positions; the values still move for about a second after the switch.
+  Back on the lead's own face they are exactly as before. So the played face is the shared base head deformed by
+  these bones.

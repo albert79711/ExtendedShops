@@ -142,6 +142,10 @@ bool converted_folder_missing(const std::wstring& list_file)
     const std::wstring dir = slash == std::wstring::npos ? std::wstring() : list_file.substr(0, slash + 1);
     if (GetFileAttributesW((dir + L"converted").c_str()) != INVALID_FILE_ATTRIBUTES)
         return false;
+    // No list either: nothing was fitted here yet (1.2.2-dev.751: the line said "lists files" on a runner that never
+    // ran the fitting)
+    if (GetFileAttributesW(list_file.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return false;
     if (g_log)
         g_log("body fit: converted.txt lists files but the folder \"converted\" is missing: the game's own models "
               "are used until the styles are converted again");

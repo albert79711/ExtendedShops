@@ -159,6 +159,12 @@ std::map<uint32_t, std::vector<uint32_t>> g_free; // guarded by g_mutex like g_k
 // on it. Buying one again takes it off this list. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_off;
 
+// ped model -> bought styles whose slot another mod's look took over (Nico 2026-12-17: what another mod changes
+// belongs to that mod, the rest stays with this one). Unequipped in the inventory when it happened; a save that marks
+// one worn again (an older save, or the player put it on in a shop) wears it. Buying one again takes it and its slot
+// off this list. Guarded by g_mutex.
+std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+
 // ped model -> the kits of the game's own hairstyle the character wore last (seen on the ped outside the shops), so
 // a remove tile can give the character its own hair back. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
@@ -287,6 +293,13 @@ void save_locked()
             std::snprintf(line, sizeof line, "hair %08X %08X\n", model, k);
             text += line;
         }
+    if (!g_other_mod_slots.empty())
+        text += "; \"other\": bought styles whose slot another mod's look took over (bought again = worn again).\n";
+    for (const auto& [model, kits] : g_other_mod_slots)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "other %08X %08X\n", model, k);
+            text += line;
+        }
     const std::wstring tmp = g_file + L".tmp";
     HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE)
@@ -323,6 +336,7 @@ void load_locked()
     g_off.clear();
     g_free.clear();
     g_own_hair.clear();
+    g_other_mod_slots.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
         return;
@@ -338,6 +352,12 @@ void load_locked()
         if (std::sscanf(line, "hair %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_own_hair[model];
             if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
+        if (std::sscanf(line, "other %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_other_mod_slots[model];
+            if (kits.size() < kMaxKeptPerCharacter && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
             continue;
         }
@@ -410,6 +430,8 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
             g_dirty = true;
         }
     }
+    if (!rolled)
+        take_slot_back_from_other_mod(model, kit, slot);
     auto& kits = g_kept[model];
     const size_t before = kits.size();
     // The game does not take an NPC make-up out of the inventory when another is bought (trace of 2026-12-11
@@ -830,7 +852,11 @@ void kept_styles_tick(const vise::Host& host, double dt)
             purchase_model());
     watch_out_item_tick();
     tick_step("shop preview without its kit");
-    show_tile_again_once_its_kit_is_in();
+    show_tile_again_once_its_kit_is_in(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    tick_step("style not fitted notice");
+    tell_when_focused_style_is_unfitted(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     tick_step("body fit swap");
     body_fit_swap_tick();
     tick_step("copies");
@@ -904,8 +930,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
         developer_watch_inventory(host, ped, model, loading);
     }
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
-    if (only_by_hand_beside_other_look_mod(host, ped, model, loading))
-        return;
     if (settle_after_load_or_new_ped(ped, loading))
         return;
     if (run_dressing_timers(ped, model))

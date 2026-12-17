@@ -87,6 +87,14 @@ pub fn read_head(d: &[u8], virt: usize) -> Result<Head> {
     Ok(Head { pos, keys })
 }
 
+/// Distances (mm) between the vertices of two heads of the same layout, paired by their texture coordinates
+/// (first vertex of each key), and how many pairs there were. For the played face test (face.rs).
+pub fn paired_distances(a: &Head, b: &Head) -> Vec<f64> {
+    let mut by_key: HashMap<&[u8], usize> = HashMap::new();
+    for (i, k) in b.keys.iter().enumerate() { by_key.entry(k.as_slice()).or_insert(i); }
+    a.keys.iter().enumerate().filter_map(|(i, k)| by_key.get(k.as_slice()).map(|&j| d2(&a.pos[i], &b.pos[j]).sqrt() * 1000.0)).collect()
+}
+
 /// Uniform grid over the source head's vertices for nearest-neighbour queries.
 struct Grid {
     cell: f64,

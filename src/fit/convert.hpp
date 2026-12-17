@@ -21,6 +21,8 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
 void convert_tick(double dt);
 // Models listed for a kind (both bodies) and the disk size measured for them (0 = not measured yet).
 int convert_count(int kind);
+// The body a fitted copy of this model is for (1 Lucia, 2 Jason; convert_models.txt), 0 = the model is not listed
+int convert_body_needing_copy(uint64_t model);
 uint64_t convert_bytes(int kind);
 bool convert_sizes_real(); // counts/sizes from the last complete run (else the list and an estimate)
 bool convert_kind_wanted(int kind);

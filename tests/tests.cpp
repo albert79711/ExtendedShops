@@ -29,6 +29,7 @@
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
+#include "game/model_hash.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 #include "game/zip_file.hpp"
@@ -455,6 +456,14 @@ void release_notes_become_plain_lines()
     }
 }
 
+void model_hash_matches_the_games_names()
+{
+    // the hash the kit store holds for these files (docs/styles/hair_lengths.txt, gen_style_rigs.py)
+    CHECK(model_hash("hairpixie_fr1_000_straight_l02_non_sr_n_full") == 0xD874F0C93C2D8E05ull);
+    CHECK(model_hash("abcdefghijklmnopq") == 0x7564747F88BDA657ull);
+    CHECK(model_hash("") == 0);
+}
+
 void sha256_matches_the_known_values()
 {
     Sha256 empty;
@@ -848,6 +857,7 @@ int main()
     update_test_source_reads_only_its_folder();
     markdown_reads_like_github();
     sha256_matches_the_known_values();
+    model_hash_matches_the_games_names();
     release_notes_become_plain_lines();
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();

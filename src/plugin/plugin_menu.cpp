@@ -86,7 +86,7 @@ std::string mod_info_lines()
     lines += std::string("Random look: ") + (g_info_random_on ? "on" : "off") + ", loop " +
              (g_info_random_loop ? "on" : "off") + "\n";
     lines += std::string("Worn styles panel: ") + (g_info_worn_on ? "on" : "off") + "\n";
-    lines += std::string("Another look mod active: ") + (extshops::other_mod_changes_look() ? "yes" : "no") + "\n";
+    lines += std::string("Another look mod seen: ") + (extshops::other_look_mod_seen() ? "yes" : "no") + "\n";
     lines += "ini switches (ExtendedShops.ini)\n";
     lines += extshops::describe_switches(s);
     return lines;
@@ -976,7 +976,7 @@ void write_problem_report()
     r += "NPC styles loaded: " + std::to_string(styles) + (all ? " (all)" : "") + "\n";
     r += "Kept NPC styles: " + std::to_string(extshops::kept_style_kits().size()) + "\n";
     r += std::string("Random look: ") + (g_info_random_on ? "on" : "off") + "\n";
-    r += std::string("Another look mod active: ") + (extshops::other_mod_changes_look() ? "yes" : "no") + "\n";
+    r += std::string("Another look mod seen: ") + (extshops::other_look_mod_seen() ? "yes" : "no") + "\n";
     r += std::string("Conversion running: ") + (extshops::convert_running() ? "yes" : "no") + "\n\n";
     r += "== Switches ==\n" + extshops::describe_switches(s) + "\n";
     r += "== ExtendedShops.ini ==\n" + file_tail(g_ini, 64 * 1024) + "\n";

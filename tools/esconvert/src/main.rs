@@ -20,6 +20,7 @@
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
 mod copies;
+mod face;
 mod field;
 mod teeth;
 
@@ -282,7 +283,7 @@ fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32
 /// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
 /// before and after.
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, teeth: Option<&teeth::Teeth>,
-            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>, Vec<u32>)> {
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>, order: &[u32]) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>, Vec<u32>)> {
     let mut all_bones: Vec<u32> = Vec::new();
     let mut all_before: Vec<V3> = Vec::new();
     let mut all_after: Vec<V3> = Vec::new();
@@ -314,10 +315,12 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 // 0.32.212: models without a bone list hold other data there (5 lashes / pixie parts failed with
                 // "bad pointer" = two floats): no list, the vertices follow the head / surface fit
                 if bl != 0 && !matches!(bl >> 28, 5 | 6) { bl = 0; nb = 0; }
+                // a model without a list indexes the skeleton itself; `order` (face test only) names its bones
+                if bl == 0 && !order.is_empty() { nb = order.len(); }
                 let mut xs = Vec::with_capacity(nb);
                 let mut on_face = Vec::with_capacity(nb);
                 for k in 0..nb {
-                    let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
+                    let h = if bl != 0 { r.u32(bl, 4 * k)? } else { order.get(k).copied().unwrap_or(0) };
                     on_face.push(face.contains(&h) || !(from.contains_key(&h) && to.contains_key(&h)));
                     // 0.32.206: a bone the target skeleton lacks (Lucia's FB_Earring_Alt*: Jason's earrings floated
                     // behind his head) is bound to its counterpart there
@@ -346,7 +349,22 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let off = [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64];
                     let sc = [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64];
                     let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] == 4).collect();
-                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4).collect();
+                    // the base head keeps 16 bytes per index slot (4 x u32 or 4 x f32, face test only so far:
+                    // styles with such slots follow the head move as before)
+                    let wide = !order.is_empty();
+                    let mut islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4 || (wide && sizes[s] == 16)).collect();
+                    // base head (face test, CNF 12-17): slot 21 holds four u32 indices under slot 16's four weights,
+                    // slot 20 holds something else
+                    let mut wslots = wslots;
+                    if wide && sizes[20] == 16 && sizes[21] == 16 { wslots = vec![16]; islots = vec![21]; }
+                    let index_of = |s: usize, v: usize, c: usize| -> usize {
+                        if sizes[s] == 4 { return snapshot[base + offs[s] + 4 * v + c] as usize; }
+                        let a = base + offs[s] + 16 * v + 4 * c;
+                        let w = u32::from_le_bytes(snapshot[a..a + 4].try_into().unwrap());
+                        if (w as usize) < nb.max(1) { return w as usize; }
+                        let f = f32::from_bits(w);
+                        if f.is_finite() && f >= 0.0 && (f as usize) < nb { f.round() as usize } else { usize::MAX }
+                    };
                     let mut np = vec![[0.0f64; 3]; n];
                     // the bone each vertex hangs on most (upper teeth / jaw for a grill)
                     let mut dom = vec![0u32; n];
@@ -368,7 +386,7 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                             for c in 0..4 {
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
-                                let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
+                                let j = index_of(*is, v, c);
                                 let t = xs.get(j).unwrap_or(&head);
                                 if w > wmax && j < nb && bl != 0 { wmax = w; dom[v] = r.u32(bl, 4 * j)?; }
                                 all_face &= on_face.get(j).copied().unwrap_or(true);
@@ -445,12 +463,103 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
     Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
 }
 
+/// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
+/// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
+/// orders. Report: face_test.txt in the output folder.
+fn face_test(file: &str, own: Option<&str>, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<(Vec<u8>, usize)>, out: &Path) -> Result<()> {
+    let (face, order) = face::read_played_face(&std::fs::read_to_string(file).with_context(|| file.to_string())?)?;
+    let (bd, bv) = read("head_mr1_base_000_m_full+hi")?;
+    let (jd, jv) = read("player_story000_01_head_mr1_cau_000_m+hi")?;
+    let jason = field::read_head(&jd, jv)?;
+    let stats = |mut d: Vec<f64>| -> String {
+        if d.is_empty() { return "no pairs".into(); }
+        d.sort_by(|a, b| a.total_cmp(b));
+        format!("{} pairs, median {:.2} mm, 90% {:.2} mm, max {:.2} mm", d.len(), d[d.len() / 2], d[d.len() * 9 / 10], d[d.len() - 1])
+    };
+    let mut report = format!("# esconvert face test: {file}, {} bones\n", face.len());
+    // which bones the base head's models hang on, and whether the face and the skeleton know them
+    let r = Res { d: &bd, virt: bv };
+    let root = 0x5000_0000u64;
+    let ptrs = r.q(root, 0x30)?;
+    let near_head = |h: &u32| -> bool {
+        match (male.get(h), male.get(&HEAD_BONE)) {
+            (Some(a), Some(b)) => { let (x, y) = (inv(a), inv(b)); (0..3).map(|c| (x[3][c] - y[3][c]).powi(2)).sum::<f64>().sqrt() < 0.2 }
+            _ => false,
+        }
+    };
+    for i in 0..r.u16(root, 0x38)? as usize {
+        let dr = r.q(ptrs, 8 * i)?;
+        for lod in 0..4 {
+            let ml = r.q(dr, 0x50 + 8 * lod)?;
+            if ml == 0 { continue; }
+            let mp = r.q(ml, 0)?;
+            for mi in 0..r.u16(ml, 8)? as usize {
+                let m = r.q(mp, 8 * mi)?;
+                let nb = r.u16(m, 0x14)? as usize;
+                let bl = r.q(m, 0x28)?;
+                let listed = bl != 0 && matches!(bl >> 28, 5 | 6);
+                let hs: Vec<u32> = if listed { (0..nb).filter_map(|k| r.u32(bl, 4 * k).ok()).collect() } else { Vec::new() };
+                // the vertex layout of its first geometry: which slots it fills, how wide, and the stride byte
+                if let Ok(g) = r.q(r.q(m, 8)?, 0) {
+                    let vb = r.q(g, 8)?;
+                    let decl = r.q(vb, 0x40)?;
+                    let da = r.at(decl)?;
+                    let slots: Vec<String> = (0..52).filter(|&k| bd[da + 0xD0 + k] != 0)
+                        .map(|k| format!("{k}@{:X}/{}", r.u32(decl, 4 * k).unwrap_or(0), bd[da + 0xD0 + k])).collect();
+                    report.push_str(&format!("  vertex slots (slot@offset/size): {} | decl +0x104 = {:02X}\n", slots.join(" "), bd[da + 0x104]));
+                    let data = r.q(vb, 0x18)?;
+                    let base = r.at(data)?;
+                    for k in [16usize, 20, 21] {
+                        let (o, z) = (r.u32(decl, 4 * k).unwrap_or(0) as usize, bd[da + 0xD0 + k] as usize);
+                        if z == 0 { continue; }
+                        let b: Vec<String> = (0..3).map(|v| bd[base + o + z * v..base + o + z * v + z].iter().map(|x| format!("{x:02X}")).collect()).collect();
+                        report.push_str(&format!("  slot {k}, first 3 vertices: {}\n", b.join(" ")));
+                    }
+                }
+                report.push_str(&format!("drawable {i} lod {lod} model {mi}: {nb} bones{}, {} in the skeleton, {} in the face; first {:08X?}\n",
+                    if listed { "" } else { " (no list)" }, hs.iter().filter(|h| male.contains_key(h)).count(),
+                    hs.iter().filter(|h| face.contains_key(h)).count(), &hs[..hs.len().min(8)]));
+            }
+        }
+    }
+    let head_bones: Vec<u32> = face.keys().filter(|h| near_head(h)).copied().collect();
+    report.push_str(&format!("face bones within 20 cm of the head in the skeleton: {}\n", head_bones.len()));
+    report.push_str(&format!("plain base head -> Jason: {}\n", stats(field::paired_distances(&field::read_head(&bd, bv)?, &jason))));
+    let none = HashMap::new();
+    for transposed in [false, true] {
+        let Some(to) = face::targets(&face, male, HEAD_BONE, transposed) else { bail!("the face has no head bone") };
+        let near: HashMap<u32, face::Pose> = face.iter().filter(|(h, _)| head_bones.contains(h)).map(|(h, p)| (*h, *p)).collect();
+        let bind = face::bind_distance(&near, male, HEAD_BONE, transposed).unwrap_or((0.0, 0.0));
+        let mut d = bd.clone();
+        let (_, _, _, before, after, _) = retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &order)?;
+        let moved = before.iter().zip(&after).map(|(a, b)| (0..3).map(|c| (a[c] - b[c]).powi(2)).sum::<f64>().sqrt() * 1000.0).fold(0.0f64, f64::max);
+        report.push_str(&format!("  skinning moved {} vertices, the most by {moved:.2} mm\n", before.len()));
+        report.push_str(&format!("rotation {}: head bones from bind median {:.1} mm 90% {:.1} mm; skinned base head -> Jason: {}\n",
+            if transposed { "transposed" } else { "as read" }, bind.0, bind.1, stats(field::paired_distances(&field::read_head(&d, bv)?, &jason))));
+    }
+    // --face-own <the lead's own face>: how far the face moves the base head against the lead's own bones (the
+    // change the converter would add to the lead's head)
+    if let Some(own) = own {
+        let skin = |path: &str| -> Result<field::Head> {
+            let (f, o) = face::read_played_face(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
+            let to = face::targets(&f, male, HEAD_BONE, false).context("a face without the head bone")?;
+            let mut d = bd.clone();
+            retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &o)?;
+            field::read_head(&d, bv)
+        };
+        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&skin(file)?, &skin(own)?))));
+    }
+    print!("{report}");
+    std::fs::write(out.join("face_test.txt"), &report)?;
+    Ok(())
+}
+
 /// The vertices of a model as they are (every level of detail), e.g. the teeth a grill is laid over.
 /// With the bone each vertex hangs on most.
 fn model_points(d: &[u8], virt: usize) -> Result<(Vec<V3>, Vec<u32>)> {
     let mut c = d.to_vec();
     let none = HashMap::new();
-    let (_, _, _, p, _, b) = retarget(&mut c, virt, &none, &none, None, None, &Default::default(), &Default::default())?;
+    let (_, _, _, p, _, b) = retarget(&mut c, virt, &none, &none, None, None, &Default::default(), &Default::default(), &[])?;
     Ok((p, b))
 }
 
@@ -664,7 +773,7 @@ fn run() -> Result<()> {
         let v = n(3)?;
         let (from, to) = match args.get(9).map(String::as_str) { Some("f2m") => (&female, &male), Some("f2f") => (&female, &female), Some("m2m") => (&male, &male), _ => (&male, &female) };
         let teeth = match args.get(10) { Some(p) => { let (t, b) = model_points(&std::fs::read(p)?, n(11)?)?; teeth::Teeth::new(&t, &b) }, None => None };
-        let (verts, ..) = retarget(&mut d, v, from, to, teeth.as_ref(), None, &Default::default(), &Default::default())?;
+        let (verts, ..) = retarget(&mut d, v, from, to, teeth.as_ref(), None, &Default::default(), &Default::default(), &[])?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -1170,6 +1279,7 @@ fn run() -> Result<()> {
     let remap_to_f = remap_for(&mnames, &fnames);
     eprintln!("bones bound anew: {} for Jason, {} for Lucia", remap_to_m.len(), remap_to_f.len());
     let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
+    if let Some(ff) = arg(&args, "--face-test") { return face_test(&ff, arg(&args, "--face-own").as_deref(), &male, &read, &out); }
     // surface fit: the base head of the body a style was made for -> the played character's own head
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
         match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }
@@ -1424,7 +1534,7 @@ fn run() -> Result<()> {
                 for v in 0..4 {
                     let (fit, facev, rm) = match v { 1 => (Some(f), &face_all, remap), 2 => (None, &face, remap), 3 => (base_fit, &face, &no_remap), _ => (base_fit, &face, remap) };
                     let mut d = d0.clone();
-                    if let Ok((_, _, _, ab, aa, _)) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, rm) { sc[v] = repair_score(f, &ab, &aa); }
+                    if let Ok((_, _, _, ab, aa, _)) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, rm, &[]) { sc[v] = repair_score(f, &ab, &aa); }
                 }
                 // the normal way unless another one is clearly better (1 mm)
                 variant = (1..4).filter(|&v| sc[v] + 1.0 < sc[0]).min_by(|&a, &b| sc[a].partial_cmp(&sc[b]).unwrap()).unwrap_or(0);
@@ -1448,7 +1558,7 @@ fn run() -> Result<()> {
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
                 let remap = match *body { 1 => &remap_to_f, 2 => &remap_to_m, _ => &no_remap };
                 let (fit, facev, remap) = match variant { 1 => (fit_for(*body), &face_all, remap), 2 => (None, &face, remap), 3 => (fit, &face, &no_remap), _ => (fit, &face, remap) };
-                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, remap)?;
+                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, remap, &[])?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
