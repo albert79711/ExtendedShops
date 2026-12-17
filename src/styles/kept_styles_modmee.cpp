@@ -80,7 +80,7 @@ std::string trimmed_lower(std::string s)
     return s;
 }
 
-// The kits of one of the ini's lists (`key` "skip" or "add") are changed: `add` go in, `drop` come out. Every other
+// The kits of one of the ini's lists (`key` "skip", "add" or "keep") are changed: `add` go in, `drop` come out. Every other
 // line stays as it is. Returns false when there is no modmee.ini (Modmee not installed) or it cannot be written.
 bool change_ini_list(const std::string& key, const std::vector<uint32_t>& add, const std::vector<uint32_t>& drop,
                      std::vector<uint32_t>* already = nullptr)
@@ -188,13 +188,15 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     return true;
 }
 
-// The bought styles go into Modmee's add list: its look puts them on itself and keeps them
+// The bought styles go into Modmee's add list (pieces its look puts on) and its keep list (pieces Lucia wears that
+// its look keeps on her when it is built again, as at the editor's close): both are needed, its add list alone left
+// them out on Lucia (1.2.2-dev.1491)
 void put_bought_styles_into_modmee_look(uint32_t model, const std::vector<uint32_t>& bought)
 {
     if (bought.empty())
         return;
     std::vector<uint32_t> players_own;
-    if (!change_ini_list("add", bought, {}, &players_own))
+    if (!change_ini_list("add", bought, {}, &players_own) || !change_ini_list("keep", bought, {}, &players_own))
         return;
     std::vector<Entry> track = read_track(true);
     const size_t before = track.size();
@@ -208,10 +210,11 @@ void put_bought_styles_into_modmee_look(uint32_t model, const std::vector<uint32
     std::string list;
     for (const Entry& e : track)
         list += (list.empty() ? "" : " ") + hex_lower(e.second);
-    log_info(LogArea::Styles, "bought styles go into Modmee's look: its add list holds them now", {{"add", list}});
+    log_info(LogArea::Styles, "bought styles go into Modmee's look: its add and keep lists hold them now",
+             {{"add", list}});
 }
 
-// Bought styles the lead no longer keeps leave Modmee's add list again
+// Bought styles the lead no longer keeps leave Modmee's add and keep lists again
 void drop_modmee_adds_no_longer_kept()
 {
     std::vector<Entry> track = read_track(true);
@@ -229,13 +232,13 @@ void drop_modmee_adds_no_longer_kept()
             drop.push_back(e.second);
         return !kept;
     });
-    if (drop.empty() || !change_ini_list("add", {}, drop))
+    if (drop.empty() || !change_ini_list("add", {}, drop) || !change_ini_list("keep", {}, drop))
         return;
     write_track(track, true);
     std::string list;
     for (uint32_t kit : drop)
         list += (list.empty() ? "" : " ") + hex_lower(kit);
-    log_info(LogArea::Styles, "styles no longer bought left Modmee's add list", {{"add", list}});
+    log_info(LogArea::Styles, "styles no longer bought left Modmee's add and keep lists", {{"add", list}});
 }
 
 } // namespace

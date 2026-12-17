@@ -51,7 +51,7 @@ when the work touches one of them.
   afterwards stays (Nico 2026-12-15). Another mod's look keeps what it put in, but bought styles whose slot it left
   empty go into it before it is applied, else back on right after (issue 309, Nico 2026-12-17). A slot it filled with
   its own style is that mod's from then on (`g_other_mod_slots`, unequipped in the inventory so the save keeps it)
-  until the player puts a style there in a shop (Nico 2026-12-17). Modmee is the exception: its piece (one that takes a bought style's slot, or that a bought style put out of its look) goes into its ini's `skip=` list, the bought style into its `add=` list, and the bought style stays (`kept_styles_modmee.cpp`, Nico 2026-12-17). The game keeps them on only through the
+  until the player puts a style there in a shop (Nico 2026-12-17). Modmee is the exception: its piece (one that takes a bought style's slot, or that a bought style put out of its look) goes into its ini's `skip=` list, the bought style into its `add=` and `keep=` lists, and the bought style stays (`kept_styles_modmee.cpp`, Nico 2026-12-17). The game keeps them on only through the
   inventory. A kit that must be put on anew stays on until the look holding it is applied again (`g_renew_on_apply`): never take styles off first
   and wait for a load.
 - Never drop a feature or content to get around a bug.
