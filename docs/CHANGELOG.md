@@ -49,6 +49,8 @@ Restart needed: no
   - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
     has its own part of them
   - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck
+  - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
+    characters
 - **Other mods**
   - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses

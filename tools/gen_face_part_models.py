@@ -19,10 +19,12 @@ for l in open(src):
     n = l.split()[0].lower()
     # the characters' own base pieces count too: make-up kits (Lucia's 180F5310, A544DE32) carry them; the base
     # kits themselves are told apart by kit (kept_styles is_base_lash_kit / is_base_brow_kit)
-    b = re.sub(r"^player_story\d+_\d+_", "", n)
-    if re.match(r"lashes", b):
+    # Pieces of named peds carry the ped's name in front (cs_mister_mangrove_browsflat_..., u_m_m_tower_able_00_
+    # lashesnatural_..., cs_brian_heder_eyebrowsangle_...): a match only at the start left them out, so a style with
+    # them kept the base brows/lashes on under its own (two rows).
+    if re.search(r"(^|_)(eye)?lashes", n):
         lashes.add(n)
-    elif re.match(r"brows", b):
+    elif re.search(r"(^|_)(eye)?brows", n):
         brows.add(n)
 # the characters' base face models (not in convert_models.txt; their own kits are base kits, other kits carrying
 # them are make-ups such as Lucia's 180F5310 brows / A544DE32 lashes)

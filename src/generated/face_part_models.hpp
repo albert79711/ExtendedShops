@@ -17,6 +17,7 @@ struct FacePartModel {
     uint8_t body;
 };
 inline constexpr FacePartModel kFacePartModels[] = {
+    {0x2BBF9901411D672Cull, 1, 2}, // cs_mister_mangrove_lashesnatural_mr1_000_full
     {0x7C8E1653C948C451ull, 1, 1}, // lashescat_fr1_000_full
     {0xC332E51A103F0EBCull, 1, 1}, // lashescat_fr1_001_full
     {0x4DC9FBF1436EEC91ull, 1, 1}, // lashescat_fr1_002_full
@@ -41,6 +42,9 @@ inline constexpr FacePartModel kFacePartModels[] = {
     {0x2E7F8DF4DEE62C2Full, 1, 1}, // lashesopen_fr1_003_full
     {0x8EDB7A29D80DED8Dull, 1, 1}, // player_story000_00_lashesnatural_fr1_000_full
     {0xBF639A8546D0B208ull, 1, 2}, // player_story000_01_lashesnatural_mr1_000_full
+    {0x0BE0D9F75CB783C3ull, 1, 2}, // u_m_m_tower_able_00_lashesnatural_mr1_000_full
+    {0xB3D069C80A908F08ull, 1, 2}, // u_m_m_tower_able_lashesnatural_mr1_000_full
+    {0xB44C8ADAD3052153ull, 1, 2}, // u_m_m_tower_raymond_lashesnatural_mr1_000_full
     {0xD22027601ADFE592ull, 2, 1}, // browsangle_fr1_000_medium_n_full
     {0xDA7D4806D144CB42ull, 2, 2}, // browsangle_mr1_000_medium_n_full
     {0xAEFFD2A520D50845ull, 2, 2}, // browsangle_mr1_001_long_m_full
@@ -60,7 +64,11 @@ inline constexpr FacePartModel kFacePartModels[] = {
     {0x5B4462DEF38456DEull, 2, 1}, // browsround_fr1_001_short_n_full
     {0xF37EDFD9E2E60134ull, 2, 1}, // browsround_fr1_002_long_m_full
     {0x0D1E04506332C4CCull, 2, 1}, // browsround_fr1_003_short_n_full
+    {0xF29289CA829A8FA2ull, 2, 2}, // cs_brian_heder_eyebrowsangle_mr1_000_long_m_full
+    {0x0BBB1B2BD563DD7Aull, 2, 2}, // cs_mister_mangrove_browsflat_mr1_000_long_m_full
     {0x45F1A7AE9D081E38ull, 2, 1}, // player_story000_00_browsangle_fr1_000_medium_n_full
     {0x349A49614E216AB8ull, 2, 2}, // player_story000_01_browsflat_mr1_000_medium_m_full
+    {0xE660C18414081592ull, 2, 2}, // u_m_m_tower_able_browsangle_mr1_000_medium_m_full
+    {0xE64521942A373DCFull, 2, 2}, // u_m_m_tower_raymond_browsangle_mr1_000_medium_m_full
 };
 } // namespace extshops
