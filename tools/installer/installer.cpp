@@ -2114,6 +2114,7 @@ enum HotId {
     HOT_SAVES_CANCEL,   // save folder popup: Cancel
     HOT_SAVES_SKIP,     // save folder popup (at Install): install without a backup
     HOT_RECHECK,        // Overview: look at the ticked folders again
+    HOT_FOLDER_DETAILS, // Runner folders: compact rows, or with saves and path
     HOT_VISE_UPDATE_TOGGLE,  // Overview: update an older VISE to the newest
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
@@ -2159,6 +2160,7 @@ struct InstallLine {
     std::wstring text;
     bool warn = false;   // yellow "!": worth reading, not a failure
     int stage = 0;       // LineStage: the page the line belongs to
+    bool vise_tick = false;  // Overview: the Update VISE tick goes right under this line
 };
 
 enum LineStage { STAGE_INSTALL, STAGE_CHECK, STAGE_OVERVIEW };
@@ -2261,7 +2263,8 @@ struct App {
     RectF list_rect;
 
     bool install_vise = true;  // get VISE from GitHub where it is missing or too old
-    bool update_vise = false;  // also replace a VISE that works but is older than the newest (Overview, off by default)
+    bool folder_details = false;  // Runner folders: rows with saves and path (Show details)
+    bool update_vise = true;   // also replace a VISE that works but is older than the newest (Overview tick, on by default)
     bool overview_blocked = false;  // the Overview found something that stops the install (game running, no access)
     bool uninstall = false;    // the window removes the mod instead of installing it
     bool keep_settings = true; // uninstall: leave the ini, lists and converted styles
@@ -2269,6 +2272,7 @@ struct App {
     bool installing = false, installed = false;
     std::vector<int> install_targets;
     std::vector<InstallLine> lines;
+    std::vector<std::pair<int, std::wstring>> blockers;  // Overview: runner index and what stops the install there
     int failed_runners = 0;
     float log_scroll = 0, log_scroll_max = 0;
     RectF log_rect;
@@ -2969,7 +2973,7 @@ void draw_folder(Graphics& gc, float W, float H) {
                   ? page_title(gc, c, L"", kTeal, L"Runner folders",
                                L"Tick the runners to remove ExtendedShops from. Removed files go to the Recycle Bin.")
                   : page_title(gc, c, L"", kTeal, L"Runner folders",
-                               L"These runners were found on this PC. Tick each one ExtendedShops should go into.");
+                               L"Tick each runner ExtendedShops should go into.");
     if (g.uninstall) {
         // Saves remember what the character wears; styles only the mod knows can't be put back without it.
         // Height follows the wrapped text, so nothing is cut at any DPI or font.
@@ -2990,6 +2994,9 @@ void draw_folder(Graphics& gc, float W, float H) {
     float bottom = c.y + c.h - tools_h - opts_h - g.s(16);
     g.list_rect = RectF(c.x, y, c.w, bottom - y);
     panel(gc, g.list_rect);
+    // Top right above the list (Nico 2026-12-17): compact rows or with saves and the whole path.
+    float dw = g.s(20) + g.s(14) + text_width(gc, L"Show details", g_fonts.small.get()) + g.s(8);
+    option(gc, RectF(c.x + c.w - dw, y - g.s(36), dw, g.s(30)), g.folder_details, L"Show details", HOT_FOLDER_DETAILS, kText2);
 
     if (g.scanning) {
         text(gc, L"Looking for runners on this PC", g_fonts.body.get(), kText2, g.list_rect, StringAlignmentCenter,
@@ -3003,7 +3010,9 @@ void draw_folder(Graphics& gc, float W, float H) {
                            L"runner's .exe (for CNF-Larp that is the bin folder).",
              g_fonts.body.get(), kText2, r, StringAlignmentCenter, StringAlignmentCenter);
     } else {
-        float row_h = g.s(96);  // room for the whole path on two lines
+        // Compact by default: name, tested, installed version and VISE (Nico 2026-12-17: the full rows were hard to read).
+        // Show details adds the saves and the whole path, on two lines when it is long (never cut).
+        float row_h = g.folder_details ? g.s(96) : g.s(62);
         float content = row_h * g.runners.size();
         float inner_h = g.list_rect.Height - g.s(8);
         g.scroll_max = std::max(0.0f, content - inner_h);
@@ -3039,7 +3048,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
             else if (g.uninstall) add(L"Not installed");
             if (!g.uninstall && r.no_saves) add(L"No saves found");
-            else if (!g.uninstall) add(L"Saves in " + r.found_saves);
+            else if (!g.uninstall && g.folder_details) add(L"Saves in " + r.found_saves);
             if (r.running) add(L"Running");
             // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
             // path, on two lines when it is long (Nico 2026-12-15: never cut it).
@@ -3060,12 +3069,13 @@ void draw_folder(Graphics& gc, float W, float H) {
             // Where the saves are: set by hand when the Setup found none, changed when it found the wrong ones or
             // they were set before.
             std::wstring saves_link;
-            if (!g.uninstall) saves_link = r.no_saves ? L"Set save folder" : L"Change save folder";
+            if (!g.uninstall && (r.no_saves || g.folder_details)) saves_link = r.no_saves ? L"Set save folder" : L"Change save folder";
             float lw = saves_link.empty() ? 0 : text_width(gc, saves_link, g_fonts.meta.get()) + g.s(12);
             text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
                  RectF(mx, row.Y + g.s(32), right - mx - lw, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
-            text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(52), right - tx, g.s(38)), StringAlignmentNear,
-                 StringAlignmentNear);
+            if (g.folder_details)
+                text(gc, r.dir, g_fonts.meta.get(), kMuted, RectF(tx, row.Y + g.s(52), right - tx, g.s(38)), StringAlignmentNear,
+                     StringAlignmentNear);
             RectF hit = row;
             hit.Intersect(g.list_rect);
             if (usable) hot(hit, id);
@@ -3125,7 +3135,7 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
         StringFormat fmt;
         RectF bounds;
         gc.MeasureString(l.text.c_str(), (INT)l.text.size(), g_fonts.small.get(), RectF(0, 0, w - g.s(28), 10000), &fmt, &bounds);
-        return std::max(g.s(28), std::ceil(bounds.Height) + g.s(10));
+        return std::max(g.s(28), std::ceil(bounds.Height) + g.s(10)) + (l.vise_tick ? g.s(34) : 0);
     };
     float total = 0;
     int last = -1;
@@ -3158,10 +3168,20 @@ void draw_lines(Graphics& gc, const RectF& rect, int stage) {
             text(gc, L"!", g_fonts.body_semi.get(), kNote, RectF(x, ly, g.s(16), g.s(28)), StringAlignmentCenter, StringAlignmentCenter, true);
         else stroke_cross(gc, x + g.s(8), icy, g.s(14), kBad, g.s(2.5f));
         // Errors red, notes yellow (Nico 2026-12-17).
-        text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : l.warn ? kNote : kBad, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), lh - g.s(5)));
+        float text_h = lh - (l.vise_tick ? g.s(34) : 0);
+        text(gc, l.text, g_fonts.small.get(), l.ok ? kText2 : l.warn ? kNote : kBad, RectF(x + g.s(28), ly + g.s(5), w - g.s(28), text_h - g.s(5)));
+        RectF tick(x + g.s(28), ly + text_h, w - g.s(28), g.s(30));
+        if (l.vise_tick && tick.Y >= g.log_rect.Y && tick.GetBottom() <= g.log_rect.GetBottom())  // clickable only when whole
+            option(gc, tick, g.update_vise, L"Update VISE to " + widen(g.list.vise_latest) + L" (official release from GitHub; settings and scripts stay)",
+                   HOT_VISE_UPDATE_TOGGLE, kText2);
         ly += lh;
     }
     gc.ResetClip();
+    if (g.log_scroll_max > 0) {  // the same thin bar as the runner list; the mouse wheel scrolls
+        float track = inner_h - g.s(8), thumb = std::max(g.s(32), track * (inner_h / (total + g.s(8))));
+        float ty = g.log_rect.Y + g.s(12) + (track - thumb) * (g.log_scroll / g.log_scroll_max);
+        box(gc, RectF(g.log_rect.X + g.log_rect.Width - g.s(8), ty, g.s(4), thumb), 0, kControl);
+    }
 }
 
 bool has_lines(int stage, bool failed_only) {
@@ -3201,23 +3221,45 @@ void draw_check(Graphics& gc, float W, float H) {
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_CHECK);
 }
 
-// Before the install: per ticked runner what is in the way, VISE, and every other mod with what is known about it.
+float text_height(Graphics& gc, const std::wstring& t, const Font* f, float width);
+
+// What stops the install, in a red box above the list, apart from the notes (Nico 2026-12-17: closing the game is
+// critical, an untested mod is not). Returns the height used.
+float draw_blockers(Graphics& gc, const Content& c, float y) {
+    if (g.blockers.empty()) return 0;
+    float pad = g.s(16), tx = c.x + pad + g.s(30), tw = c.w - pad * 2 - g.s(30), gap = g.s(6);
+    float h = pad * 2 + g.s(26);
+    std::vector<std::wstring> texts;
+    for (const auto& [idx, text] : g.blockers) {
+        texts.push_back((g.install_targets.size() > 1 ? g.runners[idx].name + L": " : L"") + text);
+        h += gap + std::ceil(text_height(gc, texts.back(), g_fonts.small.get(), tw));
+    }
+    Color fill(48, kBad.GetR(), kBad.GetG(), kBad.GetB());
+    box(gc, RectF(c.x, y, c.w, h), g.s(6), fill, &kBad);
+    box(gc, RectF(c.x, y, g.s(4), h), 0, kBad);
+    stroke_cross(gc, c.x + pad + g.s(10), y + pad + g.s(13), g.s(16), kBad, g.s(3));
+    text(gc, L"Install can't start yet", g_fonts.body_semi.get(), kBad, RectF(tx, y + pad, tw, g.s(26)), StringAlignmentNear,
+         StringAlignmentCenter, true);
+    float ty = y + pad + g.s(26);
+    for (const auto& t : texts) {
+        float th = std::ceil(text_height(gc, t, g_fonts.small.get(), tw));
+        text(gc, t, g_fonts.small.get(), kText, RectF(tx, ty + gap, tw, th + g.s(2)));
+        ty += gap + th;
+    }
+    return h + g.s(14);
+}
+
+// Before the install: what stops it (red box), then per ticked runner VISE and every other mod with what is known.
 void draw_overview(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool notes = has_lines(STAGE_OVERVIEW, false);
     float y = page_title(gc, c, g.overview_blocked ? L"Something is in the way" : notes ? L"Ready, with notes" : L"Ready to install",
                          g.overview_blocked ? kBad : kTeal, L"Overview",
-                         g.overview_blocked ? L"Fix the lines marked Before Install, then press Check again"
+                         g.overview_blocked ? L"Fix what the red box says, then press Check again"
                          : notes            ? L"Other mods in your runners and what is known about them. Nothing changes until Install"
                                             : L"Nothing in the way. Nothing changes until you press Install");
-    bool behind = false;
-    for (int i : g.install_targets) behind |= vise_is_behind(g.runners[i]);
-    float opts_h = behind ? g.s(40) + g.s(12) : 0;
-    draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y - opts_h), STAGE_OVERVIEW);
-    if (behind)
-        option(gc, RectF(c.x, c.y + c.h - g.s(40), c.w, g.s(40)), g.update_vise,
-               L"Update VISE to " + widen(g.list.vise_latest) + L" (official release from GitHub; settings and scripts stay)",
-               HOT_VISE_UPDATE_TOGGLE, kText2);
+    y += draw_blockers(gc, c, y);
+    draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_OVERVIEW);
 }
 
 // Action bar: the main action on the right, back/secondary next to it.
@@ -4201,6 +4243,7 @@ std::wstring space_problem(const Runner& r) {
 
 void fill_overview() {
     std::erase_if(g.lines, [](const InstallLine& l) { return l.stage == STAGE_OVERVIEW; });
+    g.blockers.clear();
     g.overview_blocked = false;
     auto programs = running_programs();
     for (int idx : g.install_targets) {
@@ -4210,7 +4253,7 @@ void fill_overview() {
             g.lines.push_back(InstallLine{idx, ok, text, warn, STAGE_OVERVIEW});
         };
         auto block = [&](const std::wstring& text) {
-            line(false, L"Before Install: " + text);
+            g.blockers.emplace_back(idx, text);
             g.overview_blocked = true;
         };
         // 1. Nothing may run from the folder: the game holds the mod, the converter writes into it, VISE's own installer
@@ -4235,29 +4278,36 @@ void fill_overview() {
             std::wstring have = r.vise ? L"VISE " + (r.vise_version.empty() ? std::wstring(L"here") : widen(r.vise_version)) + L" is too old" : L"No VISE here";
             if (g.install_vise) line(true, have + L": the newest VISE" + (g.list.vise_latest.empty() ? L"" : L" (" + widen(g.list.vise_latest) + L")") + L" gets installed");
             else line(false, have + L": the mod won't run until you install VISE " + widen(kMinVise) + L" or newer", true);
-        } else if (vise_is_behind(r))
+        } else if (vise_is_behind(r)) {
             line(true, L"VISE " + widen(r.vise_version) + L" works. VISE " + widen(g.list.vise_latest) +
-                           (g.update_vise ? L" gets installed (Update VISE is ticked)" : L" is out: tick Update VISE below to get it"));
+                           (g.update_vise ? L" gets installed" : L" is out"));
+            g.lines.back().vise_tick = true;
+        }
         else line(true, L"VISE " + widen(r.vise_version) + (g.list.vise_latest.empty() ? L"" : L", the newest"));
-        // 4. Every other mod in the folder.
+        // 4. Every other mod in the folder: each clash on its own line (it needs doing something), the untested and the
+        //    working ones each in one line of names (Nico 2026-12-17: one line per mod was hard to read).
         auto mods = mods_in(g.list, r.dir);
         if (mods.empty()) line(true, L"No other mods in this folder");
+        std::wstring works, untested;
+        int untested_count = 0;
         for (const auto& m : mods) {
-            std::wstring files = L" (" + joined_files(m) + L")";
-            std::wstring why = m.why;
-            if (!why.empty()) why[0] = towupper(why[0]);
             bool old_name = false;  // the install moves the old AllStyles.asi aside by itself
             for (const auto& f : m.files) old_name |= lower(f) == L"plugins\\allstyles.asi";
-            if (m.fit == ModFit::works)
-                line(true, m.name + files + L": works with ExtendedShops" + (why.empty() ? L"" : L". " + why));
-            else if (old_name)
-                line(false, m.name + files + L": it changes the same shops. Install moves it to plugins\\.disabled", true);
-            else if (m.fit == ModFit::clashes)
-                line(false, m.name + files + L": " + (m.why.empty() ? std::wstring(L"known to clash with ExtendedShops") : m.why));
+            if (m.fit == ModFit::works) works += (works.empty() ? L"" : L", ") + m.name;
+            else if (m.fit == ModFit::untested) {
+                untested += (untested.empty() ? L"" : L", ") + m.name;
+                ++untested_count;
+            } else if (old_name)
+                line(false, m.name + L" (" + joined_files(m) + L"): it changes the same shops. Install moves it to plugins\\.disabled", true);
             else
-                line(false, m.name + files + L": not tested with ExtendedShops yet. Usually fine; if the shops act up, try without it",
-                     true);
+                line(false, m.name + L" (" + joined_files(m) + L"): " +
+                                (m.why.empty() ? std::wstring(L"known to clash with ExtendedShops") : m.why));
         }
+        if (!untested.empty())
+            line(false, L"Not tested with ExtendedShops yet: " + untested + L". Usually fine; if the shops act up, try without " +
+                            (untested_count == 1 ? L"it" : L"them"),
+                 true);
+        if (!works.empty()) line(true, L"Works with ExtendedShops: " + works);
     }
     g.log_scroll = 0;
 }
@@ -4637,6 +4687,7 @@ void on_click(int id) {
         fill_overview();
         break;
     case HOT_RECHECK: fill_overview(); break;
+    case HOT_FOLDER_DETAILS: g.folder_details = !g.folder_details; break;
     case HOT_VISE: open_url(kViseUrl); break;
     case HOT_REPO: open_url(kRepoUrl); break;
     case HOT_ISSUE: open_url((std::wstring(kRepoUrl) + L"/issues/new?template=bug_report.yml&version=" + kVersion).c_str()); break;

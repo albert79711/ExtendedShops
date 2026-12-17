@@ -9,17 +9,18 @@ each with a line about a feature (click for the next one, the mouse on it holds 
 1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.5.0+), where it was tested and
    that settings are kept.
 2. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
-   "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
+   "Add folder" for any other folder and "Search again". Rows are compact (name, Tested/Untested, installed version,
+   VISE); **Show details** (top right above the list) adds the saves (with Change save folder) and the whole path. Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
    in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
    When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too. A VISE older than the newest
    on GitHub shows "<newest> is out" next to its version.
 3. **Overview**: before anything changes, per ticked runner:
-   - what stops the install, marked "Before Install": the runner or the converter (`esconvert.exe`) running from the
+   - what stops the install, in a red box above the list (apart from the yellow notes): the runner or the converter (`esconvert.exe`) running from the
      folder, no write access (with the fix: Program Files needs "Run as administrator", Windows' Controlled folder
      access needs the Setup allowed), too little space for the mod and the save backup. **Install** stays off until
      **Check again** finds nothing in the way, and Install looks once more itself;
-   - VISE: installed when missing or too old, and an **Update VISE to <newest>** tick (off by default) when GitHub has
+   - VISE: installed when missing or too old, and right under its line an **Update VISE to <newest>** tick (on by default) when GitHub has
      a newer one;
    - every other mod in the folder, the way its loader sees it: `.asi` in `plugins\` (VISE), `.luau` in `scripts\`
      (VISE's Luau), `.dll`/`.asi` in `mods\` (larp's own loader), `.asi` next to the runner, and an Ultimate ASI
