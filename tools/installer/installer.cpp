@@ -543,6 +543,7 @@ struct Runner {
     bool unsupported = false; // known not to work (runners.ini "supported = no")
     bool no_saves = false;    // no saves in any "saves" place of runners.ini: the install can't back them up
     std::wstring own_saves;   // the save folder the player set for this runner, empty if none
+    std::wstring found_saves; // the save folder the backup uses first (set by hand or found), empty if none
 };
 
 // The mod's version as stored in its .asi: a lone "1.0.31" or "1.1.0-dev.51" string. The .asi also holds the oldest
@@ -1500,7 +1501,9 @@ std::vector<std::wstring> save_folders(const RunnerList& list, const Runner& r) 
 
 // Fills in where the runner's saves are, for the Runner folders page.
 void read_save_state(const RunnerList& list, Runner& r) {
-    r.no_saves = save_folders(list, r).empty();
+    auto folders = save_folders(list, r);
+    r.no_saves = folders.empty();
+    r.found_saves = folders.empty() ? std::wstring() : folders.front();
     r.own_saves = own_save_folder(r.dir);
 }
 
@@ -2274,8 +2277,10 @@ struct App {
     std::wstring update_error;         // what the popup says when the update failed
     bool install_after_update = false; // Install was pressed while the check ran: install once it has answered
 
-    // The save folder popup: the player sets where a runner's saves are when the Setup found none.
+    // The save folder popup: the player sets where a runner's saves are, when the Setup found none or found the
+    // wrong ones.
     std::wstring saves_dir;            // runner folder it is open for; empty = closed
+    std::wstring saves_found;          // the folder the Setup found by itself (none set by hand), empty if none
     std::wstring saves_name;           // that runner's shown name
     bool saves_at_install = false;     // opened by Install: closing it with a folder or "without backup" installs
     std::wstring saves_error;          // why the typed folder can't be used
@@ -3033,7 +3038,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             else if (r.es_installed) add(r.es_version.empty() ? L"Installed" : L"Installed " + widen(r.es_version));
             else if (g.uninstall) add(L"Not installed");
             if (!g.uninstall && r.no_saves) add(L"No saves found");
-            else if (!g.uninstall && !r.own_saves.empty()) add(L"Saves in " + r.own_saves);
+            else if (!g.uninstall) add(L"Saves in " + r.found_saves);
             if (r.running) add(L"Running");
             // Line 1: the fork with its version, VISE on the right. Line 2: the rest of the status. Then the whole
             // path, on two lines when it is long (Nico 2026-12-15: never cut it).
@@ -3051,10 +3056,10 @@ void draw_folder(Graphics& gc, float W, float H) {
                 const Color& pc = r.unsupported ? kBad : r.tested ? kGood : kWarn;
                 mx += pill(gc, label, pc, tx, row.Y + g.s(31)) + g.s(10);
             }
-            // Where the saves are: set by hand when the Setup found none, or changed when set before.
+            // Where the saves are: set by hand when the Setup found none, changed when it found the wrong ones or
+            // they were set before.
             std::wstring saves_link;
-            if (!g.uninstall && r.no_saves) saves_link = L"Set save folder";
-            else if (!g.uninstall && !r.own_saves.empty()) saves_link = L"Change save folder";
+            if (!g.uninstall) saves_link = r.no_saves ? L"Set save folder" : L"Change save folder";
             float lw = saves_link.empty() ? 0 : text_width(gc, saves_link, g_fonts.meta.get()) + g.s(12);
             text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
                  RectF(mx, row.Y + g.s(32), right - mx - lw, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
@@ -3612,7 +3617,10 @@ void draw_saves_popup(Graphics& gc, float W, float H) {
         g.saves_at_install
             ? L"No saves of " + g.saves_name + L" were found in the usual places, so the Setup can't back them up before "
                   L"it installs the mod. Set the folder that holds them, or install without a backup if you have no saves yet."
-            : L"The Setup backs up the saves of " + g.saves_name + L" before each install. Set the folder that holds them.";
+        : g.saves_found.empty()
+            ? L"The Setup backs up the saves of " + g.saves_name + L" before each install. Set the folder that holds them."
+            : L"The Setup backs up the saves of " + g.saves_name + L" before each install and found them in " +
+                  g.saves_found + L". If your saves are somewhere else, set that folder.";
     std::wstring hint = L"Larp and its forks keep saves in data\\<number>\\saves (Vodka: %LOCALAPPDATA%\\larp\\data). Pick "
                         L"the data folder, the number folder or saves itself. An empty field forgets a folder set earlier.";
     const float icon = g.s(54), head_x = icon + g.s(16), head_w = tw - head_x, field_h = g.s(42);
@@ -3961,7 +3969,9 @@ void open_saves_popup(const Runner& r, bool at_install) {
         SendMessageW(g.saves_edit, WM_SETFONT, reinterpret_cast<WPARAM>(g.saves_font), TRUE);
         SendMessageW(g.saves_edit, EM_SETLIMITTEXT, 1024, 0);
     }
-    SetWindowTextW(g.saves_edit, r.own_saves.c_str());
+    // a folder set by hand shows as it was typed; else the one the Setup found, so the player sees what it uses
+    g.saves_found = r.own_saves.empty() ? r.found_saves : std::wstring();
+    SetWindowTextW(g.saves_edit, (r.own_saves.empty() ? r.found_saves : r.own_saves).c_str());
     redraw();
     UpdateWindow(g.hwnd);  // places the field
     SetFocus(g.saves_edit);
@@ -3970,6 +3980,7 @@ void open_saves_popup(const Runner& r, bool at_install) {
 
 void close_saves_popup() {
     g.saves_dir.clear();
+    g.saves_found.clear();
     g.saves_error.clear();
     if (g.saves_edit) ShowWindow(g.saves_edit, SW_HIDE);
     SetFocus(g.hwnd);
@@ -4002,8 +4013,10 @@ void use_saves_field() {
             return;
         }
     }
+    // the folder the Setup found anyway: nothing to remember, so a later move of the runner's saves is still found
+    bool same_as_found = !g.saves_found.empty() && lower(normalize(data)) == lower(normalize(g.saves_found));
     std::wstring err;
-    if (!remember_own_save_folder(g.saves_dir, data, err)) {
+    if (!same_as_found && !remember_own_save_folder(g.saves_dir, data, err)) {
         g.saves_error = L"Could not remember the folder: " + err;
         redraw();
         return;

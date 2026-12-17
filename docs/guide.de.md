@@ -64,7 +64,8 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 > **Save backups** auf der letzten Seite öffnet den Ordner). Findet das Setup keine Spielstände, fragt es beim Klick
 > auf Install nach ihrem Ordner: eintippen oder einfügen, mit **Browse** auswählen (den Ordner `data`, den
 > Nummern-Ordner darin oder `saves` selbst) oder ohne Sicherung installieren. **Set save folder** in der Zeile eines
-> Runners geht jederzeit; das Setup merkt sich den Ordner für die nächste Installation. Runner fehlt?
+> Runners geht jederzeit, und **Change save folder** zeigt den gefundenen Ordner und lässt dich einen anderen wählen; das
+> Setup merkt sich den Ordner für die nächste Installation. Runner fehlt?
 > **Runner settings (runners.ini)** auf der Seite Runner folders öffnet deine eigene Runner-Liste im Editor: Runner
 > oder Suchordner eintragen, speichern, dann **Search again**. [So liest sich runners.ini](../tools/installer/README.md#finding-runners-runnersini)
 
