@@ -725,8 +725,8 @@ bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
 namespace {
 // The skeleton, found the way Modmee finds it (credited in THIRD_PARTY_NOTICES): the ped's virtual function at
 // vtable + 0xA8 gives the skeleton object; its pose (0x30 bytes a bone: rotation, position, size, each a vector of
-// four floats) is at [+0], its data (the file's skeleton, bones of 0x50 bytes, name hash at +0x1C, count at +0x6C)
-// at [+8], the pose count at +0x1D8. The bone's rest values are read the same way from its file entry.
+// four floats) is at [+0], the pose count at +0x1D8 ([+8] points back into the ped, not to the skeleton data). The
+// bone's rest values are read the same way from its entry in the skeleton data.
 constexpr uintptr_t kGameImageSize = 0x0B06D000;
 constexpr size_t kPoseStride = 0x30, kBoneStride = 0x50;
 constexpr uintptr_t kPlayerPedRva = 0x0AB56E38; // the player's ped, where Modmee takes it from
@@ -740,6 +740,39 @@ void read_pose(const uint8_t* at, float (&out)[10])
     for (int i = 0; i < 3; ++i) {
         out[4 + i] = v[4 + i];
         out[7 + i] = v[8 + i];
+    }
+}
+} // namespace
+
+namespace {
+// The pose list is the skeleton pieces one after another (dev.631 dump, CNF 12-17: 7 pieces of 560, 69, 51, 43, 34,
+// 16 and 5 bones = 778 poses): [skeleton + 0x14] pieces, their skeleton data at +0x18 + 8 * i, each laid out as the
+// files are (bones +0x28, stride 0x50, name hash +0x1C, count u16 +0x6C). The first piece is the body.
+void read_bone_names(const uint8_t* skeleton, SkeletonReading& out)
+{
+    uint32_t pieces = 0;
+    if (!read_at(skeleton + 0x14, pieces) || pieces > 32)
+        return;
+    uint32_t at = 0;
+    for (uint32_t p = 0; p < pieces && at < out.bones.size(); ++p) {
+        const uint8_t* data = nullptr;
+        const uint8_t* bones = nullptr;
+        uint16_t n = 0;
+        if (!read_at(skeleton + 0x18 + 8 * p, data) || !data || !read_at(data + 0x28, bones) ||
+            !read_at(data + 0x6C, n) || !bones)
+            return;
+        if (p == 0)
+            out.data = reinterpret_cast<uintptr_t>(data);
+        n = static_cast<uint16_t>(std::min<size_t>(n, out.bones.size() - at));
+        if (!readable_remembered(bones, n * kBoneStride))
+            return;
+        for (uint16_t i = 0; i < n; ++i) {
+            BonePose& b = out.bones[at + i];
+            std::memcpy(&b.hash, bones + i * kBoneStride + 0x1C, sizeof b.hash);
+            read_pose(bones + i * kBoneStride, b.rest);
+        }
+        at += n;
+        out.data_count = at;
     }
 }
 } // namespace
@@ -772,34 +805,22 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
     const GameCallMark mark("game", "skeleton of ped");
     const auto* skeleton = reinterpret_cast<const uint8_t* (*)(const uint8_t*)>(function)(object);
     const uint8_t* pose = nullptr;
-    const uint8_t* data = nullptr;
-    const uint8_t* bones = nullptr;
-    uint16_t data_count = 0;
     if (!skeleton)
         return fail("skeleton object");
-    if (!read_at(skeleton, pose) || !read_at(skeleton + 8, data) || !read_at(skeleton + 0x1D8, out.pose_count) || !pose)
+    if (!read_at(skeleton, pose) || !read_at(skeleton + 0x1D8, out.pose_count) || !pose)
         return fail("pose pointer");
     out.skeleton = reinterpret_cast<uintptr_t>(skeleton);
-    out.data = reinterpret_cast<uintptr_t>(data);
     read_at(skeleton + 0x14, out.words[0]);
     read_at(skeleton + 0x1D0, out.words[1]);
     read_at(skeleton + 0x1D4, out.words[2]);
     out.words[3] = out.pose_count;
-    if (data && read_at(data + 0x28, bones) && read_at(data + 0x6C, data_count))
-        out.data_count = data_count;
     const uint32_t count = std::min<uint32_t>(out.pose_count, 2048);
     if (!count || !readable_remembered(pose, count * kPoseStride))
         return fail("bone count or pose list");
-    const bool has_names = bones && data_count >= count && readable_remembered(bones, count * kBoneStride);
     out.bones.resize(count);
-    for (uint32_t i = 0; i < count; ++i) {
-        BonePose& b = out.bones[i];
-        if (has_names) {
-            std::memcpy(&b.hash, bones + i * kBoneStride + 0x1C, sizeof b.hash);
-            read_pose(bones + i * kBoneStride, b.rest);
-        }
-        read_pose(pose + i * kPoseStride, b.now);
-    }
+    for (uint32_t i = 0; i < count; ++i)
+        read_pose(pose + i * kPoseStride, out.bones[i].now);
+    read_bone_names(skeleton, out);
     return true;
 }
 

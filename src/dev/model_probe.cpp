@@ -210,44 +210,6 @@ void write_controls(FILE* f, const Seen& s)
 
 // The skeleton beside the body controls: every bone on the first reading (to check the layout), afterwards the
 // bones that stand away from their file's rest values (the face shape, and what an animation moves right now).
-// Where the bone names are is not known yet ([skeleton + 8] points into the ped): the skeleton object's first 0x200
-// bytes and what each pointer in them points to, two levels deep, once per session, to find the bone hash list.
-void dump_memory_line(FILE* f, const char* indent, uintptr_t at, size_t qwords)
-{
-    const auto* p = reinterpret_cast<const uint64_t*>(at);
-    std::fprintf(f, "%s%llX:", indent, static_cast<unsigned long long>(at));
-    for (size_t i = 0; i < qwords; ++i)
-        std::fprintf(f, " %016llX", static_cast<unsigned long long>(p[i]));
-    std::fprintf(f, "\n");
-}
-
-bool is_readable_pointer(uint64_t v, size_t bytes)
-{
-    return v >= 0x10000 && v < 0x7FFFFFFF0000ull && (v & 7) == 0 &&
-           readable_remembered(reinterpret_cast<const void*>(v), bytes);
-}
-
-void write_skeleton_memory(FILE* f, uintptr_t skeleton)
-{
-    constexpr size_t kTop = 0x200 / 8, kInner = 0x100 / 8, kDeep = 0x80 / 8;
-    if (!is_readable_pointer(skeleton, kTop * 8))
-        return;
-    std::fprintf(f, "skeleton memory (qwords; each pointer's target below it, two levels):\n");
-    const auto* top = reinterpret_cast<const uint64_t*>(skeleton);
-    for (size_t i = 0; i < kTop; ++i) {
-        std::fprintf(f, "+%03zX %016llX\n", i * 8, static_cast<unsigned long long>(top[i]));
-        if (i == 0 || !is_readable_pointer(top[i], kInner * 8)) // +0 is the pose list, already written
-            continue;
-        dump_memory_line(f, "    ", top[i], kInner);
-        const auto* inner = reinterpret_cast<const uint64_t*>(top[i]);
-        for (size_t k = 0; k < kInner; ++k)
-            if (is_readable_pointer(inner[k], kDeep * 8)) {
-                std::fprintf(f, "      +%02zX ", k * 8);
-                dump_memory_line(f, "", inner[k], kDeep);
-            }
-    }
-}
-
 void write_skeleton(const Seen& s, const std::string& why, bool all)
 {
     SkeletonReading r;
@@ -273,8 +235,6 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
     std::fprintf(f, "skeleton %llX data %llX  pose count %u  data count %u\n",
                  static_cast<unsigned long long>(r.skeleton), static_cast<unsigned long long>(r.data), r.pose_count,
                  r.data_count);
-    if (all)
-        write_skeleton_memory(f, r.skeleton);
     std::fprintf(f, "index hash: rest rot x y z w pos x y z size x y z | now (same)\n");
     for (size_t i = 0; i < r.bones.size(); ++i) {
         const BonePose& b = r.bones[i];
