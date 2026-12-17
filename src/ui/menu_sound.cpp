@@ -150,7 +150,9 @@ void menu_sound(MenuSound cue)
         return;
     }
     if (g_on && i >= 0 && i < kCues && g_pairs[i].feedback) {
-        trigger_menu_feedback_sound(g_pairs[i].set, g_pairs[i].sound); // the game plays it, also in its pause menu
+        // The game plays it, also in its pause menu; where its slot is not found the mod's own tone stands in.
+        if (!trigger_menu_feedback_sound(g_pairs[i].set, g_pairs[i].sound))
+            play_own_tone(cue);
         return;
     }
     const uint64_t now = GetTickCount64() & 0x00FFFFFFFFFFFFFFull;

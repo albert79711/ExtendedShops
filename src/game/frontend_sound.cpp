@@ -249,7 +249,8 @@ bool trigger_menu_feedback_sound(uint32_t set_hash, uint32_t sound_hash)
     if (!manager || !readable(manager + kFeedbackSlot, 8, true))
         return false;
     // One 8-byte write, as the game's own trigger does: the interface's update plays it on its own thread.
-    const uint64_t pair = uint64_t(sound_hash) << 32 | set_hash;
+    // The low half is the sound, the high half its set (the pause menu's log: NAV_DOWN low, PAUSE_MENU_SOUNDSET high).
+    const uint64_t pair = uint64_t(set_hash) << 32 | sound_hash;
     reinterpret_cast<std::atomic<uint64_t>*>(manager + kFeedbackSlot)->store(pair, std::memory_order_release);
     return true;
 }
