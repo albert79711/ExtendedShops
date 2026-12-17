@@ -126,7 +126,7 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 > **Protagonist Swap:** in seinem F5-Menü unter der Figur **Body: Lucia's own** und **Wardrobe: On** einstellen, dann einmal
 > speichern und laden. Mit Body: theirs lässt er die Shops des Spiels aus. Zwischen zwei Figuren in seinem Menü etwa
 > eine Sekunde warten, schnelles Wählen kann das Spiel in Protagonist Swap abstürzen lassen. **Modmee Character Editor:** Unterstützung
-> wird erwartet und hängt vom Entwickler von Modmee ab. [Andere Mods im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
+> wird erwartet und hängt vom Entwickler von Modmee ab. [Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap) · [Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee) im Wiki
 
 <a name="bekannte-probleme"></a>
 
@@ -177,7 +177,9 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
-| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Protagonist Swap, Modmee, Charakter-Editoren, Trainer, vise-menu |
+| **[Protagonist Swap](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Protagonist-Swap)** | Eine andere Story-Figur spielen: Einstellungen, Bilder, Grenzen |
+| **[Modmee](https://github.com/iMex6K/ExtendedShops/wiki/Mit-Modmee)** | Modmee Character Editor: Unterstützung, Vorschauen, Gesichter |
+| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
 | **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), selbst bauen |
 
 <sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. Quellcode einsehbar, aber nicht Open Source: [PolyForm Strict 1.0.0](../LICENSE), kostenlos spielen, Quellcode lesen, keine Re-Uploads oder geänderten Kopien; [Nutzungsbedingungen](TERMS.de.md) ([English](TERMS.md)) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).

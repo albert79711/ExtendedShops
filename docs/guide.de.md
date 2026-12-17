@@ -14,6 +14,8 @@ und wie der Mod innen funktioniert. Die Kurzfassung steht in der [README](README
 - [Screenshots](#screenshots)
 - [Funktionen](#funktionen): [In den Shops](#in-den-shops) · [NPC-Styles](#npc-styles) · [Passend für deinen Körper](#passend-für-deinen-körper) · [Zufalls-Look](#zufalls-look) · [Mod-Styles wieder entfernen](#mod-styles-wieder-entfernen)
 - [Einstellungen](#einstellungen): [Das Menü des Mods](#das-menü-des-mods) · [Schalter](#schalter) · [Texte](#texte) · [Logo und Symbol](#logo-und-symbol) · [Dateien](#dateien) · [Logs](#logs)
+- [Protagonist Swap](#protagonist-swap)
+- [Modmee](#modmee)
 - [Andere Mods](#andere-mods)
 - [Bekannte Probleme](#bekannte-probleme)
 - [Styles sortieren helfen](#sortieren-helfen): [Sortieren](#styles-in-die-richtigen-tabs-sortieren) · [Kopien finden](#gleich-aussehende-styles-finden) · [Einschicken](#deine-sortierung-einschicken)
@@ -632,6 +634,53 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 `level` (`info`, `warn`, `error`), `debug_areas` / `trace_areas` (mit `developer=1`: `all` oder eine Liste wie
 `styles,convert`), `archive_days`, `archive_mb`.
 
+<a name="protagonist-swap"></a>
+
+<img src="images/readme/section-protagonist-swap.de.jpg" alt="Protagonist Swap" width="100%">
+
+**Protagonist Swap** (eine andere Story-Figur statt Lucia oder Jason spielen): läuft mit diesen Einstellungen in
+seinem F5-Menü, unter der Figur:
+- **Body: Lucia's own** (oder Jason's own): ihr Körper im Look der Figur. Mit **Body: theirs** benutzt Protagonist Swap den
+  Kleiderschrank, den Friseur und die Shops des Spiels gar nicht, dort lässt sich dann nichts kaufen oder ansehen.
+- **Wardrobe: On**. Mit Off lässt Protagonist Swap das Outfit aus seinem Menü an und die Vorschauen der Shops
+  erscheinen nicht.
+- Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
+  laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
+- Immer nur eine Figur wählen und etwa eine Sekunde warten, bis der Wechsel fertig ist: mehrere schnell
+  hintereinander können das Spiel in Protagonist Swap abstürzen lassen ([Bekannte Probleme](#bekannte-probleme)).
+
+Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
+an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
+Figur ihre eigene Frisur, ihren Bart und ihr Make-up zurück. Hat
+die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
+im Menü des Mods).
+
+<p align="center">
+  <img src="images/shots/other-mods-raul.jpg" alt="Raul aus Protagonist Swap mit einer NPC-Haarfarbe" width="49%">
+  <img src="images/shots/other-mods-vicki.jpg" alt="Vicki aus Protagonist Swap mit einer NPC-Frisur" width="49%"><br>
+  <sub>Raul und Vicki aus Protagonist Swap mit Styles aus ExtendedShops</sub>
+</p>
+
+**Grenzen von Protagonist Swap** (kommen nicht von ExtendedShops):
+
+- Nicht jede Figur geht überall, zum Beispiel im Tattoo-Studio: bei manchen Figuren von Jason (z. B. Raul)
+  zeigen die Vorschauen dort den einfachen Look der Figur ohne gekaufte Styles oder Grillz.
+- Schnelles Durchschalten der Figuren im F5-Menü kann das Spiel abstürzen lassen. Warte etwa eine Sekunde pro Wahl.
+
+<a name="modmee"></a>
+
+<img src="images/readme/section-modmee.de.jpg" alt="Modmee" width="100%">
+
+**Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt
+immer wieder seinen eigenen gespeicherten Look an, deshalb kann ein Style, den du kaufst, während es dich anzieht,
+wieder abgehen. ExtendedShops bietet dafür die [Mod-Schnittstelle](#mod-api); sobald Modmee die gekauften Styles
+dort liest, bleiben sie an.
+
+Zeigt der Friseur mit einer Modmee-Figur auf Lucia keine Vorschau der Frisuren, trag in Modmees `modmee.ini` die Zeile
+`dress_gate=0` ein: sonst ersetzt Modmee jedes Outfit, das das Spiel der Vorschau-Figur des Shops anzieht. Hat die
+Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces** im
+Menü des Mods).
+
 <a name="andere-mods"></a>
 
 <img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
@@ -644,33 +693,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
   Platz frei lässt. Einen Platz, den ein anderer Mod mit etwas Eigenem belegt, übernimmt dieser Mod ab dann, auch nach
   dem Laden des Spielstands: ExtendedShops zieht dort nichts mehr an und kümmert sich weiter um alle anderen Plätze.
   Der Style bleibt deiner; ziehst du ihn im Shop wieder an oder kaufst ihn neu, gehört der Platz wieder ExtendedShops.
-- **Protagonist Swap** (eine andere Story-Figur statt Lucia oder Jason spielen): läuft mit diesen Einstellungen in
-  seinem F5-Menü, unter der Figur:
-  - **Body: Lucia's own** (oder Jason's own): ihr Körper im Look der Figur. Mit **Body: theirs** benutzt Protagonist Swap den
-    Kleiderschrank, den Friseur und die Shops des Spiels gar nicht, dort lässt sich dann nichts kaufen oder ansehen.
-  - **Wardrobe: On**. Mit Off lässt Protagonist Swap das Outfit aus seinem Menü an und die Vorschauen der Shops
-    erscheinen nicht.
-  - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
-    laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
-  - Immer nur eine Figur wählen und etwa eine Sekunde warten, bis der Wechsel fertig ist: mehrere schnell
-    hintereinander können das Spiel in Protagonist Swap abstürzen lassen ([Bekannte Probleme](#bekannte-probleme)).
-
-  Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
-  an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
-  Figur ihre eigene Frisur, ihren Bart und ihr Make-up zurück. Hat
-  die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
-  im Menü des Mods).
-
-  <p align="center">
-    <img src="images/shots/other-mods-raul.jpg" alt="Raul aus Protagonist Swap mit einer NPC-Haarfarbe" width="49%">
-    <img src="images/shots/other-mods-vicki.jpg" alt="Vicki aus Protagonist Swap mit einer NPC-Frisur" width="49%"><br>
-    <sub>Raul und Vicki aus Protagonist Swap mit Styles aus ExtendedShops</sub>
-  </p>
-
-- **Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt
-  immer wieder seinen eigenen gespeicherten Look an, deshalb kann ein Style, den du kaufst, während es dich anzieht,
-  wieder abgehen. ExtendedShops bietet dafür die [Mod-Schnittstelle](#mod-api); sobald Modmee die gekauften Styles
-  dort liest, bleiben sie an.
+- **Protagonist Swap** und **Modmee** haben je ein eigenes Kapitel: [Protagonist Swap](#protagonist-swap),
+  [Modmee](#modmee).
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
   sie kommen sich auch nicht in die Quere.
 - **Andere Mods, die die Textsuche des Spiels hooken** (und andere Hooks anderer Mods), werden verkettet, nicht

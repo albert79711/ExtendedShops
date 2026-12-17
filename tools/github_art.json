@@ -129,6 +129,24 @@
       ]
     },
     {
+      "file": "protagonist-swap",
+      "title_en": "Protagonist Swap",
+      "title_de": "Protagonist Swap",
+      "scene": [
+        "hero",
+        1.0
+      ]
+    },
+    {
+      "file": "modmee",
+      "title_en": "Modmee",
+      "title_de": "Modmee",
+      "scene": [
+        "presets",
+        1.0
+      ]
+    },
+    {
       "file": "other-mods",
       "title_en": "Other mods",
       "title_de": "Andere Mods",

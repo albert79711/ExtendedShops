@@ -116,6 +116,7 @@
     <a class="side-item" href="#screenshots"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-9 8"/></svg><span>Screenshots</span></a>
     <a class="side-item" href="#presets"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><circle cx="5" cy="15" r="2.2" fill="currentColor"/><circle cx="12" cy="8" r="2.2" fill="currentColor"/><circle cx="19" cy="13" r="2.2" fill="currentColor"/></svg><span>Presets</span></a>
     <a class="side-item" href="#install"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Install</span></a>
+    <a class="side-item" href="#character-swap"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="3"/><circle cx="16" cy="16" r="3"/><path d="M14 5h4v4M18 5l-4 4M10 19H6v-4M6 19l4-4"/></svg><span>Other characters</span></a>
     <a class="side-item" href="#new"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 14.5 9 21 9.5 16 14l1.6 6.5L12 17l-5.6 3.5L8 14 3 9.5 9.5 9z"/></svg><span>What's new</span></a>
     <a class="side-item" href="#known-issues"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/></svg><span>Known issues</span></a>
     <a class="side-item" href="#upcoming"><svg viewBox="0 0 24 24" class="side-icon" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span>Upcoming</span></a>
@@ -354,6 +355,30 @@
 </div>
 </section>
 
+<!-- Character swap mods: Protagonist Swap and Modmee, with Nico's pictures of Raul and Vicki -->
+<section id="character-swap" class="column pt-20">
+  <div class="title-chip title-chip-small"><h2 class="section-title">Other characters</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
+  <p class="lead">Play as someone else: ExtendedShops supports other characters. Bought styles go onto the character
+    you play and stay on through saving and loading.</p>
+  <div class="mt-8 grid gap-4 md:grid-cols-2">
+    <figure class="card overflow-hidden"><img class="zoom w-full" src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" loading="lazy">
+      <figcaption class="p-4 text-sm text-zinc-400">Raul from Protagonist Swap with an NPC hair colour</figcaption></figure>
+    <figure class="card overflow-hidden"><img class="zoom w-full" src="images/shots/other-mods-vicki.jpg" alt="Vicki from Protagonist Swap with an NPC hairstyle" loading="lazy">
+      <figcaption class="p-4 text-sm text-zinc-400">Vicki from Protagonist Swap with an NPC hairstyle</figcaption></figure>
+  </div>
+  <div class="mt-4 grid gap-4 md:grid-cols-2">
+    <div class="card p-6"><h3 class="text-lg font-semibold">Protagonist Swap</h3>
+      <p class="mt-1 text-sm text-zinc-400">Works with <b class="text-zinc-200">Body: Lucia's own</b> (or Jason's own) and
+        <b class="text-zinc-200">Wardrobe: On</b> in its F5 menu; save and load once under Load Game. Its own limits (the
+        tattoo studio with some characters, quick switching) don't come from ExtendedShops.</p>
+      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops/wiki/Protagonist-Swap">Protagonist Swap in the wiki</a></p></div>
+    <div class="card p-6"><h3 class="text-lg font-semibold">Modmee Character Editor</h3>
+      <p class="mt-1 text-sm text-zinc-400">Characters with faces of their own: ExtendedShops asks once whether to fit its
+        styles to the new face. Full support depends on Modmee's developer; the mod API is ready for it.</p>
+      <p class="mt-3 text-sm"><a href="https://github.com/iMex6K/ExtendedShops/wiki/Modmee">Modmee in the wiki</a></p></div>
+  </div>
+</section>
+
 <!-- What's new and known issues: filled from docs/CHANGELOG.md and README.md; which releases is set in settings.json -->
 <section id="new" class="column pt-20">
   <div class="title-chip title-chip-small"><h2 class="section-title">{{CHANGES_TITLE}}</h2><svg class="brush" aria-hidden="true"><use href="#brush-pink"/></svg></div>
@@ -399,11 +424,8 @@
       <p>No. It is a single-player mod for a larp-based runner.</p></details>
     <details class="faq"><summary>Does it work with other mods?</summary>
       <p>Mostly. When another mod dresses your character, ExtendedShops steps back. The mod's Install page in its menu
-        and the setup name mods known to get in the way. With <b>Protagonist Swap</b>, set <b>Body: Lucia's own</b> and
-        <b>Wardrobe: On</b> in its F5 menu, then save and load once, and wait about a second between two picks there
-        (quick picks can crash the game in Protagonist Swap). Protagonist Swap is unfinished: not every character
-        works everywhere, for example in the tattoo studio; that does not come from ExtendedShops. With the <b>Modmee Character Editor</b>, support is
-        expected and depends on Modmee's developer.
+        and the setup name mods known to get in the way. Protagonist Swap and Modmee have their own part:
+        <a href="#character-swap">Other characters</a>.
         <a href="https://github.com/iMex6K/ExtendedShops/wiki/Other-mods">Other mods in the wiki</a></p></details>
     <details class="faq"><summary>Why do some styles sit wrong?</summary>
       <p>NPC styles are made for NPC bodies. The mod converts them from your own game files so they fit Jason and
