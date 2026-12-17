@@ -820,11 +820,12 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
     out.bones.resize(count);
     for (uint32_t i = 0; i < count; ++i)
         read_pose(pose + i * kPoseStride, out.bones[i].now);
-    const uint8_t* after = pose + size_t(count) * kPoseStride;
-    if (count == out.pose_count && readable_remembered(after, size_t(count + 1) * kPoseStride))
+    // 2n + 1 entries: n local poses, one that stays the identity, n poses in the ped's space (dev.671 reading).
+    const uint8_t* in_ped = pose + size_t(count + 1) * kPoseStride;
+    if (count == out.pose_count && readable_remembered(in_ped, size_t(count) * kPoseStride))
         for (uint32_t i = 0; i < count; ++i) {
-            std::memcpy(out.bones[i].after, after + i * kPoseStride, sizeof out.bones[i].after);
-            out.bones[i].has_after = true;
+            read_pose(in_ped + i * kPoseStride, out.bones[i].in_ped);
+            out.bones[i].has_in_ped = true;
         }
     read_bone_names(skeleton, out);
     return true;

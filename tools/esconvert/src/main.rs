@@ -20,6 +20,7 @@
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
 mod copies;
+mod face;
 mod field;
 mod teeth;
 
@@ -443,6 +444,35 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
         }
     }
     Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
+}
+
+/// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
+/// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
+/// orders. Report: face_test.txt in the output folder.
+fn face_test(file: &str, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<(Vec<u8>, usize)>, out: &Path) -> Result<()> {
+    let face = face::read_played_face(&std::fs::read_to_string(file).with_context(|| file.to_string())?)?;
+    let (bd, bv) = read("head_mr1_base_000_m_full+hi")?;
+    let (jd, jv) = read("player_story000_01_head_mr1_cau_000_m+hi")?;
+    let jason = field::read_head(&jd, jv)?;
+    let stats = |mut d: Vec<f64>| -> String {
+        if d.is_empty() { return "no pairs".into(); }
+        d.sort_by(|a, b| a.total_cmp(b));
+        format!("{} pairs, median {:.2} mm, 90% {:.2} mm, max {:.2} mm", d.len(), d[d.len() / 2], d[d.len() * 9 / 10], d[d.len() - 1])
+    };
+    let mut report = format!("# esconvert face test: {file}, {} bones\n", face.len());
+    report.push_str(&format!("plain base head -> Jason: {}\n", stats(field::paired_distances(&field::read_head(&bd, bv)?, &jason))));
+    let none = HashMap::new();
+    for transposed in [false, true] {
+        let Some(to) = face::targets(&face, male, HEAD_BONE, transposed) else { bail!("the face has no head bone") };
+        let bind = face::bind_distance(&face, male, HEAD_BONE, transposed).unwrap_or((0.0, 0.0));
+        let mut d = bd.clone();
+        retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none)?;
+        report.push_str(&format!("rotation {}: bones from bind median {:.1} mm 90% {:.1} mm; skinned base head -> Jason: {}\n",
+            if transposed { "transposed" } else { "as read" }, bind.0, bind.1, stats(field::paired_distances(&field::read_head(&d, bv)?, &jason))));
+    }
+    print!("{report}");
+    std::fs::write(out.join("face_test.txt"), &report)?;
+    Ok(())
 }
 
 /// The vertices of a model as they are (every level of detail), e.g. the teeth a grill is laid over.
@@ -1156,6 +1186,7 @@ fn run() -> Result<()> {
     let remap_to_f = remap_for(&mnames, &fnames);
     eprintln!("bones bound anew: {} for Jason, {} for Lucia", remap_to_m.len(), remap_to_f.len());
     let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
+    if let Some(ff) = arg(&args, "--face-test") { return face_test(&ff, &male, &read, &out); }
     // surface fit: the base head of the body a style was made for -> the played character's own head
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
         match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }

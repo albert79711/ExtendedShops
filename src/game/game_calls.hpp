@@ -152,15 +152,13 @@ struct BonePose {
     uint32_t hash = 0; // 0: no skeleton piece names this pose (its data was not readable)
     float rest[10] = {};
     float now[10] = {};
-    // What follows the local poses (Modmee checks room for 2n + 1 entries of 0x30 bytes): read as the entry of the
-    // same index after them, to find out whether it is the bone's matrix in the ped's space (3 x 4 floats).
-    float after[12] = {};
-    bool has_after = false;
+    float in_ped[10] = {}; // the same in the ped's space (the pose list's second half)
+    bool has_in_ped = false;
 };
 struct SkeletonReading {
     uintptr_t ped = 0, player_ped = 0, skeleton = 0, data = 0;
     uint32_t pose_count = 0, data_count = 0;
-    uint32_t words[4] = {};     // skeleton +0x14, +0x1D0, +0x1D4, +0x1D8: counts, to check the layout
+    uint32_t words[4] = {};     // skeleton +0x14 (pieces), +0x1D0 (body bones), +0x1D4, +0x1D8 (poses)
     const char* failed_at = ""; // the step that found nothing, for the probe's log
     std::vector<BonePose> bones;
 };

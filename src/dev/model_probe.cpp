@@ -55,6 +55,7 @@ struct Seen {
 };
 Seen g_last;
 bool g_any = false;
+bool g_face_unsettled = false; // the controls changed; the face is written once they stay the same for a second
 
 void log(const char* fmt, ...)
 {
@@ -249,15 +250,40 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
         std::fprintf(f, " |");
         for (float v : b.now)
             std::fprintf(f, " %.4f", v);
-        if (b.has_after && all) {
-            std::fprintf(f, " | after");
-            for (float v : b.after)
-                std::fprintf(f, " %.4f", v);
-        }
         std::fprintf(f, "%s\n", moved ? " *" : "");
     }
     std::fprintf(f, "\n");
     std::fclose(f);
+}
+
+// The settled face (its body controls the same for a second): every body bone in the ped's space, the converter's
+// future input for a face other than the lead's own (docs/model-probe.md). Overwritten each time.
+void write_played_face(const Seen& s)
+{
+    SkeletonReading r;
+    if (!ped_skeleton_pose({s.ped_lo, s.ped_hi}, r))
+        return;
+    const std::wstring path = mod_file(ModPlace::Dev, L"played_face.txt");
+    FILE* f = _wfopen(path.c_str(), L"w");
+    if (!f)
+        return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
+    std::fprintf(f, "# played face %02u:%02u:%02u  model %08X  character %08X  controls %zu  body bones %u\n", t.wHour,
+                 t.wMinute, t.wSecond, s.model, s.character, s.controls.size(), body);
+    std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
+    for (uint32_t i = 0; i < body; ++i) {
+        const BonePose& b = r.bones[i];
+        if (!b.hash || !b.has_in_ped)
+            continue;
+        std::fprintf(f, "%08X:", b.hash);
+        for (float v : b.in_ped)
+            std::fprintf(f, " %.5f", v);
+        std::fprintf(f, "\n");
+    }
+    std::fclose(f);
+    log("dev: model probe: settled face written (%u body bones) -> dev\\played_face.txt", body);
 }
 
 void write_block(const Seen& s, const std::string& why)
@@ -407,8 +433,14 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (!read_seen(host, now))
         return;
     const std::string why = why_changed(now);
-    if (why.empty())
+    if (why.empty()) {
+        if (g_face_unsettled)
+            write_played_face(now);
+        g_face_unsettled = false;
         return;
+    }
+    if (!g_any || controls_differ(now.controls, g_last.controls))
+        g_face_unsettled = true;
     write_block(now, why);
     if ((!g_any || controls_differ(now.controls, g_last.controls)) && g_skeleton_blocks++ < kMaxSkeletonBlocks)
         write_skeleton(now, why, !g_any);
