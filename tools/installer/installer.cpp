@@ -58,6 +58,7 @@
 #include "resource.h"
 
 #include "game/semver.hpp"
+#include "game/sha256.hpp"
 #include "plugin/release_info.hpp"  // the Setup asset of a release, its highlights
 
 using namespace Gdiplus;
@@ -235,15 +236,34 @@ struct PayloadFile {
     std::wstring rel;  // relative to the runner folder, backslashes
     const uint8_t* data = nullptr;
     uint32_t size = 0;
+    std::string sha256;  // 64 lower-case hex digits, written by pack_payload.py
 };
 
 std::string g_payload_blob;
 std::vector<PayloadFile> g_payload;
 
+std::string hex_of(const uint8_t* bytes, size_t n) {
+    static const char digits[] = "0123456789abcdef";
+    std::string out;
+    for (size_t i = 0; i < n; ++i) {
+        out += digits[bytes[i] >> 4];
+        out += digits[bytes[i] & 15];
+    }
+    return out;
+}
+
+std::string sha256_of(const void* data, size_t size) {
+    extshops::Sha256 h;
+    h.add(data, size);
+    return h.hex();
+}
+
+// The mod's files built into the Setup, each with its SHA-256. False when the Setup is damaged (a broken
+// download): then nothing may be installed from it.
 bool load_payload() {
     g_payload_blob = load_resource(IDR_PAYLOAD);
     const std::string& b = g_payload_blob;
-    if (b.size() < 8 || b.compare(0, 4, "ESPK") != 0) return false;
+    if (b.size() < 8 || b.compare(0, 4, "ESP2") != 0) return false;
     size_t pos = 4;
     auto u32 = [&](uint32_t& v) {
         if (pos + 4 > b.size()) return false;
@@ -262,9 +282,12 @@ bool load_payload() {
         PayloadFile f;
         f.rel = widen(b.substr(pos, len));
         pos += len;
-        if (!u32(f.size) || pos + f.size > b.size()) return false;
+        if (!u32(f.size) || pos + 32 + f.size > b.size()) return false;
+        f.sha256 = hex_of(reinterpret_cast<const uint8_t*>(b.data() + pos), 32);
+        pos += 32;
         f.data = reinterpret_cast<const uint8_t*>(b.data() + pos);
         pos += f.size;
+        if (sha256_of(f.data, f.size) != f.sha256) return false;
         g_payload.push_back(f);
     }
     return !g_payload.empty();
@@ -1767,7 +1790,7 @@ void check_install(Runner r, const RunnerList& list, const BackupResult& backup,
     for (const auto& f : g_payload) {
         WIN32_FILE_ATTRIBUTE_DATA a{};
         bool there = GetFileAttributesExW(join(r.dir, f.rel).c_str(), GetFileExInfoStandard, &a) && a.nFileSizeHigh == 0 &&
-                     a.nFileSizeLow == f.size;
+                     a.nFileSizeLow == f.size && sha256_file(join(r.dir, f.rel)) == f.sha256;
         if (!there && ++missing <= 5) report(InstallStep{false, f.rel + L" is missing or not the one from this installer"});
     }
     if (missing > 5) report(InstallStep{false, L"and " + std::to_wstring(missing - 5) + L" more files"});
@@ -4546,6 +4569,24 @@ int run_cli(int argc, wchar_t** argv) {
 
 }  // namespace
 
+// One Setup or uninstaller window at a time: two would write the same files and back up the same saves at once.
+// A second start brings the open window to the front instead. The mutex is held until this process ends; a
+// Setup started by the self-update (--updated-from) waits for the old one to close first.
+bool another_setup_is_open(bool after_update) {
+    HANDLE m = CreateMutexW(nullptr, TRUE, L"Local\\ExtendedShops-Setup");
+    if (!m || GetLastError() != ERROR_ALREADY_EXISTS) return false;
+    DWORD waited = WaitForSingleObject(m, after_update ? 15000 : 0);
+    if (waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED) return false;  // ours now
+    CloseHandle(m);
+    if (HWND open = FindWindowW(L"ExtendedShopsInstaller", nullptr)) {
+        if (IsIconic(open)) ShowWindow(open, SW_RESTORE);
+        SetForegroundWindow(open);
+    } else {
+        MessageBoxW(nullptr, L"The ExtendedShops Setup is already open.", L"ExtendedShops", MB_OK | MB_ICONINFORMATION);
+    }
+    return true;
+}
+
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     int argc = 0;
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -4585,11 +4626,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         g.uninstall = true;
         g.page = PAGE_FOLDER;
     } else if (!load_payload()) {
-        MessageBoxW(nullptr, L"The mod's files are missing from this installer. Please download it again.",
+        MessageBoxW(nullptr, L"This Setup is damaged (its mod files don't match their checksums). Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
         return 1;
     }
     if (cli) return run_cli(argc, argv);
+    bool after_update = false;
+    for (int i = 1; i < argc; ++i) after_update = after_update || std::wstring(argv[i]) == L"--updated-from";
+    if (another_setup_is_open(after_update)) return 0;
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
