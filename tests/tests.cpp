@@ -40,6 +40,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <string>
 
 using namespace extshops;
