@@ -349,6 +349,7 @@ uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
+void show_tile_again_once_its_kit_is_in(); // kept_styles_purchase.cpp: a tile previewed before its kit was in
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
 extern std::atomic<bool> g_shop_visited;

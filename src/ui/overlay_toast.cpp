@@ -16,6 +16,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <atomic>
 #include <cwctype>
 #include <deque>
@@ -30,6 +31,14 @@ namespace {
 
 constexpr UINT kShow = WM_APP + 0x51; // lParam = new Text
 constexpr UINT_PTR kHideTimer = 1, kFadeTimer = 2;
+constexpr UINT kBusyClearMsg = WM_APP + 0x56; // lParam = new std::wstring, the key of the busy message to take down
+// A busy message (a spinner while something loads) goes up only after this long, so a short wait shows nothing, and
+// stays at most kBusyMostMs in case the code that asked for it never takes it down.
+constexpr UINT_PTR kSpinTimer = 4;
+constexpr UINT kSpinMs = 70; // one step of the spinner: 12 steps, a turn in about 0.85 s
+constexpr int kSpinDots = 12;
+constexpr ULONGLONG kBusyDelayMs = 300;
+constexpr UINT kBusyMostMs = 120000;
 constexpr BYTE kPanelAlpha = 236;
 
 struct Text {
@@ -39,6 +48,7 @@ struct Text {
     bool list = false;  // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
     bool big = false;   // The centered window (bigger text, wider)
     bool first = false; // the start message: goes up before everything that waits (0.32.356)
+    bool busy = false;  // a spinner around the icon while something loads, up until overlay_busy_clear
     OverlayTone tone = OverlayTone::Info;
 };
 // At game start the "loaded" message comes first. While this is set, messages only wait; the start
@@ -77,6 +87,9 @@ struct Slot {
     bool visible = false;
     ULONGLONG since = 0; // when it went up (stack order)
     std::wstring title, line, key;
+    bool busy = false;
+    int spin = 0; // the spinner's step
+    Text shown;   // a busy message's text, drawn anew at each step of the spinner
 };
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
@@ -103,10 +116,29 @@ COLORREF tone_colour(OverlayTone tone)
     return tone == OverlayTone::Done ? look::kTeal : tone == OverlayTone::Problem ? look::kWarn : look::kPink;
 }
 
+// The spinner: a ring of dots around the round icon (centre cx, cy, the icon's radius r), the brightest at `step`,
+// the ones behind it fading out.
+void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF colour)
+{
+    const double ring = r + c.u() * 0.55, dot = c.u() * 0.28;
+    constexpr double kTurn = 6.283185307179586;
+    for (int k = 0; k < kSpinDots; ++k) {
+        const int behind = ((step - k) % kSpinDots + kSpinDots) % kSpinDots; // 0 = the head
+        const double share = 1.0 - static_cast<double>(behind) / kSpinDots;
+        const int alpha = std::max(45, static_cast<int>(255 * share * share));
+        const double a = kTurn * k / kSpinDots - kTurn / 4; // dot 0 at the top, clockwise
+        const double x = cx + ring * std::cos(a), y = cy + ring * std::sin(a);
+        std::vector<PointF> octagon;
+        for (int i = 0; i < 8; ++i)
+            octagon.push_back({x + dot * std::cos(kTurn * i / 8), y + dot * std::sin(kTurn * i / 8)});
+        c.polygon(octagon, colour, alpha);
+    }
+}
+
 // Draws the card into a 32-bit picture with alpha (dev.411, the mod's look): dark glass with the top right corner
 // cut, a stripe in the message's colour on the left, the round ES icon, the title in condensed capitals in that colour
 // and the line under it.
-void build(const Text& t)
+void build(const Text& t, int spin = 0)
 {
     const RECT area = game_client_area();
     const int screen_h = std::max(360L, area.bottom - area.top);
@@ -168,6 +200,8 @@ void build(const Text& t)
         c.fill(0, 0, stripe, h, tone);
         const int ix = stripe + pad, iy = t.list ? pad : (h - icon) / 2;
         c.art(kGuiArtIcon, ix, iy, icon, icon, g_icon);
+        if (t.busy)
+            draw_spinner(c, ix + icon / 2.0, iy + icon / 2.0, icon / 2.0, spin, tone);
         const int tx = ix + icon + pad;
         const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
         const int ty = t.list ? pad : (h - text_h) / 2;
@@ -238,6 +272,8 @@ void hide(Slot& sl)
 {
     KillTimer(sl.window, kHideTimer);
     KillTimer(sl.window, kFadeTimer);
+    KillTimer(sl.window, kSpinTimer);
+    sl.busy = false;
     sl.fade = 0;
     push(sl);
     ShowWindow(sl.window, SW_HIDE);
@@ -259,6 +295,13 @@ void show_in(Slot& sl, const Text& t, bool replace)
     sl.title = t.title;
     sl.line = t.line;
     sl.key = t.key;
+    sl.busy = t.busy;
+    if (t.busy) {
+        sl.shown = t;
+        SetTimer(sl.window, kSpinTimer, kSpinMs, nullptr);
+    } else {
+        KillTimer(sl.window, kSpinTimer);
+    }
     const bool was = replace && sl.visible;
     if (!was) {
         sl.since = GetTickCount64();
@@ -291,8 +334,14 @@ void wait_tick()
     // Only over the game: while another program is in front, messages wait (and the ones up are hidden).
     const bool front = game_is_foreground();
     for (Slot& sl : g_slots)
-        if (sl.visible && (!front || held_back(sl.key)))
+        if (sl.visible && (!front || held_back(sl.key))) {
+            if (sl.busy && sl.step >= 0) { // still loading: back up when the game is in front again
+                auto* again = new Text(sl.shown);
+                again->at = GetTickCount64() - kBusyDelayMs;
+                g_waiting.push_front(again);
+            }
             hide(sl);
+        }
     // The menu covers the whole picture and may have opened after a message went up: messages stay in front of it.
     if (front && gui_is_open())
         for (Slot& sl : g_slots)
@@ -323,7 +372,7 @@ void wait_tick()
     }
     for (auto next = g_waiting.begin(); front && next != g_waiting.end();) {
         Text* t = *next;
-        if (held_back(t->key)) {
+        if (held_back(t->key) || (t->busy && now - t->at < kBusyDelayMs)) {
             ++next; // stays waiting, the ones behind it may go up
             continue;
         }
@@ -899,6 +948,54 @@ void side_tick()
         side_push(want);
 }
 
+// The same busy message (key and text) waits already: it keeps its place and its start time.
+bool is_busy_waiting(const Text& t)
+{
+    return std::any_of(g_waiting.begin(), g_waiting.end(), [&](const Text* w) {
+        return w->busy && w->key == t.key && w->title == t.title && w->line == t.line;
+    });
+}
+
+// One step of a busy message's spinner: the card drawn anew (same size) and pushed.
+void spin_tick(Slot& sl)
+{
+    if (!sl.busy || !sl.visible)
+        return;
+    sl.spin = (sl.spin + 1) % kSpinDots;
+    build(sl.shown, sl.spin);
+    if (!g_bitmap)
+        return;
+    if (sl.bitmap)
+        DeleteObject(sl.bitmap);
+    sl.bitmap = g_bitmap;
+    g_bitmap = nullptr;
+    if (g_size.cx != sl.size.cx || g_size.cy != sl.size.cy) { // the game's window changed size meanwhile
+        sl.size = g_size;
+        layout();
+        return;
+    }
+    push(sl);
+}
+
+// Takes down the busy message of `key`: one still waiting is dropped (never shown), one up fades out.
+void take_down_busy(const std::wstring& key)
+{
+    for (auto it = g_waiting.begin(); it != g_waiting.end();) {
+        if ((*it)->busy && (*it)->key == key) {
+            delete *it;
+            it = g_waiting.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    for (Slot& sl : g_slots)
+        if (sl.visible && sl.busy && sl.key == key && sl.step >= 0) {
+            KillTimer(sl.window, kHideTimer);
+            sl.step = -40;
+            SetTimer(sl.window, kFadeTimer, 16, nullptr);
+        }
+}
+
 LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -913,6 +1010,10 @@ LRESULT CALLBACK window_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         Slot* sl = slot_of(h);
         if (!sl)
             return 0;
+        if (wp == kSpinTimer) {
+            spin_tick(*sl);
+            return 0;
+        }
         if (wp == kHideTimer) {
             KillTimer(h, kHideTimer);
             sl->step = -40;
@@ -980,6 +1081,12 @@ DWORD WINAPI ui_thread(void*)
             side_push(!g_side_title.empty() && game_is_foreground());
             continue;
         }
+        if (msg.message == kBusyClearMsg) {
+            auto* key = reinterpret_cast<std::wstring*>(msg.lParam);
+            take_down_busy(*key);
+            delete key;
+            continue;
+        }
         if (msg.message == kMarkMsg) {
             g_mark_on = msg.wParam != 0;
             mark_push(g_mark_on && game_is_foreground());
@@ -1009,6 +1116,10 @@ DWORD WINAPI ui_thread(void*)
             Text* t = reinterpret_cast<Text*>(msg.lParam);
             t->at = GetTickCount64();
             g_first_came = g_first_came || t->first;
+            if (t->busy && is_busy_waiting(*t)) { // asked for again while it waits for its moment
+                delete t;
+                continue;
+            }
             // The same message up right now or waiting is not shown again, and at most every 10 s. A message for
             // a setting replaces the waiting one of that setting (and the shown one, at once).
             bool same = false;
@@ -1109,7 +1220,7 @@ bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
 bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key,
-               bool first = false, OverlayTone tone = OverlayTone::Info)
+               bool first = false, OverlayTone tone = OverlayTone::Info, bool busy = false)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -1119,6 +1230,9 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     t->list = list;
     t->first = first;
     t->tone = tone;
+    t->busy = busy;
+    if (busy)
+        t->ms = kBusyMostMs;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
         delete t;
         return false;
@@ -1138,6 +1252,21 @@ bool overlay_show_first(const std::string& title, const std::string& line, float
     return post_text(title, line, seconds, false, {}, true);
 }
 void overlay_hold(bool on) { g_hold = on; }
+
+bool overlay_busy(const std::string& key, const std::string& title, const std::string& line)
+{
+    return !key.empty() && post_text(title, line, 1.0f, false, key, false, OverlayTone::Info, true);
+}
+
+void overlay_busy_clear(const std::string& key)
+{
+    const DWORD id = g_thread_id.load();
+    if (!id || key.empty())
+        return;
+    auto* k = new std::wstring(wide(key));
+    if (!PostThreadMessageW(id, kBusyClearMsg, 0, reinterpret_cast<LPARAM>(k)))
+        delete k;
+}
 
 bool overlay_show_list(const std::string& title, const std::string& lines, float seconds)
 {
