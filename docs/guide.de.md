@@ -652,9 +652,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
   - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
     laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
 
-  Gekaufte Styles kommen gleich nach dem Wählen einer Figur wieder dran und bleiben beim Speichern und Laden an. Jede
-  Figur behält ihre eigenen gekauften Styles: eine neue Figur fängt ohne an, und die Styles kommen wieder, wenn du die
-  frühere wieder spielst. Hat
+  Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
+  an: sie gehören Jason oder Lucia, egal wen du spielst. Hat
   die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
   im Menü des Mods).
 - **Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt

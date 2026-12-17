@@ -989,8 +989,6 @@ void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
 void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
-// The bought styles, removals and own hair of the face `head` the lead of `model` wears now (a swap mod's character)
-void use_lists_of_face(uint32_t model, uint32_t head);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);

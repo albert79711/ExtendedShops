@@ -631,9 +631,8 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   - After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
     autosave). Only then do the wardrobe and the shops work for the new character.
 
-  Bought styles go back on right after a character is picked and stay on through saving and loading. Each character
-  keeps their own bought styles: a new character starts with none, and the styles come back when you play the
-  earlier one again. When the
+  Bought styles, the mod's and the game's, go onto the picked character and stay on through saving and loading: they
+  belong to Jason or Lucia, whoever you play. When the
   character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
   page of the mod's menu).
 - **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own

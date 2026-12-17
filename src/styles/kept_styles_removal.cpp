@@ -6,6 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
+
+#include "fit/face_sets.hpp"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -352,6 +354,21 @@ std::vector<uint32_t> own_hair_worn(const std::vector<uint32_t>& on)
     return out;
 }
 
+// The kits of the game hairstyle the character's inventory wears now: what the game itself knows as theirs.
+std::vector<uint32_t> inventory_hair_kits(uint32_t model)
+{
+    std::vector<uint32_t> out;
+    for (uint32_t item : inventory_worn_styles(inventory_of_model(model), group_bit(StyleGroup::Hair)))
+        if (!is_virtual_item(item) && is_game_hairstyle(item)) {
+            std::vector<uint32_t> kits = kits_of_item(item);
+            if (kits.empty())
+                kits.push_back(item);
+            out.insert(out.end(), kits.begin(), kits.end());
+        }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 } // namespace
 
 void remember_own_hairstyle(EntityHandle ped, uint32_t model)
@@ -365,6 +382,10 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     if (in_style_shop() || ms_since_last_preview() < 30000 || tied_hair_in_use() || random_look_on())
         return;
     if (!is_lead_model(model))
+        return;
+    // A swap mod's character (another head kit) wears their own hair, not the lead's (Nico 12-17: Brian's hair was
+    // remembered as Jason's and a remove tile gave it to Raul)
+    if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model)))
         return;
     std::vector<uint32_t> on, parts;
     if (!ped_worn_kits(ped, on, parts))
@@ -487,6 +508,12 @@ void remember_own_hair_item(uint32_t model, uint32_t item)
 
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
 {
+    // The game's inventory first (Nico 12-17): a hairstyle it wears is the character's own, whatever was seen before
+    if (std::vector<uint32_t> kits = inventory_hair_kits(model); !kits.empty()) {
+        if (where)
+            *where = "the game hairstyle the inventory wears";
+        return kits;
+    }
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_own_hair.find(model); it != g_own_hair.end() && !it->second.empty()) {

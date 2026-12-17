@@ -40,7 +40,8 @@ Restart needed: no
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
 - Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
-- With a swap mod, each character keeps their own bought styles and own hairstyle; one character's hair no longer turns up on another
+- After a swap, the game's hairstyle, make-up and other styles you wore go onto the new character too
+- A remove tile no longer gives you the hairstyle of a character you played before with a swap mod
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
 
