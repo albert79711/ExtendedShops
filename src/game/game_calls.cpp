@@ -777,22 +777,27 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
     uint16_t data_count = 0;
     if (!skeleton)
         return fail("skeleton object");
-    if (!read_at(skeleton, pose) || !read_at(skeleton + 8, data) || !read_at(skeleton + 0x1D8, out.pose_count) ||
-        !pose || !data)
-        return fail("pose or data pointer");
-    if (!read_at(data + 0x28, bones) || !read_at(data + 0x6C, data_count) || !bones)
-        return fail("bone list of the data");
+    if (!read_at(skeleton, pose) || !read_at(skeleton + 8, data) || !read_at(skeleton + 0x1D8, out.pose_count) || !pose)
+        return fail("pose pointer");
     out.skeleton = reinterpret_cast<uintptr_t>(skeleton);
     out.data = reinterpret_cast<uintptr_t>(data);
-    out.data_count = data_count;
-    const uint32_t count = std::min<uint32_t>(std::min<uint32_t>(out.pose_count, data_count), 2048);
-    if (!count || !readable_remembered(pose, count * kPoseStride) || !readable_remembered(bones, count * kBoneStride))
-        return fail("bone count or lists");
+    read_at(skeleton + 0x14, out.words[0]);
+    read_at(skeleton + 0x1D0, out.words[1]);
+    read_at(skeleton + 0x1D4, out.words[2]);
+    out.words[3] = out.pose_count;
+    if (data && read_at(data + 0x28, bones) && read_at(data + 0x6C, data_count))
+        out.data_count = data_count;
+    const uint32_t count = std::min<uint32_t>(out.pose_count, 2048);
+    if (!count || !readable_remembered(pose, count * kPoseStride))
+        return fail("bone count or pose list");
+    const bool has_names = bones && data_count >= count && readable_remembered(bones, count * kBoneStride);
     out.bones.resize(count);
     for (uint32_t i = 0; i < count; ++i) {
         BonePose& b = out.bones[i];
-        std::memcpy(&b.hash, bones + i * kBoneStride + 0x1C, sizeof b.hash);
-        read_pose(bones + i * kBoneStride, b.rest);
+        if (has_names) {
+            std::memcpy(&b.hash, bones + i * kBoneStride + 0x1C, sizeof b.hash);
+            read_pose(bones + i * kBoneStride, b.rest);
+        }
         read_pose(pose + i * kPoseStride, b.now);
     }
     return true;

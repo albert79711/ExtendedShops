@@ -41,6 +41,8 @@ constexpr int kMaxBlocks = 300; // a session's worth; a swap mod that redresses 
 void (*g_log)(const std::string&) = nullptr;
 double g_since_check = 0.0;
 int g_blocks = 0;
+int g_skeleton_blocks = 0;
+constexpr int kMaxSkeletonBlocks = 40; // a whole skeleton is ~60 KB
 
 // What the probe saw last time it wrote.
 struct Seen {
@@ -220,8 +222,11 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
     GetLocalTime(&t);
     std::fprintf(f, "== %02u:%02u:%02u  %s  model %08X  controls %zu\n", t.wHour, t.wMinute, t.wSecond, why.c_str(),
                  s.model, s.controls.size());
-    std::fprintf(f, "ped %llX, player ped at the game's place %llX\n", static_cast<unsigned long long>(r.ped),
-                 static_cast<unsigned long long>(r.player_ped));
+    std::fprintf(
+        f, "ped %llX, player ped at the game's place %llX, skeleton %llX data %llX, words %u %u %u %u, data count %u\n",
+        static_cast<unsigned long long>(r.ped), static_cast<unsigned long long>(r.player_ped),
+        static_cast<unsigned long long>(r.skeleton), static_cast<unsigned long long>(r.data), r.words[0], r.words[1],
+        r.words[2], r.words[3], r.data_count);
     if (!found) {
         std::fprintf(f, "skeleton: not found (%s)\n\n", r.failed_at);
         std::fclose(f);
@@ -235,8 +240,8 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
         const BonePose& b = r.bones[i];
         bool moved = false;
         for (int k = 0; k < 10; ++k)
-            moved = moved || std::fabs(b.rest[k] - b.now[k]) > 0.0005f;
-        if (!all && !moved)
+            moved = moved || (b.hash && std::fabs(b.rest[k] - b.now[k]) > 0.0005f);
+        if (!all && !moved && b.hash) // bones without a name: always, compared with the file's order afterwards
             continue;
         std::fprintf(f, "%4zu %08X:", i, b.hash);
         for (float v : b.rest)
@@ -400,7 +405,7 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (why.empty())
         return;
     write_block(now, why);
-    if (!g_any || controls_differ(now.controls, g_last.controls))
+    if ((!g_any || controls_differ(now.controls, g_last.controls)) && g_skeleton_blocks++ < kMaxSkeletonBlocks)
         write_skeleton(now, why, !g_any);
     log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits, %zu body controls -> "
         "dev\\model_probe.txt",
