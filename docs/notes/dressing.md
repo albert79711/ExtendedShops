@@ -105,8 +105,10 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   off the real segment in game files), 15 per segment 4 B (unknown, left), 16 triangles over the roots, 17/18 points
   (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
 - Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). In game (dev.1231) the
-  soft second half of the bun's strands curled the long letters into two horns; dev.1281 gives every point the root's
-  firmness (word 13) and writes special\recipe.txt, a set with an older recipe is made again by one short run.
+  strands showed two horns, the same left and right: the game draws a strand only about as long as it was, so only
+  the start of each longer strand showed. dev.1361: strands keep their length and start spread along the letter (roots
+  in the air, pinned to the head like the bun's); every point gets the root's firmness (word 13). special\recipe.txt
+  holds the recipe, a set with an older one is made again by one short run.
 - Word 15 per segment: a unit vector (3 B, b/127.5-1) and a 0/1 byte; at the root at right angles to the strand,
   towards the tip along it backwards. Meaning not found, left as it is.
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
