@@ -121,6 +121,8 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 // head kit -> the game kits (hair, beard, make-up, brows) a swap mod's character wore when they were given to the lead
 extern std::map<uint32_t, std::vector<uint32_t>> g_character_look;
+// The kit category of hairstyles (the game's, the NPCs', the story characters' own)
+constexpr uint32_t kHairKitCategory = 0x864B03AEu;
 // The groups a swap mod's character keeps their own look in: what the remove tiles give back
 constexpr uint32_t kCharacterLookGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
                                           group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows);

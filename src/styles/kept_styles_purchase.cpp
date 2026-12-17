@@ -1772,8 +1772,9 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         shown.valid() ? character_look_kits(shown, model, action->groups) : std::vector<uint32_t>{};
     for (uint32_t k : character)
         insert_kit(coll, k);
-    const bool character_hair =
-        std::any_of(character.begin(), character.end(), [](uint32_t k) { return is_hair_kit(k); });
+    const bool character_hair = std::any_of(character.begin(), character.end(), [](uint32_t k) {
+        return is_hair_kit(k) || kit_category(k) == kHairKitCategory;
+    });
     // Without the mod's hairstyle the preview showed the character bald: the own hair the tile gives back is in it
     if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair)) && !character_hair) {
         const auto hairstyle = [&](uint32_t k) {

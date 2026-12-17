@@ -495,10 +495,15 @@ void remember_character_look(EntityHandle ped, uint32_t model, uint32_t head)
 {
     if (!head || !is_lead_model(model) || head == own_head_of(lead_of_model(model)))
         return;
+    const auto is_any_hair = [](uint32_t k) { return is_hair_kit(k) || kit_category(k) == kHairKitCategory; };
+    bool known_without_hair = false;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        if (g_character_look.count(head))
-            return;
+        if (const auto it = g_character_look.find(head); it != g_character_look.end()) {
+            if (std::any_of(it->second.begin(), it->second.end(), is_any_hair))
+                return;
+            known_without_hair = true; // dev.1562 missed a story character's own hair: learnt at the next swap
+        }
     }
     // The character's own look: the game kits on the ped that no item of the lead's inventory brought
     std::vector<uint32_t> lead_kits;
@@ -509,10 +514,20 @@ void remember_character_look(EntityHandle ped, uint32_t model, uint32_t head)
             lead_kits.push_back(item);
         }
     std::vector<uint32_t> look;
-    for (uint32_t k : worn_style_kits(ped, kCharacterLookGroups))
-        if (!is_virtual_item(k) && std::find(lead_kits.begin(), lead_kits.end(), k) == lead_kits.end())
+    const auto take = [&](uint32_t k) {
+        if (!is_virtual_item(k) && std::find(lead_kits.begin(), lead_kits.end(), k) == lead_kits.end() &&
+            std::find(look.begin(), look.end(), k) == look.end())
             look.push_back(k);
-    if (look.empty())
+    };
+    for (uint32_t k : worn_style_kits(ped, kCharacterLookGroups))
+        take(k);
+    // A story character's own hair is in no style table: known by its kit category
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t k : on)
+            if (kit_category(k) == kHairKitCategory)
+                take(k);
+    if (look.empty() || (known_without_hair && std::none_of(look.begin(), look.end(), is_any_hair)))
         return;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
@@ -539,8 +554,9 @@ std::vector<uint32_t> character_look_kits(EntityHandle ped, uint32_t model, uint
     for (uint32_t k : look) {
         uint32_t item = 0;
         StyleGroup group{};
-        if (is_hair_kit(k) ? (groups & group_bit(StyleGroup::Hair)) != 0
-                           : style_of_kit(k, item, group) && (groups & group_bit(group)))
+        if (is_hair_kit(k) || kit_category(k) == kHairKitCategory
+                ? (groups & group_bit(StyleGroup::Hair)) != 0
+                : style_of_kit(k, item, group) && (groups & group_bit(group)))
             out.push_back(k);
     }
     return out;
@@ -943,7 +959,8 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
                 insert_kit(stored, k);
         g_put_on_extra.insert(g_put_on_extra.end(), character.begin(), character.end());
         g_shop_ped_refresh = true;
-        if (std::any_of(character.begin(), character.end(), [](uint32_t k) { return is_hair_kit(k); }))
+        if (std::any_of(character.begin(), character.end(),
+                        [](uint32_t k) { return is_hair_kit(k) || kit_category(k) == kHairKitCategory; }))
             put_hair = false;
         log("the mod's styles removed in a shop: %zu kits of the swap mod character's own look go back on",
             character.size());
