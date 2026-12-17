@@ -8,6 +8,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "game/mod_files.hpp"
+#include "game/played_body.hpp"
 #include "game/game_call_mark.hpp"
 
 namespace extshops {
@@ -500,7 +501,10 @@ void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
             if (!line.empty())
                 log_random("dev: shop look probe (%s): %s", who == 0 ? "shop ped" : "player", line.c_str());
         }
-        if (!seen[0].empty() && !seen[1].empty()) {
+        // Underwear sets are only for Jason and Lucia: a swapped-in NPC's shop copy wears other clothes than the
+        // player, so every shop visit "found" new sets (Nico 2026-12-17)
+        const bool is_lead = lead_of_model(g_player_model.load()) != Lead::None;
+        if (is_lead && !seen[0].empty() && !seen[1].empty()) {
             // Only clothing kits (type > 0) of the shop's copy can be underwear; previewed NPC styles
             // (grillz, tattoos: type 0) were learned as bikini sets
             std::vector<uint32_t> shop_clothes;
