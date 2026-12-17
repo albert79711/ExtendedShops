@@ -14,8 +14,15 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - No bald preview on the first NPC hairstyle looked at
 - "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
 - Less stutter in shop tabs
+- Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 
 Restart needed: no
+
+### Fitting Styles
+
+- The Setup offers to fit the styles right after the install, with progress and the time left
+- ExtendedShops Converter.exe in the mod's converter folder (or a double click on esconvert.exe) opens the same page later
+- Starting the game during the fitting is fine: the game takes it over where it stopped
 
 ### Shops
 

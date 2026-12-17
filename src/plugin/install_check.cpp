@@ -154,6 +154,8 @@ void check_own_files()
         {ModPlace::Top, L"symbol.png", "The mod's mark on its shop tabs.", true},
         {ModPlace::Converter, L"esconvert.exe",
          "Fits NPC styles to Jason's and Lucia's bodies. Without it nothing can be fitted.", true},
+        {ModPlace::Converter, L"ExtendedShops Converter.exe",
+         "Fits the styles without the game running (slow PCs); the game fits them itself without it.", false},
         {ModPlace::Converter, L"convert_models.txt",
          "The list of styles to fit; without it the mod makes one from the game, which is slower.", false},
         {ModPlace::Top, L"ExtendedShops.ini", "The settings. The mod writes it itself when it is missing.", false},
