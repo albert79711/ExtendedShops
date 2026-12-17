@@ -353,7 +353,7 @@ bool change_saved_look(uint64_t person, const std::vector<uint32_t>& add, const 
     return true;
 }
 
-void put_bought_styles_into_modmee_saved_look(const std::vector<uint32_t>& bought)
+void put_into_saved_look(const std::vector<uint32_t>& bought)
 {
     const uint64_t person = modmee_source_model();
     if (!person || bought.empty())
@@ -418,6 +418,19 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     return leave_out_of_modmee_look(model, theirs, "Modmee's look took the slot of bought styles");
 }
 
+// At the mod's own dressing, not at the check after it: Modmee dresses the lead through a copy that counts as a shop
+// ped, and the check after the dressing waits while one is there (1.2.2-dev.1493 never got there)
+void put_bought_styles_into_modmee_saved_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& kits)
+{
+    // Modmee changes Lucia only
+    if (kits.empty() || lead_of_model(model) != Lead::Lucia || g_random_on.load())
+        return;
+    // only while Modmee's look is on the lead (another head than the lead's own)
+    const uint32_t head = worn_head_kit(ped);
+    if (head && head != own_head_of(lead_of_model(model)))
+        put_into_saved_look(kits);
+}
+
 void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> before = std::move(g_look_before_load), bought = std::move(g_kept_in_load);
@@ -432,7 +445,6 @@ void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
     if (!head || head == own_head_of(lead_of_model(model)))
         return;
     put_bought_styles_into_modmee_look(model, bought);
-    put_bought_styles_into_modmee_saved_look(bought);
     std::erase_if(before,
                   [&](uint32_t k) { return is_base_face_kit(k) || std::find(on.begin(), on.end(), k) != on.end(); });
     if (!before.empty())

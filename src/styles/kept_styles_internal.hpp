@@ -123,6 +123,9 @@ void drop_modmee_skips_without_bought_style();
 // out of its look (its hairstyle under a bought one) into its skip list. Modmee puts its own look on again and again
 // and keeps only what it knows: unknown pieces came and went (Nico 12-17, Vicki: everything bought gone after a load)
 void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model);
+// At the mod's dressing of Lucia in Modmee's look: the bought styles go into Modmee's saved look of the person, which
+// a whole look is built from (its add list is not read for one)
+void put_bought_styles_into_modmee_saved_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& kits);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it

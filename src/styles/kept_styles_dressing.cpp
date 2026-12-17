@@ -918,8 +918,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     g_hair_before_load.clear();
     g_look_before_load.clear();
     g_kept_in_load.clear();
-    if (!other_char.on)
+    if (!other_char.on) {
         g_kept_in_load = kits;
+        put_bought_styles_into_modmee_saved_look(ped, model, kits);
+    }
     if (ped_read && !other_char.on)
         for (uint32_t k : on_ped) {
             if (std::find(take_off.begin(), take_off.end(), k) != take_off.end())
