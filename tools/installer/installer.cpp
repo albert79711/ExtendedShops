@@ -3069,7 +3069,7 @@ void draw_folder(Graphics& gc, float W, float H) {
             // Where the saves are: set by hand when the Setup found none, changed when it found the wrong ones or
             // they were set before.
             std::wstring saves_link;
-            if (!g.uninstall && (r.no_saves || g.folder_details)) saves_link = r.no_saves ? L"Set save folder" : L"Change save folder";
+            if (!g.uninstall) saves_link = r.no_saves ? L"Set save folder" : L"Change save folder";
             float lw = saves_link.empty() ? 0 : text_width(gc, saves_link, g_fonts.meta.get()) + g.s(12);
             text(gc, meta, g_fonts.small.get(), r.es_newer || (r.no_saves && !g.uninstall) ? kWarn : kMuted,
                  RectF(mx, row.Y + g.s(32), right - mx - lw, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
