@@ -41,6 +41,7 @@ Restart needed: no
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
 - Styles you bought stay on with Modmee: its own piece in the same place is left out of its look
+- Styles you bought with Modmee stay on after loading a save
 
 ### Shops
 
