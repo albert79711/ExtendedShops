@@ -119,6 +119,10 @@ bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other);
 // when Modmee is not installed. The second takes out again what the mod put in once no bought style is in that slot.
 bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs);
 void drop_modmee_skips_without_bought_style();
+// After the mod dressed the lead: the pieces the bought styles put out of the look (Modmee's hairstyle under a bought
+// one, its make-up under a bought make-up) go into Modmee's skip list too, else Modmee puts its whole look back on at
+// once and takes the bought styles off (Nico 12-17, Vicki: everything bought gone after a load)
+void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
@@ -1028,6 +1032,7 @@ namespace extshops {
 EntityHandle player_ped(const vise::Host& host);
 extern int g_start_refresh;
 extern std::vector<uint32_t> g_hair_before_load;
+extern std::vector<uint32_t> g_look_before_load;
 EntityHandle companion_ped(uint32_t& model);
 EntityHandle companion_ped(uint32_t& model);
 

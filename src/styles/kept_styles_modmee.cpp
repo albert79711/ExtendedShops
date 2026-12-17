@@ -13,6 +13,7 @@
 // out (data\ModmeeSkips.txt "<model> <kit>"); the player's own stay. Other mods keep the rule of
 // kept_styles_look_loss.cpp: a slot their look filled is theirs.
 #include "styles/kept_styles_internal.hpp"
+#include "fit/face_sets.hpp"
 #include "game/mod_files.hpp"
 #include "game/state_file.hpp"
 #include <algorithm>
@@ -142,15 +143,17 @@ bool bought_style_in_slot_of(uint32_t model, uint32_t kit)
         if (it != g_kept.end())
             kept = it->second;
     }
+    // a piece of no known slot (an empty make-up kit of the look) stays left out while the lead keeps bought styles
+    AppearanceItem own{};
+    if (!describe(kit, own) && !is_hair_kit(kit))
+        return !kept.empty();
     return std::any_of(kept.begin(), kept.end(), [&](uint32_t k) {
         AppearanceItem a{};
         return describe(k, a) && fills_slot_of(k, a, kit);
     });
 }
 
-} // namespace
-
-bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs)
+bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs, const char* why)
 {
     if (theirs.empty())
         return false;
@@ -169,9 +172,33 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     std::string list;
     for (uint32_t kit : theirs)
         list += (list.empty() ? "" : " ") + hex_lower(kit);
-    log_info(LogArea::Styles, "Modmee's look took the slot of bought styles: its pieces are left out of its look now",
-             {{"skip", list}});
+    log_info(LogArea::Styles, std::string(why) + ": its pieces are left out of its look now", {{"skip", list}});
     return true;
+}
+
+} // namespace
+
+bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs)
+{
+    return leave_out_of_modmee_look(model, theirs, "Modmee's look took the slot of bought styles");
+}
+
+void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
+{
+    std::vector<uint32_t> before = std::move(g_look_before_load);
+    g_look_before_load.clear();
+    std::vector<uint32_t> on, parts;
+    if (before.empty() || !is_lead_model(model) || shop_menu_open() || g_in_loading || g_random_on.load() ||
+        !ped_worn_kits(ped, on, parts))
+        return;
+    // only while Modmee's look is on the lead (another head than the lead's own)
+    const uint32_t head = worn_head_kit(ped);
+    if (!head || head == own_head_of(lead_of_model(model)))
+        return;
+    std::erase_if(before,
+                  [&](uint32_t k) { return is_base_face_kit(k) || std::find(on.begin(), on.end(), k) != on.end(); });
+    if (!before.empty())
+        leave_out_of_modmee_look(model, before, "bought styles put pieces of Modmee's look out of it");
 }
 
 void drop_modmee_skips_without_bought_style()
