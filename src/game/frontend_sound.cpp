@@ -11,6 +11,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <cstring>
 
 namespace extshops {
@@ -50,6 +51,16 @@ struct Requests { // the play call's list of follow-up requests, released after 
     uint32_t used = 0;
     void* items = nullptr;
 };
+
+// The game's menus play their sounds one way more: a layout's uiTriggeredFeedbackSound (0x02379880) writes its
+// {set hash, sound hash} pair into the interface's feedback slot (0x023796E0: [manager + 0x50]); the interface's own
+// update (0x00BBAF00, also while the game is paused) plays it through 0x01D28D60 and empties the slot.
+constexpr uint32_t kFeedbackManagerRva = 0x0583E680u; // mov rax, [rip + x]; ret
+constexpr uint8_t kFeedbackManagerCode[] = {0x48, 0x8B, 0x05};
+constexpr uint32_t kFeedbackSetRva = 0x023796E0u; // mov [rcx + 0x50], rdx; ret
+constexpr uint8_t kFeedbackSetCode[] = {0x48, 0x89, 0x51, 0x50, 0xC3};
+constexpr size_t kFeedbackSlot = 0x50;
+void* const* g_feedback_manager = nullptr; // the game's global that holds the manager
 
 using SetLookupFn = void (*)(SetReference*, uint32_t);
 using PlayFn = void (*)(uint32_t, void**, const void*, Requests*, int32_t);
@@ -139,8 +150,18 @@ bool frontend_sound_configure(uintptr_t image_base, void (*log)(const std::strin
 {
     g_base = image_base;
     g_set_lookup = nullptr;
+    g_feedback_manager = nullptr;
     if (!image_base)
         return false;
+    const auto* manager_code = reinterpret_cast<const uint8_t*>(image_base + kFeedbackManagerRva);
+    if (code_matches(kFeedbackManagerRva, kFeedbackManagerCode, sizeof kFeedbackManagerCode) &&
+        code_matches(kFeedbackSetRva, kFeedbackSetCode, sizeof kFeedbackSetCode) && manager_code[7] == 0xC3) {
+        int32_t displacement = 0;
+        std::memcpy(&displacement, manager_code + 3, 4);
+        g_feedback_manager = reinterpret_cast<void* const*>(manager_code + 7 + displacement);
+    } else if (log) {
+        log("menu sounds: the game's menu feedback code is not the one the mod knows");
+    }
     if (!code_matches(kSoundSetLookupRva, kSoundSetLookupCode, sizeof kSoundSetLookupCode) ||
         !code_matches(kPlaySoundRva, kPlaySoundCode, sizeof kPlaySoundCode) ||
         !code_matches(kReleaseRequestsRva, kReleaseRequestsCode, sizeof kReleaseRequestsCode) ||
@@ -218,6 +239,19 @@ FrontendSoundResult play_frontend_sound(uint32_t set_hash, uint32_t sound_hash)
     }
     g_slots->started_ms[slot] = GetTickCount64();
     return FrontendSoundResult::kPlayed;
+}
+
+bool trigger_menu_feedback_sound(uint32_t set_hash, uint32_t sound_hash)
+{
+    if (!g_feedback_manager || !readable(g_feedback_manager, sizeof(void*)) || !set_hash || !sound_hash)
+        return false;
+    auto* manager = static_cast<uint8_t*>(*g_feedback_manager);
+    if (!manager || !readable(manager + kFeedbackSlot, 8, true))
+        return false;
+    // One 8-byte write, as the game's own trigger does: the interface's update plays it on its own thread.
+    const uint64_t pair = uint64_t(sound_hash) << 32 | set_hash;
+    reinterpret_cast<std::atomic<uint64_t>*>(manager + kFeedbackSlot)->store(pair, std::memory_order_release);
+    return true;
 }
 
 void frontend_sound_tick()

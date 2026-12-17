@@ -28,7 +28,7 @@ void menu_sound(MenuSound cue);  // any thread
 void menu_sound_set_on(bool on); // the menu's "Menu sounds" choice
 
 // Tick thread, every frame: plays the waiting cue, and with developer=1 the test file menu_sound.request beside
-// the ini (one "SET SOUND" per line, played one after another).
+// the ini (one "SET SOUND" or "ui SET SOUND" per line, played one after another).
 void menu_sound_tick(const std::wstring& ini_folder, double dt);
 
 const char* menu_sound_name(MenuSound cue); // "open", "close", ... (ini keys menu_sound_<name>)

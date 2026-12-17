@@ -39,7 +39,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1332";
+constexpr const char* kVersion = "1.2.2-dev.1351";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1193,7 +1193,8 @@ void configure_menu_sounds(const extshops::RuleSettings& s)
     extshops::menu_sound_configure(m, &log_ui);
     // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
     extshops::sound_probe_enable(
-        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0, &log_ui);
+        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0,
+        s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the

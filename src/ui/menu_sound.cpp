@@ -26,7 +26,8 @@ constexpr int kCues = static_cast<int>(MenuSound::kCount);
 constexpr uint64_t kFreshMs = 200; // a cue older than this when the tick comes is dropped
 
 struct Pair {
-    bool own = false; // "own": the mod's own tone (ui/own_tones.hpp), else a sound of the game
+    bool own = false;      // "own": the mod's own tone (ui/own_tones.hpp), else a sound of the game
+    bool feedback = false; // "ui SET SOUND": through the game's menu feedback slot, else the sound-of-a-set path
     uint32_t set = 0, sound = 0;
     std::string set_name, sound_name;
 };
@@ -65,6 +66,11 @@ bool parse_pair(const std::string& text, Pair& out)
         out.own = true;
         return true;
     }
+    if (out.set_name == "ui") {
+        out.feedback = true;
+        if (!(in >> out.set_name))
+            return false;
+    }
     if (!(in >> out.sound_name))
         return false;
     out.set = hash_of(out.set_name, false);
@@ -75,6 +81,9 @@ bool parse_pair(const std::string& text, Pair& out)
 // Lower case hashes first (the game's names); a set not found that way is tried with its letters as written.
 FrontendSoundResult play_pair(const Pair& p)
 {
+    if (p.feedback)
+        return trigger_menu_feedback_sound(p.set, p.sound) ? FrontendSoundResult::kPlayed
+                                                           : FrontendSoundResult::kNotReady;
     FrontendSoundResult r = play_frontend_sound(p.set, p.sound);
     if (r == FrontendSoundResult::kNoSet || r == FrontendSoundResult::kNoSound) {
         const FrontendSoundResult exact = play_frontend_sound(hash_of(p.set_name, true), hash_of(p.sound_name, true));
@@ -140,6 +149,10 @@ void menu_sound(MenuSound cue)
         play_own_tone(cue); // at once, from any thread: also while the tick stands still
         return;
     }
+    if (g_on && i >= 0 && i < kCues && g_pairs[i].feedback) {
+        trigger_menu_feedback_sound(g_pairs[i].set, g_pairs[i].sound); // the game plays it, also in its pause menu
+        return;
+    }
     const uint64_t now = GetTickCount64() & 0x00FFFFFFFFFFFFFFull;
     g_waiting.store((uint64_t(static_cast<int>(cue)) + 1) << 56 | now, std::memory_order_relaxed);
 }
@@ -155,7 +168,8 @@ void menu_sound_tick(const std::wstring& ini_folder, double dt)
     const int cue = static_cast<int>(w >> 56) - 1;
     const uint64_t at = w & 0x00FFFFFFFFFFFFFFull;
     const uint64_t now = GetTickCount64() & 0x00FFFFFFFFFFFFFFull;
-    if (cue < 0 || cue >= kCues || now - at > kFreshMs || !g_pairs[cue].set || g_pairs[cue].own)
+    if (cue < 0 || cue >= kCues || now - at > kFreshMs || !g_pairs[cue].set || g_pairs[cue].own ||
+        g_pairs[cue].feedback)
         return;
     const FrontendSoundResult r = play_pair(g_pairs[cue]);
     if (r != FrontendSoundResult::kPlayed) {
