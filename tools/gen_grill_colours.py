@@ -33,6 +33,10 @@ GRILLZ_PAGE = 45
 
 
 FIRST_KIT = 0xE57D6000
+# The body each game grill is made for (Lucia's from 5E8B3D38, teethaccsgrills_fr1_001; Jason's from 11E6C54D,
+# mr1_001): a colour is offered to that body only, the other one has the same designs of its own.
+BODY = {"14A3ED98": 1, "E267091F": 1, "F33AAAC6": 1, "492B56B6": 1, "2D949F89": 1,
+        "27DAF62E": 2, "3FC7A60F": 2, "AD01C06A": 2, "B29F0BB8": 2, "052BB0D0": 2}
 
 
 def read_list():
@@ -96,11 +100,13 @@ def main():
                 "    uint32_t tints;  // record +0x20: three tint bytes, the first in the lowest byte\n"
                 "    const char* name;\n"
                 "    bool developer; // only with developer=1 (palette tests)\n"
+                "    int body;       // the body its game grill is made for: 1 female (Lucia), 2 male (Jason)\n"
                 "};\n\n"
                 "inline constexpr GrillColour kGrillColours[] = {\n")
         for kit, source, tints, name, developer in rows:
             t = int(tints[0:2], 16) | int(tints[2:4], 16) << 8 | int(tints[4:6], 16) << 16
-            f.write('    {0x%su, 0x%su, 0x%06Xu, "%s", %s},\n' % (kit, source, t, name, "true" if developer else "false"))
+            f.write('    {0x%su, 0x%su, 0x%06Xu, "%s", %s, %d},\n'
+                    % (kit, source, t, name, "true" if developer else "false", BODY[source]))
         f.write("};\n\n} // namespace extshops\n")
     print("own grill colours:", len(rows))
 

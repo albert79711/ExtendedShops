@@ -7,6 +7,7 @@
 #include "fit/body_fit_internal.hpp"
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
+#include "fit/grill_colours.hpp"
 #include "game/game_call_mark.hpp"
 
 namespace extshops {
@@ -901,6 +902,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     }
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : body_of(lead_of_model(model));
+    grill_colours_set_played_body(body_of(lead_of_model(model)));
     if (rig != g_rig) {
         if (rig) {
             rig_changed(rig);

@@ -56,6 +56,10 @@ std::string face_sets_worn_name();
 std::string face_sets_lead_name();
 // The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
 void face_sets_answer(uint32_t head, bool fit);
+// A style reported in a shop while the played lead wears another mod's face whose set is used: its models are
+// fitted again in that set (that is the shape the player sees), by the run under way or a short run now. False: no
+// such face or no run can start now, the normal report goes on.
+bool face_sets_report(const std::vector<uint64_t>& models, uint32_t kit);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
 void face_sets_stop_run();
 // Hot reload: a face run going on is handed to the next copy (process handle, head kit, rig, live offset), which

@@ -47,7 +47,7 @@ const LOGO: Recipe = Recipe {
 };
 const STANDING_PART: &str = "_bun";
 /// Letter size against the first game test (0.8 there: Nico wants 2-3 times that)
-const SCALE: f64 = 3.2; // Nico: big, out of proportion to the head, clearly readable
+const SCALE: f64 = 5.0; // Nico: huge, out of proportion to the head and the world, clearly readable
 
 pub fn special_name(stem: &str, rig: u8) -> Option<String> {
     let at = stem.find("_mr1_")? + 1;

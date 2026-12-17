@@ -775,6 +775,17 @@ static void report_style()
                "Report a style: look at the style in the shop first (no style found)");
         return;
     }
+    char kit[16];
+    snprintf(kit, sizeof kit, "%08X", kits[0]);
+    // 1.2.2 (Nico 12-17, Vicki's face): with another mod's face the style is fitted again to that face
+    if (face_sets_report(models, kits[0])) {
+        log(std::string("style ") + kit + " reported as wrong: " + std::to_string(models.size()) +
+            " models fitted to the worn face first");
+        notify(Notice::Action, "convert_report",
+               std::string("Style ") + kit + " reported: it is fitted to " + face_sets_worn_name() +
+                   " again now. It changes in a moment");
+        return;
+    }
     if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
         for (uint64_t m : models)
             fprintf(f, "%016llX %08X\n", (unsigned long long)m, kits[0]);
@@ -787,8 +798,6 @@ static void report_style()
                 t.wHour, t.wMinute, t.wSecond, kits[0], models.size());
         fclose(f);
     }
-    char kit[16];
-    snprintf(kit, sizeof kit, "%08X", kits[0]);
     log(std::string("style ") + kit + " reported as wrong: " + std::to_string(models.size()) + " models fitted first");
     convert_priority_models_soon();
     notify(Notice::Action, "convert_report",
@@ -959,7 +968,8 @@ static void show_progress(bool have, const ConvertProgress& p)
     const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing")
                                     : fitting_progress_line(have, p, g_time_left) +
                                           "\x01Until this is finished, more styles can look broken";
-    overlay_busy(kProgressKey, "Fitting styles for Jason and Lucia", line); // both bodies in one run
+    overlay_busy(kProgressKey, g_only ? "Fitting the reported style" : "Fitting styles for Jason and Lucia",
+                 line); // both bodies in one run
 }
 
 // 1.2.2 (Nico: guard against a hanging converter): a run whose progress line has not changed for 15 minutes is
