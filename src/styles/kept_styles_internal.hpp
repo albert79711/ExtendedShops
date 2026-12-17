@@ -112,12 +112,24 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
 extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
+// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot (kept_styles_look_loss.cpp).
+bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other);
+// Modmee (kept_styles_modmee.cpp): its pieces that took the slot of bought styles go into its ini's skip list; false
+// when Modmee is not installed. The second takes out again what the mod put in once no bought style is in that slot.
+bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs);
+void drop_modmee_skips_without_bought_style();
+// After the mod dressed the lead: the pieces the bought styles put out of the look (Modmee's hairstyle under a bought
+// one, its make-up under a bought make-up) go into Modmee's skip list too, else Modmee puts its whole look back on at
+// once and takes the bought styles off (Nico 12-17, Vicki: everything bought gone after a load)
+void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
 // `inventory` holds). Takes g_mutex.
 bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
+extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
@@ -350,7 +362,9 @@ void tied_hair_beside_tick();
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
-void tie_hair_in_look(uint32_t coll); // a look the game reads to dress a ped: the wanted hair while in the studio
+// A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair
+// while in the studio.
+void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
@@ -437,6 +451,12 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
 // never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
 bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's
 void remember_own_hairstyle(EntityHandle ped, uint32_t model);
+// A ped model other than Jason's and Lucia's: the kits that draw its own brows and lashes, read off the ped outside
+// the shops while no bought style brings any (g_own_face)
+void remember_own_face(EntityHandle ped, uint32_t model);
+// The character's own kits that draw the face parts `face` (1 lashes, 2 brows): the base kits of Jason and Lucia,
+// the remembered ones of any other model. Takes g_mutex.
+std::vector<uint32_t> own_face_kits_of(uint32_t model, uint8_t face);
 void remember_own_hair_item(uint32_t model, uint32_t item); // a game hairstyle the barber's tile took out
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where = nullptr);
 std::vector<uint32_t> owed_hair_kits(uint32_t model); // put into every look of the player for a while after a removal
@@ -852,6 +872,8 @@ void owed_hair_hand_over(std::vector<uint64_t>& out);             // hot reload:
 size_t owed_hair_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many kits
 void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload: styles taken off in the last seconds
 size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
+void worn_before_visit_hand_over(std::vector<uint64_t>& out);     // hot reload: the look worn as the shop visit began
+size_t worn_before_visit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;
     uint8_t rig;
@@ -1010,6 +1032,7 @@ namespace extshops {
 EntityHandle player_ped(const vise::Host& host);
 extern int g_start_refresh;
 extern std::vector<uint32_t> g_hair_before_load;
+extern std::vector<uint32_t> g_look_before_load;
 EntityHandle companion_ped(uint32_t& model);
 EntityHandle companion_ped(uint32_t& model);
 

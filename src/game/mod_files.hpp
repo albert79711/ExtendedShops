@@ -20,6 +20,8 @@ enum class ModPlace { Top, Data, Converter, Cache, Reports, Dev };
 // plugins\ExtendedShops\ with the backslash; set once at the start, before any other unit asks.
 void mod_files_set_folder(const std::wstring& folder);
 const std::wstring& mod_folder();
+// The plugins folder the mod's folder is in (where other mods keep their files), with the backslash.
+std::wstring mod_plugins_folder();
 
 // The folder of a place, with the backslash; made when missing. A place whose files could not be moved there
 // (mod_files_keep_at_top) answers the top folder for the rest of the session.

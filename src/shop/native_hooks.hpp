@@ -15,6 +15,7 @@
 // the answer for style items.
 #pragma once
 
+#include "game/hook_tally.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/style_rules.hpp"
 
@@ -25,8 +26,20 @@
 namespace extshops {
 
 struct HookReport {
-    int installed = 0; // shop and engine hooks
+    // Shop and engine hooks. Every counted hook goes through count(), so a new hook is wanted as soon as it is tried
+    // (dev.1241 tried four sound probe hooks without wanting them: "-4 of 23 hooks failed").
+    int installed = 0;
     int wanted = 0;
+    void count(bool is_placed)
+    {
+        ++wanted;
+        installed += is_placed ? 1 : 0;
+    }
+    void count(const HookTally& t)
+    {
+        wanted += t.tried;
+        installed += t.placed;
+    }
     int aliases = 0;         // item natives (native_aliases.cpp)
     std::string not_working; // what a player loses by a hook that failed, where the mod can name it
     std::string details;
@@ -41,6 +54,10 @@ uint32_t last_studio_node();
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
 // Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
 bool studio_head_neck_open();
+// Hot reload in a studio visit: the studio and its list asked for last (list "studio": studio, node), so the
+// tied-back hair and its panel work on without leaving the list first.
+void studio_hand_over(std::vector<uint64_t>& out);
+size_t studio_take_over(const std::vector<uint64_t>& in);
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);

@@ -12,6 +12,8 @@
 // copy; the inventory, the save and the mod's own lists keep the game's kit. The game finds the copy, its parts and
 // the own kits through four lookups the mod answers (copies_hooks.cpp); everything handed to the game lives in memory
 // that is never given back, so it outlives a hot reload. Research: docs/modding-notes.md "Per-character copies".
+#include "game/hook_tally.hpp"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -21,12 +23,15 @@ namespace extshops {
 // Game start or hot reload, before the hooks: the game image and the log. False: the game's code is not the build
 // the copies were made for (logged; everything stays off).
 bool copies_configure(uintptr_t image_base, void (*log)(const std::string&));
-// install_hooks: the lookups and the look build (queued, enabled with the others). The number placed.
-int copies_hook(uintptr_t image_base, std::string& details);
+// install_hooks: the lookups and the look build (queued, enabled with the others).
+HookTally copies_hook(uintptr_t image_base, std::string& details);
 // Body fit on or off (off also after a crash pause): off, every lookup goes to the game as it is.
 void copies_set_on(bool on);
-// converted.txt (game thread): its "copy" / "copyt" lines. A list read again (after a conversion) starts anew.
+// converted.txt (game thread): its "copy" / "copyt" and "special" / "specialt" lines. A list read again (after a conversion) starts anew.
 void copies_load_list(const std::wstring& file);
+// After a crash in the copies' way (plugin_main, converter\copies_paused.txt): no copies are listed, styles made for
+// the other body take the converted file in the original's slot as before 1.1.3. Before copies_load_list.
+void copies_pause(bool paused);
 // Lines of a conversion that runs while the game does (any thread): the copy lines among them are added.
 void copies_add_lines(const std::vector<std::string>& lines);
 // A converted file listed for `rig` that has a copy: its original model's slot keeps the game's file (body_fit).
@@ -42,6 +47,13 @@ void copies_early(int rig);
 void copies_tick();
 // Worn kits whose copies became ready since they were put on: dressed again to show them (once each).
 std::vector<uint32_t> copies_take_ready();
+// Whether converted.txt lists special styles (fit/special_styles.hpp). Any thread.
+bool copies_has_specials();
+// The special model made from `source_model` for Jason (the one a special kit's record names; Lucia's looks take hers
+// in its place), 0 while none is listed or it could not be registered. Any thread.
+uint64_t copies_special_model(uint64_t source_model);
+// The record of special kit `kit` in kit store `store` made last (nullptr while none was asked for). Any thread.
+const uint8_t* copies_special_record_made(uint32_t store, uint32_t kit);
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (up to two, one per body). Any thread.

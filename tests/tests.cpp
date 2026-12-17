@@ -16,10 +16,12 @@
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
+#include "plugin/mod_api.hpp"
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "shop/style_copies.hpp"
+#include "shop/virtual_items.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
@@ -29,6 +31,9 @@
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
+#include "fit/convert_files.hpp"
+#include "fit/special_styles.hpp"
+#include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -36,6 +41,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <string>
 
 using namespace extshops;
@@ -602,6 +608,19 @@ void install_check_reads_the_setups_lists()
 
 // Proven copies point at the style they copy; a "same" group of copy_check.txt hides all but its first style, a
 // list across groups (U1) hides nothing.
+// The mod's own special hairstyles are NPC hairstyles to the shops (sold, booked, saved) and found by their kit.
+void special_styles_are_npc_hairstyles()
+{
+    for (const extshops::SpecialStyle& s : extshops::kSpecialStyles) {
+        CHECK(extshops::special_style_of(s.kit) == &s);
+        CHECK(extshops::is_virtual_hair(s.kit));
+        CHECK(extshops::is_virtual_hair(s.source_kit));
+        CHECK(s.kit >= 0xE57D7000u && s.kit < 0xE57D7800u);
+    }
+    CHECK(extshops::special_style_of(0x623A3675u) == nullptr);
+    CHECK(std::is_sorted(std::begin(extshops::kVirtualHairKits), std::end(extshops::kVirtualHairKits)));
+}
+
 void copies_leave_one_style_of_each_look()
 {
     CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
@@ -839,10 +858,152 @@ void played_body_comes_from_the_lead_or_the_ped()
     CHECK(body_of_model(0x12345678u) == kNoBody && body_of_model(0, 1) == kNoBody);
 }
 
+// The converter window and the game read the same files: the state of a converter folder, the priority list after a
+// run and the time left of a run.
+void converter_folder_is_read_the_same_by_game_and_window()
+{
+    const std::wstring dir = temp_folder() + L"conv\\";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    for (const wchar_t* n :
+         {L"converted.txt", L"convert_running.txt", L"convert_progress.txt", L"convert_priority.txt"})
+        DeleteFileW((dir + n).c_str());
+    CHECK(read_fit_status(dir).state == FitState::kNone);
+    write_text(dir + L"converted.txt", "# converted models (esconvert fit 18)\nreplace 4 A 1 converted\\r1\\a.zdd\n");
+    CHECK(read_fit_status(dir).state == FitState::kOlder);
+    write_text(dir + L"converted.txt",
+               "# converted models (esconvert fit 19)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
+    CHECK(read_fit_status(dir).state == FitState::kFitted);
+    CHECK(read_fit_status(dir).files == 2);
+    write_text(dir + L"convert_running.txt", "esconvert is writing converted files\n");
+    write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n");
+    const FitStatus cut = read_fit_status(dir);
+    CHECK(cut.state == FitState::kCutOff);
+    CHECK(cut.done == 120 && cut.total == 5000);
+
+    write_text(dir + L"convert_priority.txt",
+               "00000000000000AA 00000000\n00000000000000BB 1234ABCD\n00000000000000BB 1234ABCD\n00000000000000CC 0\n");
+    CHECK(!compact_priority_list(dir).empty());
+    CHECK(read_all(dir + L"convert_priority.txt") == "00000000000000BB 1234ABCD\n");
+    CHECK(compact_priority_list(dir).empty()); // nothing left to drop
+
+    TimeLeft t;
+    CHECK(t.seconds_left() < 0);
+    t.add(0, 0, 1000);
+    t.add(5, 400, 1000); // parts used again from the last run: no guess from these seconds alone
+    CHECK(t.seconds_left() < 0);
+    for (int s = 10; s <= 70; s += 10)
+        t.add(s, 400 + unsigned(s - 5) * 2, 1000); // 2 parts a second from here on
+    const double left = t.seconds_left();
+    CHECK(left > 0);
+    t.clear();
+    t.add(0, 100, 1000);
+    t.add(60, 220, 1000); // 2 a second: 780 left = 390 s
+    CHECK(t.seconds_left() > 389 && t.seconds_left() < 391);
+    t.add(70, 5, 1200); // a new pass with a new total starts the speed again
+    CHECK(t.seconds_left() < 0);
+    // a run that writes its work: the time left goes by the work, not by the parts
+    write_text(dir + L"convert_progress.txt", "300 5000 1000 converting hairbun 1000 9000\n");
+    ConvertProgress p;
+    CHECK(read_convert_progress(dir, p));
+    CHECK(p.done == 300 && p.total == 5000 && p.current == "hairbun" && p.work_done == 1000 && p.work_total == 9000);
+    write_text(dir + L"convert_progress.txt", "5000 5000 1000 done - 0 0\n");
+    CHECK(read_convert_progress(dir, p) && p.current.empty() && p.state == "done");
+    write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n"); // an older converter
+    CHECK(read_convert_progress(dir, p) && p.work_total == 0 && p.current == "hairbun");
+    t.clear();
+    p = {};
+    p.state = "converting";
+    p.total = 100;
+    p.work_total = 1000;
+    for (int s = 0; s <= 60; s += 10) {
+        p.done = unsigned(s);          // the parts would say 40 s
+        p.work_done = unsigned(s) * 5; // 5 KB a second: 700 KB left = 140 s
+        t.add(s, p);
+    }
+    CHECK(t.seconds_left() > 139 && t.seconds_left() < 141);
+    CHECK(time_left_text(-1).empty());
+    CHECK(time_left_text(30) == L"Less than a minute left");
+    CHECK(time_left_text(390) == L"About 7 minutes left");
+    CHECK(time_left_text(25 * 60 + 40) == L"About 25 minutes left");
+    CHECK(time_left_text(100 * 60) == L"About 1 h 40 min left");
+}
+
+namespace mod_api_test {
+
+std::vector<extshops::ModApiStyle> g_list;
+bool g_ready = false;
+bool ready() { return g_ready; }
+const std::vector<extshops::ModApiStyle>* styles() { return &g_list; }
+std::vector<uint32_t> bought(uint32_t model)
+{
+    return model == extshops::kJasonModel ? std::vector<uint32_t>{0x10u, 0x20u, 0x30u} : std::vector<uint32_t>{};
+}
+bool shop_open() { return true; }
+
+// A second copy's table (as after a hot reload): only its version answer differs.
+uint32_t newer_version(char* text, uint32_t size)
+{
+    std::snprintf(text, size, "next");
+    return 4;
+}
+
+} // namespace mod_api_test
+
+void mod_api_answers_and_hands_over_after_a_reload()
+{
+    using namespace extshops;
+    using namespace mod_api_test;
+    g_list = {{0x10u, ES_KIND_HAIR, 0, ES_STYLE_IN_SHOPS, 0, "NPC Hairstyle 1", "NPC Hairstyle"},
+              {0x20u, ES_KIND_TATTOO, 24, ES_STYLE_COPY, 0x10u, std::string(200, 'x'), "NPC Tattoo"}};
+    CHECK(es_api_get() == nullptr); // not published yet
+    ModApiSource source;
+    source.version = "1.2.2-dev.1";
+    source.ready = &ready;
+    source.styles = &mod_api_test::styles;
+    source.bought = &bought;
+    source.shop_open = &shop_open;
+    mod_api_publish(source);
+    const ES_Api* api = es_api_get();
+    CHECK(api == mod_api_table());
+    CHECK(api->is_ready() == 0 && api->style_count() == 0); // the names are not there yet
+    g_ready = true;
+    CHECK(api->is_ready() == 1 && api->style_count() == 2);
+    char version[8];
+    CHECK(api->mod_version(version, sizeof version) == 11 && std::string(version) == "1.2.2-d"); // cut, 0-ended
+    ES_StyleInfo info{};
+    info.size = sizeof info;
+    CHECK(api->find_style(0x20u, &info) == 1 && info.kind == ES_KIND_TATTOO && info.page == 24 &&
+          info.same_as == 0x10u && (info.flags & ES_STYLE_COPY) != 0);
+    CHECK(std::string(info.name).size() == sizeof info.name - 1 && std::string(info.kind_name) == "NPC Tattoo");
+    CHECK(api->find_style(0x10u, nullptr) == 1 && api->find_style(0x15u, nullptr) == 0);
+    CHECK(api->style_at(0, &info) == 1 && std::string(info.name) == "NPC Hairstyle 1" && api->style_at(2, &info) == 0);
+    ES_StyleInfo old_layout{};
+    old_layout.size = 8;
+    CHECK(api->style_at(0, &old_layout) == 0); // an unknown layout is never written past its size
+    uint32_t kits[2] = {};
+    CHECK(api->bought_styles(kJasonModel, kits, 2) == 3 && kits[0] == 0x10u && kits[1] == 0x20u);
+    CHECK(api->bought_styles(kLuciaModel, nullptr, 0) == 0 && api->is_shop_open() == 1);
+
+    // Shut down with no copy after it: every call answers "not ready", the variable is gone.
+    mod_api_retire();
+    CHECK(es_api_get() == nullptr);
+    CHECK(api->is_ready() == 0 && api->style_count() == 0 && api->find_style(0x10u, nullptr) == 0 &&
+          api->is_shop_open() == 0);
+    // A newer copy published its table: the old one hands the call on.
+    ES_Api newer = *api;
+    newer.mod_version = &newer_version;
+    char text[32];
+    std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&newer)));
+    SetEnvironmentVariableA(ES_API_ENV, text);
+    CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
+    SetEnvironmentVariableA(ES_API_ENV, nullptr);
+}
+
 int main()
 {
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
+    converter_folder_is_read_the_same_by_game_and_window();
     ini_is_written_with_defaults_and_keeps_changes();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
@@ -862,11 +1023,13 @@ int main()
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
+    special_styles_are_npc_hairstyles();
     zip_holds_its_files();
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
     body_fit_crash_tells_a_converted_file_from_elsewhere();
     played_body_comes_from_the_lead_or_the_ped();
+    mod_api_answers_and_hands_over_after_a_reload();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

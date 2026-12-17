@@ -40,6 +40,7 @@ constexpr const wchar_t* kBackupFiles[] = {
     L"plugins\\ExtendedShops.asi",
     L"plugins\\ExtendedShops\\converter\\esconvert.exe",
     L"plugins\\ExtendedShops\\converter\\convert_models.txt",
+    L"plugins\\ExtendedShops\\converter\\ExtendedShops Converter.exe",
     L"plugins\\ExtendedShops\\esconvert.exe",      // before 1.1.0
     L"plugins\\ExtendedShops\\convert_models.txt", // before 1.1.0
     L"plugins\\ExtendedShops\\logo.png",

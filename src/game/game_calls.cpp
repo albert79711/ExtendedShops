@@ -678,6 +678,16 @@ const uint8_t* body_of_object(uintptr_t base, const uint8_t* object)
 }
 } // namespace
 
+bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b)
+{
+    if (a.size() != b.size())
+        return true;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (a[i].hash != b[i].hash || std::fabs(a[i].value - b[i].value) > 0.01f)
+            return true;
+    return false;
+}
+
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
 {
     controls.clear();

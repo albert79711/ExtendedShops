@@ -8,6 +8,7 @@
 // Style converter (0.32.13x): NPC hair, piercings and grillz made for the other body are converted from the
 // user's own game files by esconvert.exe (tools/esconvert) into plugins\ExtendedShops\converter\converted\ (1.1.0), in the
 // background at low priority; body_fit streams them under the original model names (see body_fit.cpp, Repl).
+#include "fit/convert_files.hpp"
 #include <cstdint>
 #include <string>
 
@@ -28,6 +29,12 @@ bool convert_sizes_real(); // counts/sizes from the last complete run (else the 
 bool convert_kind_wanted(int kind);
 void convert_set_kind(int kind, bool on);
 bool convert_running();
+// A run of the chosen kinds with extra arguments into another folder (a face's set, fit/face_sets.cpp): the process
+// (ends with the game), nullptr when it could not start or another run is going.
+void* convert_start_into(const std::wstring& out_dir, const std::wstring& extra);
+// The first line(s) of a run's progress message: "120 of 5000 models, 40 MB" and the time left (from `time`, which
+// this feeds), or "reading the game files" before the run converts. Shared by the full runs and the face runs.
+std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft& time);
 bool esconvert_running_elsewhere();     // an esconvert of this or an earlier copy of the mod is at work
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)

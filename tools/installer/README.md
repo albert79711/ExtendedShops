@@ -33,7 +33,24 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    the installer in place with the right SHA-256; the installed version; other mods known to get in the way
    ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
    Red crosses keep the mod from working, yellow "!" lines are notes. "Install log" goes back to step 4,
-   "Save backups" opens the backup folder.
+   "Save backups" opens the backup folder. **Fit styles now** goes on to step 6.
+6. **Fit styles**: fits the NPC styles to Jason's and Lucia's heads now, without the game (on a slow PC this takes a
+   long while, and done in the game it costs frames). Per installed runner: the state (not fitted, cut off at N of M,
+   fitted, fitted by an older version), the game folder (the mod's `[Convert] game_folder=`, its `game_folder.txt`,
+   the usual install places; "Game folder" picks it) and, while it runs, the progress and the time left (from the
+   speed of the last five minutes). It runs `converter\esconvert.exe` with the kinds chosen in the mod, in a job that
+   ends it with the window. Closing or Stop keeps what was fitted; the next start, here or in the game, goes on from
+   there. The game never fits at the same time: the mod holds `Local\ExtendedShopsGame` (the page then waits), and
+   when the game starts during a run it sets `Local\ExtendedShopsConvertHandOver`; the page ends its run and the game
+   goes on where it stopped. A finished run tidies up as one in the game does (`convert_tidy.request`).
+   Below each runner come the faces another mod gave a lead that the game has seen (`converter\faces\face_<head>.txt`,
+   src/fit/face_sets.cpp): the same command as the game's (`--rig`, `--face`, `--face-own faces\own_<rig>.txt`, out
+   `faces\<head>\`), after the runner's normal set; a finished set gets `set_done.txt`. A face whose lead's own face
+   the game has not written yet can't be fitted.
+
+The same page is a program of its own, `ExtendedShops Converter.exe` (built from `installer.cpp` with
+`-DES_CONVERTER_APP`, no mod files inside), in the payload's `plugins\ExtendedShops\converter\` folder, so the
+fitting can be started later without the Setup; `esconvert.exe` started without arguments opens it too.
 
 ## Newer setup
 

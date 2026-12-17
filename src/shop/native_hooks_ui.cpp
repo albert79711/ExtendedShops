@@ -119,8 +119,9 @@ void hook_text_lookup(uintptr_t image_base, HookReport& r)
         hook_code(image_base, kTextLookupRva, kTextLookupCode, sizeof kTextLookupCode, &detour_text_lookup,
                   &g_orig_text_lookup, "text lookup", r.details)) {
         item_texts_set_vtable(vtable);
-        ++r.installed;
+        r.count(true);
     } else {
+        r.count(false);
         r.details += "text lookup: left alone, NPC styles keep their template's name\n";
     }
 }
@@ -281,7 +282,8 @@ void hook_item_marks(uintptr_t image_base, HookReport& r)
                                  &detour_ui_data_copy, &g_orig_ui_data_copy, "item UI data copy", r.details) &&
                        hook_code(image_base, kBindValueRva, kBindValueCode, sizeof kBindValueCode, &detour_bind_value,
                                  &g_orig_bind_value, "menu data binding", r.details);
-    r.installed += marks ? 2 : 0;
+    r.count(marks); // two hooks, both or none
+    r.count(marks);
 }
 
 namespace {
@@ -326,17 +328,14 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
 void hook_layout_research(uintptr_t image_base, HookReport& r)
 {
     if (g_layout_research) {
-        r.installed +=
-            hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode, &detour_layout_parse,
-                      &g_orig_layout_parse, "menu layout parser (developer)", r.details);
-        ++r.wanted;
+        r.count(hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode, &detour_layout_parse,
+                          &g_orig_layout_parse, "menu layout parser (developer)", r.details));
     } else if (g_pause_research) {
         g_allow_rel_jump = true;
-        r.installed += hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
-                                 &detour_layout_parse_pause, &g_orig_layout_parse,
-                                 "menu layout parser (pause research)", r.details);
+        r.count(hook_code(image_base, kLayoutParseRva, kLayoutParseCode, sizeof kLayoutParseCode,
+                          &detour_layout_parse_pause, &g_orig_layout_parse, "menu layout parser (pause research)",
+                          r.details));
         g_allow_rel_jump = false;
-        ++r.wanted;
     }
 }
 

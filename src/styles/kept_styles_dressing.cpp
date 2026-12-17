@@ -7,6 +7,9 @@
 // Dressing the player with the kept styles: what comes off first, the dressing itself and its check.
 #include "styles/kept_styles_internal.hpp"
 
+#include "fit/face_sets.hpp"
+#include "game/played_body.hpp"
+
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
@@ -477,6 +480,12 @@ void store_players_look(EntityHandle ped, uint32_t model)
         log("stored outfit: not written while underwear only or the random look is on");
         return;
     }
+    // A face another mod gave the lead (Modmee) must not become the lead's stored look: that mod's way back to the
+    // own face reads it from the game, and the save keeps it (Nico 12-17, Jason stuck in another face)
+    if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model))) {
+        log("stored outfit: not written while the lead wears another face (head kit %08X)", head);
+        return;
+    }
     uint32_t who = 0, outfit = 0;
     const uint32_t stored = stored_outfit_of_player(&who, &outfit);
     if (model != g_store_model || !stored) {
@@ -550,20 +559,27 @@ bool brows_style_draws_brows(uint32_t k)
     return (face & 2) || face == 0;
 }
 
-// 1 = some kit of the list other than a base kit brings lashes, 2 = brows
+// 1 = some kit of the list other than a base kit brings lashes, 2 = brows. A brows style whose models the face-part
+// table does not know counts as brows here too, as in brows_style_draws_brows: else the look counted its brows (the
+// base brows were not put in) but the base brows already on stayed under them, two pairs drawn.
 uint8_t style_face_parts(const std::vector<uint32_t>& kits)
 {
     std::vector<uint32_t> ask;
     for (uint32_t k : kits)
-        if (!is_base_lash_kit(k) && !is_base_brow_kit(k))
+        if (!is_base_face_kit(k))
             ask.push_back(k);
     uint8_t f = 0;
-    for (uint8_t x : body_fit_face_parts(ask))
-        f |= x;
+    const std::vector<uint8_t> parts = body_fit_face_parts(ask);
+    for (size_t i = 0; i < ask.size(); ++i) {
+        f |= parts[i];
+        if (!(f & 2) && !parts[i] && body_fit_kit_model_count(ask[i]) > 0 && brows_style_draws_brows(ask[i]))
+            f |= 2;
+    }
     return f;
 }
 
 std::vector<uint32_t> g_hair_before_load; // hairstyle kits the player wore when the mod last loaded a look
+std::vector<uint32_t> g_look_before_load; // the other kits the player wore then (not the kept styles, not taken off)
 namespace {
 
 // Worn kits whose parts body fit changed just now are renewed in this same load, so the look shows the models for
@@ -621,6 +637,37 @@ bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
                        [](uint32_t k) { return is_base_brow_kit(k) || brows_style_draws_brows(k); });
 }
 
+// A ped model other than Jason's and Lucia's (another mod made the player an NPC): its own brows and lashes
+// (remembered, g_own_face) out where a style of the look brings its own, back in where nothing else draws them.
+// Its own kits had counted as a style with brows: they stayed on under a bought brow make-up (Nico 2026-12-17).
+size_t fit_own_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
+{
+    const std::vector<uint32_t> own = own_face_kits_of(model, 3);
+    if (own.empty())
+        return 0;
+    const auto has = [](const std::vector<uint32_t>& list, uint32_t k) {
+        return std::find(list.begin(), list.end(), k) != list.end();
+    };
+    std::vector<uint32_t> styles;
+    for (uint32_t k : look)
+        if (!has(own, k))
+            styles.push_back(k);
+    const uint8_t face = style_face_parts(styles);
+    const std::vector<uint8_t> drawn = body_fit_face_parts(own);
+    size_t out = 0, put = 0;
+    for (size_t i = 0; i < own.size(); ++i) {
+        const bool in_look = has(look, own[i]);
+        if (drawn[i] & face)
+            out += in_look && remove_collection_item(coll, own[i]) ? 1 : 0;
+        else if (!in_look && !shop_menu_open())
+            put += insert_kit(coll, own[i]) ? 1 : 0;
+    }
+    if (out || put)
+        log("dressing: own brows/lashes of model %08X: %zu kits left out under a style with its own, %zu put back",
+            model, out, put);
+    return out + put;
+}
+
 // The character's own base brows and lashes in the look the mod loads: out where a style of the look brings its own
 // (two rows were drawn), back in where nothing in the look draws them.
 // dev.451 (Nico 2026-12-16: Remove Make-up in the mod window brought the brows back only seconds later, after the
@@ -628,6 +675,8 @@ bool look_has_brows(const std::vector<uint32_t>& look, uint8_t face)
 // 3 s and not within 30 s of a shop preview. Now the same load that takes the brow make-up off puts them on.
 size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vector<uint32_t>& look)
 {
+    if (!is_lead_model(model))
+        return fit_own_face_kits_to_look(coll, model, look);
     const uint8_t face = style_face_parts(look);
     const size_t out = leave_base_face_kits_out(coll, face);
     if (out)
@@ -657,6 +706,30 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
             jason ? "Jason" : "Lucia", put);
     return out + put;
 }
+// Pieces the player wears that the kit store no longer holds (another mod's outfit, e.g. Modmee's "keep current
+// clothing" after a look of another person, let go of its memory) are still drawn, but a look loaded anew leaves them
+// out: Jason went naked at the mod's next dressing and that look went into his stored outfit (Nico 2026-12-17,
+// shirt D79C53C7, trousers CEFAA225 and hair BFE8C7D1 of Drequan's look). Like the NPC guard, the look is then left
+// as it is until the game dresses the player itself.
+bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const std::vector<uint32_t>& take_off)
+{
+    std::vector<uint32_t> lost = kits_a_look_copy_would_lose(on_ped, 0);
+    std::erase_if(lost, [&](uint32_t k) { return std::find(take_off.begin(), take_off.end(), k) != take_off.end(); });
+    static std::vector<uint32_t> told;
+    if (!lost.empty() && lost != told) {
+        std::string list;
+        char k[12];
+        for (size_t i = 0; i < lost.size() && i < 8; ++i) {
+            std::snprintf(k, sizeof k, " %08X", lost[i]);
+            list += k;
+        }
+        log("dressing: the player wears %zu pieces the game's kit store no longer holds (%s): a look loaded now would "
+            "leave them out, so it is not dressed anew until the game dresses the player",
+            lost.size(), list.c_str() + 1);
+    }
+    told = lost;
+    return !lost.empty();
+}
 } // namespace
 
 void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
@@ -670,7 +743,13 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
         if (it != g_kept.end())
             kits = it->second;
     }
-    step("start (model %08X)", model);
+    // which call asked for it (research: a dressing every few seconds in the barber with Vicki's face, 12-17)
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&start_dressing), &self);
+    const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - reinterpret_cast<uintptr_t>(self);
+    step("start (model %08X, asked from +%llX%s%s)", model, static_cast<unsigned long long>(from), why ? ", " : "",
+         why ? why : "");
     filter_by_save(model, kits, true);
     step("inventory asked, %zu styles", kits.size());
     if (outfit_calls_ready())
@@ -726,6 +805,12 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     std::vector<uint32_t> on_ped, ped_parts;
     const bool ped_read = ped_worn_kits(ped, on_ped, ped_parts);
     step("ped read (%d)", int(ped_read));
+    if (ped_read && look_load_would_lose_worn_kits(on_ped, take_off)) {
+        g_dressing = false;
+        if (coll)
+            release_outfit_collection(coll);
+        return;
+    }
     if (coll && ped_read && !other_char.on)
         renew_worn_kits_fitted_now(on_ped, kits, put_extra, renew);
     // only what the ped wears now can be renewed; the rest goes on like any kit
@@ -830,10 +915,16 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     }
     g_renew_now = std::move(renew);
     g_hair_before_load.clear();
+    g_look_before_load.clear();
     if (ped_read && !other_char.on)
-        for (uint32_t k : on_ped)
-            if (is_hair_kit(k) && std::find(take_off.begin(), take_off.end(), k) == take_off.end())
+        for (uint32_t k : on_ped) {
+            if (std::find(take_off.begin(), take_off.end(), k) != take_off.end())
+                continue;
+            if (is_hair_kit(k))
                 g_hair_before_load.push_back(k);
+            if (std::find(kits.begin(), kits.end(), k) == kits.end())
+                g_look_before_load.push_back(k);
+        }
     g_coll = coll;
     g_dress_ped = ped;
     g_waited = 0.0;

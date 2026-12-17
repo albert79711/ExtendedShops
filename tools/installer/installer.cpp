@@ -59,6 +59,7 @@
 
 #include "resource.h"
 
+#include "fit/convert_files.hpp"  // the converter folder, shared with the game (fitting styles here)
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "plugin/release_info.hpp"  // the Setup asset of a release, its highlights
@@ -90,6 +91,13 @@ const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
 // the Setup (virus scanners count an .exe carried inside an .exe as a dropper).
 const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
 bool g_is_uninstaller = false;  // set first thing in wWinMain
+// "ExtendedShops Converter.exe" in the mod's converter folder: only the page that fits the styles (no mod files inside)
+#ifdef ES_CONVERTER_APP
+constexpr bool kIsConverterApp = true;
+#else
+constexpr bool kIsConverterApp = false;
+#endif
+bool plain_window() { return g_is_uninstaller || kIsConverterApp; }  // no pictures, no intro, no update check
 const char* const kMinVise = "0.5.0";  // the pause-menu row and key input need VISE 0.5.0
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
@@ -2116,13 +2124,18 @@ enum HotId {
     HOT_RECHECK,        // Overview: look at the ticked folders again
     HOT_FOLDER_DETAILS, // Runner folders: compact rows, or with saves and path
     HOT_VISE_UPDATE_TOGGLE,  // Overview: update an older VISE to the newest
+    HOT_FIT_OPEN,       // check page: fit the styles now
+    HOT_FIT_START,      // fit page: Start fitting
+    HOT_FIT_STOP,       // fit page: Stop
     HOT_ROW = 1000,
     HOT_SHOW = 2000,
     HOT_SHOT = 2001,  // the shop menu shot on the overview: left half = back, right half = next
     HOT_SAVES_ROW = 3000,  // a runner row's "Set save folder" link (+ row index)
+    HOT_FIT_ROW = 4000,    // fit page: a runner's tick box (+ index)
+    HOT_FIT_GAME = 5000,   // fit page: a runner's "Game folder" link (+ index)
 };
 
-enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_OVERVIEW, PAGE_INSTALL, PAGE_CHECK, PAGE_COUNT };
+enum Page { PAGE_WELCOME, PAGE_FOLDER, PAGE_OVERVIEW, PAGE_INSTALL, PAGE_CHECK, PAGE_FIT, PAGE_COUNT };
 
 // Look: the mod's page and its window (docs/site, "unified design" 2026-12-16): the frame navy of GTA VI's loading
 // screens as the ground, titles in marker letters with an ink line and a pink brush stroke, labels in Anton caps,
@@ -2698,7 +2711,7 @@ void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float ra
 constexpr float kSidebarW = 250;   // logical px
 constexpr float kBarH = 76;        // action bar under the content
 constexpr float kPad = 40;         // content padding
-float show_w() { return g_is_uninstaller ? 0 : 380; }  // showcase column on the right, full height (installer only)
+float show_w() { return plain_window() ? 0 : 380; }  // showcase column on the right, full height (installer only)
 constexpr float kLogoW = 200;      // the logo at the top of the sidebar
 
 struct Content {
@@ -2723,7 +2736,7 @@ float page_title(Graphics& gc, const Content& c, const std::wstring& status, con
 // ---- sidebar ----
 
 // The step icons, drawn as the page's 24 px line icons.
-enum StepIcon { ICON_HOME, ICON_FOLDER, ICON_LIST, ICON_DOWNLOAD, ICON_CHECK, ICON_REMOVE };
+enum StepIcon { ICON_HOME, ICON_FOLDER, ICON_LIST, ICON_DOWNLOAD, ICON_CHECK, ICON_REMOVE, ICON_FIT };
 
 void step_icon(Graphics& gc, StepIcon icon, float x, float y, float size, const Color& c) {
     float k = size / 24;
@@ -2770,6 +2783,13 @@ void step_icon(Graphics& gc, StepIcon icon, float x, float y, float size, const 
         gc.DrawLines(&pen, can, 4);
         break;
     }
+    case ICON_FIT: {  // a head with hair over it
+        gc.DrawEllipse(&pen, RectF(P(7, 5).X, P(7, 5).Y, 10 * k, 12 * k));
+        gc.DrawArc(&pen, RectF(P(5, 3).X, P(5, 3).Y, 14 * k, 12 * k), 180, 180);
+        PointF neck[4] = {P(5, 21), P(8, 17), P(16, 17), P(19, 21)};
+        gc.DrawLines(&pen, neck, 4);
+        break;
+    }
     }
 }
 
@@ -2800,10 +2820,12 @@ void draw_sidebar(Graphics& gc, float H) {
                                          {PAGE_FOLDER, L"Folder", ICON_FOLDER},
                                          {PAGE_OVERVIEW, L"Overview", ICON_LIST},
                                          {PAGE_INSTALL, L"Install", ICON_DOWNLOAD},
-                                         {PAGE_CHECK, L"Check", ICON_CHECK}};
+                                         {PAGE_CHECK, L"Check", ICON_CHECK},
+                                         {PAGE_FIT, L"Fit styles", ICON_FIT}};
     static const Step remove_steps[] = {{PAGE_FOLDER, L"Folder", ICON_FOLDER}, {PAGE_INSTALL, L"Remove", ICON_REMOVE}};
-    const Step* steps = g.uninstall ? remove_steps : install_steps;
-    int count = g.uninstall ? 2 : 5;
+    static const Step fit_steps[] = {{PAGE_FIT, L"Fit styles", ICON_FIT}};
+    const Step* steps = kIsConverterApp ? fit_steps : g.uninstall ? remove_steps : install_steps;
+    int count = kIsConverterApp ? 1 : g.uninstall ? 2 : 6;
     float y = lr.Y + lr.Height + g.s(30);
     float rw = W - g.s(18), rh = g.s(48);
     for (int i = 0; i < count; ++i, y += rh + g.s(4)) {
@@ -2825,7 +2847,7 @@ void draw_sidebar(Graphics& gc, float H) {
 
     // Quiet links and the version at the bottom.
     float x = g.s(25), ly = H - g.s(22) - g.s(18);
-    text(gc, std::wstring(g_is_uninstaller ? L"Uninstall " : L"Setup ") + kVersion, g_fonts.meta.get(), kMuted,
+    text(gc, std::wstring(g_is_uninstaller ? L"Uninstall " : kIsConverterApp ? L"Converter " : L"Setup ") + kVersion, g_fonts.meta.get(), kMuted,
          RectF(x, ly, W - x * 2, g.s(18)), StringAlignmentNear, StringAlignmentCenter, true);
     ly -= g.s(44);
     link(gc, RectF(x, ly, W - x * 2, g.s(28)), L"Project page on GitHub", HOT_REPO);
@@ -3262,6 +3284,8 @@ void draw_overview(Graphics& gc, float W, float H) {
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_OVERVIEW);
 }
 
+void draw_fit_bar(Graphics& gc, float rx, float y, float bh);
+
 // Action bar: the main action on the right, back/secondary next to it.
 void draw_bar(Graphics& gc, float W, float H) {
     float x0 = g.s(kSidebarW), by = H - g.s(kBarH);
@@ -3278,6 +3302,10 @@ void draw_bar(Graphics& gc, float W, float H) {
     };
     bool need = false;
     for (int i : g.install_targets) need |= !g.uninstall && needs_vise(g.runners[i]);
+    if (g.page == PAGE_FIT) {
+        draw_fit_bar(gc, rx, y, bh);
+        return;
+    }
     if (g.page == PAGE_INSTALL && (g.uninstall || g.installing)) {
         right(L"Close", HOT_CANCEL, true, !g.installing);
         return;
@@ -3294,7 +3322,8 @@ void draw_bar(Graphics& gc, float W, float H) {
         return;
     }
     if (g.page == PAGE_CHECK) {
-        right(L"Close", HOT_CANCEL, true, true);
+        right(L"Fit styles now", HOT_FIT_OPEN, true, true);
+        right(L"Close", HOT_CANCEL, false, true);
         if (need) right(L"Get VISE", HOT_VISE, false, true);
         else right(L"Open plugins folder", HOT_OPEN, false, true);
         right(L"Save backups", HOT_BACKUPS, false, true);
@@ -3734,6 +3763,549 @@ void place_saves_edit() {
         SetWindowPos(g.saves_edit, HWND_TOP, at.left, at.top, at.right - at.left, at.bottom - at.top, SWP_SHOWWINDOW | SWP_NOACTIVATE);
 }
 
+// ---------------------------------------------------------------------------------------------------------
+// Fitting styles without the game (1.2.2, Nico: on weak PCs the fitting should run before playing, not inside the
+// game where it eats the game's frames). The Setup offers it after the install; "ExtendedShops Converter.exe" in
+// the mod's converter folder (and esconvert.exe started by hand) opens the same page later. One esconvert at a time:
+// a run of the game holds kEsconvertMutex, and when the game starts during a run here it sets kHandOverEvent, this
+// run ends and the game goes on where it stopped (esconvert's journal and convert_running.txt).
+// ---------------------------------------------------------------------------------------------------------
+
+enum class FitOutcome { kWaiting, kRunning, kDone, kFailed, kHandedOver, kStopped, kSkipped };
+
+struct FitTarget {
+    std::wstring runner;  // runner folder
+    std::wstring name;    // shown name
+    std::wstring conv;    // the converter's folder (esconvert, its lists), with the backslash
+    std::wstring dir;     // where this run writes: the converter's folder, or faces\<head>\ for a face set
+    uint32_t face = 0;    // a face another mod gave a lead (its head kit, the mod's face sets); 0 = the normal set
+    int rig = 0;          // a face set's lead: 1 Lucia, 2 Jason
+    std::wstring game;    // the game folder (packs.rpf), with the backslash; empty when not found
+    extshops::FitStatus status;
+    bool ticked = true;
+    FitOutcome outcome = FitOutcome::kWaiting;
+    std::wstring note;  // what happened last, shown under the progress
+    extshops::ConvertProgress progress;
+};
+
+struct FitRun {
+    std::vector<FitTarget> targets;
+    int running = -1;  // index of the target esconvert works on
+    HANDLE proc = nullptr, job = nullptr, handover = nullptr;
+    DWORD started = 0;
+    extshops::TimeLeft time;
+    bool game_running = false;   // the mod holds kGameMutex
+    bool other_running = false;  // an esconvert of the game (or of another window) holds kEsconvertMutex
+};
+FitRun g_fit;
+constexpr UINT_PTR kFitTimer = 5;
+
+std::wstring with_backslash(const std::wstring& p) {
+    return p.empty() || p.back() == L'\\' ? p : p + L'\\';
+}
+
+std::wstring mod_ini_of(const std::wstring& runner) { return join(runner, L"plugins\\ExtendedShops\\ExtendedShops.ini"); }
+
+// The converter's files are in converter\ (1.1.0); a folder an earlier version left untidied has them at the top.
+std::wstring converter_dir_of(const std::wstring& runner) {
+    std::wstring top = join(runner, L"plugins\\ExtendedShops");
+    std::wstring sub = join(top, L"converter");
+    return with_backslash(file_exists(join(sub, L"esconvert.exe")) || !file_exists(join(top, L"esconvert.exe")) ? sub : top);
+}
+
+// The game folder: the ini's [Convert] game_folder, else what the mod wrote when the game last ran, else the usual
+// install places on every drive.
+std::wstring game_folder_of(const FitTarget& t) {
+    wchar_t buf[MAX_PATH] = {};
+    GetPrivateProfileStringW(L"Convert", L"game_folder", L"", buf, MAX_PATH, mod_ini_of(t.runner).c_str());
+    if (std::wstring g = extshops::with_slash(trim(buf)); extshops::has_packs(g)) return g;
+    std::wstring seen = trim(widen(read_file(join(t.conv, L"game_folder.txt"), 4096)));
+    if (std::wstring g = extshops::with_slash(seen); extshops::has_packs(g)) return g;
+    return extshops::find_game_on_drives();
+}
+
+FitTarget fit_target_for(const std::wstring& runner, const std::wstring& name) {
+    FitTarget t;
+    t.runner = normalize(runner);
+    t.name = name;
+    t.conv = t.dir = converter_dir_of(t.runner);
+    t.game = game_folder_of(t);
+    t.status = extshops::read_fit_status(t.dir);
+    t.ticked = t.status.state != extshops::FitState::kFitted;
+    return t;
+}
+
+// Faces another mod gave a lead (src/fit/face_sets.cpp): the game writes faces\face_<head>.txt when such a face is
+// worn and faces\own_<rig>.txt for the lead's own face; a set goes into faces\<head>\ and is done with set_done.txt.
+std::wstring faces_dir_of(const FitTarget& base) { return base.conv + L"faces\\"; }
+std::wstring own_face_of(const FitTarget& t) { return t.conv + L"faces\\own_" + std::to_wstring(t.rig) + L".txt"; }
+std::wstring face_file_of(const FitTarget& t) {
+    wchar_t h[12];
+    swprintf(h, 12, L"%08X", t.face);
+    return t.conv + L"faces\\face_" + h + L".txt";
+}
+bool face_set_done(const FitTarget& t) {
+    return file_exists(join(t.dir, L"set_done.txt")) && file_exists(join(t.dir, L"converted.txt")) &&
+           !file_exists(join(t.dir, L"convert_running.txt"));
+}
+// The text after the face's head kit on the last line naming it in a faces\ list ("<head> <text>"); empty if none
+std::string face_line_of(const FitTarget& t, const wchar_t* list) {
+    std::string found;
+    std::string all = read_file(t.conv + L"faces\\" + list);
+    size_t at = 0;
+    while (at < all.size()) {
+        size_t end = all.find('\n', at);
+        std::string line = all.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        unsigned head = 0;
+        int rest = 0;
+        if (sscanf(line.c_str(), "%x %n", &head, &rest) == 1 && rest > 0 && head == t.face)
+        {
+            found = line.substr(rest);
+            found.erase(found.find_last_not_of(" \r") + 1);
+        }
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return found;
+}
+// The player's answer per face (face_sets.cpp): faces\choices.txt "<head> yes|no", the last line of a face counts;
+// -1 not asked yet. A "no" face is listed but not ticked; fitting it here counts as a yes.
+int face_choice_of(const FitTarget& t) {
+    std::string word = face_line_of(t, L"choices.txt");
+    return word.empty() ? -1 : word == "yes" ? 1 : 0;
+}
+// The face's name as the mod read it from the mod that gave it (faces\names.txt), else its head kit
+std::wstring face_name_of(const FitTarget& t, const wchar_t* hex) {
+    std::string name = face_line_of(t, L"names.txt");
+    if (name.empty()) return L"Face " + std::wstring(hex);
+    wchar_t wide[64] = {};
+    MultiByteToWideChar(CP_UTF8, 0, name.c_str(), -1, wide, 63);
+    return wide;
+}
+void save_face_yes(const FitTarget& t) {
+    if (face_choice_of(t) == 1) return;
+    if (FILE* f = _wfopen((t.conv + L"faces\\choices.txt").c_str(), L"a")) {
+        fprintf(f, "%08X yes\n", t.face);
+        fclose(f);
+    }
+}
+bool normal_set_there(const FitTarget& t) { return file_exists(join(t.conv, L"converted.txt")); }
+
+// One target per face the game has seen, after the runner's normal set (a face set needs the normal one first)
+void add_face_targets(const FitTarget& base) {
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((faces_dir_of(base) + L"face_*.txt").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        unsigned head = 0;
+        if (swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head) continue;
+        FitTarget t = base;
+        t.face = head;
+        std::string first = read_file(faces_dir_of(base) + fd.cFileName, 512);
+        t.rig = first.find("model 1545B75D") != std::string::npos ? 2 : 1;  // Jason's model, else Lucia's
+        wchar_t hex[12];
+        swprintf(hex, 12, L"%08X", head);
+        t.dir = faces_dir_of(base) + hex + L"\\";
+        t.name = face_name_of(t, hex) + (t.rig == 2 ? L" (Jason)" : L" (Lucia)");
+        t.status = extshops::read_fit_status(t.dir);
+        if (t.status.state == extshops::FitState::kFitted && !face_set_done(t)) t.status.state = extshops::FitState::kNone;
+        t.ticked = !face_set_done(t) && file_exists(own_face_of(t)) && face_choice_of(t) != 0;
+        g_fit.targets.push_back(t);
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+}
+
+void add_fit_targets(const std::wstring& runner, const std::wstring& name) {
+    FitTarget base = fit_target_for(runner, name);  // a copy: the face targets grow the list it would point into
+    g_fit.targets.push_back(base);
+    add_face_targets(base);
+}
+
+// The kinds the player chose in the mod ([Convert] convert_hair, ...; all when the ini has none yet)
+std::wstring fit_kinds_of(const FitTarget& t) {
+    std::wstring kinds;
+    for (const wchar_t* k : {L"hair", L"piercings", L"grillz", L"makeup"})
+        if (GetPrivateProfileIntW(L"Convert", (std::wstring(L"convert_") + k).c_str(), 1, mod_ini_of(t.runner).c_str()))
+            kinds += (kinds.empty() ? L"" : L",") + std::wstring(k);
+    return kinds;
+}
+
+void poll_fit_neighbours() {
+    g_fit.game_running = extshops::named_mutex_exists(extshops::kGameMutex);
+    g_fit.other_running = g_fit.running < 0 && extshops::named_mutex_exists(extshops::kEsconvertMutex);
+}
+
+bool fit_can_start(const FitTarget& t) {
+    return !t.game.empty() && file_exists(join(t.conv, L"esconvert.exe")) && file_exists(join(t.conv, L"convert_models.txt")) &&
+           (!t.face || file_exists(own_face_of(t)));
+}
+
+int fit_ticked_count() {
+    int n = 0;
+    for (const auto& t : g_fit.targets) n += t.ticked && fit_can_start(t);
+    return n;
+}
+
+// Starts esconvert for target i; false (with a note) when it can't.
+bool start_fit_run(int i) {
+    FitTarget& t = g_fit.targets[i];
+    poll_fit_neighbours();
+    if (g_fit.game_running || g_fit.other_running) {
+        t.note = L"The game is running: it fits the styles itself. Close the game to fit them here";
+        return false;
+    }
+    std::wstring kinds = fit_kinds_of(t);
+    if (kinds.empty()) {
+        t.outcome = FitOutcome::kSkipped;
+        t.note = L"All kinds are switched off in the mod's menu (Fitting styles)";
+        return false;
+    }
+    if (t.face && !normal_set_there(t)) {
+        t.note = L"Waits for the normal set: a face's set is fitted from it";
+        return false;
+    }
+    std::wstring game = t.game.substr(0, t.game.size() - 1), out = t.dir.substr(0, t.dir.size() - 1);
+    std::wstring cmd = L"\"" + join(t.conv, L"esconvert.exe") + L"\" --game \"" + game + L"\" --out \"" + out +
+                       L"\" --list \"" + join(t.conv, L"convert_models.txt") + L"\" --kinds " + kinds;
+    // the kits the game held when it last ran (the mod writes the list): models that convert_models.txt misses
+    if (file_exists(join(t.conv, L"kit_models.txt"))) cmd += L" --kitmodels \"" + join(t.conv, L"kit_models.txt") + L"\"";
+    // a face set: the same command as the game's (face_sets.cpp), the change the face makes against the lead's own
+    if (t.face) {
+        make_dirs(t.dir);
+        DeleteFileW(join(t.dir, L"set_done.txt").c_str());
+        save_face_yes(t);  // the game asks no more about this face
+        cmd += L" --rig " + std::to_wstring(t.rig) + L" --face \"" + face_file_of(t) + L"\" --face-own \"" + own_face_of(t) + L"\"";
+    }
+    DeleteFileW(join(t.dir, L"convert_progress.txt").c_str());
+    SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
+    HANDLE err = CreateFileW(join(t.dir, L"convert_errors.txt").c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS,
+                             FILE_ATTRIBUTE_NORMAL, nullptr);
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = err;
+    si.hStdError = err;
+    PROCESS_INFORMATION pi{};
+    BOOL ok = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
+                             t.dir.c_str(), &si, &pi);
+    if (err != INVALID_HANDLE_VALUE) CloseHandle(err);
+    if (!ok) {
+        t.outcome = FitOutcome::kFailed;
+        t.note = L"esconvert.exe could not start: " + error_text(GetLastError());
+        return false;
+    }
+    // esconvert ends with this window (closed, or ended in the Task Manager): it never runs on unseen
+    if (!g_fit.job) {
+        g_fit.job = CreateJobObjectW(nullptr, nullptr);
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION li{};
+        li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (g_fit.job) SetInformationJobObject(g_fit.job, JobObjectExtendedLimitInformation, &li, sizeof li);
+    }
+    if (g_fit.job) AssignProcessToJobObject(g_fit.job, pi.hProcess);
+    ResumeThread(pi.hThread);
+    CloseHandle(pi.hThread);
+    if (!g_fit.handover) g_fit.handover = CreateEventW(nullptr, TRUE, FALSE, extshops::kHandOverEvent);
+    if (g_fit.handover) ResetEvent(g_fit.handover);
+    g_fit.proc = pi.hProcess;
+    g_fit.running = i;
+    g_fit.started = GetTickCount();
+    g_fit.time.clear();
+    t.outcome = FitOutcome::kRunning;
+    t.note.clear();
+    t.progress = {};
+    t.progress.state = "opening";
+    return true;
+}
+
+// The next ticked target that has not had its turn; none: the run is over.
+void start_next_fit() {
+    for (size_t i = 0; i < g_fit.targets.size(); ++i) {
+        FitTarget& t = g_fit.targets[i];
+        if (!t.ticked || !fit_can_start(t) || t.outcome != FitOutcome::kWaiting) continue;
+        if (start_fit_run((int)i)) return;
+        if (g_fit.game_running || g_fit.other_running) return;  // the rest waits for the game too
+    }
+}
+
+void start_fitting() {
+    for (auto& t : g_fit.targets)
+        if (t.outcome != FitOutcome::kRunning) t.outcome = FitOutcome::kWaiting;
+    start_next_fit();
+}
+
+void end_fit_process(DWORD wait_ms) {
+    if (!g_fit.proc) return;
+    TerminateProcess(g_fit.proc, 1);
+    WaitForSingleObject(g_fit.proc, wait_ms);  // its mutex goes with it: the game finds it free
+    CloseHandle(g_fit.proc);
+    g_fit.proc = nullptr;
+    g_fit.running = -1;
+}
+
+// Stop: what was fitted stays; the next run (here or in the game) goes on where this one stopped.
+void stop_fitting() {
+    if (g_fit.running >= 0) {
+        FitTarget& t = g_fit.targets[g_fit.running];
+        t.outcome = FitOutcome::kStopped;
+        t.note = L"Stopped at " + std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) +
+                 L". The next start, here or in the game, goes on from there";
+    }
+    end_fit_process(5000);
+}
+
+// A finished run: the same tidy-up as after a run in the game (the list of styles to fit first, the files no list
+// names go at the next game start).
+void finish_fit_run(DWORD code) {
+    FitTarget& t = g_fit.targets[g_fit.running];
+    CloseHandle(g_fit.proc);
+    g_fit.proc = nullptr;
+    g_fit.running = -1;
+    extshops::read_convert_progress(t.dir, t.progress);
+    t.status = extshops::read_fit_status(t.dir);
+    if (code == 0 && t.face) {
+        if (FILE* f = _wfopen(join(t.dir, L"set_done.txt").c_str(), L"w")) {
+            fputs("esconvert ended well\n", f);  // as the game writes it: the set is used while that face is worn
+            fclose(f);
+        }
+        t.status.state = extshops::FitState::kFitted;
+        t.outcome = FitOutcome::kDone;
+        t.ticked = false;
+        t.note = L"Fitted to this face. The game uses the set while the face is worn";
+    } else if (code == 0) {
+        extshops::compact_priority_list(t.dir);
+        if (FILE* f = _wfopen(join(t.dir, L"convert_tidy.request").c_str(), L"w")) fclose(f);
+        t.outcome = FitOutcome::kDone;
+        t.ticked = false;
+        t.note = std::to_wstring(t.progress.total) + L" parts fitted (" + megabytes(t.progress.bytes) + L")" +
+                 (t.progress.state == "done" ? L"" : L", a few could not be converted (convert_errors.txt)") +
+                 L". The game uses them from the next start";
+    } else if (code == 3) {  // another esconvert holds the mutex (the game started in the same moment)
+        t.outcome = FitOutcome::kHandedOver;
+        t.note = L"The game's own fitting is running: it goes on there";
+    } else {
+        t.outcome = FitOutcome::kFailed;
+        std::wstring last = trim(last_lines(read_file(join(t.dir, L"convert_errors.txt"), 1 << 16), 1));
+        t.note = L"Stopped with an error" + (last.empty() ? std::wstring() : L": " + last) +
+                 L". Starting again goes on where it stopped";
+    }
+    start_next_fit();
+}
+
+// Once a second: progress, the game starting, the end of the run.
+void tick_fit() {
+    poll_fit_neighbours();
+    if (g_fit.running < 0) return;
+    FitTarget& t = g_fit.targets[g_fit.running];
+    if (g_fit.handover && WaitForSingleObject(g_fit.handover, 0) == WAIT_OBJECT_0) {
+        end_fit_process(5000);
+        t.outcome = FitOutcome::kHandedOver;
+        t.note = t.face ? L"The game started: this face's set goes on where it stopped, in the game when the face is worn or here"
+                        : L"The game started and took over at " + std::to_wstring(t.progress.done) + L" of " +
+                              std::to_wstring(t.progress.total) + L": it goes on in the game from there";
+        for (auto& o : g_fit.targets)
+            if (o.outcome == FitOutcome::kWaiting && o.ticked) o.note = L"Waits: the game is running";
+        return;
+    }
+    extshops::read_convert_progress(t.dir, t.progress);
+    if (t.progress.state == "converting") g_fit.time.add((GetTickCount() - g_fit.started) / 1000.0, t.progress);
+    DWORD code = STILL_ACTIVE;
+    if (WaitForSingleObject(g_fit.proc, 0) == WAIT_OBJECT_0) {
+        GetExitCodeProcess(g_fit.proc, &code);
+        finish_fit_run(code);
+    }
+}
+
+// ---- the page ----
+
+std::wstring fit_status_text(const FitTarget& t) {
+    if (t.outcome == FitOutcome::kRunning) return L"Fitting now";
+    if (t.outcome == FitOutcome::kHandedOver) return L"Goes on in the game";
+    if (t.game.empty()) return L"Game folder not found: pick it with \"Game folder\"";
+    if (!file_exists(join(t.conv, L"esconvert.exe"))) return L"The converter is missing here: install ExtendedShops again";
+    if (t.face && !file_exists(own_face_of(t)))
+        return std::wstring(L"Play ") + (t.rig == 2 ? L"Jason" : L"Lucia") + L" once with the own face first";
+    if (t.face && t.status.state == extshops::FitState::kNone && face_choice_of(t) == 0)
+        return L"You chose not to fit this face: tick it to fit it anyway";
+    switch (t.status.state) {
+    case extshops::FitState::kFitted: return L"Fitted (" + std::to_wstring(t.status.files) + L" files)";
+    case extshops::FitState::kOlder: return L"Fitted by an older version: fitting again makes them fit better";
+    case extshops::FitState::kCutOff:
+        return t.status.total ? L"The last fitting stopped at " + std::to_wstring(t.status.done) + L" of " +
+                                    std::to_wstring(t.status.total) + L": it goes on from there"
+                              : L"The last fitting stopped early: it goes on from there";
+    default: return L"Not fitted yet";
+    }
+}
+
+// The bar under a running target: how far, how much is written, the time left.
+void draw_fit_progress(Graphics& gc, const FitTarget& t, const RectF& r) {
+    float frac = t.progress.total ? std::min(1.0f, (float)t.progress.done / t.progress.total) : 0.0f;
+    SolidBrush track(kControl), fill(kAccent);
+    gc.FillRectangle(&track, RectF(r.X, r.Y, r.Width, g.s(8)));
+    gc.FillRectangle(&fill, RectF(r.X, r.Y, r.Width * frac, g.s(8)));
+    std::wstring line;
+    if (t.progress.state == "converting" && t.progress.total)
+        line = std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) + L" parts  \u00b7  " + megabytes(t.progress.bytes);
+    else if (t.progress.state == "opening")
+        line = L"Reading the game files";
+    else
+        line = L"Getting ready";
+    bool running = t.outcome == FitOutcome::kRunning;
+    std::wstring left = running ? extshops::time_left_text(g_fit.time.seconds_left()) : std::wstring();
+    if (left.empty() && running && t.progress.state == "converting") left = L"Working out the time left";
+    text(gc, line, g_fonts.small.get(), kText2, RectF(r.X, r.Y + g.s(14), r.Width * 0.6f, g.s(20)), StringAlignmentNear,
+         StringAlignmentNear, true);
+    text(gc, left, g_fonts.small_semi.get(), kText, RectF(r.X + r.Width * 0.4f, r.Y + g.s(14), r.Width * 0.6f, g.s(20)),
+         StringAlignmentFar, StringAlignmentNear, true);
+}
+
+void draw_fit(Graphics& gc, float W, float H) {
+    Content c = content_area(W, H);
+    bool running = g_fit.running >= 0;
+    std::wstring status = running ? L"Fitting" : g_fit.game_running ? L"The game is running" : L"";
+    float y = page_title(gc, c, status, running ? kAccent : kWarn, L"Fit styles",
+                         L"NPC hair, beards, piercings and grills made for the other body are reshaped to Jason's and "
+                         L"Lucia's heads. Done here, before you play, the game stays fast.");
+    std::wstring hint = g_fit.game_running
+                            ? L"The game fits the styles itself while it runs. Close the game to fit them here."
+                            : L"This takes a while on slower PCs. You can close this window or start the game at any "
+                              L"time: the next start goes on where it stopped, and the game takes over a running fitting.";
+    y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y - g.s(8), c.w, g.s(40))) + g.s(10);
+    if (g_fit.targets.empty()) {
+        text(gc, L"No runner with ExtendedShops was found.", g_fonts.body.get(), kWarn, RectF(c.x, y, c.w, g.s(24)));
+        return;
+    }
+    for (size_t i = 0; i < g_fit.targets.size() && y < c.y + c.h; ++i) {
+        const FitTarget& t = g_fit.targets[i];
+        bool is_running = (int)i == g_fit.running;
+        bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
+        float h = g.s((show_bar ? 162 : t.note.empty() ? 104 : 122) - (t.face ? 22 : 0));
+        RectF row(c.x, y, c.w, h);
+        panel(gc, row, is_running);
+        float x = row.X + g.s(22), w = row.Width - g.s(44);
+        if (!running && fit_can_start(t)) {
+            float bs = g.s(22);
+            tick_box(gc, RectF(x, row.Y + g.s(22), bs, bs), t.ticked, g.hover == HOT_FIT_ROW + (int)i);
+            hot(RectF(row.X, row.Y, row.Width * 0.6f, g.s(60)), HOT_FIT_ROW + (int)i);
+            x += bs + g.s(14);
+            w -= bs + g.s(14);
+        }
+        text(gc, upper(t.name), g_fonts.caps_small.get(), kText, RectF(x, row.Y + g.s(20), w * 0.5f, g.s(24)),
+             StringAlignmentNear, StringAlignmentNear, true);
+        Color sc = t.outcome == FitOutcome::kDone || t.status.state == extshops::FitState::kFitted ? kTeal
+                   : t.game.empty() || t.outcome == FitOutcome::kFailed                            ? kWarn
+                                                                                                   : kText2;
+        text(gc, fit_status_text(t), g_fonts.small.get(), sc, RectF(x + w * 0.4f, row.Y + g.s(22), w * 0.6f, g.s(20)),
+             StringAlignmentFar, StringAlignmentNear, true);
+        float ny = row.Y + g.s(98);
+        if (t.face) {  // the runner and its game are those of the row above
+            text(gc, std::wstring(L"The styles for a face another mod gave ") + (t.rig == 2 ? L"Jason" : L"Lucia"),
+                 g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
+            ny = row.Y + g.s(76);
+        } else {
+            text(gc, t.runner, g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear,
+                 StringAlignmentNear, true, true);
+            std::wstring game = L"Game: " + (t.game.empty() ? std::wstring(L"not found") : t.game);
+            float gw = std::min(text_width(gc, game, g_fonts.meta.get()) + g.s(4), w * 0.75f);
+            text(gc, game, g_fonts.meta.get(), t.game.empty() ? kWarn : kMuted, RectF(x, row.Y + g.s(70), gw, g.s(18)),
+                 StringAlignmentNear, StringAlignmentNear, true, true);
+            if (!running) link(gc, RectF(x + gw + g.s(12), row.Y + g.s(66), g.s(120), g.s(26)), L"Game folder", HOT_FIT_GAME + (int)i);
+        }
+        if (show_bar) {
+            draw_fit_progress(gc, t, RectF(x, ny, w, g.s(36)));
+            ny += g.s(40);
+        }
+        if (!t.note.empty())
+            text(gc, t.note, g_fonts.small.get(), t.outcome == FitOutcome::kFailed ? kWarn : kText2, RectF(x, ny, w, g.s(20)),
+                 StringAlignmentNear, StringAlignmentNear, true);
+        y += h + g.s(12);
+    }
+}
+
+void draw_fit_bar(Graphics& gc, float rx, float y, float bh) {
+    auto right = [&](const std::wstring& label, int id, bool primary, bool enabled) {
+        float w = button_width(gc, label);
+        rx -= w;
+        button(gc, RectF(rx, y, w, bh), label, id, primary, enabled);
+        rx -= g.s(10);
+    };
+    if (g_fit.running >= 0) {
+        right(L"Stop", HOT_FIT_STOP, true, true);
+        return;
+    }
+    bool can = fit_ticked_count() > 0 && !g_fit.game_running && !g_fit.other_running;
+    right(L"Start fitting", HOT_FIT_START, true, can);
+    right(L"Close", HOT_CANCEL, false, true);
+    if (!kIsConverterApp) right(L"Back to the check", HOT_BACK, false, true);
+}
+
+// The game folder by hand (a runner whose game the mod never saw, a game on an unusual place): saved in the mod's
+// ini as [Convert] game_folder, which the mod reads too.
+void pick_fit_game_folder(int i) {
+    FitTarget& t = g_fit.targets[i];
+    IFileOpenDialog* dlg = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg)))) return;
+    DWORD opts = 0;
+    dlg->GetOptions(&opts);
+    dlg->SetOptions(opts | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST);
+    dlg->SetTitle(L"Pick the GTA VI game folder (the one with packs.rpf)");
+    std::wstring picked;
+    if (SUCCEEDED(dlg->Show(g.hwnd))) {
+        IShellItem* item = nullptr;
+        if (SUCCEEDED(dlg->GetResult(&item))) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                picked = path;
+                CoTaskMemFree(path);
+            }
+            item->Release();
+        }
+    }
+    dlg->Release();
+    if (picked.empty()) return;
+    std::wstring dir = extshops::with_slash(picked);
+    if (!extshops::has_packs(dir) && extshops::has_packs(extshops::with_slash(join(picked, L"game"))))
+        dir = extshops::with_slash(join(picked, L"game"));
+    if (!extshops::has_packs(dir)) {
+        t.note = L"No packs.rpf in " + picked + L": that is not the game folder";
+        return;
+    }
+    for (auto& o : g_fit.targets)  // the runner's normal set and its faces' sets share the game
+        if (o.runner == t.runner) {
+            o.game = dir;
+            o.note.clear();
+        }
+    WritePrivateProfileStringW(L"Convert", L"game_folder", dir.substr(0, dir.size() - 1).c_str(), mod_ini_of(t.runner).c_str());
+}
+
+// The Setup: the runners it just installed into.
+void open_fit_page_after_install() {
+    g_fit.targets.clear();
+    for (int i : g.install_targets) {
+        const Runner& r = g.runners[i];
+        if (r.es_installed) add_fit_targets(r.dir, r.name);
+    }
+    poll_fit_neighbours();
+    g.page = PAGE_FIT;
+    SetTimer(g.hwnd, kFitTimer, 1000, nullptr);
+}
+
+bool on_fit_click(int id) {
+    if (id >= HOT_FIT_GAME && id < HOT_FIT_GAME + 1000) {
+        pick_fit_game_folder(id - HOT_FIT_GAME);
+        return true;
+    }
+    if (id >= HOT_FIT_ROW && id < HOT_FIT_ROW + 1000) {
+        FitTarget& t = g_fit.targets[id - HOT_FIT_ROW];
+        t.ticked = !t.ticked;
+        return true;
+    }
+    if (id == HOT_FIT_START) start_fitting();
+    else if (id == HOT_FIT_STOP) stop_fitting();
+    else return false;
+    return true;
+}
+
 void paint(HDC hdc, const RECT& rc) {
     int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0 || !g_back.make(W, H)) return;
@@ -3766,6 +4338,7 @@ void paint(HDC hdc, const RECT& rc) {
             case PAGE_OVERVIEW: draw_overview(gc, (float)W, (float)H); break;
             case PAGE_INSTALL: draw_install(gc, (float)W, (float)H); break;
             case PAGE_CHECK: draw_check(gc, (float)W, (float)H); break;
+            case PAGE_FIT: draw_fit(gc, (float)W, (float)H); break;
             default: break;
             }
             draw_sidebar(gc, (float)H);
@@ -4623,6 +5196,10 @@ void on_click(int id) {
         redraw();
         return;
     }
+    if (g.page == PAGE_FIT && on_fit_click(id)) {
+        redraw();
+        return;
+    }
     if (id >= HOT_SAVES_ROW) {
         size_t i = id - HOT_SAVES_ROW;
         if (i < g.runners.size()) open_saves_popup(g.runners[i], false);
@@ -4649,8 +5226,11 @@ void on_click(int id) {
             if (g.page == PAGE_FOLDER && !g.scanned_once) start_scan();
         }
         break;
+    case HOT_FIT_OPEN: open_fit_page_after_install(); break;
     case HOT_BACK:
-        if (g.page == PAGE_CHECK) {
+        if (g.page == PAGE_FIT) {
+            g.page = PAGE_CHECK;
+        } else if (g.page == PAGE_CHECK) {
             g.page = PAGE_INSTALL;
             g.log_scroll = 0;
         } else if (g.page == PAGE_OVERVIEW) {
@@ -4729,6 +5309,9 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             redraw();
         } else if (wp == kIntroTimer) {
             redraw();
+        } else if (wp == kFitTimer) {
+            tick_fit();
+            if (g.page == PAGE_FIT) redraw();
         } else if (wp == kSlideTimer && !IsIconic(hwnd)) {
             DWORD now = GetTickCount(), dt = now - g.last_tick;
             g.last_tick = now;
@@ -4825,6 +5408,11 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else if (wp == VK_ESCAPE) on_click(HOT_SAVES_CANCEL);
             return 0;
         }
+        if (g.page == PAGE_FIT) {
+            if (wp == VK_RETURN && g_fit.running < 0) on_click(HOT_FIT_START);
+            else if (wp == VK_ESCAPE) on_click(HOT_CANCEL);
+            return 0;
+        }
         if (wp == VK_RETURN) {
             if (g.page == PAGE_CHECK || (g.page == PAGE_INSTALL && g.uninstall)) {
                 if (!g.installing) on_click(HOT_CANCEL);
@@ -4871,6 +5459,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_CLOSE:
         if (g.installing) return 0;
+        stop_fitting();  // what was fitted stays; the next start goes on from there
         DestroyWindow(hwnd);
         return 0;
     case WM_DPICHANGED: {
@@ -4987,17 +5576,21 @@ int run_cli(int argc, wchar_t** argv) {
 // One Setup or uninstaller window at a time: two would write the same files and back up the same saves at once.
 // A second start brings the open window to the front instead. The mutex is held until this process ends; a
 // Setup started by the self-update (--updated-from) waits for the old one to close first.
+// The converter window is a program of its own: it neither waits for a Setup nor stops one (esconvert's own mutex
+// keeps two fittings apart), only a second converter window.
+const wchar_t* window_class() { return kIsConverterApp ? L"ExtendedShopsConverter" : L"ExtendedShopsInstaller"; }
+
 bool another_setup_is_open(bool after_update) {
-    HANDLE m = CreateMutexW(nullptr, TRUE, L"Local\\ExtendedShops-Setup");
+    HANDLE m = CreateMutexW(nullptr, TRUE, kIsConverterApp ? L"Local\\ExtendedShops-Converter" : L"Local\\ExtendedShops-Setup");
     if (!m || GetLastError() != ERROR_ALREADY_EXISTS) return false;
     DWORD waited = WaitForSingleObject(m, after_update ? 15000 : 0);
     if (waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED) return false;  // ours now
     CloseHandle(m);
-    if (HWND open = FindWindowW(L"ExtendedShopsInstaller", nullptr)) {
+    if (HWND open = FindWindowW(window_class(), nullptr)) {
         if (IsIconic(open)) ShowWindow(open, SW_RESTORE);
         SetForegroundWindow(open);
     } else {
-        MessageBoxW(nullptr, L"The ExtendedShops Setup is already open.", L"ExtendedShops", MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(nullptr, kIsConverterApp ? L"The ExtendedShops Converter is already open." : L"The ExtendedShops Setup is already open.", L"ExtendedShops", MB_OK | MB_ICONINFORMATION);
     }
     return true;
 }
@@ -5009,7 +5602,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
     std::wstring own_name = lower(self_path().substr(self_path().find_last_of(L'\\') + 1));
     g_is_uninstaller = own_name.find(L"uninstall") != std::wstring::npos;
-    g.intro = !g_is_uninstaller;
+    g.intro = !plain_window();
     remove_old_uninstaller_copies();
     if (g_is_uninstaller) {
         for (int i = 1; i < argc; ++i) {
@@ -5043,6 +5636,27 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         }
         g.uninstall = true;
         g.page = PAGE_FOLDER;
+    } else if (kIsConverterApp) {
+        // Started from <runner>\plugins\ExtendedShops\converter\ (or --folder <runner>): that runner's styles
+        std::wstring runner;
+        for (int i = 1; i + 1 < argc; ++i)
+            if (std::wstring(argv[i]) == L"--folder") runner = argv[i + 1];
+        if (runner.empty()) {
+            std::wstring dir = lower(parent_of(self_path()));
+            for (const wchar_t* tail : {L"\\plugins\\extendedshops\\converter", L"\\plugins\\extendedshops"})
+                if (dir.size() > wcslen(tail) && dir.substr(dir.size() - wcslen(tail)) == tail) {
+                    runner = parent_of(self_path());
+                    for (size_t n = std::count(tail, tail + wcslen(tail), L'\\'); n > 0; --n) runner = parent_of(runner);
+                    break;
+                }
+        }
+        if (!runner.empty() && file_exists(join(runner, L"plugins\\ExtendedShops.asi"))) {
+            Runner r;  // its shown name as the Setup knows it (Vodka, LarpCity, ...), else the folder's name
+            std::wstring name = normalize(runner).substr(normalize(runner).find_last_of(L'\\') + 1);
+            if (Finder::resolve_pick(build_runner_list(false), runner, r) && !r.name.empty()) name = r.name;
+            add_fit_targets(runner, name);
+        }
+        g.page = PAGE_FIT;
     } else if (!load_payload()) {
         MessageBoxW(nullptr, L"This Setup is damaged (its mod files don't match their checksums). Please download it again.",
                     L"ExtendedShops", MB_ICONERROR);
@@ -5061,7 +5675,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     {
         load_fonts();
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        if (!g_is_uninstaller) {
+        if (!plain_window()) {
             g.pics[PIC_HERO] = image_from_resource(IDR_HERO);
             g.pics[PIC_ES_ICON] = image_from_resource(IDR_ES_ICON);
             for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
@@ -5078,7 +5692,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
         wc.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(IDI_APP));
         wc.hIconSm = wc.hIcon;
         wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-        wc.lpszClassName = L"ExtendedShopsInstaller";
+        wc.lpszClassName = window_class();
         RegisterClassExW(&wc);
 
         HDC screen = GetDC(nullptr);
@@ -5088,14 +5702,16 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
 
         // WS_CLIPCHILDREN: the window's own drawing leaves the save folder field alone
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
-        RECT r{0, 0, (LONG)g.s(g_is_uninstaller ? 900 : 1400), (LONG)g.s(g_is_uninstaller ? 700 : 920)};
+        RECT r{0, 0, (LONG)g.s(g_is_uninstaller ? 900 : kIsConverterApp ? 1000 : 1400), (LONG)g.s(plain_window() ? 700 : 920)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
         h = std::min<int>(h, work.bottom - work.top);  // small or scaled screens: the pages shrink to fit
         w = std::min<int>(w, work.right - work.left);
-        std::wstring title = g_is_uninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
+        std::wstring title = g_is_uninstaller    ? std::wstring(L"Uninstall ExtendedShops")
+                             : kIsConverterApp ? std::wstring(L"ExtendedShops Converter")
+                                               : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
         // Dark title bar on Windows 10 20H1+ / 11 (attribute 20); ignored elsewhere.
@@ -5107,14 +5723,19 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
-        if (!g_is_uninstaller) {
+        if (!plain_window()) {
             g.intro_start = g.last_tick = g.slide_start = GetTickCount();
             SetTimer(g.hwnd, kSlideTimer, 33, nullptr);
             SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         }
         UpdateWindow(g.hwnd);
-        start_scan();  // runs while the user reads the first pages, so the folder list is ready
-        if (!g_is_uninstaller && update_check_wanted(argc, argv)) start_update_check();
+        if (kIsConverterApp) {
+            poll_fit_neighbours();
+            SetTimer(g.hwnd, kFitTimer, 1000, nullptr);
+        } else {
+            start_scan();  // runs while the user reads the first pages, so the folder list is ready
+        }
+        if (!plain_window() && update_check_wanted(argc, argv)) start_update_check();
 
         MSG m;
         while (GetMessageW(&m, nullptr, 0, 0) > 0) {

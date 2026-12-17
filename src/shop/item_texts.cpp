@@ -7,6 +7,7 @@
 #include "game/safe_lock.hpp"
 #include "shop/item_texts.hpp"
 #include "fit/grill_colours.hpp"
+#include "fit/special_styles.hpp"
 #include "shop/mod_actions.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -208,6 +209,10 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     static constexpr uint32_t kRetiredHair[] = {0x5EA5E8E8u}; // sorted
     size_t retired = 0;
     for (uint32_t kit : kVirtualHairKits) {
+        if (const SpecialStyle* special = special_style_of(kit)) {
+            texts.push_back({mix(kit), special->name, {}}); // named, not numbered: no NPC hairstyle changes number
+            continue;
+        }
         while (retired < std::size(kRetiredHair) && kRetiredHair[retired] < kit) {
             ++retired;
             ++n;
@@ -281,6 +286,22 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
         hair_variants_set_name_buffer(v.tile, it->words.data(), kVariantNameBytes, v.base, variant_word);
     }
     g_ready = true;
+}
+
+bool item_texts_ready() { return g_ready.load(); }
+
+std::string style_name_of(uint32_t kit)
+{
+    if (!g_ready.load())
+        return {};
+    const uint32_t label = mix(kit);
+    // A tile's own text is rewritten while its variants are stepped through: its base name stays.
+    for (const VariantName& v : g_variant_names)
+        if (v.label == label)
+            return v.base;
+    const auto it = std::lower_bound(g_texts.begin(), g_texts.end(), label,
+                                     [](const OwnText& t, uint32_t l) { return t.label < l; });
+    return it != g_texts.end() && it->label == label ? it->words : std::string();
 }
 
 void item_texts_add(uint32_t label, const std::string& words)

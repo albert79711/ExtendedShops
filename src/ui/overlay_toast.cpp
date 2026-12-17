@@ -20,6 +20,7 @@
 #include <atomic>
 #include <cwctype>
 #include <deque>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -136,9 +137,34 @@ void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF 
     }
 }
 
+// A title that is the mod's name shows it as the page's wordmark (marker letters, white with the ink outline, over the
+// pink brush) instead of small orange capitals, which were hard to read over the game (Nico 2026-12-17). Players see
+// only the name there: whatever a title adds after it (a version, "mod info") is left out (Nico 2026-12-17). Other
+// titles stay condensed capitals in the message's colour.
+constexpr wchar_t kModName[] = L"ExtendedShops";
+
+bool is_mod_name_title(const std::wstring& title) { return title.compare(0, std::size(kModName) - 1, kModName) == 0; }
+
+// Draws (or only measures) the title at x, y; returns its size.
+SIZE draw_title(Canvas& c, int x, int y, const std::wstring& title, int label_tenths, int mark_tenths, COLORREF tone,
+                bool draw)
+{
+    if (is_mod_name_title(title)) {
+        SIZE size = c.marker_title(x, y, kModName, mark_tenths, draw);
+        size.cy += c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
+        return size;
+    }
+    std::wstring caps = title;
+    for (wchar_t& ch : caps)
+        ch = static_cast<wchar_t>(std::towupper(ch));
+    HFONT f = c.label_font(label_tenths);
+    if (draw)
+        c.text(f, tone, x, y, caps);
+    return c.measure(f, caps);
+}
+
 // Draws the card into a 32-bit picture with alpha (dev.411, the mod's look): dark glass with the top right corner
-// cut, a stripe in the message's colour on the left, the round ES icon, the title in condensed capitals in that colour
-// and the line under it.
+// cut, a stripe in the message's colour on the left, the round ES icon, the title (draw_title) and the line under it.
 void build(const Text& t, int spin = 0)
 {
     const RECT area = game_client_area();
@@ -147,7 +173,7 @@ void build(const Text& t, int spin = 0)
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
     const int pad = u * 2, stripe = std::max(2, u * 4 / 10);
     const int icon = t.big ? u * 8 : u * 6;
-    const int title_t = t.big ? 26 : 21, line_t = t.list ? 15 : (t.big ? 20 : 17);
+    const int title_t = t.big ? 26 : 21, mark_t = t.big ? 34 : 28, line_t = t.list ? 15 : (t.big ? 20 : 17);
     const COLORREF tone = tone_colour(t.tone);
 
     HDC screen = GetDC(nullptr);
@@ -161,14 +187,11 @@ void build(const Text& t, int spin = 0)
         main_line = t.line.substr(0, cut);
         warn_line = t.line.substr(cut + 1);
     }
-    std::wstring title = t.title;
-    for (wchar_t& ch : title)
-        ch = static_cast<wchar_t>(std::towupper(ch));
     const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
     int w = 0, h = 0, text_w = 0, title_h = 0, line_h = 0, warn_h = 0;
     {
         Canvas m(mem, nullptr, 0, 0, u); // measures only
-        const SIZE ts = m.measure(m.label_font(title_t), title);
+        const SIZE ts = draw_title(m, 0, 0, t.title, title_t, mark_t, tone, false);
         SelectObject(mem, m.text_font(line_t, FW_NORMAL));
         RECT lr{0, 0, max_text, 0};
         DrawTextW(mem, main_line.c_str(), -1, &lr, DT_CALCRECT | line_flags);
@@ -206,7 +229,7 @@ void build(const Text& t, int spin = 0)
         const int tx = ix + icon + pad;
         const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
         const int ty = t.list ? pad : (h - text_h) / 2;
-        c.text(c.label_font(title_t), tone, tx, ty, title);
+        draw_title(c, tx, ty, t.title, title_t, mark_t, tone, true);
         SelectObject(mem, c.text_font(line_t, FW_NORMAL));
         SetTextColor(mem, look::kText);
         RECT lr{tx, ty + title_h, tx + text_w, ty + title_h + line_h};

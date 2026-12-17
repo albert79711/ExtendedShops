@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "styles/npc_outfits.hpp"
 
+#include "fit/special_styles.hpp"
 #include "generated/appearance_items.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/game_calls.hpp"
@@ -181,6 +182,8 @@ bool let_go(size_t i, uint64_t now) { return now < g_let_go_until[i].load(std::m
 // Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
 size_t model_of_kit(uint32_t kit)
 {
+    if (const SpecialStyle* special = special_style_of(kit))
+        kit = special->source_kit; // a special style draws its game kit's record
     static const std::vector<std::pair<uint32_t, uint16_t>> index = [] {
         std::vector<std::pair<uint32_t, uint16_t>> v;
         v.reserve(std::size(kNpcModelKits));
@@ -746,8 +749,11 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     more_to_ask = waiting != 0;
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
     // A bought style could not be dressed before its kit was there.
-    if (face == face_all && last_face != SIZE_MAX && last_face != face)
+    if (face == face_all && last_face != SIZE_MAX && last_face != face) {
+        if (log)
+            log("NPC outfits: every face tattoo kit is in the kit store now: the player is dressed again");
         kept_styles_redress_now();
+    }
     last_face = face;
     log_styles_in_the_kit_store(wishes, asked || given_back || count != last_count, clock, log);
     // dev.191: at most one line in kStoreWriteSeconds (up to 49 a minute in town); the requests in between are summed

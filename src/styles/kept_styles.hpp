@@ -84,6 +84,22 @@ enum class RandomStyle {
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Brows, Count };
 const char* random_what_name(RandomWhat w);
 
+// Key bindings the player can switch off one by one on the Controls tab ([Random] keys_off); the combos with a
+// choice of keys (random look, report a style) have their own "Off" instead.
+enum class KeyBinding : uint32_t {
+    PanelMove = 1u << 0,       // arrows / D-pad in the random look panel
+    PanelSelect = 1u << 1,     // Enter / A in the panel
+    PanelHide = 1u << 2,       // H / hold + pad_hide
+    PanelEnd = 1u << 3,        // Esc, Backspace / B
+    PanelClear = 1u << 4,      // Delete / X: takes the category off
+    RandomStyle = 1u << 5,     // hold + LB: next style
+    RandomUnderwear = 1u << 6, // hold + RB: underwear only
+    HairVariant = 1u << 7,     // up / down on an NPC hairstyle tile with variants
+    TattooCamera = 1u << 8,    // Page Up / Down, D-pad up / down on an NPC tattoo tile
+    TieHair = 1u << 9,         // T / L3 in the tattoo studio
+};
+bool key_binding_on(KeyBinding b);
+
 struct RandomLookOptions {
     bool beard = false;        // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;       // 0..tattoos_max tattoos
@@ -119,7 +135,8 @@ struct RandomLookOptions {
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
     int key_mod = 3; // Ctrl + R
     int key_vk = 'R';
-    int report_key = 0; // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    int report_key = 0;    // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    uint32_t keys_off = 0; // KeyBinding bits switched off on the Controls tab
     bool pad_messages = true;
     bool panel = true;           // a panel with the settings and buttons while random mode is on
     int sound = 50;              // Volume (percent) of the mod's sound on each change; 0 = none
@@ -274,6 +291,8 @@ void kept_styles_tick(const vise::Host& host, double dt);
 void kept_styles_redress_now();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
+// The styles bought for one player model (the mod API, plugin/mod_api.hpp).
+std::vector<uint32_t> kept_styles_of_model(uint32_t model);
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped
 // that wore it meanwhile shows nothing for it until its look is loaded again: the other character standing by is
 // dressed again (Nico 2026-12-13: Lucia bald beside Jason after a game start until he switched to her).

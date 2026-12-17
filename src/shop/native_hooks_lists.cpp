@@ -7,7 +7,9 @@
 // What a shop list holds: the game's items of a menu node plus the other character's and the NPC styles, the spread
 // of the mod's styles over the shops, and which items a tattoo camera can borrow.
 #include "shop/native_hooks_internal.hpp"
+#include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
+#include "fit/special_styles.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "generated/identical_styles.hpp"
@@ -291,6 +293,25 @@ uint32_t row_category_of(uint32_t category)
         return kTorsoCategory;
     default:
         return category;
+    }
+}
+
+// The special styles at the front of the barber's Special tab (behind the tab's own hairstyles), each once its
+// converter files are listed; one not listed yet leaves the list incomplete (asked again a few times).
+void add_special_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have, const SetEntry& model,
+                        bool& incomplete)
+{
+    for (const SpecialStyle& s : kSpecialStyles) {
+        if (!copies_special_model(s.source_model)) {
+            incomplete = true;
+            continue;
+        }
+        if (!have.insert(s.kit).second)
+            continue;
+        npc_outfit_wanted(s.kit); // its game kit comes with an NPC outfit
+        SetEntry e = model;
+        e.item = s.kit;
+        merged.push_back(e);
     }
 }
 
@@ -634,6 +655,10 @@ void answer_set_entries(NativeCallContext* c)
     const bool npc_hair = npc && has_own && barber && (npc_tab || (node == kHairstyleSpecialNode && !g_npc_tab.load()));
     if (npc_hair)
         set_hair_template(span->entries[0].item); // this barber's own Special hairstyle stands in
+    // The mod's own special styles (fit/special_styles.hpp): in the barber's Special tab only (Nico 2026-12-17).
+    const bool special_hair = npc && has_own && barber && node == kHairstyleSpecialNode;
+    if (special_hair && !virtual_template(kVirtualHairKits[0]))
+        set_hair_template(span->entries[0].item);
     face_list = face_list && npc && has_own;
     if (!partner && !npc) {
         if (npc_tab)
@@ -642,7 +667,7 @@ void answer_set_entries(NativeCallContext* c)
     }
     const uint64_t key = ((static_cast<uint64_t>(type) << 32) | node) ^ (partner ? 0x8000000000000000ull : 0) ^
                          (npc ? 0x4000000000000000ull : 0) ^ (face_list ? 0x2000000000000000ull : 0) ^
-                         (npc_hair ? 0x1000000000000000ull : 0);
+                         (npc_hair ? 0x1000000000000000ull : 0) ^ (special_hair ? 0x0800000000000000ull : 0);
     const std::vector<uint32_t> faces = face_list ? loaded_face_tattoos() : std::vector<uint32_t>{};
     std::lock_guard<SafeMutex> g(g_merged_mutex);
     auto it = g_merged.find(key);
@@ -714,8 +739,8 @@ void answer_set_entries(NativeCallContext* c)
             // Hairstyles of one 3D model are one tile (the group's first); D-pad up / down step through
             // them (hair_variants.cpp).
             auto wanted = [&](uint32_t kit) {
-                if (is_left_out_copy(kit))
-                    return false;
+                if (is_left_out_copy(kit) || special_style_of(kit))
+                    return false; // a special style is added below
                 // With the game's own variant groups the grouped hairstyles are in the group nodes only.
                 if (g_hair_groups.load(std::memory_order_relaxed) && hair_variant_count(kit) > 1)
                     return false;
@@ -750,10 +775,14 @@ void answer_set_entries(NativeCallContext* c)
                 add_hair(kit);
         }
         bool incomplete = false;
+        if (special_hair)
+            add_special_styles(merged, have, span->entries[0], incomplete);
         // The NPC styles of a row with an NPC tab of its own are in that tab only.
+        bool styles_incomplete = false;
         size_t style_count = npc && !npc_tab && !node_has_npc_kind_tab(type, node)
-                                 ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, incomplete)
+                                 ? add_npc_styles(merged, have, own, node, tattoo_studio ? type : 0, styles_incomplete)
                                  : 0;
+        incomplete = incomplete || styles_incomplete;
         if (incomplete)
             g_incomplete_lists.insert(key);
         else
@@ -817,6 +846,21 @@ bool sold_at(uint32_t item, uint32_t location)
     return h % 100 < kShopSharePercent;
 }
 
+// One summary line per barber and place for its variant groups instead of one line per group.
+void note_group_spread(uint32_t type, uint32_t location, bool sold)
+{
+    static std::map<std::pair<uint32_t, uint32_t>, std::pair<size_t, size_t>> counts; // asked, sold
+    auto& [asked, sold_here] = counts[{type, location}];
+    ++asked;
+    sold_here += sold ? 1 : 0;
+    if (g_log && asked == hair_variant_group_count()) {
+        char line[160];
+        std::snprintf(line, sizeof line, "barber %08X at place %08X: %zu of %zu hair variant groups are sold here",
+                      type, location, sold_here, asked);
+        g_log(line);
+    }
+}
+
 void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
@@ -861,9 +905,22 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
                 ++kept;
             }
         }
-        if (added && !kept)
-            list.push_back(*first_added); // a tab of the mod's own is never left empty
-        if (g_log && added) {
+        // A variant group is one tile of its own in the menu tree: kept at least once it would put every 3D model
+        // into every shop. A group is sold here as a whole by its first hairstyle, then with its part of the
+        // variants; a group not sold here answers no hairstyles.
+        const bool group = hair_group_node(node);
+        const bool group_sold = group && added && sold_at(first_added->item, location);
+        if (group && !group_sold) {
+            list.erase(
+                std::remove_if(list.begin(), list.end(), [&](const SetEntry& e) { return !own_items.count(e.item); }),
+                list.end());
+            kept = 0;
+        } else if (added && !kept) {
+            list.push_back(*first_added); // a tab of the mod's own, or a group sold here, is never left empty
+        }
+        if (group && added) {
+            note_group_spread(type, location, group_sold);
+        } else if (g_log && added) {
             char line[180];
             std::snprintf(line, sizeof line,
                           "node %08X of %08X at place %08X: %zu of the mod's %zu styles are sold here", node, type,

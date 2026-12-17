@@ -100,16 +100,18 @@ void keyboard_keys(WORD pad_now)
         toggle_combo = mods && g_random.key_vk > 0 && down(g_random.key_vk);
     }
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
+    // Up / down also step hair variants with the random look off, so the panel's move switch is checked there.
+    const bool end = key_binding_on(KeyBinding::PanelEnd);
     const bool now[13] = {down(VK_UP) && !(pad_now & 0x0001),
                           down(VK_DOWN) && !(pad_now & 0x0002),
-                          down(VK_LEFT) && !(pad_now & 0x0004),
-                          down(VK_RIGHT) && !(pad_now & 0x0008),
-                          down(VK_RETURN),
-                          down(VK_BACK),
+                          down(VK_LEFT) && !(pad_now & 0x0004) && key_binding_on(KeyBinding::PanelMove),
+                          down(VK_RIGHT) && !(pad_now & 0x0008) && key_binding_on(KeyBinding::PanelMove),
+                          down(VK_RETURN) && key_binding_on(KeyBinding::PanelSelect),
+                          down(VK_BACK) && end,
                           toggle_combo,
-                          down(VK_ESCAPE),
-                          down('H') && !down(VK_CONTROL),
-                          down(VK_DELETE),
+                          down(VK_ESCAPE) && end,
+                          down('H') && !down(VK_CONTROL) && key_binding_on(KeyBinding::PanelHide),
+                          down(VK_DELETE) && key_binding_on(KeyBinding::PanelClear),
                           down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed),
                           down(VK_PRIOR) && g_copy_check.load(std::memory_order_relaxed),
                           down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed)};
@@ -132,7 +134,7 @@ void keyboard_keys(WORD pad_now)
         g_pad_events.fetch_or(1); // Backspace / Esc close the random look
     if (!on && hair_variant_keys() && (edge(0) || edge(1)))
         hair_variant_pad(edge(0) ? +1 : -1); // Arrow up / down on an NPC hairstyle tile with variants
-    if (on) {
+    if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);
             held_since = last_repeat = t;
@@ -140,6 +142,8 @@ void keyboard_keys(WORD pad_now)
             last_repeat = t;
             g_pad_events.fetch_or(now[0] ? 8 : 16);
         }
+    }
+    if (on) {
         if (edge(2))
             g_pad_events.fetch_or(4);
         if (edge(3))
@@ -190,6 +194,18 @@ void pad_thread_main()
         if (!(now & o.pad_hold))
             combo_used = false;
         uint16_t want = 0;
+        // Combos switched off on the Controls tab: the game keeps their buttons
+        const auto bound = [](uint16_t bits, KeyBinding b) {
+            return key_binding_on(b) ? bits : static_cast<uint16_t>(0);
+        };
+        const uint16_t hide = bound(o.pad_hide, KeyBinding::PanelHide);
+        const uint16_t style = bound(o.pad_style, KeyBinding::RandomStyle);
+        const uint16_t underwear = bound(o.pad_underwear, KeyBinding::RandomUnderwear);
+        const uint16_t moves =
+            bound(static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev), KeyBinding::PanelMove);
+        const bool camera_keys =
+            g_camera_keys.load(std::memory_order_relaxed) && key_binding_on(KeyBinding::TattooCamera);
+        const bool tie_keys = g_tie_hair_keys.load(std::memory_order_relaxed) && key_binding_on(KeyBinding::TieHair);
         if (shot_panel_open()) {
             // The developer screenshot panel (kept_styles_shots_panel.cpp) has the pad while it shows
             want = 0xF7FF;
@@ -202,8 +218,8 @@ void pad_thread_main()
             // reached the game at all). Only the buttons the player's combos are set to (ini / menu) are hidden
             // while it is held, not the whole D-pad.
             const bool random_on = g_random_on.load(std::memory_order_relaxed);
-            const uint16_t combo = static_cast<uint16_t>(
-                o.pad_toggle | (random_on ? (o.pad_hide | o.pad_style | o.pad_underwear) : o.pad_report));
+            const uint16_t combo =
+                static_cast<uint16_t>(o.pad_toggle | (random_on ? (hide | style | underwear) : o.pad_report));
             if (pressed & combo)
                 combo_used = true;
             want = static_cast<uint16_t>(combo | (combo_used ? o.pad_hold : 0));
@@ -216,26 +232,25 @@ void pad_thread_main()
             else if (o.pad_report && (pressed & o.pad_report) && !g_random_on.load(std::memory_order_relaxed) &&
                      shop_menu_open())
                 g_report_style = true;
-            else if (o.pad_hide && (pressed & o.pad_hide) && g_random_on.load(std::memory_order_relaxed))
+            else if (hide && (pressed & hide) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(32);
             // R3 + left / right combos removed (previous / keep are panel buttons)
-            else if (o.pad_style && (pressed & o.pad_style) && g_random_on.load(std::memory_order_relaxed))
+            else if (style && (pressed & style) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(256);
-            else if (o.pad_underwear && (pressed & o.pad_underwear) && g_random_on.load(std::memory_order_relaxed))
+            else if (underwear && (pressed & underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
-        } else if (!g_random_on.load(std::memory_order_relaxed) &&
-                   (g_camera_keys.load(std::memory_order_relaxed) || g_tie_hair_keys.load(std::memory_order_relaxed))) {
+        } else if (!g_random_on.load(std::memory_order_relaxed) && (camera_keys || tie_keys)) {
             // L3 = tied-back hair on / off in the studio (tattoo_camera.cpp shows the panel); R3 is the
             // random look's hold button, so it cannot be used alone here.
             // It switches when L3 is let go, so that L3 + R3 (Focus mode) does not switch it.
-            if (g_tie_hair_keys.load(std::memory_order_relaxed)) {
+            if (tie_keys) {
                 want |= 0x0040;
                 if (pressed & 0x0040)
                     l3_alone = true;
             }
             // 0.32.120 (Nico 2026-12-12 14:50): on an NPC tattoo tile in the studio D-pad up / down step the camera
             // (tattoo_camera.cpp); the game does not get them there.
-            if (g_camera_keys.load(std::memory_order_relaxed)) {
+            if (camera_keys) {
                 want |= 0x0003;
                 if (pressed & 0x0001)
                     g_camera_pad.fetch_or(1);
@@ -253,8 +268,10 @@ void pad_thread_main()
         } else if (g_random_on.load(std::memory_order_relaxed)) {
             // X switches the panel menu's row while the panel is shown (the game does not get it then).
             const bool menu = g_random.panel && !g_panel_hidden.load(std::memory_order_relaxed);
-            want = static_cast<uint16_t>(o.pad_new | o.pad_loop | o.pad_next | o.pad_prev |
-                                         (menu ? o.pad_include | 0x2000 | 0x4000 : 0));
+            const uint16_t select = bound(o.pad_include, KeyBinding::PanelSelect);
+            const uint16_t end = bound(0x2000, KeyBinding::PanelEnd);
+            const uint16_t clear = bound(0x4000, KeyBinding::PanelClear);
+            want = static_cast<uint16_t>(moves | (menu ? select | end | clear : 0));
             // 0.32.259 (Nico: closing the panel with circle next to a barber chair sat down too): while the panel
             // shows, the game gets no pad button at all
             // NOT 0xFFFF - VISE's xinput proxy zeroes the whole pad (sticks too) for exactly 0xFFFF,
@@ -265,13 +282,15 @@ void pad_thread_main()
                 g_pad_events.fetch_or(4096); // Y / triangle: copy check play / pause
             else if (menu && (pressed & 0x0300) && g_copy_check.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or((pressed & 0x0100) ? 8192 : 16384); // LB / RB: copy check moves the style
-            else if (menu && (pressed & 0x4000))
+            else if (menu && (pressed & clear))
                 g_pad_events.fetch_or(2048); // X / square takes the category off
-            else if (menu && (pressed & 0x2000))
+            else if (menu && (pressed & end))
                 g_pad_events.fetch_or(1); // B / circle closes the random look while the panel shows
-            else if (menu && o.pad_include && (pressed & o.pad_include))
+            else if (menu && select && (pressed & select))
                 g_pad_events.fetch_or(1024);
-            else if ((now & (o.pad_next | o.pad_prev)) && !(pressed & (o.pad_next | o.pad_prev)) && menu) {
+            else if (!moves) {
+                // the panel's moves are switched off on the Controls tab
+            } else if ((now & (o.pad_next | o.pad_prev)) && !(pressed & (o.pad_next | o.pad_prev)) && menu) {
                 // Up / down held scroll through the menu (after 350 ms, every 90 ms)
                 const uint64_t t = GetTickCount64();
                 if (t - held_since >= 350 && t - last_repeat >= 90) {

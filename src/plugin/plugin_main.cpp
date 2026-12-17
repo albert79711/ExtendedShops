@@ -10,12 +10,16 @@
 //              and start extending the item tables (item_tables.cpp)
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
+#include "plugin/mod_api_styles.hpp"
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/copies.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
+#include "fit/face_sets.hpp"
+#include "dev/sound_probe.hpp"
+#include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
@@ -28,13 +32,16 @@
 #include "shop/item_marks.hpp"
 #include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
+#include "ui/menu_sound.hpp"
+#include "ui/own_tones.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.752";
+constexpr const char* kVersion = "1.2.2-dev.1481";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -737,6 +744,9 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::portrait_refresh_tick(vise::Host(g_host), dt);
     extshops::tick_step("dev: game dump, store trace"); // research requests, developer=1 only
     extshops::game_dump_tick(dt);
+    extshops::tick_step("menu sounds");
+    extshops::menu_sound_tick(g_dir, dt);
+    extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
@@ -1034,14 +1044,51 @@ void configure_layout_research(const extshops::RuleSettings& s)
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
 // 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
 // session is told in the small window with what happened, and a pause says how to switch them on again.
+// A crash in the copies' way (per-character copies, fit/copies.hpp) pauses them for this runner until the next release:
+// the styles made for the other body take their converted file in the original's slot instead (CNF 12-17, twice
+// "copies: strand lods of an original", game breakpoint). Converted styles themselves stay on.
+void pause_copies_after_a_crash_in_them(const std::wstring& dir, const extshops::BodyFitCrash& last)
+{
+    const std::wstring file = dir + L"copies_paused.txt";
+    std::string release = kVersion;
+    release = release.substr(0, release.find('-'));
+    if (last.end != extshops::BodyFitEnd::Clean && last.last_call.rfind("fit: copies", 0) == 0) {
+        if (FILE* f = _wfopen(file.c_str(), L"w")) {
+            std::fprintf(f, "%s\n%s | %s\n", release.c_str(), last.where.c_str(), last.last_call.c_str());
+            std::fclose(f);
+        }
+    }
+    char line[64] = {};
+    if (FILE* f = _wfopen(file.c_str(), L"r")) {
+        std::fgets(line, sizeof line, f);
+        std::fclose(f);
+    }
+    std::string paused_for = line;
+    while (!paused_for.empty() && (paused_for.back() == '\n' || paused_for.back() == '\r'))
+        paused_for.pop_back();
+    if (paused_for.empty())
+        return;
+    if (paused_for != release) {
+        DeleteFileW(file.c_str());
+        return;
+    }
+    extshops::copies_pause(true);
+    extshops::log_warn(extshops::LogArea::Fit, "FIT-W05",
+                       "per-character copies are paused after a crash in them: styles made for the other body use "
+                       "the original's slot until the next release (converter\\copies_paused.txt)",
+                       {{"crash", last.where}});
+}
+
 void pause_body_fit_after_a_crash()
 {
     const std::wstring dir = extshops::mod_place(extshops::ModPlace::Converter);
     if (g_hot_reloaded) {
         extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
+        pause_copies_after_a_crash_in_them(dir, {});
         return;
     }
     const extshops::BodyFitCrash last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
+    pause_copies_after_a_crash_in_them(dir, last);
     if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
     const std::string line = extshops::body_fit_end_log_line(last);
@@ -1076,6 +1123,7 @@ void configure_body_fit_and_converter()
     const std::wstring converter = extshops::mod_place(extshops::ModPlace::Converter);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(converter, &log_convert);
+    extshops::face_sets_configure(converter, &log_convert); // the faces the leads wore last: their sets go on now
     extshops::body_fit_load_converted(converter + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();
@@ -1120,6 +1168,47 @@ void configure_own_menu()
                     : (_wcsicmp(text, L"playstation") == 0 || _wcsicmp(text, L"ps") == 0) ? 2
                                                                                           : 0;
     extshops::gui_start(&log_ui);
+}
+
+// The mod window's sounds (ui/menu_sound.hpp): the sounds of the game's own pause menu, as its log showed them
+// (docs/notes/menu-sounds.md); the mod's own tones stand in where the game's slot is not found.
+// [ExtendedShops] menu_sound_volume 0-100 (0 = off, the menu's "Menu sounds" choice; the own tones' loudness). With
+// developer=1 a cue can name another sound: [Developer] menu_sound_<cue> = "own" | "ui SET SOUND" | "SET SOUND".
+const wchar_t* const kGameMenuSounds[] = {
+    L"ui 0xC39B8368 0x9D8CDDC8",             // open: the pause menu opening
+    L"ui 0xC39B8368 RESUME",                 // close: the pause menu closing
+    L"ui PAUSE_MENU_SOUNDSET NAV_DOWN",      // move
+    L"ui SETTINGS_MENU_SOUNDSET 0x94C04065", // tab: left/right in the game's settings
+    L"ui PAUSE_MENU_SOUNDSET ACCEPT",        // select
+    L"ui PAUSE_MENU_SOUNDSET BACK",          // back
+};
+static_assert(std::size(kGameMenuSounds) == static_cast<size_t>(extshops::MenuSound::kCount));
+
+void configure_menu_sounds(const extshops::RuleSettings& s)
+{
+    if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", -1, g_ini.c_str())) == -1)
+        WritePrivateProfileStringW(L"ExtendedShops", L"menu_sound_volume", L"20", g_ini.c_str());
+    const int volume = std::clamp(
+        static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", 20, g_ini.c_str())), 0, 100);
+    extshops::MenuSoundSettings m;
+    m.on = volume > 0;
+    for (int i = 0; i < static_cast<int>(extshops::MenuSound::kCount); ++i) {
+        const std::wstring key =
+            L"menu_sound_" + extshops::wide(extshops::menu_sound_name(static_cast<extshops::MenuSound>(i)));
+        wchar_t text[128] = {};
+        wcsncpy(text, kGameMenuSounds[i], 127);
+        if (s.developer)
+            GetPrivateProfileStringW(L"Developer", key.c_str(), kGameMenuSounds[i], text, 128, g_ini.c_str());
+        m.cue[i] = extshops::narrow(text);
+    }
+    extshops::frontend_sound_configure(g_image_base, &log_ui);
+    if (m.on)
+        extshops::own_tones_prepare(volume);
+    extshops::menu_sound_configure(m, &log_ui);
+    // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
+    extshops::sound_probe_enable(
+        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 0, g_ini.c_str()) != 0,
+        s.developer && GetPrivateProfileIntW(L"Developer", L"menu_sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the
@@ -1188,6 +1277,7 @@ void hand_over_to_next_copy()
     extshops::Handover h;
     extshops::shop_visit_state(h.values);
     h.values["marks"] = extshops::handed_out_labels();
+    extshops::face_sets_hand_over(h.values["face_run"]);
     extshops::handover_leave(h);
     log_reload(std::string(kVersion) +
                " shutting down, handed over: " + std::to_string(h.values["previewed"].size() / 2) +
@@ -1215,6 +1305,8 @@ void take_over_from_copy_before()
     g_redraw_shop_menu = extshops::shop_menu_open_for_guard();
     log_reload("  labels of the other character's styles: " +
                std::to_string(h.find("marks") ? h.find("marks")->size() : 0));
+    if (const auto* run = h.find("face_run"))
+        log_reload("  face runs going on: " + std::to_string(extshops::face_sets_take_over(*run)));
     log_line("hot reload: the copy before handed over its shop state (see logs\\reload.log)");
 }
 
@@ -1371,6 +1463,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::npc_outfits_configure(extshops::mod_place(extshops::ModPlace::Cache));
     configure_notices(s);
     configure_own_menu();
+    configure_menu_sounds(s);
     start_update_check();
     start_install_check();
     const extshops::HookReport r = extshops::install_hooks(g_image_base, g_rules, &log_shop);
@@ -1386,6 +1479,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         warn_about_failed_hooks(r);
 
     take_over_from_copy_before();
+    extshops::mod_api_publish(extshops::mod_api_source(kVersion)); // other mods ask about the styles (docs/mod-api.md)
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1400,6 +1494,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     log_line("shutting down (hot reload or the game is closing)");
+    extshops::mod_api_retire(); // calls of other mods go to the next copy from now on
     // The tick goes first: nothing below may be torn down while a tick could still run on it.
     if (vise_handle_valid(g_tick)) {
         h.unregister_tick(g_tick);
@@ -1417,6 +1512,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::kept_styles_shutdown();
     extshops::npc_outfits_shutdown(); // the next copy gives the held outfits back (hot reload)
     extshops::convert_shutdown();
+    extshops::stop_own_tones();
     extshops::game_dump_stop(); // the developer tools' threads (developer=1 only)
     extshops::start_watch_end();
     extshops::store_trace_stop();

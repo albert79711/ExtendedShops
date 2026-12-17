@@ -462,11 +462,26 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
     start_dressing(ped, model, true);
 }
 
+// The kits the player wore as the shop visit began: read every second while no style shown in a shop counts as
+// shown any more (kVisitMs), kept as they were from the first preview on, so a preview still on as the shop closes
+// is not taken for one worn before. The shop puts the whole look into every preview, so another mod's make-up or nails worn before
+// the visit counted as shown and not bought: Vicki's nails 614A8CEF (put on by another mod) were taken off the
+// player and the shop's ped every 2 s, which put the ped's look on anew and left every hairstyle tile of the
+// barber on the hair worn (12-17).
+std::vector<uint32_t> g_worn_before_visit;
+
+// How long after the shop showed a style it still counts as shown in that visit
+constexpr uint64_t kVisitMs = 10 * 60 * 1000;
+
+bool was_worn_before_visit(uint32_t kit)
+{
+    return std::find(g_worn_before_visit.begin(), g_worn_before_visit.end(), kit) != g_worn_before_visit.end();
+}
+
 // The NPC make-ups and nails a shop showed in this visit that were not bought, and are not among the styles it shows
 // right now. `latest`: when the shop last put anything into a preview.
 std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_showing)
 {
-    constexpr uint64_t kVisitMs = 10 * 60 * 1000;
     constexpr uint64_t kBurstMs = 600; // the styles of one highlight reach the previews within this
     std::vector<uint32_t> out;
     const uint64_t now = GetTickCount64();
@@ -490,7 +505,7 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
         if (shop_still_showing && at + kBurstMs >= latest)
             continue; // the tile the player is on
         if (is_bought_look_style(kit) || kit == g_bought_makeup.load(std::memory_order_relaxed) ||
-            kit == g_bought_nails.load(std::memory_order_relaxed))
+            kit == g_bought_nails.load(std::memory_order_relaxed) || was_worn_before_visit(kit))
             continue;
         if (kept != g_kept.end() && std::find(kept->second.begin(), kept->second.end(), kit) != kept->second.end())
             continue;
@@ -511,11 +526,23 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
 {
     static uint64_t checked = 0;
     const uint64_t now = GetTickCount64();
+    if (static uint64_t read = 0; ms_since_last_preview() >= kVisitMs && now - read >= 1000 && ped.valid()) {
+        read = now;
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts))
+            g_worn_before_visit = std::move(on);
+    }
     if (g_state != Dress::Idle || now - checked < 300 || !model || !ped.valid())
         return;
     checked = now;
     const bool showing = !shop_closed_since_preview() && ms_since_last_preview() < kShopQuietMs;
-    const std::vector<uint32_t> unbought = unbought_npc_previews(model, showing);
+    std::vector<uint32_t> unbought = unbought_npc_previews(model, showing);
+    // One the character's inventory holds is owned, whoever put it there (another mod's look puts its items into
+    // the inventory too, and the game shows them in every preview even after they left the ped; 12-17 dev.1352)
+    if (const uint32_t inv = unbought.empty() ? 0 : inventory_of_model(model))
+        unbought.erase(std::remove_if(unbought.begin(), unbought.end(),
+                                      [&](uint32_t kit) { return inventory_item_count(inv, kit) > 0; }),
+                       unbought.end());
     if (unbought.empty())
         return;
     const EntityHandle other = shop_ped();
@@ -896,8 +923,20 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
     if (!missing.empty())
         log_styles_left_off(ped, missing);
     take_off_removed_styles_again(ped, model);
+    leave_modmee_pieces_lost_in_load(ped, model);
     return put_back_hair_lost_in_load(ped, model) || put_own_hair_on_bare_head(ped, model);
 }
 } // namespace kept_styles_parts
+
+void worn_before_visit_hand_over(std::vector<uint64_t>& out)
+{
+    out.assign(g_worn_before_visit.begin(), g_worn_before_visit.end());
+}
+
+size_t worn_before_visit_take_over(const std::vector<uint64_t>& in)
+{
+    g_worn_before_visit.assign(in.begin(), in.end());
+    return in.size();
+}
 
 } // namespace extshops

@@ -95,6 +95,7 @@ how it works inside. For the short version, see the [README](../README.md).
    bin\plugins\ExtendedShops\symbol.png          optional small symbol over the logo
    bin\plugins\ExtendedShops\converter\esconvert.exe       the converter that fits styles to your body
    bin\plugins\ExtendedShops\converter\convert_models.txt  the list of models it converts
+   bin\plugins\ExtendedShops\converter\ExtendedShops Converter.exe  fits the styles without the game running
    bin\scripts\ExtendedShops_pause_icon.luau     VISE script: the logo on the pause menu row
    bin\scripts\ExtendedShops\pause_icon.png      its picture
    ```
@@ -305,6 +306,13 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 - **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
   the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
   priority, and picks up where it stopped after a restart
+- **Fitting before you play:** on a slower PC the fitting can take a long while and costs the game frames. The Setup
+  offers "Fit styles now" after the install; later, `ExtendedShops Converter.exe` in `plugins\ExtendedShops\converter\`
+  (or a double click on `esconvert.exe` there) opens the same page. It shows the progress and the time left. You can
+  close it at any time, and if you start the game during the fitting, the game takes it over where it stopped. The
+  game folder comes from the mod (it notes it in `game_folder.txt` when the game runs), from `[Convert] game_folder=`
+  or the usual install places; "Game folder" on the page picks it by hand. Faces another mod gave Jason or Lucia
+  are listed below the runner once the game has seen them, each with its own set to fit
 - **You choose what is converted:** hairstyles, piercings, grillz, and make-up, brows, nails and beards
 - **Report a wrong style:** a style that still looks wrong can be reported in the shop (<kbd>R3</kbd> + D-pad down,
   or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>); it is fitted again with more care
@@ -404,6 +412,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols |
 | **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
 | **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
+| **Faces** | Faces another mod (e.g. Modmee) gave Jason or Lucia, whether the styles are fitted to each, and a start for each |
 | **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
 | **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |
@@ -496,6 +505,7 @@ Changes in the ini are read at the next game start.
 | `notifications` | 2 | How many messages the mod shows: 0 none, 1 problems only, 2 problems and actions. A message that fitted styles are off is always a box to close with OK |
 | `shop_notices` | 1 | Messages show in the mod's own small window; `0`: the game's hint box |
 | `notice_corner` | 0 | Corner of that window: 0 top right, 1 top left, 2 bottom right, 3 bottom left |
+| `menu_sound_volume` | 20 | The mod menu plays the game's own menu sounds (open, close, move, tabs, pick, back); `0` switches them off. Where the game's sounds can't be reached the mod plays its own short tones at this volume (0 to 100) |
 | `check_updates` | 1 | Asks GitHub whether a newer release exists: at game start a newer one is offered in a popup (Start update, Later, Open changelog), later in the game only a small message points to About > Updates |
 | `update_check_minutes` | 30 | How often the check runs again while you play (0 = only at game start) |
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > About > Updates) |
@@ -508,6 +518,8 @@ Changes in the ini are read at the next game start.
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
 buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+`[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
+look's controller combo is off with `pad_toggle=none`.
 
 </details>
 
@@ -560,8 +572,8 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
-| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
+| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about), `ModmeeSkips.txt` (pieces of Modmee's look the mod put into Modmee's `skip=` list because they took the place of a style you bought; taken out again once that style is gone) |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
@@ -821,6 +833,7 @@ scripts in `tools/`).
 | `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
 | `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_shots_panel.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the screenshot scenes and their panel ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
+| `convert_files.cpp` | The converter's files as the game and the converter window both read them: game folder, progress, time left, the list of styles to fit first |
 | `convert.cpp`, `body_fit.cpp` (and its parts `body_fit_slots`, `_probe`, `_load`, `_kit_store`, `_companion`, `_swap`), `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `copies.cpp`, `copies_hooks.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it |
 | `kit_templates.cpp` | The game's grill templates (NPC Grillz offered by the mod) made wearable kits |
@@ -861,6 +874,9 @@ Everything we learned on the way, with the exact hashes and offsets, is in
 - [item names, badges and texts](notes/shops.md#item-names-badges-and-texts)
 - [loading NPC styles without NPCs](notes/dressing.md#loading-an-npcs-outfit-without-the-npc) and
   [the character kit files](notes/items-and-kits.md#character-kit-files)
+
+**Mod API:** another mod (a look editor, for example) can ask a running ExtendedShops for the name and kind of
+every NPC style and the styles a character bought, through a small C header: [Mod API](#mod-api).
 
 **Style and item list:** [`docs/styles`](styles) has every style item of the game
 ([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC
@@ -919,6 +935,220 @@ The tables in `src/generated/` are generated by the Python scripts in `tools/` f
 with `developer=1`. Neither is part of this repository; a normal build doesn't need them.
 
 ---
+
+<a name="mod-api"></a>
+
+## Mod API
+
+Other mods can ask a running ExtendedShops about its styles. A look editor, a trainer or an outfit saver gets the
+name and kind of every NPC style ExtendedShops puts into the shops, can tell whether a kit is one of them, and can see
+which styles a character bought. It can then show and save "NPC Hairstyle 17" instead of an unknown kit, and leave a
+bought style on instead of putting its own piece over it.
+
+- **Only reads.** The API calls nothing of the game, hooks nothing and changes nothing. It costs nothing while no
+  mod asks.
+- **No hard dependency.** Without ExtendedShops (or with a version before 1.2.2) your mod simply gets no table and
+  goes on as before.
+- **Any language that can call C.** One header, no library to link, no export to look up.
+- **Stable.** Version 1.0 keeps working in every later ExtendedShops; new things only ever come at the end.
+
+### What it answers
+
+| Question | Function |
+| --- | --- |
+| Which version of ExtendedShops runs? | `mod_version` |
+| Are the names there yet? | `is_ready` |
+| How many styles are there, and which? | `style_count`, `style_at` |
+| Is this kit one of ExtendedShops' styles, and what is its name? | `find_style` |
+| Which styles did Jason (or Lucia, or another model) buy? | `bought_styles` |
+| Is a style shop open right now? | `is_shop_open` |
+
+### Getting the files
+
+| File | What it is |
+| --- | --- |
+| [`sdk/extendedshops_api.h`](../sdk/extendedshops_api.h) | The API: one C header, for C and C++ (C99 / C++11 or newer) |
+| [`sdk/example/es_api_example.cpp`](../sdk/example/es_api_example.cpp) | Short examples: a name for a kit, is it ours, bought styles, every style |
+
+These two files may be copied unchanged into another mod and shipped with it; their own notice at the top says so.
+Everything else of ExtendedShops stays under its [licence](../LICENSE) ([terms of use](TERMS.md)).
+
+### Quick start
+
+```cpp
+#include "extendedshops_api.h"
+
+// A name for any kit: ExtendedShops' name when it is one of its styles, else your own fallback.
+std::string name_of_kit(uint32_t kit, const std::string& fallback)
+{
+    const ES_Api* api = es_api_get();          // NULL: ExtendedShops is not there (yet)
+    if (!api || !api->is_ready())
+        return fallback;
+    ES_StyleInfo info = {};
+    info.size = sizeof info;                   // always set before a call that fills it
+    return api->find_style(kit, &info) ? info.name : fallback;   // "NPC Hairstyle 17"
+}
+```
+
+That is all a mod needs. The rest of this chapter explains each part.
+
+### How your mod finds ExtendedShops
+
+When ExtendedShops loads, it writes the address of its function table into the process environment variable
+`EXTENDEDSHOPS_API`, as a hex number. `es_api_get()` from the header reads the variable, checks the table's magic
+number (`ES_API_MAGIC`), its major version and its size, and gives you the table or `NULL`.
+
+- **`NULL`** means ExtendedShops is not installed, is older than 1.2.2, or has not loaded yet. Plugins load in no
+  fixed order, so do not ask only once at your own start: ask when you need an answer (when your menu opens, at your
+  first tick, when you save a look). Calling `es_api_get()` each time is cheap.
+- **Keeping the pointer is fine.** The table stays valid until the game closes, also over a hot reload of
+  ExtendedShops (below).
+- **Without the header** (another language): read the variable, parse the hex number as a pointer, check the first
+  four bytes against `0x49504553`, `version_major` against 1 and `size` against the size of version 1.0's table, then
+  call through the function pointers. The table's layout is in the header; all functions use the platform's C
+  calling convention (on Windows x64 the only one there is).
+
+### Hot reload, threads, timing
+
+- **Hot reload.** VISE can swap in a new ExtendedShops while the game runs. The old copy stays in memory (it pins
+  itself) and from then on hands every call on to the new copy's table. A table pointer you kept therefore keeps
+  answering with current data. While no copy is loaded (between the old one's shutdown and the new one's start, or
+  after the last one shut down) every call answers "not ready": `is_ready` 0, counts 0, `find_style` 0.
+- **Threads.** Every function may be called from any thread, also while the game's script thread runs. None of them
+  waits for the game.
+- **Cost.** `find_style` is a binary search over about 6,300 styles; `style_count` and `style_at` are a look into a
+  list; `bought_styles` copies a short list under a lock. Asking every frame is fine; asking once per kit and keeping
+  the answer is better.
+- **When the names are there.** The names exist right after ExtendedShops loaded (before the first save is loaded).
+  `is_ready` tells you; before it says 1, `style_count` is 0 and `find_style` finds nothing.
+
+### Functions
+
+All functions are members of the table (`api->find_style(...)`).
+
+| Function | Answer |
+| --- | --- |
+| `uint32_t mod_version(char* text, uint32_t size)` | ExtendedShops' version (`1.2.2`, or `1.2.2-dev.1481` for a test build), cut to `size` bytes and always 0-terminated. Returns the full length, so a too small buffer can be told. |
+| `int32_t is_ready(void)` | 1 once the names are there, 0 before and after ExtendedShops shut down. |
+| `uint32_t style_count(void)` | How many styles there are. |
+| `int32_t style_at(uint32_t index, ES_StyleInfo* out)` | The style at `index` (0 to count - 1, sorted by kit): 1 and `out` filled, 0 when there is none. |
+| `int32_t find_style(uint32_t kit, ES_StyleInfo* out)` | 1 when `kit` is one of ExtendedShops' styles (and `out` filled, when it is not `NULL`), else 0. Pass `NULL` to only ask whether a kit is ours. |
+| `uint32_t bought_styles(uint32_t model, uint32_t* kits, uint32_t capacity)` | The styles bought in the shops for a player model. Writes up to `capacity` kits into `kits` (may be `NULL`) and returns how many there are: call it once with `NULL, 0` for the count, then with a buffer that big. |
+| `int32_t is_shop_open(void)` | 1 while a style shop's menu is open (a barber, a tattoo studio, a nail salon). A look editor can wait until it is closed before it dresses the player. |
+
+`style_at` and `find_style` only write into an `ES_StyleInfo` whose `size` is at least the size they know; set
+`info.size = sizeof info` before each call.
+
+`model` is the model hash as `ENTITY::GET_ENTITY_MODEL` gives it: Jason `0x1545B75D`, Lucia `0x3F959856`. A mod that
+puts another model on a lead (for example "Body: theirs" in a character editor) gets that model's own list, which is
+empty until something was bought with that model.
+
+### A style (`ES_StyleInfo`)
+
+| Field | Meaning |
+| --- | --- |
+| `size` | Set by you: `sizeof(ES_StyleInfo)`. |
+| `kit` | The kit hash. The game's kit and inventory natives take it, and it is the style's item key in the shops and in the save. |
+| `kind` | One of the kinds below. |
+| `page` | The style page within the kind, below. |
+| `flags` | What else is true of the style, below. |
+| `same_as` | Another kit, see the flags; 0 = none. |
+| `name` | The name the shops show, UTF-8, at most 95 bytes: `NPC Hairstyle 17`, `NPC Beard 4`, `White Panels`, `ExtendedShops Logo`. |
+| `kind_name` | The kind as a word, UTF-8: `NPC Hairstyle`, `NPC Hair Color`, `NPC Beard`, `NPC Moustache`, `NPC Beard Color`, `NPC Brows`, `NPC Makeup`, `NPC Nails`, `NPC Face Tattoo`, `NPC Tattoo`, `NPC Grillz`, `NPC Piercing`. |
+
+**Kinds** (`enum ES_Kind`):
+
+| Value | Name | What |
+| --- | --- | --- |
+| 0 | `ES_KIND_HAIR` | Hairstyles (page 0) and hair colours (page 1) |
+| 1 | `ES_KIND_FACIAL_HAIR` | Beards, moustaches and their colours |
+| 2 | `ES_KIND_BROWS` | Brows, brow colours, lashes |
+| 3 | `ES_KIND_MAKEUP` | Make-up layers |
+| 4 | `ES_KIND_NAILS` | Fingernails and toenails |
+| 5 | `ES_KIND_TATTOO` | Tattoos, face and body |
+| 6 | `ES_KIND_GRILLZ` | Grillz |
+| 7 | `ES_KIND_PIERCING` | Piercings |
+
+**Pages**: 0 hairstyles, 1 hair colours, 3 beards, 4 beard colours, 5 moustaches, 6 moustache colours, 7 brows,
+8 brow colours, 9 lashes, 10 brow extras, 11-17 make-up layers (11 face, 12 eyes, 13 lips, 14 cheeks, 15-17 other
+layers), 18 nails, 19 nail extras, 20 face tattoos, 21-23 head tattoos by part, 24 tattoos below the head, 45 grillz;
+piercings are page 0.
+
+**Flags**:
+
+| Flag | Meaning |
+| --- | --- |
+| `ES_STYLE_IN_SHOPS` | The shops list it. |
+| `ES_STYLE_COPY` | It looks the same as `same_as`, which the shops list instead. A copy a player bought or kept counts as that style. |
+| `ES_STYLE_VARIANT` | A hairstyle with variants on one shop tile; `same_as` is the tile's kit (for a copy, `same_as` stays the original). |
+| `ES_STYLE_MOD_MADE` | A kit ExtendedShops makes itself (grill colours, special hairstyles such as "ExtendedShops Logo"). It exists only while ExtendedShops runs: a mod that saves it should save it by kit and expect it to be missing without ExtendedShops. |
+
+**Names** are numbered per kind and keep their number from one version to the next; a style taken out leaves its
+number unused. Hairstyles of one 3D model share a number; a variant adds `· Variant N`. The name does not follow the
+player's `mod_name` setting, so the same style has the same name for every player.
+
+### Examples
+
+**Every style into a file**, for a lookup table of your own:
+
+```cpp
+const ES_Api* api = es_api_get();
+if (api && api->is_ready()) {
+    for (uint32_t i = 0, n = api->style_count(); i < n; ++i) {
+        ES_StyleInfo info = {};
+        info.size = sizeof info;
+        if (api->style_at(i, &info))
+            fprintf(out, "%08X\t%s\t%s\n", info.kit, info.kind_name, info.name);
+    }
+}
+```
+
+**The styles Jason bought:**
+
+```cpp
+std::vector<uint32_t> kits(api->bought_styles(0x1545B75Du, nullptr, 0));
+kits.resize(api->bought_styles(0x1545B75Du, kits.data(), (uint32_t)kits.size()));
+```
+
+**Leave a bought style on** when your mod applies a look:
+
+```cpp
+for (uint32_t kit : pieces_of_my_look) {
+    ES_StyleInfo info = {};
+    info.size = sizeof info;
+    if (api->find_style(kit, &info) && slot_holds_bought_style(info.kind, info.page))
+        continue; // the player bought a style for this slot in ExtendedShops: keep it
+    apply(kit);
+}
+```
+
+**A version you need** (a function that came after 1.0): compare `api->version_minor` and check that `api->size`
+reaches past that function before you call it.
+
+### Versions of the API
+
+- The table starts with `magic`, `version_major`, `version_minor` and `size`. A new function or field only ever comes
+  at the end, with a higher minor version. Nothing of 1.0 is ever changed or removed.
+- Another major version would be another table; `es_api_get()` gives `NULL` for a major it does not know, so an old
+  mod never calls into a layout it was not built for.
+
+| API | ExtendedShops | What came |
+| --- | --- | --- |
+| 1.0 | 1.2.2 | `mod_version`, `is_ready`, `style_count`, `style_at`, `find_style`, `bought_styles`, `is_shop_open` |
+
+### Questions
+
+- **My mod loads before ExtendedShops; the table is `NULL`.** Ask again later; see "How your mod finds ExtendedShops".
+- **`find_style` says 0 for a kit an NPC wears.** Then the game sells it in a shop of its own (a game item, not an NPC
+  style), or ExtendedShops does not offer it (outfits and clothes are not styles).
+- **Can my mod buy or put on styles through the API?** No. The API only reads. To dress the player use the game's
+  own natives with the kit; ExtendedShops sees it like any other look change.
+- **Can I see the shops' pictures of a style?** Not through the API; the shops draw them from the game at runtime.
+- **Something is missing.** Open an issue on GitHub with what your mod needs; new functions come at the end of the
+  table without breaking anything.
+
+---
+
 
 <a name="credits-and-license"></a>
 

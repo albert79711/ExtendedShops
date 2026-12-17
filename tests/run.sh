@@ -14,11 +14,11 @@ cd "$(dirname "$0")/.."
 CXX="${CXX:-x86_64-w64-mingw32-g++-posix}"
 command -v "$CXX" >/dev/null 2>&1 || CXX=x86_64-w64-mingw32-g++
 mkdir -p build
-"$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc \
+"$CXX" -O1 -std=c++20 -Wall -Wextra -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 -Isrc -Isdk \
     tests/tests.cpp src/game/text.cpp src/game/state_file.cpp src/game/log.cpp src/game/game_call_mark.cpp src/game/hook_count.cpp src/plugin/config.cpp \
     src/plugin/hot_reload.cpp src/game/game_image.cpp src/game/sha256.cpp src/game/model_hash.cpp src/plugin/release_info.cpp src/plugin/update_test_source.cpp src/ui/markdown.cpp \
     src/dev/recorder_filter.cpp src/plugin/install_check_lists.cpp src/shop/style_copies.cpp src/shop/virtual_items.cpp src/game/safe_lock.cpp src/game/thread_stop.cpp src/game/zip_file.cpp \
-    src/game/mod_files.cpp src/plugin/folder_migration.cpp src/fit/body_fit_crash.cpp \
+    src/game/mod_files.cpp src/plugin/folder_migration.cpp src/fit/body_fit_crash.cpp src/fit/convert_files.cpp src/fit/special_styles.cpp src/plugin/mod_api.cpp \
     -static -o build/tests.exe -lbcrypt
 
 if [[ "$(uname -s)" == Linux ]]; then

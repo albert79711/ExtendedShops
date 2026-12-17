@@ -93,12 +93,40 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
   player again every 0.6 s (dev.261).
 
+## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
+
+- A hair model's strand parts can be replaced by files with other points: a male topknot's bun and bun2 laid along
+  ropes in letter shapes rendered as braided ropes on Lucia (game test 12-17 13:40, written over the converted files).
+- Physics is per strand part file: the rope from the hanging part (bun2) fell, the one from the bun stood. Both letters
+  are made from the bun now (tools/esconvert/src/special.rs).
+- Strand file (type 88) words, offsets from the virtual block: 6 roots (12 B), 12 per-strand f16 length, 13 two f16 per
+  point (first unknown; second how firmly the point keeps its place: bun 9.9 at the root down to 0.07 from the
+  middle, bun2 20 down to 0.02 from point 6), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
+  off the real segment in game files), 15 per segment 4 B (rest direction, below), 16 triangles over the roots, 17/18 points
+  (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
+- Every point gets the root's firmness (word 13). special\recipe.txt holds the recipe, a set with an older one is made again by one short run.
+- Word 15 per segment: the direction the strand keeps at rest (3 B, b/127.5-1, then a 0/1 byte): drawn from the root
+  these directions give a smooth shape the game pulls the strand back into (the bun's rise from the crown and curl).
+  Left as the bun's, the letters became two horns (dev.1231/1281) and loose curls (dev.1361, strands rooted along the
+  letter). Since dev.1362 written from the letter's own segments.
+- Placement: the male bun sits at the back of the crown, under the head's top, so letters laid there were hidden
+  behind the head seen from the front (dev.1231-1362: "horns"). The letters now stand in the middle over the head
+  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (Nico: huge, out of proportion, clearly readable).
+- Length: the game draws a strand only about as long as it was; lengthened strands (dev.1281, dev.1391) showed only
+  their first part. dev.1431: strands keep their length (words 12/14 untouched) and their roots move along the
+  letter (in the air), each stroke getting strands by its length, starts spread evenly; word 15 from the letter.
+- A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
+  under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
+  style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
+  it for hers through the copies' own kits (model_of_original[1] keyed by Jason's special model).
+
 ## Other player models and body controls (2026-12-17, 1.2.2-dev.561)
 
 - A swap mod's look on Jason or Lucia (Protagonist Swap default mode) keeps the lead's model, `IS_PED_MALE` and
   played character; only the worn kits change (about 30 to 40). Its "Body: theirs" changes the model only after a
   save and load (e.g. `E4A0783A`), and the played character stays the lead's (`D058819F` for Lucia).
-- The head kits (category `378AD10C`) of Lucia (`E76EE9CC`) and a story woman (`144E6EE3`) carry the same model
+- The head kits (category `378AD10C`) of Lucia (`144E6EE3`, the head the game puts on her) and a story woman
+  (`E76EE9CC`; taken for Lucia's until 1.2.2-dev.1121) carry the same model
   `CABDB7BFF241A3EC` = `head_fr1_base_000_m_full`; Jason's (`1FFA54DC`) carries `512D17003DF0721D`. A face is the
   shared base head, its face and skin parts and the ped's body controls.
 - Body controls: shape values keyed by hash, about 150 to 190 a ped, read by `ped_body_controls`
@@ -120,3 +148,5 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   changes about 160 bone sizes and 330 bone positions; the values still move for about a second after the switch.
   Back on the lead's own face they are exactly as before. So the played face is the shared base head deformed by
   these bones.
+- The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
+  `1FFA54DC`, Lucia `144E6EE3`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).

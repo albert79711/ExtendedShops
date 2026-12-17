@@ -131,6 +131,73 @@ bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const ch
     return offset_from_ped(host, ped, {0.0f, 0.0f, -0.9f}, out);
 }
 
+// Research (Nico 12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
+// the ground under the ped (the ped's origin less its height above the ground), for the salon's ped and the player.
+float feet_above_ground(const vise::Host& host, EntityHandle ped)
+{
+    static const uint64_t height = native_of(host, "ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND");
+    vise::Vec3 feet{}, origin{};
+    const char* how = "";
+    if (!height || !feet_of(host, ped, feet, how) || !offset_from_ped(host, ped, {0.0f, 0.0f, 0.0f}, origin))
+        return -99.0f;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    if (invoke_marked(host, "styles", height, c) != VISE_OK)
+        return -99.0f;
+    return feet.z - (origin.z - c.return_f32());
+}
+
+// Another mod's look can make the lead bigger and lift the played body to stand on the ground (Modmee's Vicki: about
+// 6 % bigger, lifted 5 cm); the salon's copy of the lead gets the size but not the lift, so its toes stand in the floor
+// (Nico 12-17: foot bones 0.028 m above the ground on the salon's ped, 0.071 m on the player). The salon's ped is
+// raised by the difference while the feet are shown (it is the shop's own ped and goes with the shop).
+void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, EntityHandle player)
+{
+    static const uint64_t freeze = native_of(host, "ENTITY::FREEZE_ENTITY_POSITION"),
+                          place = native_of(host, "ENTITY::SET_ENTITY_COORDS_NO_OFFSET");
+    static EntityHandle lifted{};
+    static int tries = 0;
+    static uint64_t next_ms = 0;
+    if ((ped.lo == player.lo && ped.hi == player.hi) || !freeze || !place || GetTickCount64() < next_ms)
+        return;
+    next_ms = GetTickCount64() + 500;
+    if (ped.lo != lifted.lo || ped.hi != lifted.hi) {
+        lifted = ped;
+        tries = 0;
+    }
+    if (tries >= 4)
+        return;
+    const float own = feet_above_ground(host, ped), want = feet_above_ground(host, player);
+    if (own < -50.0f || want < -50.0f)
+        return;
+    const float lift = want - own;
+    if (lift < 0.01f || lift > 0.25f) {
+        if (tries > 0) {
+            log("toenail camera: the salon's ped stands %.3f m above the ground at its feet like the player (%u lift)",
+                own, tries);
+            tries = 4;
+        }
+        return;
+    }
+    vise::Vec3 at{};
+    if (!offset_from_ped(host, ped, {0.0f, 0.0f, 0.0f}, at))
+        return;
+    vise::NativeCall f;
+    f.push_handle({ped.lo, ped.hi});
+    f.push_bool(true);
+    invoke_marked(host, "styles", freeze, f);
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    c.push_vec3({at.x, at.y, at.z + lift}); // a vector argument takes two slots (x and y share the first)
+    c.push_bool(false);
+    c.push_bool(false);
+    c.push_bool(false);
+    invoke_marked(host, "styles", place, c);
+    ++tries;
+    log("toenail camera: the salon's ped raised by %.3f m (feet %.3f m above the ground, the player's %.3f m)", lift,
+        own, want);
+}
+
 // In front of the feet and above them, looking down at the toes.
 bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::Vec3& target, const char*& how)
 {
@@ -287,6 +354,7 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     static uint64_t check_at[2] = {};
     const OwnCameraCalls own;
     if (g_toenail_cam) {
+        lift_salon_ped_to_the_player(host, g_cam_ped, player);
         aim_script_cam(host, g_toenail_cam, eye, target);
         keep_showing(host);
         for (uint64_t& at : check_at)
@@ -313,6 +381,8 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     log("toenail camera: on for NPC toenail %08X, %s ped, %s (feet at %.2f %.2f %.2f)", tile,
         g_cam_ped.lo == player.lo && g_cam_ped.hi == player.hi ? "the player's" : "the salon's own", how, target.x,
         target.y, target.z);
+    log("dev: toenail camera: foot bones above the ground: shown ped %.3f m, player %.3f m",
+        feet_above_ground(host, g_cam_ped), feet_above_ground(host, player));
 }
 
 } // namespace extshops

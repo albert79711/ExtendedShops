@@ -6,6 +6,10 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "fit/body_fit_internal.hpp"
 #include "fit/convert.hpp"
+#include "fit/copies.hpp"
+#include "fit/face_sets.hpp"
+#include "fit/grill_colours.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops {
 
@@ -138,6 +142,8 @@ uintptr_t kit_record(uint32_t kit)
     // the mod's own grill colours are not in the store: their record (the way to their game grill's parts)
     if (const uint8_t* own = grill_colour_record_made(0, kit))
         return reinterpret_cast<uintptr_t>(own);
+    if (const uint8_t* special = copies_special_record_made(0, kit)) // the mod's own special styles too
+        return reinterpret_cast<uintptr_t>(special);
     if (kit_probe_ok())
         return probe_kit_record(kit);
     const auto it = g_index.find(kit);
@@ -381,6 +387,7 @@ namespace {
 // 0xFFFFFFFF.
 uint32_t register_model_file(const char* path, uint32_t& raw)
 {
+    GameCallMark mark("fit", "copies: model file registered");
     raw = raw_entry(path);
     uint32_t str = 0xFFFFFFFF;
     if (raw != 0xFFFF)
@@ -392,6 +399,7 @@ uint32_t register_model_file(const char* path, uint32_t& raw)
 // with the file's name key from its device, then SetObjectHandle 0x5561790 and SetResourceFlag 0x55AEC40.
 uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
 {
+    GameCallMark mark("fit", "copies: strand file registered", h);
     raw = raw_entry(path);
     uint32_t str = str_of(h, 88);
     void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
@@ -895,6 +903,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
     }
     std::lock_guard<std::mutex> l(g_mx);
     const int rig = !g_on ? 0 : body_of(lead_of_model(model));
+    grill_colours_set_played_body(body_of(lead_of_model(model)));
     if (rig != g_rig) {
         if (rig) {
             rig_changed(rig);
@@ -1147,17 +1156,41 @@ bool body_fit_kit_free(uint32_t kit)
 }
 // Whether the kit draws a model made for the other body that has no fitted copy for the played body yet (Nico
 // 2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
-int body_fit_kit_unfitted(uint32_t kit)
+// Nico 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
+// has its own set: a part the body has a fitted file for needs that face's file too (the run fits them one by one).
+// A slot the game still holds shows the shape it had until it lets go.
+KitFit body_fit_kit_fit(uint32_t kit)
 {
     const std::vector<uint64_t> models = body_fit_kit_models(kit);
     if (models.empty())
-        return -1; // not in the kit store yet
+        return KitFit::Unknown; // not in the kit store yet
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
     if (!l.owns_lock() || !g_rig)
-        return -1;
-    for (uint64_t m : models)
-        if (convert_body_needing_copy(m) == g_rig && !listed_for(m, g_rig) && !pair_for(m, g_rig))
-            return 1;
-    return 0;
+        return KitFit::Unknown;
+    const int face = face_sets_worn_state(g_rig);
+    KitFit fit = KitFit::Fits;
+    for (uint64_t m : models) {
+        // A model with a fitted copy of its own keeps the game's file in its slot (its line is "never"): the copy
+        // carries the fit, so it is fitted (Nico 12-17: with copies on again every such hairstyle said "not fitted")
+        if (convert_body_needing_copy(m) == g_rig && !listed_for(m, g_rig) && !pair_for(m, g_rig) &&
+            !copies_has_copy(m, Repl{}.type, g_rig))
+            return KitFit::NotForBody;
+        const std::vector<uint32_t>* slots = repl_slots_of(m, g_rig);
+        if (!slots)
+            continue;
+        for (uint32_t q : *slots) {
+            const Repl& r = g_repl[q];
+            if (r.hash != m || r.rig != g_rig || r.never || r.failed)
+                continue;
+            const std::string& path = r.next_path.empty() ? r.path : r.next_path;
+            if (face && path.rfind("faces\\", 0) != 0)
+                return KitFit::NotForFace;
+            const uint32_t str = str_of(r.hash, r.type);
+            if ((!r.ours || !r.next_path.empty()) && str != 0xFFFFFFFF && slot_loaded(str))
+                fit = KitFit::OldShape;
+        }
+    }
+    return fit;
 }
+
 } // namespace extshops

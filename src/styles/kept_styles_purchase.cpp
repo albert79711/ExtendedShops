@@ -8,6 +8,8 @@
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
 
+#include "fit/body_fit.hpp"
+#include "fit/face_sets.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -333,6 +335,7 @@ struct UnfittedCheck {
     uint64_t since_ms = 0;
     bool done = false;
     bool shown = false; // the notice is up (it stays while the player looks at such tiles)
+    KitFit said = KitFit::Unknown;
 };
 UnfittedCheck g_unfitted_check;
 constexpr const char* kUnfittedNotice = "tile_unfitted";
@@ -366,7 +369,7 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     polled = now;
     const uint32_t tile = focused_tile(host, player);
     if (tile != c.tile)
-        c = {tile, now, false, c.shown};
+        c = {tile, now, false, c.shown, KitFit::Unknown};
     if (c.done)
         return;
     if (!tile || !is_virtual_item(tile) || is_reset_item(tile)) {
@@ -375,22 +378,32 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     const uint32_t kit = hair_variant_chosen(tile);
-    const int unfitted = body_fit_kit_unfitted(kit);
+    const KitFit fit = body_fit_kit_fit(kit);
     constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
-    if (unfitted < 0) {
+    if (fit == KitFit::Unknown) {
         c.done = now - c.since_ms > kGiveUpMs;
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
         return;
     }
-    c.done = true;
-    if (!unfitted) {
+    // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
+    // slot lets go some time: both are looked at again while the tile is focused
+    c.done = fit == KitFit::Fits || fit == KitFit::NotForBody;
+    constexpr uint64_t kPreviewSwapMs = 1500; // the tile's look puts the fitted files on first
+    std::string text;
+    if (fit == KitFit::NotForBody)
+        text = "Not fitted to this body yet: this style may look broken.";
+    else if (fit == KitFit::NotForFace)
+        text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
+    else if (fit == KitFit::OldShape && now - c.since_ms > kPreviewSwapMs)
+        text = "Fitted, but the game still shows the old shape: it changes once the game lets go of it.";
+    if (text.empty()) {
         take_down_unfitted_notice(c);
         return;
     }
-    show_while_it_holds(kUnfittedNotice, "Not fitted to this body yet: this style may look broken.");
-    if (!c.shown)
-        log("shop: tile %08X (kit %08X) is made for the other body and has no fitted copy yet: notice shown", tile,
-            kit);
+    show_while_it_holds(kUnfittedNotice, text);
+    if (!c.shown || c.said != fit)
+        log("shop: tile %08X (kit %08X): %s", tile, kit, text.c_str());
+    c.said = fit;
     c.shown = true;
 }
 
@@ -416,6 +429,31 @@ size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in)
                 {static_cast<uint32_t>(in[i + 1]), static_cast<uint32_t>(in[i]), now - in[i + 2]});
     return g_tiles_without_kit.size();
 }
+
+namespace {
+// A player model other than Jason's and Lucia's: its own brows/lashes kit the shop puts into a look after the style
+// looked at, which brings its own, stays out (the other order is done where the style looked at goes in)
+bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& filled)
+{
+    const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+    if (!filled.first_kit || is_lead_model(player) || is_reset_item(filled.first_kit) || !body_fit_face_parts({kit})[0])
+        return false;
+    const uint8_t face = style_face_parts(std::vector<uint32_t>{filled.first_kit});
+    const std::vector<uint32_t> own = own_face_kits_of(player, face);
+    if (std::find(own.begin(), own.end(), kit) == own.end())
+        return false;
+    g_dressing = true;
+    remove_collection_item(coll, kit);
+    g_dressing = false;
+    if (std::find(filled.taken.begin(), filled.taken.end(), kit) == filled.taken.end())
+        filled.taken.push_back(kit);
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 20)
+        log("shop preview %08X: own brows/lashes %08X of model %08X left out, %08X brings its own", coll, kit, player,
+            filled.first_kit);
+    return true;
+}
+} // namespace
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
@@ -496,6 +534,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
+    if (!first_style && leave_own_face_kit_out(coll, kit, filled))
+        return;
     if (!first_style && is_virtual_item(kit)) {
         bool gone;
         {
@@ -648,6 +688,15 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                     filled.taken.push_back(b);
             }
         }
+        // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
+        const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+        if (!is_lead_model(player))
+            for (uint32_t own : own_face_kits_of(player, preview_face))
+                if (own != kit && remove_collection_item(coll, own)) {
+                    ++out;
+                    if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
+                        filled.taken.push_back(own);
+                }
         g_dressing = false;
         static std::atomic<int> lines{0};
         if (out && lines.fetch_add(1) < 30)
@@ -951,7 +1000,7 @@ void before_look_kits_fetched(uint32_t coll)
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
-    tie_hair_in_look(coll);
+    tie_hair_in_look(coll, false);
     static std::atomic<int> lines{0};
     if (in && age < 15000 && lines.fetch_add(1) < 60)
         log("look %08X: its kits are read %llu ms after the purchase of %08X: %s (%zu looked for)", coll,
@@ -1068,7 +1117,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
 // looks the preview hook never saw (dev.136 log: the look-kits hook did not fire for them, hair and beard came back).
-void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll); }
+void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll, true); }
 
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {

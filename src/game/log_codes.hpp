@@ -103,13 +103,15 @@ inline constexpr LogCode kLogCodes[] = {
      "fit/convert.cpp"},
     {"CONV-W04", "esconvert stood still for 15 minutes and was ended (started again up to twice a session)",
      "a damaged game file, a blocked disk or a converter bug: send convert_errors.txt", "fit/convert.cpp"},
+    {"CONV-W05", "fitting styles to a face another mod gave the lead stopped with an error: the normal set stays",
+     "see convert_errors.txt in converter\\faces\\<head kit>\\", "fit/face_sets.cpp"},
     {"FIT-E01", "the game cannot open a converted file: the game's own model is used for it",
      "the file is damaged or was deleted while the game ran", "fit/body_fit_guard.cpp"},
     {"FIT-W01",
      "converted styles are off for this version: the last session crashed while a converted file was loading",
      "a crash while the game loaded a converted file, or two sessions in a row that ended unseen",
      "plugin/plugin_main.cpp"},
-    {"FIT-W02", "the game's file opening was not found: converted files are not checked",
+    {"FIT-W02", "the game's file opening was not found: converted files are checked with Windows' own",
      "a runner that loads the "
      "game in another way",
      "fit/body_fit_guard.cpp"},
@@ -121,6 +123,11 @@ inline constexpr LogCode kLogCodes[] = {
      "the last session crashed or ended unseen, not while a converted file was loading: converted styles "
      "stay on",
      "a crash elsewhere in the game or the mod, or the game was ended from outside", "plugin/plugin_main.cpp"},
+    {"FIT-W05",
+     "per-character copies are paused after a crash in them: styles made for the other body use the original's "
+     "slot until the next release",
+     "a crash of the game while it registered or streamed a copy (converter\\copies_paused.txt)",
+     "plugin/plugin_main.cpp"},
     {"UI-W01", "the game's alert could not be shown: the message went to another place", "a menu was open",
      "ui/notify.cpp"},
     {"UI-W02", "the banner picture could not be decoded: the window shows without it", "damaged mod file",

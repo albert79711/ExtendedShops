@@ -398,6 +398,78 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     log("own hairstyle of model %08X remembered (the game's, put back by a remove tile):%s", model, words.c_str());
 }
 
+void remember_own_face(EntityHandle ped, uint32_t model)
+{
+    static uint64_t checked = 0;
+    const uint64_t now = GetTickCount64();
+    if (now - checked < 5000 || g_state != Dress::Idle || !ped.valid() || !outfit_calls_ready() || is_lead_model(model))
+        return;
+    checked = now;
+    if (in_style_shop() || ms_since_last_preview() < 30000 || random_look_on())
+        return;
+    std::vector<uint32_t> on, parts;
+    if (!ped_worn_kits(ped, on, parts))
+        return;
+    std::vector<uint32_t> kept;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept = it->second;
+    }
+    const std::vector<uint8_t> drawn = body_fit_face_parts(on);
+    std::vector<uint32_t> face;
+    for (size_t i = 0; i < on.size(); ++i) {
+        if (!drawn[i])
+            continue;
+        if (std::find(kept.begin(), kept.end(), on[i]) != kept.end())
+            return; // a bought style draws the face now: what was remembered before stays
+        face.push_back(on[i]);
+    }
+    if (face.empty())
+        return;
+    std::sort(face.begin(), face.end());
+    std::lock_guard<SafeMutex> g(g_mutex);
+    std::vector<uint32_t>& known = g_own_face[model];
+    if (known == face)
+        return;
+    known = face;
+    g_dirty = true;
+    std::string words;
+    for (uint32_t k : face) {
+        char w[12];
+        std::snprintf(w, sizeof w, " %08X", k);
+        words += w;
+    }
+    log("own brows/lashes of model %08X remembered (left out under a bought style with its own):%s", model,
+        words.c_str());
+}
+
+std::vector<uint32_t> own_face_kits_of(uint32_t model, uint8_t face)
+{
+    std::vector<uint32_t> kits;
+    if (!face)
+        return kits;
+    if (is_lead_model(model)) {
+        const bool jason = model == kJasonModel;
+        if (face & 2)
+            kits.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
+        if (face & 1)
+            kits.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
+        return kits;
+    }
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_own_face.find(model); it != g_own_face.end())
+            kits = it->second;
+    }
+    const std::vector<uint8_t> drawn = body_fit_face_parts(kits);
+    std::vector<uint32_t> out;
+    for (size_t i = 0; i < kits.size(); ++i)
+        if (drawn[i] & face)
+            out.push_back(kits[i]);
+    return out;
+}
+
 void remember_own_hair_item(uint32_t model, uint32_t item)
 {
     if (!model || !item || is_virtual_item(item) || !is_game_hairstyle(item))
@@ -813,13 +885,7 @@ std::vector<uint32_t> base_face_kits_for(uint32_t model, const std::vector<uint3
     for (uint32_t k : removed)
         if (AppearanceItem a{}; describe(k, a) && a.group == StyleGroup::Brows)
             face |= 2;
-    const bool jason = model == kJasonModel;
-    std::vector<uint32_t> kits;
-    if (face & 2)
-        kits.push_back(jason ? 0x025F155Au : 0x2E50B2E8u);
-    if (face & 1)
-        kits.push_back(jason ? 0x5D08BCE5u : 0x5305781Bu);
-    return kits;
+    return own_face_kits_of(model, face);
 }
 
 void remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model, uint32_t tile, bool quiet)

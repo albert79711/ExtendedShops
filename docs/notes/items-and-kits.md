@@ -124,3 +124,6 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   name hash and an index byte, no colour). The mod's own grill colours are such kits under a name of their own
   (`fit/grill_colours.cpp`, `tools/grill_colours.tsv`): the game grill's record with other tint bytes, answered at the
   kit store lookup `0x65FB0` like the per-character copies.
+- The three tint bytes are colour zones (test 1.2.2-dev.961 on Panels and Bejeweled of both bodies): the first
+  colours the grill's body, the second its stones, the third showed nothing on those designs (maybe used by another
+  design). Two-tone grills are therefore body and stones in different palette colours.

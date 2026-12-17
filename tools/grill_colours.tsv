@@ -84,3 +84,38 @@
 78	052BB0D0	242424	Lime Gem Bejeweled	0
 79	052BB0D0	3A3A3A	Red Gem Bejeweled	0
 80	052BB0D0	3B3B3B	Beige Gem Bejeweled	0
+# Two-tone: zone 1 colours the body, zone 2 the stones (zone test of 1.2.2-dev.961, numbers 1152-1163, taken out
+# again and never given again); zone 3 showed nothing on Panels and Bejeweled and takes the body's colour. Only the
+# Bejeweled designs have stones. Gold is 3B (the game's own gold grills, "Beige" in the single-colour list).
+81	E267091F	3B063B	Gold & White Bejeweled	0
+82	E267091F	3B0C3B	Gold & Gunmetal Bejeweled	0
+83	E267091F	3B183B	Gold & Orange Bejeweled	0
+84	E267091F	3B1E3B	Gold & Pink Bejeweled	0
+85	E267091F	3B213B	Gold & Cyan Bejeweled	0
+86	E267091F	3B243B	Gold & Lime Bejeweled	0
+87	E267091F	3B3A3B	Gold & Red Bejeweled	0
+88	E267091F	063B06	White & Gold Bejeweled	0
+89	2D949F89	3B063B	Gold & White Gem Bejeweled	0
+90	2D949F89	3B0C3B	Gold & Gunmetal Gem Bejeweled	0
+91	2D949F89	3B183B	Gold & Orange Gem Bejeweled	0
+92	2D949F89	3B1E3B	Gold & Pink Gem Bejeweled	0
+93	2D949F89	3B213B	Gold & Cyan Gem Bejeweled	0
+94	2D949F89	3B243B	Gold & Lime Gem Bejeweled	0
+95	2D949F89	3B3A3B	Gold & Red Gem Bejeweled	0
+96	2D949F89	063B06	White & Gold Gem Bejeweled	0
+97	3FC7A60F	3B063B	Gold & White Bejeweled	0
+98	3FC7A60F	3B0C3B	Gold & Gunmetal Bejeweled	0
+99	3FC7A60F	3B183B	Gold & Orange Bejeweled	0
+100	3FC7A60F	3B1E3B	Gold & Pink Bejeweled	0
+101	3FC7A60F	3B213B	Gold & Cyan Bejeweled	0
+102	3FC7A60F	3B243B	Gold & Lime Bejeweled	0
+103	3FC7A60F	3B3A3B	Gold & Red Bejeweled	0
+104	3FC7A60F	063B06	White & Gold Bejeweled	0
+105	052BB0D0	3B063B	Gold & White Gem Bejeweled	0
+106	052BB0D0	3B0C3B	Gold & Gunmetal Gem Bejeweled	0
+107	052BB0D0	3B183B	Gold & Orange Gem Bejeweled	0
+108	052BB0D0	3B1E3B	Gold & Pink Gem Bejeweled	0
+109	052BB0D0	3B213B	Gold & Cyan Gem Bejeweled	0
+110	052BB0D0	3B243B	Gold & Lime Gem Bejeweled	0
+111	052BB0D0	3B3A3B	Gold & Red Gem Bejeweled	0
+112	052BB0D0	063B06	White & Gold Gem Bejeweled	0

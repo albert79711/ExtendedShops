@@ -12,6 +12,7 @@ IDI_APP ICON "build/installer/app.ico"
 1 24 "installer.manifest"
 IDR_NOTICE RCDATA "build/installer/notice.txt"
 
+#ifndef ES_CONVERTER_APP
 IDR_PAYLOAD RCDATA "build/installer/payload.bin"
 IDR_RUNNERS RCDATA "runners.ini"
 IDR_CONFLICTS RCDATA "conflicts.ini"
@@ -52,7 +53,8 @@ IDR_MODS RCDATA "mods.ini"
 117 RCDATA "images/s08.jpg"
 IDR_HERO RCDATA "images/hero.jpg"
 IDR_ES_ICON RCDATA "images/es_icon.png"
-// the look (make_look.py): the logo with the sun and the page's fonts
+#endif
+// the look (make_look.py): the logo with the sun and the page's fonts, in the converter window too
 IDR_LOGO RCDATA "images/logo.png"
 200 RCDATA "fonts/Roboto-Regular.ttf"
 201 RCDATA "fonts/Roboto-Medium.ttf"
@@ -71,10 +73,17 @@ BEGIN
     BLOCK "040904B0"
     BEGIN
       VALUE "CompanyName", "iMex6K"
+#ifdef ES_CONVERTER_APP
+      VALUE "FileDescription", "ExtendedShops Converter"
+      VALUE "InternalName", "ExtendedShops Converter"
+      VALUE "OriginalFilename", "ExtendedShops Converter.exe"
+      VALUE "Comments", "Fits the ExtendedShops styles to Jason's and Lucia's bodies without the game running. Source: github.com/iMex6K/ExtendedShops"
+#else
       VALUE "FileDescription", "ExtendedShops Setup"
       VALUE "InternalName", "ExtendedShops Setup"
       VALUE "OriginalFilename", "ExtendedShops-Setup.exe"
       VALUE "Comments", "Installs the ExtendedShops mod for GTA VI runners (and removes it, as Uninstall ExtendedShops.exe). Source: github.com/iMex6K/ExtendedShops"
+#endif
       VALUE "FileVersion", ES_VER_STR
       VALUE "ProductName", "ExtendedShops"
       VALUE "ProductVersion", ES_VER_STR

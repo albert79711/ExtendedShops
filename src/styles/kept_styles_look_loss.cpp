@@ -104,18 +104,6 @@ void tell_lost(const std::vector<uint32_t>& lost, size_t kept, const std::string
              {{"cause", cause}, {"clock", clock_text(clock)}});
 }
 
-// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
-// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot.
-bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
-{
-    if (other == kit || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
-        return false;
-    if (a.group == StyleGroup::Hair && a.sub_page == 0 && is_hair_kit(other))
-        return true;
-    AppearanceItem b{};
-    return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
-}
-
 // How long a style just given to another mod stays off whatever the inventory says: the game works the unequip
 // request off a moment later, and a dressing before that read it as still worn.
 constexpr uint64_t kGivenSettleMs = 20000;
@@ -160,12 +148,21 @@ void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::v
         return;
     const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
     std::erase_if(on, [&](uint32_t k) { return holds(own_hair, k); });
-    std::vector<uint32_t> back, filled;
+    std::vector<uint32_t> back, filled, theirs;
     for (uint32_t kit : lost) {
         AppearanceItem a{};
         const bool taken =
             describe(kit, a) && std::any_of(on.begin(), on.end(), [&](uint32_t k) { return fills_slot_of(kit, a, k); });
         (taken ? filled : back).push_back(kit);
+        if (taken)
+            for (uint32_t k : on)
+                if (fills_slot_of(kit, a, k) && !holds(theirs, k))
+                    theirs.push_back(k);
+    }
+    // Modmee leaves the pieces out of its look on request (kept_styles_modmee.cpp): the bought styles go back on
+    if (!filled.empty() && leave_out_of_modmee_look(model, theirs)) {
+        back.insert(back.end(), filled.begin(), filled.end());
+        filled.clear();
     }
     log_info(LogArea::Styles,
              "another mod's look took bought styles off: " + std::to_string(back.size()) +
@@ -219,6 +216,18 @@ void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int 
 }
 
 } // namespace
+
+// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
+// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot.
+bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
+{
+    if (other == kit || a.group == StyleGroup::Tattoos || a.group == StyleGroup::Piercings)
+        return false;
+    if (a.group == StyleGroup::Hair && a.sub_page == 0 && is_hair_kit(other))
+        return true;
+    AppearanceItem b{};
+    return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
+}
 
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)
 {
@@ -326,8 +335,16 @@ void before_other_mod_look(const uint64_t* args, int count, const char* by)
             continue;
         }
         AppearanceItem a{};
-        if (describe(kit, a) &&
-            std::any_of(chosen.begin(), chosen.end(), [&](uint32_t c) { return fills_slot_of(kit, a, c); })) {
+        std::vector<uint32_t> theirs;
+        if (describe(kit, a))
+            for (uint32_t c : chosen)
+                if (fills_slot_of(kit, a, c))
+                    theirs.push_back(c);
+        // Modmee leaves its pieces out on request (kept_styles_modmee.cpp): they come out of this look too
+        if (!theirs.empty() && leave_out_of_modmee_look(model, theirs)) {
+            for (uint32_t c : theirs)
+                remove_collection_item(coll, c);
+        } else if (!theirs.empty()) {
             ++filled;
             continue;
         }
