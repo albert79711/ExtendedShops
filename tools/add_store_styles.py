@@ -74,6 +74,18 @@ for k, gp in styles.items():
     if k in cats:
         vote[cats[k]][gp] += 1
 
+# Categories no style of the mod's had yet: the mod's own sorting (tools/style_categories.tsv) tells group and page.
+# Only the face pieces every character wears (the brows' and lashes' own categories): the bare lash kits joined so
+# (Nico 2026-12-17: the brows and lashes of all characters as styles).
+SORTED_ONLY = {"83A664E7"}  # lashes
+sorting = {}
+for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "style_categories.tsv"), encoding="utf-8"):
+    if line.strip() and not line.startswith("#"):
+        c, g, pg = line.split()
+        if c.upper() in SORTED_ONLY:
+            sorting[c.upper()] = (g, int(pg))
+
+
 def place(kit, cat):
     """(kit, cat, group, page) for a kit of a style category, None for any other kit."""
     if cat == HAIR:
@@ -81,6 +93,8 @@ def place(kit, cat):
     if vote[cat]:
         g, pg = vote[cat].most_common(1)[0][0]
         return (kit, cat, g, pg)
+    if cat in sorting:
+        return (kit, cat) + sorting[cat]
     return None
 
 

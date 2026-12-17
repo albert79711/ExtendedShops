@@ -69,15 +69,16 @@ void forget_bought_pages(int first, int last)
 int look_page_of(uint32_t kit)
 {
     AppearanceItem a{};
-    if (!kit || kit == 0xFFFFFFFFu || !describe(kit, a) ||
+    if (!kit || kit == 0xFFFFFFFFu || !describe_layer(kit, a) ||
         (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
         return 0;
     return bought_slot_of_page(a.sub_page) ? a.sub_page : 0;
 }
 } // namespace
 
-bool replaces_style(const AppearanceItem& bought, const AppearanceItem& other)
+bool replaces_style(const AppearanceItem& bought_style, const AppearanceItem& other_style)
 {
+    const AppearanceItem bought = look_layer_of(bought_style), other = look_layer_of(other_style);
     const bool by_page = bought.group == StyleGroup::Makeup || bought.group == StyleGroup::Nails;
     return bought.group == other.group && (!by_page || bought.sub_page == other.sub_page);
 }
@@ -219,6 +220,14 @@ bool describe(uint32_t kit, AppearanceItem& out)
         return true;
     }
     return false;
+}
+
+bool describe_layer(uint32_t kit, AppearanceItem& out)
+{
+    if (!describe(kit, out))
+        return false;
+    out = look_layer_of(out);
+    return true;
 }
 
 // The hairstyles the game's barbers sell. The appearance table holds the NPC hairstyles and the hair
@@ -475,7 +484,7 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
     // The game does not take an NPC make-up out of the inventory when another is bought (trace of 2026-12-11
     // 21:36: two held at once, the barber's "remove" then used up the older one): the tick does that.
     if (AppearanceItem a{};
-        slot && g_options.makeup_replace && describe(kit, a) &&
+        slot && g_options.makeup_replace && describe_layer(kit, a) &&
         (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails)) // nails stack the same way (Nico, 21:38)
     {
         // A game style bought after an NPC one: no NPC tile of that kind keeps the tick.

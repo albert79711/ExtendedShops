@@ -101,7 +101,8 @@ bool game_item_kind(uint32_t kit, uint32_t& groups, int& sub)
 bool style_of_kind(uint32_t kit, uint32_t groups, int sub)
 {
     AppearanceItem a{};
-    if (!groups || !is_virtual_item(kit) || is_reset_item(kit) || !describe(kit, a) || !(groups & group_bit(a.group)))
+    if (!groups || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
+        !(groups & group_bit(a.group)))
         return false;
     return sub < 0 || a.sub_page == sub;
 }
@@ -586,7 +587,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             remove_collection_item(coll, kit);
             g_dressing = false;
             return;
-        } else if (AppearanceItem a{}; is_virtual_item(kit) && !is_reset_item(kit) && describe(kit, a) &&
+        } else if (AppearanceItem a{}; is_virtual_item(kit) && !is_reset_item(kit) && describe_layer(kit, a) &&
                                        (a.group != StyleGroup::FacialHair || a.sub_page == 3)) {
             // An NPC style the player does not wear = the one looked at: the worn game item of its kind stays out.
             bool kept_one = false;
@@ -607,7 +608,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                                     a.group == StyleGroup::Nails;    // fingernails and toenails
                 for (uint32_t k : kept) {
                     AppearanceItem b{};
-                    if (k != kit && describe(k, b) && b.group == a.group && (!by_sub || b.sub_page == a.sub_page))
+                    if (k != kit && describe_layer(k, b) && b.group == a.group && (!by_sub || b.sub_page == a.sub_page))
                         filled.worn_out.push_back(k);
                 }
                 if (!filled.worn_out.empty()) {
@@ -655,7 +656,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     // 2026-12-12). Only one of a kind is worn (one make-up of each category): the one shown before goes out. Switch:
     // [Developer] makeup_replace.
     if (AppearanceItem shown{}; g_options.makeup_replace && is_virtual_item(kit) && !is_reset_item(kit) &&
-                                describe(kit, shown) &&
+                                describe_layer(kit, shown) &&
                                 (shown.group == StyleGroup::Makeup || shown.group == StyleGroup::Nails)) {
         g_dressing = true;
         size_t out = 0;
@@ -875,7 +876,7 @@ bool bought_kind(uint32_t in, uint32_t& groups, int& sub)
     AppearanceItem a{};
     if (is_reset_item(in))
         return false;
-    if (is_virtual_item(in) && describe(in, a)) {
+    if (is_virtual_item(in) && describe_layer(in, a)) {
         if (a.group == StyleGroup::FacialHair && a.sub_page == 3) {
             groups = group_bit(a.group);
             sub = 3;
@@ -942,8 +943,9 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model)
         }
     }
     if (stored)
-        for (const AppearanceItem& k : kVirtualStyleKits)
-            if (k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
+        for (const AppearanceItem& style : kVirtualStyleKits)
+            if (const AppearanceItem k = look_layer_of(style);
+                k.hash != in && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub))
                 remove_collection_item(stored, k.hash);
     g_dressing = was;
     std::string words;
@@ -984,8 +986,9 @@ static size_t strip_others_of_bought_kind(uint32_t coll, uint32_t& in, uint64_t&
         return 0;
     g_dressing = true;
     size_t n = 0;
-    for (const AppearanceItem& k : kVirtualStyleKits)
-        if (k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
+    for (const AppearanceItem& style : kVirtualStyleKits)
+        if (const AppearanceItem k = look_layer_of(style);
+            k.hash != in && !is_reset_item(k.hash) && (groups & group_bit(k.group)) && (sub < 0 || k.sub_page == sub)) {
             remove_collection_item(coll, k.hash);
             ++n;
         }
@@ -1469,7 +1472,8 @@ uint32_t kept_makeup_of_page(int page)
     std::lock_guard<SafeMutex> g(g_removed_mutex);
     for (auto it = kits.rbegin(); it != kits.rend(); ++it) {
         AppearanceItem a{};
-        if (describe(*it, a) && a.group == StyleGroup::Makeup && a.sub_page == page && !g_removed_in_shop.count(*it))
+        if (describe_layer(*it, a) && a.group == StyleGroup::Makeup && a.sub_page == page &&
+            !g_removed_in_shop.count(*it))
             return *it;
     }
     return 0;
@@ -1485,7 +1489,7 @@ int npc_style_applied(uint32_t kit)
 {
     if (!g_options.applied_fix)
         return -1;
-    if (AppearanceItem a{}; (g_bought_makeup.load() || g_bought_nails.load()) && describe(kit, a)) {
+    if (AppearanceItem a{}; (g_bought_makeup.load() || g_bought_nails.load()) && describe_layer(kit, a)) {
         // One make-up of each category, one pair of fingernails and one of toenails (a game make-up is a whole
         // look: FFFFFFFF, none of the NPC ones; game nails are fingernails): the one bought last. A category nothing
         // was bought of in this visit: the shop's look.
