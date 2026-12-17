@@ -55,7 +55,6 @@ struct Seen {
 };
 Seen g_last;
 bool g_any = false;
-bool g_face_unsettled = false; // the controls changed; the face is written once they stay the same for a second
 
 void log(const char* fmt, ...)
 {
@@ -129,17 +128,6 @@ const char* kind_of_swap(const Seen& s)
     return "another model and no lead's character (a whole other ped, like Become)";
 }
 
-// The game sets some controls anew every frame (breathing, blinking), so only a clear step counts as a change.
-bool controls_differ(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b)
-{
-    if (a.size() != b.size())
-        return true;
-    for (size_t i = 0; i < a.size(); ++i)
-        if (a[i].hash != b[i].hash || std::fabs(a[i].value - b[i].value) > 0.01f)
-            return true;
-    return false;
-}
-
 float value_of(const std::vector<BodyControl>& controls, uint32_t hash, bool& found)
 {
     const auto it = std::lower_bound(controls.begin(), controls.end(), hash,
@@ -164,7 +152,7 @@ std::string why_changed(const Seen& now)
         add("other body");
     if (now.kits != g_last.kits || now.parts != g_last.parts)
         add("other kits");
-    if (controls_differ(now.controls, g_last.controls))
+    if (body_controls_differ(now.controls, g_last.controls))
         add("other body controls");
     if (now.shop != g_last.shop)
         add(now.shop ? "shop opened" : "shop closed");
@@ -254,56 +242,6 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
     }
     std::fprintf(f, "\n");
     std::fclose(f);
-}
-
-// The worn head kit (category 378AD10C): names the face's file, so a lead's own face and a foreign one both stay.
-uint32_t worn_head_kit(const Seen& s)
-{
-    constexpr uint32_t kHeadCategory = 0x378AD10C;
-    for (uint32_t kit : s.kits)
-        if (kit_category(kit) == kHeadCategory)
-            return kit;
-    return 0;
-}
-
-void write_face_file(const Seen& s, const SkeletonReading& r, const wchar_t* name)
-{
-    const std::wstring path = mod_file(ModPlace::Dev, name);
-    FILE* f = _wfopen(path.c_str(), L"w");
-    if (!f)
-        return;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
-    std::fprintf(
-        f, "# played face %02u:%02u:%02u  model %08X  character %08X  head kit %08X  controls %zu  body bones %u\n",
-        t.wHour, t.wMinute, t.wSecond, s.model, s.character, worn_head_kit(s), s.controls.size(), body);
-    std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
-    for (uint32_t i = 0; i < body; ++i) {
-        const BonePose& b = r.bones[i];
-        if (!b.hash || !b.has_in_ped)
-            continue;
-        std::fprintf(f, "%08X:", b.hash);
-        for (float v : b.in_ped)
-            std::fprintf(f, " %.5f", v);
-        std::fprintf(f, "\n");
-    }
-    std::fclose(f);
-}
-
-// The settled face (its body controls the same for a second): every body bone in the ped's space, the converter's
-// input for a face other than the lead's own (docs/model-probe.md). played_face.txt is the latest,
-// played_face_<head kit>.txt one per head.
-void write_played_face(const Seen& s)
-{
-    SkeletonReading r;
-    if (!ped_skeleton_pose({s.ped_lo, s.ped_hi}, r))
-        return;
-    wchar_t per_head[48];
-    std::swprintf(per_head, 48, L"played_face_%08X.txt", worn_head_kit(s));
-    write_face_file(s, r, L"played_face.txt");
-    write_face_file(s, r, per_head);
-    log("dev: model probe: settled face written (head kit %08X) -> dev\\played_face.txt", worn_head_kit(s));
 }
 
 void write_block(const Seen& s, const std::string& why)
@@ -453,16 +391,10 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (!read_seen(host, now))
         return;
     const std::string why = why_changed(now);
-    if (why.empty()) {
-        if (g_face_unsettled)
-            write_played_face(now);
-        g_face_unsettled = false;
+    if (why.empty())
         return;
-    }
-    if (!g_any || controls_differ(now.controls, g_last.controls))
-        g_face_unsettled = true;
     write_block(now, why);
-    if ((!g_any || controls_differ(now.controls, g_last.controls)) && g_skeleton_blocks++ < kMaxSkeletonBlocks)
+    if ((!g_any || body_controls_differ(now.controls, g_last.controls)) && g_skeleton_blocks++ < kMaxSkeletonBlocks)
         write_skeleton(now, why, !g_any);
     log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits, %zu body controls -> "
         "dev\\model_probe.txt",

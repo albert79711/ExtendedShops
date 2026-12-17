@@ -14,6 +14,7 @@
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
+#include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
 
@@ -972,6 +973,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: face, shop priority");
     if (!g_in_loading)
         base_face_tick(ped, model);
+    if (!g_in_loading)
+        face_sets_tick(ped, model);
     if (!g_in_loading)
         shop_priority_tick(host, ped, model);
     tick_step("look: NPC guard");

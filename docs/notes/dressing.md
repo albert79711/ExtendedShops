@@ -120,3 +120,5 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   changes about 160 bone sizes and 330 bone positions; the values still move for about a second after the switch.
   Back on the lead's own face they are exactly as before. So the played face is the shared base head deformed by
   these bones.
+- The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
+  `1FFA54DC`, Lucia `E76EE9CC`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).

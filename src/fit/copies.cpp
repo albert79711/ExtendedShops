@@ -10,6 +10,7 @@
 
 #include "fit/body_fit.hpp"
 #include "fit/body_fit_guard.hpp"
+#include "fit/face_sets.hpp"
 #include "dev/start_watch.hpp"
 #include "game/game_image.hpp"
 #include "game/log.hpp"
@@ -332,7 +333,11 @@ void copies_load_list(const std::wstring& file)
         const size_t slash = file.find_last_of(L"\\/");
         g_dir_utf8 = narrow(slash == std::wstring::npos ? std::wstring() : file.substr(0, slash + 1));
     }
+    // the copies of a face set (fit/face_sets.hpp) come first: a copy listed twice keeps its first line
     std::vector<std::string> lines;
+    for (std::string& line : face_set_lines())
+        if (!std::strncmp(line.c_str(), "copy", 4))
+            lines.push_back(std::move(line));
     if (FILE* f = _wfopen(file.c_str(), L"r")) {
         char line[512];
         while (fgets(line, sizeof line, f))

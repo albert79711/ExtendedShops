@@ -136,7 +136,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1242; // 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1243; // 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -1232,6 +1232,17 @@ fn run() -> Result<()> {
             jobs.push((n, b));
         }
     }
+    // --rig <1|2> (1.2.2-dev.981): only the styles of one lead (1 Lucia, 2 Jason), for the set of a face another mod
+    // gave that lead (the mod's fit/face_sets.cpp); jobs[i] and hair[i] are the same style, so both keep the same ones
+    let rig_only: Option<u8> = arg(&args, "--rig").and_then(|r| r.parse().ok()).filter(|r| *r == 1 || *r == 2);
+    if let Some(r) = rig_only {
+        let keep: Vec<bool> = jobs.iter().map(|(_, b)| (if *b == 1 || *b == 4 { 1u8 } else { 2u8 }) == r).collect();
+        let mut it = keep.iter();
+        jobs.retain(|_| *it.next().unwrap());
+        let mut it = keep.iter();
+        hair.retain(|_| *it.next().unwrap());
+        eprintln!("only rig {r}: {} styles", jobs.len());
+    }
     let strand_parts = |base: &str| -> Vec<String> {
         HAIR_SUFFIXES.lines().map(str::trim).filter(|x| !x.is_empty()).map(|x| format!("{base}{x}"))
             .filter(|n| index.get(&name64(n)).is_some_and(|f| arcs[f.arc].entries[f.entry].ty == Some(88))).collect()
@@ -1322,7 +1333,7 @@ fn run() -> Result<()> {
             let fbase = h("head_fr1_base_000_m_full+hi")?;
             let mut lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
             let mut jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
-            // --face <played face> --face-own <the lead's own face> (developer, 1.2.2-dev.742): the played lead's head
+            // --face <played face> --face-own <the lead's own face> (1.2.2-dev.742, used by the mod since dev.981): the played lead's head
             // takes the change that face makes to the shared base head, so styles fit a face another mod gave the lead
             if let (Some(face_file), Some(own)) = (arg(&args, "--face"), arg(&args, "--face-own")) {
                 let male_face = std::fs::read_to_string(&face_file)?.lines().next().unwrap_or("").contains("model 1545B75D");
@@ -1387,7 +1398,7 @@ fn run() -> Result<()> {
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
     let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}{}",
         arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"),
-        arg(&args, "--face").map(|f| format!(" face={f}")).unwrap_or_default());
+        arg(&args, "--face").map(|f| format!(" face={f}")).unwrap_or_default() + &arg(&args, "--rig").map(|r| format!(" rig={r}")).unwrap_or_default());
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
     {
@@ -1779,6 +1790,7 @@ fn run() -> Result<()> {
                     }
                     return Ok(None)
                 };
+                if rig_only.is_some_and(|r| r != body) { return Ok(None); }
                 let file = file_of(&ov, &sample, body, e.name);
                 Ok(place(&mut d, e, body, step, probe.len(), &file)?.map(|z| (body, z, file, sample)))
             })();
@@ -1815,6 +1827,7 @@ fn run() -> Result<()> {
                 for (ai, ei, sample, why) in std::mem::take(&mut pending) {
                     let (a, e) = (&arcs[ai], &arcs[ai].entries[ei]);
                     let Some(body) = ov.body_of(&sample, None) else { rest.push((ai, ei, sample, why)); continue };
+                    if rig_only.is_some_and(|r| r != body) { continue; }
                     let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
                     let file = file_of(&ov, &sample, body, e.name);
                     let res = (|| -> Result<Option<u64>> {

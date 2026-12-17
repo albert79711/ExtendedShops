@@ -16,6 +16,7 @@
 #include "fit/body_fit_guard.hpp"
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
+#include "fit/face_sets.hpp"
 #include "game/mod_files.hpp"
 #include "game/process_end.hpp"
 #include "plugin/folder_migration.hpp"
@@ -34,7 +35,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.961";
+constexpr const char* kVersion = "1.2.2-dev.981";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1076,6 +1077,7 @@ void configure_body_fit_and_converter()
     const std::wstring converter = extshops::mod_place(extshops::ModPlace::Converter);
     if (!g_hot_reloaded) // A "Delete fitted styles" of the last session removes the files now
         extshops::convert_early_cleanup(converter, &log_convert);
+    extshops::face_sets_configure(converter, &log_convert); // the faces the leads wore last: their sets go on now
     extshops::body_fit_load_converted(converter + L"converted.txt");
     if (!g_hot_reloaded) // Converted files on in the start screens (the tick starts after the save's look streamed)
         extshops::body_fit_open_early();

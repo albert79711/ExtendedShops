@@ -7,6 +7,10 @@
 // Body fit: reading the converter's list of converted models and adding its lines.
 #include "fit/body_fit_internal.hpp"
 
+#include "fit/face_sets.hpp"
+
+#include <unordered_map>
+
 namespace extshops {
 
 using namespace body_fit_parts;
@@ -78,41 +82,54 @@ void body_fit_load_converted(const std::wstring& file, bool fresh)
     FILE* f = _wfopen(file.c_str(), L"r");
     if (!f)
         return;
-    char line[256];
-    while (fgets(line, sizeof line, f)) {
+    // A face another mod gave a lead has a set of its own (fit/face_sets.hpp): its lines come after the normal ones
+    // and take their place (same model, type and lead).
+    std::unordered_map<std::string, std::vector<size_t>> repl_at; // the normal lines of a model (a list can repeat one)
+    size_t face_lines = 0;
+    const auto add_repl = [&](uint64_t hash, unsigned rig, unsigned type, const char* path, bool face) {
+        Repl r;
+        r.hash = hash;
+        r.rig = uint8_t(rig);
+        r.path = path;
+        r.type = type;
+        r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
+        r.fresh = fresh;
+        char key[40];
+        snprintf(key, sizeof key, "%u %016llX %u", type, static_cast<unsigned long long>(hash), rig);
+        std::vector<size_t>& at = repl_at[key];
+        if (!face || at.empty()) {
+            at.push_back(g_repl.size());
+            g_repl.push_back(r);
+        } else {
+            for (size_t i : at)
+                g_repl[i] = r;
+        }
+        face_lines += face;
+    };
+    const auto read_line = [&](const char* line, bool face) {
         unsigned long long a = 0, b = 0;
-        unsigned rig = 0;
+        unsigned rig = 0, type = 0;
         char path[300] = {};
-        unsigned type = 0;
         if (sscanf(line, "replacet %u %llx %u %299[^\r\n]", &type, &a, &rig, path) == 4 && (rig == 1 || rig == 2) &&
-            (type == 4 || type == 88)) {
-            Repl r;
-            r.hash = a;
-            r.rig = uint8_t(rig);
-            r.path = path;
-            r.type = type;
-            r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
-            r.fresh = fresh;
-            g_repl.push_back(r);
-            continue;
-        }
-        if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2)) {
-            Repl r;
-            r.hash = a;
-            r.rig = uint8_t(rig);
-            r.path = path;
-            r.never = never_swap(path) || copies_has_copy(r.hash, r.type, r.rig);
-            r.fresh = fresh;
-            g_repl.push_back(r);
-            continue;
-        }
-        if (sscanf(line, "%llx %llx %u", &a, &b, &rig) == 3 && (rig == 1 || rig == 2))
+            (type == 4 || type == 88))
+            add_repl(a, rig, type, path, face);
+        else if (sscanf(line, "replace %llx %u %299[^\r\n]", &a, &rig, path) == 3 && (rig == 1 || rig == 2))
+            add_repl(a, rig, Repl{}.type, path, face);
+        else if (!face && sscanf(line, "%llx %llx %u", &a, &b, &rig) == 3 && (rig == 1 || rig == 2))
             g_converted.push_back(RigPair{a, b, uint8_t(rig)});
-    }
+    };
+    char line[512];
+    while (fgets(line, sizeof line, f))
+        read_line(line, false);
+    for (const std::string& face_line : face_set_lines())
+        read_line(face_line.c_str(), true);
     fclose(f);
     if (g_log)
         g_log("body fit: " + std::to_string(g_converted.size()) + " converted models and " +
-              std::to_string(g_repl.size()) + " converted files listed in converted.txt");
+              std::to_string(g_repl.size()) + " converted files listed in converted.txt" +
+              (face_lines
+                   ? ", " + std::to_string(face_lines) + " of them from the set of a face another mod gave a lead"
+                   : std::string()));
 }
 namespace body_fit_parts {
 

@@ -75,7 +75,6 @@ pose list is several skeleton pieces one after another (body first, then pieces 
 is named by its name hash from its piece. With another face from a look mod about 200 bone sizes change; back on the
 lead's own face they are exactly as before.
 
-Once the body controls stay the same for a second after a change (a face mod takes about a second to set a face),
-the probe writes the settled face to `dev\played_face.txt` (the latest) and `dev\played_face_<head kit>.txt` (one
-per head): every bone of the body piece by name hash, with its rotation, position and size in the ped's space. That
-is the input the converter will deform the shared base head with.
+The settled face itself (every body bone in the ped's space) is no longer written by the probe: since 1.2.2-dev.981
+the mod writes it for every player (`src/fit/face_sets.cpp`, `converter\faces\face_<head kit>.txt` and
+`own_<rig>.txt`) and converts a set of the lead's styles fitted to it.

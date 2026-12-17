@@ -103,6 +103,8 @@ inline constexpr LogCode kLogCodes[] = {
      "fit/convert.cpp"},
     {"CONV-W04", "esconvert stood still for 15 minutes and was ended (started again up to twice a session)",
      "a damaged game file, a blocked disk or a converter bug: send convert_errors.txt", "fit/convert.cpp"},
+    {"CONV-W05", "fitting styles to a face another mod gave the lead stopped with an error: the normal set stays",
+     "see convert_errors.txt in converter\\faces\\<head kit>\\", "fit/face_sets.cpp"},
     {"FIT-E01", "the game cannot open a converted file: the game's own model is used for it",
      "the file is damaged or was deleted while the game ran", "fit/body_fit_guard.cpp"},
     {"FIT-W01",

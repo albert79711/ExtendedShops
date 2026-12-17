@@ -145,9 +145,11 @@ struct BodyControl {
     float value = 0.0f;
 };
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
+// Two readings sorted by hash differ by a clear step (the game sets some controls anew every frame: breathing, blinking).
+bool body_controls_differ(const std::vector<BodyControl>& a, const std::vector<BodyControl>& b);
 // A ped's skeleton as it stands now and as its file sets it up, bone by bone (rotation x y z w, position x y z,
 // size x y z). Body controls move the face bones, so the difference is the played face's shape (plus whatever an
-// animation moves). Read only; developer research for now. False: ped or skeleton not found.
+// animation moves). Read only (fit/face_sets.cpp, dev/model_probe.cpp). False: ped or skeleton not found.
 struct BonePose {
     uint32_t hash = 0; // 0: no skeleton piece names this pose (its data was not readable)
     float rest[10] = {};

@@ -17,6 +17,7 @@
 #include "dev/dev_triggers.hpp"
 
 #include "fit/body_fit.hpp"
+#include "fit/face_sets.hpp"
 #include "styles/kept_styles.hpp"
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
@@ -159,9 +160,11 @@ std::wstring find_game(uintptr_t base)
     return find_game_on_drives();
 }
 
-// Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt.
-HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
+// Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt in its out folder
+// (converter\, or a face's set: fit/face_sets.cpp).
+HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr, const std::wstring& out_dir = {})
 {
+    const std::wstring& out = out_dir.empty() ? g_dir : out_dir;
     // The Setup's files: in converter\ (1.1.0), at the top in a folder an earlier version left untidied
     const std::wstring exe = mod_file(ModPlace::Converter, L"esconvert.exe");
     if (!exists(exe)) {
@@ -169,10 +172,10 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
         return nullptr;
     }
     std::wstring cmd = L"\"" + exe + L"\" --game \"" + g_game.substr(0, g_game.size() - 1) + L"\" --out \"" +
-                       g_dir.substr(0, g_dir.size() - 1) + L"\" --list \"" +
+                       out.substr(0, out.size() - 1) + L"\" --list \"" +
                        mod_file(ModPlace::Converter, L"convert_models.txt") + L"\" " + extra;
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-    HANDLE err = CreateFileW((g_dir + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(),
+    HANDLE err = CreateFileW((out + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(),
                              GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     STARTUPINFOW si{};
     si.cb = sizeof si;
@@ -405,16 +408,38 @@ void convert_set_kind(int k, bool on)
 }
 bool convert_running() { return g_proc != nullptr; }
 
-void convert_start(bool fresh)
+static std::wstring chosen_kinds()
 {
-    if (g_proc || esconvert_running_elsewhere()) {
-        notify(Notice::Action, "convert", "Fitting styles to the body is already running");
-        return;
-    }
     std::wstring kinds;
     for (int k = 0; k < kConvKinds; ++k)
         if (g_want[k])
             kinds += (kinds.empty() ? L"" : L",") + std::wstring(kKindKey[k]);
+    return kinds;
+}
+
+void* convert_start_into(const std::wstring& out_dir, const std::wstring& extra)
+{
+    const std::wstring kinds = chosen_kinds();
+    if (g_proc || esconvert_running_elsewhere() || kinds.empty())
+        return nullptr;
+    if (!has_packs(g_game))
+        g_game = find_game(g_base);
+    if (g_game.empty())
+        return nullptr;
+    const std::wstring kit_models = g_dir + L"kit_models.txt";
+    return launch(L"--kinds " + kinds + (exists(kit_models) ? L" --kitmodels \"" + kit_models + L"\"" : L"") + L" " +
+                      extra,
+                  false, nullptr, out_dir);
+}
+
+void convert_start(bool fresh)
+{
+    face_sets_stop_run(); // a run of all styles goes first; the face's set goes on where it stopped later
+    if (g_proc || esconvert_running_elsewhere()) {
+        notify(Notice::Action, "convert", "Fitting styles to the body is already running");
+        return;
+    }
+    const std::wstring kinds = chosen_kinds();
     if (kinds.empty()) {
         notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz, make-up)");
         return;
