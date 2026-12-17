@@ -188,9 +188,7 @@ void lift_salon_ped_to_the_player(const vise::Host& host, EntityHandle ped, Enti
     invoke_marked(host, "styles", freeze, f);
     vise::NativeCall c;
     c.push_handle({ped.lo, ped.hi});
-    c.push_f32(at.x);
-    c.push_f32(at.y);
-    c.push_f32(at.z + lift);
+    c.push_vec3({at.x, at.y, at.z + lift}); // a vector argument takes two slots (x and y share the first)
     c.push_bool(false);
     c.push_bool(false);
     c.push_bool(false);
