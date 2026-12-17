@@ -817,6 +817,21 @@ bool sold_at(uint32_t item, uint32_t location)
     return h % 100 < kShopSharePercent;
 }
 
+// One summary line per barber and place for its variant groups instead of one line per group.
+void note_group_spread(uint32_t type, uint32_t location, bool sold)
+{
+    static std::map<std::pair<uint32_t, uint32_t>, std::pair<size_t, size_t>> counts; // asked, sold
+    auto& [asked, sold_here] = counts[{type, location}];
+    ++asked;
+    sold_here += sold ? 1 : 0;
+    if (g_log && asked == hair_variant_group_count()) {
+        char line[160];
+        std::snprintf(line, sizeof line, "barber %08X at place %08X: %zu of %zu hair variant groups are sold here",
+                      type, location, sold_here, asked);
+        g_log(line);
+    }
+}
+
 void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
 {
     auto* span = reinterpret_cast<SetEntrySpan*>(c->result);
@@ -861,9 +876,22 @@ void spread_over_shops(NativeCallContext* c, uint32_t type, uint32_t node)
                 ++kept;
             }
         }
-        if (added && !kept)
-            list.push_back(*first_added); // a tab of the mod's own is never left empty
-        if (g_log && added) {
+        // A variant group is one tile of its own in the menu tree: kept at least once it would put every 3D model
+        // into every shop. A group is sold here as a whole by its first hairstyle, then with its part of the
+        // variants; a group not sold here answers no hairstyles.
+        const bool group = hair_group_node(node);
+        const bool group_sold = group && added && sold_at(first_added->item, location);
+        if (group && !group_sold) {
+            list.erase(
+                std::remove_if(list.begin(), list.end(), [&](const SetEntry& e) { return !own_items.count(e.item); }),
+                list.end());
+            kept = 0;
+        } else if (added && !kept) {
+            list.push_back(*first_added); // a tab of the mod's own, or a group sold here, is never left empty
+        }
+        if (group && added) {
+            note_group_spread(type, location, group_sold);
+        } else if (g_log && added) {
             char line[180];
             std::snprintf(line, sizeof line,
                           "node %08X of %08X at place %08X: %zu of the mod's %zu styles are sold here", node, type,

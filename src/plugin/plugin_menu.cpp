@@ -98,7 +98,7 @@ void VISE_CALL on_mod_info(void*)
 {
     const std::string lines = mod_info_lines();
     log_line("mod info:\n" + lines);
-    extshops::overlay_show_list(std::string("ExtendedShops ") + kVersion + " - mod info", lines, 12.0f);
+    extshops::overlay_show_list("ExtendedShops", lines, 12.0f); // the version is the list's first line
 }
 
 // ---- vise-menu page ------------------------------------------------------------------------------------------------
