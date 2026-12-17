@@ -101,6 +101,18 @@ inline constexpr GrillColour kGrillColours[] = {
     {0xE57D604Eu, 0x052BB0D0u, 0x242424u, "Lime Gem Bejeweled", false},
     {0xE57D604Fu, 0x052BB0D0u, 0x3A3A3Au, "Red Gem Bejeweled", false},
     {0xE57D6050u, 0x052BB0D0u, 0x3B3B3Bu, "Beige Gem Bejeweled", false},
+    {0xE57D6480u, 0x14A3ED98u, 0x21213Au, "Zone test 1 red (Lucia Panels)", true},
+    {0xE57D6481u, 0x14A3ED98u, 0x213A21u, "Zone test 2 red (Lucia Panels)", true},
+    {0xE57D6482u, 0x14A3ED98u, 0x3A2121u, "Zone test 3 red (Lucia Panels)", true},
+    {0xE57D6483u, 0xE267091Fu, 0x21213Au, "Zone test 1 red (Lucia Bejeweled)", true},
+    {0xE57D6484u, 0xE267091Fu, 0x213A21u, "Zone test 2 red (Lucia Bejeweled)", true},
+    {0xE57D6485u, 0xE267091Fu, 0x3A2121u, "Zone test 3 red (Lucia Bejeweled)", true},
+    {0xE57D6486u, 0x27DAF62Eu, 0x21213Au, "Zone test 1 red (Jason Panels)", true},
+    {0xE57D6487u, 0x27DAF62Eu, 0x213A21u, "Zone test 2 red (Jason Panels)", true},
+    {0xE57D6488u, 0x27DAF62Eu, 0x3A2121u, "Zone test 3 red (Jason Panels)", true},
+    {0xE57D6489u, 0x3FC7A60Fu, 0x21213Au, "Zone test 1 red (Jason Diamond Bejeweled)", true},
+    {0xE57D648Au, 0x3FC7A60Fu, 0x213A21u, "Zone test 2 red (Jason Diamond Bejeweled)", true},
+    {0xE57D648Bu, 0x3FC7A60Fu, 0x3A2121u, "Zone test 3 red (Jason Diamond Bejeweled)", true},
 };
 
 } // namespace extshops
