@@ -638,6 +638,13 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   hairstyle, beard and make-up back. When the
   character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
   page of the mod's menu).
+
+  <p align="center">
+    <img src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" width="49%">
+    <img src="images/shots/other-mods-vicki.jpg" alt="Vicki from Protagonist Swap with an NPC hairstyle" width="49%"><br>
+    <sub>Raul and Vicki from Protagonist Swap with styles bought in ExtendedShops</sub>
+  </p>
+
 - **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own
   saved look back on, so a style bought while it dresses you can come off again. ExtendedShops offers the
   [mod API](#mod-api) for this; once Modmee reads the bought styles from it, they stay on.
