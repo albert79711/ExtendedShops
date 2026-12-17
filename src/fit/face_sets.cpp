@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstring>
 #include <set>
 
 namespace extshops {
@@ -189,7 +190,6 @@ void finish_run()
                  OverlayTone::Done);
 }
 
-// The face stood still for a second: written, and its set used or converted
 void stop_run(const char* why)
 {
     if (!g_run)
@@ -204,6 +204,40 @@ void stop_run(const char* why)
     g_run_head = 0;
 }
 
+// The player's answer per face (Nico 12-17): converter\faces\choices.txt "<head kit> yes|no", the last line of a face
+// counts. No answer yet: the popup asks; "no" is never converted unless the player starts it in the mod menu or the
+// converter window.
+int choice_of(uint32_t head)
+{
+    int choice = -1;
+    if (FILE* f = _wfopen((faces_dir() + L"choices.txt").c_str(), L"r")) {
+        char line[64], word[8];
+        unsigned h = 0;
+        while (std::fgets(line, sizeof line, f))
+            if (std::sscanf(line, "%x %7s", &h, word) == 2 && h == head)
+                choice = std::strcmp(word, "yes") == 0 ? 1 : 0;
+        std::fclose(f);
+    }
+    return choice;
+}
+
+void save_choice(uint32_t head, bool fit)
+{
+    CreateDirectoryW(faces_dir().c_str(), nullptr);
+    if (FILE* f = _wfopen((faces_dir() + L"choices.txt").c_str(), L"a")) {
+        std::fprintf(f, "%08X %s\n", head, fit ? "yes" : "no");
+        std::fclose(f);
+    }
+}
+
+uint32_t g_worn_unfitted = 0; // the played lead's foreign face that has no set (0: none)
+int g_worn_rig = 0;
+uint32_t g_question = 0;    // a face the popup asks about
+std::set<uint32_t> g_asked; // asked this session (closing the popup asks again at the next start)
+
+bool can_run(int rig) { return exists(own_face_file(rig)) && exists(g_dir + L"converted.txt") && !convert_running(); }
+
+// The face stood still for a second: written, and its set used or converted
 void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
 {
     // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
@@ -211,6 +245,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         stop_run("the played lead wears another face now");
         overlay_show("Fitting styles to this face", "Stopped: another face is worn now", 4.0f);
     }
+    g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
         if (g_written.insert(uint32_t(rig)).second && write_face(ped, model, head, own_face_file(rig)))
             log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
@@ -224,11 +259,17 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         return;
     }
     use_set(rig, 0);
+    g_worn_unfitted = head;
+    g_worn_rig = rig;
     // the change the face makes is measured against the own face: without it (the lead was never seen with it on
     // since the mod has faces) nothing is converted yet
-    if (!g_run && !g_failed.count(head) && exists(own_face_file(rig)) && exists(g_dir + L"converted.txt") &&
-        !convert_running())
+    if (g_run || g_failed.count(head) || !can_run(rig))
+        return;
+    const int choice = choice_of(head);
+    if (choice == 1)
         start_run(rig, head);
+    else if (choice < 0 && g_asked.insert(head).second)
+        g_question = head;
 }
 
 } // namespace
@@ -279,6 +320,11 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
         g_settled = false;
         return;
     }
+    // a face whose run could not start (another run going, the own face not seen yet) is looked at again
+    if (static int wait = 0; g_settled && g_worn_unfitted && !g_run && ++wait >= 30) {
+        wait = 0;
+        g_settled = false;
+    }
     if (g_settled)
         return;
     g_settled = true;
@@ -315,6 +361,25 @@ std::vector<std::string> face_set_lines()
         std::fclose(f);
     }
     return out;
+}
+
+uint32_t face_sets_question()
+{
+    const uint32_t head = g_question;
+    g_question = 0;
+    return head == g_worn_unfitted ? head : 0;
+}
+
+uint32_t face_sets_worn_unfitted() { return g_run ? 0 : g_worn_unfitted; }
+
+void face_sets_answer(uint32_t head, bool fit)
+{
+    save_choice(head, fit);
+    log("face " + narrow(hex(head)) + ": the player chose " + (fit ? "to fit the styles to it" : "not to fit them"));
+    if (fit && head == g_worn_unfitted && !g_run && can_run(g_worn_rig)) {
+        g_failed.erase(head);
+        start_run(g_worn_rig, head);
+    }
 }
 
 void face_sets_stop_run()

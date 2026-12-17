@@ -25,6 +25,7 @@
 #include "dev/store_trace.hpp"
 #include "fit/body_fit.hpp"
 #include "fit/convert.hpp"
+#include "fit/face_sets.hpp"
 #include "dev/dev_triggers.hpp"
 #include "shop/item_texts.hpp"
 #include "shop/shop_tabs.hpp"

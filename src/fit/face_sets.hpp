@@ -27,6 +27,13 @@ void face_sets_tick(EntityHandle ped, uint32_t model);
 std::vector<std::string> face_set_lines();
 // The head kit the ped wears (0: none read)
 uint32_t worn_head_kit(EntityHandle ped);
+// A face the player was not asked about yet (Nico 12-17: a popup asks whether to fit the styles to it); 0: none.
+// Taken once: closing the popup without an answer asks again at the next game start.
+uint32_t face_sets_question();
+// The played lead's foreign face that has no set and no run (the mod menu offers to fit it); 0: none
+uint32_t face_sets_worn_unfitted();
+// The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
+void face_sets_answer(uint32_t head, bool fit);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
 void face_sets_stop_run();
 

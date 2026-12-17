@@ -462,6 +462,35 @@ bool g_update_popup = false;
 // Developer "Show the update popup now": the popup opens as soon as the offer is known, even with the window open.
 bool g_update_popup_forced = false;
 
+// The face popup (Nico 12-17): the played lead wears a face from another mod that the styles are not fitted to yet;
+// the player decides whether they are (an answer is kept per face, fit/face_sets.hpp).
+uint32_t g_face_popup = 0;
+
+extshops::GuiPage face_popup_page()
+{
+    extshops::GuiPage page{"New face", "The styles are not fitted to this face yet.", {}};
+    page.popup = true;
+    extshops::GuiRow headline;
+    headline.kind = extshops::GuiKind::Text;
+    headline.headline = true;
+    headline.label = "New face found";
+    page.rows.push_back(headline);
+    extshops::GuiRow t;
+    t.kind = extshops::GuiKind::Text;
+    t.label = "Another mod gave your character a new face. NPC hairstyles, beards and piercings are fitted to the "
+              "character's own face, so on this one they can sit a little off. The mod can fit them to this face "
+              "in the background while you play.";
+    page.rows.push_back(t);
+    page.rows.push_back(action_row("face_fit_yes", "Fit styles to this face",
+                                   "Converts the styles once for this face from your game files, in the background. "
+                                   "Worn styles take the new shape when it is done."));
+    page.rows.push_back(action_row("face_fit_no", "No, not for this face",
+                                   "Nothing is converted for this face, also not after a restart. You can still "
+                                   "start it later on the Conversion page of this menu or in ExtendedShops "
+                                   "Converter."));
+    return page;
+}
+
 // "Open changelog": the notes full screen as on GitHub; there X / square or Tab opens the release page itself.
 extshops::GuiRow changelog_row(const std::string& version)
 {
@@ -656,6 +685,14 @@ extshops::GuiPage conversion_page()
                   "background. Nothing is downloaded or shared.";
         fit.rows.push_back(t);
     }
+    if (const uint32_t face = extshops::face_sets_worn_unfitted()) {
+        fit.rows.push_back(section_row("Face from another mod"));
+        char label[64];
+        std::snprintf(label, sizeof label, "Fit styles to this face (%08X)", face);
+        fit.rows.push_back(action_row("face_fit_now", label,
+                                      "Your character wears a face from another mod that the styles are not fitted "
+                                      "to. Converts them once for it, in the background."));
+    }
     fit.rows.push_back(section_row("Convert from your game files"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz",
@@ -718,6 +755,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     std::vector<GuiPage> pages;
     if (g_update_popup && !setup)
         pages.push_back(update_popup_page());
+    if (g_face_popup && !setup)
+        pages.push_back(face_popup_page());
 
     {
         // The presets as four pictures side by side, name and points on the picture
@@ -1071,6 +1110,7 @@ void gui_do(const extshops::GuiInput& in)
     const auto flip = [&](bool now) { return dir == 0 ? !now : dir > 0; };
     if (id == "__closed") {
         g_update_popup = false;
+        g_face_popup = 0; // no answer: asked again at the next game start
         // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
             finish_setup();
@@ -1219,6 +1259,14 @@ void gui_do(const extshops::GuiInput& in)
             menu_message("Leave the shop first, then start the update", "update-now");
         else
             extshops::auto_update_start();
+    } else if (id == "face_fit_yes" || id == "face_fit_no" || id == "face_fit_now") {
+        const uint32_t face = id == "face_fit_now" ? extshops::face_sets_worn_unfitted() : g_face_popup;
+        if (face)
+            extshops::face_sets_answer(face, id != "face_fit_no");
+        if (id != "face_fit_now") {
+            g_face_popup = 0;
+            extshops::gui_close();
+        }
     } else if (id == "upd_later") {
         log_update("auto-update: popup: later");
         extshops::gui_close();
@@ -1330,6 +1378,33 @@ void ask_about_update(const vise::Host& host, double dt)
     extshops::gui_set_page(0);
 }
 
+// A face the styles are not fitted to: its popup, like the update's, once the player is in the game with no shop menu
+// or window open.
+void ask_about_face(const vise::Host& host, double dt)
+{
+    static uint32_t waiting = 0;
+    if (!waiting)
+        waiting = extshops::face_sets_question();
+    static double in_game = 0.0;
+    if (!waiting || !g_setup_done || extshops::gui_is_open() || extshops::shop_menu_open() ||
+        !extshops::player_in_game(host)) {
+        in_game = 0.0;
+        return;
+    }
+    if ((in_game += dt) < 3.0)
+        return;
+    if (waiting != extshops::face_sets_worn_unfitted()) {
+        waiting = 0; // the face is gone again
+        return;
+    }
+    log_line("face popup shown");
+    g_face_popup = waiting;
+    waiting = 0;
+    g_gui_build_wait = 0.0;
+    extshops::gui_open(false);
+    extshops::gui_set_page(0);
+}
+
 } // namespace
 
 // Plugin thread, every frame.
@@ -1355,6 +1430,7 @@ void gui_main_tick(double dt)
         }
     }
     ask_about_update(host, dt);
+    ask_about_face(host, dt);
     const bool vise_open = g_menu_ext && g_menu_ext->size >= sizeof(vise_menu_ext_v1) && g_menu_ext->is_menu_open &&
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
