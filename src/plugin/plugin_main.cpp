@@ -34,7 +34,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.1";
+constexpr const char* kVersion = "1.2.2-dev.512";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -718,6 +718,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::tick_step("notices");
     extshops::worn_styles_tick(vise::Host(g_host), dt);
     extshops::wheel_probe_tick(vise::Host(g_host), dt);
+    extshops::model_probe_tick(vise::Host(g_host), dt);
     extshops::wide_trace_tick(dt);
     extshops::tick_step("recorder");
     extshops::recorder_tick(vise::Host(g_host), dt);
@@ -1281,6 +1282,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::worn_styles_configure(extshops::mod_file(extshops::ModPlace::Reports, L"ExtendedShops_worn_styles.txt"),
                                     &log_styles);
     extshops::wheel_probe_configure(g_dir, &log_dev);
+    extshops::model_probe_configure(&log_dev);
     extshops::wide_trace_configure(g_dir);
     const extshops::RuleSettings s = extshops::load_settings(g_ini, plugins + L"AllStyles\\AllStyles.ini");
     g_rules.configure(s);
