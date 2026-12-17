@@ -12,7 +12,7 @@ Jason's mr1_001) that names the template as its base and picks its colours with 
 "Teeth and grillz"). An own colour is the record of such a game grill under a kit name of its own with other tint
 bytes; the mod answers the game's kit store lookup for it (src/fit/grill_colours.cpp).
 
-Reads tools/grill_colours.tsv (game grill, three tint bytes, name, developer) and writes
+Reads tools/grill_colours.tsv (game grill, three tint bytes, name, developer, optional texture) and writes
 src/generated/grill_colours.hpp. Every own colour joins the NPC styles (src/generated/virtual_styles.hpp, grillz page
 45) and their kit categories (src/generated/npc_kit_categories.hpp, the grillz category B1B19590), so the shops list,
 sell, book and save it like any NPC style. Its kit name is E57D6000 + its number in the list (the mod's own key
@@ -43,14 +43,16 @@ def read_list():
     rows = []
     with open(os.path.join(ROOT, "tools", "grill_colours.tsv"), encoding="utf-8") as f:
         for row in csv.reader((line for line in f if line.strip() and not line.startswith("#")), delimiter="\t"):
-            number, source, tints, name, developer = (x.strip() for x in row)
+            number, source, tints, name, developer, *more = (x.strip() for x in row)
+            texture = more[0] if more else ""
+            assert texture == "" or re.fullmatch(r"[0-9a-f]{16}", texture), texture
             assert re.fullmatch(r"[0-9A-F]{8}", source), source
             assert re.fullmatch(r"[0-9A-F]{6}", tints), tints
             assert all(int(tints[i:i + 2], 16) < 0x40 for i in (0, 2, 4)), "tint bytes are 00-3F: " + tints
             assert '"' not in name and "\\" not in name, name
             assert 0 < int(number) < 0x800, number
             kit = "%08X" % (FIRST_KIT + int(number))
-            rows.append((kit, source, tints, name, developer == "1"))
+            rows.append((kit, source, tints, name, developer == "1", texture))
     return sorted(rows)
 
 
@@ -101,12 +103,14 @@ def main():
                 "    const char* name;\n"
                 "    bool developer; // only with developer=1 (palette tests)\n"
                 "    int body;       // the body its game grill is made for: 1 female (Lucia), 2 male (Jason)\n"
+                "    uint64_t texture; // 0, or the texture every part draws instead of its own (part +0x10)\n"
                 "};\n\n"
                 "inline constexpr GrillColour kGrillColours[] = {\n")
-        for kit, source, tints, name, developer in rows:
+        for kit, source, tints, name, developer, texture in rows:
             t = int(tints[0:2], 16) | int(tints[2:4], 16) << 8 | int(tints[4:6], 16) << 16
-            f.write('    {0x%su, 0x%su, 0x%06Xu, "%s", %s, %d},\n'
-                    % (kit, source, t, name, "true" if developer else "false", BODY[source]))
+            f.write('    {0x%su, 0x%su, 0x%06Xu, "%s", %s, %d, 0x%sull},\n'
+                    % (kit, source, t, name, "true" if developer else "false", BODY[source],
+                       texture.upper() or "0"))
         f.write("};\n\n} // namespace extshops\n")
     print("own grill colours:", len(rows))
 
