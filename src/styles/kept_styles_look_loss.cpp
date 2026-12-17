@@ -220,6 +220,50 @@ void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int 
 
 } // namespace
 
+namespace kept_styles_parts {
+
+bool release_asked_slots(EntityHandle ped, uint32_t model)
+{
+    std::map<uint32_t, std::vector<uint32_t>> by_model;
+    for (const auto& [m, kit] : take_release_asked())
+        if (!holds(by_model[m], kit))
+            by_model[m].push_back(kit);
+    bool dressed = false;
+    for (const auto& [m, kits] : by_model) {
+        give_slots_to_other_mod(m, kits, "another mod's menu (mod API release_slot)");
+        if (m != model || !ped.valid())
+            continue;
+        const bool was = g_dressing.exchange(true);
+        for (uint32_t kit : kits)
+            take_style_off_ped(ped, kit);
+        g_dressing = was;
+        dressed = true;
+    }
+    return dressed;
+}
+
+} // namespace kept_styles_parts
+
+bool styles_share_slot(uint32_t a, uint32_t b)
+{
+    if (!a || !b)
+        return false;
+    AppearanceItem x{}, y{};
+    const bool known_a = describe(a, x), known_b = describe(b, y);
+    const auto stacks = [](const AppearanceItem& i) {
+        return i.group == StyleGroup::Tattoos || i.group == StyleGroup::Piercings;
+    };
+    if ((known_a && stacks(x)) || (known_b && stacks(y)))
+        return false;
+    if (a == b)
+        return known_a || is_hair_kit(a);
+    if (known_a)
+        return fills_slot_of(a, x, b);
+    if (known_b)
+        return fills_slot_of(b, y, a);
+    return is_hair_kit(a) && is_hair_kit(b); // two hairstyles of the game's barbers
+}
+
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)
 {
     const auto it = g_other_mod_slots.find(model);

@@ -6,8 +6,8 @@
  *
  * ExtendedShops puts every NPC style of the game (hair, beards, brows, make-up, nails, tattoos, piercings, grillz) into
  * the shops. The game has no names for them; this API gives another mod each style's name and kind, tells whether a
- * kit is one of them and which styles a player model bought. It only reads: it calls nothing of the game and changes
- * nothing.
+ * kit is one of them and which styles a player model bought. It reads, calls nothing of the game, and changes only one
+ * thing: release_slot, for a slot the player emptied in another mod's menu.
  *
  * Finding it: ExtendedShops puts the address of its table into the process environment variable EXTENDEDSHOPS_API
  * (hex). es_api_get() below reads and checks it; NULL means ExtendedShops is not running (not installed, an older
@@ -19,6 +19,7 @@
 #ifndef EXTENDEDSHOPS_API_H
 #define EXTENDEDSHOPS_API_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 
@@ -32,7 +33,7 @@ extern "C" {
 
 #define ES_API_MAGIC 0x49504553u /* "SEPI" */
 #define ES_API_MAJOR 1
-#define ES_API_MINOR 0
+#define ES_API_MINOR 1
 #define ES_API_ENV "EXTENDEDSHOPS_API"
 
 /* The kind of a style (the shops' kind of tab). */
@@ -54,6 +55,14 @@ enum ES_Kind {
 #define ES_STYLE_MOD_MADE                                                                                              \
     0x8u /* a kit ExtendedShops makes itself (grill colours, special hairstyles): it exists only \
                                   while ExtendedShops runs */
+
+/* style_state() (1.1). Leave a style with ES_STATE_ACTIVE alone: ExtendedShops puts it on at its events, and a look
+ * of yours that drops it gets it back where the slot is empty. */
+#define ES_STATE_BOUGHT 0x1u /* the player bought it in a shop for this model (it is in bought_styles) */
+#define ES_STATE_ACTIVE 0x2u /* ExtendedShops keeps it on in the save that is loaded now */
+#define ES_STATE_OTHER_MODS_SLOT                                                                                       \
+    0x4u /* bought, but another mod's look filled its slot with a style of its own: ExtendedShops leaves the slot to \
+            that mod until the player chooses a style for it in a shop again */
 
 typedef struct ES_StyleInfo {
     uint32_t size;      /* set by the caller: sizeof(ES_StyleInfo) */
@@ -90,10 +99,36 @@ typedef struct ES_Api {
     uint32_t (*bought_styles)(uint32_t model, uint32_t* kits, uint32_t capacity);
     /* 1 while a style shop's menu is open (a barber, a tattoo studio, ...). */
     int32_t (*is_shop_open)(void);
+
+    /* Version 1.1: check api->size >= ES_API_SIZE_1_1 before calling these. */
+
+    /* The bought styles ExtendedShops puts on the player model `model` in the save that is loaded now: bought_styles
+     * without the ones this save does not hold and the ones whose slot another mod's look took. These are the styles
+     * to leave alone. Same arguments and answer as bought_styles. */
+    uint32_t (*active_styles)(uint32_t model, uint32_t* kits, uint32_t capacity);
+    /* ES_STATE_* of `kit` for the player model `model`; 0 when ExtendedShops has nothing to do with it there. */
+    uint32_t (*style_state)(uint32_t model, uint32_t kit);
+    /* 1 when the kits `a` and `b` take the same place on the body, so that one replaces the other: any two
+     * hairstyles, or two styles of the same kind and page (a beard and a beard, two make-ups of one category). Kits
+     * of the game work too. Tattoos and piercings take no place of their own (they stack): 0. */
+    int32_t (*same_slot)(uint32_t a, uint32_t b);
+    /* Goes up whenever bought_styles, active_styles or a style_state may have changed (a purchase, a removal, a slot
+     * given to or taken back from another mod, a loaded save, a character switch). Read it every few seconds or at
+     * your own events and read the lists again only when it differs from the last value; it starts at 0 again when
+     * ExtendedShops is reloaded, so compare for "not equal", not "greater". */
+    uint32_t (*change_count)(void);
+    /* Only when the player, in your mod's own menu, emptied or replaced the slot of a bought style on purpose: the
+     * bought styles of `model` in the slot of `kit` (a bought style itself, or any kit of that slot, also one of the
+     * game's) go to your mod. ExtendedShops takes them off at its next tick and leaves the slot to your mod (also
+     * after loading) until the player chooses a style for it in a shop again; they stay owned. Returns how many bought
+     * styles that are. The only call that changes anything; it calls the game later, on the game's script thread. */
+    uint32_t (*release_slot)(uint32_t model, uint32_t kit);
 } ES_Api;
 
 /* The size of version 1.0's table: functions past it are there only when api->size is larger. */
-#define ES_API_SIZE_1_0 ((uint32_t)(sizeof(ES_Api)))
+#define ES_API_SIZE_1_0 ((uint32_t)(offsetof(ES_Api, active_styles)))
+/* The size of version 1.1's table. */
+#define ES_API_SIZE_1_1 ((uint32_t)(offsetof(ES_Api, release_slot) + sizeof(void*)))
 
 #ifdef _WIN32
 /* The running ExtendedShops' table, or NULL. Cheap enough to call each time. */

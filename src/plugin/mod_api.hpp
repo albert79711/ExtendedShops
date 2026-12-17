@@ -8,7 +8,7 @@
 // Nico 2026-12-17: "eine API ... mit der andere Mods bei uns unsere Frisuren etc. abfragen können", e.g. Modmee,
 // which showed the mod's styles as "[?]").
 //
-// Only reads: no game calls. The table's address goes into the environment variable EXTENDEDSHOPS_API. A copy of
+// Reads, and hands a slot over on another mod's word (release_slot); no game calls. The table's address goes into the environment variable EXTENDEDSHOPS_API. A copy of
 // the mod that was shut down (hot reload) stays in memory, so a table another mod holds stays valid: such a copy
 // hands every call to the table the variable names now, and answers "not ready" when none is there.
 // Free of game code; the tests check it with a source of their own.
@@ -39,6 +39,11 @@ struct ModApiSource {
     const std::vector<ModApiStyle>* (*styles)() = nullptr; // sorted by kit; nullptr while not ready
     std::vector<uint32_t> (*bought)(uint32_t model) = nullptr;
     bool (*shop_open)() = nullptr;
+    std::vector<uint32_t> (*active)(uint32_t model) = nullptr; // 1.1
+    uint32_t (*state)(uint32_t model, uint32_t kit) = nullptr;
+    bool (*same_slot)(uint32_t a, uint32_t b) = nullptr;
+    uint32_t (*changes)() = nullptr;
+    uint32_t (*release)(uint32_t model, uint32_t kit) = nullptr;
 };
 
 // Puts this copy's table into the environment (plugin init).

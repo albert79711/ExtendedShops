@@ -100,6 +100,11 @@ ModApiSource mod_api_source(const char* version)
     source.styles = &styles;
     source.bought = &kept_styles_of_model;
     source.shop_open = &shop_menu_open;
+    source.active = &kept_styles_active_of_model;
+    source.state = &kept_style_state;
+    source.same_slot = &styles_share_slot;
+    source.changes = &kept_styles_change_count;
+    source.release = &kept_styles_release_slot;
     return source;
 }
 

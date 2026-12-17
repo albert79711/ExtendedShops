@@ -80,6 +80,9 @@ Restart needed: no
 
 - Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
   show and save them by name ([mod API](guide.md#mod-api))
+- Other mods can also ask which bought styles are worn right now, whether two items take the same spot and whether
+  anything changed, and can take over a spot the player cleared or changed in their menu, plus a guide on how to
+  work together with ExtendedShops ([mod API](guide.md#mod-api))
 
 ### Bug Fixes
 
