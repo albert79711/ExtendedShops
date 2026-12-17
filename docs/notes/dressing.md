@@ -102,17 +102,19 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Strand file (type 88) words, offsets from the virtual block: 6 roots (12 B), 12 per-strand f16 length, 13 two f16 per
   point (first unknown; second how firmly the point keeps its place: bun 9.9 at the root down to 0.07 from the
   middle, bun2 20 down to 0.02 from point 6), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
-  off the real segment in game files), 15 per segment 4 B (unknown, left), 16 triangles over the roots, 17/18 points
+  off the real segment in game files), 15 per segment 4 B (rest direction, below), 16 triangles over the roots, 17/18 points
   (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
-- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). Every point gets the root's
-  firmness (word 13). special\recipe.txt holds the recipe, a set with an older one is made again by one short run.
+- Every point gets the root's firmness (word 13). special\recipe.txt holds the recipe, a set with an older one is made again by one short run.
 - Word 15 per segment: the direction the strand keeps at rest (3 B, b/127.5-1, then a 0/1 byte): drawn from the root
   these directions give a smooth shape the game pulls the strand back into (the bun's rise from the crown and curl).
   Left as the bun's, the letters became two horns (dev.1231/1281) and loose curls (dev.1361, strands rooted along the
-  letter). dev.1362: written from the letter's own segments, strands from the crown again.
+  letter). Since dev.1362 written from the letter's own segments.
 - Placement: the male bun sits at the back of the crown, under the head's top, so letters laid there were hidden
-  behind the head seen from the front. dev.1391: letters stand on top in the middle (7.5 cm forward of the bun, 7 cm
-  over its roots), SCALE 5 (Nico: huge, out of proportion, clearly readable).
+  behind the head seen from the front (dev.1231-1362: "horns"). The letters now stand in the middle over the head
+  (7.5 cm forward of the bun, 7 cm over its roots), SCALE 4 (Nico: huge, out of proportion, clearly readable).
+- Length: the game draws a strand only about as long as it was; lengthened strands (dev.1281, dev.1391) showed only
+  their first part. dev.1431: strands keep their length (words 12/14 untouched) and their roots move along the
+  letter (in the air), each stroke getting strands by its length, starts spread evenly; word 15 from the letter.
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
   under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
