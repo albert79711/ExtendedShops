@@ -69,7 +69,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   come from `tools/gen_github_art.py` (what goes where: `tools/github_art.json`) in the page's look: people and
   backgrounds are the page's scenes, so a new screenshot reaches page, README and wiki the same way. Change the json
   or the script, never a picture by hand; the social preview is uploaded in the repository's settings.
-- A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md` or the guide's tables.
+- A new log code, area, ini key or file the mod writes gets its line in `docs/logging.md`, `docs/notes/log-codes.md` or the guide's tables.
 - No names of outside contributors in code, commits, the changelog or the docs.
 - `CLAUDE.md`, this file and `.github/CONTRIBUTING.md` change in the same pull request as the layout or rule they describe.
 
@@ -139,7 +139,8 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
   `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
-- What we learned about the game (hashes, offsets, call orders) is in `docs/modding-notes.md`.
+- What we learned about the game (hashes, offsets, call orders) is in `docs/notes/`, one file per topic, indexed in
+  `docs/modding-notes.md`; a new finding goes into its topic's file (a new file and an index line for a new topic).
 
 ## The longer form of some code rules
 `CLAUDE.md` says these in short; here they stand in full, with their examples and paths.
@@ -172,7 +173,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   the region ends (inside a large region one query costs milliseconds: a query per step made the game stutter for
   minutes, dev.53); single places in it are read with `ReadProcessMemory`. A research probe for such things lives in
   `dev/`, runs only with `developer=1`, costs nothing once its answer is known, and is removed when it has given it;
-  what it proved goes into `docs/modding-notes.md`.
+  what it proved goes into its topic in `docs/notes/`.
 - Hot reload: VISE shuts the old copy down, then loads the new one. Hooks come back by themselves, memory does not:
   state a shop visit needs goes into the hand-over (`plugin/hot_reload.hpp`, `styles/kept_styles_handover.cpp`).
   The game's data the old copy changed stays changed (the shop trees): a step that edits it must find its own nodes

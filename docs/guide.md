@@ -591,7 +591,7 @@ where it crashed. A crash it could not see is named at the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
-`CONV-E01`; [logging.md](logging.md) lists them with their meaning and likely cause. The same line many times in a row
+`CONV-E01`; [the log codes](notes/log-codes.md) list them with their meaning and likely cause. The same line many times in a row
 is written once, followed by `same as above xN`. Logs rotate by themselves: a full file (4 MB for `ExtendedShops.log`, 2 MB for a
 part) goes to `logs\archive\`, the last session's files are kept as `.previous.log` and go to the archive at the next
 start, and archived files are deleted after 14 days or when the archive grows above 64 MB (oldest first). After an
@@ -852,11 +852,11 @@ scripts in `tools/`).
 Everything we learned on the way, with the exact hashes and offsets, is in
 [`docs/modding-notes.md`](modding-notes.md), including how we did the visible parts:
 
-- [the logo on the item tiles and the message card](modding-notes.md#pictures-and-message-cards)
-- [own tabs and the Remove Mod Styles tile](modding-notes.md#own-menu-entries-and-action-tiles)
-- [item names, badges and texts](modding-notes.md#item-names-badges-and-texts)
-- [loading NPC styles without NPCs](modding-notes.md#loading-an-npcs-outfit-without-the-npc) and
-  [the character kit files](modding-notes.md#character-kit-files)
+- [the logo on the item tiles and the message card](notes/shops.md#pictures-and-message-cards)
+- [own tabs and the Remove Mod Styles tile](notes/shops.md#own-menu-entries-and-action-tiles)
+- [item names, badges and texts](notes/shops.md#item-names-badges-and-texts)
+- [loading NPC styles without NPCs](notes/dressing.md#loading-an-npcs-outfit-without-the-npc) and
+  [the character kit files](notes/items-and-kits.md#character-kit-files)
 
 **Style and item list:** [`docs/styles`](styles) has every style item of the game
 ([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC

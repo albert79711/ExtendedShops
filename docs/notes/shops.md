@@ -1,0 +1,111 @@
+# Shops and their menus
+
+Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_scarlett_master.exe` as LarpCity maps it).
+
+## Shop types and menu trees
+
+| Shop type | Key |
+|---|---|
+| Barber (Jason) | `0x50D3744E` |
+| Barber, hair and make-up (Lucia) | `0x1546FB62` |
+| Tattoo studio (Lucia) | `0x3C360116` |
+| Tattoo studio (Jason) | `0x5552F91C` |
+| Nail salon | `0x817A7937` |
+
+- `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SET_ENTRIES(u32 shop_type, u32 node, i32)` returns a span
+  `{const Entry* entries; u32 count; u32 stride}` with 24-byte entries, the item key in the first 4 bytes. Both
+  characters' trees use the same node keys.
+- `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SOURCE_LIST(u32 list, Out* out, u32)` writes
+  `{u32 key; u32 pad; const u64* entries; u32 count; u32 stride = 8}` (item key in the low half).
+- `ITEMDATABASE::_ITEMDATABASE_IS_SOURCE_LIST_ITEM(u32 item, u32 list, ...)` and the `UNLOCK::*` natives
+  (`UNLOCK_IS_UNLOCKED`, `UNLOCK_IS_VISIBLE`, `UNLOCK_IS_UNLOCK_FLAG_SET`, `_UNLOCK_IS_LOOTABLE`) decide what is
+  shown and what is locked. For an item, the unlock id is the item key.
+- Handing back your own span works. Keep replaced spans alive: scripts hold on to the view for a while.
+- Node labels are in `data.rpf/.../idb_shop_menu.json`, the tree in `catalog_shop_sp`. Nodes used by the mod:
+  `7A9FF002` Hairstyle / Special (both barbers), `509DE9C8` Facial Hair Style with `67EC88AD` Signature,
+  `6683B22B` Shaves, `9D468CD0` Standard, `84CD3221` Magazine Styles, `3F76EDD7` Facial Hair Color, tattoo studio
+  `3F83FAF0` Head & Neck with `75BFC66B` Signature, and the studio node labelled `9AB9D8BE` (Piercings).
+- **The tree in memory** (catalog pointer at RVA `0x0ABB8E50`): `+0x10` shop types (40 bytes each, sorted by key),
+  `+0x18` their count (u16). Shop type: `+0` key, `+8` root nodes (array of node pointers), `+0x10` count (u16).
+  Node: `+0` key, `+4` kind of node (the same for all nodes of a level), `+8` flags, `+0x10` a switch, `+0x18` child
+  nodes (array of node pointers), `+0x20` count (u16), `+0x28` items (24 bytes each), `+0x30` count (u16).
+- **Tabs** are the child nodes of the node that is open: `ITEMDATABASE::_ITEMDATABASE_GET_ITEM_SUBSETS(u32 shop
+  type, path of node keys, 0)` (handler `0x03E8DD30`) returns one `{key, kind, flags, switch}` per child. A tab's
+  title is the text whose label is the node's key.
+- **The menu filters entries** whose item record does not belong to the list it shows. An extra entry has to
+  borrow the record of an item that is in that very list (we use the list's first item), not just of an item of the
+  same kind. This is why NPC face tattoos and beards first did not show up.
+
+## Item names, badges and texts
+
+- **Text lookup** `0x037580D0(table selector, u32 label, bool flag, unused)` → text entry or null. The flag is 1 for
+  "does this label exist" and 0 for the lookup the shop menus use, so answer both. A plain text entry is
+  `{vtable 0x06501A20, words}`; slot 1 of that vtable (`0x03756770`) hands out the words. Answering labels the game
+  does not know gives any number of own texts. `VISE::_SET_TEXT_LABEL` only overrides existing labels (at most 64),
+  too few for 1,600 item names. VISE 0.4.0 detours this function itself with an `FF 25` jump: chain after it.
+- **UI data** (names and pictures of an item): object B (`0xABB75A0`) `+0x110` entries (48 bytes, sorted by key),
+  `+0x118` count (u16). Entry: `{labels*, u16 count, u16 cap}` at `+0x10`, `{images*, count}` at `+0x20`. A label is
+  24 bytes `{u32 type, 0, u32* values, u16 count, u16 cap}`; type `1E32A1BB` is always the name, `73186832` /
+  `00DCA6E6` the detail line (tattoo Colored/Shaded, piercing material). `_ITEMDATABASE_FILLOUT_UI_DATA` (handler
+  `0x03E8CF70` → `0x01A87A70`) finds the entry and `0x01A87D70(out, block, type, type)` copies it into script lists.
+  The same data is static in the game files: `catalog_sp.zmt`, texts in `idb_cosmetic.json`.
+- **Badge and bottom line** ("EXCLUSIVE" `5E8EF73C`, "Part of the Ultimate Edition" `C73C7691`, "Free with the
+  Ultimate Edition" `A2E1C211`) are labels shared by every item, and the menu looks a label's words up only when a
+  widget's label changes. So no rule in the text lookup can make them read differently per item. What works is the
+  menu's **data binding** step `0x0100B0C0(binding, source, ...)`: the source's 11th virtual function gives the
+  address of the value, the 12th its size. The bottom line's model has the item's name label 0x68 bytes before the
+  line. The badge lives in a small model of its own for the highlighted item (binding path step
+  `6E3C5C6BC5E4FF4C`). Overwrite the label in the model right before it is bound.
+
+## Pictures and message cards
+
+- Menus name a picture by a 64-bit key and ask the **asset lookup** `0x04037A10` for it. The tile picture of an
+  item does **not** come from its UI data entry at tile time: changing those entries changed nothing.
+- An own picture: decode a PNG, put it into the texture store as a dictionary of its own (the route of VISE's
+  `picture_load`, see `src/shop/mod_picture.cpp`) and answer its key in the asset lookup. The game's list of picture
+  assets (inner function `0x04F66AC0`; the outer `0x04F66960` starts with a thread-local read that LarpCity rewrites)
+  must see the key as one of its own, already loaded pictures: own answers for size and loaded state drew nothing.
+- The game's message card (HUD message type 12: picture, title, line) can be posted from a plugin, as VISE documents
+  in `docs/ui/hud.md`; `src/ui/hud_card.cpp` has the functions for this build.
+
+- **Icons inside a text** (a tab title like "~BLIP_PICKER_LUCIA~ Lucia", label `06663381`: Lucia's face in front of
+  the word) are map blip pictures. The text parser (`0x05B6D2E0`) reads the word after `~BLIP_`: `BLIP_STYLE_...` and
+  `BLIP_MOD...` are named styles (kind 4); any other name is looked up in the blip name table (`0x012DA520`, kind 0,
+  a blip picture index) or kept as a string (kind 2). An own picture in a text (the mod's logo in front of its tab
+  titles) would have to stand in for one blip picture where it is drawn; that drawing path is not found yet.
+
+## Own menu entries and action tiles
+
+- **Own tab:** allocate a node, copy the first 0x18 bytes of a sibling (key, kind, flags), set your key, and give the
+  parent a new, longer child array. Answer its items in the `_ITEMDATABASE_GET_ITEM_SET_ENTRIES` hook and its title
+  in the text lookup (label = node key). At the barber a new entry of its own next to *Creative Styles* was asked
+  for its items but never shown; new tabs are shown.
+- **A tile that does something instead of selling something:** let it preview what it will do, then refuse the
+  purchase: answer `_INVENTORY_VALIDATE_ITEM_LIST` with 1 (the script then skips the apply) and return null from the
+  purchase's item lookup. Nothing is booked or paid, and the plugin does the action itself.
+
+## Menu colours and layout (research, unfinished)
+
+- **Colour table:** `platform:/data/ui/loose/main_colortable` (in `data.rpf`), loaded by `0x01B19640`. Store object
+  pointer at `0x09E24DB8`: entries at `+0x28`, count (u16) at `+0x30`. An entry is 20 bytes: `joaat` of the colour's
+  name (`COLOR_RED` ...) and four ARGB values; 1,010 entries. Changing an entry would recolour every user of that
+  name, not one menu.
+- **Layout source:** `0x04062610(parser, element, destination)` turns layout elements into widgets (VISE detours it
+  too). Element: `+8` attributes (24 bytes: `char* name`, value, kind at `+0x10`, 0 = string), `+0x10` count (u16),
+  `+0x30` next sibling, `+0x48` first child, `+0x50` / `+0x58` child array and count. **-1 is used as an empty
+  pointer**: check for it before following a child.
+
+## The barber's remove prompt (2026-12-16, 1.1.3-dev.301)
+
+- Every make-up, game or NPC, is held in inventory slot `D1845892`; the game marks one of them worn. The prompt
+  ("Remove Makeup" `F8C0D865`, action `184FA700`; nails "Remove Polish" `EF364213`) and its remove ask that slot's
+  children (`_INVENTORY_GET_CHILDREN_IN_SLOT_ITEM`, 64-byte record: item +0x10, worn byte +0x28) and take the first
+  one marked worn (shared.cs func_60592A). The focus and press paths ask `ITEMDATABASE_FILLOUT_ITEM_INFO` of the
+  tile right before; the confirm asks it of `184FA700`. The game's dressing asks the same slot with the kit
+  category in the slot argument's high half.
+- func_43AD46 sets the prompt only on make-up (`4BDD4939`) and nails (`2610E645`) tiles and returns on any other
+  item without touching it. Its UI object: text field +0x98 (`_CREATE_LOCALIZED_TEXT` result, then
+  `_EVENTS_UI_NOTIFY_FIELD_CHANGED(&+0x98)`), shown bytes +0x90 and +0x91 (func_29B1BB / func_29B272, each told to
+  the UI with `_EVENTS_UI_NOTIFY_FIELD_CHANGED` on its own address).
+- After a remove the item-changed callback (reason `518E5C1C`) sets the prompt off by itself; a purchase (reasons
+  `C2BB4AFA`, `05A6C39D`) sets it on.

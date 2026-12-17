@@ -24,7 +24,8 @@ when the work touches one of them.
   more than one part uses (`kept_styles*`, partly in `kept_styles_parts`; `body_fit*` in `body_fit_parts`; `plugin_*`
   in `es_plugin`; `native_hooks*` in `shop_hooks`; `recorder*` in `recorder_parts`; all under `extshops`). What one
   unit alone needs lives in its unnamed namespace.
-- What we learned about the game (hashes, offsets, call orders): `docs/modding-notes.md`. Logs: `docs/logging.md`;
+- What we learned about the game (hashes, offsets, call orders): `docs/notes/<topic>.md`, indexed in
+  `docs/modding-notes.md`; read only the topic you need. Logs: `docs/logging.md`;
   `tools/logsum.py` sums up a session's warnings and errors, `tools/logq.py` searches the developer recorder.
 - Repository root: only what a tool looks for there; everything else in a folder. A file nothing uses any more is
   deleted in the change that stops using it.
@@ -74,7 +75,7 @@ when the work touches one of them.
   (`game/sha256.hpp`); nothing runs without the player's pick. Keep the Setup's `--update-after` working.
 - A search through game memory walks a little per tick under a time budget, tries a known place (checked by a hash)
   first, asks `VirtualQuery` once per region (not per step). Research probes live in `dev/`, cost nothing once
-  answered and are removed then; what they proved goes into `docs/modding-notes.md`.
+  answered and are removed then; what they proved goes into its topic in `docs/notes/`.
 - Game memory is read only after `readable()` (`game/game_image.hpp`); text through `narrow()` / `wide()`; shared
   state guarded by `SafeMutex`.
 - No try/catch or SEH around game calls. Game calls go through marking wrappers (`game_calls`, `invoke_marked`, never
@@ -84,8 +85,8 @@ when the work touches one of them.
 - A close is told from a crash by `game/process_end.hpp`; a guard that must survive a crash (body fit marker) goes
   at a close and stays at a crash. Never treat "no clean unload" alone as a crash.
 - Logging through `game/log.hpp`: level, area (one file each in `logs\`; a new system gets its own `LogArea`, named in
-  `log.cpp`) and for every warning and error a fixed code from `game/log_codes.hpp` (also in `docs/logging.md`, never
-  reused). A unit takes its area's sink (`log_text<LogArea::...>`, `log_shop`, ...). A line that can come for every
+  `log.cpp`) and for every warning and error a fixed code from `game/log_codes.hpp` (also in `docs/notes/log-codes.md`,
+  never reused). A unit takes its area's sink (`log_text<LogArea::...>`, `log_shop`, ...). A line that can come for every
   item of a list is written once per item or as one summary; research lines are Debug (`dev:`). A hook that sees
   something worth keeping reports it to the recorder (`recorder_trigger`), not to a log of its own.
 - Comments say why, in plain words; a version number only where it helps to find the log of that change. History
@@ -96,7 +97,8 @@ when the work touches one of them.
   Merge the newest `main` first; numbers only go up (SemVer order, `game/semver.hpp`). Releases only when the
   maintainer says so.
 - What a player notices: one short line under `## [Unreleased]` in `docs/CHANGELOG.md` (patch-notes form, see
-  maintaining.md). A new setting, log code, area or file the mod writes: its line in the guide or `docs/logging.md`.
+  maintaining.md). A new setting, log code, area or file the mod writes: its line in the guide, `docs/logging.md` or
+  `docs/notes/log-codes.md`.
   README and guide in both languages change together; never edit the wiki.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`) in `tools/esconvert/src/main.rs`.
 - No code or data under GPL/LGPL/AGPL or a licence that forbids reuse; no names of outside contributors.
