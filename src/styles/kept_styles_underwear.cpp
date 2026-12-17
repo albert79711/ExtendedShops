@@ -303,9 +303,9 @@ void underwear_harvest(const std::vector<uint32_t>& shop, const std::vector<uint
         std::snprintf(w, sizeof w, " %08X", k);
         line += w;
     }
+    // Log only, no notice: it came at nearly every shop visit (Nico 2026-12-17)
     log_random("underwear: new set from the shop's preview for model %08X:%s (%zu sets)", model, line.c_str(),
                l.studio.size());
-    notify(Notice::Action, "underwear-set", "New underwear set found: \"Set " + std::to_string(l.studio.size()) + "\"");
 }
 
 std::wstring underwear_file() { return mod_file(ModPlace::Data, L"UnderwearBackup.txt"); }

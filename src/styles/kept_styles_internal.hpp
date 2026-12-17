@@ -118,6 +118,7 @@ void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // `inventory` holds). Takes g_mutex.
 bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
+extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
@@ -439,6 +440,12 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
 // never seen yet, the character's short hairstyle of the game, ini tattoo_hair_lucia / tattoo_hair_jason).
 bool is_hair_kit(uint32_t kit); // a kit of any hairstyle, the game's or an NPC's
 void remember_own_hairstyle(EntityHandle ped, uint32_t model);
+// A ped model other than Jason's and Lucia's: the kits that draw its own brows and lashes, read off the ped outside
+// the shops while no bought style brings any (g_own_face)
+void remember_own_face(EntityHandle ped, uint32_t model);
+// The character's own kits that draw the face parts `face` (1 lashes, 2 brows): the base kits of Jason and Lucia,
+// the remembered ones of any other model. Takes g_mutex.
+std::vector<uint32_t> own_face_kits_of(uint32_t model, uint8_t face);
 void remember_own_hair_item(uint32_t model, uint32_t item); // a game hairstyle the barber's tile took out
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where = nullptr);
 std::vector<uint32_t> owed_hair_kits(uint32_t model); // put into every look of the player for a while after a removal
