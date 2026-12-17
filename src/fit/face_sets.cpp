@@ -12,6 +12,7 @@
 #include "fit/convert.hpp"
 #include "fit/convert_files.hpp"
 #include "game/log.hpp"
+#include "game/mod_files.hpp"
 #include "game/played_body.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -23,6 +24,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <map>
 #include <set>
 
 namespace extshops {
@@ -40,6 +42,8 @@ std::set<uint32_t> g_failed;  // sets whose run ended with an error this session
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
 int g_run_rig = 0;
+
+std::string face_title_name(uint32_t head, int rig); // below, with the names
 uint64_t g_last_ms = 0;
 double g_shown = 0.0;
 TimeLeft g_time_left; // of the face run under way
@@ -157,7 +161,7 @@ void tell_progress()
     ConvertProgress p;
     const bool have = read_convert_progress(set_dir(g_run_head), p);
     // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
-    const std::string title = std::string("Fitting styles to the face for ") + (g_run_rig == 1 ? "Lucia" : "Jason");
+    const std::string title = "Fitting styles for " + face_title_name(g_run_head, g_run_rig);
     overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) +
                      "\x01You can keep playing, the styles change when it is done");
@@ -189,8 +193,8 @@ void finish_run()
         std::fclose(f);
     }
     log("the styles are fitted to face " + narrow(hex(head)));
-    overlay_show("Styles fitted to this face", "Worn styles take the new shape in a moment", 8.0f, kProgressKey,
-                 OverlayTone::Done);
+    overlay_show("Styles fitted to " + face_title_name(head, g_run_rig), "Worn styles take the new shape in a moment",
+                 8.0f, kProgressKey, OverlayTone::Done);
 }
 
 void stop_run(const char* why)
@@ -233,6 +237,87 @@ void save_choice(uint32_t head, bool fit)
     }
 }
 
+// The name of a face (Nico 12-17: "for Drequan"). Modmee writes the person the player picked per character into
+// modmee_character_<character>.txt beside the plugins ("walkstyle ... @<hash> <name>"). A name read there is kept per
+// face in converter\faces\names.txt "<head kit> <name>" (the last line counts), so it stays when that file changes.
+std::map<uint32_t, std::string> g_names;
+
+std::string clean_name(const std::string& text)
+{
+    std::string name;
+    for (char c : text)
+        if (c >= 0x20 && c < 0x7F && name.size() < 40)
+            name += c;
+    while (!name.empty() && name.back() == ' ')
+        name.pop_back();
+    return name;
+}
+
+std::wstring plugins_folder()
+{
+    std::wstring dir = mod_folder();
+    if (!dir.empty() && dir.back() == L'\\')
+        dir.pop_back();
+    const size_t cut = dir.find_last_of(L'\\');
+    return cut == std::wstring::npos ? std::wstring() : dir.substr(0, cut + 1);
+}
+
+std::string name_from_other_mod(uint32_t character)
+{
+    wchar_t file[64];
+    swprintf(file, 64, L"modmee_character_%08x.txt", character);
+    std::string name;
+    if (FILE* f = _wfopen((plugins_folder() + file).c_str(), L"r")) {
+        char line[256];
+        while (std::fgets(line, sizeof line, f)) {
+            if (std::strncmp(line, "walkstyle ", 10) != 0)
+                continue;
+            const char* at = std::strstr(line, " @");
+            const char* space = at ? std::strchr(at + 2, ' ') : nullptr;
+            if (space)
+                name = clean_name(std::string(space + 1, std::strcspn(space + 1, "\r\n")));
+        }
+        std::fclose(f);
+    }
+    return name;
+}
+
+void read_names()
+{
+    if (FILE* f = _wfopen((faces_dir() + L"names.txt").c_str(), L"r")) {
+        char line[128];
+        unsigned head = 0;
+        int at = 0;
+        while (std::fgets(line, sizeof line, f))
+            if (std::sscanf(line, "%x %n", &head, &at) == 1 && at > 0)
+                g_names[head] = clean_name(std::string(line + at, std::strcspn(line + at, "\r\n")));
+        std::fclose(f);
+    }
+}
+
+void learn_name(uint32_t head, int rig)
+{
+    const std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    if (name.empty() || g_names[head] == name)
+        return;
+    g_names[head] = name;
+    CreateDirectoryW(faces_dir().c_str(), nullptr);
+    if (FILE* f = _wfopen((faces_dir() + L"names.txt").c_str(), L"a")) {
+        std::fprintf(f, "%08X %s\n", head, name.c_str());
+        std::fclose(f);
+    }
+    log("face " + narrow(hex(head)) + " is " + name + " (from the other mod's file)");
+}
+
+// "Drequan", else "the face for Jason"
+std::string face_title_name(uint32_t head, int rig)
+{
+    const auto it = g_names.find(head);
+    if (it != g_names.end() && !it->second.empty())
+        return it->second;
+    return std::string("the face for ") + (rig == 1 ? "Lucia" : "Jason");
+}
+
 uint32_t g_worn_unfitted = 0; // the played lead's foreign face that has no set (0: none)
 int g_worn_rig = 0;
 uint32_t g_question = 0;    // a face the popup asks about
@@ -255,6 +340,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         use_set(rig, 0);
         return;
     }
+    learn_name(head, rig);
     if (g_written.insert(head).second && write_face(ped, model, head, face_file(head)))
         log("face " + narrow(hex(head)) + " written (" + (rig == 1 ? "Lucia" : "Jason") + ")");
     if (set_done(head)) {
@@ -281,6 +367,7 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
 {
     g_dir = converter_dir;
     g_log = log_fn;
+    read_names();
     if (FILE* f = _wfopen((faces_dir() + L"worn.txt").c_str(), L"r")) {
         char line[64];
         while (std::fgets(line, sizeof line, f)) {
@@ -290,6 +377,12 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
         }
         std::fclose(f);
     }
+}
+
+std::string face_sets_name(uint32_t head)
+{
+    const auto it = g_names.find(head);
+    return it == g_names.end() ? std::string() : it->second;
 }
 
 void face_sets_tick(EntityHandle ped, uint32_t model)

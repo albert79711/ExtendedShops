@@ -473,7 +473,8 @@ extshops::GuiPage face_popup_page()
     extshops::GuiRow headline;
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;
-    headline.label = "New face found";
+    const std::string name = extshops::face_sets_name(g_face_popup);
+    headline.label = name.empty() ? "New face found" : "New face found: " + name;
     page.rows.push_back(headline);
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
@@ -688,7 +689,11 @@ extshops::GuiPage conversion_page()
     if (const uint32_t face = extshops::face_sets_worn_unfitted()) {
         fit.rows.push_back(section_row("Face from another mod"));
         char label[64];
-        std::snprintf(label, sizeof label, "Fit styles to this face (%08X)", face);
+        const std::string name = extshops::face_sets_name(face);
+        if (name.empty())
+            std::snprintf(label, sizeof label, "Fit styles to this face (%08X)", face);
+        else
+            std::snprintf(label, sizeof label, "Fit styles to %s's face", name.c_str());
         fit.rows.push_back(action_row("face_fit_now", label,
                                       "Your character wears a face from another mod that the styles are not fitted "
                                       "to. Converts them once for it, in the background."));

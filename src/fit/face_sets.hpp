@@ -32,6 +32,8 @@ uint32_t worn_head_kit(EntityHandle ped);
 uint32_t face_sets_question();
 // The played lead's foreign face that has no set and no run (the mod menu offers to fit it); 0: none
 uint32_t face_sets_worn_unfitted();
+// The name of a face as another mod calls it (Modmee: the person picked), "" when unknown
+std::string face_sets_name(uint32_t head);
 // The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
 void face_sets_answer(uint32_t head, bool fit);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
