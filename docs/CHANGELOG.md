@@ -48,6 +48,9 @@ Restart needed: no
 
 ### Bug Fixes
 
+- **Fitting Styles**
+  - Fixed the game crashing in shops on runners that load the game another way (e.g. CNF): after such a crash the
+    copies for the other character pause instead
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
 - **Shops**

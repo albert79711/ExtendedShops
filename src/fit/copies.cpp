@@ -327,6 +327,11 @@ bool copies_configure(uintptr_t image_base, void (*log)(const std::string&))
 
 void copies_set_on(bool on) { g_on.store(on && g_base, std::memory_order_release); }
 
+namespace {
+bool g_paused = false; // copies_pause
+} // namespace
+void copies_pause(bool paused) { g_paused = paused; }
+
 void copies_load_list(const std::wstring& file)
 {
     {
@@ -335,13 +340,13 @@ void copies_load_list(const std::wstring& file)
     }
     // the copies of a face set (fit/face_sets.hpp) come first: a copy listed twice keeps its first line
     std::vector<std::string> lines;
-    for (std::string& line : face_set_lines())
+    for (std::string& line : g_paused ? std::vector<std::string>() : face_set_lines())
         if (!std::strncmp(line.c_str(), "copy", 4))
             lines.push_back(std::move(line));
     if (FILE* f = _wfopen(file.c_str(), L"r")) {
         char line[512];
         while (fgets(line, sizeof line, f))
-            if (!std::strncmp(line, "copy", 4))
+            if (!g_paused && !std::strncmp(line, "copy", 4))
                 lines.emplace_back(line);
         fclose(f);
     }
@@ -363,6 +368,8 @@ void copies_load_list(const std::wstring& file)
 
 void copies_add_lines(const std::vector<std::string>& lines)
 {
+    if (g_paused)
+        return;
     std::vector<std::string> mine;
     for (const std::string& x : lines)
         if (!x.compare(0, 4, "copy"))

@@ -27,6 +27,9 @@ int copies_hook(uintptr_t image_base, std::string& details);
 void copies_set_on(bool on);
 // converted.txt (game thread): its "copy" / "copyt" lines. A list read again (after a conversion) starts anew.
 void copies_load_list(const std::wstring& file);
+// After a crash in the copies' way (plugin_main, converter\copies_paused.txt): no copies are listed, styles made for
+// the other body take the converted file in the original's slot as before 1.1.3. Before copies_load_list.
+void copies_pause(bool paused);
 // Lines of a conversion that runs while the game does (any thread): the copy lines among them are added.
 void copies_add_lines(const std::vector<std::string>& lines);
 // A converted file listed for `rig` that has a copy: its original model's slot keeps the game's file (body_fit).

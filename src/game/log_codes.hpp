@@ -111,7 +111,7 @@ inline constexpr LogCode kLogCodes[] = {
      "converted styles are off for this version: the last session crashed while a converted file was loading",
      "a crash while the game loaded a converted file, or two sessions in a row that ended unseen",
      "plugin/plugin_main.cpp"},
-    {"FIT-W02", "the game's file opening was not found: converted files are not checked",
+    {"FIT-W02", "the game's file opening was not found: converted files are checked with Windows' own",
      "a runner that loads the "
      "game in another way",
      "fit/body_fit_guard.cpp"},
@@ -123,6 +123,11 @@ inline constexpr LogCode kLogCodes[] = {
      "the last session crashed or ended unseen, not while a converted file was loading: converted styles "
      "stay on",
      "a crash elsewhere in the game or the mod, or the game was ended from outside", "plugin/plugin_main.cpp"},
+    {"FIT-W05",
+     "per-character copies are paused after a crash in them: styles made for the other body use the original's "
+     "slot until the next release",
+     "a crash of the game while it registered or streamed a copy (converter\\copies_paused.txt)",
+     "plugin/plugin_main.cpp"},
     {"UI-W01", "the game's alert could not be shown: the message went to another place", "a menu was open",
      "ui/notify.cpp"},
     {"UI-W02", "the banner picture could not be decoded: the window shows without it", "damaged mod file",

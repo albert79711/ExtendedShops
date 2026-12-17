@@ -40,6 +40,8 @@ HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
 uint64_t g_last_ms = 0;
 double g_shown = 0.0;
+TimeLeft g_time_left; // of the face run under way
+constexpr const char* kProgressKey = "face_set_progress";
 
 void log(const std::string& text)
 {
@@ -151,12 +153,10 @@ void tell_progress()
 {
     ConvertProgress p;
     const bool have = read_convert_progress(set_dir(g_run_head), p);
-    overlay_show("Fitting styles to this face",
-                 (have && p.state == "converting"
-                      ? std::to_string(std::min(p.done, p.total)) + " of " + std::to_string(p.total) + " models"
-                      : std::string("reading the game files")) +
-                     "\x01You can keep playing, the styles change when it is done",
-                 5.0f, "face_set_progress");
+    // a spinner and the time left like the run of all styles (Nico 12-17)
+    overlay_busy(kProgressKey, "Fitting styles to this face",
+                 fitting_progress_line(have, p, g_time_left) +
+                     "\x01You can keep playing, the styles change when it is done");
 }
 
 void finish_run()
@@ -167,6 +167,8 @@ void finish_run()
     g_run = nullptr;
     const uint32_t head = g_run_head;
     g_run_head = 0;
+    if (code != 0)
+        overlay_busy_clear(kProgressKey); // the success message below takes its place otherwise
     if (code == 3) {
         log("another esconvert was running: tried again later");
         return;
@@ -183,7 +185,7 @@ void finish_run()
         std::fclose(f);
     }
     log("the styles are fitted to face " + narrow(hex(head)));
-    overlay_show("Styles fitted to this face", "Worn styles take the new shape in a moment", 8.0f, "face_set_progress",
+    overlay_show("Styles fitted to this face", "Worn styles take the new shape in a moment", 8.0f, kProgressKey,
                  OverlayTone::Done);
 }
 
@@ -304,6 +306,7 @@ void face_sets_stop_run()
     WaitForSingleObject(g_run, 5000);
     CloseHandle(g_run);
     g_run = nullptr;
+    overlay_busy_clear(kProgressKey);
     log("fitting the styles to face " + narrow(hex(g_run_head)) + " stopped: a run of all styles goes first");
     g_run_head = 0;
     g_settled = false;

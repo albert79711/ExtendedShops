@@ -262,16 +262,17 @@ bool body_fit_guard_game_opens(const std::string& utf8_path)
 {
     std::lock_guard<std::mutex> l(g_mx);
     if (!g_title_create && !g_title_create2) {
+        // A runner that loads the game another way (CNF): the files are tested with Windows' own file opening. A
+        // missing file must never get a slot: registering it stops the game (CNF 12-17 13:46 and 14:08)
+        g_title_create = &CreateFileW;
         if (!g_test_state_logged) {
             g_test_state_logged = true;
-            own_log(
-                "the game's CreateFileW and CreateFile2 were not found in its import table: converted files are not "
-                "tested");
+            own_log("the game's CreateFileW and CreateFile2 were not found in its import table: converted files are "
+                    "tested with Windows' own CreateFileW");
             log_warn(LogArea::Fit, "FIT-W02",
                      "the game's CreateFileW and CreateFile2 were not found in its import table: converted files are "
-                     "not tested");
+                     "tested with Windows' own file opening");
         }
-        return true;
     }
     const std::wstring path = wide(utf8_path);
     SetLastError(0);
