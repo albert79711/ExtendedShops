@@ -15,6 +15,7 @@
 // the answer for style items.
 #pragma once
 
+#include "game/hook_tally.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/style_rules.hpp"
 
@@ -25,8 +26,20 @@
 namespace extshops {
 
 struct HookReport {
-    int installed = 0; // shop and engine hooks
+    // Shop and engine hooks. Every counted hook goes through count(), so a new hook is wanted as soon as it is tried
+    // (dev.1241 tried four sound probe hooks without wanting them: "-4 of 23 hooks failed").
+    int installed = 0;
     int wanted = 0;
+    void count(bool is_placed)
+    {
+        ++wanted;
+        installed += is_placed ? 1 : 0;
+    }
+    void count(const HookTally& t)
+    {
+        wanted += t.tried;
+        installed += t.placed;
+    }
     int aliases = 0;         // item natives (native_aliases.cpp)
     std::string not_working; // what a player loses by a hook that failed, where the mod can name it
     std::string details;

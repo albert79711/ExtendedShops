@@ -626,21 +626,21 @@ std::string hook_counts_text()
 namespace extshops {
 using namespace copies_parts;
 
-int copies_hook(uintptr_t image_base, std::string& details)
+HookTally copies_hook(uintptr_t image_base, std::string& details)
 {
-    int placed = 0;
-    placed += hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
-                        &g_orig_asset_lookup, "copies: asset registry lookup", details);
-    placed += hook_code(image_base, kModelDataRva, kModelDataCode, sizeof kModelDataCode, &detour_model_data,
-                        &g_orig_model_data, "copies: model data", details);
-    placed += hook_code(image_base, kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode, &detour_strand_lods,
-                        &g_orig_strand_lods, "copies: strand LODs", details);
-    placed += hook_code(image_base, kKitLookupRva, kKitLookupCode, sizeof kKitLookupCode, &detour_kit_lookup,
-                        &g_orig_kit_lookup, "copies: kit lookup", details);
-    placed += hook_code(image_base, kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
-                        &g_orig_look_build, "copies: look build", details);
-    placed += hook_code(image_base, kFillKitObjectRva, kFillKitObjectCode, sizeof kFillKitObjectCode,
-                        &detour_fill_kit_object, &g_orig_fill_kit_object, "copies: kit object fill", details);
+    HookTally placed;
+    placed.add(hook_code(image_base, kAssetLookupRva, kAssetLookupCode, sizeof kAssetLookupCode, &detour_asset_lookup,
+                         &g_orig_asset_lookup, "copies: asset registry lookup", details));
+    placed.add(hook_code(image_base, kModelDataRva, kModelDataCode, sizeof kModelDataCode, &detour_model_data,
+                         &g_orig_model_data, "copies: model data", details));
+    placed.add(hook_code(image_base, kStrandLodsRva, kStrandLodsCode, sizeof kStrandLodsCode, &detour_strand_lods,
+                         &g_orig_strand_lods, "copies: strand LODs", details));
+    placed.add(hook_code(image_base, kKitLookupRva, kKitLookupCode, sizeof kKitLookupCode, &detour_kit_lookup,
+                         &g_orig_kit_lookup, "copies: kit lookup", details));
+    placed.add(hook_code(image_base, kLookBuildRva, kLookBuildCode, sizeof kLookBuildCode, &detour_look_build,
+                         &g_orig_look_build, "copies: look build", details));
+    placed.add(hook_code(image_base, kFillKitObjectRva, kFillKitObjectCode, sizeof kFillKitObjectCode,
+                         &detour_fill_kit_object, &g_orig_fill_kit_object, "copies: kit object fill", details));
     return placed;
 }
 

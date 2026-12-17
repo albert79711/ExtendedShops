@@ -251,7 +251,7 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
         if paths.len() == 1 { 0 } else if k < count / 2 { 0 } else if k < count * 3 / 4 { 1 } else { 2 }
     };
     let mut out = d.to_vec();
-    let (pa, la, ta) = (word(d, virt, 17)?, word(d, virt, 12)?, word(d, virt, 14)?);
+    let (pa, la, ta, sa) = (word(d, virt, 17)?, word(d, virt, 12)?, word(d, virt, 14)?, word(d, virt, 13)?);
     let mut lo = [f64::MAX; 3];
     let mut hi = [f64::MIN; 3];
     for (k, &i) in order.iter().enumerate() {
@@ -271,6 +271,13 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
                 lo[ci] = lo[ci].min(*v);
                 hi[ci] = hi[ci].max(*v);
             }
+        }
+        // word 13, second value of each point: how firmly it keeps its place. The bun is firm only up to about the
+        // middle of a strand; its soft ends sag and curled the longer letters into horns, so every point gets the
+        // root's firmness and the whole rope keeps the letter's shape.
+        let firm = f16_at(d, virt + sa + 4 * (i * per) + 2);
+        for j in 0..per {
+            put_f16(&mut out, virt + sa + 4 * (i * per + j) + 2, firm);
         }
         // the length tables: the strand's length, then (word 14) the rest length of each segment
         let lo12 = virt + la + 2 * i;
@@ -301,6 +308,10 @@ pub struct Sources<'a> {
 
 /// The special styles' files under `out`\special and their converted.txt lines. Lucia's need the model converted for
 /// her (converted\r1); without it only Jason's are made.
+/// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
+/// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
+pub const RECIPE: u32 = 2;
+
 pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
     let mut lines = Vec::new();
     let mut notes = Vec::new();
@@ -308,6 +319,12 @@ pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
         match make_one(out, src, &LOGO, rig) {
             Ok(mut l) => lines.append(&mut l),
             Err(e) => notes.push(format!("logo for {}: {e:#}", if rig == 1 { "Lucia" } else { "Jason" })),
+        }
+    }
+    if notes.is_empty() {
+        let dir = out.join("special");
+        if let Err(e) = std::fs::create_dir_all(&dir).and_then(|_| std::fs::write(dir.join("recipe.txt"), RECIPE.to_string())) {
+            notes.push(format!("recipe.txt: {e}"));
         }
     }
     let text = format!("special styles: {} lines{}{}", lines.len(), if notes.is_empty() { "" } else { "; " }, notes.join("; "));
