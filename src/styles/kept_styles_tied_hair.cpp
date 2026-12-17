@@ -142,7 +142,9 @@ uint32_t tied_hair_item(uint32_t model)
     const int sw = g_tie_hair_switch.load(std::memory_order_relaxed);
     if (sw == 0 || (sw < 0 && !g_options.tattoo_hair))
         return 0;
-    return model == 0x3F959856u ? g_options.tattoo_hair_lucia : model == 0x1545B75Du ? g_options.tattoo_hair_jason : 0;
+    return is_lucia_model(model)   ? g_options.tattoo_hair_lucia
+           : is_jason_model(model) ? g_options.tattoo_hair_jason
+                                   : 0;
 }
 
 std::vector<uint32_t> tied_hair_kits(uint32_t model)
@@ -305,9 +307,9 @@ std::vector<uint32_t> tied_hair_worn(EntityHandle ped, uint32_t model)
 std::vector<uint32_t> tied_hair_worn_any(EntityHandle ped, uint32_t model)
 {
     std::vector<uint32_t> out, on, parts;
-    const uint32_t item = model == 0x3F959856u   ? g_options.tattoo_hair_lucia
-                          : model == 0x1545B75Du ? g_options.tattoo_hair_jason
-                                                 : 0;
+    const uint32_t item = is_lucia_model(model)   ? g_options.tattoo_hair_lucia
+                          : is_jason_model(model) ? g_options.tattoo_hair_jason
+                                                  : 0;
     if (!item || !ped.valid() || !ped_worn_kits(ped, on, parts))
         return out;
     std::vector<uint32_t> kits = kits_of_item(item);
@@ -351,9 +353,9 @@ namespace {
 
 std::vector<uint32_t> tied_kits_configured(uint32_t model)
 {
-    const uint32_t item = model == 0x3F959856u   ? g_options.tattoo_hair_lucia
-                          : model == 0x1545B75Du ? g_options.tattoo_hair_jason
-                                                 : 0;
+    const uint32_t item = is_lucia_model(model)   ? g_options.tattoo_hair_lucia
+                          : is_jason_model(model) ? g_options.tattoo_hair_jason
+                                                  : 0;
     if (!item)
         return {};
     std::vector<uint32_t> kits = kits_of_item(item);
@@ -784,7 +786,7 @@ void base_face_tick(EntityHandle ped, uint32_t model)
     // (A544DE32 ...) on Jason too, those are shop previews, not a mix-up (0.32.184)
     static const uint32_t kLucia[] = {0xAACA11B0, 0xD76E68C3, 0x2E50B2E8, 0x5305781B};
     static const uint32_t kJason[] = {0xF63C8256, 0x1C25D5E8, 0x025F155A, 0x5D08BCE5};
-    const bool jason = model == 0x1545B75D, lucia = model == 0x3F959856;
+    const bool jason = is_jason_model(model), lucia = is_lucia_model(model);
     if ((!jason && !lucia) || g_state != Dress::Idle || shop_menu_open())
         return;
     // Never in or right after a shop - a re-dress copies the ped, a make-up preview still on it stayed

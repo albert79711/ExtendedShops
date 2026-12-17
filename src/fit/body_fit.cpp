@@ -7,6 +7,7 @@
 #include "fit/body_fit.hpp"
 #include "fit/grill_colours.hpp"
 #include "game/log.hpp"
+#include "game/played_body.hpp"
 #include "game/mod_files.hpp"
 
 #include "dev/start_watch.hpp"
@@ -40,7 +41,6 @@ namespace extshops {
 namespace {
 
 constexpr uintptr_t kKitStoresRva = 0xAB566C0; // item_tables.cpp: 0x30 bytes per store
-constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
 uintptr_t g_base = 0;
 std::atomic<bool> g_on{true}, g_material{true};
 // Grill parts come in two kinds (character_kits_streamed.zmt, part words +0x10..+0x27 and +0x40):
@@ -3111,9 +3111,9 @@ double g_since_fit = 0.0;
 // body_fit_tick is not reached): a switch starts the pass at once. True when the played character changed.
 bool body_fit_model_seen(uint32_t model)
 {
-    log_set_character(model == kLucia ? "Lucia" : model == kJason ? "Jason" : nullptr); // for the log's header
+    log_set_character(is_lead_model(model) ? lead_name(lead_of_model(model)) : nullptr); // for the log's header
     std::lock_guard<std::mutex> l(g_mx);
-    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    const int rig = !g_on ? 0 : body_of(lead_of_model(model));
     if (!rig)
         return false;
     const bool switched = g_last_played_rig && g_last_played_rig != rig;
@@ -3173,7 +3173,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
-    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    const int rig = !g_on ? 0 : body_of(lead_of_model(model));
     if (rig != g_rig) {
         if (rig) {
             rig_changed(rig);

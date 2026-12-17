@@ -286,7 +286,7 @@ void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game)
     if (GetTickCount64() < next)
         return;
     next = GetTickCount64() + 200;
-    const bool female = g_player_model.load() == kLuciaModel;
+    const bool female = female_body_played();
     const uint32_t dict = female ? 0x5AAF78B4u : 0x151CF4DBu;
     const uint32_t intro = female ? 0xC133C6BCu : 0x5C84FC6Cu, loop = female ? 0x7431C6D6u : 0x67EA706Du,
                    outro = female ? 0x5E1165D5u : 0x02CC121Du;

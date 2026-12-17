@@ -368,7 +368,7 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     // Only the look the character really keeps: not a shop's preview, not the studio's tied-back hair, not a roll
     if (in_style_shop() || ms_since_last_preview() < 30000 || tied_hair_in_use() || random_look_on())
         return;
-    if (model != kLuciaModel && model != kJasonModel)
+    if (!is_lead_model(model))
         return;
     std::vector<uint32_t> on, parts;
     if (!ped_worn_kits(ped, on, parts))
@@ -850,7 +850,7 @@ void help_remove_styles(const vise::Host& host, EntityHandle ped, uint32_t model
     const uint32_t groups = ask & 0xFFu;
     RemoveFilter f;
     f.hair_sub = (ask & 0x100u) ? 0 : (ask & 0x200u) ? 1 : -1;
-    f.who = model == 0x1545B75Du ? 1 : model == 0x3F959856u ? 2 : 0;
+    f.who = is_jason_model(model) ? 1 : is_lucia_model(model) ? 2 : 0;
     uint32_t inventory = inventory_of_model(model);
     if (!inventory)
         inventory = g_inventory.load(std::memory_order_relaxed);

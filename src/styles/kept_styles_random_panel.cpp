@@ -675,7 +675,7 @@ void random_panel_tick()
     input_device_tick();
     tick_step("random look panel: panel");
     const bool keyboard = last_input_device() == InputDevice::Keyboard;
-    const bool lucia = g_player_model.load() == kLuciaModel;
+    const bool lucia = female_body_played();
     const bool on = g_random_on.load() && g_random.panel && !g_panel_hidden.load();
     const int state = on ? (1 | (g_random_what.load() << 1) | (g_random_loop.load() ? 64 : 0) | (lucia ? 128 : 0) |
                             (g_random_style.load() << 8) | (g_underwear_on ? 4096 : 0) |
@@ -912,7 +912,7 @@ void ev_next_kind(int dir)
         w = (w + (dir > 0 ? 1 : n - 1)) % n;
         // No beard for Lucia.
         if (!((w == static_cast<int>(RandomWhat::Beard) || w == static_cast<int>(RandomWhat::BeardColour)) &&
-              g_player_model.load() == kLuciaModel && !g_options.lucia_beards))
+              female_body_played() && !g_options.lucia_beards))
             break;
     }
     g_random_what = w;
@@ -925,7 +925,7 @@ std::atomic<int> g_loop_change{0};
 
 bool menu_value_change(int dir)
 {
-    const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
+    const std::vector<MenuItem> rows = menu_rows(female_body_played());
     const MenuItem cur_item = rows[menu_cursor_clamped(rows)];
     switch (cur_item.type) {
     case MenuRow::Section: {
@@ -957,7 +957,7 @@ bool menu_value_change(int dir)
             // left on a group's tag closes the group, the cursor goes to the group row
             const int g = tag_group_of(cur_item.tag);
             g_group_open.fetch_and(~(1u << g));
-            const std::vector<MenuItem> now = menu_rows(g_player_model.load() == kLuciaModel);
+            const std::vector<MenuItem> now = menu_rows(female_body_played());
             for (size_t r = 0; r < now.size(); ++r)
                 if (now[r].type == MenuRow::Group && now[r].tag == g)
                     g_menu_cursor = static_cast<int>(r);
@@ -1180,7 +1180,7 @@ void random_pad_tick(const vise::Host& host)
         return;
     }
     if (ev & 2048) {
-        const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
+        const std::vector<MenuItem> rows = menu_rows(female_body_played());
         uint32_t groups = 0, zone = 0;
         if (category_clear_of(rows[menu_cursor_clamped(rows)], groups, zone)) {
             g_clear_zone = zone;
@@ -1193,7 +1193,7 @@ void random_pad_tick(const vise::Host& host)
     }
     if (ev & 1024) {
         // X on the panel menu's row.
-        const bool lucia = g_player_model.load() == kLuciaModel;
+        const bool lucia = female_body_played();
         const std::vector<MenuItem> rows = menu_rows(lucia);
         const MenuItem it = rows[menu_cursor_clamped(rows)];
         switch (it.type) {
@@ -1308,7 +1308,7 @@ void random_pad_tick(const vise::Host& host)
     if (ev & (8 | 16)) {
         if (g_random.panel && !g_panel_hidden.load()) {
             // The panel menu's cursor (D-pad up = up the list)
-            const std::vector<MenuItem> rows = menu_rows(g_player_model.load() == kLuciaModel);
+            const std::vector<MenuItem> rows = menu_rows(female_body_played());
             int c = menu_cursor_clamped(rows);
             const int step = (ev & 8) ? -1 : 1;
             // Past the end the cursor starts at the other end again

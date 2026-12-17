@@ -175,6 +175,7 @@ std::atomic<uint32_t> g_booked_kit{0}; // NPC style the transaction code looked 
 std::atomic<uint64_t> g_booked_ms{0};
 
 std::atomic<uint32_t> g_player_model{0};
+std::atomic<int> g_player_body{kNoBody};
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 
@@ -922,7 +923,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
                 return std::find(it->second.begin(), it->second.end(), k) != it->second.end();
             });
     }
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     if (!inv || kits.empty())
         return;
     static std::string last;
@@ -1251,7 +1252,7 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
                        : "brows",
             out);
     // In a shop the mod's dressing copies the ped with the shop's preview on it: the shop's look is left as it is
-    if ((model != kJasonModel && model != kLuciaModel) || shop_menu_open())
+    if (!is_lead_model(model) || shop_menu_open())
         return out;
     const bool jason = model == kJasonModel;
     const bool lashes = (face & 1) || std::any_of(look.begin(), look.end(), is_base_lash_kit);
@@ -1670,7 +1671,7 @@ namespace {
 int played_rig()
 {
     const uint32_t m = g_player_model.load(std::memory_order_relaxed);
-    return m == kLuciaModel ? 1 : m == kJasonModel ? 2 : 0;
+    return body_of(lead_of_model(m));
 }
 } // namespace
 
@@ -1793,7 +1794,7 @@ void inv_probe_tick()
         if (const auto it = g_kept.find(model); it != g_kept.end())
             items = it->second;
     }
-    const uint32_t inv = model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     log("inventory probe: model %08X inventory %08X, %zu items", model, inv, items.size());
     static const uint32_t kSlots[] = {0, 0xD1845892u, 0x05A6C39Du, 0x908CE235u, 0x6D815602u};
     for (uint32_t item : items) {
@@ -2477,7 +2478,7 @@ void log_marked_styles_later(BookJob& job)
         log_slot_children(job.inventory, "after booking");
     // Developer: where the styles the game itself marked worn sit, beside the booked ones.
     if (g_options.developer) {
-        const uint32_t model = job.inventory == 0xC0000003u ? kJasonModel : kLuciaModel;
+        const uint32_t model = job.inventory == kJasonInventory ? kJasonModel : kLuciaModel;
         std::vector<uint32_t> worn_by_game;
         {
             std::lock_guard<SafeMutex> g(g_mutex);
@@ -2635,7 +2636,7 @@ std::vector<RigKit> g_rig_kits;
 
 size_t g_guard_fixed = 0;
 
-int g_played_rig_for_guard(uint32_t model) { return model == 0x1545B75Du ? 2 : model == 0x3F959856u ? 1 : 0; }
+int g_played_rig_for_guard(uint32_t model) { return body_of(lead_of_model(model)); }
 
 uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots = {})
 {
@@ -3012,7 +3013,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         if (ped == player || ped == comp || std::find(spawned.begin(), spawned.end(), ped) != spawned.end())
             continue;
         const uint32_t m = entity_model(host, ped);
-        if (!m || m == 0x1545B75Du || m == 0x3F959856u || m == model)
+        if (!m || is_lead_model(m) || m == model)
             continue; // the two characters (shop copies, companion) are the mod's own business
         const int body = npc_body(host, ped);
         if (!body)
@@ -3307,7 +3308,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
     if (g_start_refresh == 2 && g_options.tidy_old_styles && !g_tidied && g_state == Dress::Idle && !shop_menu_open() &&
         use_up_ready()) {
         g_tidy_wait += 0.5;
-        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        const uint32_t inv = inventory_of_model(model);
         if (g_tidy_wait >= 15.0 && inv) {
             g_tidied = true;
             int used = 0, failed = 0, worn = 0;
@@ -3876,7 +3877,7 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
 void want_copies_of_both_characters(uint32_t model, const std::vector<uint32_t>& mine,
                                     const std::vector<uint32_t>& theirs)
 {
-    const int rig = model == kLuciaModel ? 1 : model == kJasonModel ? 2 : 0;
+    const int rig = body_of(lead_of_model(model));
     if (!rig)
         return;
     copies_want_kits(mine, rig, false);
@@ -3895,7 +3896,7 @@ void tell_body_fit_both_characters_styles(uint32_t model)
     const uint64_t now = GetTickCount64();
     if (now - comp_at > 5000) {
         comp_at = now;
-        const uint32_t other = model == kJasonModel ? kLuciaModel : model == kLuciaModel ? kJasonModel : 0;
+        const uint32_t other = other_lead_model(model);
         std::vector<uint32_t> mine, theirs;
         {
             std::lock_guard<SafeMutex> g(g_mutex);
@@ -4098,7 +4099,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
             // The other character (standing by, called over): the game dresses them from their inventory like the
             // player after a load, without the NPC styles. Their own kept styles are put on once per ped.
             static EntityHandle dressed{};
-            if (g_options.companion_look && (theirs == 0x1545B75Du || theirs == 0x3F959856u) && !(other == dressed)) {
+            if (g_options.companion_look && is_lead_model(theirs) && !(other == dressed)) {
                 dressed = other;
                 g_companion = other;
                 g_companion_model = theirs;
@@ -4310,7 +4311,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
             }
         }
     }
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     if (AppearanceItem a{}; mark && inv && describe(mark, a)) {
         int others = 0;
         // The older ones of the kind leave the inventory, as the game's own styles do at a purchase (they
@@ -4397,7 +4398,7 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
             // nothing remembered (the build before did not): the game's partner ped, if it is the other character
             h = portrait_partner_ped(host);
             m = h.valid() ? entity_model(host, h) : 0;
-            if (m != 0x1545B75Du && m != 0x3F959856u)
+            if (!is_lead_model(m))
                 m = 0;
         }
         {
@@ -4729,8 +4730,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("model");
         return ped.valid() ? entity_model(host, ped) : 0;
     }();
-    if (model)
+    if (model) {
         g_player_model.store(model, std::memory_order_relaxed);
+        // 1.2.2: a model that is not a lead's (a swap mod's "Body: theirs", Menyoo "Become") is asked for its body
+        g_player_body.store(is_lead_model(model) ? body_of_model(model) : npc_body(host, ped),
+                            std::memory_order_relaxed);
+    }
     if (model && body_fit_model_seen(model)) {
         // A character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
         // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)
@@ -5174,7 +5179,7 @@ int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange
 
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 
-bool lucia_played() { return g_player_model.load() == kLuciaModel; }
+bool female_body_played() { return g_player_body.load(std::memory_order_relaxed) == kFemaleBody; }
 
 bool kept_styles_random_tag(int i) { return tag_on(i); }
 
@@ -5182,7 +5187,7 @@ void kept_styles_set_random_tag(int i, bool on)
 {
     if (i < 0 || i >= kRandomTagCount)
         return;
-    if ((i == 2 || i == 3) && lucia_played()) {
+    if ((i == 2 || i == 3) && female_body_played()) {
         const uint32_t bit = 1u << (i - 2);
         g_random.lucia_beard = on ? (g_random.lucia_beard | bit) : (g_random.lucia_beard & ~bit);
         g_lucia_beard_change = static_cast<int>(g_random.lucia_beard);
@@ -5238,9 +5243,9 @@ void set_tie_hair(bool on) { g_tie_hair_switch.store(on ? 1 : 0, std::memory_ord
 bool tie_hair_possible()
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    return model == 0x3F959856u   ? g_options.tattoo_hair_lucia != 0
-           : model == 0x1545B75Du ? g_options.tattoo_hair_jason != 0
-                                  : false;
+    return is_lucia_model(model)   ? g_options.tattoo_hair_lucia != 0
+           : is_jason_model(model) ? g_options.tattoo_hair_jason != 0
+                                   : false;
 }
 
 void set_tie_hair_keys(bool on) { g_tie_hair_keys.store(on, std::memory_order_relaxed); }

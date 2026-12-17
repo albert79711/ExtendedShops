@@ -74,7 +74,7 @@ int rig_of_style(uint32_t kit)
 // as the mod's per-character copies, the path with the most steps
 void choose_test_styles(InventoryTest& t)
 {
-    const int other_rig = t.model == 0x1545B75Du ? 1 : 2;
+    const int other_rig = is_jason_model(t.model) ? kFemaleBody : kMaleBody;
     const auto pick = [&](const char* kind, auto&& candidates) {
         uint32_t any = 0;
         for (uint32_t kit : candidates) {

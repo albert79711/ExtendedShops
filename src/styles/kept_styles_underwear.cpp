@@ -88,7 +88,7 @@ void underwear_looks_load()
     // Lucia, from the studio of 2026-12-12 13:21:24 (Vodka): until a studio visit teaches it again.
     static const std::vector<uint32_t> kLuciaCats{0x7B420F92u, 0xD7C6BADDu, 0x3F50F104u, 0x1D4C528Au};
     // Pieces the shops' previews of Lucia showed in the bikini top / bottom categories (log of 2026-12-12)
-    g_uw_looks[0x3F959856u] = {{0xB86D267Cu, 0xB2613700u},
+    g_uw_looks[kLuciaModel] = {{0xB86D267Cu, 0xB2613700u},
                                kLuciaCats,
                                {},
                                {{0xB86D267Cu, 0xB2613700u},
@@ -126,7 +126,7 @@ void underwear_looks_load()
             if (v.size() > kUnderwearMaxCats) {
                 // 0.32.129 learned body parts as clothes (the body vanished): back to the known list
                 repaired = true;
-                if (m == 0x3F959856u)
+                if (is_lucia_model(m))
                     l.cats = kLuciaCats;
                 log_random("underwear: %zu learned clothing categories for model %08X are body parts too, not used",
                            v.size(), m);

@@ -13,11 +13,6 @@
 
 namespace extshops {
 
-uint32_t inventory_of_model(uint32_t model)
-{
-    return model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
-}
-
 SafeMutex g_random_wait_mutex;
 
 std::vector<uint32_t> g_random_wait_kits;

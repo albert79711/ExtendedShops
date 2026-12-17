@@ -7,6 +7,8 @@
 // ExtendedShops - keeps the switch wheel's portraits current (see portrait_refresh.hpp).
 #include "styles/portrait_refresh.hpp"
 
+#include "game/played_body.hpp"
+
 #include <algorithm>
 #include <cstdio>
 #include <initializer_list>
@@ -124,7 +126,7 @@ EntityHandle ped_of(const vise::Host& host, int who, uint32_t& character)
         const EntityHandle other = companion_ped(model);
         if (!other.valid())
             return {};
-        character = model == 0x1545B75Du ? 0x072B3FF4u : model == 0x3F959856u ? 0xD058819Fu : 0;
+        character = character_of_model(model);
         return character ? other : EntityHandle{};
     }
     const Ret ped = call(host, kPartnerPed, {});

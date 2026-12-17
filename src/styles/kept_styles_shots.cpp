@@ -33,7 +33,6 @@ namespace extshops {
 
 namespace {
 
-constexpr uint32_t kJasonModel = 0x1545B75Du;
 constexpr uint32_t kAfroKit = 0x804836C5u;
 constexpr uint32_t kGreenHairColourKit = 0x88C2987Du; // NPC hair colour "Green" (docs/styles/hair_colour_families.tsv)
 // Brows and lashes of Nico's confirmed same-style test (copies loop, 2026-12-16); hair, beard and their colours are
@@ -721,7 +720,7 @@ void shot_scenes_tick(const vise::Host& host, EntityHandle player, uint32_t mode
         return;
     ShotState& s = g_shot;
     const uint64_t now = GetTickCount64();
-    s.body = model == 0x1545B75Du ? 2 : 1; // Jason male, Lucia female
+    s.body = is_jason_model(model) ? kMaleBody : kFemaleBody;
     take_pose_request(host, player, s);
     take_glasses_request(host, player, s);
     switch (s.step) {

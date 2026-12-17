@@ -103,7 +103,7 @@ LookLoadResult look_load_step(LookLoad& l, EntityHandle ped, uint32_t& saved, co
 // nearby (dev.363 test: Lucia stood beside Jason, the test did not know her)
 bool find_other_character(const vise::Host& host, EntityHandle player, uint32_t model)
 {
-    const uint32_t other = model == 0x1545B75Du ? 0x3F959856u : 0x1545B75Du;
+    const uint32_t other = is_jason_model(model) ? kLuciaModel : kJasonModel;
     std::vector<EntityHandle> around;
     nearby_peds(player, around);
     for (const EntityHandle& ped : around)

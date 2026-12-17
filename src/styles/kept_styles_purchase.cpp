@@ -510,7 +510,7 @@ uint32_t purchase_model()
 {
     const uint32_t played = g_player_model.load(std::memory_order_relaxed);
     const uint32_t inv = g_inventory.load(std::memory_order_relaxed);
-    const uint32_t owner = inv == 0xC0000002u ? 0x3F959856u : inv == 0xC0000003u ? 0x1545B75Du : 0;
+    const uint32_t owner = model_of_inventory(inv);
     if (owner && owner != played) {
         static std::atomic<uint64_t> last_said{0};
         const uint64_t now = GetTickCount64();
@@ -1098,7 +1098,7 @@ void read_shop_look()
 // applied_fix=0) or the ped cannot be read.
 void on_item_used_up(uint32_t inventory, uint32_t item)
 {
-    const uint32_t model = inventory == 0xC0000003u ? 0x1545B75Du : inventory == 0xC0000002u ? 0x3F959856u : 0;
+    const uint32_t model = model_of_inventory(inventory);
     if (!model || !is_virtual_item(item) || is_reset_item(item))
         return;
     // dev.88: the style stays on the kept list. Used up, this save holds it at count 0, so it is not put on here
@@ -1586,7 +1586,7 @@ void shop_ped_off_check()
 // game session and player model: the player's kept styles the other character does not keep leave that outfit.
 void repair_other_characters_outfit(uint32_t model)
 {
-    constexpr uint32_t kCharacters[] = {0x072B3FF4u, 0xD058819Fu};
+    constexpr uint32_t kCharacters[] = {kJasonCharacter, kLuciaCharacter};
     static std::unordered_set<uint32_t> done;
     if (!model || done.count(model))
         return;

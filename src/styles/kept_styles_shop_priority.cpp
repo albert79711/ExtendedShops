@@ -18,8 +18,6 @@ namespace extshops {
 
 namespace {
 
-constexpr uint32_t kJasonModel = 0x1545B75Du, kLuciaModel = 0x3F959856u;
-
 // An NPC whose look the priority changed during this shop visit.
 struct ChangedNpc {
     EntityHandle ped;
@@ -69,7 +67,7 @@ bool is_character_or_shop_ped(const vise::Host& host, EntityHandle ped, EntityHa
     if (ped == player || ped == shop_ped())
         return true;
     const uint32_t m = entity_model(host, ped);
-    return !m || m == kJasonModel || m == kLuciaModel || m == model;
+    return !m || is_lead_model(m) || m == model;
 }
 
 // Take a kit off an NPC the way the guard does (its dressing is not the player's)

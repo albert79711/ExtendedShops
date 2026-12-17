@@ -287,7 +287,7 @@ void self_test_purchase_and_removal(EntityHandle ped, uint32_t model)
     const uint64_t t = (now - started) / 1000;
     uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
     if (!inventory)
-        inventory = 0xC0000002u; // the player's, as every purchase check so far named it
+        inventory = kLuciaInventory; // the player's, as every purchase check so far named it
     if (phase == 0 && t >= 10) {
         phase = 1;
         for (uint32_t s : {0x85A8FB3Cu, 0x15BE4B4Au})
@@ -636,7 +636,7 @@ void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t 
         }
         for (const EntityHandle& ped : peds) {
             const uint32_t m = entity_model(host, ped);
-            if (ped == player || !m || m == model || m == 0x1545B75Du || m == 0x3F959856u)
+            if (ped == player || !m || m == model || is_lead_model(m))
                 continue;
             const int body = npc_body(host, ped);
             if (body && queue.size() < 60)
