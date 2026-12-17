@@ -11,6 +11,7 @@
 #include "game/log.hpp"
 #include "generated/appearance_items.hpp"
 #include "generated/shop_item_kinds.hpp"
+#include "shop/look_layers.hpp"
 #include "shop/native_aliases.hpp"
 #include "styles/kept_styles.hpp"
 
@@ -56,11 +57,14 @@ bool is_game_makeup(uint32_t key)
     return k != std::end(kShopItemKinds) && k->item == key && k->kind == PriceKind::MakeUp;
 }
 
-// The NPC make-up category (appearance page 11-17) of a tile, 0 for a game make-up, -1 for anything else.
+// The NPC make-up category (appearance page 11-17) of a tile, 0 for a game make-up, -1 for anything else. NPC brows
+// and lashes are the brow / lash make-up category they are sold in.
 int makeup_page_of(uint32_t key)
 {
-    if (AppearanceItem a{}; describe_style(key, a))
+    if (AppearanceItem a{}; describe_style(key, a)) {
+        a = look_layer_of(a);
         return a.group == StyleGroup::Makeup ? a.sub_page : -1;
+    }
     return is_game_makeup(key) ? 0 : -1;
 }
 
@@ -172,7 +176,7 @@ void remove_prompt_on_tile_looked_at(uint32_t kit, bool hair_kit)
     if (hair_kit)
         other = true;
     else if (AppearanceItem a{}; describe_style(kit, a))
-        other = a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails;
+        other = look_layer_of(a).group != StyleGroup::Makeup && a.group != StyleGroup::Nails;
     else if (k != std::end(kShopItemKinds) && k->item == kit)
         other = k->kind != PriceKind::MakeUp && k->kind != PriceKind::Nails;
     else

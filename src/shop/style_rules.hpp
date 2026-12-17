@@ -59,7 +59,7 @@ struct RuleSettings {
     bool face_tattoos = true;          // keep the NPC outfits loaded that bring the gang face tattoos
     bool npc_body_tattoos = true;      // NPC tattoos below the head
     bool list_outfits_body_tattoos = false; // NPC body tattoos in a list load their NPC outfits too (~400 models)
-    bool npc_brows = false;                 // NPC brows in the barbers' lists (the game lets no one choose brows)
+    bool npc_brows = true;                  // NPC brows and lashes in the barbers' Brows and Lashes tabs
     bool other_studio_zones = true;         // zone tabs also take the kinds of the other studio's tattoos of that zone
     bool preload_npc_outfits = false;       // load every NPC outfit ahead (about 500) instead of when a style is needed
     bool npc_tiles_always = true;           // NPC style tiles in the shop lists without their outfits loaded (0.32.15)
