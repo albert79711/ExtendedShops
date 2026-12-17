@@ -34,11 +34,18 @@ constexpr uint32_t kSetLookupRva = 0x01789170u; // (&set reference, set name has
 constexpr uint8_t kSetLookupCode[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x8B,
                                       0x41, 0x08, 0x48, 0x89, 0xCE, 0x89, 0xD7, 0x85};
 
+constexpr uint32_t kPlayByNameRva = 0x014A5530u; // (sound name hash, &slot, &requests, -1): name -> sound, started
+constexpr uint8_t kPlayByNameCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83,
+                                       0xEC, 0x40, 0x4C, 0x8D, 0x74, 0x24, 0x3C};
+constexpr uint32_t kPlayByNameReturn = 0x014A558Au; // its call of the sound start
+
 using SetLookupFn = void (*)(void**, uint32_t);
+using PlayByNameFn = uint32_t (*)(uint32_t, void**, void*, int32_t);
 using MetadataOfFn = void* (*)(void*, uint32_t, uint32_t);
 using ReferenceOfFn = void (*)(void*, uint32_t*, uint32_t);
 using SoundStartFn = void (*)(void*, void*, void*, void*, int32_t, uint8_t);
 SetLookupFn g_orig_set_lookup = nullptr;
+PlayByNameFn g_orig_play_by_name = nullptr;
 MetadataOfFn g_orig_metadata_of = nullptr;
 ReferenceOfFn g_orig_reference_of = nullptr;
 SoundStartFn g_orig_sound_start = nullptr;
@@ -69,12 +76,17 @@ struct LastSet {
     uint64_t at_ms = 0;
 };
 thread_local LastSet t_last_set;
+thread_local uint32_t t_play_name = 0; // the name hash of the play-by-name call running on this thread
+// The mod's tick: while it stands still (LarpCity's pause menu) every start is kept, not only new ones.
+std::atomic<uint64_t> g_last_tick_ms{0};
 
 struct Start {
     uintptr_t meta;
     uint32_t caller[4]; // return addresses up the stack: the first ones are the sound engine's own wrappers
     uint32_t set_hash;
     uintptr_t set_meta;
+    uint32_t name_hash;
+    bool tick_stood;
     uint64_t at_ms;
     bool menu_open;
 };
@@ -146,6 +158,15 @@ void detour_set_lookup(void** reference, uint32_t set_hash)
     t_last_set = {set_hash, reference ? reinterpret_cast<uintptr_t>(*reference) : 0, GetTickCount64()};
 }
 
+uint32_t detour_play_by_name(uint32_t name_hash, void** slot, void* requests, int32_t a)
+{
+    const GameCallMark mark("sound probe", "detour_play_by_name");
+    t_play_name = name_hash;
+    const uint32_t r = g_orig_play_by_name(name_hash, slot, requests, a);
+    t_play_name = 0;
+    return r;
+}
+
 void* detour_metadata_of(void* store, uint32_t reference, uint32_t kind)
 {
     const GameCallMark mark("sound probe", "detour_metadata_of");
@@ -184,12 +205,16 @@ void detour_sound_start(void* meta, void* slot, void* init, void* requests, int3
             break;
         }
     }
-    const size_t i = is_new ? g_start_count.fetch_add(1) : kStarts;
+    const uint64_t last_tick = g_last_tick_ms.load(std::memory_order_relaxed);
+    const bool tick_stood = last_tick && now - last_tick > 200;
+    const size_t i = is_new || tick_stood ? g_start_count.fetch_add(1) : kStarts;
     if (i < kStarts)
         g_starts[i] = {reinterpret_cast<uintptr_t>(meta),
                        {caller[0], caller[1], caller[2], caller[3]},
                        set_fresh ? t_last_set.hash : 0u,
                        set_fresh ? t_last_set.meta : 0u,
+                       caller[0] == kPlayByNameReturn ? t_play_name : 0u,
+                       tick_stood,
                        now,
                        gui_is_open()};
     g_orig_sound_start(meta, slot, init, requests, a, b);
@@ -250,14 +275,26 @@ void name_start(const Start& st)
     uint32_t set_reference = 0;
     if (!sound_hash && m && set_of_sound(reference, set_reference, sound_hash))
         set_hash = name_of(set_reference);
+    // The start's own time (the tick that names it may come seconds later).
+    FILETIME ft{};
+    GetSystemTimeAsFileTime(&ft);
+    ULARGE_INTEGER u{};
+    u.LowPart = ft.dwLowDateTime;
+    u.HighPart = ft.dwHighDateTime;
+    u.QuadPart -= (GetTickCount64() - st.at_ms) * 10000ull;
+    ft.dwLowDateTime = u.LowPart;
+    ft.dwHighDateTime = u.HighPart;
+    FILETIME local{};
     SYSTEMTIME t{};
-    GetLocalTime(&t);
-    char line[320];
+    FileTimeToLocalFileTime(&ft, &local);
+    FileTimeToSystemTime(&local, &t);
+    char line[360];
     std::snprintf(line, sizeof line,
-                  "dev: sound probe: %02u:%02u:%02u from %08X<%08X<%08X<%08X%s: sound ref %08X, set %08X (last "
-                  "looked up %08X), sound %08X",
-                  t.wHour, t.wMinute, t.wSecond, st.caller[0], st.caller[1], st.caller[2], st.caller[3],
-                  st.menu_open ? " (mod window open)" : "", reference, set_hash, st.set_hash, sound_hash);
+                  "dev: sound probe: %02u:%02u:%02u.%03u%s from %08X<%08X<%08X<%08X%s: name %08X, sound ref %08X, set "
+                  "%08X (last looked up %08X), sound in set %08X",
+                  t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, st.tick_stood ? " (tick stands still)" : "",
+                  st.caller[0], st.caller[1], st.caller[2], st.caller[3], st.menu_open ? " (mod window open)" : "",
+                  st.name_hash, reference, set_hash, st.set_hash, sound_hash);
     if (g_log)
         g_log(line);
 }
@@ -276,6 +313,8 @@ int hook_sound_probe(uintptr_t image_base, std::string& details)
         return 0;
     g_base = image_base;
     int placed = 0;
+    placed += hook_code(image_base, kPlayByNameRva, kPlayByNameCode, sizeof kPlayByNameCode, &detour_play_by_name,
+                        &g_orig_play_by_name, "sound probe: play by name (developer)", details);
     placed += hook_code(image_base, kSetLookupRva, kSetLookupCode, sizeof kSetLookupCode, &detour_set_lookup,
                         &g_orig_set_lookup, "sound probe: sound set lookup (developer)", details);
     placed += hook_code(image_base, kMetadataOfRva, kMetadataOfCode, sizeof kMetadataOfCode, &detour_metadata_of,
@@ -289,6 +328,7 @@ int hook_sound_probe(uintptr_t image_base, std::string& details)
 
 void sound_probe_tick(double dt)
 {
+    g_last_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     static double since = 0.0;
     if (!g_on || (since += dt) < 1.0)
         return;
