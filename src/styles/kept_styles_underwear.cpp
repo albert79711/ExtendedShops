@@ -462,6 +462,47 @@ namespace {
 
 // The steps of underwear_tick below, in the order it runs them. A step that answers true ends the tick.
 
+// Research (Vicki's barber, 12-17: the shop's own ped kept the worn hair on every tile): the hair of every ped with
+// the player's model near, every 300 ms in a shop menu, written when it changes. Tells which ped shows the tiles and
+// whether any ever takes a tile's hair. Developer only; removed once answered.
+void research_log_hair_of_player_model_peds(const vise::Host& host, EntityHandle player)
+{
+    static uint64_t next = 0;
+    static std::string last;
+    if (!g_options.developer || !shop_menu_open() || GetTickCount64() < next || !player.valid())
+        return;
+    next = GetTickCount64() + 300;
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    std::vector<std::pair<std::string, EntityHandle>> peds{{"player", player}};
+    if (const EntityHandle copy = shop_ped(); copy.valid() && !(copy == player))
+        peds.emplace_back("shop ped", copy);
+    std::vector<EntityHandle> close_by;
+    if (nearby_peds(player, close_by))
+        for (const EntityHandle& p : close_by)
+            if (!(p == peds.back().second) && entity_model(host, p) == model) {
+                char name[48];
+                std::snprintf(name, sizeof name, "ped %llX", static_cast<unsigned long long>(p.hi));
+                peds.emplace_back(name, p);
+            }
+    std::string line;
+    for (const auto& [name, p] : peds) {
+        std::vector<uint32_t> on, parts;
+        if (!ped_worn_kits(p, on, parts))
+            continue;
+        line += " " + name + ":";
+        for (uint32_t k : on)
+            if (is_hair_kit(k)) {
+                char w[12];
+                std::snprintf(w, sizeof w, " %08X", k);
+                line += w;
+            }
+    }
+    if (line == last)
+        return;
+    last = line;
+    log_random("dev: shop hair probe:%s", line.c_str());
+}
+
 // 0.32.75 research (Nico: underwear like in the tattoo studio): in a shop menu, what the shop's ped and the
 // player wear, with kit type and category, once per new set.
 void research_log_shop_and_player_kits(const vise::Host& host, EntityHandle ped)
@@ -864,6 +905,7 @@ void switch_underwear_on(const vise::Host& host, EntityHandle ped)
 void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
 {
     research_log_shop_and_player_kits(host, ped);
+    research_log_hair_of_player_model_peds(host, ped);
     load_underwear_looks_once();
     log_whether_underwear_went_on(ped);
     put_back_clothes_still_missing(in_game, ped);

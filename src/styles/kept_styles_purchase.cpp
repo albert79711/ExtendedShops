@@ -273,9 +273,23 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll)
         return;
-    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
-    g_shown_coll = coll;
-    g_shown_ped = EntityHandle{ped_lo, ped_hi};
+    {
+        std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+        g_shown_coll = coll;
+        g_shown_ped = EntityHandle{ped_lo, ped_hi};
+    }
+    // Research (Vicki's barber, 12-17): which ped each look of the shop goes on; removed once answered.
+    static std::atomic<int> lines{0};
+    if (g_options.developer && in_style_shop() && lines.fetch_add(1) < 300) {
+        const bool player = ped_lo == g_player_lo.load(std::memory_order_relaxed) &&
+                            ped_hi == g_player_hi.load(std::memory_order_relaxed);
+        const EntityHandle ped{ped_lo, ped_hi};
+        log("dev: shop look %08X put on %s (%016llX %016llX)", coll,
+            player              ? "the player"
+            : ped == shop_ped() ? "the shop's ped"
+                                : "another ped",
+            static_cast<unsigned long long>(ped_lo), static_cast<unsigned long long>(ped_hi));
+    }
 }
 
 // A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
