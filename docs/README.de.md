@@ -164,7 +164,7 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
 | **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
-| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
+| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), selbst bauen |
 
 <sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. Quellcode einsehbar, aber nicht Open Source: [PolyForm Strict 1.0.0](../LICENSE), kostenlos spielen, Quellcode lesen, keine Re-Uploads oder geänderten Kopien; [Nutzungsbedingungen](TERMS.de.md) ([English](TERMS.md)) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.

@@ -51,7 +51,7 @@ when the work touches one of them.
   afterwards stays (Nico 2026-12-15). Another mod's look keeps what it put in, but bought styles whose slot it left
   empty go into it before it is applied, else back on right after (issue 309, Nico 2026-12-17). A slot it filled with
   its own style is that mod's from then on (`g_other_mod_slots`, unequipped in the inventory so the save keeps it)
-  until the player puts a style there in a shop (Nico 2026-12-17). Modmee is the exception: its piece goes into its ini's `skip=` list and the bought style stays (`kept_styles_modmee.cpp`, Nico 2026-12-17). The game keeps them on only through the
+  until the player puts a style there in a shop (Nico 2026-12-17). The game keeps them on only through the
   inventory. A kit that must be put on anew stays on until the look holding it is applied again (`g_renew_on_apply`): never take styles off first
   and wait for a load.
 - Never drop a feature or content to get around a bug.
@@ -74,6 +74,8 @@ when the work touches one of them.
   (`shop/style_copies.hpp`, `tools/gen_identical_styles.py`): code that offers or rolls NPC styles skips
   `is_left_out_copy`; the tables keep the copies. A kit category's kind comes from the game's items in it as the
   appearance table files them, not from the shops' kind names (`by_shop_name_only`).
+- The mod API (`sdk/extendedshops_api.h`, `plugin/mod_api*`, docs/mod-api.md) is a stable ABI for other mods: only
+  read, no game calls; never change or remove a field or function, add new ones at the end with a higher minor version.
 - Network only over HTTPS through `plugin/web_get.hpp`; downloads are checked against GitHub's SHA-256
   (`game/sha256.hpp`); nothing runs without the player's pick. Keep the Setup's `--update-after` working.
 - A search through game memory walks a little per tick under a time budget, tries a known place (checked by a hash)

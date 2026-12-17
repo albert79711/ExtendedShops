@@ -74,6 +74,33 @@ std::wstring set_dir(uint32_t head) { return faces_dir() + hex(head) + L"\\"; }
 std::wstring face_file(uint32_t head) { return faces_dir() + L"face_" + hex(head) + L".txt"; }
 std::wstring own_face_file(int rig) { return faces_dir() + L"own_" + std::to_wstring(rig) + L".txt"; }
 
+// What a finished set holds; a set made before (other first line of set_done.txt) is fitted again once, the run
+// reuses every part it has and adds the new ones. 2: the lead's own piercings fitted to the face too (Nico 12-17:
+// most piercings did nothing on Modmee's Vicki, they sat in Lucia's face shape)
+constexpr const char* kSetContent = "face set 2";
+
+void mark_set_done(uint32_t head, const char* how)
+{
+    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
+        std::fprintf(f, "%s\n%s\n", kSetContent, how);
+        std::fclose(f);
+    }
+}
+
+bool set_content_current(uint32_t head)
+{
+    FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"r");
+    if (!f)
+        return false;
+    char line[80] = {};
+    const bool current = std::fgets(line, sizeof line, f) &&
+                         std::strncmp(line, kSetContent, std::strlen(kSetContent)) == 0 &&
+                         (line[std::strlen(kSetContent)] == '\n' || line[std::strlen(kSetContent)] == '\r' ||
+                          line[std::strlen(kSetContent)] == 0);
+    std::fclose(f);
+    return current;
+}
+
 // A run that ended well while no copy of the mod watched it (the game closed, or a hot reload while the tick stood
 // still in a pause menu: Vicki's set, CNF 12-17 16:37) is taken as done: esconvert writes "done" last
 bool ended_well_unseen(uint32_t head)
@@ -83,10 +110,7 @@ bool ended_well_unseen(uint32_t head)
     ConvertProgress p;
     if (!read_convert_progress(set_dir(head), p) || p.state != "done" || !p.total || p.done != p.total)
         return false;
-    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
-        std::fputs("esconvert ended well (seen afterwards)\n", f);
-        std::fclose(f);
-    }
+    mark_set_done(head, "esconvert ended well (seen afterwards)");
     log("the styles are fitted to face " + narrow(hex(head)) + " (the run ended while the mod did not watch it)");
     return true;
 }
@@ -96,7 +120,7 @@ bool set_done(uint32_t head)
 {
     if (exists(set_dir(head) + L"convert_running.txt"))
         return false;
-    return (exists(set_dir(head) + L"set_done.txt") || ended_well_unseen(head)) &&
+    return (set_content_current(head) || (!exists(set_dir(head) + L"set_done.txt") && ended_well_unseen(head))) &&
            exists(set_dir(head) + L"converted.txt");
 }
 
@@ -313,10 +337,7 @@ void finish_run()
                  {{"face", narrow(hex(head))}, {"code", std::to_string(code)}});
         return;
     }
-    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
-        std::fputs("esconvert ended well\n", f);
-        std::fclose(f);
-    }
+    mark_set_done(head, "esconvert ended well");
     log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
         narrow(hex(head)));
     overlay_show(std::string(g_run_only ? "Reported style fitted to " : "Styles fitted to ") +

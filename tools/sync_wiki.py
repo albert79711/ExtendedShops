@@ -41,6 +41,7 @@ PAGES = {
         ("help-sorting", "Help-sort-styles", "Sort styles into the right tabs, find copies, send in your sorting"),
         ("found-a-bug", "Report-a-bug", "What to send"),
         ("for-modders", "For-modders", "How it works, notes, style lists, building"),
+        ("mod-api", "Mod-API", "For mod authors: style names, kinds and bought styles from ExtendedShops"),
         ("credits-and-license", "Credits", "Credits, license, copyright"),
     ],
     "docs/guide.de.md": [
@@ -54,6 +55,7 @@ PAGES = {
         ("sortieren-helfen", "Styles-sortieren-helfen", "Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken"),
         ("fehler-gefunden", "Fehler-melden", "Was du schicken kannst"),
         ("für-modder", "Für-Modder", "Wie es funktioniert, Style-Listen, selbst bauen"),
+        ("mod-api", "Mod-Schnittstelle", "Für Mod-Autoren: Style-Namen, Arten und gekaufte Styles aus ExtendedShops"),
         ("credits-und-lizenz", "Credits-und-Lizenz", "Credits, Lizenz, Urheberrecht"),
     ],
 }

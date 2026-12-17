@@ -38,7 +38,8 @@ Restart needed: no
 - Make-up and nails another mod put on you are no longer taken off in a shop
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
-- Styles you bought stay on with Modmee: its own piece in the same place is left out of its look
+- NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
+- Piercings fit a face that another mod gives Jason or Lucia
 
 ### Shops
 
@@ -67,6 +68,11 @@ Restart needed: no
   ExtendedShops, and what is in the way (the game still running, no write access, too little space)
 - The Setup shows when a newer VISE is out and can update it
 - The Setup checks its own files before it installs them
+
+### For Mod Authors
+
+- Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
+  show and save them by name ([mod API](guide.md#mod-api))
 
 ### Bug Fixes
 
