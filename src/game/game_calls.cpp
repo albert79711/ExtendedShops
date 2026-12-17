@@ -722,6 +722,64 @@ bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
     return true;
 }
 
+namespace {
+// The skeleton, found the way Modmee finds it (credited in THIRD_PARTY_NOTICES): the ped's virtual function at
+// vtable + 0xA8 gives the skeleton object; its pose (0x30 bytes a bone: rotation, position, size, each a vector of
+// four floats) is at [+0], its data (the file's skeleton, bones of 0x50 bytes, name hash at +0x1C, count at +0x6C)
+// at [+8], the pose count at +0x1D8. The bone's rest values are read the same way from its file entry.
+constexpr uintptr_t kGameImageSize = 0x0B06D000;
+constexpr size_t kPoseStride = 0x30, kBoneStride = 0x50;
+
+void read_pose(const uint8_t* at, float (&out)[10])
+{
+    float v[12];
+    std::memcpy(v, at, sizeof v);
+    for (int i = 0; i < 4; ++i)
+        out[i] = v[i];
+    for (int i = 0; i < 3; ++i) {
+        out[4 + i] = v[4 + i];
+        out[7 + i] = v[8 + i];
+    }
+}
+} // namespace
+
+bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
+{
+    out = SkeletonReading{};
+    const Wearer w = wearer_of(ped);
+    if (!w.ped)
+        return false;
+    const auto in_image = [&](uintptr_t p) { return p >= w.base && p < w.base + kGameImageSize; };
+    uintptr_t vtable = 0, function = 0;
+    if (!read_at(w.ped, vtable) || !in_image(vtable) ||
+        !read_at(reinterpret_cast<const uint8_t*>(vtable + 0xA8), function) || !in_image(function))
+        return false;
+    const GameCallMark mark("game", "skeleton of ped");
+    const auto* skeleton = reinterpret_cast<const uint8_t* (*)(const uint8_t*)>(function)(w.ped);
+    const uint8_t* pose = nullptr;
+    const uint8_t* data = nullptr;
+    const uint8_t* bones = nullptr;
+    uint16_t data_count = 0;
+    if (!skeleton || !read_at(skeleton, pose) || !read_at(skeleton + 8, data) ||
+        !read_at(skeleton + 0x1D8, out.pose_count) || !pose || !data || !read_at(data + 0x28, bones) ||
+        !read_at(data + 0x6C, data_count) || !bones)
+        return false;
+    out.skeleton = reinterpret_cast<uintptr_t>(skeleton);
+    out.data = reinterpret_cast<uintptr_t>(data);
+    out.data_count = data_count;
+    const uint32_t count = std::min<uint32_t>(std::min<uint32_t>(out.pose_count, data_count), 2048);
+    if (!count || !readable_remembered(pose, count * kPoseStride) || !readable_remembered(bones, count * kBoneStride))
+        return false;
+    out.bones.resize(count);
+    for (uint32_t i = 0; i < count; ++i) {
+        BonePose& b = out.bones[i];
+        std::memcpy(&b.hash, bones + i * kBoneStride + 0x1C, sizeof b.hash);
+        read_pose(bones + i * kBoneStride, b.rest);
+        read_pose(pose + i * kPoseStride, b.now);
+    }
+    return true;
+}
+
 // The peds near a ped, read the way PED::GET_PED_NEARBY_PEDS (handler 0x4BCB640, inner 0x4BEAD50) does,
 // without its script array: ped -> +0x9C id -> 0x4F20050 (the ped's scanner object) -> 0x5454950 fills {0, begin,
 // end} with up to 24 entity ids; an id names pool (id >> 17) & 0x1F of the table 0xABBE7C0 (pool +0 base, +8 stride,

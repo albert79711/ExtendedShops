@@ -66,3 +66,8 @@ them (`body controls N (hash=value ...)`, `*` changed, `+` new) and a clear chan
 block (`other body controls`). The game sets a few of them anew every frame, so changes under 0.01 do not count.
 `body controls: not found` means the ped, its body or the code at the looked-up address was not found (another game
 build). How they are found: `ped_body_controls` in `src/game/game_calls.cpp`.
+
+The controls move the face's bones. On the first reading and whenever the controls change, the probe also writes the
+skeleton to `dev\model_probe_bones.txt`: on the first reading every bone, later only the bones that stand away from
+their file's rest values (rotation, position and size, rest | now). That difference is the played face's shape, the
+converter's input for a face other than the lead's own; an animation (breathing, blinking) adds small changes.

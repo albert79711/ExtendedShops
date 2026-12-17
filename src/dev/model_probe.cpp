@@ -206,6 +206,48 @@ void write_controls(FILE* f, const Seen& s)
     std::fprintf(f, "\n");
 }
 
+// The skeleton beside the body controls: every bone on the first reading (to check the layout), afterwards the
+// bones that stand away from their file's rest values (the face shape, and what an animation moves right now).
+void write_skeleton(const Seen& s, const std::string& why, bool all)
+{
+    SkeletonReading r;
+    const bool found = ped_skeleton_pose({s.ped_lo, s.ped_hi}, r);
+    const std::wstring path = mod_file(ModPlace::Dev, L"model_probe_bones.txt");
+    FILE* f = _wfopen(path.c_str(), L"a");
+    if (!f)
+        return;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    std::fprintf(f, "== %02u:%02u:%02u  %s  model %08X  controls %zu\n", t.wHour, t.wMinute, t.wSecond, why.c_str(),
+                 s.model, s.controls.size());
+    if (!found) {
+        std::fprintf(f, "skeleton: not found\n\n");
+        std::fclose(f);
+        return;
+    }
+    std::fprintf(f, "skeleton %llX data %llX  pose count %u  data count %u\n",
+                 static_cast<unsigned long long>(r.skeleton), static_cast<unsigned long long>(r.data), r.pose_count,
+                 r.data_count);
+    std::fprintf(f, "index hash: rest rot x y z w pos x y z size x y z | now (same)\n");
+    for (size_t i = 0; i < r.bones.size(); ++i) {
+        const BonePose& b = r.bones[i];
+        bool moved = false;
+        for (int k = 0; k < 10; ++k)
+            moved = moved || std::fabs(b.rest[k] - b.now[k]) > 0.0005f;
+        if (!all && !moved)
+            continue;
+        std::fprintf(f, "%4zu %08X:", i, b.hash);
+        for (float v : b.rest)
+            std::fprintf(f, " %.4f", v);
+        std::fprintf(f, " |");
+        for (float v : b.now)
+            std::fprintf(f, " %.4f", v);
+        std::fprintf(f, "%s\n", moved ? " *" : "");
+    }
+    std::fprintf(f, "\n");
+    std::fclose(f);
+}
+
 void write_block(const Seen& s, const std::string& why)
 {
     const std::wstring path = mod_file(ModPlace::Dev, L"model_probe.txt");
@@ -356,6 +398,8 @@ void model_probe_tick(const vise::Host& host, double dt)
     if (why.empty())
         return;
     write_block(now, why);
+    if (!g_any || controls_differ(now.controls, g_last.controls))
+        write_skeleton(now, why, !g_any);
     log("dev: model probe: %s; model %08X (%s), character %08X, male %d, %zu kits, %zu body controls -> "
         "dev\\model_probe.txt",
         why.c_str(), now.model, lead_name(lead_of_model(now.model)), now.character, now.male, now.kits.size(),
