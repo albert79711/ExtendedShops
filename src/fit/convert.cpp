@@ -19,6 +19,7 @@
 #include "fit/body_fit.hpp"
 #include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
+#include "fit/special_styles.hpp"
 #include "styles/kept_styles.hpp"
 #include "ui/notify.hpp"
 #include "ui/overlay_toast.hpp"
@@ -845,16 +846,31 @@ static void forget_conversion_of_lost_folder()
                        "back on their own when that is done.");
 }
 
-// 1.2.2-dev.1101: a set fitted by an earlier converter has no special styles (fit/special_styles.hpp). Every run makes
-// them at its end, so one short run (a few seconds, no style fitted again) makes them; once per session.
+// True when the special styles were made by the converter's current recipe (special\recipe.txt).
+static bool special_recipe_current()
+{
+    int recipe = 0;
+    if (FILE* f = _wfopen((g_dir + L"special\\recipe.txt").c_str(), L"r")) {
+        if (fscanf(f, "%d", &recipe) != 1)
+            recipe = 0;
+        fclose(f);
+    }
+    return recipe == kSpecialRecipe;
+}
+
+// 1.2.2-dev.1101: a set fitted by an earlier converter has no special styles (fit/special_styles.hpp), or (dev.1281)
+// has them from an older recipe. Every run makes them at its end, so one short run (a few seconds, no style fitted
+// again) makes them; once per session.
 static bool start_special_run_once()
 {
     static bool tried = false;
-    if (tried || copies_has_specials() || esconvert_running_elsewhere() || !exists(g_dir + L"converted.txt") ||
+    const bool current = copies_has_specials() && special_recipe_current();
+    if (tried || current || esconvert_running_elsewhere() || !exists(g_dir + L"converted.txt") ||
         exists(g_dir + L"convert_running.txt"))
         return false;
     tried = true;
-    log("the fitted set has no special styles yet: a short run makes them");
+    log(copies_has_specials() ? "the special styles are from an older recipe: a short run makes them again"
+                              : "the fitted set has no special styles yet: a short run makes them");
     start_priority_run();
     g_special_run = g_proc != nullptr;
     return g_special_run;
