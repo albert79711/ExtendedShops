@@ -304,6 +304,44 @@ uint64_t g_drawn_serial = ~0ull;
 bool g_shown = false;
 void poke();
 
+// dev.831 (Nico 2026-12-17 in CNF/LarpCity: the window chosen in the pause menu was open by the log but seen only
+// after the pause menu was closed): another always-on-top window, not the mod's, came over it after its first
+// showing. While the window is up it is put back right above such a window (not above the mod's own messages), and the
+// first such window of each opening is named in the log.
+bool is_mod_window(HWND w)
+{
+    wchar_t cls[64] = {};
+    GetClassNameW(w, cls, 64);
+    return std::wcsncmp(cls, L"ExtendedShops", 13) == 0;
+}
+
+bool g_cover_told = false;
+void keep_above_other_windows()
+{
+    RECT mine{};
+    if (!g_window || !GetWindowRect(g_window, &mine))
+        return;
+    for (HWND w = GetWindow(g_window, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
+        RECT r{}, both{};
+        if (!IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) || !IntersectRect(&both, &mine, &r))
+            continue;
+        HWND above = GetWindow(w, GW_HWNDPREV);
+        SetWindowPos(g_window, above ? above : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
+        if (!g_cover_told) {
+            g_cover_told = true;
+            wchar_t cls[64] = {}, title[64] = {};
+            GetClassNameW(w, cls, 64);
+            GetWindowTextW(w, title, 64);
+            DWORD pid = 0;
+            GetWindowThreadProcessId(w, &pid);
+            log("menu window: another window had come over it (class \"" + narrow(cls) + "\", title \"" +
+                narrow(title) + "\", " + (pid == GetCurrentProcessId() ? "the game's process" : "another program") +
+                "): put back on top");
+        }
+        return;
+    }
+}
+
 void ui_update()
 {
     State copy;
@@ -314,10 +352,14 @@ void ui_update()
                 push(false);
                 g_shown = false;
             }
+            g_cover_told = false;
             return;
         }
-        if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_index() == g_drawn_tip)
+        if (g_state.serial == g_drawn_serial && g_shown == game_in_front() && tip_index() == g_drawn_tip) {
+            if (g_shown)
+                keep_above_other_windows();
             return;
+        }
         copy = g_state;
     }
     if (!game_in_front()) {

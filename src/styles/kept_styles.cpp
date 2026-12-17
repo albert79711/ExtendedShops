@@ -854,6 +854,9 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("shop preview without its kit");
     show_tile_again_once_its_kit_is_in(
         host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    tick_step("style not fitted notice");
+    tell_when_focused_style_is_unfitted(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
     tick_step("body fit swap");
     body_fit_swap_tick();
     tick_step("copies");

@@ -7,6 +7,7 @@
 #include <filesystem>
 #include "fit/convert.hpp"
 #include "fit/convert_files.hpp"
+#include "game/model_hash.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/thread_stop.hpp"
@@ -67,6 +68,9 @@ HANDLE g_measure_stop = nullptr;
 // from convert_done.txt: models fitted (per body), bytes of every written file incl. hair strands, unnamed strand
 // parts (counted to hair) and the own-body face copies of 0.32.348.
 std::unordered_map<std::string, int> g_model_kind; // listed model name (with "_full") -> kind
+// Listed model (its hash, game/model_hash.hpp) -> the body a fitted copy of it is for (1 Lucia, 2 Jason). Filled once
+// at the configure, read from the game thread afterwards.
+std::unordered_map<uint64_t, int> g_model_body;
 std::atomic<int> g_real_count[kConvKinds];
 std::atomic<uint64_t> g_real_bytes[kConvKinds];
 std::atomic<bool> g_have_real{false};
@@ -274,6 +278,16 @@ void measure_all()
 static bool g_folder_lost = false; // the folder "converted" was gone at the start: a fresh run follows
 static void forget_conversion_of_lost_folder();
 
+static void note_listed_model_body(const char* name, int body)
+{
+    if (body != 1 && body != 2)
+        return;
+    std::string lower(name);
+    for (char& c : lower)
+        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    g_model_body[model_hash(lower)] = body;
+}
+
 void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr_t image_base,
                        void (*logf)(const std::string&))
 {
@@ -299,6 +313,7 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
                     if (!strcmp(kind, kKindName[k])) {
                         ++g_count[k];
                         g_model_kind[name] = k;
+                        note_listed_model_body(name, body);
                     }
         }
         fclose(f);
@@ -313,6 +328,12 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
                   "game folder not found: set [Convert] game_folder= in ExtendedShops.ini");
     else if (!g_bytes[0] || !g_bytes[1] || !g_bytes[2] || !g_bytes[3])
         measure_all();
+}
+
+int convert_body_needing_copy(uint64_t model)
+{
+    const auto it = g_model_body.find(model);
+    return it == g_model_body.end() ? 0 : it->second;
 }
 
 int convert_count(int k)

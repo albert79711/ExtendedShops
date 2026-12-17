@@ -325,6 +325,75 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     finish_renewal();
 }
 
+namespace {
+
+// The tile checked last for a style made for the other body without a fitted copy
+struct UnfittedCheck {
+    uint32_t tile = 0;
+    uint64_t since_ms = 0;
+    bool done = false;
+    bool shown = false; // the notice is up (it stays while the player looks at such tiles)
+};
+UnfittedCheck g_unfitted_check;
+constexpr const char* kUnfittedNotice = "tile_unfitted";
+
+void take_down_unfitted_notice(UnfittedCheck& c)
+{
+    if (c.shown)
+        clear_busy(kUnfittedNotice);
+    c.shown = false;
+}
+
+} // namespace
+
+// A step of kept_styles_tick (Nico 2026-12-17: a female pixie on Jason looked torn while the fitted files were not
+// there): on a tile whose style is made for the other body and has no fitted copy for the played body yet, a notice
+// says it may look broken. It is bound to the tile, not queued behind other messages (dev.752: queued, each came
+// 6 s after the one before while Nico went through the hairstyles): up while such tiles are looked at, down on a tile
+// that fits.
+void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player)
+{
+    static uint64_t polled = 0;
+    const uint64_t now = GetTickCount64();
+    UnfittedCheck& c = g_unfitted_check;
+    if (!shop_menu_open() || g_in_loading || !player.valid()) {
+        take_down_unfitted_notice(c);
+        c = {};
+        return;
+    }
+    if (now - polled < 100)
+        return;
+    polled = now;
+    const uint32_t tile = focused_tile(host, player);
+    if (tile != c.tile)
+        c = {tile, now, false, c.shown};
+    if (c.done)
+        return;
+    if (!tile || !is_virtual_item(tile) || is_reset_item(tile)) {
+        c.done = true;
+        take_down_unfitted_notice(c);
+        return;
+    }
+    const uint32_t kit = hair_variant_chosen(tile);
+    const int unfitted = body_fit_kit_unfitted(kit);
+    constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
+    if (unfitted < 0) {
+        c.done = now - c.since_ms > kGiveUpMs;
+        take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
+        return;
+    }
+    c.done = true;
+    if (!unfitted) {
+        take_down_unfitted_notice(c);
+        return;
+    }
+    show_while_it_holds(kUnfittedNotice, "Not fitted to this body yet: this style may look broken.");
+    if (!c.shown)
+        log("shop: tile %08X (kit %08X) is made for the other body and has no fitted copy yet: notice shown", tile,
+            kit);
+    c.shown = true;
+}
+
 // Hot reload: the looks built without their kit, as coll, kit, age
 void tiles_without_kit_hand_over(std::vector<uint64_t>& out)
 {
