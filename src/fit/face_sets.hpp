@@ -25,6 +25,8 @@ void face_sets_tick(EntityHandle ped, uint32_t model);
 // The converted.txt lines of the face sets the leads wear now, paths made relative to converter\. Read after
 // converted.txt: a line takes the place of the normal line for the same model and lead.
 std::vector<std::string> face_set_lines();
+// The head kit the ped wears (0: none read)
+uint32_t worn_head_kit(EntityHandle ped);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
 void face_sets_stop_run();
 

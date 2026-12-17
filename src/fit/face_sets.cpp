@@ -28,11 +28,6 @@ namespace extshops {
 
 namespace {
 
-constexpr uint32_t kHeadCategory = 0x378AD10C;
-// The leads' own head kits (docs/notes/dressing.md): their face is the one the normal set is fitted to
-constexpr uint32_t kJasonOwnHead = 0x1FFA54DC;
-constexpr uint32_t kLuciaOwnHead = 0xE76EE9CC;
-
 void (*g_log)(const std::string&) = nullptr;
 std::wstring g_dir;                     // converter\ with the backslash
 std::atomic<uint32_t> g_active[3] = {}; // per rig (1 Lucia, 2 Jason): the head kit whose set is used, 0 = normal
@@ -61,7 +56,6 @@ std::wstring hex(uint32_t v)
 
 bool exists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 int rig_of(Lead lead) { return lead == Lead::Lucia ? 1 : 2; }
-uint32_t own_head_of(int rig) { return rig == 1 ? kLuciaOwnHead : kJasonOwnHead; }
 std::wstring faces_dir() { return g_dir + L"faces\\"; }
 std::wstring set_dir(uint32_t head) { return faces_dir() + hex(head) + L"\\"; }
 std::wstring face_file(uint32_t head) { return faces_dir() + L"face_" + hex(head) + L".txt"; }
@@ -74,16 +68,20 @@ bool set_done(uint32_t head)
            !exists(set_dir(head) + L"convert_running.txt");
 }
 
-uint32_t worn_head(EntityHandle ped)
+} // namespace
+
+uint32_t worn_head_kit(EntityHandle ped)
 {
     std::vector<uint32_t> kits, parts;
     if (!ped_worn_kits(ped, kits, parts))
         return 0;
     for (uint32_t kit : kits)
-        if (kit_category(kit) == kHeadCategory)
+        if (kit_category(kit) == kHeadKitCategory)
             return kit;
     return 0;
 }
+
+namespace {
 
 // Every body bone in the ped's space: the converter's input (esconvert face.rs reads it; the header names the model)
 bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstring& path)
@@ -194,7 +192,7 @@ void finish_run()
 // The face stood still for a second: written, and its set used or converted
 void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
 {
-    if (head == own_head_of(rig)) {
+    if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
         if (g_written.insert(uint32_t(rig)).second && write_face(ped, model, head, own_face_file(rig)))
             log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
         use_set(rig, 0);
@@ -249,7 +247,7 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
     const Lead lead = lead_of_model(model);
     if (lead == Lead::None || !ped.valid())
         return;
-    const uint32_t head = worn_head(ped);
+    const uint32_t head = worn_head_kit(ped);
     if (!head)
         return;
     std::vector<BodyControl> controls;

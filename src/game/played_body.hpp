@@ -62,6 +62,14 @@ constexpr Lead other_lead(Lead lead)
 {
     return lead == Lead::Jason ? Lead::Lucia : lead == Lead::Lucia ? Lead::Jason : Lead::None;
 }
+// The leads' own head kits (category 378AD10C, docs/notes/dressing.md); a look mod's face is another head kit
+constexpr uint32_t kHeadKitCategory = 0x378AD10Cu;
+constexpr uint32_t kJasonOwnHead = 0x1FFA54DCu;
+constexpr uint32_t kLuciaOwnHead = 0xE76EE9CCu;
+constexpr uint32_t own_head_of(Lead lead)
+{
+    return lead == Lead::Jason ? kJasonOwnHead : lead == Lead::Lucia ? kLuciaOwnHead : 0;
+}
 constexpr const char* lead_name(Lead lead)
 {
     return lead == Lead::Jason ? "Jason" : lead == Lead::Lucia ? "Lucia" : "none";

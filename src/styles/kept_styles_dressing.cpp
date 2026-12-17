@@ -7,6 +7,9 @@
 // Dressing the player with the kept styles: what comes off first, the dressing itself and its check.
 #include "styles/kept_styles_internal.hpp"
 
+#include "fit/face_sets.hpp"
+#include "game/played_body.hpp"
+
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
 #include "dev/dev_triggers.hpp"
@@ -475,6 +478,12 @@ void store_players_look(EntityHandle ped, uint32_t model)
         return;
     if (g_no_store.load()) {
         log("stored outfit: not written while underwear only or the random look is on");
+        return;
+    }
+    // A face another mod gave the lead (Modmee) must not become the lead's stored look: that mod's way back to the
+    // own face reads it from the game, and the save keeps it (Nico 12-17, Jason stuck in another face)
+    if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model))) {
+        log("stored outfit: not written while the lead wears another face (head kit %08X)", head);
         return;
     }
     uint32_t who = 0, outfit = 0;

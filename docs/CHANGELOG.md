@@ -45,6 +45,8 @@ Restart needed: no
 
 ### Bug Fixes
 
+- **Other mods**
+  - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
