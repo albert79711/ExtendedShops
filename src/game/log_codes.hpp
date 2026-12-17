@@ -90,8 +90,7 @@ inline constexpr LogCode kLogCodes[] = {
     {"CONV-E01", "esconvert.exe could not be started",
      "file missing (converter\\esconvert.exe) or blocked by antivirus", "fit/convert.cpp"},
     {"CONV-E02", "the game folder was not found: nothing can be converted",
-     "an unusual install; set [Convert] "
-     "game_folder= in the ini",
+     "an unusual install; pick it in the window that asks for it, or set [Convert] game_folder= in the ini",
      "fit/convert.cpp"},
     {"CONV-E03", "the conversion stopped with an error", "see convert_errors.txt beside the ini", "fit/convert.cpp"},
     {"CONV-W01", "esconvert could not be tied to the game: it may outlive a game crash",

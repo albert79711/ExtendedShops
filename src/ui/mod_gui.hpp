@@ -70,6 +70,9 @@ struct GuiPage {
     std::string from_version{}, to_version{}; // "YOU HAVE" -> "NEW"
     std::string chip{};                       // teal chip right of the versions ("No restart needed")
     std::vector<std::string> news{};          // "What's new"
+    // A popup that comes up while the player plays (not from the pause menu): the game stays to be seen around the
+    // card, only darkened (Nico 12-17, the face popup)
+    bool game_shows_through = false;
 };
 
 struct GuiInput {

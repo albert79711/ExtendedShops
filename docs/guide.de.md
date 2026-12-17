@@ -533,8 +533,9 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | Wie lange ein NPC-Outfit geladen bleibt, nachdem seine Styles zuletzt gezeigt wurden, und wie viele höchstens |
 
 Der Abschnitt `[Random]` hält fest, was das Zufalls-Look-Panel setzt (Stil, Schleifenzeit, Lautstärke, Kategorien,
-die Controller-Tasten), und `[Convert] game_folder=` nennt den Spielordner für die Umwandlung, falls der Mod ihn nicht
-selbst findet.
+die Controller-Tasten), und `[Convert] game_folder=` nennt den Spielordner für die Umwandlung. Findet der Mod ihn nicht
+selbst, fragt das Anpassen beim Start in einem Ordnerfenster danach und merkt ihn sich hier; "Pick the game folder"
+auf der Seite Conversion ändert ihn.
 `[Random] keys_off=` listet die Tasten, die im Tab Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
 Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus.
 
@@ -651,10 +652,21 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
     erscheinen nicht.
   - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
     laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
+  - Immer nur eine Figur wählen und etwa eine Sekunde warten, bis der Wechsel fertig ist: mehrere schnell
+    hintereinander können das Spiel in Protagonist Swap abstürzen lassen ([Bekannte Probleme](#bekannte-probleme)).
 
-  Gekaufte Styles kommen gleich nach dem Wählen einer Figur wieder dran und bleiben beim Speichern und Laden an. Hat
+  Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
+  an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
+  Figur ihre eigene Frisur, ihren Bart und ihr Make-up zurück. Hat
   die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
   im Menü des Mods).
+
+  <p align="center">
+    <img src="images/shots/other-mods-raul.jpg" alt="Raul aus Protagonist Swap mit einer NPC-Haarfarbe" width="49%">
+    <img src="images/shots/other-mods-vicki.jpg" alt="Vicki aus Protagonist Swap mit einer NPC-Frisur" width="49%"><br>
+    <sub>Raul und Vicki aus Protagonist Swap mit Styles aus ExtendedShops</sub>
+  </p>
+
 - **Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt
   immer wieder seinen eigenen gespeicherten Look an, deshalb kann ein Style, den du kaufst, während es dich anzieht,
   wieder abgehen. ExtendedShops bietet dafür die [Mod-Schnittstelle](#mod-api); sobald Modmee die gekauften Styles
@@ -672,6 +684,9 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
+  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
+  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
 
 <a name="sortieren-helfen"></a>
 

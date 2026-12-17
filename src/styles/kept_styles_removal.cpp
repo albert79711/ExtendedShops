@@ -6,6 +6,8 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // The shop's own ped, the removal watch and the remove tiles (taking mod styles off again).
 #include "styles/kept_styles_internal.hpp"
+
+#include "fit/face_sets.hpp"
 #include <unordered_map>
 #include <unordered_set>
 
@@ -352,6 +354,21 @@ std::vector<uint32_t> own_hair_worn(const std::vector<uint32_t>& on)
     return out;
 }
 
+// The kits of the game hairstyle the character's inventory wears now: what the game itself knows as theirs.
+std::vector<uint32_t> inventory_hair_kits(uint32_t model)
+{
+    std::vector<uint32_t> out;
+    for (uint32_t item : inventory_worn_styles(inventory_of_model(model), group_bit(StyleGroup::Hair)))
+        if (!is_virtual_item(item) && is_game_hairstyle(item)) {
+            std::vector<uint32_t> kits = kits_of_item(item);
+            if (kits.empty())
+                kits.push_back(item);
+            out.insert(out.end(), kits.begin(), kits.end());
+        }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 } // namespace
 
 void remember_own_hairstyle(EntityHandle ped, uint32_t model)
@@ -365,6 +382,10 @@ void remember_own_hairstyle(EntityHandle ped, uint32_t model)
     if (in_style_shop() || ms_since_last_preview() < 30000 || tied_hair_in_use() || random_look_on())
         return;
     if (!is_lead_model(model))
+        return;
+    // A swap mod's character (another head kit) wears their own hair, not the lead's (Nico 12-17: Brian's hair was
+    // remembered as Jason's and a remove tile gave it to Raul)
+    if (const uint32_t head = worn_head_kit(ped); head && head != own_head_of(lead_of_model(model)))
         return;
     std::vector<uint32_t> on, parts;
     if (!ped_worn_kits(ped, on, parts))
@@ -470,6 +491,77 @@ std::vector<uint32_t> own_face_kits_of(uint32_t model, uint8_t face)
     return out;
 }
 
+void remember_character_look(EntityHandle ped, uint32_t model, uint32_t head)
+{
+    if (!head || !is_lead_model(model) || head == own_head_of(lead_of_model(model)))
+        return;
+    const auto is_any_hair = [](uint32_t k) { return is_hair_kit(k) || kit_category(k) == kHairKitCategory; };
+    bool known_without_hair = false;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_character_look.find(head); it != g_character_look.end()) {
+            if (std::any_of(it->second.begin(), it->second.end(), is_any_hair))
+                return;
+            known_without_hair = true; // dev.1562 missed a story character's own hair: learnt at the next swap
+        }
+    }
+    // The character's own look: the game kits on the ped that no item of the lead's inventory brought
+    std::vector<uint32_t> lead_kits;
+    for (uint32_t item : inventory_worn_styles(inventory_of_model(model), kCharacterLookGroups))
+        if (!is_virtual_item(item)) {
+            const std::vector<uint32_t> kits = kits_of_item(item);
+            lead_kits.insert(lead_kits.end(), kits.begin(), kits.end());
+            lead_kits.push_back(item);
+        }
+    std::vector<uint32_t> look;
+    const auto take = [&](uint32_t k) {
+        if (!is_virtual_item(k) && std::find(lead_kits.begin(), lead_kits.end(), k) == lead_kits.end() &&
+            std::find(look.begin(), look.end(), k) == look.end())
+            look.push_back(k);
+    };
+    for (uint32_t k : worn_style_kits(ped, kCharacterLookGroups))
+        take(k);
+    // A story character's own hair is in no style table: known by its kit category
+    std::vector<uint32_t> on, parts;
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t k : on)
+            if (kit_category(k) == kHairKitCategory)
+                take(k);
+    if (look.empty() || (known_without_hair && std::none_of(look.begin(), look.end(), is_any_hair)))
+        return;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        g_character_look[head] = look;
+        g_dirty = true;
+    }
+    log("look of the swap mod's character with head %08X remembered: %zu kits of hair, beard, make-up and brows "
+        "(the remove tiles give them back)",
+        head, look.size());
+}
+
+std::vector<uint32_t> character_look_kits(EntityHandle ped, uint32_t model, uint32_t groups)
+{
+    const uint32_t head = worn_head_kit(ped);
+    if (!head || head == own_head_of(lead_of_model(model)))
+        return {};
+    std::vector<uint32_t> look;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_character_look.find(head); it != g_character_look.end())
+            look = it->second;
+    }
+    std::vector<uint32_t> out;
+    for (uint32_t k : look) {
+        uint32_t item = 0;
+        StyleGroup group{};
+        if (is_hair_kit(k) || kit_category(k) == kHairKitCategory
+                ? (groups & group_bit(StyleGroup::Hair)) != 0
+                : style_of_kit(k, item, group) && (groups & group_bit(group)))
+            out.push_back(k);
+    }
+    return out;
+}
+
 void remember_own_hair_item(uint32_t model, uint32_t item)
 {
     if (!model || !item || is_virtual_item(item) || !is_game_hairstyle(item))
@@ -487,6 +579,12 @@ void remember_own_hair_item(uint32_t model, uint32_t item)
 
 std::vector<uint32_t> own_hair_to_put_back(uint32_t model, const char** where)
 {
+    // The game's inventory first (Nico 12-17): a hairstyle it wears is the character's own, whatever was seen before
+    if (std::vector<uint32_t> kits = inventory_hair_kits(model); !kits.empty()) {
+        if (where)
+            *where = "the game hairstyle the inventory wears";
+        return kits;
+    }
     {
         std::lock_guard<SafeMutex> g(g_mutex);
         if (const auto it = g_own_hair.find(model); it != g_own_hair.end() && !it->second.empty()) {
@@ -851,7 +949,22 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
     });
     const bool slot_taken = tile == kBarberOffTile;
-    const bool put_hair = action->shop == ResetShop::Barber && (hair_taken || slot_taken);
+    bool put_hair = action->shop == ResetShop::Barber && (hair_taken || slot_taken);
+    // A swap mod's character gets their own hair, beard and make-up back (Nico 12-17), the lead's own hair is not theirs
+    const std::vector<uint32_t> character =
+        character_look_kits(ped, model, action->groups | (put_hair ? group_bit(StyleGroup::Hair) : 0u));
+    if (!character.empty()) {
+        if (const uint32_t stored = stored_outfit_of_player())
+            for (uint32_t k : character)
+                insert_kit(stored, k);
+        g_put_on_extra.insert(g_put_on_extra.end(), character.begin(), character.end());
+        g_shop_ped_refresh = true;
+        if (std::any_of(character.begin(), character.end(),
+                        [](uint32_t k) { return is_hair_kit(k) || kit_category(k) == kHairKitCategory; }))
+            put_hair = false;
+        log("the mod's styles removed in a shop: %zu kits of the swap mod character's own look go back on",
+            character.size());
+    }
     if (put_hair)
         put_own_hair_back(ped, model, inventory_in ? inventory_in : g_inventory.load(std::memory_order_relaxed),
                           action->shop, f.who, slot_taken);
@@ -863,7 +976,7 @@ void remove_styles_of(const vise::Host& host, EntityHandle ped, uint32_t model, 
         log("the mod's styles removed in a shop: %zu own base kits (brows, lashes) go back on", face.size());
     }
     g_take_off.clear();
-    if ((put_hair || !face.empty()) && !g_put_on_extra.empty())
+    if ((put_hair || !face.empty() || !character.empty()) && !g_put_on_extra.empty())
         start_dressing(ped, model, true);
     if (quiet)
         return;

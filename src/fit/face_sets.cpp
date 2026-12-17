@@ -426,6 +426,57 @@ std::string name_from_other_mod(uint32_t character)
     return name;
 }
 
+// Protagonist Swap names the character a lead plays as in protagonist-swap.log beside the game's exe: "<lead> now
+// plays as <name>, look <n>" at a pick, and at a game start only "<lead> wears: peds of ... are dressed as <name> in
+// [" (Nico 12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
+// the lead names the face.
+std::string swap_mod_name_in(const char* line, const std::string& lead)
+{
+    const std::string picked = lead + " now plays as ";
+    if (const char* at = std::strstr(line, picked.c_str())) {
+        at += picked.size();
+        return clean_name(std::string(at, std::strcspn(at, ",\r\n")));
+    }
+    const std::string worn = lead + " wears: peds of ";
+    const char* dressed = std::strstr(line, " are dressed as ");
+    if (std::strstr(line, worn.c_str()) && dressed) {
+        dressed += 16;
+        const char* end = std::strstr(dressed, " in [");
+        if (end)
+            return clean_name(std::string(dressed, end));
+    }
+    return {};
+}
+
+std::string name_from_swap_mod(int rig)
+{
+    wchar_t exe[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring path(exe, n);
+    const size_t cut = path.find_last_of(L'\\');
+    if (!n || cut == std::wstring::npos)
+        return {};
+    path = path.substr(0, cut + 1) + L"protagonist-swap.log";
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f)
+        return {};
+    // Only the end: the log grows by every dressing (600 KB in an evening), the picks are near its end
+    constexpr long kTail = 256 * 1024;
+    if (std::fseek(f, 0, SEEK_END) == 0 && std::ftell(f) > kTail)
+        std::fseek(f, -kTail, SEEK_END);
+    else
+        std::fseek(f, 0, SEEK_SET);
+    const std::string lead = rig == 1 ? "Lucia" : "Jason";
+    std::string name;
+    char line[1024];
+    while (std::fgets(line, sizeof line, f))
+        if (std::string found = swap_mod_name_in(line, lead); !found.empty())
+            name = found;
+    std::fclose(f);
+    // Back to the lead: the lead's own face, no name to keep
+    return name == "himself" || name == "herself" ? std::string() : name;
+}
+
 void read_names()
 {
     if (FILE* f = _wfopen((faces_dir() + L"names.txt").c_str(), L"r")) {
@@ -441,7 +492,9 @@ void read_names()
 
 void learn_name(uint32_t head, int rig)
 {
-    const std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    if (name.empty())
+        name = name_from_swap_mod(rig);
     if (name.empty() || g_names[head] == name)
         return;
     g_names[head] = name;

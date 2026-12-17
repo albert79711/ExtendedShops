@@ -90,8 +90,9 @@ struct Slot {
     ULONGLONG since = 0; // when it went up (stack order)
     std::wstring title, line, key;
     bool busy = false;
-    int spin = 0; // the spinner's step
-    Text shown;   // a busy message's text, drawn anew at each step of the spinner
+    int spin = 0;          // the spinner's step
+    bool spinning = false; // its timer runs
+    Text shown;            // a busy message's text, drawn anew at each step of the spinner
 };
 constexpr int kSlots = 4;
 Slot g_slots[kSlots];
@@ -297,6 +298,7 @@ void hide(Slot& sl)
     KillTimer(sl.window, kHideTimer);
     KillTimer(sl.window, kFadeTimer);
     KillTimer(sl.window, kSpinTimer);
+    sl.spinning = false;
     sl.busy = false;
     sl.fade = 0;
     push(sl);
@@ -308,7 +310,12 @@ void hide(Slot& sl)
 // Puts `t` into `sl` (a free slot, or the one showing the same setting: replaced at once).
 void show_in(Slot& sl, const Text& t, bool replace)
 {
-    build(t);
+    // A new line of the same busy message (progress) keeps the spinner where it is and its timer running: restarting
+    // both at every line made it jump back and stall while lines came faster than a step (Nico 12-17)
+    const bool keeps_spinning = sl.spinning && t.busy && t.spinner;
+    if (!keeps_spinning)
+        sl.spin = 0;
+    build(t, sl.spin);
     if (!g_bitmap)
         return;
     if (sl.bitmap)
@@ -322,9 +329,12 @@ void show_in(Slot& sl, const Text& t, bool replace)
     sl.busy = t.busy;
     if (t.busy && t.spinner) {
         sl.shown = t;
-        SetTimer(sl.window, kSpinTimer, kSpinMs, nullptr);
+        if (!keeps_spinning)
+            SetTimer(sl.window, kSpinTimer, kSpinMs, nullptr);
+        sl.spinning = true;
     } else {
         KillTimer(sl.window, kSpinTimer);
+        sl.spinning = false;
     }
     const bool was = replace && sl.visible;
     if (!was) {

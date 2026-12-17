@@ -517,7 +517,9 @@ Changes in the ini are read at the next game start.
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | How long an NPC outfit stays loaded after its styles were last shown, and how many at most |
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
-buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+buttons), and `[Convert] game_folder=` names the game folder for the conversion. Should the mod not find it by itself, starting the
+fitting asks you to pick it in a folder window and keeps it here; "Pick the game folder" on the Conversion page
+changes it.
 `[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
 look's controller combo is off with `pad_toggle=none`.
 
@@ -630,10 +632,21 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   - **Wardrobe: On**. With Off, Protagonist Swap keeps its menu's outfit on and the shops' previews don't show.
   - After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
     autosave). Only then do the wardrobe and the shops work for the new character.
+  - Pick one character at a time and wait about a second until the change is done: picking several quickly can crash
+    the game inside Protagonist Swap ([Known issues](#known-issues)).
 
-  Bought styles go back on right after a character is picked and stay on through saving and loading. When the
+  Bought styles, the mod's and the game's, go onto the picked character and stay on through saving and loading: they
+  belong to Jason or Lucia, whoever you play. The barber's remove tiles give the played character their own
+  hairstyle, beard and make-up back. When the
   character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
   page of the mod's menu).
+
+  <p align="center">
+    <img src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" width="49%">
+    <img src="images/shots/other-mods-vicki.jpg" alt="Vicki from Protagonist Swap with an NPC hairstyle" width="49%"><br>
+    <sub>Raul and Vicki from Protagonist Swap with styles bought in ExtendedShops</sub>
+  </p>
+
 - **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own
   saved look back on, so a style bought while it dresses you can come off again. ExtendedShops offers the
   [mod API](#mod-api) for this; once Modmee reads the bought styles from it, they stay on.
@@ -649,6 +662,9 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
+- **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
+  Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
+  about a second, until the character has changed, before you pick the next one.
 
 <a name="help-sorting"></a>
 

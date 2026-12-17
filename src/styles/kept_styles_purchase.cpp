@@ -1766,8 +1766,17 @@ void on_preview_without_kept(uint32_t coll, uint32_t tile)
         for (uint32_t kit : back)
             insert_kit(coll, kit);
     }
+    // A swap mod's character: their own hair, beard and make-up, as the tile gives them back
+    const EntityHandle shown{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)};
+    const std::vector<uint32_t> character =
+        shown.valid() ? character_look_kits(shown, model, action->groups) : std::vector<uint32_t>{};
+    for (uint32_t k : character)
+        insert_kit(coll, k);
+    const bool character_hair = std::any_of(character.begin(), character.end(), [](uint32_t k) {
+        return is_hair_kit(k) || kit_category(k) == kHairKitCategory;
+    });
     // Without the mod's hairstyle the preview showed the character bald: the own hair the tile gives back is in it
-    if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair))) {
+    if (action->shop == ResetShop::Barber && (action->groups & group_bit(StyleGroup::Hair)) && !character_hair) {
         const auto hairstyle = [&](uint32_t k) {
             AppearanceItem a{};
             return describe(k, a) && a.group == StyleGroup::Hair && a.sub_page == 0;
