@@ -155,6 +155,46 @@ std::vector<uint32_t> worn_game_beard_kits() { return worn_game_kits_of_kind(Sty
 // tile; 64 were too few to know them all (a tab has more tiles).
 constexpr size_t kFilledLooksKept = 512;
 
+namespace {
+
+// 1.2.2-dev.521 (Nico 2026-12-17: bald on the first hairstyle preview, or when the barber is first opened in a
+// session, until he scrolled on): an NPC style's kit is only in the game's kit store once its outfit is loaded (asked
+// for on demand when the tile is looked at). The shop builds the tile's look at once, without the missing kit, and
+// keeps that look until the tile is looked at again. The tile looked at whose kit was missing; shown again once in.
+std::atomic<uint32_t> g_tile_kit_not_loaded{0};
+std::atomic<uint64_t> g_tile_kit_not_loaded_ms{0};
+
+void note_tile_kit_not_loaded(uint32_t kit)
+{
+    if (kit != g_focus_kit.load(std::memory_order_relaxed) || kit_in_store_now(hair_variant_chosen(kit)))
+        return;
+    g_tile_kit_not_loaded_ms.store(GetTickCount64(), std::memory_order_relaxed);
+    g_tile_kit_not_loaded.store(kit, std::memory_order_relaxed);
+}
+
+} // namespace
+
+// A step of kept_styles_tick: the tile previewed without its kit is shown again by one tile hop once the kit is in
+// the store (the hop makes the shop put the tile's look on anew, refilled by refresh_shop_look)
+void show_tile_again_once_its_kit_is_in()
+{
+    const uint32_t kit = g_tile_kit_not_loaded.load(std::memory_order_relaxed);
+    if (!kit)
+        return;
+    const uint64_t waited = GetTickCount64() - g_tile_kit_not_loaded_ms.load(std::memory_order_relaxed);
+    constexpr uint64_t kGiveUpMs = 15000;
+    if (kit != g_focus_kit.load(std::memory_order_relaxed) || waited > kGiveUpMs || !shop_menu_open()) {
+        g_tile_kit_not_loaded.store(0, std::memory_order_relaxed); // scrolled on, closed, or never came
+        return;
+    }
+    if (!kit_in_store_now(hair_variant_chosen(kit)))
+        return;
+    g_tile_kit_not_loaded.store(0, std::memory_order_relaxed);
+    log("shop preview of %08X was built before its kit was loaded (%.1f s ago): the tile is shown again", kit,
+        double(waited) / 1000.0);
+    menu_rehop(true);
+}
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (coll && kit && in_style_shop())
@@ -169,8 +209,10 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (k != std::end(kShopItemKinds) && k->item == kit && k->kind == PriceKind::Grillz)
             g_grill_previewed = true;
     }
-    if (kit && is_virtual_item(kit) && !is_reset_item(kit))
+    if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
+        note_tile_kit_not_loaded(kit);
+    }
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
     if (!in_style_shop()) {

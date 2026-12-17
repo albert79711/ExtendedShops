@@ -9,6 +9,17 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ## [Unreleased]
 
+### Highlights
+
+- No bald preview on the first NPC hairstyle looked at
+
+Restart needed: no
+
+### Bug Fixes
+
+- **Shops**
+  - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
+
 ## [1.2.1] - 2026-12-16
 
 ### Highlights

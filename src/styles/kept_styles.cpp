@@ -4695,6 +4695,8 @@ void kept_styles_tick(const vise::Host& host, double dt)
             EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
             purchase_model());
     watch_out_item_tick();
+    tick_step("shop preview without its kit");
+    show_tile_again_once_its_kit_is_in();
     tick_step("body fit swap");
     body_fit_swap_tick();
     tick_step("copies");
