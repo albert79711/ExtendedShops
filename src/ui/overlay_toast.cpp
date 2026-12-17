@@ -44,11 +44,12 @@ constexpr BYTE kPanelAlpha = 236;
 struct Text {
     std::wstring title, line, key;
     UINT ms;
-    ULONGLONG at = 0;   // when it was asked for
-    bool list = false;  // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
-    bool big = false;   // The centered window (bigger text, wider)
-    bool first = false; // the start message: goes up before everything that waits (0.32.356)
-    bool busy = false;  // a spinner around the icon while something loads, up until overlay_busy_clear
+    ULONGLONG at = 0;    // when it was asked for
+    bool list = false;   // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+    bool big = false;    // The centered window (bigger text, wider)
+    bool first = false;  // the start message: goes up before everything that waits (0.32.356)
+    bool busy = false;   // up until overlay_busy_clear (a spinner around the icon while something loads)
+    bool spinner = true; // a busy message with no spinner says something that holds while the player looks at it
     OverlayTone tone = OverlayTone::Info;
 };
 // At game start the "loaded" message comes first. While this is set, messages only wait; the start
@@ -200,7 +201,7 @@ void build(const Text& t, int spin = 0)
         c.fill(0, 0, stripe, h, tone);
         const int ix = stripe + pad, iy = t.list ? pad : (h - icon) / 2;
         c.art(kGuiArtIcon, ix, iy, icon, icon, g_icon);
-        if (t.busy)
+        if (t.busy && t.spinner)
             draw_spinner(c, ix + icon / 2.0, iy + icon / 2.0, icon / 2.0, spin, tone);
         const int tx = ix + icon + pad;
         const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
@@ -296,7 +297,7 @@ void show_in(Slot& sl, const Text& t, bool replace)
     sl.line = t.line;
     sl.key = t.key;
     sl.busy = t.busy;
-    if (t.busy) {
+    if (t.busy && t.spinner) {
         sl.shown = t;
         SetTimer(sl.window, kSpinTimer, kSpinMs, nullptr);
     } else {
@@ -1220,7 +1221,7 @@ bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
 bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key,
-               bool first = false, OverlayTone tone = OverlayTone::Info, bool busy = false)
+               bool first = false, OverlayTone tone = OverlayTone::Info, bool busy = false, bool spinner = true)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -1231,6 +1232,7 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     t->first = first;
     t->tone = tone;
     t->busy = busy;
+    t->spinner = spinner;
     if (busy)
         t->ms = kBusyMostMs;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
@@ -1253,9 +1255,10 @@ bool overlay_show_first(const std::string& title, const std::string& line, float
 }
 void overlay_hold(bool on) { g_hold = on; }
 
-bool overlay_busy(const std::string& key, const std::string& title, const std::string& line)
+bool overlay_busy(const std::string& key, const std::string& title, const std::string& line, bool spinner,
+                  OverlayTone tone)
 {
-    return !key.empty() && post_text(title, line, 1.0f, false, key, false, OverlayTone::Info, true);
+    return !key.empty() && post_text(title, line, 1.0f, false, key, false, tone, true, spinner);
 }
 
 void overlay_busy_clear(const std::string& key)
