@@ -28,6 +28,11 @@ void notify(Notice kind, const char* key, const std::string& text);
 // or mod window is open. Each key once per session; shown even with notifications=0, since it says that a part of
 // the mod is off.
 void notify_alert(const char* key, const std::string& text);
+// Any thread. A message with a spinner while something loads (the hairstyle preview): up while the wait lasts longer
+// than a moment, until clear_busy(key) with the same key. Not shown with notifications=0 or without the mod's own
+// window (shop_notices=0). Calling it again with the same text keeps the shown one.
+void show_busy(const char* key, const std::string& text);
+void clear_busy(const char* key);
 // Script thread, every tick: shows what is waiting once the player is in the game.
 // `in_shop`: a shop's menu is open (actions wait until it is closed, problems go to the hint box).
 void notify_tick(const vise::Host& host, double dt, bool in_shop);

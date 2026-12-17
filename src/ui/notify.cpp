@@ -96,6 +96,20 @@ void notify_alert(const char* key, const std::string& text)
     log(std::string("alert waits for the world: ") + text);
 }
 
+void show_busy(const char* key, const std::string& text)
+{
+    std::string title;
+    {
+        std::lock_guard<std::mutex> g(g_mutex);
+        if (g_level < static_cast<int>(Notice::Problem) || text.empty())
+            return;
+        title = g_title;
+    }
+    overlay_busy(key, title, text);
+}
+
+void clear_busy(const char* key) { overlay_busy_clear(key); }
+
 namespace {
 
 // Returns true while a notice to confirm is up or came up this tick (the small messages wait).
