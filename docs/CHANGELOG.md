@@ -13,6 +13,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - No bald preview on the first NPC hairstyle looked at
 - "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
+- Less stutter in shop tabs
 
 Restart needed: no
 
