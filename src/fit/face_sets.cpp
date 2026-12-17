@@ -43,6 +43,7 @@ std::set<uint32_t> g_failed;  // sets whose run ended with an error this session
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
 int g_run_rig = 0;
+bool g_run_only = false;           // the run fits only the styles reported in a shop (the set's convert_priority.txt)
 std::atomic<int> g_settled_rig{0}; // the played lead's body and head at the last face check
 std::atomic<uint32_t> g_settled_head{0};
 long long g_live_off = 0; // bytes of the running set's convert_live.txt handed to body fit
@@ -220,21 +221,26 @@ void use_set(int rig, uint32_t head)
         " (copies for the other body registered before keep their shape until the next start)");
 }
 
-void start_run(int rig, uint32_t head)
+// only: a short run for the styles reported in a shop (the set stays done, its other files stay as they are)
+void start_run(int rig, uint32_t head, bool only = false)
 {
     CreateDirectoryW(set_dir(head).c_str(), nullptr);
-    DeleteFileW((set_dir(head) + L"set_done.txt").c_str());
+    if (!only)
+        DeleteFileW((set_dir(head) + L"set_done.txt").c_str());
     g_run = convert_start_into(set_dir(head), L"--rig " + std::to_wstring(rig) + L" --face \"" + face_file(head) +
-                                                  L"\" --face-own \"" + own_face_file(rig) + L"\"");
+                                                  L"\" --face-own \"" + own_face_file(rig) + L"\"" +
+                                                  (only ? L" --only-priority" : L""));
     if (!g_run)
         return; // another run is going: tried again at the next settled face check
     g_run_head = head;
     g_run_rig = rig;
+    g_run_only = only;
     g_live_off = 0;
     if (head == g_head)
         use_set(rig, head); // its parts are used as they come (Nico 12-17)
     g_shown = 0.0;
-    log("fitting the styles to face " + narrow(hex(head)) + " started");
+    log(std::string(only ? "fitting the reported style to face " : "fitting the styles to face ") + narrow(hex(head)) +
+        " started");
 }
 
 void tell_progress()
@@ -242,6 +248,11 @@ void tell_progress()
     ConvertProgress p;
     const bool have = read_convert_progress(set_dir(g_run_head), p);
     // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
+    if (g_run_only) {
+        overlay_busy(kProgressKey, "Fitting the reported style for " + face_title_name(g_run_head, g_run_rig),
+                     "You can keep playing");
+        return;
+    }
     const std::string title = "Fitting styles for " + face_title_name(g_run_head, g_run_rig);
     overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) +
@@ -306,9 +317,12 @@ void finish_run()
         std::fputs("esconvert ended well\n", f);
         std::fclose(f);
     }
-    log("the styles are fitted to face " + narrow(hex(head)));
-    overlay_show("Styles fitted to " + face_title_name(head, g_run_rig), "Worn styles take the new shape in a moment",
-                 8.0f, kProgressKey, OverlayTone::Done);
+    log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
+        narrow(hex(head)));
+    overlay_show(std::string(g_run_only ? "Reported style fitted to " : "Styles fitted to ") +
+                     face_title_name(head, g_run_rig),
+                 "Worn styles take the new shape in a moment", 8.0f, kProgressKey, OverlayTone::Done);
+    g_run_only = false;
 }
 
 void stop_run(const char* why)
@@ -751,12 +765,33 @@ void face_sets_answer(uint32_t head, bool fit)
         overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
 }
 
+bool face_sets_report(const std::vector<uint64_t>& models, uint32_t kit)
+{
+    const int rig = g_settled_rig.load();
+    const uint32_t head = rig == 1 || rig == 2 ? g_active[rig].load() : 0;
+    if (!head || (g_run && g_run_head != head) || (!g_run && !can_run(rig, head)))
+        return false;
+    FILE* f = _wfopen((set_dir(head) + L"convert_priority.txt").c_str(), L"a");
+    if (!f)
+        return false;
+    for (uint64_t m : models)
+        std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(m), kit);
+    std::fclose(f);
+    if (g_run) {
+        log("face " + narrow(hex(head)) + ": the reported style goes first in the run under way");
+        return true;
+    }
+    start_run(rig, head, true);
+    return g_run != nullptr;
+}
+
 void face_sets_hand_over(std::vector<uint64_t>& out)
 {
     if (!g_run)
         return;
     // the process handle stays valid in the same game process: the next copy watches the run to its end
-    out = {reinterpret_cast<uint64_t>(g_run), g_run_head, uint64_t(g_run_rig), uint64_t(g_live_off)};
+    out = {reinterpret_cast<uint64_t>(g_run), g_run_head, uint64_t(g_run_rig), uint64_t(g_live_off),
+           uint64_t(g_run_only)};
     g_run = nullptr;
     g_run_head = 0;
 }
@@ -768,6 +803,7 @@ size_t face_sets_take_over(const std::vector<uint64_t>& in)
     g_run = reinterpret_cast<HANDLE>(in[0]);
     g_run_head = static_cast<uint32_t>(in[1]);
     g_run_rig = static_cast<int>(in[2]);
+    g_run_only = in.size() > 4 && in[4];
     g_live_off = 0; // the set is read whole again when the face is checked
     log("the run fitting styles to face " + narrow(hex(g_run_head)) + " goes on (handed over by the copy before)");
     return 1;

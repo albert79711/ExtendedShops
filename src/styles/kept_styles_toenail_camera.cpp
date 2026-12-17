@@ -131,6 +131,22 @@ bool feet_of(const vise::Host& host, EntityHandle ped, vise::Vec3& out, const ch
     return offset_from_ped(host, ped, {0.0f, 0.0f, -0.9f}, out);
 }
 
+// Research (Nico 12-17, Modmee's Vicki: the salon ped's feet stand in the floor): how high the foot bones stand above
+// the ground under the ped (the ped's origin less its height above the ground), for the salon's ped and the player.
+float feet_above_ground(const vise::Host& host, EntityHandle ped)
+{
+    static const uint64_t height = native_of(host, "ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND");
+    vise::Vec3 feet{}, origin{};
+    const char* how = "";
+    if (!height || !feet_of(host, ped, feet, how) || !offset_from_ped(host, ped, {0.0f, 0.0f, 0.0f}, origin))
+        return -99.0f;
+    vise::NativeCall c;
+    c.push_handle({ped.lo, ped.hi});
+    if (invoke_marked(host, "styles", height, c) != VISE_OK)
+        return -99.0f;
+    return feet.z - (origin.z - c.return_f32());
+}
+
 // In front of the feet and above them, looking down at the toes.
 bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::Vec3& target, const char*& how)
 {
@@ -313,6 +329,8 @@ void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
     log("toenail camera: on for NPC toenail %08X, %s ped, %s (feet at %.2f %.2f %.2f)", tile,
         g_cam_ped.lo == player.lo && g_cam_ped.hi == player.hi ? "the player's" : "the salon's own", how, target.x,
         target.y, target.z);
+    log("dev: toenail camera: foot bones above the ground: shown ped %.3f m, player %.3f m",
+        feet_above_ground(host, g_cam_ped), feet_above_ground(host, player));
 }
 
 } // namespace extshops

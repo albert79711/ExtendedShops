@@ -36,6 +36,7 @@ Restart needed: no
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
 - Make-up and nails another mod put on you are no longer taken off in a shop
+- A style reported in a shop while you wear another mod's face is fitted again to that face
 
 ### Shops
 
