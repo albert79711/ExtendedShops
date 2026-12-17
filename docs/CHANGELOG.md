@@ -22,6 +22,10 @@ Restart needed: no
 - A notice with a spinner shows while an NPC style loads for its preview
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
 
+### Messages
+
+- The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
+
 ### Bug Fixes
 
 - **Shops**
