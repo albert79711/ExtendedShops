@@ -61,8 +61,8 @@ how it works inside. For the short version, see the [README](../README.md).
 > `%LOCALAPPDATA%\ExtendedShops\Save backups` (the newest three per save folder stay; **Save backups** on the last page
 > opens the folder). If the setup finds no saves, it asks for their folder when you press Install: type or paste it,
 > or pick it with **Browse** (the `data` folder, the number folder in it or `saves` itself), or install without a
-> backup. **Set save folder** on a runner's row does the same at any time; the setup remembers the folder for the next
-> install. Runner missing? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
+> backup. **Set save folder** on a runner's row does the same at any time, and **Change save folder** shows the folder
+> the setup found and lets you pick another; the setup remembers the folder for the next install. Runner missing? **Runner settings (runners.ini)** on the Runner folders page opens your own runner list in Notepad: add a
 > runner or a folder to search, save, then **Search again**. [How runners.ini reads](../tools/installer/README.md#finding-runners-runnersini)
 
 > [!NOTE]

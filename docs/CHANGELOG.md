@@ -37,6 +37,10 @@ Restart needed: no
 
 - The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
 
+### Updates and Setup
+
+- The Setup shows where it found each runner's saves, and **Change save folder** lets you pick another folder
+
 ### Bug Fixes
 
 - **Shops**
