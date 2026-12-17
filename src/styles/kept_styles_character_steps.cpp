@@ -467,6 +467,18 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
     start_dressing(ped, model, true);
 }
 
+// The kits the player wore as the shop visit began: read every second while no shop is open, kept as they were
+// while one is. The shop puts the whole look into every preview, so another mod's make-up or nails worn before
+// the visit counted as shown and not bought: Vicki's nails 614A8CEF (put on by another mod) were taken off the
+// player and the shop's ped every 2 s, which put the ped's look on anew and left every hairstyle tile of the
+// barber on the hair worn (12-17).
+std::vector<uint32_t> g_worn_before_visit;
+
+bool was_worn_before_visit(uint32_t kit)
+{
+    return std::find(g_worn_before_visit.begin(), g_worn_before_visit.end(), kit) != g_worn_before_visit.end();
+}
+
 // The NPC make-ups and nails a shop showed in this visit that were not bought, and are not among the styles it shows
 // right now. `latest`: when the shop last put anything into a preview.
 std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_showing)
@@ -495,7 +507,7 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
         if (shop_still_showing && at + kBurstMs >= latest)
             continue; // the tile the player is on
         if (is_bought_look_style(kit) || kit == g_bought_makeup.load(std::memory_order_relaxed) ||
-            kit == g_bought_nails.load(std::memory_order_relaxed))
+            kit == g_bought_nails.load(std::memory_order_relaxed) || was_worn_before_visit(kit))
             continue;
         if (kept != g_kept.end() && std::find(kept->second.begin(), kept->second.end(), kit) != kept->second.end())
             continue;
@@ -516,6 +528,12 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
 {
     static uint64_t checked = 0;
     const uint64_t now = GetTickCount64();
+    if (static uint64_t read = 0; !shop_menu_open_for_guard() && now - read >= 1000 && ped.valid()) {
+        read = now;
+        std::vector<uint32_t> on, parts;
+        if (ped_worn_kits(ped, on, parts))
+            g_worn_before_visit = std::move(on);
+    }
     if (g_state != Dress::Idle || now - checked < 300 || !model || !ped.valid())
         return;
     checked = now;
@@ -904,5 +922,16 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
     return put_back_hair_lost_in_load(ped, model) || put_own_hair_on_bare_head(ped, model);
 }
 } // namespace kept_styles_parts
+
+void worn_before_visit_hand_over(std::vector<uint64_t>& out)
+{
+    out.assign(g_worn_before_visit.begin(), g_worn_before_visit.end());
+}
+
+size_t worn_before_visit_take_over(const std::vector<uint64_t>& in)
+{
+    g_worn_before_visit.assign(in.begin(), in.end());
+    return in.size();
+}
 
 } // namespace extshops
