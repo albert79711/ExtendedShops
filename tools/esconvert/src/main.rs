@@ -463,6 +463,15 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
     Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
 }
 
+/// The shared base head skinned with a played face's bones (face.rs): the head as that face shapes it.
+fn skinned_base_head(base: &[u8], virt: usize, skeleton: &HashMap<u32, M4>, face_file: &str) -> Result<field::Head> {
+    let (f, order) = face::read_played_face(&std::fs::read_to_string(face_file).with_context(|| face_file.to_string())?)?;
+    let to = face::targets(&f, skeleton, HEAD_BONE, false).context("a face without the head bone")?;
+    let mut d = base.to_vec();
+    retarget(&mut d, virt, skeleton, &to, None, None, &Default::default(), &HashMap::new(), &order)?;
+    field::read_head(&d, virt)
+}
+
 /// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
 /// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
 /// orders. Report: face_test.txt in the output folder.
@@ -540,14 +549,8 @@ fn face_test(file: &str, own: Option<&str>, male: &HashMap<u32, M4>, read: &dyn 
     // --face-own <the lead's own face>: how far the face moves the base head against the lead's own bones (the
     // change the converter would add to the lead's head)
     if let Some(own) = own {
-        let skin = |path: &str| -> Result<field::Head> {
-            let (f, o) = face::read_played_face(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
-            let to = face::targets(&f, male, HEAD_BONE, false).context("a face without the head bone")?;
-            let mut d = bd.clone();
-            retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &o)?;
-            field::read_head(&d, bv)
-        };
-        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&skin(file)?, &skin(own)?))));
+        let (a, b) = (skinned_base_head(&bd, bv, male, file)?, skinned_base_head(&bd, bv, male, own)?);
+        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&a, &b))));
     }
     print!("{report}");
     std::fs::write(out.join("face_test.txt"), &report)?;
@@ -1289,8 +1292,18 @@ fn run() -> Result<()> {
             let h = |n: &str| -> Result<field::Head> { let (d, v) = read(n)?; field::read_head(&d, v).with_context(|| n.to_string()) };
             let mbase = h("head_mr1_base_000_m_full+hi")?;
             let fbase = h("head_fr1_base_000_m_full+hi")?;
-            let lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
-            let jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
+            let mut lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
+            let mut jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
+            // --face <played face> --face-own <the lead's own face> (developer, 1.2.2-dev.742): the played lead's head
+            // takes the change that face makes to the shared base head, so styles fit a face another mod gave the lead
+            if let (Some(face_file), Some(own)) = (arg(&args, "--face"), arg(&args, "--face-own")) {
+                let male_face = std::fs::read_to_string(&face_file)?.lines().next().unwrap_or("").contains("model 1545B75D");
+                let (name, skel) = if male_face { ("head_mr1_base_000_m_full+hi", &male) } else { ("head_fr1_base_000_m_full+hi", &female) };
+                let (d, v) = read(name)?;
+                let (now, before) = (skinned_base_head(&d, v, skel, &face_file)?, skinned_base_head(&d, v, skel, &own)?);
+                if male_face { jason = jason.moved(&before, &now); } else { lucia = lucia.moved(&before, &now); }
+                eprintln!("played face {face_file}: {}'s head moved by it", if male_face { "Jason" } else { "Lucia" });
+            }
             let t1 = head_move(&male, &female);
             let t2 = head_move(&female, &male);
             Ok((Field::new(&mbase, &lucia, [t1[3][0], t1[3][1], t1[3][2]])?, Field::new(&fbase, &jason, [t2[3][0], t2[3][1], t2[3][2]])?,
@@ -1344,8 +1357,9 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}",
-        arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
+    let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}{}",
+        arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"),
+        arg(&args, "--face").map(|f| format!(" face={f}")).unwrap_or_default());
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
     {
