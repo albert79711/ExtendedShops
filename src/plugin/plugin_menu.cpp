@@ -1488,8 +1488,18 @@ void gui_main_tick(double dt)
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))
         gui_do(in);
     pause_entry_tick();
-    if (!extshops::gui_is_open())
+    if (!extshops::gui_is_open()) {
+        // dev.1112 (Nico 2026-12-17, LarpCity: the window from the pause menu came up empty): there the window opens
+        // while this tick stands still, so its pages must be there before it opens; built every 2 s while closed
+        static double idle = 0.0;
+        if ((idle += dt) < 2.0)
+            return;
+        idle = 0.0;
+        extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(),
+                                      g_random.pad_toggle == 0 ? std::string() : random_pad_text());
+        extshops::gui_set_content("ExtendedShops", kVersion, build_gui_pages(extshops::gui_in_setup()));
         return;
+    }
     // a running conversion's progress
     if (extshops::convert_running()) {
         static double read = 0.0;
