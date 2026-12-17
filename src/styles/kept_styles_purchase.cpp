@@ -951,7 +951,7 @@ void before_look_kits_fetched(uint32_t coll)
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
-    tie_hair_in_look(coll);
+    tie_hair_in_look(coll, false);
     static std::atomic<int> lines{0};
     if (in && age < 15000 && lines.fetch_add(1) < 60)
         log("look %08X: its kits are read %llu ms after the purchase of %08X: %s (%zu looked for)", coll,
@@ -1068,7 +1068,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
 // looks the preview hook never saw (dev.136 log: the look-kits hook did not fire for them, hair and beard came back).
-void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll); }
+void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll, true); }
 
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {

@@ -31,6 +31,15 @@ std::atomic<uint32_t> g_tied_model{0}; // ... and for which character
 std::atomic<uint32_t> g_last_dressed_look{0};
 std::atomic<uint64_t> g_last_dressed_ms{0};
 std::atomic<int> g_last_dressed_tie{0}; // 0 left as it was, 1 tied hair put in, 2 own hair put in
+// 1.2.2-dev.781 (dev.496 log 19:26:58.477): the studio put a look on its ped that got the tied hair right before, yet
+// the ped wore the own hair 200 ms later. The game hands _ADD_INVENTORY_ITEM_TO_PED the kits it read from the look
+// earlier, so a look read before the hair was tied keeps the own hair whatever the mod changes in it later. When each
+// look's kits were last read and in which state, to name it in the dev line.
+struct KitsRead {
+    uint64_t ms = 0;
+    int tie = 0; // as g_last_dressed_tie
+};
+std::unordered_map<uint32_t, KitsRead> g_kits_read; // guarded by g_tied_mutex
 
 // The beard taken off together with the hair while it is tied back (it hides chin and neck tattoos alike), and whose
 // it is: back on with the own hair.
@@ -430,13 +439,45 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
     return true;
 }
 
+// Research line (developer only): the look the game dressed a ped with last, and when and how its kits were read.
+// Right after the switch the own hair is expected and not told.
+void tell_where_own_hair_came_from(const char* who, uint64_t now)
+{
+    static const char* const kTie[] = {"left as it was", "tied hair put in", "own hair put in"};
+    const uint32_t look = g_last_dressed_look.load(std::memory_order_relaxed);
+    const uint64_t at = g_last_dressed_ms.load(std::memory_order_relaxed);
+    KitsRead read{};
+    bool seen = false;
+    {
+        std::lock_guard<SafeMutex> g(g_tied_mutex);
+        if (const auto it = g_kits_read.find(look); it != g_kits_read.end()) {
+            read = it->second;
+            seen = true;
+        }
+    }
+    char kits[96];
+    if (seen)
+        std::snprintf(kits, sizeof kits, "its kits read %llu ms ago (%s)",
+                      static_cast<unsigned long long>(now - read.ms), kTie[read.tie]);
+    else
+        std::snprintf(kits, sizeof kits, "its kits never read through the hook");
+    log("dev: tied-back hair: %s wore hair it should not; last look the game dressed a ped with: %08X, %llu ms ago "
+        "(%s), %s; focus on %s",
+        who, look, static_cast<unsigned long long>(at ? now - at : 0), kTie[g_last_dressed_tie.load()], kits,
+        studio_tile_focused() ? "a tile" : "a menu row");
+}
+
 void hair_ensure(EntityHandle ped, uint32_t model)
 {
     if (g_state != Dress::Idle)
         return;
     static uint64_t checked = 0;
     const uint64_t now = GetTickCount64();
-    if (now - checked < 150)
+    // For a second after the game dressed a ped, every tick looks: a look whose kits were read before the hair was
+    // tied brings the own hair back (dev.496 log 19:26:58), and every tick it stays on is seen.
+    const uint64_t dressed = g_last_dressed_ms.load(std::memory_order_relaxed);
+    const bool just_dressed = dressed && now - dressed < 1000;
+    if (!just_dressed && now - checked < 150)
         return;
     checked = now;
     const std::vector<uint32_t> tied_kits = tied_kits_configured(model);
@@ -562,8 +603,9 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             missing = true;
         }
         static uint64_t last_swap[2] = {0, 0};
-        if (now - last_swap[i] < 400)
-            continue; // the look of the last swap may still be loading on that ped
+        // The look of the last swap may still be loading on that ped; a look the game put on since then replaced it.
+        if (now - last_swap[i] < 400 && dressed <= last_swap[i])
+            continue;
         last_swap[i] = now;
         std::string a, b;
         for (uint32_t k : *t.want) {
@@ -582,15 +624,8 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         log("tied-back hair %s: %s gets%s%s, off:%s (%s%s)", tied ? "on" : "off", t.name, a.c_str(),
             missing ? "" : " (already on)", b.empty() ? " none" : b.c_str(), ok ? "look handed to the game" : "FAILED",
             beside && ok ? ", beside the first" : "");
-        if (tied && !off.empty()) {
-            static const char* const kTie[] = {"left as it was", "tied hair put in", "own hair put in"};
-            const uint64_t at = g_last_dressed_ms.load(std::memory_order_relaxed);
-            log("dev: tied-back hair: %s wore hair it should not; last look the game dressed a ped with: %08X, %llu ms "
-                "ago (%s)",
-                t.name, g_last_dressed_look.load(std::memory_order_relaxed),
-                static_cast<unsigned long long>(at ? now - at : 0),
-                kTie[g_last_dressed_tie.load(std::memory_order_relaxed)]);
-        }
+        if (tied && !off.empty() && now - g_switched_ms.load(std::memory_order_relaxed) >= 2000)
+            tell_where_own_hair_came_from(t.name, now);
         if (ok && !beside) {
             if (!switched)
                 return; // one look at a time
@@ -1131,23 +1166,52 @@ void tie_hair_in_preview(uint32_t coll, FilledCollection& filled)
 // no _INSERT_OUTFIT_COLLECTION_ITEM had touched, so it held the own hair and beard and hair_ensure had to take them
 // off again a moment later ("studio's ped gets 1DB87671, off: A0803A27 00B91C72" at 32.568, 35.790, 36.877). Every
 // look whose kits the game reads to dress a ped now gets the wanted hair first, like the previews.
-void tie_hair_in_look(uint32_t coll)
+namespace {
+
+// What tie_hair_in_look does with a look now: 0 leaves it, 1 puts the tied hair in, 2 the own hair.
+int tie_state_for_look(uint32_t model)
 {
-    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    if (coll) {
-        g_last_dressed_look.store(coll, std::memory_order_relaxed);
-        g_last_dressed_ms.store(GetTickCount64(), std::memory_order_relaxed);
-        g_last_dressed_tie.store(0, std::memory_order_relaxed);
-    }
-    if (!coll || g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !studio_menu_open() ||
+    if (g_dressing.load(std::memory_order_relaxed) || !tie_zone_open() || !studio_menu_open() ||
         g_tied_model.load(std::memory_order_relaxed) != model || !outfit_calls_ready())
-        return;
-    if (!tied_hair_item(model)) {
-        own_hair_into_preview(coll, model);
-        g_last_dressed_tie.store(2, std::memory_order_relaxed);
+        return 0;
+    return tied_hair_item(model) ? 1 : 2;
+}
+
+void note_look_use(uint32_t coll, bool dressing, int tie)
+{
+    const uint64_t now = GetTickCount64();
+    if (dressing) {
+        g_last_dressed_look.store(coll, std::memory_order_relaxed);
+        g_last_dressed_tie.store(tie, std::memory_order_relaxed);
+        g_last_dressed_ms.store(now, std::memory_order_relaxed);
         return;
     }
-    g_last_dressed_tie.store(1, std::memory_order_relaxed);
+    std::lock_guard<SafeMutex> g(g_tied_mutex);
+    if (g_kits_read.size() > 512)
+        g_kits_read.clear(); // the studio's looks of one visit are far fewer; old ones are released
+    g_kits_read[coll] = KitsRead{now, tie};
+}
+
+} // namespace
+
+// 1.1.0-dev.135 (Nico 2026-12-15 17:16, dev.134: still flickering). The look the studio finally puts on its ped is
+// not always one of the previews the mod filled: at 17:16:34.544 / 38.889 the game dressed with look 001D0052, which
+// no _INSERT_OUTFIT_COLLECTION_ITEM had touched, so it held the own hair and beard and hair_ensure had to take them
+// off again a moment later ("studio's ped gets 1DB87671, off: A0803A27 00B91C72" at 32.568, 35.790, 36.877). Every
+// look whose kits the game reads to dress a ped now gets the wanted hair first, like the previews.
+void tie_hair_in_look(uint32_t coll, bool dressing)
+{
+    if (!coll)
+        return;
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const int tie = tie_state_for_look(model);
+    note_look_use(coll, dressing, tie);
+    if (tie == 0)
+        return;
+    if (tie == 2) {
+        own_hair_into_preview(coll, model);
+        return;
+    }
     const std::vector<uint32_t> tied = tied_hair_kits(model);
     is_hair_kit(0); // makes the list once
     std::vector<uint32_t> out;
