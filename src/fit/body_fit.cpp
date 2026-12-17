@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "fit/body_fit_internal.hpp"
 #include "fit/convert.hpp"
+#include "game/game_call_mark.hpp"
 
 namespace extshops {
 
@@ -381,6 +382,7 @@ namespace {
 // 0xFFFFFFFF.
 uint32_t register_model_file(const char* path, uint32_t& raw)
 {
+    GameCallMark mark("fit", "copies: model file registered");
     raw = raw_entry(path);
     uint32_t str = 0xFFFFFFFF;
     if (raw != 0xFFFF)
@@ -392,6 +394,7 @@ uint32_t register_model_file(const char* path, uint32_t& raw)
 // with the file's name key from its device, then SetObjectHandle 0x5561790 and SetResourceFlag 0x55AEC40.
 uint32_t add_strand_slot(uint64_t h, const char* path, uint32_t& raw)
 {
+    GameCallMark mark("fit", "copies: strand file registered", h);
     raw = raw_entry(path);
     uint32_t str = str_of(h, 88);
     void* module = reinterpret_cast<void* (*)(uint32_t)>(g_base + 0x55AEC90)(88);
