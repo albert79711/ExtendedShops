@@ -473,13 +473,15 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
 // the visit counted as shown and not bought: Vicki's nails 614A8CEF (put on by another mod) were taken off the
 // player and the shop's ped every 2 s, which put the ped's look on anew and left every hairstyle tile of the
 // barber on the hair worn (12-17).
-std::vector<uint32_t> g_worn_before_visit;
+std::vector<uint32_t> g_worn_before_visit; // guarded by g_worn_before_visit_mutex (the preview hook reads it)
+SafeMutex g_worn_before_visit_mutex;
 
 // How long after the shop showed a style it still counts as shown in that visit
 constexpr uint64_t kVisitMs = 10 * 60 * 1000;
 
 bool was_worn_before_visit(uint32_t kit)
 {
+    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     return std::find(g_worn_before_visit.begin(), g_worn_before_visit.end(), kit) != g_worn_before_visit.end();
 }
 
@@ -534,8 +536,10 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
     if (static uint64_t read = 0; ms_since_last_preview() >= kVisitMs && now - read >= 1000 && ped.valid()) {
         read = now;
         std::vector<uint32_t> on, parts;
-        if (ped_worn_kits(ped, on, parts))
+        if (ped_worn_kits(ped, on, parts)) {
+            std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
             g_worn_before_visit = std::move(on);
+        }
     }
     if (g_state != Dress::Idle || now - checked < 300 || !model || !ped.valid())
         return;
@@ -932,13 +936,17 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
 }
 } // namespace kept_styles_parts
 
+bool worn_as_visit_began(uint32_t kit) { return was_worn_before_visit(kit); }
+
 void worn_before_visit_hand_over(std::vector<uint64_t>& out)
 {
+    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     out.assign(g_worn_before_visit.begin(), g_worn_before_visit.end());
 }
 
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in)
 {
+    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     g_worn_before_visit.assign(in.begin(), in.end());
     return in.size();
 }

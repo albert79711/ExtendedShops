@@ -861,7 +861,8 @@ void owed_hair_hand_over(std::vector<uint64_t>& out);             // hot reload:
 size_t owed_hair_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many kits
 void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload: styles taken off in the last seconds
 size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-void worn_before_visit_hand_over(std::vector<uint64_t>& out);     // hot reload: the look worn as the shop visit began
+bool worn_as_visit_began(uint32_t kit);                       // the player wore it as the shop visit began (any thread)
+void worn_before_visit_hand_over(std::vector<uint64_t>& out); // hot reload: the look worn as the shop visit began
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;
