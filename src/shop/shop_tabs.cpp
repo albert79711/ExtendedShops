@@ -36,15 +36,17 @@ struct NodeList {
     uint16_t* count; // where the count lies (the capacity follows it)
 };
 
+// The walks below look at every node of a shop tree, many times while the mod adds its tabs: regions are asked about
+// once (readable_remembered), a VirtualQuery per node made the first shop open after a load take 24 ms here (dev.611).
 bool list_ok(const NodeList& l)
 {
-    return *l.count <= kMostChildren && (*l.count == 0 || readable(*l.nodes, *l.count * sizeof(void*)));
+    return *l.count <= kMostChildren && (*l.count == 0 || readable_remembered(*l.nodes, *l.count * sizeof(void*)));
 }
 
 uint8_t* node_at(const NodeList& l, uint16_t i)
 {
     auto* node = reinterpret_cast<uint8_t**>(*l.nodes)[i];
-    return readable(node, kNodeBytes) ? node : nullptr;
+    return readable_remembered(node, kNodeBytes) ? node : nullptr;
 }
 
 // The list that holds a node with this key, searched from `l` downwards; `index` gets the node's place in it.
@@ -174,7 +176,7 @@ void collect(uint8_t* node, int depth, std::vector<TabItem>& items, std::vector<
         nodes->push_back(key_of(node));
     const auto* list = *reinterpret_cast<const TabItem* const*>(node + 0x28);
     const uint16_t count = item_count(node);
-    if (list && count && count <= 1024 && readable(list, count * sizeof(TabItem)))
+    if (list && count && count <= 1024 && readable_remembered(list, count * sizeof(TabItem)))
         items.insert(items.end(), list, list + count);
     const NodeList children = children_of(node);
     if (!list_ok(children))
