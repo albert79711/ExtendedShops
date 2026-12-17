@@ -12,6 +12,7 @@
 #include <cstring>
 
 #include "game/hook_count.hpp"
+#include "dev/sound_probe.hpp"
 #include "game/process_end.hpp"
 #include "game/game_call_mark.hpp"
 
@@ -505,6 +506,7 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
     r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;
     hook_layout_research(image_base, r);
+    r.installed += hook_sound_probe(image_base, r.details); // developer research, off unless enabled
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
     r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
                              &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
