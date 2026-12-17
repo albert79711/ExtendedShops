@@ -85,13 +85,11 @@ const wchar_t* const kSaveWarning =
     L"Before you remove it: in the game, take off every mod style (barber: Remove Mod Styles) and save. A save made "
     L"while mod styles are worn can load with a wrong or broken look without the mod.";
 const wchar_t* const kRepoUrl = L"https://github.com/iMex6K/ExtendedShops";
-// The separate uninstaller the installer puts next to the mod (and lists in Windows' Apps & features).
+// The uninstaller the installer puts next to the mod (and lists in Windows' Apps & features): a copy of the Setup
+// itself, which removes instead of installing when its file name says "Uninstall". No second program is built into
+// the Setup (virus scanners count an .exe carried inside an .exe as a dropper).
 const wchar_t* const kUninstallerRel = L"plugins\\ExtendedShops\\Uninstall ExtendedShops.exe";
-#ifdef ES_UNINSTALLER
-constexpr bool kIsUninstaller = true;
-#else
-constexpr bool kIsUninstaller = false;
-#endif
+bool g_is_uninstaller = false;  // set first thing in wWinMain
 const char* const kMinVise = "0.5.0";  // the pause-menu row and key input need VISE 0.5.0
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
@@ -1769,7 +1767,7 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
     if (files_ok) {
         // The uninstaller goes next to the mod and into Apps & features; installed.txt lists what was put here,
         // so the uninstaller (which carries no mod files) knows what to take away.
-        std::string uninst = load_resource(IDR_UNINSTALLER);
+        std::string uninst = read_file(self_path(), 512u << 20);  // the Setup itself, see kUninstallerRel
         std::wstring err;
         DWORD size_kb = 0;
         for (const auto& f : g_payload) size_kb += DWORD(f.size / 1024);
@@ -2242,7 +2240,7 @@ struct App {
     Fader show_fade, shot_fade;
     std::wstring preselect;    // uninstaller: the folder it was started for (--folder)
     bool relaunched = false;   // uninstaller: this is the copy in %TEMP% (the next Setup or uninstaller removes it)
-    bool intro = !kIsUninstaller;  // logo intro at start; a click or key skips it
+    bool intro = true;  // logo intro at start (not in the uninstaller); a click or key skips it
     DWORD intro_start = 0;
     std::string clip;                     // intro clip (make_intro.py), frames as JPEG
     std::vector<std::pair<size_t, size_t>> clip_frames;  // offset, size in clip
@@ -2690,7 +2688,7 @@ void slide_picture(Graphics& gc, Fader& f, Image* want, const RectF& r, float ra
 constexpr float kSidebarW = 250;   // logical px
 constexpr float kBarH = 76;        // action bar under the content
 constexpr float kPad = 40;         // content padding
-constexpr float kShowW = kIsUninstaller ? 0 : 380;  // showcase column on the right, full height (installer only)
+float show_w() { return g_is_uninstaller ? 0 : 380; }  // showcase column on the right, full height (installer only)
 constexpr float kLogoW = 200;      // the logo at the top of the sidebar
 
 struct Content {
@@ -2699,7 +2697,7 @@ struct Content {
 
 Content content_area(float W, float H) {
     float x = g.s(kSidebarW + kPad);
-    return {x, g.s(34), W - x - g.s(kShowW + kPad), H - g.s(kBarH) - g.s(34) - g.s(24)};
+    return {x, g.s(34), W - x - g.s(show_w() + kPad), H - g.s(kBarH) - g.s(34) - g.s(24)};
 }
 
 // Status plate (optional), the marker title and a line under it; returns where the page goes on.
@@ -2817,12 +2815,12 @@ void draw_sidebar(Graphics& gc, float H) {
 
     // Quiet links and the version at the bottom.
     float x = g.s(25), ly = H - g.s(22) - g.s(18);
-    text(gc, std::wstring(kIsUninstaller ? L"Uninstall " : L"Setup ") + kVersion, g_fonts.meta.get(), kMuted,
+    text(gc, std::wstring(g_is_uninstaller ? L"Uninstall " : L"Setup ") + kVersion, g_fonts.meta.get(), kMuted,
          RectF(x, ly, W - x * 2, g.s(18)), StringAlignmentNear, StringAlignmentCenter, true);
     ly -= g.s(44);
     link(gc, RectF(x, ly, W - x * 2, g.s(28)), L"Project page on GitHub", HOT_REPO);
     link(gc, RectF(x, ly - g.s(30), W - x * 2, g.s(28)), L"Report a problem on GitHub", HOT_ISSUE);
-    if (!kIsUninstaller && g.page == PAGE_FOLDER)  // the player's own runners.ini: tested, save folders, names
+    if (!g_is_uninstaller && g.page == PAGE_FOLDER)  // the player's own runners.ini: tested, save folders, names
         link(gc, RectF(x, ly - g.s(60), W - x * 2, g.s(28)), L"Runner settings (runners.ini)", HOT_OWN_RUNNERS);
 }
 
@@ -2831,7 +2829,7 @@ void draw_sidebar(Graphics& gc, float H) {
 // The page's hero street with its person (images/hero.jpg, make_look.py) over the page's width, its edges slanted, the
 // ground cutting in under it as on the mod's page. Returns its bottom.
 float draw_hero(Graphics& gc, float W) {
-    float x = g.s(kSidebarW), w = W - x - g.s(kShowW), top = g.s(20);
+    float x = g.s(kSidebarW), w = W - x - g.s(show_w()), top = g.s(20);
     float h = std::min(w / 2.5f, g.s(250));  // lower than the draft: the shop shots under it stay whole
     RectF r(x, top, w, h);
     if (Bitmap* b = cover(g.pics[PIC_HERO].get(), (int)w, (int)h)) {
@@ -2928,8 +2926,8 @@ void tick_progress();
 
 // Right column, full height: the pictures change by themselves, each with a line about a feature.
 void draw_showcase(Graphics& gc, float W, float H) {
-    if (kShowW <= 0) return;
-    RectF r(W - g.s(kShowW), 0, g.s(kShowW), H);
+    if (show_w() <= 0) return;
+    RectF r(W - g.s(show_w()), 0, g.s(show_w()), H);
     const Slide& sl = kSlides[g.slide];
     slide_picture(gc, g.show_fade, g.pics[PIC_G0 + g.slide].get(), r, 0);
     // Caption over the full width at the bottom; its top edge is a bar that fills up until the next picture.
@@ -3218,7 +3216,7 @@ void draw_overview(Graphics& gc, float W, float H) {
 // Action bar: the main action on the right, back/secondary next to it.
 void draw_bar(Graphics& gc, float W, float H) {
     float x0 = g.s(kSidebarW), by = H - g.s(kBarH);
-    W -= g.s(kShowW);
+    W -= g.s(show_w());
     SolidBrush bar(kBarBg);
     gc.FillRectangle(&bar, RectF(x0, by, W - x0, g.s(kBarH)));
     float bh = g.s(42), y = by + (g.s(kBarH) - bh) / 2;
@@ -3744,7 +3742,7 @@ void paint(HDC hdc, const RECT& rc) {
 
 void tick_progress() {
     if (update_popup_open() || saves_popup_open()) return;  // the bar sits under the dimmed page
-    if (kShowW <= 0 || g.show_fade.from || g.progress_rect.Width <= 0) return;
+    if (show_w() <= 0 || g.show_fade.from || g.progress_rect.Width <= 0) return;
     RECT rc;
     GetClientRect(g.hwnd, &rc);
     if (g_back.w != rc.right || g_back.h != rc.bottom) return;
@@ -3834,7 +3832,7 @@ void start_scan() {
     // Keep what the user added by hand.
     std::thread([online, hwnd = g.hwnd]() {
         RunnerList list = build_runner_list(online);
-        if (online && !kIsUninstaller) list.vise_latest = vise_release().version;
+        if (online && !g_is_uninstaller) list.vise_latest = vise_release().version;
         Finder f(list);
         auto* result = new std::pair<RunnerList, std::vector<Runner>>(list, f.run());
         PostMessageW(hwnd, WM_APP_SCANNED, 0, reinterpret_cast<LPARAM>(result));
@@ -4676,7 +4674,7 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if (g.hover == HOT_SHOW) g.slide_start = std::min(g.slide_start + dt, now);
                 if (g.hover == HOT_SHOT) g.shot_start = std::min(g.shot_start + dt, now);
                 bool changed = false;
-                if (now - g.slide_start >= kSlideMs && kShowW > 0) {
+                if (now - g.slide_start >= kSlideMs && show_w() > 0) {
                     g.slide = (g.slide + 1) % kSlideCount;
                     g.slide_start = now;
                     changed = true;
@@ -4943,8 +4941,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     bool cli = argc >= 2 && (std::wstring(argv[1]) == L"--scan" || std::wstring(argv[1]) == L"--install" ||
                              std::wstring(argv[1]) == L"--uninstall" || std::wstring(argv[1]) == L"--update-after");
+    std::wstring own_name = lower(self_path().substr(self_path().find_last_of(L'\\') + 1));
+    g_is_uninstaller = own_name.find(L"uninstall") != std::wstring::npos;
+    g.intro = !g_is_uninstaller;
     remove_old_uninstaller_copies();
-    if (kIsUninstaller) {
+    if (g_is_uninstaller) {
         for (int i = 1; i < argc; ++i) {
             std::wstring a = argv[i];
             if (a == L"--folder" && i + 1 < argc) g.preselect = argv[++i];
@@ -4994,7 +4995,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     {
         load_fonts();
         g.pics[PIC_LOGO] = image_from_resource(IDR_LOGO);
-        if (!kIsUninstaller) {
+        if (!g_is_uninstaller) {
             g.pics[PIC_HERO] = image_from_resource(IDR_HERO);
             g.pics[PIC_ES_ICON] = image_from_resource(IDR_ES_ICON);
             for (int i = 0; i < kSlideCount; ++i) g.pics[PIC_G0 + i] = image_from_resource(IDR_G0 + i);
@@ -5021,14 +5022,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
 
         // WS_CLIPCHILDREN: the window's own drawing leaves the save folder field alone
         DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
-        RECT r{0, 0, (LONG)g.s(kIsUninstaller ? 900 : 1400), (LONG)g.s(kIsUninstaller ? 700 : 920)};
+        RECT r{0, 0, (LONG)g.s(g_is_uninstaller ? 900 : 1400), (LONG)g.s(g_is_uninstaller ? 700 : 920)};
         AdjustWindowRect(&r, style, FALSE);
         int w = r.right - r.left, h = r.bottom - r.top;
         RECT work;
         SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
         h = std::min<int>(h, work.bottom - work.top);  // small or scaled screens: the pages shrink to fit
         w = std::min<int>(w, work.right - work.left);
-        std::wstring title = kIsUninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
+        std::wstring title = g_is_uninstaller ? std::wstring(L"Uninstall ExtendedShops") : std::wstring(L"ExtendedShops ") + kVersion + L" Setup";
         g.hwnd = CreateWindowExW(0, wc.lpszClassName, title.c_str(), style, work.left + (work.right - work.left - w) / 2,
                                  work.top + (work.bottom - work.top - h) / 2, w, h, nullptr, nullptr, inst, nullptr);
         // Dark title bar on Windows 10 20H1+ / 11 (attribute 20); ignored elsewhere.
@@ -5040,14 +5041,14 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
             }
         }
         ShowWindow(g.hwnd, show);
-        if (!kIsUninstaller) {
+        if (!g_is_uninstaller) {
             g.intro_start = g.last_tick = g.slide_start = GetTickCount();
             SetTimer(g.hwnd, kSlideTimer, 33, nullptr);
             SetTimer(g.hwnd, kIntroTimer, 15, nullptr);
         }
         UpdateWindow(g.hwnd);
         start_scan();  // runs while the user reads the first pages, so the folder list is ready
-        if (!kIsUninstaller && update_check_wanted(argc, argv)) start_update_check();
+        if (!g_is_uninstaller && update_check_wanted(argc, argv)) start_update_check();
 
         MSG m;
         while (GetMessageW(&m, nullptr, 0, 0) > 0) {
