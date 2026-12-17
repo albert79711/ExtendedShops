@@ -114,7 +114,12 @@ struct Repl {
     // Listed by a conversion that ended while the game runs: a slot the game has loaded keeps the old
     // shape until it streams again, so worn styles using it are taken off until the slot is free (no restart)
     bool fresh = false;
+    // A new file for a slot that streams the old one (a face set's part fitted while the game runs): the slot goes
+    // back to the game's own file when it is free, then takes this one
+    std::string next_path;
 };
+// The slot of r streams r.next_path from its next load on, once the game lets go of it; false while it holds it
+bool take_next_path(Repl& r);
 bool never_swap(const char* path);
 extern std::vector<Repl> g_repl;
 extern size_t g_repl_of_model_n;

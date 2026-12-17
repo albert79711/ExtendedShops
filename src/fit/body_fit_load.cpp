@@ -194,11 +194,11 @@ void add_lines_now(const std::vector<std::pair<std::string, bool>>& lines) // g_
             ++added;
         } else {
             Repl& o = g_repl[it->second];
-            if (o.path != r.path && !o.ours) {
-                o.path = r.path;
-                o.raw = 0xFFFF;
-                g_model_repl_size = SIZE_MAX; // the model a strand part belongs to follows its file name
-                g_repl_stems_n = size_t(-1);
+            if (o.path != r.path) {
+                // a slot that streams the old file takes the new one once the game lets go of it (a face set's
+                // parts come in while the run goes, Nico 12-17)
+                o.next_path = r.path;
+                take_next_path(o);
             }
             o.failed = false;
             o.fresh = true;

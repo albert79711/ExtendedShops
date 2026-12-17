@@ -30,6 +30,8 @@ Restart needed: no
 - Faces another mod gave Jason or Lucia are listed there too, so their styles can be fitted before playing
 - A face from another mod: the mod asks once whether to fit the styles to it, then does it in the background;
   the new Faces page of the mod menu lists every face, its state and a start
+- Styles fitted to a new face are worn as soon as each is done, not only at the end; a shop tile says when its
+  style is not fitted to the face you wear yet, or when the game still shows its old shape
 
 ### Shops
 
