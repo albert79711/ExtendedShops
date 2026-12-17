@@ -21,6 +21,13 @@ Restart needed: no
 
 - A notice with a spinner shows while an NPC style loads for its preview
 
+### Updates and Setup
+
+- The Setup shows an Overview before it installs: every other mod in the runner folder and whether it works with
+  ExtendedShops, and what is in the way (the game still running, no write access, too little space)
+- The Setup shows when a newer VISE is out and can update it
+- The Setup checks its own files before it installs them
+
 ### Bug Fixes
 
 - **Shops**

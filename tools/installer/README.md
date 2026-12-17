@@ -12,11 +12,24 @@ each with a line about a feature (click for the next one, the mouse on it holds 
    "Add folder" for any other folder and "Search again". Each row shows the runner, its path, its VISE version
    (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
    in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
-   When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too.
-3. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
+   When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too. A VISE older than the newest
+   on GitHub shows "<newest> is out" next to its version.
+3. **Overview**: before anything changes, per ticked runner:
+   - what stops the install, marked "Before Install": the runner or the converter (`esconvert.exe`) running from the
+     folder, no write access (with the fix: Program Files needs "Run as administrator", Windows' Controlled folder
+     access needs the Setup allowed), too little space for the mod and the save backup. **Install** stays off until
+     **Check again** finds nothing in the way, and Install looks once more itself;
+   - VISE: installed when missing or too old, and an **Update VISE to <newest>** tick (off by default) when GitHub has
+     a newer one;
+   - every other mod in the folder, the way its loader sees it: `.asi` in `plugins\` (VISE), `.luau` in `scripts\`
+     (VISE's Luau), `.dll`/`.asi` in `mods\` (larp's own loader), `.asi` next to the runner, and an Ultimate ASI
+     Loader (`dinput8.dll`, `version.dll`, ... that would load the mod a second time). Each is shown as works
+     ([`mods.ini`](mods.ini)), clashes ([`conflicts.ini`](conflicts.ini), stray copies of the mod, an ASI loader) or
+     not tested.
+4. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
    Failed lines say what went wrong.
-4. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
-   the installer in place with the right size; the installed version; other mods known to get in the way
+5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
+   the installer in place with the right SHA-256; the installed version; other mods known to get in the way
    ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
    Orange crosses keep the mod from working, orange "!" lines are notes. "Install log" goes back to step 3,
    "Save backups" opens the backup folder.
@@ -78,7 +91,8 @@ for the shop shots, never stretched) and fade into each other.
 Like other Windows programs, the mod comes with its own uninstaller. The installer writes
 `plugins\ExtendedShops\Uninstall ExtendedShops.exe` into each runner folder and lists it in Windows'
 **Apps & features** as "ExtendedShops (<runner>)" (per user, under `HKCU\...\Uninstall\ExtendedShops_<hash>`, no admin
-rights). The uninstaller is the same program built with `-DES_UNINSTALLER`: no mod files, no pictures, about 600 KB.
+rights). The uninstaller is a copy of the Setup itself: a file name with "Uninstall" in it makes it remove instead of
+install (no second .exe built into the Setup, which virus scanners count as a dropper).
 Started from Apps & features or from the mod folder, it ticks that runner; it can also remove from any other runner
 it finds. It runs from a copy in `%TEMP%` (a running .exe can't delete itself); the next start of the Setup or the
 uninstaller removes such copies (no hidden `cmd ... del` after the exit: virus scanners count that as malware).
@@ -97,11 +111,15 @@ Everything removed goes to the Recycle Bin, and the Apps & features entry is rem
 VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
 or one older than 0.5.0, it asks the GitHub API for the newest release, downloads the
 `VISE-Runner-Bundle-<ver>-windows-x64.zip`, unpacks it (Windows' `tar.exe`, in Windows 10 1803 and later; no PowerShell), checks every
-file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"`.
+file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"` in a
+minimized window (not a hidden one). The Overview's **Update VISE** tick does the same for a VISE that works but is
+older than the newest; ExtendedShops runs on every VISE from 0.5.0 on (tested up to 0.7.1).
 That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
 with `xinput1_4.dll.off` is left alone.
 
-The mod's files are built into the .exe, so it is a single download.
+The mod's files are built into the .exe, so it is a single download. `pack_payload.py` stores each with its SHA-256;
+the Setup checks them all at start (a damaged download installs nothing) and the Check page compares the written
+files by hash. Only one Setup window runs at a time; a second start brings it to the front.
 
 ## What it does to a runner folder
 
@@ -164,6 +182,13 @@ Check page). It is read the same three ways as `runners.ini`. Only add what is k
 The mod has the same file built in (`src/plugin/install_check_lists.cpp`, `.incbin`): its **Install** page and
 `logs\install_check.txt` list the same clashes in the game, and a clash found for the first time is told in a message
 to click away. A change here reaches the setup at once (from `main`) and the mod with its next build.
+
+## Mods known to work: `mods.ini`
+
+[`mods.ini`](mods.ini) has the same form as `conflicts.ini`, with `works = yes` in each section; `why =` is optional.
+The Overview shows these mods as working with ExtendedShops. It is read the same three ways (built in, `main`, a
+copy next to the Setup). Add a mod only once it was tried together with ExtendedShops. The mod itself does not read
+this file.
 
 ## Building
 
