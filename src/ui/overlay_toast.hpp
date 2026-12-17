@@ -30,6 +30,11 @@ enum class OverlayTone : unsigned char { Info, Done, Problem };
 // at once. Up to four messages show at a time, stacked from the corner.
 bool overlay_show(const std::string& title, const std::string& line, float seconds, const std::string& key = {},
                   OverlayTone tone = OverlayTone::Info);
+// A busy message: the card with a spinner around the icon while something loads, for `key` (not empty), up until
+// overlay_busy_clear(key). It goes up only if the wait lasts longer than a moment (a clear before that shows nothing),
+// a newer one with the same key changes its text, and it goes by itself after two minutes if nobody clears it.
+bool overlay_busy(const std::string& key, const std::string& title, const std::string& line);
+void overlay_busy_clear(const std::string& key);
 // A list ('\n' between entries) in a smaller font, for `seconds`; queued like any message.
 // overlay_hold(true) makes every message wait until one sent with overlay_show_first went up (the
 // "loaded" message at game start comes first); overlay_hold(false) lets them go without it.
