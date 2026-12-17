@@ -249,6 +249,11 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
         std::fprintf(f, " |");
         for (float v : b.now)
             std::fprintf(f, " %.4f", v);
+        if (b.has_after && all) {
+            std::fprintf(f, " | after");
+            for (float v : b.after)
+                std::fprintf(f, " %.4f", v);
+        }
         std::fprintf(f, "%s\n", moved ? " *" : "");
     }
     std::fprintf(f, "\n");

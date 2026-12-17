@@ -152,6 +152,10 @@ struct BonePose {
     uint32_t hash = 0; // 0: no skeleton piece names this pose (its data was not readable)
     float rest[10] = {};
     float now[10] = {};
+    // What follows the local poses (Modmee checks room for 2n + 1 entries of 0x30 bytes): read as the entry of the
+    // same index after them, to find out whether it is the bone's matrix in the ped's space (3 x 4 floats).
+    float after[12] = {};
+    bool has_after = false;
 };
 struct SkeletonReading {
     uintptr_t ped = 0, player_ped = 0, skeleton = 0, data = 0;

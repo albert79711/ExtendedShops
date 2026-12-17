@@ -820,6 +820,12 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
     out.bones.resize(count);
     for (uint32_t i = 0; i < count; ++i)
         read_pose(pose + i * kPoseStride, out.bones[i].now);
+    const uint8_t* after = pose + size_t(count) * kPoseStride;
+    if (count == out.pose_count && readable_remembered(after, size_t(count + 1) * kPoseStride))
+        for (uint32_t i = 0; i < count; ++i) {
+            std::memcpy(out.bones[i].after, after + i * kPoseStride, sizeof out.bones[i].after);
+            out.bones[i].has_after = true;
+        }
     read_bone_names(skeleton, out);
     return true;
 }
