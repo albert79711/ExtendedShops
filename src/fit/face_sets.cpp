@@ -39,6 +39,7 @@ std::set<uint32_t> g_written; // faces written this session (own faces as 1 and 
 std::set<uint32_t> g_failed;  // sets whose run ended with an error this session: not started again
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
+int g_run_rig = 0;
 uint64_t g_last_ms = 0;
 double g_shown = 0.0;
 TimeLeft g_time_left; // of the face run under way
@@ -146,6 +147,7 @@ void start_run(int rig, uint32_t head)
     if (!g_run)
         return; // another run is going: tried again at the next settled face check
     g_run_head = head;
+    g_run_rig = rig;
     g_shown = 0.0;
     log("fitting the styles to face " + narrow(hex(head)) + " started");
 }
@@ -154,8 +156,9 @@ void tell_progress()
 {
     ConvertProgress p;
     const bool have = read_convert_progress(set_dir(g_run_head), p);
-    // a spinner and the time left like the run of all styles (Nico 12-17)
-    overlay_busy(kProgressKey, "Fitting styles to this face",
+    // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
+    const std::string title = std::string("Fitting styles to the face for ") + (g_run_rig == 1 ? "Lucia" : "Jason");
+    overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) +
                      "\x01You can keep playing, the styles change when it is done");
 }
