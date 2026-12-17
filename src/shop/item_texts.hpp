@@ -54,7 +54,7 @@ TextEntry* own_text_entry(uint32_t label);
 
 // Whether item_texts_configure has run (the names below are there).
 bool item_texts_ready();
-// The name the shops give an NPC style ("NPC Hairstyle 17", a grill colour's or a special style's name). A hairstyle
+// The name the shops give an NPC style ("NPC Hairstyle 17", a grill colour's name). A hairstyle
 // tile with variants gives its own name without the variant shown now. Empty for any other kit or before
 // item_texts_configure. Any thread.
 std::string style_name_of(uint32_t kit);

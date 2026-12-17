@@ -1,6 +1,0 @@
-# The mod's own special styles (tools/gen_special_styles.py -> src/generated/special_styles.hpp). Kit E57D7000 + number;
-# a number is never given to another style (a saved game keeps the kit). The game kit and model it is made from (the
-# converter makes the style's files from that model: tools/esconvert/src/special.rs), the name in the shops.
-# number	game kit	game model	name
-1	623A3675	876BEDED4E8C5A28	ExtendedShops Logo
-2	02469F79	B7AA8DD3B24CCBBD	ExtendedShops Shaved Logo

@@ -27,8 +27,7 @@ enum class CopyState : uint8_t { NotYet, Ready, Failed };
 struct CopyEntry {
     uint64_t original = 0, copy = 0;
     uint8_t rig = 0;
-    bool special = false; // a special style ("special" lines, fit/special_styles.hpp): `original` is its game model
-    std::string path;     // relative to the folder of converted.txt
+    std::string path; // relative to the folder of converted.txt
 };
 
 // What a model copy hands to the game (lasting memory, see lasting_bytes) once it is registered.
@@ -51,10 +50,6 @@ struct CopyList {
     std::unique_ptr<StrandCopyState[]> strand_state;
     std::unordered_map<uint64_t, uint32_t> model_of_copy, strand_of_copy;
     std::unordered_map<uint64_t, uint32_t> model_of_original[3], strand_of_original[3]; // [rig]
-    // Special styles: never in place of a game model. Their models by game model, their strand parts by the game part
-    // they stand in for in the special model's list; Lucia's special model is found from Jason's (model_of_original[1],
-    // the kit's record names Jason's).
-    std::unordered_map<uint64_t, uint32_t> special_of_source[3], special_strand_of_original[3]; // [rig]
 
     // The copy of `model` for `rig` that is ready, or nullptr
     const CopyEntry* ready_model(uint64_t model, int rig) const;

@@ -8,7 +8,6 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/grill_colours.hpp"
-#include "fit/special_styles.hpp"
 #include "game/mod_files.hpp"
 #include "shop/style_copies.hpp"
 
@@ -26,8 +25,6 @@ bool random_style_usable(uint32_t kit)
         return false; // its look is in the pool once, as the style it copies
     if (is_hidden_grill_colour(kit))
         return false; // a palette test colour: developer=1 only
-    if (special_style_of(kit))
-        return false; // the mod's own special styles are picked in the barber's Special tab only
     return kit_in_store_now(kit) || (npc_tiles_always() && npc_kit_has_model(kit));
 }
 

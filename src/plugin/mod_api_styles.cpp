@@ -8,7 +8,6 @@
 #include "plugin/mod_api_styles.hpp"
 
 #include "fit/grill_colours.hpp"
-#include "fit/special_styles.hpp"
 #include "generated/virtual_hair.hpp"
 #include "generated/virtual_styles.hpp"
 #include "shop/item_texts.hpp"
@@ -55,7 +54,7 @@ ModApiStyle style_of(uint32_t kit, StyleGroup group, uint8_t page)
         if (!s.same_as)
             s.same_as = hair_variant_tile(kit);
     }
-    if (special_style_of(kit) || grill_colour_of(kit))
+    if (grill_colour_of(kit))
         s.flags |= ES_STYLE_MOD_MADE;
     return s;
 }
