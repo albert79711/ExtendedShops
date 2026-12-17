@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
 - 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
+- The brows and lashes of all NPCs at the barber, in the Brows and Lashes tabs
 
 Restart needed: no
 
@@ -50,6 +51,8 @@ Restart needed: no
 
 ### Shops
 
+- The brows and lashes of all NPCs are in the barber: the make-up tab Brow Makeup is now Brows, and Brows and
+  Lashes hold them beside the brow and lash make-ups (one brows and one lashes worn at a time)
 - A notice with a spinner shows while an NPC style loads for its preview
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
 - NPC Grillz in the studio show the open mouth with the grill camera

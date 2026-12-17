@@ -256,7 +256,7 @@ Kacheln sehen aus wie die des Spiels.
   **Buns**, **Ponytails**, **Dreads**, **Afro** und **Mohawk**, NPC-Bärte und -Schnurrbärte (und ihre Farben) haben je
   einen Tab, NPC-Haarfarben einen pro Farbfamilie (**Blonde**, **Bleach Blonde**, **Platinum**, **Brown**, **Black**,
   **Red & Fantasy**, **Other Colors**), NPC-Make-up einen Tab pro Art, je eins pro Art gleichzeitig tragbar (**Lipstick**, **Eyeshadow**, **Eyeliner**,
-  **Blush**, **Brow Makeup**, **Lashes**, **Other Makeup**). Das Nagelstudio hat **Fingernails** und **Toenails**, beide gleichzeitig tragbar, das
+  **Blush**, **Brows**, **Lashes**, **Other Makeup**; Brows und Lashes enthalten auch die Brauen und Wimpern aller NPCs). Das Nagelstudio hat **Fingernails** und **Toenails**, beide gleichzeitig tragbar, das
   Tattoostudio **Piercing Sets**, **Earrings**, **Nose Piercings**, **Lip Piercings**, **Brow Piercings** und **Other Piercings**, jede Tattoo-Zone
   einen Tab **NPCs**. Facial Hair Color und Grillz, im Spiel Listen ohne Tabs, bekommen einen Tab für die Artikel des
   Spiels und einen für die NPC-Styles
@@ -292,7 +292,8 @@ Kacheln sehen aus wie die des Spiels.
 | **Styles des Spiels in Shops, die sie vorher nicht hatten** (Styles der anderen Figur, Styles ohne Shop) | **1.337** |
 | **Neu in den Shops, insgesamt** | **rund 6.500** |
 
-Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet, und mit `npc_brows=1` noch 158 NPC-Brauen.
+Dazu jeder Magazin-, Kapitel-, Editions- und Pack-Style freigeschaltet, und die Brauen und Wimpern aller NPCs (371 Brauen,
+37 Wimpern; `npc_brows=0` lässt sie weg).
 Frisuren mit demselben 3D-Modell liegen im Shop auf einer Kachel, die Frisuren-Tabs zeigen also weniger Kacheln als
 Styles.
 
@@ -484,7 +485,7 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `hair_variants_tab` | 1 | NPC-Frisuren, die das 3D-Modell einer Frisur des Spiels nutzen, kommen in einen Tab **Variants** hinter dem NPC-Tab. Braucht `npc_tab` und einen Neustart |
 | `npc_kind_tabs` | 1 | NPC-Haarfarben und -Make-up (Friseur), NPC-Tattoos jeder Körperzone und NPC-Piercings (Tattoostudio) bekommen eigene Tabs; `0` mischt sie in die Tabs des Spiels |
 | `npc_list_tabs` | 1 | Mit `npc_kind_tabs`: Facial Hair Color und Grillz bekommen zwei Tabs, die Artikel des Spiels und die NPC-Styles |
-| `npc_brows` | 0 | `1` listet beim Friseur auch die 158 NPC-Brauen (das Spiel selbst lässt niemanden Brauen wählen) |
+| `npc_brows` | 1 | die Brauen und Wimpern aller NPCs in den Friseur-Tabs Brows und Lashes (das Spiel selbst lässt niemanden Brauen wählen); `0` lässt sie weg |
 | `npc_body_tattoos` | 1 | Auch die NPC-Tattoos unterhalb des Kopfes; `0`: nur Kopf und Hals |
 | `other_studio_zones` | 1 | Ein NPC-Tattoo einer Art, die nur das Studio der anderen Figur verkauft, kommt trotzdem in den passenden Zonen-Tab |
 | `piercing_metal` | 1 | NPC-Piercings, die ohne Metall kommen (im Studio schwarz), werden silbern |

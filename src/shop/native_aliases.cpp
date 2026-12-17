@@ -109,8 +109,8 @@ bool price_kind_of(uint32_t key, PriceKind& kind)
         kind = a.sub_page == 4 || a.sub_page == 6 ? PriceKind::HairColours : PriceKind::FacialHair;
         return true;
     case StyleGroup::Brows:
-        kind = PriceKind::FacialHair;
-        return true; // the game sells no brows: priced like beards
+        kind = PriceKind::MakeUp;
+        return true; // the game sells no brows: priced like the make-ups they are sold beside
     case StyleGroup::Makeup:
         kind = PriceKind::MakeUp;
         return true;

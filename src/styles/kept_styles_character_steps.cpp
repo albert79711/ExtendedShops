@@ -375,7 +375,8 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
         // Make-ups and nails are used up by the purchase's own passes (mark_bought_makeup); every other replaced
         // NPC style here, with the game's use record, as the game takes out a replaced tattoo (dev.90).
         AppearanceItem a{};
-        const bool look_kind = describe(kit, a) && (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails);
+        const bool look_kind =
+            describe_layer(kit, a) && (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails);
         const bool used = had && !look_kind && is_virtual_item(kit) && use_up_inventory_item(inv, kit);
         g_dressing = true;
         take_style_off_ped(ped, kit);
@@ -491,7 +492,7 @@ std::vector<uint32_t> unbought_npc_previews(uint32_t model, bool shop_still_show
         std::lock_guard<SafeMutex> g(g_preview_mutex);
         for (const auto& [kit, at] : g_previewed_ms) {
             AppearanceItem a{};
-            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || !describe(kit, a) ||
+            if (now - at > kVisitMs || !is_virtual_item(kit) || is_reset_item(kit) || !describe_layer(kit, a) ||
                 (a.group != StyleGroup::Makeup && a.group != StyleGroup::Nails))
                 continue;
             shown.emplace_back(kit, at);

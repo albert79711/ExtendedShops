@@ -112,7 +112,8 @@ constexpr Switch kSwitches[] = {
      ";    appear (the menu hides styles the game has not loaded). Off by default: they are spread over about 400\n"
      ";    NPC models, and keeping ~500 outfits loaded ended in a game error once (0.28.0)."},
     {L"npc_brows", nullptr, &RuleSettings::npc_brows,
-     "1: the barbers also list the 158 NPC brows. 0 (default): left out, the game itself lets no one choose brows."},
+     "1 (default): the brows and lashes of the NPCs in the barbers' Brows and Lashes make-up tabs (the game itself\n"
+     ";    lets no one choose brows). 0: left out."},
     {L"npc_body_tattoos", nullptr, &RuleSettings::npc_body_tattoos,
      "1: the NPC tattoos below the head (arms, chest, back, legs ...) as well. 0: only those of head and neck."},
     {L"other_studio_zones", nullptr, &RuleSettings::other_studio_zones,
