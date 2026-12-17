@@ -1,0 +1,46 @@
+name: Feature request
+description: An idea or a wish for ExtendedShops (not a bug)
+title: "[Feature]: "
+labels: [feature request]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Something broken? Use **Bug report** instead.
+
+        Search the open and closed issues first, your idea may already be there. Every request is read, but there is
+        no promise or date for any of them.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+      description: The feature or change, in a few sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What it helps with, or what bothers you today.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Shops (styles, tabs, prices)
+        - Mod menu and settings
+        - Random look
+        - NPC styles / converter
+        - Setup and updates
+        - Other
+  - type: input
+    id: version
+    attributes:
+      label: ExtendedShops version
+      description: About page of the mod's menu, or the first line of ExtendedShops.log.
+      placeholder: "1.2.1"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or examples
+      description: Optional. Pictures, a mock-up or a link that shows what you mean.
