@@ -883,6 +883,26 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(t.seconds_left() > 389 && t.seconds_left() < 391);
     t.add(70, 5, 1200); // a new pass with a new total starts the speed again
     CHECK(t.seconds_left() < 0);
+    // a run that writes its work: the time left goes by the work, not by the parts
+    write_text(dir + L"convert_progress.txt", "300 5000 1000 converting hairbun 1000 9000\n");
+    ConvertProgress p;
+    CHECK(read_convert_progress(dir, p));
+    CHECK(p.done == 300 && p.total == 5000 && p.current == "hairbun" && p.work_done == 1000 && p.work_total == 9000);
+    write_text(dir + L"convert_progress.txt", "5000 5000 1000 done - 0 0\n");
+    CHECK(read_convert_progress(dir, p) && p.current.empty() && p.state == "done");
+    write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n"); // an older converter
+    CHECK(read_convert_progress(dir, p) && p.work_total == 0 && p.current == "hairbun");
+    t.clear();
+    p = {};
+    p.state = "converting";
+    p.total = 100;
+    p.work_total = 1000;
+    for (int s = 0; s <= 60; s += 10) {
+        p.done = unsigned(s);          // the parts would say 40 s
+        p.work_done = unsigned(s) * 5; // 5 KB a second: 700 KB left = 140 s
+        t.add(s, p);
+    }
+    CHECK(t.seconds_left() > 139 && t.seconds_left() < 141);
     CHECK(time_left_text(-1).empty());
     CHECK(time_left_text(30) == L"Less than a minute left");
     CHECK(time_left_text(390) == L"About 7 minutes left");

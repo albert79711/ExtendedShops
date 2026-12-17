@@ -136,7 +136,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1243; // 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1244; // 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -741,8 +741,16 @@ fn unit_files_there(out: &Path, lines: &[String]) -> bool {
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
 
 fn progress(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur: &str) {
+    progress_work(path, done, total, bytes, state, cur, (0, 0));
+}
+
+/// The progress line with the work done and to do (KB of game data still to fit, units taken from an earlier run
+/// left out): the time left goes by it, since a run does the small styles first and slows down towards its end.
+/// "<done> <total> <bytes> <state> <current, - for none> <work done KB> <work total KB>"
+fn progress_work(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur: &str, work: (u64, u64)) {
     let tmp = path.with_extension("tmp");
-    if std::fs::write(&tmp, format!("{done} {total} {bytes} {state} {cur}\n")).is_ok() {
+    let cur = if cur.is_empty() { "-" } else { cur };
+    if std::fs::write(&tmp, format!("{done} {total} {bytes} {state} {cur} {} {}\n", work.0 / 1024, work.1 / 1024)).is_ok() {
         let _ = std::fs::rename(&tmp, path);
     }
 }
@@ -1380,13 +1388,15 @@ fn run() -> Result<()> {
         check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1} | sunk {sunk:.0}%{}\n", if p90 > 4.0 || sunk > 2.0 { " OUTLIER" } else { "" }));
     };
     let total = jobs.len() + hair.len();
+    // the strand parts of each style, looked up once (about 800 names tried per style)
+    let hair_parts: Vec<Vec<String>> = hair.iter().map(|(b, _)| strand_parts(b)).collect();
     // 1.2.2 (Nico: the counter must be exact and full only when the run is done): the progress counts the units, the
     // unnamed strand parts of the pass after them (estimated now, exact when that pass starts) and one last step for
     // the list, so "x of x" comes only with the end of the run
     let all88_on = fits.is_some() && !only && !args.iter().any(|a| a == "--no-all88")
         && kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
     let mut grand = total + 1 + if all88_on {
-        let named: std::collections::HashSet<u64> = hair.iter().flat_map(|(b, _)| strand_parts(b)).map(|n| name64(&n)).collect();
+        let named: std::collections::HashSet<u64> = hair_parts.iter().flatten().map(|n| name64(n)).collect();
         let mut seen: std::collections::HashSet<u64> = Default::default();
         arcs.iter().flat_map(|a| a.entries.iter()).filter(|e| e.ty == Some(88) && !named.contains(&e.name) && seen.insert(e.name)).count()
     } else { 0 };
@@ -1551,25 +1561,56 @@ fn run() -> Result<()> {
     let mut forced: std::collections::HashSet<usize> = Default::default();
     let face_all: std::collections::HashSet<u32> = face.iter().copied().chain(male.keys().copied()).chain(female.keys().copied()).collect();
     let no_remap: HashMap<u32, u32> = HashMap::new();
+    // 1.2.2 (Nico: fitted styles should come fast and many at once): the styles go from the least game data to fit to
+    // the most, each style's model right before its strand parts, so a style is whole as early as it can be. The work of
+    // a unit is its game data plus a fixed part per file read; a unit taken from an earlier run has none.
+    const WORK_PER_FILE: u64 = 8 * 1024;
+    let work_of_unit: Vec<u64> = (0..total).map(|u| {
+        if u < nj {
+            let (n, body) = (&jobs[u].0, jobs[u].1);
+            if jdone.contains(&format!("m:{body}:{n}")) { return 0; }
+            ["", "+hi", "+lo"].iter().filter_map(|s| {
+                let f = index.get(&name64(&format!("{n}{s}")))?;
+                let e = &arcs[f.arc].entries[f.entry];
+                (e.ty != Some(88)).then_some(e.size + WORK_PER_FILE)
+            }).sum()
+        } else {
+            let (b, body) = (&hair[u - nj].0, hair[u - nj].1);
+            if jdone.contains(&format!("h:{body}:{b}")) { return 0; }
+            hair_parts[u - nj].iter().filter_map(|p| size_of(p)).map(|z| z + WORK_PER_FILE).sum()
+        }
+    }).collect();
+    let mut order: Vec<usize> = (0..nj).collect();
+    order.sort_by_key(|&i| work_of_unit[i] + work_of_unit[nj + i]);
+    let order: Vec<usize> = order.into_iter().flat_map(|i| [i, nj + i]).collect();
+    // the strand parts no style names (the pass after the styles), estimated like `grand` and exact when it starts
+    let work_all88: u64 = if all88_on {
+        let named: std::collections::HashSet<u64> = hair_parts.iter().flatten().map(|n| name64(n)).collect();
+        let mut seen: std::collections::HashSet<u64> = Default::default();
+        arcs.iter().flat_map(|a| a.entries.iter())
+            .filter(|e| e.ty == Some(88) && !named.contains(&e.name) && seen.insert(e.name) && !jdone.contains(&format!("a:{:016X}", e.name)))
+            .map(|e| e.size + WORK_PER_FILE).sum()
+    } else { 0 };
+    let mut work = (0u64, work_of_unit.iter().sum::<u64>() + work_all88);
     loop {
         poll_prio(&mut queue, &mut reported, &mut forced, &mut queued);
         let u = if let Some(u) = queue.pop_front() { u } else if only { break } else {
-            while next < total && taken[next] { next += 1; }
+            while next < total && taken[order[next]] { next += 1; }
             if next >= total { break; }
-            next
+            order[next]
         };
         queued.remove(&u);
         let again = taken[u];
         if again && !forced.contains(&u) { continue; }
         // a unit done earlier in this run and listed again (reported later) is converted again but counted once:
         // the counter is the number of different units done and never passes the total
-        if !again { step += 1; }
+        if !again { step += 1; work.0 += work_of_unit[u]; }
         taken[u] = true;
         let force = forced.remove(&u);
         if u < nj {
     let i = u;
     let (n, body) = (&jobs[i].0, &jobs[i].1);
-        progress(&prog, step, grand, bytes, "converting", n);
+        progress_work(&prog, step, grand, bytes, "converting", n, work);
         let key = format!("m:{body}:{n}");
         if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
@@ -1634,7 +1675,7 @@ fn run() -> Result<()> {
     // hair: the strands follow the head bone (male and female heads differ by a move, no turn)
         let hi = u - nj;
         let (b, body) = (&hair[hi].0, &hair[hi].1);
-        progress(&prog, step, grand, bytes, "converting", b);
+        progress_work(&prog, step, grand, bytes, "converting", b, work);
         let key = format!("h:{body}:{b}");
         if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
@@ -1643,7 +1684,7 @@ fn run() -> Result<()> {
         let t = match (from.get(&HEAD_BONE), to.get(&HEAD_BONE)) { (Some(a), Some(c)) => mul(a, &inv(c)), _ => { eprintln!("{b}: head bone missing"); failed += 1; continue; } };
         let dir = out.join("converted").join(format!("r{rig}"));
         std::fs::create_dir_all(&dir)?;
-        for part in strand_parts(b) {
+        for part in &hair_parts[hi] {
             let res = (|| -> Result<u64> {
                 let (mut d, virt) = read(&part)?;
                 let mut use_fit = fit_for(*body);
@@ -1698,6 +1739,7 @@ fn run() -> Result<()> {
         }
         let first = total + resumed; // every unit is done here
         grand = first + todo.len() + 1;
+        work.1 = work.0 + todo.iter().map(|&(ai, ei)| arcs[ai].entries[ei].size + WORK_PER_FILE).sum::<u64>();
         // 1.1.0-dev.137: the known parts (named ones and those placed before) and the model each belongs to. An
         // unnamed part is written as "<model base>__<hash>.strands" when a known part of its model covers it, so the
         // mod finds it among that model's parts: since the mod streams fitted files only for the styles the player
@@ -1757,9 +1799,10 @@ fn run() -> Result<()> {
         let mut pending: Vec<(usize, usize, Vec<V3>, String)> = Vec::new();
         let all = todo.len();
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
-            if ti % 50 == 0 { progress(&prog, first + ti, grand, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
+            if ti % 50 == 0 { progress_work(&prog, first + ti, grand, bytes, "converting", &format!("strands-{ti}-of-{all}"), work); }
             let a = &arcs[ai];
             let e = &a.entries[ei];
+            work.0 += e.size + WORK_PER_FILE;
             let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
             let res = (|| -> Result<Option<(u8, u64, String, Vec<V3>)>> {
                 let mut d = a.read(&exe, e)?;

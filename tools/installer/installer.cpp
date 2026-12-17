@@ -3537,9 +3537,7 @@ struct FitTarget {
     bool ticked = true;
     FitOutcome outcome = FitOutcome::kWaiting;
     std::wstring note;  // what happened last, shown under the progress
-    unsigned done = 0, total = 0;
-    unsigned long long bytes = 0;
-    std::string state, current;
+    extshops::ConvertProgress progress;
 };
 
 struct FitRun {
@@ -3668,10 +3666,8 @@ bool start_fit_run(int i) {
     g_fit.time.clear();
     t.outcome = FitOutcome::kRunning;
     t.note.clear();
-    t.done = t.total = 0;
-    t.bytes = 0;
-    t.state = "opening";
-    t.current.clear();
+    t.progress = {};
+    t.progress.state = "opening";
     return true;
 }
 
@@ -3705,7 +3701,7 @@ void stop_fitting() {
     if (g_fit.running >= 0) {
         FitTarget& t = g_fit.targets[g_fit.running];
         t.outcome = FitOutcome::kStopped;
-        t.note = L"Stopped at " + std::to_wstring(t.done) + L" of " + std::to_wstring(t.total) +
+        t.note = L"Stopped at " + std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) +
                  L". The next start, here or in the game, goes on from there";
     }
     end_fit_process(5000);
@@ -3718,15 +3714,15 @@ void finish_fit_run(DWORD code) {
     CloseHandle(g_fit.proc);
     g_fit.proc = nullptr;
     g_fit.running = -1;
-    extshops::read_convert_progress(t.dir, t.done, t.total, t.bytes, t.state, t.current);
+    extshops::read_convert_progress(t.dir, t.progress);
     t.status = extshops::read_fit_status(t.dir);
     if (code == 0) {
         extshops::compact_priority_list(t.dir);
         if (FILE* f = _wfopen(join(t.dir, L"convert_tidy.request").c_str(), L"w")) fclose(f);
         t.outcome = FitOutcome::kDone;
         t.ticked = false;
-        t.note = std::to_wstring(t.total) + L" parts fitted (" + megabytes(t.bytes) + L")" +
-                 (t.state == "done" ? L"" : L", a few could not be converted (convert_errors.txt)") +
+        t.note = std::to_wstring(t.progress.total) + L" parts fitted (" + megabytes(t.progress.bytes) + L")" +
+                 (t.progress.state == "done" ? L"" : L", a few could not be converted (convert_errors.txt)") +
                  L". The game uses them from the next start";
     } else if (code == 3) {  // another esconvert holds the mutex (the game started in the same moment)
         t.outcome = FitOutcome::kHandedOver;
@@ -3748,14 +3744,14 @@ void tick_fit() {
     if (g_fit.handover && WaitForSingleObject(g_fit.handover, 0) == WAIT_OBJECT_0) {
         end_fit_process(5000);
         t.outcome = FitOutcome::kHandedOver;
-        t.note = L"The game started and took over at " + std::to_wstring(t.done) + L" of " + std::to_wstring(t.total) +
+        t.note = L"The game started and took over at " + std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) +
                  L": it goes on in the game from there";
         for (auto& o : g_fit.targets)
             if (o.outcome == FitOutcome::kWaiting && o.ticked) o.note = L"Waits: the game is running";
         return;
     }
-    extshops::read_convert_progress(t.dir, t.done, t.total, t.bytes, t.state, t.current);
-    if (t.state == "converting") g_fit.time.add((GetTickCount() - g_fit.started) / 1000.0, t.done, t.total);
+    extshops::read_convert_progress(t.dir, t.progress);
+    if (t.progress.state == "converting") g_fit.time.add((GetTickCount() - g_fit.started) / 1000.0, t.progress);
     DWORD code = STILL_ACTIVE;
     if (WaitForSingleObject(g_fit.proc, 0) == WAIT_OBJECT_0) {
         GetExitCodeProcess(g_fit.proc, &code);
@@ -3783,20 +3779,20 @@ std::wstring fit_status_text(const FitTarget& t) {
 
 // The bar under a running target: how far, how much is written, the time left.
 void draw_fit_progress(Graphics& gc, const FitTarget& t, const RectF& r) {
-    float frac = t.total ? std::min(1.0f, (float)t.done / t.total) : 0.0f;
+    float frac = t.progress.total ? std::min(1.0f, (float)t.progress.done / t.progress.total) : 0.0f;
     SolidBrush track(kControl), fill(kAccent);
     gc.FillRectangle(&track, RectF(r.X, r.Y, r.Width, g.s(8)));
     gc.FillRectangle(&fill, RectF(r.X, r.Y, r.Width * frac, g.s(8)));
     std::wstring line;
-    if (t.state == "converting" && t.total)
-        line = std::to_wstring(t.done) + L" of " + std::to_wstring(t.total) + L" parts  \u00b7  " + megabytes(t.bytes);
-    else if (t.state == "opening")
+    if (t.progress.state == "converting" && t.progress.total)
+        line = std::to_wstring(t.progress.done) + L" of " + std::to_wstring(t.progress.total) + L" parts  \u00b7  " + megabytes(t.progress.bytes);
+    else if (t.progress.state == "opening")
         line = L"Reading the game files";
     else
         line = L"Getting ready";
     bool running = t.outcome == FitOutcome::kRunning;
     std::wstring left = running ? extshops::time_left_text(g_fit.time.seconds_left()) : std::wstring();
-    if (left.empty() && running && t.state == "converting") left = L"Working out the time left";
+    if (left.empty() && running && t.progress.state == "converting") left = L"Working out the time left";
     text(gc, line, g_fonts.small.get(), kText2, RectF(r.X, r.Y + g.s(14), r.Width * 0.6f, g.s(20)), StringAlignmentNear,
          StringAlignmentNear, true);
     text(gc, left, g_fonts.small_semi.get(), kText, RectF(r.X + r.Width * 0.4f, r.Y + g.s(14), r.Width * 0.6f, g.s(20)),
@@ -3822,7 +3818,7 @@ void draw_fit(Graphics& gc, float W, float H) {
     for (size_t i = 0; i < g_fit.targets.size() && y < c.y + c.h; ++i) {
         const FitTarget& t = g_fit.targets[i];
         bool is_running = (int)i == g_fit.running;
-        bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.total);
+        bool show_bar = is_running || ((t.outcome == FitOutcome::kHandedOver || t.outcome == FitOutcome::kStopped) && t.progress.total);
         float h = g.s(show_bar ? 162 : t.note.empty() ? 104 : 122);
         RectF row(c.x, y, c.w, h);
         panel(gc, row, is_running);

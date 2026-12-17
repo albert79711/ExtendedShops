@@ -57,6 +57,8 @@ std::string g_last_progress;
 double g_progress_since = 0.0;
 int g_hang_restarts = 0;
 constexpr double kHangSeconds = 15.0 * 60.0;
+TimeLeft g_time_left; // of the run under way, for its progress message
+constexpr const char* kProgressKey = "convert_progress";
 HANDLE g_game_mutex = nullptr;         // kGameMutex: the converter window sees that the game runs
 constexpr int kExitAlreadyRunning = 3; // esconvert: another esconvert holds Local\ExtendedShopsEsconvert
 std::atomic<bool> g_measuring{false};
@@ -249,14 +251,12 @@ DWORD WINAPI measure_kinds(void*)
                      std::string("measuring ") + kKindName[k] + " failed (see convert_measure_errors.txt)");
             continue;
         }
-        unsigned done = 0, total = 0;
-        unsigned long long bytes = 0;
-        std::string st, cur;
-        if (read_convert_progress(g_dir, done, total, bytes, st, cur)) {
-            g_bytes[k] = bytes;
-            ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(bytes));
-            log(std::string(kKindName[k]) + ": " + std::to_string(done) + " of " + std::to_string(total) +
-                " models found, " + mb(bytes));
+        ConvertProgress p;
+        if (read_convert_progress(g_dir, p)) {
+            g_bytes[k] = p.bytes;
+            ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(p.bytes));
+            log(std::string(kKindName[k]) + ": " + std::to_string(p.done) + " of " + std::to_string(p.total) +
+                " models found, " + mb(p.bytes));
         }
     }
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
@@ -487,6 +487,7 @@ void stop_conversion()
         CloseHandle(g_proc);
         g_proc = nullptr;
     }
+    overlay_busy_clear(kProgressKey);
 }
 
 // Ends a measuring run and waits for its thread (at most the 5 s the measure is given to end).
@@ -905,6 +906,28 @@ static void refresh_old_conversion()
     convert_start();
 }
 
+// The progress of the run under way, with a spinner while it goes, refreshed every second; the success message (same
+// key) takes its place at the end. 0.32.378 (Nico): its warning says that more styles can look broken until the run
+// is finished (half of a style's parts fitted, the rest not yet). 1.2.2 (Nico): the time left in it.
+static void show_progress(bool have, const ConvertProgress& p)
+{
+    const bool converting = have && p.state == "converting";
+    if (converting)
+        g_time_left.add(GetTickCount64() / 1000.0, p);
+    std::string line;
+    if (g_only) {
+        line = "Fitting the reported style\x01You can keep playing";
+    } else if (converting) {
+        const std::string left = narrow(time_left_text(g_time_left.seconds_left()));
+        line = std::to_string(std::min(p.done, p.total)) + " of " + std::to_string(p.total) + " models, " +
+               mb(p.bytes) + (left.empty() ? std::string() : "\n" + left) +
+               "\x01Until this is finished, more styles can look broken";
+    } else {
+        line = "reading the game files\x01Until this is finished, more styles can look broken";
+    }
+    overlay_busy(kProgressKey, "Fitting styles to the body", line);
+}
+
 // 1.2.2 (Nico: guard against a hanging converter): a run whose progress line has not changed for 15 minutes is
 // ended and started again (it goes on where it stopped); after the second time this session it stays off with a word.
 // Returns true when the run was ended.
@@ -1013,30 +1036,20 @@ void convert_tick(double dt)
     }
     if (!g_proc)
         return;
-    unsigned done = 0, total = 0;
-    unsigned long long bytes = 0;
-    std::string state, cur;
-    const bool have = read_convert_progress(g_dir, done, total, bytes, state, cur);
+    ConvertProgress p;
+    const bool have = read_convert_progress(g_dir, p);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
-    if (!ended && restart_stuck_run(have ? std::to_string(done) + " " + std::to_string(bytes) + " " + state + " " + cur
+    if (!ended && restart_stuck_run(have ? std::to_string(p.done) + " " + std::to_string(p.bytes) + " " + p.state +
+                                               " " + p.current
                                          : std::string()))
         return;
-    done = std::min(done, total);
-    static double shown = 0.0;
-    // The progress stays up the whole time. 0.32.378 (Nico): its warning says that more styles can look broken
-    // until the run is finished (half of a style's parts fitted, the rest not yet)
-    if (!ended && (shown += 1.0) >= 1.0) {
-        shown = 0.0;
-        const std::string line =
-            g_only ? std::string("Fitting the reported style\x01You can keep playing")
-                   : (have && state == "converting"
-                          ? std::to_string(done) + " of " + std::to_string(total) + " models, " + mb(bytes)
-                          : std::string("reading the game files")) +
-                         "\x01Until this is finished, more styles can look broken";
-        overlay_show("Fitting styles to the body", line, 5.0f, "convert_progress");
-    }
-    if (!ended)
+    const unsigned done = std::min(p.done, p.total), total = p.total;
+    const unsigned long long bytes = p.bytes;
+    const std::string& state = p.state;
+    if (!ended) {
+        show_progress(have, p);
         return;
+    }
     DWORD code = 1;
     GetExitCodeProcess(g_proc, &code);
     CloseHandle(g_proc);
@@ -1045,6 +1058,7 @@ void convert_tick(double dt)
     g_only = false;
     live_tail(); // the last lines (esconvert removes the file at the end; the list covers the rest)
     if (code == kExitAlreadyRunning) {
+        overlay_busy_clear(kProgressKey);
         log("esconvert ended at once: another esconvert is running (a second game copy?)");
         return;
     }
@@ -1054,7 +1068,7 @@ void convert_tick(double dt)
     if (was_only) {
         log("short run for reported styles ended with " + std::to_string(code));
         merge_converted_list();
-        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, "convert_progress",
+        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
                      OverlayTone::Done);
         if (g_prio_pending) {
             g_prio_pending = false;
@@ -1083,9 +1097,10 @@ void convert_tick(double dt)
                      std::to_string(total) + " models fitted (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
                          "\x01Worn styles take the fitted shape in a moment, no restart needed",
-                     12.0f, "convert_progress", OverlayTone::Done);
+                     12.0f, kProgressKey, OverlayTone::Done);
         log("fitting finished: the success message is shown");
     } else {
+        overlay_busy_clear(kProgressKey);
         notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
         log_error(LogArea::Convert, "CONV-E03", "fitting styles stopped with an error (convert_errors.txt)",
                   {{"state", state}});

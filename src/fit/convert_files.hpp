@@ -31,9 +31,20 @@ std::wstring with_slash(std::wstring g);
 // The usual install places on every fixed drive; empty when none holds the game
 std::wstring find_game_on_drives();
 
-// "<done> <total> <bytes> <state> <current>" of convert_progress.txt in the converter folder `dir`
-bool read_convert_progress(const std::wstring& dir, unsigned& done, unsigned& total, unsigned long long& bytes,
-                           std::string& state, std::string& cur);
+// convert_progress.txt: "<done> <total> <bytes> <state> <current> <work done> <work total>". The work (KB of game
+// data to fit, parts taken from an earlier run left out) is what the time left goes by: a run does the small styles
+// first, so the parts come slower towards its end. 0 from a converter that does not write it.
+struct ConvertProgress {
+    unsigned done = 0;
+    unsigned total = 0;
+    unsigned long long bytes = 0;
+    std::string state;
+    std::string current;
+    unsigned work_done = 0;
+    unsigned work_total = 0;
+};
+// The progress of the run in the converter folder `dir`
+bool read_convert_progress(const std::wstring& dir, ConvertProgress& p);
 
 // Once a run has ended: drops the lines for missing files (kit 0) and repeated models from convert_priority.txt.
 // Returns a line for the log, empty when nothing changed.
@@ -54,6 +65,8 @@ FitStatus read_fit_status(const std::wstring& dir);
 class TimeLeft {
 public:
     void add(double seconds, unsigned done, unsigned total);
+    // by the work when the converter writes it, else by the parts
+    void add(double seconds, const ConvertProgress& p);
     // seconds, or -1 while there is too little to go by
     double seconds_left() const;
     void clear() { samples_.clear(); }

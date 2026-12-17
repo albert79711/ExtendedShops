@@ -149,13 +149,11 @@ void start_run(int rig, uint32_t head)
 
 void tell_progress()
 {
-    unsigned done = 0, total = 0;
-    unsigned long long bytes = 0;
-    std::string state, cur;
-    const bool have = read_convert_progress(set_dir(g_run_head), done, total, bytes, state, cur);
+    ConvertProgress p;
+    const bool have = read_convert_progress(set_dir(g_run_head), p);
     overlay_show("Fitting styles to this face",
-                 (have && state == "converting"
-                      ? std::to_string(std::min(done, total)) + " of " + std::to_string(total) + " models"
+                 (have && p.state == "converting"
+                      ? std::to_string(std::min(p.done, p.total)) + " of " + std::to_string(p.total) + " models"
                       : std::string("reading the game files")) +
                      "\x01You can keep playing, the styles change when it is done",
                  5.0f, "face_set_progress");
