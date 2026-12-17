@@ -34,6 +34,7 @@ Restart needed: no
   style is not fitted to the face you wear yet, or when the game still shows its old shape
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
+- Shop previews no longer stay on your current look when the other character keeps a style that shares its parts with it
 
 ### Shops
 

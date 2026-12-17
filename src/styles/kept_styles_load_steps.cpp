@@ -306,6 +306,17 @@ bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model)
         return true;
     }
     check_random_wait();
+    // A dressing during a shop visit puts the player's own look back over the shop's preview (Vicki in the barber,
+    // CNF 12-17 16:53: the previewed hairstyle showed for 2 s, then her own hair again): it waits until the shop is
+    // left. The shop's own purchase flow dresses through its own steps.
+    if (g_redress_asked.load() && shop_menu_open_for_guard()) {
+        static uint64_t told = 0;
+        if (const uint64_t now = GetTickCount64(); now - told > 60000) {
+            told = now;
+            log("dressing asked during a shop visit: it waits until the shop is left");
+        }
+        return false;
+    }
     if (g_redress_asked.exchange(false)) {
         start_dressing(ped, model, true);
         return true;

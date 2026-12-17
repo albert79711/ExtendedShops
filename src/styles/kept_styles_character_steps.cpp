@@ -82,7 +82,12 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
                 return true;
             }
         } else if (!cparked.empty() && now - cparked_at > 2500 &&
-                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
+                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000) &&
+                   !(shop_menu_open_for_guard() && body_fit_companion_shares_slots())) {
+            // During a shop visit a parked style that shares slots with the played look stays off until the shop
+            // is left: put back, it took the shared slots again, was parked again a few seconds later, and the shop's
+            // preview never finished loading (Vicki's lashes and Jason's kept lashes, CNF 12-17 16:56: no hairstyle
+            // changed in the barber, the game's own neither).
             const bool stuck = body_fit_companion_any_stuck();
             log("body fit: the other character's %zu styles are put on again after %.1f s (%s)", cparked.size(),
                 double(now - cparked_at) / 1000.0, stuck ? "some slots still busy" : "fitted files in");
