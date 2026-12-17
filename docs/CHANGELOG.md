@@ -14,6 +14,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - No bald preview on the first NPC hairstyle looked at
 - "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
 - New hairstyle "ExtendedShops Logo" in the barber's Special tab: a huge ES of hair standing on the head, for Jason and Lucia
+- New hairstyle "ExtendedShops Shaved Logo" in the barber's Special tab: a crew cut with ES shaved into both sides
 - Less stutter in shop tabs
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia

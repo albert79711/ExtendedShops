@@ -34,7 +34,7 @@ use crate::{copies::joaat, name64, rsc8, write_whole, Res};
 use anyhow::{bail, ensure, Context, Result};
 use std::path::Path;
 
-type P3 = [f64; 3];
+pub(crate) type P3 = [f64; 3];
 
 /// The game hairstyle whose kit record the special style takes, and the model its letters are made from
 struct Recipe {
@@ -110,7 +110,7 @@ fn spline(pts: &[P3], n: usize) -> Vec<P3> {
 
 /// The letters' strokes in letter units (height 1; x right seen from the front, second value up): E left of the
 /// middle, S right of it
-fn strokes() -> Vec<Vec<P3>> {
+pub(crate) fn strokes() -> Vec<Vec<P3>> {
     let p = |x: f64, z: f64| -> P3 { [x, 0.0, z] };
     vec![
         vec![p(-0.06, 0.0), p(-0.66, 0.0)],
@@ -410,7 +410,7 @@ fn letters_model(d: &[u8], virt: usize) -> Result<Vec<u8>> {
 }
 
 /// Renames the drawable ("<name>.#dr", its key): a shorter name ends in zeros where the old one went on
-fn rename_model(body: &mut [u8], from: &str, to: &str) -> bool {
+pub(crate) fn rename_model(body: &mut [u8], from: &str, to: &str) -> bool {
     let (f, t) = (format!("{from}.#dr"), format!("{to}.#dr"));
     if t.len() > f.len() { return false; }
     let mut names = 0;
@@ -438,7 +438,7 @@ pub struct Sources<'a> {
 
 /// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
 /// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
-pub const RECIPE: u32 = 8;
+pub const RECIPE: u32 = 9; // 9: the shaved logo (shaved.rs)
 
 /// The special styles' files under `out`\special and their converted.txt lines. Lucia's need the letters' model
 /// converted for her (converted\r1); without it only Jason's are made.
@@ -449,6 +449,16 @@ pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
         match make_one(out, src, &LOGO, rig) {
             Ok(mut l) => lines.append(&mut l),
             Err(e) => notes.push(format!("logo for {}: {e:#}", if rig == 1 { "Lucia" } else { "Jason" })),
+        }
+        let dir = out.join("special").join(format!("r{rig}")).join(RECIPE.to_string());
+        let shaved = std::fs::create_dir_all(&dir).map_err(anyhow::Error::from)
+            .and_then(|_| crate::shaved::make_one(out, &dir, src.read, src.game_names, rig));
+        match shaved {
+            Ok((mut l, folded)) => {
+                lines.append(&mut l);
+                eprintln!("shaved logo for {}: {folded} strands folded", if rig == 1 { "Lucia" } else { "Jason" });
+            }
+            Err(e) => notes.push(format!("shaved logo for {}: {e:#}", if rig == 1 { "Lucia" } else { "Jason" })),
         }
     }
     if notes.is_empty() {
