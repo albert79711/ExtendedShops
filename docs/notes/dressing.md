@@ -95,6 +95,10 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 
 ## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
 
+Taken out again in 1.2.2-dev.1621 (Nico: the logo as hair and the shaved logo did not look right). What the tests
+showed stays below; the code (special.rs, shaved.rs, fit/special_styles, the Special tab entry) is in the history
+before that build.
+
 - A hair model's strand parts can be replaced by files with other points: a male topknot's bun and bun2 laid along
   ropes in letter shapes rendered as braided ropes on Lucia (game test 12-17 13:40, written over the converted files).
 - Physics is per strand part file: the rope from the hanging part (bun2) fell, the one from the bun stood. Both letters

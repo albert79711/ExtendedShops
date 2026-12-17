@@ -1129,7 +1129,7 @@ piercings are page 0.
 | `ES_STYLE_IN_SHOPS` | The shops list it. |
 | `ES_STYLE_COPY` | It looks the same as `same_as`, which the shops list instead. A copy a player bought or kept counts as that style. |
 | `ES_STYLE_VARIANT` | A hairstyle with variants on one shop tile; `same_as` is the tile's kit (for a copy, `same_as` stays the original). |
-| `ES_STYLE_MOD_MADE` | A kit ExtendedShops makes itself (grill colours, special hairstyles such as "ExtendedShops Logo"). It exists only while ExtendedShops runs: a mod that saves it should save it by kit and expect it to be missing without ExtendedShops. |
+| `ES_STYLE_MOD_MADE` | A kit ExtendedShops makes itself (the grill colours). It exists only while ExtendedShops runs: a mod that saves it should save it by kit and expect it to be missing without ExtendedShops. |
 
 **Names** are numbered per kind and keep their number from one version to the next; a style taken out leaves its
 number unused. Hairstyles of one 3D model share a number; a variant adds `· Variant N`. The name does not follow the

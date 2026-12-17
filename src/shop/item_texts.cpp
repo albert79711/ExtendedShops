@@ -7,7 +7,6 @@
 #include "game/safe_lock.hpp"
 #include "shop/item_texts.hpp"
 #include "fit/grill_colours.hpp"
-#include "fit/special_styles.hpp"
 #include "shop/mod_actions.hpp"
 
 #include "generated/appearance_items.hpp"
@@ -209,10 +208,6 @@ void item_texts_configure(const std::string& mod_name, const std::string& npc_ta
     static constexpr uint32_t kRetiredHair[] = {0x5EA5E8E8u}; // sorted
     size_t retired = 0;
     for (uint32_t kit : kVirtualHairKits) {
-        if (const SpecialStyle* special = special_style_of(kit)) {
-            texts.push_back({mix(kit), special->name, {}}); // named, not numbered: no NPC hairstyle changes number
-            continue;
-        }
         while (retired < std::size(kRetiredHair) && kRetiredHair[retired] < kit) {
             ++retired;
             ++n;

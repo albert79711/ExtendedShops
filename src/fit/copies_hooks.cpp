@@ -8,7 +8,6 @@
 #include "fit/copies_internal.hpp"
 #include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
-#include "fit/special_styles.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
@@ -191,138 +190,13 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
     return at;
 }
 
-// ---- special styles (fit/special_styles.hpp) ------------------------------------------------------------------------
-// A special kit's record: its game kit's record under the special kit's name, the parts that draw the game model drawing
-// the special model (Jason's; Lucia's looks take hers through the own kits above). The game kit of the logo (623A3675)
-// is a variant: its base kit's parts hold the model (CNF 12-17 16:03, the kit was never answered). So every kit of the
-// base chain gets a special record of its own, level L under the special kit's name + L * kSpecialBaseStep, each naming
-// the next as its base. Made again when the game's record changed; the old one stays (a look may still hold it).
-constexpr uint32_t kSpecialBaseStep = 0x400, kSpecialLevels = 4;
-struct SpecialMade {
-    const uint8_t* game = nullptr;
-    uint8_t seen[kRecordSize] = {};
-    uint64_t model = 0;
-    uint8_t* own = nullptr; // lasting
-};
-SafeMutex g_special_mutex;
-std::unordered_map<uint64_t, SpecialMade> g_special_made; // store << 32 | kit
-std::atomic<uint32_t> g_special_answers{0};
-
-// The special style a kit name belongs to and its level in the base chain; nullptr for any other kit.
-const SpecialStyle* special_of_level(uint32_t kit, uint32_t& level)
-{
-    for (level = 0; level < kSpecialLevels; ++level)
-        if (const SpecialStyle* s = special_style_of(kit - level * kSpecialBaseStep))
-            return s;
-    return nullptr;
-}
-
-void note_special_once(uint32_t kit, const char* why)
-{
-    static SafeMutex mutex;
-    static std::unordered_set<std::string> told;
-    char line[200];
-    std::snprintf(line, sizeof line, "dev: special style kit %08X: %s", kit, why);
-    std::lock_guard<SafeMutex> g(mutex);
-    if (told.insert(line).second)
-        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
-}
-
-uint8_t* make_special_record(uint32_t kit, uint32_t level, const SpecialStyle& style, const uint8_t* game,
-                             uint64_t model)
-{
-    uint8_t rec[kRecordSize];
-    std::memcpy(rec, game, kRecordSize);
-    std::memcpy(rec, &kit, 4);
-    uint32_t base = 0, count = 0, game_kit = 0;
-    uint64_t parts = 0;
-    std::memcpy(&game_kit, game, 4);
-    std::memcpy(&base, rec + 4, 4);
-    std::memcpy(&count, rec + 8, 4);
-    std::memcpy(&parts, rec + 0x10, 8);
-    if (base && base != game_kit && level + 1 < kSpecialLevels) {
-        const uint32_t own_base = style.kit + (level + 1) * kSpecialBaseStep;
-        std::memcpy(rec + 4, &own_base, 4);
-    }
-    std::vector<uint8_t> own_parts;
-    if (count && count <= 32 && parts) {
-        own_parts.resize(size_t(count) * kPartSize);
-        if (!read_record(reinterpret_cast<const uint8_t*>(parts), own_parts.size(), own_parts.data()))
-            return nullptr;
-        for (uint32_t i = 0; i < count; ++i) {
-            uint8_t* const at = own_parts.data() + size_t(i) * kPartSize + 8;
-            uint64_t m = 0;
-            std::memcpy(&m, at, 8);
-            if (m == style.source_model)
-                std::memcpy(at, &model, 8);
-        }
-    }
-    uint8_t* const own = lasting_bytes(kRecordSize + own_parts.size());
-    if (!own)
-        return nullptr;
-    if (!own_parts.empty()) {
-        std::memcpy(own + kRecordSize, own_parts.data(), own_parts.size());
-        const uint64_t own_parts_at = reinterpret_cast<uintptr_t>(own + kRecordSize);
-        std::memcpy(rec + 0x10, &own_parts_at, 8);
-    }
-    std::memcpy(own, rec, kRecordSize);
-    return own;
-}
-
-// The game record at `level` of the special style's game kit's base chain
-const uint8_t* special_game_record(uint32_t store, const SpecialStyle& style, uint32_t level, KitLookup lookup)
-{
-    const uint8_t* rec = lookup(store, style.source_kit);
-    for (uint32_t i = 0; rec && i < level; ++i) {
-        uint32_t kit = 0, base = 0;
-        if (!read_record(rec, 4, &kit) || !read_record(rec + 4, 4, &base) || !base || base == kit)
-            return nullptr;
-        rec = lookup(store, base);
-    }
-    return rec;
-}
-
-uint8_t* special_record(uint32_t store, uint32_t kit, KitLookup lookup)
-{
-    uint32_t level = 0;
-    const SpecialStyle* const style = special_of_level(kit, level);
-    if (!style)
-        return nullptr;
-    const uint64_t model = copies_special_model(style->source_model);
-    if (!model) {
-        note_special_once(kit, "its model is not listed or not registered (no special lines in converted.txt?)");
-        return nullptr;
-    }
-    const uint8_t* const game = special_game_record(store, *style, level, lookup);
-    if (!game) {
-        note_special_once(kit, "its game kit is not in the kit store now");
-        return nullptr;
-    }
-    std::lock_guard<SafeMutex> g(g_special_mutex);
-    SpecialMade& m = g_special_made[uint64_t(store) << 32 | kit];
-    if (!m.own || m.game != game || m.model != model || std::memcmp(m.seen, game, kRecordSize)) {
-        uint8_t* const own = make_special_record(kit, level, *style, game, model);
-        if (!own)
-            return m.own;
-        m.game = game;
-        m.model = model;
-        std::memcpy(m.seen, game, kRecordSize);
-        m.own = own;
-    }
-    g_special_answers.fetch_add(1, std::memory_order_relaxed);
-    return m.own;
-}
-
-// The game's record of a kit, or the record of one of the mod's own grill colours (fit/grill_colours.hpp) or special
-// styles
+// The game's record of a kit, or the record of one of the mod's own grill colours (fit/grill_colours.hpp)
 const uint8_t* game_record(uint32_t store, uint32_t kit)
 {
     const KitLookup lookup = game_fn(g_orig_kit_lookup, kKitLookupRva);
     if (const uint8_t* const found = lookup(store, kit))
         return found;
-    if (const uint8_t* const grill = grill_colour_record(store, kit, lookup))
-        return grill;
-    return special_record(store, kit, lookup);
+    return grill_colour_record(store, kit, lookup);
 }
 
 // g_own_mutex held. `waiting`: the kit has copies that are not registered yet.
@@ -477,9 +351,6 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     found = grill_colour_record(store & 0xFF, hash, g_orig_kit_lookup);
     if (found)
         return found;
-    found = special_record(store & 0xFF, hash, g_orig_kit_lookup);
-    if (found)
-        return found;
     const CopyList* list = list_now();
     if (!list || list->models.empty())
         return found;
@@ -608,16 +479,15 @@ std::string hook_counts_text()
     const uint32_t female = c.female.exchange(0), male = c.male.exchange(0), made = c.own_made.exchange(0),
                    answers = c.own_answers.exchange(0), asset = c.asset.exchange(0), data = c.data.exchange(0),
                    lods = c.lods.exchange(0), list = c.list.exchange(0), items = c.items.exchange(0),
-                   no_list = c.no_list.exchange(0), specials = g_special_answers.exchange(0);
+                   no_list = c.no_list.exchange(0);
     const std::string grills = grill_colour_counts();
-    if (!(female | male | made | answers | asset | data | lods | no_list | specials))
+    if (!(female | male | made | answers | asset | data | lods | no_list))
         return grills;
     char line[440];
     snprintf(line, sizeof line,
              "kits swapped in looks: %u female, %u male (look list %u, items %u, not in the list %u); own kit "
-             "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u; special "
-             "style records %u",
-             female, male, list, items, no_list, made, answers, asset, data, lods, specials);
+             "records made %u, asked for %u; copies asked for: models %u, model data %u, strand LODs %u",
+             female, male, list, items, no_list, made, answers, asset, data, lods);
     return grills.empty() ? std::string(line) : std::string(line) + "; " + grills;
 }
 
@@ -654,16 +524,6 @@ int copies_own_kits_of(uint32_t kit, uint32_t (&own)[2])
         if (const auto it = g_own_names.find(own_kit_hash(kit, rig)); it != g_own_names.end() && it->second == kit)
             own[n++] = it->first;
     return n;
-}
-
-const uint8_t* copies_special_record_made(uint32_t store, uint32_t kit)
-{
-    uint32_t level = 0;
-    if (!special_of_level(kit, level))
-        return nullptr;
-    std::lock_guard<SafeMutex> g(g_special_mutex);
-    const auto it = g_special_made.find(uint64_t(store) << 32 | kit);
-    return it == g_special_made.end() ? nullptr : it->second.own;
 }
 
 uint32_t copies_game_kit_of(uint32_t kit)
