@@ -20,6 +20,15 @@ Restart needed: no
 ### Shops
 
 - A notice with a spinner shows while an NPC style loads for its preview
+- A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
+
+### Mod Menu
+
+- Every key and controller combo on the Controls tab can be switched off one by one
+
+### Messages
+
+- The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
 
 ### Updates and Setup
 
@@ -30,8 +39,21 @@ Restart needed: no
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
+  - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
+    has its own part of them
+  - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck
 - **Other mods**
+  - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
+  - Fixed bought styles no longer being put on for the rest of the session once another mod changed the look (the
+    setting `other_look_mods` is gone)
+  - A spot another mod fills with its own item (hair, beard, make-up ...) now stays with that mod, also after loading,
+    until you put a style on there in a shop again
+- **Fitting styles to the body**
+  - Fixed the counter going past the total (e.g. 2702 of 2564); it is full only when fitting is done
+  - Fixed fitting that never finished because the same styles were fitted again every game start
+  - Fixed the fitted files' folders growing with every run: files no longer used are deleted
+  - Fitting can no longer run twice at once; a run that stands still is restarted
 
 ## [1.2.1] - 2026-12-16
 

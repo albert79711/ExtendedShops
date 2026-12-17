@@ -34,9 +34,9 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.571";
+constexpr const char* kVersion = "1.2.2-dev.942";
 
-std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
+std::string g_mod_name = "ExtendedShops", g_removed_text;
 
 namespace {
 
@@ -73,9 +73,7 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
     return {s.enabled && s.npc_styles,
             s.enabled && s.redress_after_load,
             s.developer,
-            s.other_look_mods,
             g_mod_name,
-            g_other_mod_text,
             g_removed_text,
             s.remove_alert,
             s.developer ? g_self_test : 0,
@@ -1026,7 +1024,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
     const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
     extshops::pause_icon_configure(icon, &log_ui, rename);
-    extshops::set_pause_research(icon || rename); // the same parser detour carries it
+    // the same parser detour carries both, and the mod's row beside rows of other mods (dev.711): always on
+    extshops::set_pause_research(true);
 }
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the
@@ -1305,9 +1304,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     extshops::set_partner_tab_titles(extshops::load_text(g_ini, L"jason_tab", L"Jason"),
                                      extshops::load_text(g_ini, L"lucia_tab", L"Lucia"));
     g_mod_name = extshops::load_text(g_ini, L"mod_name", L"ExtendedShops");
-    g_other_mod_text = extshops::load_text(g_ini, L"other_mod_message",
-                                           L"Another mod changes the character's look. Bought NPC styles are not put "
-                                           L"back on until the game is restarted.");
     // Kinds corrected by hand (Fix categories, developer=1): the shop tabs, the hair variant groups (made in
     // read_texts_of_the_shop_entries) and the random look file styles by them.
     extshops::category_fixes_load(extshops::mod_file(extshops::ModPlace::Data, L"category_fixes.txt"), &log_shop);

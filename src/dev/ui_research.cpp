@@ -7,6 +7,8 @@
 // ExtendedShops - developer research: what the game's menus are built from. See ui_research.hpp.
 #include "game/safe_lock.hpp"
 #include "dev/ui_research.hpp"
+#include "game/game_image.hpp"
+#include "game/log.hpp"
 
 #include <windows.h>
 
@@ -539,6 +541,103 @@ bool rewrite_leaf(const void* element, const char* text)
                               &done) &&
            done == sizeof lens;
 }
+
+// The `type` of an element (its first attribute, a text), empty when it has none.
+std::string element_type(const void* element)
+{
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & 0x10000u))
+        return {};
+    Attribute a{};
+    const void* attrs = read<const void*>(e, kAttributes);
+    if (read<uint16_t>(e, kAttributeCount) < 1 || !attrs || !rd(attrs, &a, sizeof a) || a.kind != 0)
+        return {};
+    return safe_text(reinterpret_cast<const void*>(a.value));
+}
+
+// The text of a row's own Name leaf (its direct child), empty when it has none.
+std::string row_name(const void* row)
+{
+    uint8_t r[kElementBytes];
+    if (!rd(row, r, sizeof r))
+        return {};
+    for (const void* c : children_of(r)) {
+        uint8_t ce[kElementBytes];
+        std::string t;
+        if (rd(c, ce, sizeof ce) && elem_name(ce) == "Name" && leaf_text(ce, t))
+            return t;
+    }
+    return {};
+}
+
+// ---- dev.711: the mod's pause row beside rows of other mods and runners --------------------------------------------
+// VISE (0.5.0 to 0.7.1) puts its rows into the pause list only when the list's layout source has exactly seven
+// children: the game's six rows (Settings the sixth) and a hidden rage__fwuiStackPanel. LarpCity patches the same
+// source with a row of its own ("Settings PC", PREFAB_List_Item_LarpSettings, under Settings; its play.log: "pause
+// menu: patched native RBF resource"), so the list has eight and VISE leaves it alone: no ExtendedShops row (Nico
+// 2026-12-17 in CNF). Here the copy of the Settings row is put in the way VISE does it (the game's own element copy
+// and insert-after, the same addresses VISE's profile checks), right under Settings, before VISE's detour and the
+// game read the list. VISE's attach still finds Settings as the sixth row and gives the rows after it its labels in
+// order, so the copy becomes the mod's row; the runner's row moves one down and keeps its own label.
+constexpr uint32_t kCopyElementRva = 0x040786E0u;
+constexpr uint8_t kCopyElementCode[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC,
+                                        0x20, 0x48, 0x89, 0xCF, 0xB9, 0x68, 0x00, 0x00, 0x00};
+constexpr uint32_t kInsertAfterRva = 0x04FB59E0u;
+constexpr uint8_t kInsertAfterCode[] = {0x56, 0x57, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x39, 0xCA,
+                                        0x74, 0x38, 0x48, 0x89, 0xD6, 0x48, 0x89, 0xCF};
+constexpr size_t kGameRows = 6;                     // the game's own rows, Settings the last of them
+constexpr size_t kViseListChildren = kGameRows + 1; // what VISE matches: the six rows and the stack panel
+using CopyElementFn = void* (*)(void* element);
+using InsertAfterFn = void (*)(void* element, void* previous);
+std::atomic<CopyElementFn> g_copy_element{nullptr};
+std::atomic<InsertAfterFn> g_insert_after{nullptr};
+int g_row_lines = 0;
+
+bool is_mod_row_copy(const std::string& name)
+{
+    return name == "PREFAB_List_Item_Settings" || name == "PREFAB_List_Item_ExtShop";
+}
+
+void put_in_pause_row(void* element)
+{
+    const CopyElementFn copy_element = g_copy_element.load(std::memory_order_relaxed);
+    const InsertAfterFn insert_after = g_insert_after.load(std::memory_order_relaxed);
+    if (!copy_element || !insert_after)
+        return;
+    uint8_t e[kElementBytes];
+    if (!rd(element, e, sizeof e) || elem_name(e) != "Children")
+        return;
+    const auto rows = children_of(e);
+    if (rows.size() <= kViseListChildren || rows.size() > 12)
+        return; // seven: VISE puts the row in itself
+    if (element_type(rows.back()) != "rage__fwuiStackPanel")
+        return;
+    for (size_t i = 0; i < kGameRows; ++i)
+        if (element_type(rows[i]) != "rage__fwuiPanel")
+            return;
+    if (row_name(rows[kGameRows - 1]) != "PREFAB_List_Item_Settings")
+        return;
+    std::string others;
+    for (size_t i = kGameRows; i + 1 < rows.size(); ++i) {
+        const std::string name = row_name(rows[i]);
+        if (is_mod_row_copy(name))
+            return; // in already: the parser's second pass over the same list, or VISE's own copy
+        others += (others.empty() ? "" : ", ") + (name.empty() ? std::string("?") : name);
+    }
+    void* settings = const_cast<void*>(rows[kGameRows - 1]);
+    void* copy = copy_element(settings);
+    if (copy)
+        insert_after(copy, settings);
+    std::lock_guard<SafeMutex> g(g_icon_mutex);
+    if (g_row_lines++ >= 20)
+        return;
+    if (copy)
+        log_info(LogArea::Ui, "pause menu: the list has rows of another mod (" + others +
+                                  "), so the mod's row was put in under Settings by the mod itself");
+    else
+        log_warn(LogArea::Ui, "UI-W03",
+                 "pause menu: the mod's row could not be put in beside the rows of another mod (" + others + ")");
+}
 } // namespace
 
 void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
@@ -550,10 +649,28 @@ void pause_icon_configure(bool on, void (*log)(const std::string&), bool rename)
     g_any_on = on || rename;
 }
 
+void pause_row_configure(uintptr_t image_base)
+{
+    const auto at = [image_base](uint32_t rva) { return reinterpret_cast<const void*>(image_base + rva); };
+    const bool copy_ok = image_base && readable(at(kCopyElementRva), sizeof kCopyElementCode) &&
+                         std::memcmp(at(kCopyElementRva), kCopyElementCode, sizeof kCopyElementCode) == 0;
+    const bool insert_ok = image_base && readable(at(kInsertAfterRva), sizeof kInsertAfterCode) &&
+                           std::memcmp(at(kInsertAfterRva), kInsertAfterCode, sizeof kInsertAfterCode) == 0;
+    g_copy_element = copy_ok && insert_ok ? reinterpret_cast<CopyElementFn>(image_base + kCopyElementRva) : nullptr;
+    g_insert_after = copy_ok && insert_ok ? reinterpret_cast<InsertAfterFn>(image_base + kInsertAfterRva) : nullptr;
+    if (!(copy_ok && insert_ok))
+        log_warn(LogArea::Ui, "UI-W03",
+                 "pause menu: the game's code for putting a row into the pause list is not the known one: beside the "
+                 "rows of another mod the mod's row stays out");
+}
+
 void pause_icon_before_parse(void* element)
 {
-    if (!element || !g_any_on.load(std::memory_order_relaxed) || GetTickCount64() - g_icon_since < 45000)
+    if (!element || GetTickCount64() - g_icon_since < 45000)
         return; // not at boot: the parser reads all game data then
+    put_in_pause_row(element);
+    if (!g_any_on.load(std::memory_order_relaxed))
+        return;
     // up the parents to a row list ("Children" with 6..12 rows) that holds two Settings icons
     const void* at = element;
     for (int up = 0; up < 10 && at; ++up) {
@@ -572,16 +689,8 @@ void pause_icon_before_parse(void* element)
                     return;
                 // cheap test first: pause rows are Items of type rage__fwuiPanel
                 int panels = 0;
-                for (const void* row : rows) {
-                    uint8_t r[kElementBytes];
-                    if (!rd(row, r, sizeof r) || !(read<uint32_t>(r, 0x18) & 0x10000u))
-                        continue;
-                    Attribute a{};
-                    const void* attrs = read<const void*>(r, kAttributes);
-                    if (read<uint16_t>(r, kAttributeCount) >= 1 && attrs && rd(attrs, &a, sizeof a) && a.kind == 0 &&
-                        safe_text(reinterpret_cast<const void*>(a.value)) == "rage__fwuiPanel")
-                        ++panels;
-                }
+                for (const void* row : rows)
+                    panels += element_type(row) == "rage__fwuiPanel";
                 if (panels < 6) {
                     if (g_icon_not_pause.size() > 4096)
                         g_icon_not_pause.clear();
@@ -603,7 +712,10 @@ void pause_icon_before_parse(void* element)
                     return;                         // not the pause list, or VISE's copy is not in yet
                 g_pause_list_ms = GetTickCount64(); // The pause menu was just built (also without research)
                 g_icon_lists[g_icon_next++ % std::size(g_icon_lists)] = at;
-                const void* copy = settings_rows.back();
+                // dev.711: the mod's row is the first copy, right under the game's own Settings row (VISE and
+                // put_in_pause_row both put it there). Rows another mod or runner adds further down may carry a
+                // Settings icon as well, so the last such row is not ours.
+                const void* copy = settings_rows[1];
                 std::vector<Leaf> tex, dict;
                 int b1 = 600, b2 = 600;
                 find_leaves(copy, "Texture", tex, 0, b1);

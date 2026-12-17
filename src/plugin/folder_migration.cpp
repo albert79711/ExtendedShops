@@ -73,6 +73,7 @@ constexpr const wchar_t* kConverterGroup[] = {
     L"convert_done.txt",
     L"convert_progress.txt",
     L"convert_priority.txt",
+    L"convert_tidy.request",
     L"convert_running.txt",
     L"convert_live.txt",
     L"convert_journal.txt",

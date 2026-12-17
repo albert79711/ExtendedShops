@@ -30,9 +30,7 @@ struct KeptStylesOptions {
     bool remember = true; // note bought NPC styles
     bool redress_after_load = true;
     bool developer = false;                 // log what the inventory holds of the kept styles
-    bool yield_to_other_mods = true;        // stop putting styles back on once another mod dresses the player
-    std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
-    std::string other_mod_text;             // its text
+    std::string mod_name = "ExtendedShops"; // title of the mod's messages
     std::string removed_text;               // message after a shop's tile took the mod's styles off
     bool removed_alert = false;             // ... as the game's alert screen with a button, else a message card
     int self_test = 0;                      // developer: 1 styles on and off again, 2 play a mod that fights the look
@@ -86,6 +84,22 @@ enum class RandomStyle {
 enum class RandomWhat { All, Hair, HairColour, Tattoos, Piercings, Makeup, Beard, BeardColour, Grillz, Brows, Count };
 const char* random_what_name(RandomWhat w);
 
+// Key bindings the player can switch off one by one on the Controls tab ([Random] keys_off); the combos with a
+// choice of keys (random look, report a style) have their own "Off" instead.
+enum class KeyBinding : uint32_t {
+    PanelMove = 1u << 0,       // arrows / D-pad in the random look panel
+    PanelSelect = 1u << 1,     // Enter / A in the panel
+    PanelHide = 1u << 2,       // H / hold + pad_hide
+    PanelEnd = 1u << 3,        // Esc, Backspace / B
+    PanelClear = 1u << 4,      // Delete / X: takes the category off
+    RandomStyle = 1u << 5,     // hold + LB: next style
+    RandomUnderwear = 1u << 6, // hold + RB: underwear only
+    HairVariant = 1u << 7,     // up / down on an NPC hairstyle tile with variants
+    TattooCamera = 1u << 8,    // Page Up / Down, D-pad up / down on an NPC tattoo tile
+    TieHair = 1u << 9,         // T / L3 in the tattoo studio
+};
+bool key_binding_on(KeyBinding b);
+
 struct RandomLookOptions {
     bool beard = false;        // also a beard and a beard colour (Jason only)
     int tattoos_max = 8;       // 0..tattoos_max tattoos
@@ -121,7 +135,8 @@ struct RandomLookOptions {
     // 2 Shift+Alt, 3 Ctrl, 4 Alt, 5 off; key_vk the key (a letter or F1..F12)
     int key_mod = 3; // Ctrl + R
     int key_vk = 'R';
-    int report_key = 0; // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    int report_key = 0;    // keyboard: 0 Ctrl+Shift+C, 1 Ctrl+Shift+X, 2 Ctrl+Shift+V, 3 off
+    uint32_t keys_off = 0; // KeyBinding bits switched off on the Controls tab
     bool pad_messages = true;
     bool panel = true;           // a panel with the settings and buttons while random mode is on
     int sound = 50;              // Volume (percent) of the mod's sound on each change; 0 = none
@@ -256,10 +271,10 @@ uint8_t hair_colour_family_listed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
-bool other_mod_changes_look();
-bool shop_menu_open_for_guard();                    // Shop ped still there since the last preview (15 min)
-bool shop_menu_open();                              // a style shop's menu is open (its own ped is there)
-uint32_t kept_makeup_of_page(int page);             // the NPC make-up of that category worn (kept, held), 0: none
+bool other_look_mod_seen();             // another mod put a look on the player in this session (shown in the menu)
+bool shop_menu_open_for_guard();        // Shop ped still there since the last preview (15 min)
+bool shop_menu_open();                  // a style shop's menu is open (its own ped is there)
+uint32_t kept_makeup_of_page(int page); // the NPC make-up of that category worn (kept, held), 0: none
 bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
 bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 

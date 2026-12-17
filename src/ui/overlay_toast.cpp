@@ -20,6 +20,7 @@
 #include <atomic>
 #include <cwctype>
 #include <deque>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -44,11 +45,12 @@ constexpr BYTE kPanelAlpha = 236;
 struct Text {
     std::wstring title, line, key;
     UINT ms;
-    ULONGLONG at = 0;   // when it was asked for
-    bool list = false;  // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
-    bool big = false;   // The centered window (bigger text, wider)
-    bool first = false; // the start message: goes up before everything that waits (0.32.356)
-    bool busy = false;  // a spinner around the icon while something loads, up until overlay_busy_clear
+    ULONGLONG at = 0;    // when it was asked for
+    bool list = false;   // a list (worn_styles.cpp): one entry per line, smaller font, no wrapping
+    bool big = false;    // The centered window (bigger text, wider)
+    bool first = false;  // the start message: goes up before everything that waits (0.32.356)
+    bool busy = false;   // up until overlay_busy_clear (a spinner around the icon while something loads)
+    bool spinner = true; // a busy message with no spinner says something that holds while the player looks at it
     OverlayTone tone = OverlayTone::Info;
 };
 // At game start the "loaded" message comes first. While this is set, messages only wait; the start
@@ -135,9 +137,34 @@ void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF 
     }
 }
 
+// A title that is the mod's name shows it as the page's wordmark (marker letters, white with the ink outline, over the
+// pink brush) instead of small orange capitals, which were hard to read over the game (Nico 2026-12-17). Players see
+// only the name there: whatever a title adds after it (a version, "mod info") is left out (Nico 2026-12-17). Other
+// titles stay condensed capitals in the message's colour.
+constexpr wchar_t kModName[] = L"ExtendedShops";
+
+bool is_mod_name_title(const std::wstring& title) { return title.compare(0, std::size(kModName) - 1, kModName) == 0; }
+
+// Draws (or only measures) the title at x, y; returns its size.
+SIZE draw_title(Canvas& c, int x, int y, const std::wstring& title, int label_tenths, int mark_tenths, COLORREF tone,
+                bool draw)
+{
+    if (is_mod_name_title(title)) {
+        SIZE size = c.marker_title(x, y, kModName, mark_tenths, draw);
+        size.cy += c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
+        return size;
+    }
+    std::wstring caps = title;
+    for (wchar_t& ch : caps)
+        ch = static_cast<wchar_t>(std::towupper(ch));
+    HFONT f = c.label_font(label_tenths);
+    if (draw)
+        c.text(f, tone, x, y, caps);
+    return c.measure(f, caps);
+}
+
 // Draws the card into a 32-bit picture with alpha (dev.411, the mod's look): dark glass with the top right corner
-// cut, a stripe in the message's colour on the left, the round ES icon, the title in condensed capitals in that colour
-// and the line under it.
+// cut, a stripe in the message's colour on the left, the round ES icon, the title (draw_title) and the line under it.
 void build(const Text& t, int spin = 0)
 {
     const RECT area = game_client_area();
@@ -146,7 +173,7 @@ void build(const Text& t, int spin = 0)
     const int u = std::max(4, screen_h / 108); // 10 at 1080p
     const int pad = u * 2, stripe = std::max(2, u * 4 / 10);
     const int icon = t.big ? u * 8 : u * 6;
-    const int title_t = t.big ? 26 : 21, line_t = t.list ? 15 : (t.big ? 20 : 17);
+    const int title_t = t.big ? 26 : 21, mark_t = t.big ? 34 : 28, line_t = t.list ? 15 : (t.big ? 20 : 17);
     const COLORREF tone = tone_colour(t.tone);
 
     HDC screen = GetDC(nullptr);
@@ -160,14 +187,11 @@ void build(const Text& t, int spin = 0)
         main_line = t.line.substr(0, cut);
         warn_line = t.line.substr(cut + 1);
     }
-    std::wstring title = t.title;
-    for (wchar_t& ch : title)
-        ch = static_cast<wchar_t>(std::towupper(ch));
     const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
     int w = 0, h = 0, text_w = 0, title_h = 0, line_h = 0, warn_h = 0;
     {
         Canvas m(mem, nullptr, 0, 0, u); // measures only
-        const SIZE ts = m.measure(m.label_font(title_t), title);
+        const SIZE ts = draw_title(m, 0, 0, t.title, title_t, mark_t, tone, false);
         SelectObject(mem, m.text_font(line_t, FW_NORMAL));
         RECT lr{0, 0, max_text, 0};
         DrawTextW(mem, main_line.c_str(), -1, &lr, DT_CALCRECT | line_flags);
@@ -200,12 +224,12 @@ void build(const Text& t, int spin = 0)
         c.fill(0, 0, stripe, h, tone);
         const int ix = stripe + pad, iy = t.list ? pad : (h - icon) / 2;
         c.art(kGuiArtIcon, ix, iy, icon, icon, g_icon);
-        if (t.busy)
+        if (t.busy && t.spinner)
             draw_spinner(c, ix + icon / 2.0, iy + icon / 2.0, icon / 2.0, spin, tone);
         const int tx = ix + icon + pad;
         const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
         const int ty = t.list ? pad : (h - text_h) / 2;
-        c.text(c.label_font(title_t), tone, tx, ty, title);
+        draw_title(c, tx, ty, t.title, title_t, mark_t, tone, true);
         SelectObject(mem, c.text_font(line_t, FW_NORMAL));
         SetTextColor(mem, look::kText);
         RECT lr{tx, ty + title_h, tx + text_w, ty + title_h + line_h};
@@ -296,7 +320,7 @@ void show_in(Slot& sl, const Text& t, bool replace)
     sl.line = t.line;
     sl.key = t.key;
     sl.busy = t.busy;
-    if (t.busy) {
+    if (t.busy && t.spinner) {
         sl.shown = t;
         SetTimer(sl.window, kSpinTimer, kSpinMs, nullptr);
     } else {
@@ -1220,7 +1244,7 @@ bool overlay_ready() { return g_thread_id.load() != 0 && g_window != nullptr; }
 
 namespace {
 bool post_text(const std::string& title, const std::string& line, float seconds, bool list, const std::string& key,
-               bool first = false, OverlayTone tone = OverlayTone::Info, bool busy = false)
+               bool first = false, OverlayTone tone = OverlayTone::Info, bool busy = false, bool spinner = true)
 {
     const DWORD id = g_thread_id.load();
     if (!id || !g_window)
@@ -1231,6 +1255,7 @@ bool post_text(const std::string& title, const std::string& line, float seconds,
     t->first = first;
     t->tone = tone;
     t->busy = busy;
+    t->spinner = spinner;
     if (busy)
         t->ms = kBusyMostMs;
     if (!PostThreadMessageW(id, kShow, 0, reinterpret_cast<LPARAM>(t))) {
@@ -1253,9 +1278,10 @@ bool overlay_show_first(const std::string& title, const std::string& line, float
 }
 void overlay_hold(bool on) { g_hold = on; }
 
-bool overlay_busy(const std::string& key, const std::string& title, const std::string& line)
+bool overlay_busy(const std::string& key, const std::string& title, const std::string& line, bool spinner,
+                  OverlayTone tone)
 {
-    return !key.empty() && post_text(title, line, 1.0f, false, key, false, OverlayTone::Info, true);
+    return !key.empty() && post_text(title, line, 1.0f, false, key, false, tone, true, spinner);
 }
 
 void overlay_busy_clear(const std::string& key)

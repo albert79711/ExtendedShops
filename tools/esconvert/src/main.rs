@@ -20,6 +20,7 @@
 //! ("<done> <total> <bytes written> <state> <current>"). --measure only sums the sizes.
 
 mod copies;
+mod face;
 mod field;
 mod teeth;
 
@@ -126,7 +127,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1240; // 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1241; // 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -282,7 +283,7 @@ fn skeleton_full(d: &[u8], virt: usize) -> Result<(HashMap<u32, M4>, HashMap<u32
 /// surface fit instead of the bone move. Returns the vertex count and, for the check, the fitted vertices
 /// before and after.
 fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<u32, M4>, teeth: Option<&teeth::Teeth>,
-            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>, Vec<u32>)> {
+            fit: Option<&Field>, face: &std::collections::HashSet<u32>, remap: &HashMap<u32, u32>, order: &[u32]) -> Result<(usize, Vec<V3>, Vec<V3>, Vec<V3>, Vec<V3>, Vec<u32>)> {
     let mut all_bones: Vec<u32> = Vec::new();
     let mut all_before: Vec<V3> = Vec::new();
     let mut all_after: Vec<V3> = Vec::new();
@@ -314,10 +315,12 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                 // 0.32.212: models without a bone list hold other data there (5 lashes / pixie parts failed with
                 // "bad pointer" = two floats): no list, the vertices follow the head / surface fit
                 if bl != 0 && !matches!(bl >> 28, 5 | 6) { bl = 0; nb = 0; }
+                // a model without a list indexes the skeleton itself; `order` (face test only) names its bones
+                if bl == 0 && !order.is_empty() { nb = order.len(); }
                 let mut xs = Vec::with_capacity(nb);
                 let mut on_face = Vec::with_capacity(nb);
                 for k in 0..nb {
-                    let h = if bl != 0 { r.u32(bl, 4 * k)? } else { 0 };
+                    let h = if bl != 0 { r.u32(bl, 4 * k)? } else { order.get(k).copied().unwrap_or(0) };
                     on_face.push(face.contains(&h) || !(from.contains_key(&h) && to.contains_key(&h)));
                     // 0.32.206: a bone the target skeleton lacks (Lucia's FB_Earring_Alt*: Jason's earrings floated
                     // behind his head) is bound to its counterpart there
@@ -346,7 +349,22 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let off = [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64];
                     let sc = [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64];
                     let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] == 4).collect();
-                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4).collect();
+                    // the base head keeps 16 bytes per index slot (4 x u32 or 4 x f32, face test only so far:
+                    // styles with such slots follow the head move as before)
+                    let wide = !order.is_empty();
+                    let mut islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4 || (wide && sizes[s] == 16)).collect();
+                    // base head (face test, CNF 12-17): slot 21 holds four u32 indices under slot 16's four weights,
+                    // slot 20 holds something else
+                    let mut wslots = wslots;
+                    if wide && sizes[20] == 16 && sizes[21] == 16 { wslots = vec![16]; islots = vec![21]; }
+                    let index_of = |s: usize, v: usize, c: usize| -> usize {
+                        if sizes[s] == 4 { return snapshot[base + offs[s] + 4 * v + c] as usize; }
+                        let a = base + offs[s] + 16 * v + 4 * c;
+                        let w = u32::from_le_bytes(snapshot[a..a + 4].try_into().unwrap());
+                        if (w as usize) < nb.max(1) { return w as usize; }
+                        let f = f32::from_bits(w);
+                        if f.is_finite() && f >= 0.0 && (f as usize) < nb { f.round() as usize } else { usize::MAX }
+                    };
                     let mut np = vec![[0.0f64; 3]; n];
                     // the bone each vertex hangs on most (upper teeth / jaw for a grill)
                     let mut dom = vec![0u32; n];
@@ -368,7 +386,7 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                             for c in 0..4 {
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
-                                let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
+                                let j = index_of(*is, v, c);
                                 let t = xs.get(j).unwrap_or(&head);
                                 if w > wmax && j < nb && bl != 0 { wmax = w; dom[v] = r.u32(bl, 4 * j)?; }
                                 all_face &= on_face.get(j).copied().unwrap_or(true);
@@ -445,12 +463,103 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
     Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
 }
 
+/// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
+/// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
+/// orders. Report: face_test.txt in the output folder.
+fn face_test(file: &str, own: Option<&str>, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<(Vec<u8>, usize)>, out: &Path) -> Result<()> {
+    let (face, order) = face::read_played_face(&std::fs::read_to_string(file).with_context(|| file.to_string())?)?;
+    let (bd, bv) = read("head_mr1_base_000_m_full+hi")?;
+    let (jd, jv) = read("player_story000_01_head_mr1_cau_000_m+hi")?;
+    let jason = field::read_head(&jd, jv)?;
+    let stats = |mut d: Vec<f64>| -> String {
+        if d.is_empty() { return "no pairs".into(); }
+        d.sort_by(|a, b| a.total_cmp(b));
+        format!("{} pairs, median {:.2} mm, 90% {:.2} mm, max {:.2} mm", d.len(), d[d.len() / 2], d[d.len() * 9 / 10], d[d.len() - 1])
+    };
+    let mut report = format!("# esconvert face test: {file}, {} bones\n", face.len());
+    // which bones the base head's models hang on, and whether the face and the skeleton know them
+    let r = Res { d: &bd, virt: bv };
+    let root = 0x5000_0000u64;
+    let ptrs = r.q(root, 0x30)?;
+    let near_head = |h: &u32| -> bool {
+        match (male.get(h), male.get(&HEAD_BONE)) {
+            (Some(a), Some(b)) => { let (x, y) = (inv(a), inv(b)); (0..3).map(|c| (x[3][c] - y[3][c]).powi(2)).sum::<f64>().sqrt() < 0.2 }
+            _ => false,
+        }
+    };
+    for i in 0..r.u16(root, 0x38)? as usize {
+        let dr = r.q(ptrs, 8 * i)?;
+        for lod in 0..4 {
+            let ml = r.q(dr, 0x50 + 8 * lod)?;
+            if ml == 0 { continue; }
+            let mp = r.q(ml, 0)?;
+            for mi in 0..r.u16(ml, 8)? as usize {
+                let m = r.q(mp, 8 * mi)?;
+                let nb = r.u16(m, 0x14)? as usize;
+                let bl = r.q(m, 0x28)?;
+                let listed = bl != 0 && matches!(bl >> 28, 5 | 6);
+                let hs: Vec<u32> = if listed { (0..nb).filter_map(|k| r.u32(bl, 4 * k).ok()).collect() } else { Vec::new() };
+                // the vertex layout of its first geometry: which slots it fills, how wide, and the stride byte
+                if let Ok(g) = r.q(r.q(m, 8)?, 0) {
+                    let vb = r.q(g, 8)?;
+                    let decl = r.q(vb, 0x40)?;
+                    let da = r.at(decl)?;
+                    let slots: Vec<String> = (0..52).filter(|&k| bd[da + 0xD0 + k] != 0)
+                        .map(|k| format!("{k}@{:X}/{}", r.u32(decl, 4 * k).unwrap_or(0), bd[da + 0xD0 + k])).collect();
+                    report.push_str(&format!("  vertex slots (slot@offset/size): {} | decl +0x104 = {:02X}\n", slots.join(" "), bd[da + 0x104]));
+                    let data = r.q(vb, 0x18)?;
+                    let base = r.at(data)?;
+                    for k in [16usize, 20, 21] {
+                        let (o, z) = (r.u32(decl, 4 * k).unwrap_or(0) as usize, bd[da + 0xD0 + k] as usize);
+                        if z == 0 { continue; }
+                        let b: Vec<String> = (0..3).map(|v| bd[base + o + z * v..base + o + z * v + z].iter().map(|x| format!("{x:02X}")).collect()).collect();
+                        report.push_str(&format!("  slot {k}, first 3 vertices: {}\n", b.join(" ")));
+                    }
+                }
+                report.push_str(&format!("drawable {i} lod {lod} model {mi}: {nb} bones{}, {} in the skeleton, {} in the face; first {:08X?}\n",
+                    if listed { "" } else { " (no list)" }, hs.iter().filter(|h| male.contains_key(h)).count(),
+                    hs.iter().filter(|h| face.contains_key(h)).count(), &hs[..hs.len().min(8)]));
+            }
+        }
+    }
+    let head_bones: Vec<u32> = face.keys().filter(|h| near_head(h)).copied().collect();
+    report.push_str(&format!("face bones within 20 cm of the head in the skeleton: {}\n", head_bones.len()));
+    report.push_str(&format!("plain base head -> Jason: {}\n", stats(field::paired_distances(&field::read_head(&bd, bv)?, &jason))));
+    let none = HashMap::new();
+    for transposed in [false, true] {
+        let Some(to) = face::targets(&face, male, HEAD_BONE, transposed) else { bail!("the face has no head bone") };
+        let near: HashMap<u32, face::Pose> = face.iter().filter(|(h, _)| head_bones.contains(h)).map(|(h, p)| (*h, *p)).collect();
+        let bind = face::bind_distance(&near, male, HEAD_BONE, transposed).unwrap_or((0.0, 0.0));
+        let mut d = bd.clone();
+        let (_, _, _, before, after, _) = retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &order)?;
+        let moved = before.iter().zip(&after).map(|(a, b)| (0..3).map(|c| (a[c] - b[c]).powi(2)).sum::<f64>().sqrt() * 1000.0).fold(0.0f64, f64::max);
+        report.push_str(&format!("  skinning moved {} vertices, the most by {moved:.2} mm\n", before.len()));
+        report.push_str(&format!("rotation {}: head bones from bind median {:.1} mm 90% {:.1} mm; skinned base head -> Jason: {}\n",
+            if transposed { "transposed" } else { "as read" }, bind.0, bind.1, stats(field::paired_distances(&field::read_head(&d, bv)?, &jason))));
+    }
+    // --face-own <the lead's own face>: how far the face moves the base head against the lead's own bones (the
+    // change the converter would add to the lead's head)
+    if let Some(own) = own {
+        let skin = |path: &str| -> Result<field::Head> {
+            let (f, o) = face::read_played_face(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
+            let to = face::targets(&f, male, HEAD_BONE, false).context("a face without the head bone")?;
+            let mut d = bd.clone();
+            retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &o)?;
+            field::read_head(&d, bv)
+        };
+        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&skin(file)?, &skin(own)?))));
+    }
+    print!("{report}");
+    std::fs::write(out.join("face_test.txt"), &report)?;
+    Ok(())
+}
+
 /// The vertices of a model as they are (every level of detail), e.g. the teeth a grill is laid over.
 /// With the bone each vertex hangs on most.
 fn model_points(d: &[u8], virt: usize) -> Result<(Vec<V3>, Vec<u32>)> {
     let mut c = d.to_vec();
     let none = HashMap::new();
-    let (_, _, _, p, _, b) = retarget(&mut c, virt, &none, &none, None, None, &Default::default(), &Default::default())?;
+    let (_, _, _, p, _, b) = retarget(&mut c, virt, &none, &none, None, None, &Default::default(), &Default::default(), &[])?;
     Ok((p, b))
 }
 
@@ -610,6 +719,13 @@ impl Overlap {
     }
 }
 
+/// Whether every file a journaled unit lists (its converted.txt lines) is there and not empty.
+fn unit_files_there(out: &Path, lines: &[String]) -> bool {
+    lines.iter().all(|x| x.split_whitespace().last().is_some_and(|f| {
+        std::fs::metadata(out.join(f.replace('\\', "/"))).is_ok_and(|m| m.is_file() && m.len() > 0)
+    }))
+}
+
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
 
 fn progress(path: &Path, done: usize, total: usize, bytes: u64, state: &str, cur: &str) {
@@ -657,7 +773,7 @@ fn run() -> Result<()> {
         let v = n(3)?;
         let (from, to) = match args.get(9).map(String::as_str) { Some("f2m") => (&female, &male), Some("f2f") => (&female, &female), Some("m2m") => (&male, &male), _ => (&male, &female) };
         let teeth = match args.get(10) { Some(p) => { let (t, b) = model_points(&std::fs::read(p)?, n(11)?)?; teeth::Teeth::new(&t, &b) }, None => None };
-        let (verts, ..) = retarget(&mut d, v, from, to, teeth.as_ref(), None, &Default::default(), &Default::default())?;
+        let (verts, ..) = retarget(&mut d, v, from, to, teeth.as_ref(), None, &Default::default(), &Default::default(), &[])?;
         let mut f = std::fs::File::create(&args[8])?;
         f.write_all(&rsc8(v, d.len() - v))?;
         f.write_all(&d)?;
@@ -1123,14 +1239,21 @@ fn run() -> Result<()> {
     // without a running esconvert (the run was cut off: a file may be half written) and converts again
     // 0.32.210: --only-priority = a short run for styles reported in a shop (convert_priority.txt): no marker
     let only = args.iter().any(|a| a == "--only-priority");
-    let marker = out.join("convert_running.txt");
-    if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
+    // 1.2.2: one run at a time. A second esconvert (a second game copy, a run the mod lost track of) ends at once
+    // with exit code 3 instead of writing the same files and journal as the first one.
     #[cfg(windows)]
     unsafe {
-        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; }
+        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; fn GetLastError() -> u32; }
+        const ERROR_ALREADY_EXISTS: u32 = 183;
         let name: Vec<u16> = "Local\\ExtendedShopsEsconvert".encode_utf16().chain(std::iter::once(0)).collect();
-        let _ = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+        let m = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+        if m != 0 && GetLastError() == ERROR_ALREADY_EXISTS {
+            eprintln!("another esconvert is running: this one ends");
+            std::process::exit(3);
+        }
     }
+    let marker = out.join("convert_running.txt");
+    if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
     let (fd, fv) = read("ambient_femalebody")?;
     let (md, mv) = read("ambient_malebody")?;
     let (female, fnames) = skeleton_full(&fd, fv)?;
@@ -1156,6 +1279,7 @@ fn run() -> Result<()> {
     let remap_to_f = remap_for(&mnames, &fnames);
     eprintln!("bones bound anew: {} for Jason, {} for Lucia", remap_to_m.len(), remap_to_f.len());
     let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
+    if let Some(ff) = arg(&args, "--face-test") { return face_test(&ff, arg(&args, "--face-own").as_deref(), &male, &read, &out); }
     // surface fit: the base head of the body a style was made for -> the played character's own head
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
         match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }
@@ -1204,6 +1328,16 @@ fn run() -> Result<()> {
         check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1} | sunk {sunk:.0}%{}\n", if p90 > 4.0 || sunk > 2.0 { " OUTLIER" } else { "" }));
     };
     let total = jobs.len() + hair.len();
+    // 1.2.2 (Nico: the counter must be exact and full only when the run is done): the progress counts the units, the
+    // unnamed strand parts of the pass after them (estimated now, exact when that pass starts) and one last step for
+    // the list, so "x of x" comes only with the end of the run
+    let all88_on = fits.is_some() && !only && !args.iter().any(|a| a == "--no-all88")
+        && kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
+    let mut grand = total + 1 + if all88_on {
+        let named: std::collections::HashSet<u64> = hair.iter().flat_map(|(b, _)| strand_parts(b)).map(|n| name64(&n)).collect();
+        let mut seen: std::collections::HashSet<u64> = Default::default();
+        arcs.iter().flat_map(|a| a.entries.iter()).filter(|e| e.ty == Some(88) && !named.contains(&e.name) && seen.insert(e.name)).count()
+    } else { 0 };
     let mut lines = Vec::new();
     let mut bytes = 0u64;
     let mut failed = 0usize;
@@ -1218,6 +1352,7 @@ fn run() -> Result<()> {
         let old = if only || args.iter().any(|a| a == "--fresh") { String::new() } else { std::fs::read_to_string(&jpath).unwrap_or_default() };
         let mut it = old.lines();
         if it.next() == Some(jhead.as_str()) {
+            let mut gone = 0usize;
             let (mut seen_l, mut seen_c): (std::collections::HashSet<String>, std::collections::HashSet<String>) = Default::default();
             // a unit's L and C lines come before its D line; they count only with a D line of the current rules
             let (mut ul, mut uc): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
@@ -1230,7 +1365,11 @@ fn run() -> Result<()> {
                         // 1.0.39: a unit a cut-off run of an OLDER converter did is done again (its rules changed);
                         // resumed as it was, it kept the old shape under the new header and was never redone
                         let current = w.any(|t| t.strip_prefix('r').and_then(|v| v.parse::<u32>().ok()) == Some(rules_for(k)));
-                        if current && jdone.insert(k.to_string()) {
+                        // 1.2.2: a unit whose files are gone is done again (a user's resumed runs listed 1,358
+                        // missing files every session, the mod sent them back as reported styles, the run never ended)
+                        let files_ok = current && unit_files_there(&out, &ul);
+                        if current && !files_ok { gone += 1; }
+                        if files_ok && jdone.insert(k.to_string()) {
                             bytes += b.parse::<u64>().unwrap_or(0);
                             failed += f.parse::<usize>().unwrap_or(0);
                             for x in ul.drain(..) { if seen_l.insert(x.clone()) { lines.push(x); } }
@@ -1241,7 +1380,7 @@ fn run() -> Result<()> {
                     uc.clear();
                 }
             }
-            eprintln!("resuming: {} parts already converted", jdone.len());
+            eprintln!("resuming: {} parts already converted, {gone} with missing files converted again", jdone.len());
         } else {
             // 0.32.320 (Nico): switched off and on again = the files of the last COMPLETE run with the same settings
             // (convert_done.txt, same head: fit version, kinds) are used again, only parts whose files are missing
@@ -1258,7 +1397,7 @@ fn run() -> Result<()> {
                     if let Some(x) = l.strip_prefix("L ") { ul.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("C ") { uc.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("D ") {
-                        let files_ok = ul.iter().all(|x| x.split_whitespace().last().is_some_and(|f| out.join(f.replace('\\', "/")).is_file()));
+                        let files_ok = unit_files_there(&out, &ul);
                         let mut w = x.split(' ');
                         let (k, b, f) = (w.next(), w.next(), w.next());
                         let (mut r, mut bd) = (0u32, 0u32);
@@ -1313,48 +1452,73 @@ fn run() -> Result<()> {
     };
     // 0.32.210 (Nico): styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
     let nj = jobs.len();
-    let model_unit: HashMap<u64, usize> = jobs.iter().enumerate().map(|(i, (n, _))| (name64(n), i)).collect();
+    // a model name stands for several units (the other body's fit and the own body's fit of a face piece)
+    let mut model_unit: HashMap<u64, Vec<usize>> = HashMap::new();
+    for (i, (n, _)) in jobs.iter().enumerate() {
+        model_unit.entry(name64(n)).or_default().push(i);
+        for s in ["+hi", "+lo"] { model_unit.entry(name64(&format!("{n}{s}"))).or_default().push(i); }
+    }
     let prio_path = out.join("convert_priority.txt");
     let mut prio_read = 0usize;
     let mut queue: std::collections::VecDeque<usize> = Default::default();
     let mut taken = vec![false; total];
     let mut next = 0usize;
     let mut step = 0usize;
-    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>, reported: &mut std::collections::HashSet<usize>| {
+    // 1.2.2: lines "<model> <kit>": kit 0 = the mod found the model's file missing (converted again the normal way),
+    // any other kit = reported in a shop (several ways tried, the best kept). A model already waiting in the queue is
+    // not queued twice (the file of a user held 2,220 lines, many twice: each was done and counted twice, 2702/2564).
+    // The mod empties the kit 0 lines once a run has ended.
+    let mut queued: std::collections::HashSet<usize> = Default::default();
+    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>, reported: &mut std::collections::HashSet<usize>,
+                         forced: &mut std::collections::HashSet<usize>, queued: &mut std::collections::HashSet<usize>| {
         let Ok(t) = std::fs::read_to_string(&prio_path) else { return };
         if t.len() < prio_read { prio_read = 0; }
         let Some(rest) = t.get(prio_read..) else { return };
         let Some(end) = rest.rfind('\n') else { return };
         for l in rest[..end].lines() {
-            let Some(Ok(h)) = l.split_whitespace().next().map(|x| u64::from_str_radix(x, 16)) else { continue };
-            match model_unit.get(&h) {
-                Some(&i) => { queue.push_front(nj + i); queue.push_front(i); reported.insert(i); eprintln!("reported in a shop: {} first", jobs[i].0); }
-                None => eprintln!("reported in a shop: model {h:016X} is not one this run converts"),
+            let mut w = l.split_whitespace();
+            let Some(Ok(h)) = w.next().map(|x| u64::from_str_radix(x, 16)) else { continue };
+            let in_shop = w.next().and_then(|k| u32::from_str_radix(k, 16).ok()).is_some_and(|k| k != 0);
+            let Some(units) = model_unit.get(&h) else {
+                eprintln!("{}: model {h:016X} is not one this run converts", if in_shop { "reported in a shop" } else { "file missing" });
+                continue;
+            };
+            for &i in units {
+                if in_shop && reported.insert(i) { eprintln!("reported in a shop: {} first", jobs[i].0); }
+                // the model and its strand parts (jobs[i] and hair[i] are the same style)
+                for u in [nj + i, i] {
+                    forced.insert(u);
+                    if queued.insert(u) { queue.push_front(u); }
+                }
             }
         }
         prio_read += end + 1;
     };
     let mut reported: std::collections::HashSet<usize> = Default::default();
-    let mut redo: std::collections::HashSet<usize> = Default::default();
+    let mut forced: std::collections::HashSet<usize> = Default::default();
     let face_all: std::collections::HashSet<u32> = face.iter().copied().chain(male.keys().copied()).chain(female.keys().copied()).collect();
     let no_remap: HashMap<u32, u32> = HashMap::new();
     loop {
-        poll_prio(&mut queue, &mut reported);
+        poll_prio(&mut queue, &mut reported, &mut forced, &mut queued);
         let u = if let Some(u) = queue.pop_front() { u } else if only { break } else {
             while next < total && taken[next] { next += 1; }
             if next >= total { break; }
             next
         };
-        if taken[u] && !reported.contains(&(u % nj.max(1))) { continue; }
-        if taken[u] && reported.contains(&(u % nj.max(1))) && !redo.insert(u) { continue; }
+        queued.remove(&u);
+        let again = taken[u];
+        if again && !forced.contains(&u) { continue; }
+        // a unit done earlier in this run and listed again (reported later) is converted again but counted once:
+        // the counter is the number of different units done and never passes the total
+        if !again { step += 1; }
         taken[u] = true;
-        step += 1;
+        let force = forced.remove(&u);
         if u < nj {
     let i = u;
     let (n, body) = (&jobs[i].0, &jobs[i].1);
-        progress(&prog, step, total, bytes, "converting", n);
+        progress(&prog, step, grand, bytes, "converting", n);
         let key = format!("m:{body}:{n}");
-        if jdone.contains(&key) && !reported.contains(&i) { continue; }
+        if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
         let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
@@ -1370,7 +1534,7 @@ fn run() -> Result<()> {
                 for v in 0..4 {
                     let (fit, facev, rm) = match v { 1 => (Some(f), &face_all, remap), 2 => (None, &face, remap), 3 => (base_fit, &face, &no_remap), _ => (base_fit, &face, remap) };
                     let mut d = d0.clone();
-                    if let Ok((_, _, _, ab, aa, _)) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, rm) { sc[v] = repair_score(f, &ab, &aa); }
+                    if let Ok((_, _, _, ab, aa, _)) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, rm, &[]) { sc[v] = repair_score(f, &ab, &aa); }
                 }
                 // the normal way unless another one is clearly better (1 mm)
                 variant = (1..4).filter(|&v| sc[v] + 1.0 < sc[0]).min_by(|&a, &b| sc[a].partial_cmp(&sc[b]).unwrap()).unwrap_or(0);
@@ -1394,7 +1558,7 @@ fn run() -> Result<()> {
                 let fit = if n.starts_with("teethaccsgrills") { None } else { fit_for(*body) };
                 let remap = match *body { 1 => &remap_to_f, 2 => &remap_to_m, _ => &no_remap };
                 let (fit, facev, remap) = match variant { 1 => (fit_for(*body), &face_all, remap), 2 => (None, &face, remap), 3 => (fit, &face, &no_remap), _ => (fit, &face, remap) };
-                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, remap)?;
+                let (_, fb, fa, ..) = retarget(&mut d, virt, from, to, grill_teeth(n, *body), fit, facev, remap, &[])?;
                 if s.is_empty() { check_line(&full, *body, &fb, &fa, &head_move(from, to)); }
                 let path = dir.join(format!("{full}.zdd"));
                 write_whole(&path, &rsc8(virt, d.len() - virt), &d)?;
@@ -1417,9 +1581,9 @@ fn run() -> Result<()> {
     // hair: the strands follow the head bone (male and female heads differ by a move, no turn)
         let hi = u - nj;
         let (b, body) = (&hair[hi].0, &hair[hi].1);
-        progress(&prog, step, total, bytes, "converting", b);
+        progress(&prog, step, grand, bytes, "converting", b);
         let key = format!("h:{body}:{b}");
-        if jdone.contains(&key) && !reported.contains(&hi) { continue; }
+        if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
         let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
@@ -1470,13 +1634,17 @@ fn run() -> Result<()> {
         let want_hair = kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
         let mut todo: Vec<(usize, usize)> = Vec::new();
         let mut seen: std::collections::HashSet<u64> = Default::default();
+        let mut resumed = 0usize; // parts a cut-off run did already (journal): counted as done
         if want_hair {
             for (ai, a) in arcs.iter().enumerate() {
                 for (ei, e) in a.entries.iter().enumerate() {
-                    if e.ty == Some(88) && !done.contains(&e.name) && !jdone.contains(&format!("a:{:016X}", e.name)) && seen.insert(e.name) { todo.push((ai, ei)); }
+                    if e.ty != Some(88) || done.contains(&e.name) || !seen.insert(e.name) { continue; }
+                    if jdone.contains(&format!("a:{:016X}", e.name)) { resumed += 1; } else { todo.push((ai, ei)); }
                 }
             }
         }
+        let first = total + resumed; // every unit is done here
+        grand = first + todo.len() + 1;
         // 1.1.0-dev.137: the known parts (named ones and those placed before) and the model each belongs to. An
         // unnamed part is written as "<model base>__<hash>.strands" when a known part of its model covers it, so the
         // mod finds it among that model's parts: since the mod streams fitted files only for the styles the player
@@ -1536,7 +1704,7 @@ fn run() -> Result<()> {
         let mut pending: Vec<(usize, usize, Vec<V3>, String)> = Vec::new();
         let all = todo.len();
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
-            if ti % 50 == 0 { progress(&prog, total, total, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
+            if ti % 50 == 0 { progress(&prog, first + ti, grand, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
             let a = &arcs[ai];
             let e = &a.entries[ei];
             let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
@@ -1689,7 +1857,7 @@ fn run() -> Result<()> {
     drop(live);
     let _ = std::fs::remove_file(&live_path); // the mod has the list now
     let _ = std::fs::remove_file(&marker);
-    progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
+    progress(&prog, grand, grand, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
     Ok(())
 }

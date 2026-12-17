@@ -476,7 +476,6 @@ Changes in the ini are read at the next game start.
 | `remove_all_tiles` | 1 | With `remove_entry`: **Remove Mod Tattoos** and **Remove Mod Piercings** get a second tile that takes off every tattoo or piercing, the game's own too (they stay in your inventory) |
 | `remove_nails_entry` | 1 | With `remove_entry` on, the nail salon gets such an entry too (a tab with one tile) |
 | `remove_alert` | 0 | In test: the message after a removal is the game's alert screen with a button instead of a message card |
-| `other_look_mods` | 1 | Steps back when another mod dresses the player (see [Other mods](#other-mods)) |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
@@ -507,6 +506,8 @@ Changes in the ini are read at the next game start.
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
 buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+`[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
+look's controller combo is off with `pad_toggle=none`.
 
 </details>
 
@@ -536,7 +537,6 @@ example to translate them or to give the mod another name. The mod's own menu an
 | `hair_variant` | `Variant` (name of a hairstyle tile's variants: Variant 1, 2, 3 ...) |
 | `remove_beard_tile` | `Clean Shaven` |
 | `alert_button` | `OK` (button of the alert screen with `remove_alert=1`) |
-| `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
 </details>
 
@@ -561,7 +561,7 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
 | folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
-| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
+| folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `convert_models.txt` (the models it converts), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
 | folder `update\` | The in-game update: the downloaded setup, its install log and `backup-<version>\` (your files before the update) |
@@ -607,9 +607,10 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   puts its styles on only at fixed moments (loading a save, switching characters, buying one) and never checks on a
   timer whether they are still on. When another mod or the game changes your look afterwards, that look stays: the
   NPC styles it takes off simply stay off. When another mod puts a look on you (a wardrobe or inventory menu, for
-  example to put on glasses), your bought styles stay on wherever its look leaves the spot empty. When the other mod dresses you through the game's dressing natives, ExtendedShops also stops putting its
-  styles on for the rest of the session and shows a short message. Set `other_look_mods=0` if you want ExtendedShops to
-  keep dressing at those moments anyway.
+  example to put on glasses), your bought styles stay on wherever its look leaves the spot empty. A spot another mod
+  fills with something of its own belongs to that mod from then on, also after loading the save: ExtendedShops no
+  longer puts its style there and keeps looking after all other spots. The style stays yours; put it on or buy it in a
+  shop again and the spot is ExtendedShops' again.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.

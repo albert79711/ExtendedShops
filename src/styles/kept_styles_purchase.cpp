@@ -11,7 +11,9 @@
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
+#include <algorithm>
 #include <utility>
+#include <vector>
 
 namespace extshops {
 
@@ -160,70 +162,259 @@ namespace {
 
 // 1.2.2-dev.521 (Nico 2026-12-17: bald on the first hairstyle preview, or when the barber is first opened in a
 // session, until he scrolled on): an NPC style's kit is only in the game's kit store once its outfit is loaded (asked
-// for on demand when the tile is looked at). The shop builds the tile's look at once, puts it on its ped without the
+// for on demand when the tile is looked at). The shop builds a tile's look at once, puts it on its ped without the
 // missing kit and keeps that look until the tile is looked at again. The mod puts that same look on the same ped
 // again once the kit is in, the way the game would have (no menu move).
+// 1.2.2-dev.641 (Nico 12:21, NPC Hairstyle 208 bald, no "Loading hairstyle..."): the barber builds the looks of the
+// tile's neighbours right after the tile's own, so "the first kit of the newest look" named a neighbour, and the one
+// look noted was given up as "scrolled on". Every look built without its kit is noted now, and the tile the menu has
+// the focus on comes from the player's blackboard, where the shop menus write it.
 struct TileWithoutKit {
-    uint32_t kit = 0;  // the tile looked at
+    uint32_t kit = 0;  // the tile the look is for
     uint32_t coll = 0; // the shop's look of that tile
-    EntityHandle ped{};
     uint64_t since_ms = 0;
-    OutfitRequest request{};
-    bool requested = false;
 };
 SafeMutex g_tile_without_kit_mutex;
 constexpr const char* kBusyKey = "tile_kit_loading"; // the "Loading hairstyle..." notice
-TileWithoutKit g_tile_without_kit;
+constexpr size_t kTilesWithoutKitKept = 64;
+constexpr uint64_t kGiveUpMs = 60000; // a kit that never comes: the notice goes
+std::vector<TileWithoutKit> g_tiles_without_kit;
+uint32_t g_shown_coll = 0; // the look the game put on a ped last, and that ped
+EntityHandle g_shown_ped{};
+// The look being put on again: asked for, applied once loaded
+struct Renewal {
+    TileWithoutKit tile;
+    EntityHandle ped{};
+    OutfitRequest request{};
+};
+Renewal g_renewal;
 
-void note_tile_kit_not_loaded(uint32_t coll, uint32_t kit)
+void note_tile_look(uint32_t coll, uint32_t kit)
 {
-    if (kit != g_focus_kit.load(std::memory_order_relaxed) || kit_in_store_now(hair_variant_chosen(kit)))
-        return;
+    const bool missing = !kit_in_store_now(hair_variant_chosen(kit));
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
-    g_tile_without_kit = {kit, coll, {}, GetTickCount64(), {}, false};
+    auto& tiles = g_tiles_without_kit;
+    const auto it = std::find_if(tiles.begin(), tiles.end(), [&](const TileWithoutKit& t) { return t.coll == coll; });
+    if (!missing) {
+        if (it != tiles.end() && it->kit == kit)
+            tiles.erase(it); // the game filled this look again, now with the kit
+        return;
+    }
+    if (it != tiles.end()) {
+        if (it->kit != kit)
+            *it = {kit, coll, GetTickCount64()};
+        return;
+    }
+    if (tiles.size() >= kTilesWithoutKitKept)
+        tiles.erase(tiles.begin());
+    tiles.push_back({kit, coll, GetTickCount64()});
+}
+
+bool same_tile(uint32_t a, uint32_t b) { return a == b || hair_variant_tile(a) == hair_variant_tile(b); }
+
+// The noted look of the tile the menu shows: the look put on last if it is one, else the newest of that tile
+const TileWithoutKit* shown_tile_without_kit(uint32_t focused)
+{
+    const TileWithoutKit* newest = nullptr;
+    for (const TileWithoutKit& t : g_tiles_without_kit) {
+        if (focused && !same_tile(t.kit, focused))
+            continue;
+        if (t.coll == g_shown_coll)
+            return &t;
+        if (focused && (!newest || t.since_ms >= newest->since_ms))
+            newest = &t;
+    }
+    return newest;
+}
+
+void forget_tile_look(uint32_t coll)
+{
+    auto& tiles = g_tiles_without_kit;
+    tiles.erase(std::remove_if(tiles.begin(), tiles.end(), [&](const TileWithoutKit& t) { return t.coll == coll; }),
+                tiles.end());
+}
+
+// The renewal under way: true while it still waits for the look to load
+bool finish_renewal()
+{
+    Renewal& r = g_renewal;
+    if (!r.tile.coll)
+        return false;
+    if (!outfit_request_loaded(r.request) && GetTickCount64() - r.tile.since_ms < kGiveUpMs)
+        return true;
+    const bool was = g_dressing.exchange(true);
+    const bool ok = apply_outfit_request(r.ped, r.request);
+    g_dressing = was;
+    log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", r.tile.coll,
+        r.tile.kit, double(GetTickCount64() - r.tile.since_ms) / 1000.0, ok ? "" : " (the game refused it)");
+    forget_tile_look(r.tile.coll);
+    r = {};
+    return false;
+}
+
+// Developer log: which look the notice waits for, once per look (the focused tile and the look put on last)
+void note_waiting_tile(const TileWithoutKit& t, uint32_t focused)
+{
+    static uint32_t told = 0;
+    if (t.coll == told)
+        return;
+    told = t.coll;
+    log("dev: \"Loading\" notice: shop look %08X of tile %08X waits for its kit (focused tile %08X, look put on "
+        "last %08X, %zu looks without their kit)",
+        t.coll, t.kit, focused, g_shown_coll, g_tiles_without_kit.size());
 }
 
 } // namespace
 
-// The game puts a look on a ped: the ped the look of the tile without its kit went on
+// The game puts a look on a ped: the look of the tile the menu shows now
 void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
+    if (!coll)
+        return;
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
-    if (coll && coll == g_tile_without_kit.coll)
-        g_tile_without_kit.ped = EntityHandle{ped_lo, ped_hi};
+    g_shown_coll = coll;
+    g_shown_ped = EntityHandle{ped_lo, ped_hi};
 }
 
-// A step of kept_styles_tick: once the kit of the tile is in the store, the tile's look goes on its ped again
-void show_tile_again_once_its_kit_is_in()
+// A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
+// the kit is in the store, that look goes on its ped again.
+void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player)
 {
     std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
-    TileWithoutKit& t = g_tile_without_kit;
-    if (!t.kit)
+    if (g_tiles_without_kit.empty() && !g_renewal.tile.coll)
         return;
-    const uint64_t waited = GetTickCount64() - t.since_ms;
-    constexpr uint64_t kGiveUpMs = 15000;
-    if (t.kit != g_focus_kit.load(std::memory_order_relaxed) || waited > kGiveUpMs || !shop_menu_open() ||
-        g_in_loading) {
-        t = {}; // scrolled on, closed, or never came
+    if (!shop_menu_open() || g_in_loading) {
+        g_tiles_without_kit.clear();
+        g_renewal = {};
+        g_shown_coll = 0;
         clear_busy(kBusyKey);
         return;
     }
-    show_busy(kBusyKey, is_hair_kit(t.kit) ? "Loading hairstyle..." : "Loading style...");
-    if (!t.ped.valid() || !kit_in_store_now(hair_variant_chosen(t.kit)))
+    const uint64_t now = GetTickCount64();
+    auto& tiles = g_tiles_without_kit;
+    tiles.erase(std::remove_if(tiles.begin(), tiles.end(),
+                               [&](const TileWithoutKit& t) { return now - t.since_ms > kGiveUpMs; }),
+                tiles.end());
+    if (finish_renewal())
         return;
-    if (!t.requested) {
-        t.request = outfit_request(t.coll);
-        t.requested = t.request.lo != 0 || t.request.hi != 0;
+    const uint32_t focused = player.valid() ? focused_tile(host, player) : 0;
+    const TileWithoutKit* t = shown_tile_without_kit(focused);
+    if (!t) {
+        clear_busy(kBusyKey);
+        return;
     }
-    if (!t.requested || !outfit_request_loaded(t.request))
+    if (!kit_in_store_now(hair_variant_chosen(t->kit))) {
+        show_busy(kBusyKey, is_hair_kit(t->kit) ? "Loading hairstyle..." : "Loading style...");
+        note_waiting_tile(*t, focused);
         return;
-    const bool was = g_dressing.exchange(true);
-    const bool ok = apply_outfit_request(t.ped, t.request);
-    g_dressing = was;
-    log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", t.coll,
-        t.kit, double(waited) / 1000.0, ok ? "" : " (the game refused it)");
-    t = {};
+    }
+    // The kit is in: the loading is over, whether or not the old look can be put on again
     clear_busy(kBusyKey);
+    const TileWithoutKit tile = *t;
+    const EntityHandle ped = tile.coll == g_shown_coll && g_shown_ped.valid() ? g_shown_ped : shop_ped();
+    const OutfitRequest request = ped.valid() ? outfit_request(tile.coll) : OutfitRequest{};
+    if (request.lo == 0 && request.hi == 0) {
+        // 1.2.2-dev.672 (Nico 12:44: the notice stayed on the next tile): the shop builds its looks anew as the
+        // focus moves, so an old one can be gone; waiting for it kept the notice up
+        log("dev: shop look %08X of tile %08X: kit in, the look itself is gone (ped %s): left to the shop", tile.coll,
+            tile.kit, ped.valid() ? "known" : "unknown");
+        forget_tile_look(tile.coll);
+        return;
+    }
+    g_renewal = {tile, ped, request};
+    finish_renewal();
+}
+
+namespace {
+
+// The tile checked last for a style made for the other body without a fitted copy
+struct UnfittedCheck {
+    uint32_t tile = 0;
+    uint64_t since_ms = 0;
+    bool done = false;
+    bool shown = false; // the notice is up (it stays while the player looks at such tiles)
+};
+UnfittedCheck g_unfitted_check;
+constexpr const char* kUnfittedNotice = "tile_unfitted";
+
+void take_down_unfitted_notice(UnfittedCheck& c)
+{
+    if (c.shown)
+        clear_busy(kUnfittedNotice);
+    c.shown = false;
+}
+
+} // namespace
+
+// A step of kept_styles_tick (Nico 2026-12-17: a female pixie on Jason looked torn while the fitted files were not
+// there): on a tile whose style is made for the other body and has no fitted copy for the played body yet, a notice
+// says it may look broken. It is bound to the tile, not queued behind other messages (dev.752: queued, each came
+// 6 s after the one before while Nico went through the hairstyles): up while such tiles are looked at, down on a tile
+// that fits.
+void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player)
+{
+    static uint64_t polled = 0;
+    const uint64_t now = GetTickCount64();
+    UnfittedCheck& c = g_unfitted_check;
+    if (!shop_menu_open() || g_in_loading || !player.valid()) {
+        take_down_unfitted_notice(c);
+        c = {};
+        return;
+    }
+    if (now - polled < 100)
+        return;
+    polled = now;
+    const uint32_t tile = focused_tile(host, player);
+    if (tile != c.tile)
+        c = {tile, now, false, c.shown};
+    if (c.done)
+        return;
+    if (!tile || !is_virtual_item(tile) || is_reset_item(tile)) {
+        c.done = true;
+        take_down_unfitted_notice(c);
+        return;
+    }
+    const uint32_t kit = hair_variant_chosen(tile);
+    const int unfitted = body_fit_kit_unfitted(kit);
+    constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
+    if (unfitted < 0) {
+        c.done = now - c.since_ms > kGiveUpMs;
+        take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
+        return;
+    }
+    c.done = true;
+    if (!unfitted) {
+        take_down_unfitted_notice(c);
+        return;
+    }
+    show_while_it_holds(kUnfittedNotice, "Not fitted to this body yet: this style may look broken.");
+    if (!c.shown)
+        log("shop: tile %08X (kit %08X) is made for the other body and has no fitted copy yet: notice shown", tile,
+            kit);
+    c.shown = true;
+}
+
+// Hot reload: the looks built without their kit, as coll, kit, age
+void tiles_without_kit_hand_over(std::vector<uint64_t>& out)
+{
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    for (const TileWithoutKit& t : g_tiles_without_kit) {
+        out.push_back(t.coll);
+        out.push_back(t.kit);
+        out.push_back(now - t.since_ms);
+    }
+}
+
+size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in)
+{
+    const uint64_t now = GetTickCount64();
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    for (size_t i = 0; i + 2 < in.size() && g_tiles_without_kit.size() < kTilesWithoutKitKept; i += 3)
+        if (in[i + 2] < kGiveUpMs && in[i + 2] <= now)
+            g_tiles_without_kit.push_back(
+                {static_cast<uint32_t>(in[i + 1]), static_cast<uint32_t>(in[i]), now - in[i + 2]});
+    return g_tiles_without_kit.size();
 }
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
@@ -242,7 +433,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     }
     if (kit && is_virtual_item(kit) && !is_reset_item(kit)) {
         npc_outfit_wanted_first(kit); // the tile the player is on: before its neighbours
-        note_tile_kit_not_loaded(coll, kit);
+        if (coll && in_style_shop())
+            note_tile_look(coll, kit);
     }
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
@@ -759,7 +951,7 @@ void before_look_kits_fetched(uint32_t coll)
     uint32_t in = 0;
     uint64_t age = 0;
     const size_t n = strip_others_of_bought_kind(coll, in, age);
-    tie_hair_in_look(coll);
+    tie_hair_in_look(coll, false);
     static std::atomic<int> lines{0};
     if (in && age < 15000 && lines.fetch_add(1) < 60)
         log("look %08X: its kits are read %llu ms after the purchase of %08X: %s (%zu looked for)", coll,
@@ -876,7 +1068,7 @@ void refresh_shop_look(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 
 // Any ped the game dresses: in the tattoo studio the look gets the wanted hair first. The studio dresses its ped with
 // looks the preview hook never saw (dev.136 log: the look-kits hook did not fire for them, hair and beard came back).
-void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll); }
+void before_ped_dressed(uint32_t coll) { tie_hair_in_look(coll, true); }
 
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
@@ -1148,8 +1340,6 @@ void on_purchase_applied(bool ok)
 // Another mod puts looks on the player (a character editor, a trainer's wardrobe ...): from then on the mod leaves
 // the player's look alone for the rest of the game session, so the two do not undo each other's work.
 std::atomic<bool> g_other_mod{false};
-
-std::atomic<bool> g_shop_visited{false};
 
 char g_other_mod_name[64] = ""; // written once, before g_other_mod is set
 

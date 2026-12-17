@@ -40,6 +40,9 @@ void body_fit_reload_converted_later(const std::wstring& file);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
+// 1: the kit draws a model made for the other body with no fitted copy for the played body yet; 0: it does not;
+// -1: not known now (not in the kit store, body fit busy or no body yet)
+int body_fit_kit_unfitted(uint32_t kit);
 // The streaming index of a model in the drawable dictionary store (0xFFFFFFFF: no slot); research (store trace)
 uint32_t body_fit_str_index(uint64_t hash);
 uint32_t body_fit_str_index(uint64_t hash, uint32_t type); // type 4 models, 88 hair strands

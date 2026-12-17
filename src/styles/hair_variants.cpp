@@ -238,7 +238,7 @@ void hair_variants_set_name_buffer(uint32_t tile, char* buffer, size_t size, con
 
 bool hair_variant_keys()
 {
-    if (!g_on || g_native || !g_focus.load(std::memory_order_relaxed))
+    if (!g_on || g_native || !g_focus.load(std::memory_order_relaxed) || !key_binding_on(KeyBinding::HairVariant))
         return false;
     return shop_menu_open();
 }

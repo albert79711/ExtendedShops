@@ -13,6 +13,46 @@ namespace es_plugin {
 
 extshops::RandomLookOptions g_random;
 
+namespace {
+
+// [Random] keys_off: the Controls tab's switched-off keys by name, comma between them
+const std::pair<const wchar_t*, extshops::KeyBinding> kKeyNames[] = {
+    {L"panel_move", extshops::KeyBinding::PanelMove},
+    {L"panel_select", extshops::KeyBinding::PanelSelect},
+    {L"panel_hide", extshops::KeyBinding::PanelHide},
+    {L"panel_end", extshops::KeyBinding::PanelEnd},
+    {L"panel_clear", extshops::KeyBinding::PanelClear},
+    {L"random_style", extshops::KeyBinding::RandomStyle},
+    {L"random_underwear", extshops::KeyBinding::RandomUnderwear},
+    {L"hair_variant", extshops::KeyBinding::HairVariant},
+    {L"tattoo_camera", extshops::KeyBinding::TattooCamera},
+    {L"tie_hair", extshops::KeyBinding::TieHair},
+};
+
+uint32_t read_keys_off()
+{
+    wchar_t text[256] = {};
+    GetPrivateProfileStringW(L"Random", L"keys_off", L"", text, 256, g_ini.c_str());
+    uint32_t bits = 0;
+    wchar_t* ctx = nullptr;
+    for (wchar_t* t = wcstok_s(text, L", ", &ctx); t; t = wcstok_s(nullptr, L", ", &ctx))
+        for (const auto& [name, bit] : kKeyNames)
+            if (_wcsicmp(t, name) == 0)
+                bits |= static_cast<uint32_t>(bit);
+    return bits;
+}
+
+} // namespace
+
+void write_keys_off()
+{
+    std::wstring text;
+    for (const auto& [name, bit] : kKeyNames)
+        if (g_random.keys_off & static_cast<uint32_t>(bit))
+            text += (text.empty() ? L"" : L",") + std::wstring(name);
+    WritePrivateProfileStringW(L"Random", L"keys_off", text.c_str(), g_ini.c_str());
+}
+
 void apply_random_options(const extshops::RuleSettings& s)
 {
     g_random.beard = s.random_beard;
@@ -87,6 +127,7 @@ void load_random_options(const extshops::RuleSettings& s)
     // Report a wrong style in a shop: R3 + this / a keyboard combo ([Convert] report_key 0..3)
     g_random.pad_report = buttons(L"pad_report", L"down");
     g_random.report_key = std::clamp(int(GetPrivateProfileIntW(L"Convert", L"report_key", 0, g_ini.c_str())), 0, 3);
+    g_random.keys_off = read_keys_off();
     // The random look's keyboard combo is a setting (Controls tab)
     // The default is Ctrl + R. An ini that still has the first default (Ctrl + Shift + R, written
     // or not) is moved over once; a combo set by hand afterwards stays.

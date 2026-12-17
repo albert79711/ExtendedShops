@@ -72,7 +72,7 @@
 
 namespace es_plugin {
 
-extern std::string g_mod_name, g_other_mod_text, g_removed_text;
+extern std::string g_mod_name, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
 constexpr const char* kName = "ExtendedShops";
 extern const char* const kVersion; // plugin_main.cpp
@@ -117,6 +117,7 @@ inline void log_shots(const std::string& t) { extshops::log_text_line(extshops::
 extern extshops::RandomLookOptions g_random;
 void apply_random_options(const extshops::RuleSettings& s);
 void load_random_options(const extshops::RuleSettings& s);
+void write_keys_off(); // [Random] keys_off from g_random.keys_off
 void menu_message(const std::string& line, const std::string& key = {});
 // The end of a file, at most max_bytes, cut at a line start (plugin_menu.cpp)
 std::string file_tail(const std::wstring& path, size_t max_bytes);

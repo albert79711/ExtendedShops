@@ -145,6 +145,24 @@ struct BodyControl {
     float value = 0.0f;
 };
 bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls);
+// A ped's skeleton as it stands now and as its file sets it up, bone by bone (rotation x y z w, position x y z,
+// size x y z). Body controls move the face bones, so the difference is the played face's shape (plus whatever an
+// animation moves). Read only; developer research for now. False: ped or skeleton not found.
+struct BonePose {
+    uint32_t hash = 0; // 0: no skeleton piece names this pose (its data was not readable)
+    float rest[10] = {};
+    float now[10] = {};
+    float in_ped[10] = {}; // the same in the ped's space (the pose list's second half)
+    bool has_in_ped = false;
+};
+struct SkeletonReading {
+    uintptr_t ped = 0, player_ped = 0, skeleton = 0, data = 0;
+    uint32_t pose_count = 0, data_count = 0;
+    uint32_t words[4] = {};     // skeleton +0x14 (pieces), +0x1D0 (body bones), +0x1D4, +0x1D8 (poses)
+    const char* failed_at = ""; // the step that found nothing, for the probe's log
+    std::vector<BonePose> bones;
+};
+bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out);
 // A look built for one body can hold the mod's own copy of a game kit (per-character copies, 1.1.3): the worn list
 // names the game's kit again through this function (set by fit/body_fit; 0 = not a copy).
 void set_worn_kit_original(uint32_t (*original_of)(uint32_t));

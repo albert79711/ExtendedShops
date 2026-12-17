@@ -106,20 +106,16 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod)
     if (other_mod && player && !g_other_mod.load(std::memory_order_relaxed)) {
         std::snprintf(g_other_mod_name, sizeof g_other_mod_name, "%s", other_mod);
         g_other_mod.store(true, std::memory_order_release);
-        log("another mod (%s) put a look on the player%s", other_mod,
-            g_options.yield_to_other_mods ? ": bought NPC styles are no longer put back on in this game session"
-                                          : " (other_look_mods=0: the mod carries on)");
+        // Its look stays as it is; bought styles go into the spots it leaves empty (issue 309), and the mod goes on
+        // dressing at its own events (Nico 2026-12-17: no stepping back for the rest of the session any more).
+        log("another mod (%s) put a look on the player; bought styles go where its look leaves their spot empty",
+            other_mod);
     }
 }
 
-bool other_mod_changes_look() { return g_options.yield_to_other_mods && g_other_mod.load(std::memory_order_acquire); }
+bool other_look_mod_seen() { return g_other_mod.load(std::memory_order_acquire); }
 
-void on_style_shop_visit()
-{
-    g_shop_list_ms.store(GetTickCount64(), std::memory_order_relaxed);
-    if (other_mod_changes_look())
-        g_shop_visited.store(true, std::memory_order_relaxed);
-}
+void on_style_shop_visit() { g_shop_list_ms.store(GetTickCount64(), std::memory_order_relaxed); }
 
 namespace {
 

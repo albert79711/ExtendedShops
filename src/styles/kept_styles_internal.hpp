@@ -111,6 +111,12 @@ extern SafeMutex g_mutex;
 extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
+extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+// The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
+void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
+// Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
+// `inventory` holds). Takes g_mutex.
+bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
@@ -344,7 +350,9 @@ void tied_hair_beside_tick();
 void base_face_tick(EntityHandle ped, uint32_t model);
 void untie_hair(uint32_t coll, FilledCollection& filled, uint32_t model);
 void tie_hair_in_preview(uint32_t coll, FilledCollection& filled);
-void tie_hair_in_look(uint32_t coll); // a look the game reads to dress a ped: the wanted hair while in the studio
+// A look the game reads (`dressing` false: its kits are fetched) or puts on a ped (`dressing` true): the wanted hair
+// while in the studio.
+void tie_hair_in_look(uint32_t coll, bool dressing);
 std::vector<uint32_t> worn_game_beard_kits();
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
@@ -352,16 +360,19 @@ uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
-void show_tile_again_once_its_kit_is_in(); // kept_styles_purchase.cpp: a tile previewed before its kit was in
+// kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
+void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);
+// kept_styles_purchase.cpp: a short notice on a tile whose style has no fitted copy for the played body
+void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player);
+void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
+size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
-extern std::atomic<bool> g_shop_visited;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
 extern std::atomic<uint64_t> g_shop_ped_alive_ms;
 void watch_shop_ped();
-bool other_mod_changes_look();
 
 // Items the game was asked to unequip. The game works such a request off later, and not while a shop holds the
 // inventory: each is looked at every two seconds and asked for again every ten until it is no longer worn (two
@@ -770,6 +781,8 @@ bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3&
 // salon's preview, a script camera looks at the feet of the ped that wears it.
 constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
+// The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
+uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 bool underwear_busy();
 
 // The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
@@ -885,7 +898,6 @@ extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
 extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
-extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;
@@ -966,7 +978,6 @@ void watch_price_range_research();
 void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
-bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
