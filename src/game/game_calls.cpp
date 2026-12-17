@@ -729,6 +729,7 @@ namespace {
 // at [+8], the pose count at +0x1D8. The bone's rest values are read the same way from its file entry.
 constexpr uintptr_t kGameImageSize = 0x0B06D000;
 constexpr size_t kPoseStride = 0x30, kBoneStride = 0x50;
+constexpr uintptr_t kPlayerPedRva = 0x0AB56E38; // the player's ped, where Modmee takes it from
 
 void read_pose(const uint8_t* at, float (&out)[10])
 {
@@ -747,29 +748,46 @@ bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out)
 {
     out = SkeletonReading{};
     const Wearer w = wearer_of(ped);
+    const auto fail = [&](const char* step) {
+        out.failed_at = step;
+        return false;
+    };
     if (!w.ped)
-        return false;
+        return fail("ped of handle");
+    out.ped = reinterpret_cast<uintptr_t>(w.ped);
+    const auto* image = reinterpret_cast<const uint8_t*>(w.base);
+    read_at(image + kPlayerPedRva, out.player_ped);
     const auto in_image = [&](uintptr_t p) { return p >= w.base && p < w.base + kGameImageSize; };
+    // The handle's object first; the player's ped from the game's own place where that one has no game vtable.
+    const uint8_t* object = w.ped;
     uintptr_t vtable = 0, function = 0;
-    if (!read_at(w.ped, vtable) || !in_image(vtable) ||
-        !read_at(reinterpret_cast<const uint8_t*>(vtable + 0xA8), function) || !in_image(function))
-        return false;
+    const auto has_game_vtable = [&](const uint8_t* o) { return read_at(o, vtable) && in_image(vtable); };
+    if (!has_game_vtable(object)) {
+        object = reinterpret_cast<const uint8_t*>(out.player_ped);
+        if (!object || !has_game_vtable(object))
+            return fail("vtable");
+    }
+    if (!read_at(reinterpret_cast<const uint8_t*>(vtable + 0xA8), function) || !in_image(function))
+        return fail("vtable + 0xA8");
     const GameCallMark mark("game", "skeleton of ped");
-    const auto* skeleton = reinterpret_cast<const uint8_t* (*)(const uint8_t*)>(function)(w.ped);
+    const auto* skeleton = reinterpret_cast<const uint8_t* (*)(const uint8_t*)>(function)(object);
     const uint8_t* pose = nullptr;
     const uint8_t* data = nullptr;
     const uint8_t* bones = nullptr;
     uint16_t data_count = 0;
-    if (!skeleton || !read_at(skeleton, pose) || !read_at(skeleton + 8, data) ||
-        !read_at(skeleton + 0x1D8, out.pose_count) || !pose || !data || !read_at(data + 0x28, bones) ||
-        !read_at(data + 0x6C, data_count) || !bones)
-        return false;
+    if (!skeleton)
+        return fail("skeleton object");
+    if (!read_at(skeleton, pose) || !read_at(skeleton + 8, data) || !read_at(skeleton + 0x1D8, out.pose_count) ||
+        !pose || !data)
+        return fail("pose or data pointer");
+    if (!read_at(data + 0x28, bones) || !read_at(data + 0x6C, data_count) || !bones)
+        return fail("bone list of the data");
     out.skeleton = reinterpret_cast<uintptr_t>(skeleton);
     out.data = reinterpret_cast<uintptr_t>(data);
     out.data_count = data_count;
     const uint32_t count = std::min<uint32_t>(std::min<uint32_t>(out.pose_count, data_count), 2048);
     if (!count || !readable_remembered(pose, count * kPoseStride) || !readable_remembered(bones, count * kBoneStride))
-        return false;
+        return fail("bone count or lists");
     out.bones.resize(count);
     for (uint32_t i = 0; i < count; ++i) {
         BonePose& b = out.bones[i];

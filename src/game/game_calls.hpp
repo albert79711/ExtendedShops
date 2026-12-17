@@ -154,8 +154,9 @@ struct BonePose {
     float now[10] = {};
 };
 struct SkeletonReading {
-    uintptr_t skeleton = 0, data = 0;
+    uintptr_t ped = 0, player_ped = 0, skeleton = 0, data = 0;
     uint32_t pose_count = 0, data_count = 0;
+    const char* failed_at = ""; // the step that found nothing, for the probe's log
     std::vector<BonePose> bones;
 };
 bool ped_skeleton_pose(EntityHandle ped, SkeletonReading& out);

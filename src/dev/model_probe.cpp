@@ -220,8 +220,10 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
     GetLocalTime(&t);
     std::fprintf(f, "== %02u:%02u:%02u  %s  model %08X  controls %zu\n", t.wHour, t.wMinute, t.wSecond, why.c_str(),
                  s.model, s.controls.size());
+    std::fprintf(f, "ped %llX, player ped at the game's place %llX\n", static_cast<unsigned long long>(r.ped),
+                 static_cast<unsigned long long>(r.player_ped));
     if (!found) {
-        std::fprintf(f, "skeleton: not found\n\n");
+        std::fprintf(f, "skeleton: not found (%s)\n\n", r.failed_at);
         std::fclose(f);
         return;
     }
