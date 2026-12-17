@@ -360,6 +360,8 @@ void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
 // kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
 void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);
+// kept_styles_purchase.cpp: a short notice on a tile whose style has no fitted copy for the played body
+void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player);
 void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
 size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void note_booked_purchase();

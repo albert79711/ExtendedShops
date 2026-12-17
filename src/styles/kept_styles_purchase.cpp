@@ -325,6 +325,54 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
     finish_renewal();
 }
 
+namespace {
+
+// The tile checked last for a style made for the other body without a fitted copy
+struct UnfittedCheck {
+    uint32_t tile = 0;
+    uint64_t since_ms = 0;
+    bool done = false;
+};
+UnfittedCheck g_unfitted_check;
+
+} // namespace
+
+// A step of kept_styles_tick (Nico 2026-12-17: a female pixie on Jason looked torn while the fitted files were not
+// there): on a tile whose style is made for the other body and has no fitted copy for the played body yet, a short
+// notice says it may look broken. Once per tile visit; styles that fit the body or are fitted say nothing.
+void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player)
+{
+    static uint64_t polled = 0;
+    const uint64_t now = GetTickCount64();
+    if (!shop_menu_open() || g_in_loading || !player.valid()) {
+        g_unfitted_check = {};
+        return;
+    }
+    if (now - polled < 100)
+        return;
+    polled = now;
+    UnfittedCheck& c = g_unfitted_check;
+    const uint32_t tile = focused_tile(host, player);
+    if (tile != c.tile)
+        c = {tile, now, false};
+    if (!tile || c.done || !is_virtual_item(tile) || is_reset_item(tile))
+        return;
+    const uint32_t kit = hair_variant_chosen(tile);
+    const int unfitted = body_fit_kit_unfitted(kit);
+    constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
+    if (unfitted < 0) {
+        c.done = now - c.since_ms > kGiveUpMs;
+        return;
+    }
+    c.done = true;
+    if (!unfitted)
+        return;
+    char key[32];
+    std::snprintf(key, sizeof key, "unfitted_%08X", kit);
+    notify(Notice::Problem, key, "Not fitted to this body yet: this style may look broken.");
+    log("shop: tile %08X (kit %08X) is made for the other body and has no fitted copy yet: notice shown", tile, kit);
+}
+
 // Hot reload: the looks built without their kit, as coll, kit, age
 void tiles_without_kit_hand_over(std::vector<uint64_t>& out)
 {
