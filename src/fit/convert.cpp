@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include <filesystem>
 #include "fit/convert.hpp"
+#include "fit/convert_files.hpp"
 #include "game/model_hash.hpp"
 
 #include "game/mod_files.hpp"
@@ -55,6 +56,7 @@ std::string g_last_progress;
 double g_progress_since = 0.0;
 int g_hang_restarts = 0;
 constexpr double kHangSeconds = 15.0 * 60.0;
+HANDLE g_game_mutex = nullptr;         // kGameMutex: the converter window sees that the game runs
 constexpr int kExitAlreadyRunning = 3; // esconvert: another esconvert holds Local\ExtendedShopsEsconvert
 std::atomic<bool> g_measuring{false};
 // The measuring runs (esconvert --measure, one per kind) wait on their own thread. Plugin shutdown (a hot reload)
@@ -139,13 +141,6 @@ bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INV
 
 // The game folder (holds packs.rpf): [Convert] game_folder, else the folder of the module the game image came
 // from, else the usual install places on every drive.
-bool has_packs(const std::wstring& g) { return !g.empty() && exists(g + L"packs.rpf"); }
-std::wstring with_slash(std::wstring g)
-{
-    if (!g.empty() && g.back() != L'\\' && g.back() != L'/')
-        g += L'\\';
-    return g;
-}
 std::wstring find_game(uintptr_t base)
 {
     wchar_t buf[MAX_PATH] = {};
@@ -161,28 +156,7 @@ std::wstring find_game(uintptr_t base)
                 return g;
         }
     }
-    // 1.0.22: a game folder right on a drive was not found (outside report 2026-12-14, drive Z:)
-    const wchar_t* places[] = {L"Grand Theft Auto VI\\game\\",
-                               L"Grand Theft Auto VI\\",
-                               L"Games\\Grand Theft Auto VI\\game\\",
-                               L"Games\\Grand Theft Auto VI\\",
-                               L"XboxGames\\Grand Theft Auto VI\\Content\\",
-                               L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",
-                               L"Program Files\\Rockstar Games\\Grand Theft Auto VI\\",
-                               L"Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto VI\\",
-                               L"SteamLibrary\\steamapps\\common\\Grand Theft Auto VI\\"};
-    const DWORD drives = GetLogicalDrives();
-    for (int d = 0; d < 26; ++d) {
-        if (!(drives & (1u << d)))
-            continue;
-        const std::wstring root = std::wstring(1, wchar_t(L'A' + d)) + L":\\";
-        if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED)
-            continue;
-        for (const wchar_t* p : places)
-            if (has_packs(root + p))
-                return root + p;
-    }
-    return {};
+    return find_game_on_drives();
 }
 
 // Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt.
@@ -252,20 +226,6 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     return pi.hProcess;
 }
 
-// "<done> <total> <bytes> <state> <current>"
-bool read_progress(unsigned& done, unsigned& total, unsigned long long& bytes, std::string& state, std::string& cur)
-{
-    FILE* f = _wfopen((g_dir + L"convert_progress.txt").c_str(), L"r");
-    if (!f)
-        return false;
-    char st[64] = {}, c[256] = {};
-    const int n = fscanf(f, "%u %u %llu %63s %255s", &done, &total, &bytes, st, c);
-    fclose(f);
-    state = st;
-    cur = n >= 5 ? c : "";
-    return n >= 4;
-}
-
 std::string mb(uint64_t b)
 {
     char s[32];
@@ -289,7 +249,7 @@ DWORD WINAPI measure_kinds(void*)
         unsigned done = 0, total = 0;
         unsigned long long bytes = 0;
         std::string st, cur;
-        if (read_progress(done, total, bytes, st, cur)) {
+        if (read_convert_progress(g_dir, done, total, bytes, st, cur)) {
             g_bytes[k] = bytes;
             ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(bytes));
             log(std::string(kKindName[k]) + ": " + std::to_string(done) + " of " + std::to_string(total) +
@@ -312,6 +272,47 @@ void measure_all()
     g_measure_thread = CreateThread(nullptr, 0, &measure_kinds, nullptr, 0, nullptr);
     if (!g_measure_thread)
         g_measuring = false;
+}
+
+} // namespace
+
+namespace {
+
+// 1.2.2 (Nico: fit the styles without the game, weak PCs): the converter window (tools/installer, offline fitting) finds
+// the game folder in this file; the mod knows it from the running game.
+void write_game_folder_for_the_window()
+{
+    const std::wstring path = g_dir + L"game_folder.txt";
+    const std::string want = narrow(g_game) + "\n";
+    char have[MAX_PATH * 3] = {};
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        fgets(have, sizeof have, f);
+        fclose(f);
+    }
+    if (g_game.empty() || want == have)
+        return;
+    if (FILE* f = open_new_version(path)) {
+        fputs(want.c_str(), f);
+        put_new_version(f, path);
+    }
+}
+
+// A run of the converter window is under way when the game starts: the window ends it and the game goes on where it
+// stopped (convert_running.txt and the journal), so the two never fit at the same time. Waits up to 5 s for the
+// window's esconvert to end. Returns true when a window run was taken over.
+bool take_over_window_run()
+{
+    HANDLE ev = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHandOverEvent);
+    if (!ev)
+        return false;
+    SetEvent(ev);
+    CloseHandle(ev);
+    for (int i = 0; i < 50 && named_mutex_exists(kEsconvertMutex); ++i)
+        Sleep(100);
+    log(named_mutex_exists(kEsconvertMutex)
+            ? "the converter window was asked to hand its run over; its esconvert has not ended yet"
+            : "the converter window's run was handed over: it goes on in the game where it stopped");
+    return true;
 }
 
 } // namespace
@@ -359,6 +360,10 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         }
         fclose(f);
     }
+    if (!g_game_mutex)
+        g_game_mutex = CreateMutexW(nullptr, FALSE, kGameMutex);
+    write_game_folder_for_the_window();
+    take_over_window_run();
     forget_conversion_of_lost_folder();
     load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
@@ -472,39 +477,6 @@ void stop_measuring()
 } // namespace
 
 namespace {
-
-// 1.2.2: once a run has ended, the lines for missing files (kit 0) are done; reported styles stay (a later full run
-// fits them the best way again), each model once. The file only grew before: a user's held 2,220 lines, read from the
-// start by every run, which then never ended.
-void compact_priority_list()
-{
-    const std::wstring path = g_dir + L"convert_priority.txt";
-    FILE* f = _wfopen(path.c_str(), L"r");
-    if (!f)
-        return;
-    std::vector<std::string> keep;
-    std::unordered_set<unsigned long long> seen;
-    size_t dropped = 0;
-    char line[128];
-    while (fgets(line, sizeof line, f)) {
-        unsigned long long model = 0;
-        unsigned kit = 0;
-        if (sscanf(line, "%llx %x", &model, &kit) != 2 || kit == 0 || !seen.insert(model).second)
-            ++dropped;
-        else
-            keep.emplace_back(line);
-    }
-    fclose(f);
-    if (!dropped)
-        return;
-    if (FILE* o = open_new_version(path)) {
-        for (const std::string& l : keep)
-            fputs(l.c_str(), o);
-        put_new_version(o, path);
-    }
-    log("list of styles to fit first: " + std::to_string(dropped) + " lines done, " + std::to_string(keep.size()) +
-        " reported styles kept");
-}
 
 // The files converted.txt names (relative to the converter folder, lower case)
 std::unordered_set<std::wstring> listed_converted_files(const std::wstring& dir)
@@ -624,11 +596,15 @@ void convert_shutdown()
 {
     stop_conversion();
     stop_measuring();
+    if (g_game_mutex) {
+        CloseHandle(g_game_mutex);
+        g_game_mutex = nullptr;
+    }
 }
 
 bool esconvert_running_elsewhere()
 {
-    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ExtendedShopsEsconvert")) {
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, kEsconvertMutex)) {
         CloseHandle(m);
         return true;
     }
@@ -869,6 +845,8 @@ static void refresh_old_conversion()
         return;
     }
     if (marker) {
+        if (!redone && esconvert_running_elsewhere())
+            take_over_window_run(); // a window opened after the game started; the run goes on at the next look
         if (redone || esconvert_running_elsewhere())
             return;
         redone = checked = true;
@@ -1013,7 +991,7 @@ void convert_tick(double dt)
     unsigned done = 0, total = 0;
     unsigned long long bytes = 0;
     std::string state, cur;
-    const bool have = read_progress(done, total, bytes, state, cur);
+    const bool have = read_convert_progress(g_dir, done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     if (!ended && restart_stuck_run(have ? std::to_string(done) + " " + std::to_string(bytes) + " " + state + " " + cur
                                          : std::string()))
@@ -1046,7 +1024,8 @@ void convert_tick(double dt)
         return;
     }
     if (code == 0 && !g_prio_pending)
-        compact_priority_list();
+        if (const std::string tidy = compact_priority_list(g_dir); !tidy.empty())
+            log(tidy);
     if (was_only) {
         log("short run for reported styles ended with " + std::to_string(code));
         merge_converted_list();

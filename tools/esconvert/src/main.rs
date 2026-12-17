@@ -62,6 +62,15 @@ type M4 = [[f64; 4]; 4];
 const HAIR_SUFFIXES: &str = include_str!("hair_suffixes.txt");
 const HEAD_BONE: u32 = 0x34C5_3E77; // SKEL_Head
 
+// Provenance. This tool is one of a kind and under PolyForm Strict: the binary and its output carry where they
+// come from, so a renamed copy of esconvert or redistributed converted output can be traced back. ORIGIN is
+// shown on --version and at the start of a run and goes into the converted.txt header; the two opaque marks ride
+// along with it (their purpose is kept out of this public repo). MARK_BIN stays in the binary even after strip.
+const ORIGIN: &str =
+    "ExtendedShops style converter (esconvert) by iMex6K - PolyForm Strict 1.0.0, docs/TERMS.md - https://github.com/iMex6K/ExtendedShops";
+const MARK_FILE: &str = "ec-d1b9c192bc65";
+const MARK_BIN: &[u8] = b"ec-5b8225700253-868a30b66032";
+
 fn f16_to_f32(h: u16) -> f32 {
     let s = ((h >> 15) as u32) << 31;
     let e = ((h >> 10) & 0x1F) as i32;
@@ -127,7 +136,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1241; // 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1242; // 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -463,6 +472,15 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
     Ok((verts, fit_before, fit_after, all_before, all_after, all_bones))
 }
 
+/// The shared base head skinned with a played face's bones (face.rs): the head as that face shapes it.
+fn skinned_base_head(base: &[u8], virt: usize, skeleton: &HashMap<u32, M4>, face_file: &str) -> Result<field::Head> {
+    let (f, order) = face::read_played_face(&std::fs::read_to_string(face_file).with_context(|| face_file.to_string())?)?;
+    let to = face::targets(&f, skeleton, HEAD_BONE, false).context("a face without the head bone")?;
+    let mut d = base.to_vec();
+    retarget(&mut d, virt, skeleton, &to, None, None, &Default::default(), &HashMap::new(), &order)?;
+    field::read_head(&d, virt)
+}
+
 /// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
 /// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
 /// orders. Report: face_test.txt in the output folder.
@@ -540,14 +558,8 @@ fn face_test(file: &str, own: Option<&str>, male: &HashMap<u32, M4>, read: &dyn 
     // --face-own <the lead's own face>: how far the face moves the base head against the lead's own bones (the
     // change the converter would add to the lead's head)
     if let Some(own) = own {
-        let skin = |path: &str| -> Result<field::Head> {
-            let (f, o) = face::read_played_face(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
-            let to = face::targets(&f, male, HEAD_BONE, false).context("a face without the head bone")?;
-            let mut d = bd.clone();
-            retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &o)?;
-            field::read_head(&d, bv)
-        };
-        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&skin(file)?, &skin(own)?))));
+        let (a, b) = (skinned_base_head(&bd, bv, male, file)?, skinned_base_head(&bd, bv, male, own)?);
+        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&a, &b))));
     }
     print!("{report}");
     std::fs::write(out.join("face_test.txt"), &report)?;
@@ -754,6 +766,15 @@ fn kit_record_blocks(b: &[u8]) -> Vec<(usize, usize)> {
     out
 }
 
+fn open_converter_window() -> Result<()> {
+    let here = std::env::current_exe()?;
+    let dir = here.parent().context("no folder")?;
+    let window = dir.join("ExtendedShops Converter.exe");
+    ensure!(window.exists(), "ExtendedShops Converter.exe is missing next to esconvert.exe: install ExtendedShops again");
+    std::process::Command::new(&window).current_dir(dir).spawn()?;
+    Ok(())
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("esconvert: {e:#}");
@@ -763,6 +784,15 @@ fn main() {
 
 fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().collect();
+    std::hint::black_box(MARK_BIN); // keep the provenance mark in the binary past strip/DCE
+    if args.iter().any(|a| a == "--version" || a == "-V") {
+        println!("{ORIGIN}");
+        println!("converter build {CONVERTER_BUILD}");
+        return Ok(());
+    }
+    // 1.2.2 (Nico): started by hand (a double click, no arguments), esconvert opens the converter window next to it,
+    // which fits the styles without the game (tools/installer, the Setup's look)
+    if args.len() == 1 { return open_converter_window(); }
     if args.get(1).map(String::as_str) == Some("retarget") {
         // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> [m2f|f2m|f2f|m2m]
         // [<decoded teeth zdd> <virt>]: moves a model between the bodies; with teeth given, a grill is laid over them
@@ -855,6 +885,7 @@ fn run() -> Result<()> {
         extern "system" { fn GetCurrentProcess() -> isize; fn SetPriorityClass(h: isize, c: u32) -> i32; }
         SetPriorityClass(GetCurrentProcess(), 0x4000); // BELOW_NORMAL_PRIORITY_CLASS: the game keeps its frames
     }
+    eprintln!("{ORIGIN}");
     progress(&prog, 0, 0, 0, "opening", "game files");
     let exe = Exe::load(&Exe::find(&game)?)?;
     // every archive of the game folder and the archives nested in them (ped models lie in several)
@@ -1289,8 +1320,18 @@ fn run() -> Result<()> {
             let h = |n: &str| -> Result<field::Head> { let (d, v) = read(n)?; field::read_head(&d, v).with_context(|| n.to_string()) };
             let mbase = h("head_mr1_base_000_m_full+hi")?;
             let fbase = h("head_fr1_base_000_m_full+hi")?;
-            let lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
-            let jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
+            let mut lucia = h("player_story000_00_head_fr1_lat_000_m+hi")?;
+            let mut jason = h("player_story000_01_head_mr1_cau_000_m+hi")?;
+            // --face <played face> --face-own <the lead's own face> (developer, 1.2.2-dev.742): the played lead's head
+            // takes the change that face makes to the shared base head, so styles fit a face another mod gave the lead
+            if let (Some(face_file), Some(own)) = (arg(&args, "--face"), arg(&args, "--face-own")) {
+                let male_face = std::fs::read_to_string(&face_file)?.lines().next().unwrap_or("").contains("model 1545B75D");
+                let (name, skel) = if male_face { ("head_mr1_base_000_m_full+hi", &male) } else { ("head_fr1_base_000_m_full+hi", &female) };
+                let (d, v) = read(name)?;
+                let (now, before) = (skinned_base_head(&d, v, skel, &face_file)?, skinned_base_head(&d, v, skel, &own)?);
+                if male_face { jason = jason.moved(&before, &now); } else { lucia = lucia.moved(&before, &now); }
+                eprintln!("played face {face_file}: {}'s head moved by it", if male_face { "Jason" } else { "Lucia" });
+            }
             let t1 = head_move(&male, &female);
             let t2 = head_move(&female, &male);
             Ok((Field::new(&mbase, &lucia, [t1[3][0], t1[3][1], t1[3][2]])?, Field::new(&fbase, &jason, [t2[3][0], t2[3][1], t2[3][2]])?,
@@ -1344,8 +1385,9 @@ fn run() -> Result<()> {
     // 0.32.208: resume. Every finished model/hairstyle/strand part goes into convert_journal.txt (its converted.txt
     // lines, self-check lines and a done mark). A run that was cut off (game closed, crash) picks up there: done units
     // are taken from the journal and not converted again. Same settings only (journal head); --fresh starts over.
-    let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}",
-        arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"));
+    let jhead = format!("# esconvert journal 2 kinds={} fit={} all88={}{}",
+        arg(&args, "--kinds").unwrap_or_else(|| "all".into()), fits.is_some(), !args.iter().any(|a| a == "--no-all88"),
+        arg(&args, "--face").map(|f| format!(" face={f}")).unwrap_or_default());
     let jpath = out.join(if only { "convert_journal_priority.txt" } else { "convert_journal.txt" });
     let mut jdone: std::collections::HashSet<String> = Default::default();
     {
@@ -1809,7 +1851,7 @@ fn run() -> Result<()> {
         let _ = std::fs::write(out.join("convert_unplaced.txt"), unplaced.borrow().as_str());
     }
     // fit 19 (1.1.3): copy lines (copies.rs) follow the replace lines; the mod converts again for an older header
-    let mut txt = String::from("# converted models (esconvert fit 19): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason)\n");
+    let mut txt = format!("# converted models (esconvert fit 19): the model streams this file while the body after the hash is played (1 Lucia, 2 Jason) | by iMex6K, PolyForm Strict docs/TERMS.md {MARK_FILE}\n");
     if only {
         // a short run: the list of the last full run stays, its lines for these models are replaced
         let key = |l: &str| -> Option<(String, String)> {
