@@ -54,8 +54,9 @@ the folder first (once per runner and run): a text field (type or paste, `%ENV%`
 without backup**. The data folder, the title id folder in it or `saves` / `storage` itself are all taken; a folder
 without saves is refused with a note. The folder is remembered per runner folder in
 `%LOCALAPPDATA%\ExtendedShops\Setup\save folders.ini` (`[Runner]` with `runner =` and `saves =`), so the next Setup,
-the auto-update and `--install` back it up too, before the `runners.ini` places; **Change save folder** edits it and
-an empty field forgets it. A runner installed without a backup gets the orange line in the install log.
+the auto-update and `--install` back it up too, before the `runners.ini` places. When saves are found, the row shows
+"Saves in <folder>" and **Change save folder**: the field starts with that folder, keeping it remembers nothing (a moved
+runner is still found the usual way), another folder is remembered, and an empty field forgets one set before. A runner installed without a backup gets the orange line in the install log.
 
 ## Look
 

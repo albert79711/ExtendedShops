@@ -21,6 +21,10 @@ Restart needed: no
 
 - A notice with a spinner shows while an NPC style loads for its preview
 
+### Updates and Setup
+
+- The Setup shows where it found each runner's saves, and **Change save folder** lets you pick another folder
+
 ### Bug Fixes
 
 - **Shops**
