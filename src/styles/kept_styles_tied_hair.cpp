@@ -467,6 +467,86 @@ void tell_where_own_hair_came_from(const char* who, uint64_t now)
         studio_tile_focused() ? "a tile" : "a menu row");
 }
 
+// Nico 2026-12-17 19:09 (dev.1431 log 19:07:40-55): with a bought NPC hairstyle as the own hair, the studio's ped
+// wore it again after every tile and lacked the tied hair, although every preview and every look the hooked call
+// put on got the tied hair (the studio dresses its ped from looks whose kits it read elsewhere). A swap loads a new
+// look each time (~0.6 s of own hair per tile). Instead the player's look, which wears the wanted hair, is loaded
+// once and kept while the studio is open; it goes on the studio's ped at once whenever the wanted hair is missing
+// there. A look only adds kits, so the tile's preview stays; the other hair is taken off first.
+struct ReadyLook {
+    uint32_t coll = 0;
+    OutfitRequest request{};
+    bool loaded = false;
+    int state = -1; // 1 tied hair, 0 own hair
+    uint32_t model = 0;
+    uint64_t since = 0;
+};
+ReadyLook g_ready;
+
+void release_ready_look()
+{
+    if (g_ready.coll)
+        release_outfit_collection(g_ready.coll);
+    g_ready = ReadyLook{};
+}
+
+// Keeps the ready look in step with the switch. `player_right`: the player wears exactly the wanted hair now.
+void keep_ready_look(EntityHandle player, uint32_t model, bool tied, bool player_right)
+{
+    const int state = tied ? 1 : 0;
+    const uint64_t now = GetTickCount64();
+    // Made anew now and then: a purchase or a removal in the studio changes the player's look, and an old copy would
+    // put what was taken off back on the studio's ped.
+    if (g_ready.coll && (g_ready.state != state || g_ready.model != model ||
+                         (g_ready.loaded && player_right && now - g_ready.since > 8000)))
+        release_ready_look();
+    if (!g_ready.coll) {
+        static uint64_t tried = 0;
+        if (!player_right || g_state != Dress::Idle || now - tried < 1000)
+            return;
+        tried = now;
+        const uint32_t coll = request_outfit_collection();
+        if (!coll)
+            return;
+        const bool was = g_dressing.exchange(true);
+        const bool ok = copy_ped_to_collection(player, coll) && load_outfit_collection(coll);
+        g_dressing = was;
+        if (!ok) {
+            release_outfit_collection(coll);
+            return;
+        }
+        g_ready = ReadyLook{coll, {}, false, state, model, now};
+        return;
+    }
+    if (g_ready.loaded)
+        return;
+    if (!g_ready.request.lo && !g_ready.request.hi)
+        g_ready.request = outfit_request(g_ready.coll);
+    g_ready.loaded = (g_ready.request.lo || g_ready.request.hi) && outfit_request_loaded(g_ready.request);
+    if (g_ready.loaded)
+        log("tied-back hair %s: the player's look with it is loaded and ready for the studio's ped (%llu ms)",
+            tied ? "on" : "off", static_cast<unsigned long long>(now - g_ready.since));
+    else if (now - g_ready.since > static_cast<uint64_t>(kLoadGiveUpSeconds * 1000.0))
+        release_ready_look();
+}
+
+// The ready look on `who`, the other hair off first. False: no ready look for this state.
+bool put_ready_look_on(EntityHandle who, const std::vector<uint32_t>& off, uint32_t model, bool tied)
+{
+    if (!g_ready.loaded || g_ready.state != (tied ? 1 : 0) || g_ready.model != model)
+        return false;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : off)
+        take_style_off_ped(who, k);
+    const bool ok = apply_outfit_request(who, g_ready.request);
+    g_dressing = was;
+    static int lines = 0;
+    if (lines < 40 && ++lines)
+        log("tied-back hair %s: the studio's ped lacked it, the ready look put on at once (%zu kits off)%s",
+            tied ? "on" : "off", off.size(), ok ? "" : ": FAILED");
+    return ok;
+}
+
 // Nico 2026-12-17 14:47 (dev.1071 log 14:47:12.088, 18.476): after the switch the first tile showed the other state
 // until a swap had loaded a whole new look of the ped. A look put on a ped only adds kits, so the other hairstyle can
 // stay beside the wanted one. With the wanted hair already on it only has to come off: at once, no look to load and no
@@ -588,6 +668,7 @@ void hair_ensure(EntityHandle ped, uint32_t model)
         last_state = state;
         blind_at[0] = blind_at[1] = 0;
     }
+    bool player_right = false; // the player wears exactly the wanted hair
     for (int i = 0; i < count; ++i) {
         const Target& t = targets[i];
         if (!t.who.valid() || t.want->empty())
@@ -613,12 +694,16 @@ void hair_ensure(EntityHandle ped, uint32_t model)
                         if (std::find(g_beard_off.begin(), g_beard_off.end(), k) == g_beard_off.end())
                             g_beard_off.push_back(k);
                     }
-            if (!missing && off.empty())
+            if (!missing && off.empty()) {
+                player_right = player_right || t.who == ped;
                 continue;
+            }
             if (!missing) {
                 take_other_hair_off(t.who, off, t.name, tied);
                 continue;
             }
+            if (!(t.who == ped) && put_ready_look_on(t.who, off, model, tied))
+                continue;
             if (busy)
                 continue;
         } else {
@@ -664,6 +749,8 @@ void hair_ensure(EntityHandle ped, uint32_t model)
             handed = true;
         }
     }
+    if (own_ped)
+        keep_ready_look(ped, model, tied, player_right);
 }
 
 } // namespace
@@ -757,6 +844,8 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
         hair_ensure(ped, model);
         return;
     }
+    if (g_ready.coll)
+        release_ready_look(); // the visit is over
     if (!g_tied_ms.load(std::memory_order_relaxed) || g_state != Dress::Idle)
         return;
     static uint64_t checked = 0;
