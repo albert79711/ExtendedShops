@@ -20,6 +20,7 @@
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
 #include "shop/style_copies.hpp"
+#include "shop/virtual_items.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/hook_count.hpp"
 #include "game/hook_target.hpp"
@@ -30,6 +31,8 @@
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "fit/convert_files.hpp"
+#include "fit/special_styles.hpp"
+#include "generated/virtual_hair.hpp"
 #include "game/model_hash.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -603,6 +606,19 @@ void install_check_reads_the_setups_lists()
 
 // Proven copies point at the style they copy; a "same" group of copy_check.txt hides all but its first style, a
 // list across groups (U1) hides nothing.
+// The mod's own special hairstyles are NPC hairstyles to the shops (sold, booked, saved) and found by their kit.
+void special_styles_are_npc_hairstyles()
+{
+    for (const extshops::SpecialStyle& s : extshops::kSpecialStyles) {
+        CHECK(extshops::special_style_of(s.kit) == &s);
+        CHECK(extshops::is_virtual_hair(s.kit));
+        CHECK(extshops::is_virtual_hair(s.source_kit));
+        CHECK(s.kit >= 0xE57D7000u && s.kit < 0xE57D7800u);
+    }
+    CHECK(extshops::special_style_of(0x623A3675u) == nullptr);
+    CHECK(std::is_sorted(std::begin(extshops::kVirtualHairKits), std::end(extshops::kVirtualHairKits)));
+}
+
 void copies_leave_one_style_of_each_look()
 {
     CHECK(extshops::original_of_copy(0x0250F4DBu) == 0xFE4C15FCu); // NPC Beard Color 9 = the game's Dark Blonde Ombre
@@ -934,6 +950,7 @@ int main()
     recorder_keeps_events_and_mutes_chatty_natives();
     install_check_reads_the_setups_lists();
     copies_leave_one_style_of_each_look();
+    special_styles_are_npc_hairstyles();
     zip_holds_its_files();
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
