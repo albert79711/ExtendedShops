@@ -126,7 +126,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1240; // 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1241; // 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -608,6 +608,13 @@ impl Overlap {
         }
         (right, wrong, open)
     }
+}
+
+/// Whether every file a journaled unit lists (its converted.txt lines) is there and not empty.
+fn unit_files_there(out: &Path, lines: &[String]) -> bool {
+    lines.iter().all(|x| x.split_whitespace().last().is_some_and(|f| {
+        std::fs::metadata(out.join(f.replace('\\', "/"))).is_ok_and(|m| m.is_file() && m.len() > 0)
+    }))
 }
 
 fn arg(args: &[String], k: &str) -> Option<String> { args.iter().position(|a| a == k).and_then(|i| args.get(i + 1).cloned()) }
@@ -1123,14 +1130,21 @@ fn run() -> Result<()> {
     // without a running esconvert (the run was cut off: a file may be half written) and converts again
     // 0.32.210: --only-priority = a short run for styles reported in a shop (convert_priority.txt): no marker
     let only = args.iter().any(|a| a == "--only-priority");
-    let marker = out.join("convert_running.txt");
-    if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
+    // 1.2.2: one run at a time. A second esconvert (a second game copy, a run the mod lost track of) ends at once
+    // with exit code 3 instead of writing the same files and journal as the first one.
     #[cfg(windows)]
     unsafe {
-        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; }
+        extern "system" { fn CreateMutexW(a: *const u8, own: i32, name: *const u16) -> isize; fn GetLastError() -> u32; }
+        const ERROR_ALREADY_EXISTS: u32 = 183;
         let name: Vec<u16> = "Local\\ExtendedShopsEsconvert".encode_utf16().chain(std::iter::once(0)).collect();
-        let _ = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+        let m = CreateMutexW(std::ptr::null(), 1, name.as_ptr()); // held until the process ends
+        if m != 0 && GetLastError() == ERROR_ALREADY_EXISTS {
+            eprintln!("another esconvert is running: this one ends");
+            std::process::exit(3);
+        }
     }
+    let marker = out.join("convert_running.txt");
+    if !only { let _ = std::fs::write(&marker, "esconvert is writing converted files\n"); }
     let (fd, fv) = read("ambient_femalebody")?;
     let (md, mv) = read("ambient_malebody")?;
     let (female, fnames) = skeleton_full(&fd, fv)?;
@@ -1204,6 +1218,16 @@ fn run() -> Result<()> {
         check.borrow_mut().push_str(&format!("{part} {body} {n} {p90:.1} {mx:.1} | {op90:.1} {omx:.1} | sunk {sunk:.0}%{}\n", if p90 > 4.0 || sunk > 2.0 { " OUTLIER" } else { "" }));
     };
     let total = jobs.len() + hair.len();
+    // 1.2.2 (Nico: the counter must be exact and full only when the run is done): the progress counts the units, the
+    // unnamed strand parts of the pass after them (estimated now, exact when that pass starts) and one last step for
+    // the list, so "x of x" comes only with the end of the run
+    let all88_on = fits.is_some() && !only && !args.iter().any(|a| a == "--no-all88")
+        && kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
+    let mut grand = total + 1 + if all88_on {
+        let named: std::collections::HashSet<u64> = hair.iter().flat_map(|(b, _)| strand_parts(b)).map(|n| name64(&n)).collect();
+        let mut seen: std::collections::HashSet<u64> = Default::default();
+        arcs.iter().flat_map(|a| a.entries.iter()).filter(|e| e.ty == Some(88) && !named.contains(&e.name) && seen.insert(e.name)).count()
+    } else { 0 };
     let mut lines = Vec::new();
     let mut bytes = 0u64;
     let mut failed = 0usize;
@@ -1218,6 +1242,7 @@ fn run() -> Result<()> {
         let old = if only || args.iter().any(|a| a == "--fresh") { String::new() } else { std::fs::read_to_string(&jpath).unwrap_or_default() };
         let mut it = old.lines();
         if it.next() == Some(jhead.as_str()) {
+            let mut gone = 0usize;
             let (mut seen_l, mut seen_c): (std::collections::HashSet<String>, std::collections::HashSet<String>) = Default::default();
             // a unit's L and C lines come before its D line; they count only with a D line of the current rules
             let (mut ul, mut uc): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
@@ -1230,7 +1255,11 @@ fn run() -> Result<()> {
                         // 1.0.39: a unit a cut-off run of an OLDER converter did is done again (its rules changed);
                         // resumed as it was, it kept the old shape under the new header and was never redone
                         let current = w.any(|t| t.strip_prefix('r').and_then(|v| v.parse::<u32>().ok()) == Some(rules_for(k)));
-                        if current && jdone.insert(k.to_string()) {
+                        // 1.2.2: a unit whose files are gone is done again (a user's resumed runs listed 1,358
+                        // missing files every session, the mod sent them back as reported styles, the run never ended)
+                        let files_ok = current && unit_files_there(&out, &ul);
+                        if current && !files_ok { gone += 1; }
+                        if files_ok && jdone.insert(k.to_string()) {
                             bytes += b.parse::<u64>().unwrap_or(0);
                             failed += f.parse::<usize>().unwrap_or(0);
                             for x in ul.drain(..) { if seen_l.insert(x.clone()) { lines.push(x); } }
@@ -1241,7 +1270,7 @@ fn run() -> Result<()> {
                     uc.clear();
                 }
             }
-            eprintln!("resuming: {} parts already converted", jdone.len());
+            eprintln!("resuming: {} parts already converted, {gone} with missing files converted again", jdone.len());
         } else {
             // 0.32.320 (Nico): switched off and on again = the files of the last COMPLETE run with the same settings
             // (convert_done.txt, same head: fit version, kinds) are used again, only parts whose files are missing
@@ -1258,7 +1287,7 @@ fn run() -> Result<()> {
                     if let Some(x) = l.strip_prefix("L ") { ul.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("C ") { uc.push(x.to_string()); }
                     else if let Some(x) = l.strip_prefix("D ") {
-                        let files_ok = ul.iter().all(|x| x.split_whitespace().last().is_some_and(|f| out.join(f.replace('\\', "/")).is_file()));
+                        let files_ok = unit_files_there(&out, &ul);
                         let mut w = x.split(' ');
                         let (k, b, f) = (w.next(), w.next(), w.next());
                         let (mut r, mut bd) = (0u32, 0u32);
@@ -1313,48 +1342,73 @@ fn run() -> Result<()> {
     };
     // 0.32.210 (Nico): styles reported in a shop (convert_priority.txt, model hashes, appended by the mod) go first
     let nj = jobs.len();
-    let model_unit: HashMap<u64, usize> = jobs.iter().enumerate().map(|(i, (n, _))| (name64(n), i)).collect();
+    // a model name stands for several units (the other body's fit and the own body's fit of a face piece)
+    let mut model_unit: HashMap<u64, Vec<usize>> = HashMap::new();
+    for (i, (n, _)) in jobs.iter().enumerate() {
+        model_unit.entry(name64(n)).or_default().push(i);
+        for s in ["+hi", "+lo"] { model_unit.entry(name64(&format!("{n}{s}"))).or_default().push(i); }
+    }
     let prio_path = out.join("convert_priority.txt");
     let mut prio_read = 0usize;
     let mut queue: std::collections::VecDeque<usize> = Default::default();
     let mut taken = vec![false; total];
     let mut next = 0usize;
     let mut step = 0usize;
-    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>, reported: &mut std::collections::HashSet<usize>| {
+    // 1.2.2: lines "<model> <kit>": kit 0 = the mod found the model's file missing (converted again the normal way),
+    // any other kit = reported in a shop (several ways tried, the best kept). A model already waiting in the queue is
+    // not queued twice (the file of a user held 2,220 lines, many twice: each was done and counted twice, 2702/2564).
+    // The mod empties the kit 0 lines once a run has ended.
+    let mut queued: std::collections::HashSet<usize> = Default::default();
+    let mut poll_prio = |queue: &mut std::collections::VecDeque<usize>, reported: &mut std::collections::HashSet<usize>,
+                         forced: &mut std::collections::HashSet<usize>, queued: &mut std::collections::HashSet<usize>| {
         let Ok(t) = std::fs::read_to_string(&prio_path) else { return };
         if t.len() < prio_read { prio_read = 0; }
         let Some(rest) = t.get(prio_read..) else { return };
         let Some(end) = rest.rfind('\n') else { return };
         for l in rest[..end].lines() {
-            let Some(Ok(h)) = l.split_whitespace().next().map(|x| u64::from_str_radix(x, 16)) else { continue };
-            match model_unit.get(&h) {
-                Some(&i) => { queue.push_front(nj + i); queue.push_front(i); reported.insert(i); eprintln!("reported in a shop: {} first", jobs[i].0); }
-                None => eprintln!("reported in a shop: model {h:016X} is not one this run converts"),
+            let mut w = l.split_whitespace();
+            let Some(Ok(h)) = w.next().map(|x| u64::from_str_radix(x, 16)) else { continue };
+            let in_shop = w.next().and_then(|k| u32::from_str_radix(k, 16).ok()).is_some_and(|k| k != 0);
+            let Some(units) = model_unit.get(&h) else {
+                eprintln!("{}: model {h:016X} is not one this run converts", if in_shop { "reported in a shop" } else { "file missing" });
+                continue;
+            };
+            for &i in units {
+                if in_shop && reported.insert(i) { eprintln!("reported in a shop: {} first", jobs[i].0); }
+                // the model and its strand parts (jobs[i] and hair[i] are the same style)
+                for u in [nj + i, i] {
+                    forced.insert(u);
+                    if queued.insert(u) { queue.push_front(u); }
+                }
             }
         }
         prio_read += end + 1;
     };
     let mut reported: std::collections::HashSet<usize> = Default::default();
-    let mut redo: std::collections::HashSet<usize> = Default::default();
+    let mut forced: std::collections::HashSet<usize> = Default::default();
     let face_all: std::collections::HashSet<u32> = face.iter().copied().chain(male.keys().copied()).chain(female.keys().copied()).collect();
     let no_remap: HashMap<u32, u32> = HashMap::new();
     loop {
-        poll_prio(&mut queue, &mut reported);
+        poll_prio(&mut queue, &mut reported, &mut forced, &mut queued);
         let u = if let Some(u) = queue.pop_front() { u } else if only { break } else {
             while next < total && taken[next] { next += 1; }
             if next >= total { break; }
             next
         };
-        if taken[u] && !reported.contains(&(u % nj.max(1))) { continue; }
-        if taken[u] && reported.contains(&(u % nj.max(1))) && !redo.insert(u) { continue; }
+        queued.remove(&u);
+        let again = taken[u];
+        if again && !forced.contains(&u) { continue; }
+        // a unit done earlier in this run and listed again (reported later) is converted again but counted once:
+        // the counter is the number of different units done and never passes the total
+        if !again { step += 1; }
         taken[u] = true;
-        step += 1;
+        let force = forced.remove(&u);
         if u < nj {
     let i = u;
     let (n, body) = (&jobs[i].0, &jobs[i].1);
-        progress(&prog, step, total, bytes, "converting", n);
+        progress(&prog, step, grand, bytes, "converting", n);
         let key = format!("m:{body}:{n}");
-        if jdone.contains(&key) && !reported.contains(&i) { continue; }
+        if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
         let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
@@ -1417,9 +1471,9 @@ fn run() -> Result<()> {
     // hair: the strands follow the head bone (male and female heads differ by a move, no turn)
         let hi = u - nj;
         let (b, body) = (&hair[hi].0, &hair[hi].1);
-        progress(&prog, step, total, bytes, "converting", b);
+        progress(&prog, step, grand, bytes, "converting", b);
         let key = format!("h:{body}:{b}");
-        if jdone.contains(&key) && !reported.contains(&hi) { continue; }
+        if jdone.contains(&key) && !force { continue; }
         let (l0, c0, b0, f0) = (lines.len(), check.borrow().len(), bytes, failed);
         let (from, to) = match *body { 1 => (&male, &female), 2 => (&female, &male), 3 => (&male, &male), _ => (&female, &female) };
         let rig = if *body == 1 || *body == 4 { 1u8 } else { 2u8 };
@@ -1470,13 +1524,17 @@ fn run() -> Result<()> {
         let want_hair = kinds.as_ref().map_or(true, |k| k.iter().any(|w| w == "hair" || w == "makeup"));
         let mut todo: Vec<(usize, usize)> = Vec::new();
         let mut seen: std::collections::HashSet<u64> = Default::default();
+        let mut resumed = 0usize; // parts a cut-off run did already (journal): counted as done
         if want_hair {
             for (ai, a) in arcs.iter().enumerate() {
                 for (ei, e) in a.entries.iter().enumerate() {
-                    if e.ty == Some(88) && !done.contains(&e.name) && !jdone.contains(&format!("a:{:016X}", e.name)) && seen.insert(e.name) { todo.push((ai, ei)); }
+                    if e.ty != Some(88) || done.contains(&e.name) || !seen.insert(e.name) { continue; }
+                    if jdone.contains(&format!("a:{:016X}", e.name)) { resumed += 1; } else { todo.push((ai, ei)); }
                 }
             }
         }
+        let first = total + resumed; // every unit is done here
+        grand = first + todo.len() + 1;
         // 1.1.0-dev.137: the known parts (named ones and those placed before) and the model each belongs to. An
         // unnamed part is written as "<model base>__<hash>.strands" when a known part of its model covers it, so the
         // mod finds it among that model's parts: since the mod streams fitted files only for the styles the player
@@ -1536,7 +1594,7 @@ fn run() -> Result<()> {
         let mut pending: Vec<(usize, usize, Vec<V3>, String)> = Vec::new();
         let all = todo.len();
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
-            if ti % 50 == 0 { progress(&prog, total, total, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
+            if ti % 50 == 0 { progress(&prog, first + ti, grand, bytes, "converting", &format!("strands-{ti}-of-{all}")); }
             let a = &arcs[ai];
             let e = &a.entries[ei];
             let (l0, c0, b0) = (lines.len(), check.borrow().len(), bytes);
@@ -1689,7 +1747,7 @@ fn run() -> Result<()> {
     drop(live);
     let _ = std::fs::remove_file(&live_path); // the mod has the list now
     let _ = std::fs::remove_file(&marker);
-    progress(&prog, total, total, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
+    progress(&prog, grand, grand, bytes, if failed > 0 { "done-with-errors" } else { "done" }, "");
     println!("{} files written, {failed} failed, {bytes} bytes", lines.len());
     Ok(())
 }

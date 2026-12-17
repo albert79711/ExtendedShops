@@ -101,6 +101,8 @@ inline constexpr LogCode kLogCodes[] = {
     {"CONV-W02", "measuring a kind of style failed", "see convert_measure_errors.txt", "fit/convert.cpp"},
     {"CONV-W03", "the short run for reported styles could not start", "esconvert.exe missing or blocked",
      "fit/convert.cpp"},
+    {"CONV-W04", "esconvert stood still for 15 minutes and was ended (started again up to twice a session)",
+     "a damaged game file, a blocked disk or a converter bug: send convert_errors.txt", "fit/convert.cpp"},
     {"FIT-E01", "the game cannot open a converted file: the game's own model is used for it",
      "the file is damaged or was deleted while the game ran", "fit/body_fit_guard.cpp"},
     {"FIT-W01",

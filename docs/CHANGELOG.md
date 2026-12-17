@@ -36,6 +36,11 @@ Restart needed: no
   - Fixed stutter while a shop tab builds the previews of its tiles
 - **Other mods**
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
+- **Fitting styles to the body**
+  - Fixed the counter going past the total (e.g. 2702 of 2564); it is full only when fitting is done
+  - Fixed fitting that never finished because the same styles were fitted again every game start
+  - Fixed the fitted files' folders growing with every run: files no longer used are deleted
+  - Fitting can no longer run twice at once; a run that stands still is restarted
 
 ## [1.2.1] - 2026-12-16
 
