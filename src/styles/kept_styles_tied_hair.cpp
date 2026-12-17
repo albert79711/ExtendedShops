@@ -101,6 +101,10 @@ namespace {
 
 std::atomic<bool> g_tie_latched{false};  // the hair counts as tied by the zone
 std::atomic<uint64_t> g_zone_lost_ms{0}; // since when the zone's lists are no longer open
+// The hair was just tied at the first tile: the looks the studio made of the tiles around before that still hold the
+// own hair and go through the switch's refill on the next tick (log 23:48:00-01: the first tile showed the own hair).
+std::atomic<bool> g_tie_just_latched{false};
+void refill_recent_previews();
 
 // Head & Neck / Back / Piercings: the hair is tied back from the first tile on, not while the zone rows are browsed
 // (Nico 2026-12-15 17:13: hair and beard went at once when the studio opened). Once tied it stays while the zone's
@@ -120,8 +124,10 @@ bool tie_zone_open()
     }
     if (studio_head_neck_open()) {
         g_zone_lost_ms.store(0, std::memory_order_relaxed);
-        if (!g_tie_latched.load(std::memory_order_relaxed) && studio_tile_focused())
+        if (!g_tie_latched.load(std::memory_order_relaxed) && studio_tile_focused()) {
             g_tie_latched.store(true, std::memory_order_relaxed);
+            g_tie_just_latched.store(true, std::memory_order_relaxed);
+        }
         return g_tie_latched.load(std::memory_order_relaxed);
     }
     if (!g_tie_latched.load(std::memory_order_relaxed))
@@ -852,11 +858,15 @@ void tied_hair_tick(EntityHandle ped, uint32_t model)
     // other character was given their tied-back style out in the street (Nico 2026-12-14 12:20: Jason with the
     // buzzcut, log 12:19:18).
     if (tie_zone_open() && studio_menu_open() && g_tied_model.load(std::memory_order_relaxed) == model) {
+        if (g_tie_just_latched.exchange(false))
+            refill_recent_previews();
         g_untie_tries = 0;
         g_untie_first_try = 0;
         hair_ensure(ped, model);
         return;
     }
+    if (!tie_zone_open())
+        g_tie_just_latched.store(false, std::memory_order_relaxed);
     if (g_ready[0].coll || g_ready[1].coll)
         release_ready_look(); // the visit is over
     if (!g_tied_ms.load(std::memory_order_relaxed) || g_state != Dress::Idle)
@@ -1375,17 +1385,29 @@ namespace {
 // The studio fills the looks of the neighbouring tiles before the player gets there; those filled before the switch
 // still held the old hair, so the first tile after a switch showed the other state (Nico 2026-12-15 18:37). They get
 // the new state at once. Only looks of the last seconds: older ones are gone.
+// A look keeps the kits it loaded with: changed afterwards, the studio still put the old hair on its ped when it
+// showed that tile again, for a moment, until hair_ensure took it off (Nico 2026-12-17 23:48: "kurz zum Gegenteil",
+// log 23:48:07.696 look 00060061 filled at 05.053, switched at 05.997, the ped lacked the hair at 07.744). So each
+// refilled look is loaded again, and the studio's next use of it reads the new hair.
 void refill_recent_previews()
 {
     const uint64_t now = GetTickCount64();
-    std::lock_guard<SafeMutex> fg(g_filled_mutex);
-    size_t n = 0;
-    for (auto& [coll, filled] : g_filled)
-        if (filled.filled_ms && now - filled.filled_ms < 3000) {
-            tie_hair_in_preview(coll, filled);
-            ++n;
-        }
-    log("tied-back hair switched: %zu looks of the tiles around filled again", n);
+    std::vector<uint32_t> refilled;
+    {
+        std::lock_guard<SafeMutex> fg(g_filled_mutex);
+        for (auto& [coll, filled] : g_filled)
+            if (filled.filled_ms && now - filled.filled_ms < 6000) {
+                tie_hair_in_preview(coll, filled);
+                refilled.push_back(coll);
+            }
+    }
+    size_t loaded = 0;
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t coll : refilled)
+        loaded += load_outfit_collection(coll) ? 1 : 0;
+    g_dressing = was;
+    log("tied-back hair switched: %zu looks of the tiles around filled again, %zu of them loaded anew", refilled.size(),
+        loaded);
 }
 
 } // namespace
