@@ -57,6 +57,7 @@ Restart needed: no
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
 - NPC Grillz in the studio show the open mouth with the grill camera
 - Grill colours list only the designs of the character played (the other character's all looked alike)
+- The Piercing Sets tab lists each set once (79 sets were copies of six others and looked the same)
 
 ### Mod Menu
 
