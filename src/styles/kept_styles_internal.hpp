@@ -111,6 +111,12 @@ extern SafeMutex g_mutex;
 extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
+extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+// The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
+void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
+// Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
+// `inventory` holds). Takes g_mutex.
+bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
@@ -352,7 +358,10 @@ uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
-void show_tile_again_once_its_kit_is_in(); // kept_styles_purchase.cpp: a tile previewed before its kit was in
+// kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
+void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);
+void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
+size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
 extern char g_other_mod_name[64];
@@ -768,6 +777,8 @@ bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3&
 // salon's preview, a script camera looks at the feet of the ped that wears it.
 constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
+// The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
+uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 bool underwear_busy();
 
 // The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
@@ -883,7 +894,6 @@ extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
 extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
-extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;

@@ -30,6 +30,8 @@ Restart needed: no
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
   - Fixed bought styles no longer being put on for the rest of the session once another mod changed the look (the
     setting `other_look_mods` is gone)
+  - A spot another mod fills with its own item (hair, beard, make-up ...) now stays with that mod, also after loading,
+    until you put a style on there in a shop again
 
 ## [1.2.1] - 2026-12-16
 

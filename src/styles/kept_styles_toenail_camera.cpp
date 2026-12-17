@@ -81,14 +81,6 @@ bool is_npc_toenail(uint32_t key)
     return i != SIZE_MAX && kVirtualStyleKits[i].group == StyleGroup::Nails && kVirtualStyleKits[i].sub_page == 19;
 }
 
-uint32_t focused_tile(const vise::Host& host, EntityHandle player)
-{
-    vise::NativeCall c;
-    c.push_handle({player.lo, player.hi});
-    c.push_u32(kTileKey);
-    return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
-}
-
 bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise::Vec3& out)
 {
     static const uint64_t world = native_of(host, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE");
@@ -257,6 +249,14 @@ void keep_showing(const vise::Host& host)
 }
 
 } // namespace
+
+uint32_t focused_tile(const vise::Host& host, EntityHandle player)
+{
+    vise::NativeCall c;
+    c.push_handle({player.lo, player.hi});
+    c.push_u32(kTileKey);
+    return invoke_marked(host, "styles", kGetBlackboardHash, c) == VISE_OK ? c.return_u32() : 0;
+}
 
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game)
 {

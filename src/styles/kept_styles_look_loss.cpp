@@ -10,12 +10,14 @@
 // player wears with the last check and writes one line when that changed. Nothing runs while no event came, and an
 // unchanged look writes nothing. A look the game chose stays as it is (CLAUDE.md). After another mod's look the styles
 // it took off go back on where its look left their slot empty (issue 309: glasses put on by a VISE plugin took the
-// bought hairstyle with them); a style of its own in that slot stays. They go into that mod's look before the game
-// applies it (before_other_mod_look); the check after it is the fallback for a style that was not loaded then.
+// bought hairstyle with them); a slot it filled with a style of its own is that mod's from then on
+// (give_slots_to_other_mod). They go into that mod's look before the game applies it (before_other_mod_look); the
+// check after it is the fallback for a style that was not loaded then.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/recorder.hpp"
 #include "game/game_call_mark.hpp"
 #include "shop/item_texts.hpp"
+#include <map>
 #include <string>
 
 namespace extshops {
@@ -114,6 +116,39 @@ bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other)
     return describe(other, b) && b.group == a.group && b.sub_page == a.sub_page;
 }
 
+// How long a style just given to another mod stays off whatever the inventory says: the game works the unequip
+// request off a moment later, and a dressing before that read it as still worn.
+constexpr uint64_t kGivenSettleMs = 20000;
+std::map<uint64_t, uint64_t> g_given_ms; // (model << 32 | kit) -> when it was given (guarded by g_mutex)
+
+// Bought styles whose slot another mod's look filled with something of its own: that slot is the other mod's from
+// now on, in this save and after loads and restarts (Nico 2026-12-17). The style is unequipped in the inventory the
+// way the game takes a worn item off, so the save itself keeps that; it stays owned and comes back when the player
+// buys or puts it on in a shop again.
+void give_slots_to_other_mod(uint32_t model, const std::vector<uint32_t>& kits, const std::string& by)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        auto& given = g_other_mod_slots[model];
+        const uint64_t now = GetTickCount64();
+        for (uint32_t kit : kits) {
+            if (!holds(given, kit))
+                given.push_back(kit);
+            g_given_ms[static_cast<uint64_t>(model) << 32 | kit] = now;
+        }
+        g_dirty = true;
+    }
+    const uint32_t inv = inventory_of_model(model);
+    size_t unequipped = 0;
+    for (uint32_t kit : kits)
+        unequipped += inv && take_off_inventory_item(inv, kit) == TakeOff::Asked ? 1 : 0;
+    log_info(LogArea::Styles,
+             "another mod's look took the slot of " + std::to_string(kits.size()) +
+                 " bought styles: the slot is that mod's now (also after loading), until the style is bought or put "
+                 "on in a shop again",
+             {{"by", by}, {"styles", styles_text(kits)}, {"unequipped", std::to_string(unequipped)}});
+}
+
 // Another mod's look took bought styles off: the ones whose slot it left empty go on again with one dressing, the
 // others stay off for it. The character's own hairstyle (the one the bought hair replaced) fills no slot: a look built
 // from the base outfit brings it back without the other mod choosing a hairstyle.
@@ -137,10 +172,10 @@ void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::v
                  " go on again where its look left the slot empty, " + std::to_string(filled.size()) +
                  " stay off (its own style in their slot)",
              {{"by", by}, {"back", back.empty() ? "-" : styles_text(back)}});
-    if (back.empty())
-        return;
-    kept_styles_parts::g_leave_off_once[model] = filled;
-    g_redress_asked = true;
+    if (!filled.empty())
+        give_slots_to_other_mod(model, filled, by);
+    if (!back.empty())
+        g_redress_asked = true;
 }
 
 // Items put into outfit collections outside a style shop lately: what another mod chose for its look.
@@ -184,6 +219,44 @@ void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int 
 }
 
 } // namespace
+
+void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot)
+{
+    const auto it = g_other_mod_slots.find(model);
+    if (it == g_other_mod_slots.end())
+        return;
+    const size_t before = it->second.size();
+    std::erase_if(it->second, [&](uint32_t k) {
+        AppearanceItem a{};
+        const bool same_slot = k == kit || (slot && slot_of(k) == slot) || (describe(k, a) && fills_slot_of(k, a, kit));
+        if (same_slot)
+            g_given_ms.erase(static_cast<uint64_t>(model) << 32 | k);
+        return same_slot;
+    });
+    if (it->second.size() == before)
+        return;
+    log_info(LogArea::Styles, "the player chose a style for a slot another mod's look had: the slot is the mod's again",
+             {{"style", styles_text({kit})}});
+    if (it->second.empty())
+        g_other_mod_slots.erase(it);
+    g_dirty = true;
+}
+
+bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count)
+{
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        const auto it = g_other_mod_slots.find(model);
+        if (it == g_other_mod_slots.end() || !holds(it->second, kit))
+            return false;
+        const auto at = g_given_ms.find(static_cast<uint64_t>(model) << 32 | kit);
+        if (at != g_given_ms.end() && GetTickCount64() - at->second < kGivenSettleMs)
+            return true;
+    }
+    // A save that marks it worn (one from before, or the player put it on in a shop) wears it; a style without an
+    // inventory place (brows) has no mark: it stays the other mod's.
+    return !count || !inventory_item_worn(inventory, kit);
+}
 
 void note_player_look_event(const char* what, const char* by)
 {
