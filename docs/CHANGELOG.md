@@ -44,6 +44,7 @@ Restart needed: no
 
 ### Messages
 
+- The notice "New underwear set found" is gone; new sets are still learned in shops, for every character
 - The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
 
 ### Updates and Setup
@@ -57,6 +58,8 @@ Restart needed: no
     copies for the other character pause instead
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
+  - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its
+    clothes
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
@@ -67,6 +70,7 @@ Restart needed: no
   - Tattoo studio: the tied-back hair panel no longer disappears when the mod updates during a visit
   - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
     characters
+  - Fixed an NPC's own brows staying on under bought brows or make-up when another mod makes you that NPC
 - **Other mods**
   - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
