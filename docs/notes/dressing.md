@@ -98,7 +98,8 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - A swap mod's look on Jason or Lucia (Protagonist Swap default mode) keeps the lead's model, `IS_PED_MALE` and
   played character; only the worn kits change (about 30 to 40). Its "Body: theirs" changes the model only after a
   save and load (e.g. `E4A0783A`), and the played character stays the lead's (`D058819F` for Lucia).
-- The head kits (category `378AD10C`) of Lucia (`E76EE9CC`) and a story woman (`144E6EE3`) carry the same model
+- The head kits (category `378AD10C`) of Lucia (`144E6EE3`, the head the game puts on her) and a story woman
+  (`E76EE9CC`; taken for Lucia's until 1.2.2-dev.1121) carry the same model
   `CABDB7BFF241A3EC` = `head_fr1_base_000_m_full`; Jason's (`1FFA54DC`) carries `512D17003DF0721D`. A face is the
   shared base head, its face and skin parts and the ped's body controls.
 - Body controls: shape values keyed by hash, about 150 to 190 a ped, read by `ped_body_controls`
@@ -121,4 +122,4 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   Back on the lead's own face they are exactly as before. So the played face is the shared base head deformed by
   these bones.
 - The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
-  `1FFA54DC`, Lucia `E76EE9CC`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).
+  `1FFA54DC`, Lucia `144E6EE3`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).
