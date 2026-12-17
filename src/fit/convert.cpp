@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
 #include <string>
 #include <vector>
 #include <cstring>
@@ -47,6 +48,13 @@ double g_poll = 0.0, g_since_start = 0.0;
 bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
+// 1.2.2 (Nico: guard against a hanging converter): the progress line of the run under way, when it last changed and
+// how often a run was restarted this session because it stood still
+std::string g_last_progress;
+double g_progress_since = 0.0;
+int g_hang_restarts = 0;
+constexpr double kHangSeconds = 15.0 * 60.0;
+constexpr int kExitAlreadyRunning = 3; // esconvert: another esconvert holds Local\ExtendedShopsEsconvert
 std::atomic<bool> g_measuring{false};
 // The measuring runs (esconvert --measure, one per kind) wait on their own thread. Plugin shutdown (a hot reload)
 // sets the event: the running measure is ended and the thread joined, so it never writes the ini or the log of a
@@ -396,6 +404,7 @@ void convert_start(bool fresh)
     // Models of every kit the game holds, so that styles missing from convert_models.txt are fitted too
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
+    g_last_progress.clear();
     g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
@@ -422,6 +431,8 @@ void stop_conversion()
 {
     if (g_proc) {
         TerminateProcess(g_proc, 1);
+        // its mutex goes with the process: a run started right after must not find it still held (exit code 3)
+        WaitForSingleObject(g_proc, 2000);
         CloseHandle(g_proc);
         g_proc = nullptr;
     }
@@ -435,6 +446,103 @@ void stop_measuring()
     join_thread_within(g_measure_thread, 7000, "converter measure");
     if (g_measure_stop)
         ResetEvent(g_measure_stop);
+}
+
+} // namespace
+
+namespace {
+
+// 1.2.2: once a run has ended, the lines for missing files (kit 0) are done; reported styles stay (a later full run
+// fits them the best way again), each model once. The file only grew before: a user's held 2,220 lines, read from the
+// start by every run, which then never ended.
+void compact_priority_list()
+{
+    const std::wstring path = g_dir + L"convert_priority.txt";
+    FILE* f = _wfopen(path.c_str(), L"r");
+    if (!f)
+        return;
+    std::vector<std::string> keep;
+    std::unordered_set<unsigned long long> seen;
+    size_t dropped = 0;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long model = 0;
+        unsigned kit = 0;
+        if (sscanf(line, "%llx %x", &model, &kit) != 2 || kit == 0 || !seen.insert(model).second)
+            ++dropped;
+        else
+            keep.emplace_back(line);
+    }
+    fclose(f);
+    if (!dropped)
+        return;
+    if (FILE* o = open_new_version(path)) {
+        for (const std::string& l : keep)
+            fputs(l.c_str(), o);
+        put_new_version(o, path);
+    }
+    log("list of styles to fit first: " + std::to_string(dropped) + " lines done, " + std::to_string(keep.size()) +
+        " reported styles kept");
+}
+
+// The files converted.txt names (relative to the converter folder, lower case)
+std::unordered_set<std::wstring> listed_converted_files(const std::wstring& dir)
+{
+    std::unordered_set<std::wstring> out;
+    FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return out;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "replace", 7) && strncmp(line, "copy", 4))
+            continue;
+        std::string l = line;
+        while (!l.empty() && (l.back() == '\n' || l.back() == '\r' || l.back() == ' '))
+            l.pop_back();
+        const size_t sp = l.rfind(' ');
+        if (sp == std::string::npos)
+            continue;
+        std::wstring w = wide(l.substr(sp + 1));
+        std::transform(w.begin(), w.end(), w.begin(), ::towlower);
+        out.insert(w);
+    }
+    fclose(f);
+    return out;
+}
+
+// 1.2.2: files of the folders "converted" and "copies" that the list of a finished run does not name (parts written
+// under another name by an earlier run, older converter versions, half written copies) are deleted. They were never
+// removed: a user's r1 and r2 grew past 1 GB each.
+void delete_unlisted_converted_files(const std::wstring& dir, void (*logf)(const std::string&))
+{
+    const std::unordered_set<std::wstring> listed = listed_converted_files(dir);
+    if (listed.empty())
+        return;
+    size_t removed = 0, failed = 0;
+    unsigned long long freed = 0;
+    for (const wchar_t* top : {L"converted", L"copies"}) {
+        std::error_code ec;
+        for (auto it = std::filesystem::recursive_directory_iterator(dir + top, ec);
+             !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
+            if (!it->is_regular_file(ec))
+                continue;
+            std::wstring rel = std::filesystem::relative(it->path(), dir, ec).wstring();
+            std::transform(rel.begin(), rel.end(), rel.begin(), ::towlower);
+            std::replace(rel.begin(), rel.end(), L'/', L'\\');
+            if (listed.count(rel))
+                continue;
+            const unsigned long long size = it->file_size(ec);
+            if (DeleteFileW(it->path().wstring().c_str())) {
+                ++removed;
+                freed += size;
+            } else {
+                ++failed;
+            }
+        }
+    }
+    if (logf)
+        logf("convert: " + std::to_string(removed) + " files no list names deleted (" + mb(freed) + ")" +
+             (failed ? ", " + std::to_string(failed) + " could not be deleted" : ""));
 }
 
 } // namespace
@@ -474,6 +582,13 @@ void convert_wipe(bool redo)
 
 void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::string&))
 {
+    // a finished run asked for it; never while a cut-off run's files are still to be listed (journal, live list)
+    const std::wstring tidy = dir + L"convert_tidy.request";
+    if (GetFileAttributesW(tidy.c_str()) != INVALID_FILE_ATTRIBUTES &&
+        GetFileAttributesW((dir + L"convert_running.txt").c_str()) == INVALID_FILE_ATTRIBUTES) {
+        delete_unlisted_converted_files(dir, logf);
+        DeleteFileW(tidy.c_str());
+    }
     if (GetFileAttributesW((dir + L"converted_delete.request").c_str()) == INVALID_FILE_ATTRIBUTES)
         return;
     std::error_code ec;
@@ -562,6 +677,7 @@ static void start_priority_run()
         return;
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
+    g_last_progress.clear();
     g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
@@ -765,6 +881,35 @@ static void refresh_old_conversion()
     convert_start();
 }
 
+// 1.2.2 (Nico: guard against a hanging converter): a run whose progress line has not changed for 15 minutes is
+// ended and started again (it goes on where it stopped); after the second time this session it stays off with a word.
+// Returns true when the run was ended.
+static bool restart_stuck_run(const std::string& progress)
+{
+    if (progress != g_last_progress || g_last_progress.empty()) {
+        g_last_progress = progress;
+        g_progress_since = g_since_start;
+        return false;
+    }
+    if (g_since_start - g_progress_since < kHangSeconds)
+        return false;
+    const bool short_run = g_only;
+    stop_conversion();
+    g_only = false;
+    g_last_progress.clear();
+    log_warn(LogArea::Convert, "CONV-W04", "esconvert stood still and was ended",
+             {{"minutes", std::to_string(int(kHangSeconds / 60.0))}, {"at", progress}});
+    if (++g_hang_restarts > 2) {
+        notify(Notice::Problem, "convert", "Fitting styles stood still and was stopped (see the log)");
+        return true;
+    }
+    if (short_run)
+        start_priority_run();
+    else
+        convert_start();
+    return true;
+}
+
 void convert_tick(double dt)
 {
     g_since_start += dt;
@@ -849,6 +994,10 @@ void convert_tick(double dt)
     std::string state, cur;
     const bool have = read_progress(done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
+    if (!ended && restart_stuck_run(have ? std::to_string(done) + " " + std::to_string(bytes) + " " + state + " " + cur
+                                         : std::string()))
+        return;
+    done = std::min(done, total);
     static double shown = 0.0;
     // The progress stays up the whole time. 0.32.378 (Nico): its warning says that more styles can look broken
     // until the run is finished (half of a style's parts fitted, the rest not yet)
@@ -871,6 +1020,12 @@ void convert_tick(double dt)
     const bool was_only = g_only;
     g_only = false;
     live_tail(); // the last lines (esconvert removes the file at the end; the list covers the rest)
+    if (code == kExitAlreadyRunning) {
+        log("esconvert ended at once: another esconvert is running (a second game copy?)");
+        return;
+    }
+    if (code == 0 && !g_prio_pending)
+        compact_priority_list();
     if (was_only) {
         log("short run for reported styles ended with " + std::to_string(code));
         merge_converted_list();
@@ -891,6 +1046,9 @@ void convert_tick(double dt)
     if (code == 0)
         load_done_stats(); // the page shows what the run really wrote
     if (code == 0) {
+        // the files no list names go at the next start, before the game streams any of them
+        if (FILE* t = _wfopen((g_dir + L"convert_tidy.request").c_str(), L"w"))
+            fclose(t);
         merge_converted_list(); // The parts came one by one already; only what is still missing
         // the progress line goes; 0.32.171 (Nico): the restart hint stays in the middle until it is confirmed
         // 0.32.378 (Nico): one clear message that the run is finished, in the small window. No restart: files
