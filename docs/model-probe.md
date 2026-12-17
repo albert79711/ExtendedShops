@@ -44,6 +44,13 @@ loose parts 4: 11223344 55667788+
 3. For each swap mode: swap, wait two seconds, open a barber and a tattoo studio, leave, swap back.
 4. Send `dev\model_probe.txt` and `logs\dev.log`.
 
-Not read yet: which file the game streamed a head part from (a mod that replaces the head file under the same name
-shows the same hashes; the converter has to read the replacing file), and face morphs held only in memory (no
-native for them is known in build 1.0.2.1).
+## Head files and face morphs
+
+A mod that changes only Jason's or Lucia's face can replace the head's file under the game's own name. The kits then
+show the same hashes as without it, so once a session the probe also walks the game's folder (six levels, at most
+200,000 entries, a few hundred a tick) and lists every loose file whose name holds `head`, `face`, `player_story`,
+`player_zero` or `player_one`, with its size, in a block `== loose files of the game folder ...`. The converter will
+read a head from such a file and key its results by the file's content, not its name.
+
+Face morphs held only in memory are not read: the game's native table (1.0.2.1) has no head blend or face feature
+calls, so a morph mod would have to change memory the probe does not know yet.

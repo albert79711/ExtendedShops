@@ -1,0 +1,126 @@
+# Items, kits and their files
+
+Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_scarlett_master.exe` as LarpCity maps it).
+
+## Items, kits and previews
+
+- **Kit hash == item key.** A shop previews an item with `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(collection,
+  0x44E21C90 << 32 | key)` and puts the look on the ped with `INVENTORY::_ADD_INVENTORY_ITEM_TO_PED`.
+- `MISC::_GET_KIT_CATEGORY(kit)` (handler `0x03E862D0`) gives a kit's category; for tattoos it is the exact body
+  position. It returns 0 while the kit is not streamed in, so cache only non-zero answers.
+- Kit store: lookup `0x65FB0(u8 store, hash)` → `0x3E24460`. The store array pointer is at `0xAB566C0`, 0x30 bytes
+  per store: +0x10 records (0x58 bytes, category at +0x18), +0x18 group count, +0x20 Swiss-table groups (0xD0
+  bytes: 16 control bytes, 16 slots `{u32 hash, u32 record index, u32}`), +0x28 ready flag.
+- A tattoo's pose and camera in the studio come from `MISC::_GET_KIT_PROPERTY_VALUES`. Answering it for an own
+  item of the same list gives foreign tattoos the right pose.
+- The shop menus write the focused tile's item into the player's blackboard (`PED::_SET_PED_BLACKBOARD_HASH(player,
+  CC31EF4A, item, -1)`, shared.cs func_78577E; also 2C47B34C, FB84369B, 5DF47896 at a list change) and remove it when
+  the menu closes. The nail salon has no camera of its own for the feet: the game sells only fingernails (kit category
+  B7F3ECA1), no nail kit has property 002F77D9, and the barber/salon script makes no script camera. The mod's
+  Toenails tab therefore renders a script camera on the feet while the key holds an NPC toenail
+  (`kept_styles_toenail_camera.cpp`). The salon's view is the gameplay camera steered by a custom camera request
+  (func_6FE56A, preset 94DA0DEB; target point via func_3A97DB), and its camera update calls
+  `RENDER_SCRIPT_CAMS(false, ...)` every frame (func_3A9A7F, also func_063A05/func_0638EE): a script camera of the mod
+  is never shown there unless those calls are skipped (dev.482 log: "rendering no, active no, gameplay camera yes").
+- **NPC-only kits are streamed with NPCs.** The 30 "Tattoos/Face" kits (page 20) are only in the kit store while an NPC
+  wearing them exists. Nine models together wear all of them: `g_m_m_m7mara_00`, `g_m_m_koltandassoc_00`,
+  `cmp_weedg_f_00`, `csc_mom_msevn_m_00`, `g_m_m_koltandassoc_ldr_00`, `s_f_x_dt_tattoopatron_00`,
+  `cmp_kdock_m_00`, `ie_gangi_f_00`, `s_f_x_pg_pearlhousesalon_00`. Ped model hash = first half of MurmurHash3 x64
+  128 (seed 0) of the name; character kit = `joaat(name)`. `REQUEST_MODEL` loads the model but not its kits, and
+  `_REQUEST_OUTFIT_FOR_BODY_TYPE_FROM_KIT` crashes when the kit is not in the store yet.
+- Barber beard items are not appearance-table kits and have no kit category. Style pages for facial hair: 3 beards,
+  4 beard colours, 5 moustaches, 6 moustache colours.
+
+## Item tables
+
+Sorted arrays of fixed-size entries, item key in the first 4 bytes, `{T* entries; u16 count}`:
+
+| Object (pointer at) | Offset | Entry size | Used by |
+|---|---|---|---|
+| A (`0xABB9AA8`, read at `0x2ED2479`) | +0x18 items | 64 | transaction lookup `0x33397F0` `(db, key) -> record` |
+| A | +0x30 item extras | 40 | purchase step |
+| B (`0xABB75A0`, read at `0x20A075A`) | +0x58 item definitions | 0x68 | lookup `0xB1ED80` (130 callers: ITEMDATABASE natives, inventory, dressing) |
+
+- A new item needs an entry in **all three**. Copy a real item's entries and replace every u32 equal to its key
+  with the new key; with B missing, the inventory booked the template instead.
+- Extend the tables **once, early**. Inserting entries while the game runs shifts entries that game code holds:
+  it froze the game once. A saved game's inventory is checked against the tables while it loads, so the mod
+  extends them from a start thread as soon as table B is built (count steady above 1000).
+- Write the new array pointer first, then the larger count: a reader in between sees the old count on the
+  longer array.
+
+## Character kit files
+
+`packs.rpf/packs/base/data/character_kits_streamed.rpf` holds one file per ped model (file name = model name, or 16
+hex digits = model hash): the kits the model's outfits can use. Records are 0x58 bytes: kit hash at `+0`, a count
+twice at `+8` / `+0xC`, kit category at `+0x18`. A second kind of record is a **variant** `{kit, base kit, 24 zero
+bytes, ...}` with no category of its own (it takes the base kit's). Loading a model's first outfit (see above) brings
+all of its kits into the kit store. `tools/gen_npc_styles.py` turns a scan of these files into the mod's tables.
+
+## Hair strand parts (type 88)
+
+A hairstyle's strands are type 88 resources named `<model name without _full><suffix>` (`_base`, `_nape`, ...,
+each with `_lod1`..`_lod3`); nothing in the kits or the model points at them, so the converter tries the suffixes in
+`tools/esconvert/src/hair_suffixes.txt`. A part under an unknown suffix is placed by its points alone ("all88"), and
+a part that lies near both base heads or far from both stays as it is (`convert_unplaced.txt`). Most of those were
+male parts at the neck and lower edge (male neck height is where the female head sits): on Lucia they floated 9 cm
+too high. Names were found by hashing known model names with suffixes built from the words of hair names in
+`names.txt` (MurmurHash3 x64 h1, seed 0, lower case): `_nape2`, `_base_bottom`, `_bottom_transition`,
+`_dreads_bottom`, `_shortlocks`, `_pony_ends`, `_backextra`, `_base_burnt`, `_fringe_braids`, `_stubble2`,
+`_moustache`, `_mustache_base`, `_beard_hairline`, `_dreads_ponytail` (47 of 217 unplaced parts, 46 of them male).
+The rest take the body of a known part they lie on (LOD siblings share their points), checked first on named parts.
+The mod streams fitted files only for the models the player wears or looks at and finds a model's strand parts by
+the name prefix, so a part written as `<hash>.strands` never got its fitted file. Since 1.1.0-dev.137 such a part is
+written as `<model base>__<hash>.strands` when a known part of that model covers it; 381 more suffixes (`_topfill`,
+`_fade3`, `_base_back`, ...) came from a second hash search over all placed unnamed parts (395 of 1214 named).
+
+## Teeth and grillz
+
+- Every adult ped wears the same teeth: `teethmodular_fr1_000_regular_ws00_full` (female) and
+  `teethmodular_mr1_000_regular_ws00_full` (male), with `+hi` (about 3,600 vertices) and `+lo`; Jason and Lucia have no
+  teeth or mouth model of their own. The female teeth sit 2.2 mm farther back and 1.9 mm lower than the male ones moved
+  by the male-to-female head move.
+- Upper teeth hang on bone `B724BD57`, the lower ones on the jaw `B995B182`; single teeth have bones of their own. The
+  grillz use the same bones (`fr1_001` / `mr1_001` upper row only, `mr1_004` both rows), so a fit in the bind pose holds
+  when the mouth opens.
+- The four grill models (`teethaccsgrills_fr1_001`, `mr1_001`, `mr1_002`, `mr1_004`, `_regular_ws00_full`) lie on the
+  tooth surface itself: `mr1_002` and `mr1_004` are behind the tooth front in 20 and 30 of 100 places (up to 6 mm),
+  `fr1_001` and `mr1_001` up to 0.7 mm. The converter lays them over the wearer's teeth
+  (`tools/esconvert/src/teeth.rs`).
+- Grill parts (184 bytes, kit file `character_kits_streamed.zmt`) carry either a real texture set of their model
+  (`fr1_001`: `DB74B933...` / `6EB9DCFF...`, `mr1_001`: `010BEF70...`; the set of the other body draws black) or the
+  palette set `D2288F45 13B3A5B9 8DC90D48` with a palette name at part +0x40 (`fr1_001` `C31870ED`, `mr1_001`
+  `D23C8F39`, lists in `kit_settings.zmt`). A palette part is coloured by the kit record's tint bytes (+0x20, three
+  bytes; +0x1C goes with them, `2071BB12` on the game's grills). NPC Grillz `3B367C8F` and `9CB0EAB2` are the
+  game's templates with tints `FF FF FF` (unset) and draw nothing when worn alone; the game's own grills are kits
+  made from them (`5E8B3D38`, `11E6C54D` and their children) with real sets or tints. Kit records are 0x58 bytes:
+  kit, base, part count twice, parts pointer, category, +0x1C, tints.
+- Kit properties: record +0x30 points to entries of 24 bytes sorted by key (key, 0, u32 count twice, pointer to
+  u32 values), +0x38 two u16 counts. `2D497CDB` (joaat `kittype`) is `3AA5D196` (`garment`) on the kits the game
+  puts on and `F68E1EC3` on 103 templates its own kits are made from; `1C65C1AA` lists the part slots a kit shows
+  (`5E8B3D38`, made from `3B367C8F`, lists the template's five part slots); templates have none. The look build
+  leaves a template out on every ped: copies loop test 1.1.3-dev.401 put `3B367C8F` and `9CB0EAB2` on Jason and four
+  NPCs of both bodies, all missing, while `2D949F89` and `052BB0D0` (made from them) stayed on; kittype `garment`
+  alone (dev.406) did not keep them on, nor did the shown-slot list (407), the colour (408), all properties of
+  `11E6C54D` or palette names 0 (probe dev.409). With the whole record of `5E8B3D38` the template stayed on all six
+  peds. Taking away the parts' choice map `35FF19D7` (part +0x58, reference +0x60, u16 counts +0x68, only on the 1271
+  kits other kits are made from) and the store's field +0x54, with the real grill's properties and colour, was still
+  not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
+  palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
+  kits other kits are made from use it, the kits made from them name real materials. With the materials of
+  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs; parts lying in the mod's own
+  memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
+  records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
+  game's grill made from them (1.1.3-dev.492).
+- The game's grills are colour variants of two kits made from the templates, `5E8B3D38` (Lucia's `fr1_001`, five
+  parts in real materials) and `11E6C54D` (Jason's `mr1_001`, fifteen parts): each sold grill names one of them as
+  its base, has no parts of its own (`2D949F89` / `052BB0D0` add two gem parts) and differs only in its properties
+  (the shown part slots `1C65C1AA` pick the design) and its three tint bytes at +0x20 (palette indices 0x00-0x3F):
+  Lucia's Gold Panels `14A3ED98` `22 3B 34`, Gold & Diamond Bejeweled `E267091F` `13 3B 13`, Gold Window Frame
+  `F33AAAC6` `1D 3B 1D`, Gold Canine Panels `492B56B6` `31 3B 31`, Gold & Pink Bejeweled `2D949F89` `3B 1D 3B`;
+  Jason's Gold Panels `27DAF62E` `3B 22 3F`, Gold & Pink Bejeweled `052BB0D0` `3B 1D 3F`, Diamond Bejeweled
+  `3FC7A60F`, Window Frame `AD01C06A` and Canine Panels `B29F0BB8` `3B 3F 3F` (+0x1C `2071BB12` on Jason's, 0 on most
+  of Lucia's). The palettes are named in `kit_settings.zmt` (`C31870ED` 182 entries, `D23C8F39` 272; an entry is a
+  name hash and an index byte, no colour). The mod's own grill colours are such kits under a name of their own
+  (`fit/grill_colours.cpp`, `tools/grill_colours.tsv`): the game grill's record with other tint bytes, answered at the
+  kit store lookup `0x65FB0` like the per-character copies.

@@ -12,6 +12,7 @@
 #include "game/game_calls.hpp"
 #include "game/mod_files.hpp"
 #include "game/played_body.hpp"
+#include "game/text.hpp"
 #include "styles/kept_styles.hpp"
 
 #include <windows.h>
@@ -19,6 +20,8 @@
 #include <algorithm>
 #include <cstdarg>
 #include <cstdio>
+#include <cwctype>
+#include <string>
 #include <vector>
 
 namespace extshops {
@@ -187,13 +190,100 @@ void write_block(const Seen& s, const std::string& why)
     std::fclose(f);
 }
 
+// A mod that changes only Jason's or Lucia's face can do it by a file under the game's own name in a folder the
+// runner reads before the game's archives. Such a file shows the same hashes in the kits above, so the folder of the
+// game is walked once a session for loose files whose name speaks of a head or face (a few hundred entries a tick,
+// so a large folder never holds a tick up).
+struct FolderWalk {
+    std::vector<std::pair<std::wstring, int>> folders; // still to read, with their depth
+    std::vector<std::string> found;
+    size_t entries = 0;
+    bool started = false, done = false;
+};
+FolderWalk g_walk;
+constexpr int kWalkDepth = 6;
+constexpr size_t kWalkEntriesPerTick = 300, kWalkEntries = 200000;
+
+bool names_a_head(std::wstring name)
+{
+    for (wchar_t& c : name)
+        c = static_cast<wchar_t>(std::towlower(c));
+    for (const wchar_t* word : {L"head", L"face", L"player_story", L"player_zero", L"player_one"})
+        if (name.find(word) != std::wstring::npos)
+            return true;
+    return false;
+}
+
+void write_found_files()
+{
+    const std::wstring path = mod_file(ModPlace::Dev, L"model_probe.txt");
+    FILE* f = _wfopen(path.c_str(), L"a");
+    if (!f)
+        return;
+    std::fprintf(f, "== loose files of the game folder that name a head or face (%zu of %zu entries read%s):\n",
+                 g_walk.found.size(), g_walk.entries, g_walk.entries >= kWalkEntries ? ", stopped at the limit" : "");
+    for (const std::string& line : g_walk.found)
+        std::fprintf(f, "  %s\n", line.c_str());
+    std::fprintf(f, "face morphs: the game's native table (1.0.2.1) has no head blend or face feature calls; a morph "
+                    "mod would change memory the probe does not know yet\n\n");
+    std::fclose(f);
+}
+
+void walk_game_folder_step()
+{
+    if (g_walk.done)
+        return;
+    if (!g_walk.started) {
+        g_walk.started = true;
+        wchar_t exe[MAX_PATH] = {};
+        const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+        std::wstring dir(exe, n);
+        dir.resize(dir.find_last_of(L"\\/") + 1);
+        g_walk.folders.push_back({dir, 0});
+    }
+    size_t budget = kWalkEntriesPerTick;
+    while (budget && !g_walk.folders.empty() && g_walk.entries < kWalkEntries) {
+        const auto [dir, depth] = g_walk.folders.back();
+        g_walk.folders.pop_back();
+        WIN32_FIND_DATAW d;
+        HANDLE h = FindFirstFileW((dir + L"*").c_str(), &d);
+        if (h == INVALID_HANDLE_VALUE)
+            continue;
+        do {
+            const std::wstring name = d.cFileName;
+            if (name == L"." || name == L"..")
+                continue;
+            ++g_walk.entries;
+            if (budget)
+                --budget;
+            if (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+                if (depth < kWalkDepth && !(d.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))
+                    g_walk.folders.push_back({dir + name + L"\\", depth + 1});
+            } else if (names_a_head(name)) {
+                const uint64_t size = (uint64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
+                g_walk.found.push_back(narrow(dir + name) + "  " + std::to_string(size) + " bytes");
+            }
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    if (g_walk.folders.empty() || g_walk.entries >= kWalkEntries) {
+        g_walk.done = true;
+        write_found_files();
+        log("dev: model probe: %zu loose files that name a head or face in the game folder (%zu entries read)",
+            g_walk.found.size(), g_walk.entries);
+    }
+}
+
 } // namespace
 
 void model_probe_configure(void (*log_fn)(const std::string&)) { g_log = log_fn; }
 
 void model_probe_tick(const vise::Host& host, double dt)
 {
-    if (!dev_triggers() || g_blocks >= kMaxBlocks)
+    if (!dev_triggers())
+        return;
+    walk_game_folder_step();
+    if (g_blocks >= kMaxBlocks)
         return;
     g_since_check += dt;
     if (g_since_check < 1.0)

@@ -1,0 +1,94 @@
+# Dressing peds and outfits
+
+Part of the [modding notes](../modding-notes.md) (GTA VI 1.0.2.1, RVAs in `game_scarlett_master.exe` as LarpCity maps it).
+
+## Dressing a ped from an outfit collection
+
+The route VISE documents for `VISE::_LOAD_OUTFIT_COLLECTION` works from a native plugin too:
+
+1. `MISC::_REQUEST_OUTFIT_COLLECTION()` → collection handle
+2. `MISC::_COPY_PED_OUTFIT_TO_COLLECTION(ped, coll)` (ped is a 16-byte handle, two cells). Both copy natives end in
+   `0x1AD8E10(ped, coll, mode)`, which empties the collection first: mode 2 (`_COPY_PED_OUTFIT_TO_COLLECTION`) copies
+   everything, mode 0 (`_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION`) only appearance items (hair, tattoos ...),
+   mode 1 (`_COPY_PED_BASE_OUTFIT_TO_COLLECTION`) only the rest. A look applied from an appearance-only copy leaves
+   the ped naked.
+3. `MISC::_INSERT_OUTFIT_COLLECTION_ITEM(coll, 0x44E21C90 << 32 | kit)` / `MISC::_REMOVE_OUTFIT_COLLECTION_ITEM`
+4. `VISE::_LOAD_OUTFIT_COLLECTION(coll)` (VISE 0.4.0); underneath it is the game's collection load
+   `0x27993D0(u32 coll, u8 owner = 6, delegate* on_loaded, delegate* on_failed)` with two zeroed 32-byte delegates,
+   which the mod still calls itself on an older VISE
+5. `MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION(coll)` → 12-byte request (two cells), poll
+   `MISC::_HAS_OUTFIT_REQUEST_LOADED(request)`
+6. `INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED(ped, request, false)`, then `MISC::_RELEASE_OUTFIT_COLLECTION`
+
+Our first own dressing attempt (`REQUEST` / `COPY` / `INSERT` / `_ADD_INVENTORY_ITEM_TO_PED` straight after a
+purchase) crashed the game; skipping the load step is the likely reason.
+
+### Scene looks (2026-12-16, not proven in game)
+
+The shared script builds a look for a ped in `func_75F1E8` (shared.cs ~1340870): from the ped's base outfit
+(`_COPY_PED_BASE_OUTFIT_TO_COLLECTION`, which leaves out appearance items such as hair), from one of the character's
+stored outfits (`_GET_HANDLE_OF_PERSCHAR_OUTFIT` + `_GET_ELEMENTS_OF_OUTFIT`), or from the ped's appearance only;
+then removes items by tag and puts it on with `MISC::_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED` or
+`..._AND_OVERRIDES_...` (`func_75FA62`). Argument cells of those handlers: `_FORCE_APPLY_OUTFIT_FROM_COLLECTION_TO_PED`
+(u32 collection, cell, ped in cells 2-3, u32 flags), `..._AND_OVERRIDES_...` (collection, cell, ped 2-3, two override
+collections, flags), `PED::_SET_PRESET_OUTFIT_FOR_PED` and `PED::_REMOVE_PED_RESTRICTED_OUTFIT_ITEMS` (ped in cells
+0-1). A player report (1.1.x): bought styles were gone for a while after sleeping. The sleep's own script is not in
+shared.cs, so which route it takes is unknown; the "left the look" line in `logs\styles.log` names it.
+
+## Loading an NPC's outfit without the NPC
+
+Kits that only NPCs wear (the gang face tattoos) are in the kit store only while an outfit holding them is loaded.
+`MISC::_REQUEST_OUTFIT_FROM_MODEL(model, outfit, 0, type)` does that for scripts, but wraps the request in a script
+object. Its engine side can be called directly (`src/styles/npc_outfits.cpp`):
+
+1. model info `0x00FB4C70(u64 model)` → info; outfit count at `+4`, 32-byte outfit entries at `+8`, outfit hash first
+2. outfit id `0x027946F0(out, model, outfit hash)` → 12-byte request. It only names the outfit.
+3. request load `0x007A0E80(out, request, owner 6, 16 zero bytes, on loaded, on failed)` → the request when taken.
+   Every outfit load ends here, the collection load above too. All-zero 32-byte delegates mean no callback.
+
+Five seconds later `MISC::_HAS_OUTFIT_REQUEST_LOADED` is true and the model's kits are in the kit store. Building
+the id without step 3 loads nothing, and `MISC::_REQUEST_OUTFIT_PRELOAD` with a model name or kit hash hands out a
+request that never loads.
+
+## The ped pool (2026-12-15, dev.167)
+
+- The entity pool table at 0xABBE7C0 holds 32 pools; an entity id names its pool by `(id >> 17) & 0x1F` and its
+  index by `id & 0x1FFFF`. Pool: +0 items, +8 item size (u32), +0xC and +0x10 two size fields (the pool statistics
+  at 0x88AE4A read both), +0x28 one u32 per index (bits 17..26 the generation, `(word & [+0x30]) == [+0x30]` in
+  use). The player's own id gives the ped pool. `peds_in_pool_of` (`src/game/game_calls.cpp`) walks it up to the
+  larger size field, after `readable()` of the words and the items; the shop priority logs both fields once.
+- The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
+  loop at 0x33AE66); not used yet.
+
+## Per-character copies (2026-12-16, 1.1.3-dev.205 to dev.362)
+
+One model streams one file for everyone, so a style converted for the other body was either right on Jason or on
+Lucia. A copy is a model of its own: the converted file renamed with the same length (`_mr1_` -> `_fx1_` for the
+female copy, `_fr1_` -> `_mx1_` for the male one), its `<name>.#dr` string and the u32 `joaat(name)` key in the
+file patched (4-aligned; `hairbuzzcut_fx1` key at 0x6C0). Strand files stay as they are and are registered under the
+copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/copies_hooks.cpp`:
+
+- Asset registry, lookup 0x257FE90 (groups, table, hash), table at `[0x9DC62C8]`: value `{drawable, lo, hi, word}`.
+  The copy gets the original's value with the copy's own names (dev.205, dev.222).
+- Model data 0x694620 (hash, flags): object 0x40 bytes, +0x10 the list of a hair model's strand parts (u32 header,
+  count `(hdr >> 3) + (hdr & 7)`, then qword hashes; 0x110 bytes copied). The copy's list names the copied strands.
+- Strand LODs 0x2BD1980 (out `{pointer, count}`, strand hash): three LOD hashes (dev.231).
+- Files: `RegisterStreamingFile` 0x258E220 for the model (raw entry via the RawStreamer 0x7BC7FC0 vtable +0x2A8);
+  strands are refused there and go into store 88 with AddSlot (GetModule 0x55AEC90, vt+0xE0), SetObjectHandle
+  0x5561790 and SetResourceFlag 0x55AEC40.
+- Everything handed to the game for a copy lives in never-freed VirtualAlloc memory: after a hot reload the DLL's
+  globals are gone while the copy stays loaded (dev.307: bald).
+- A look's body: the look object of the build 0x2795BD0 holds at +0xB0 female `3639210EAB791B13` or male
+  `AE1C116888BE974A`. Each kit object of the look is filled by 0x3E4AB30 (store, kit, part, kit object; only caller
+  0x2792EEE). Swapping the kit there is not enough: the look's kit list (+0x190, u32 count +0x18C, 24-byte entries:
+  +0 kit, +8 part) and its items (u32 count +0x350, block pointers from +0x358, 16 entries of 8 bytes: u8 kind 4,
+  u32 item at +4) must name the same kit (dev.303, dev.308).
+- An own kit is the game kit's hash XOR `9E3779B9` (female) / `7F4A7C15` (male), its record the game's with the
+  copies in its parts and, where the base kit draws one, the own base kit at +4 (a variant drawn with the game's base
+  kit showed the base's parts, dev.233). The kit store's lookup 0x65FB0 answers it when the game's lookup misses.
+  Never put an own kit into the store's slots: the store rebuilds its record array when NPC outfits come and go, and
+  a slot's record index then points into nothing (dev.341 crash at 0x3E47955).
+- The original model's slots keep the game's file from the start of the game; marking them later came too late once
+  a look held the slot (dev.341).
+- Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
+  player again every 0.6 s (dev.261).
