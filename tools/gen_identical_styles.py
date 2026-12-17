@@ -15,9 +15,8 @@ kit's properties with their values, tint and flags, and the base kit it takes it
 way).
 
 Identical data is not yet proof of an identical look: the game picks some looks by the kit's name (tattoos and
-make-up name no texture), and the NPC piercings come in sets of 13 to 15 kits with the same data. So the table only
-feeds the ini switch compare_identical, which puts each group side by side in the shops for a look in game. As a
-control, no two of the game's own shop items have the same data.
+make-up name no texture). So the table feeds the ini switch compare_identical, which puts each group side by side in
+the shops for a look in game. As a control, no two of the game's own shop items have the same data.
 
 Some copies are proven, and those leave the mod (src/generated/proven_copies.hpp, Nico 2026-12-15: "copies you
 are 100% sure of go out"): where the look is in the data, the same data is the same look.
@@ -26,9 +25,12 @@ are 100% sure of go out"): where the look is in the data, the same data is the s
 - Hairstyles with identical data: every part names its model and textures, so the same data is the same hair.
   Hairstyles that differ only in properties that look like outfit tags (3A57A0FC, A752F342; NPC Hairstyle 150) are
   NOT proven: no file says what those properties do, so the copy check decides (Nico 2026-12-15: 100% only).
+- Piercings with identical data whose parts name their model: the NPC piercing sets of 13 to 15 variants of one base
+  kit, each variant with the same position and tag, so every one shows the base's whole set. Nico saw a whole set
+  (D344) as the same look in game, with every character (2026-12-17).
 The style kept is the game's own when one is in the group (it stays in its shop), else the first NPC style by key
-(the lowest number). Make-up, tattoos, nails and piercings stay: their look is picked outside the data (the
-piercing sets of 13 to 15 identical kits), so only a look in game can tell (the copy check).
+(the lowest number). Make-up, tattoos and nails stay: their look is picked outside the data, so only a look in game
+can tell (the copy check).
 
 usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder>]
 Writes src/generated/identical_styles.hpp, src/generated/proven_copies.hpp, docs/styles/identical_styles.md and
@@ -46,6 +48,7 @@ from kit_records import KitRecords  # noqa: E402
 LOOK_PROPERTY = 0x74BDA5D4  # names a tattoo's texture
 COLOUR_PROPERTY = 0xB28C2B3F  # hair and beard colours: (slot type, colour preset); the preset is all a beard colour group differs in
 PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
+PROVEN_WHEN_LOOK_NAMED = ("Piercings",)  # proven only where the data names the model
 
 zmt, repo = sys.argv[1], sys.argv[2]
 K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 else None)
@@ -189,7 +192,7 @@ def keep_one(members, why):
 
 
 for kd, _, styles, game in groups:
-    if kd in PROVEN_KINDS:
+    if kd in PROVEN_KINDS or (kd in PROVEN_WHEN_LOOK_NAMED and names_look(styles[0])):
         keep_one(styles + ([game] if game else []), "same data")
 
 with open(os.path.join(src, "proven_copies.hpp"), "w") as f:
