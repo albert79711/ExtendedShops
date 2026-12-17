@@ -23,6 +23,8 @@ Restart needed: no
 
 - The Setup offers to fit the styles right after the install, with progress and the time left
 - ExtendedShops Converter.exe in the mod's converter folder (or a double click on esconvert.exe) opens the same page later
+- The fitting message in the game shows a spinner and the time left
+- Fitting does the quick styles first, so many styles are ready early
 - Starting the game during the fitting is fine: the game takes it over where it stopped
 - A face from another mod gets its own fitted set in the background; worn styles take it when it is done
 

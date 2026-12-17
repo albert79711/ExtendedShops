@@ -62,18 +62,20 @@ std::wstring find_game_on_drives()
     return {};
 }
 
-// "<done> <total> <bytes> <state> <current>"
-bool read_convert_progress(const std::wstring& dir, unsigned& done, unsigned& total, unsigned long long& bytes,
-                           std::string& state, std::string& cur)
+bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
 {
     FILE* f = _wfopen((dir + L"convert_progress.txt").c_str(), L"r");
     if (!f)
         return false;
     char st[64] = {}, c[256] = {};
-    const int n = fscanf(f, "%u %u %llu %63s %255s", &done, &total, &bytes, st, c);
+    p = {};
+    const int n =
+        fscanf(f, "%u %u %llu %63s %255s %u %u", &p.done, &p.total, &p.bytes, st, c, &p.work_done, &p.work_total);
     fclose(f);
-    state = st;
-    cur = n >= 5 ? c : "";
+    p.state = st;
+    p.current = n >= 5 && strcmp(c, "-") != 0 ? c : "";
+    if (n < 7)
+        p.work_done = p.work_total = 0;
     return n >= 4;
 }
 
@@ -113,11 +115,12 @@ std::string compact_priority_list(const std::wstring& dir)
 FitStatus read_fit_status(const std::wstring& dir)
 {
     FitStatus st;
-    std::string state, cur;
-    unsigned long long bytes = 0;
     if (GetFileAttributesW((dir + L"convert_running.txt").c_str()) != INVALID_FILE_ATTRIBUTES) {
         st.state = FitState::kCutOff;
-        read_convert_progress(dir, st.done, st.total, bytes, state, cur);
+        ConvertProgress p;
+        read_convert_progress(dir, p);
+        st.done = p.done;
+        st.total = p.total;
         return st;
     }
     FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
@@ -148,6 +151,14 @@ void TimeLeft::add(double seconds, unsigned done, unsigned total)
     samples_.push_back({seconds, done});
     while (samples_.size() > 2 && seconds - samples_[1].at >= kSpeedWindow)
         samples_.erase(samples_.begin());
+}
+
+void TimeLeft::add(double seconds, const ConvertProgress& p)
+{
+    if (p.work_total > 0)
+        add(seconds, p.work_done, p.work_total);
+    else
+        add(seconds, p.done, p.total);
 }
 
 double TimeLeft::seconds_left() const
