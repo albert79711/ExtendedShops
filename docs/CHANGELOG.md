@@ -13,7 +13,8 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - No bald preview on the first NPC hairstyle looked at
 - "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
-- New hairstyle "ExtendedShops Logo" in the barber's Special tab: the letters ES twisted from hair, for Jason and Lucia
+- New hairstyle "ExtendedShops Logo" in the barber's Special tab: a huge ES of hair standing on the head, for Jason and Lucia
+- New hairstyle "ExtendedShops Shaved Logo" in the barber's Special tab: a crew cut with ES shaved into both sides
 - Less stutter in shop tabs
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
@@ -35,9 +36,18 @@ Restart needed: no
   style is not fitted to the face you wear yet, or when the game still shows its old shape
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
+- The face fitting names the character picked in Protagonist Swap (e.g. "for Raul")
 - Make-up and nails another mod put on you are no longer taken off in a shop
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
+- Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
+- After a swap, the game's hairstyle, make-up and other styles you wore go onto the new character too
+- A remove tile no longer gives you the hairstyle of a character you played before with a swap mod
+- With a swap mod, the remove tiles give the played character their own hairstyle, beard and make-up back
+- NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
+- Piercings fit a face that another mod gives Jason or Lucia
+- When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts
+  right after; the Conversion page can change it later
 
 ### Shops
 
@@ -67,11 +77,21 @@ Restart needed: no
 - The Setup shows when a newer VISE is out and can update it
 - The Setup checks its own files before it installs them
 
+### For Mod Authors
+
+- Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
+  show and save them by name ([mod API](guide.md#mod-api))
+- Other mods can also ask which bought styles are worn right now, whether two items take the same spot and whether
+  anything changed, and can take over a spot the player cleared or changed in their menu, plus a guide on how to
+  work together with ExtendedShops ([mod API](guide.md#mod-api))
+
 ### Bug Fixes
 
 - **Fitting Styles**
   - Fixed the game crashing in shops on runners that load the game another way (e.g. CNF): after such a crash the
     copies for the other character pause instead
+  - Fixed "game folder not found" when the runner sits in a folder inside the game folder (e.g. LarpCity's
+    larpmod\bin): fitting could not start
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
   - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its

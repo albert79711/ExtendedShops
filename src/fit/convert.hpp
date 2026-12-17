@@ -38,6 +38,13 @@ std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft&
 bool esconvert_running_elsewhere();     // an esconvert of this or an earlier copy of the mod is at work
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
+// Nico 12-17: a run was asked for while the game folder is unknown: the mod window asks the player to pick it.
+// True once per ask (plugin thread).
+bool convert_take_game_folder_question();
+std::wstring convert_game_folder(); // with the backslash; empty = not found
+// The folder the player picked: true when it holds the game (game_folder_of_pick); then it is kept as [Convert]
+// game_folder and the run that was asked for starts.
+bool convert_use_game_folder(const std::wstring& picked);
 void convert_wipe(bool redo); // Deletes every fitted style (files at the next start); redo = convert anew at once
 void convert_early_cleanup(const std::wstring& dir,
                            void (*log)(const std::string&)); // before converted.txt is read: a wipe asked last session

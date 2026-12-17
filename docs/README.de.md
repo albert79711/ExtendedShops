@@ -121,6 +121,13 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
   </tr>
 </table>
 
+<a name="andere-mods"></a>
+> [!TIP]
+> **Protagonist Swap:** in seinem F5-Menü unter der Figur **Body: Lucia's own** und **Wardrobe: On** einstellen, dann einmal
+> speichern und laden. Mit Body: theirs lässt er die Shops des Spiels aus. Zwischen zwei Figuren in seinem Menü etwa
+> eine Sekunde warten, schnelles Wählen kann das Spiel in Protagonist Swap abstürzen lassen. **Modmee Character Editor:** Unterstützung
+> wird erwartet und hängt vom Entwickler von Modmee ab. [Andere Mods im Wiki](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)
+
 <a name="bekannte-probleme"></a>
 
 <img src="images/readme/section-known-issues.de.jpg" alt="Bekannte Probleme" width="100%">
@@ -128,6 +135,9 @@ Jede Einstellung und jeder ini-Schalter: [Einstellungen im Wiki](https://github.
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
+  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
+  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
 
 <a name="geplant"></a>
 
@@ -163,8 +173,8 @@ Screenshot, wenn es um etwas Sichtbares geht. Der Mod sendet nichts; du brauchst
 | **[Bilder](https://github.com/iMex6K/ExtendedShops/wiki/Bilder)** | So sieht es in den Shops aus |
 | **[Einstellungen](https://github.com/iMex6K/ExtendedShops/wiki/Einstellungen)** | Das Menü des Mods (Sort & check, Status, Logs), jeder ini-Schalter, Texte, Dateien, Logs |
 | **[Styles sortieren helfen](https://github.com/iMex6K/ExtendedShops/wiki/Styles-sortieren-helfen)** | Styles in die richtigen Tabs sortieren, Kopien finden, Sortierung einschicken |
-| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Charakter-Editoren, Trainer, vise-menu |
-| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [alle Styles](styles), selbst bauen |
+| **[Andere Mods](https://github.com/iMex6K/ExtendedShops/wiki/Andere-Mods)** | Protagonist Swap, Modmee, Charakter-Editoren, Trainer, vise-menu |
+| **[Für Modder](https://github.com/iMex6K/ExtendedShops/wiki/Für-Modder)** | Wie es funktioniert, [Modding-Notizen](modding-notes.md) (englisch), [Mod-API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-Schnittstelle), [alle Styles](styles), selbst bauen |
 
 <sub>Gemacht von iMex6K, gebaut mit Hilfe von Claude. Quellcode einsehbar, aber nicht Open Source: [PolyForm Strict 1.0.0](../LICENSE), kostenlos spielen, Quellcode lesen, keine Re-Uploads oder geänderten Kopien; [Nutzungsbedingungen](TERMS.de.md) ([English](TERMS.md)) · [Drittanbieter-Hinweise](THIRD_PARTY_NOTICES.md).
 Singleplayer-Mod. Keine Spieldateien enthalten: jeder Style kommt zur Laufzeit aus deiner eigenen Kopie des Spiels.

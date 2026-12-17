@@ -22,6 +22,7 @@
 mod copies;
 mod face;
 mod field;
+mod shaved;
 mod special;
 mod teeth;
 
@@ -137,7 +138,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1249; // 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1255; // 1.2.2-dev.1591: the shaved logo (crew cut, ES shaved into the sides, RECIPE 9); 1.2.2-dev.1571: the logo letters as boxes of hair tufts along the strokes (RECIPE 8); special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -1227,9 +1228,13 @@ fn run() -> Result<()> {
     // female one onto Lucia's (body 4, file r1); Jason's head differs from the base head by up to 8 mm at the lips
     {
         let mut extra: Vec<(String, u8)> = Vec::new();
+        // 1.2.2-dev.1441: in the set of a face another mod gives a lead, the lead's own piercings too: they sit on the
+        // face, which that mod shapes anew (Nico 12-17: most piercings did nothing on Modmee's Vicki)
+        let other_face = arg(&args, "--face").is_some();
         for (n, b) in jobs.iter() {
             // 1.1.0-dev.72: grills too, laid over the own body's teeth (the game's grills sit partly behind them)
-            let face = n.starts_with("beard") || n.starts_with("brows") || n.starts_with("lashes") || n.starts_with("teethaccsgrills");
+            let face = n.starts_with("beard") || n.starts_with("brows") || n.starts_with("lashes") || n.starts_with("teethaccsgrills")
+                || (other_face && n.starts_with("piercing"));
             if !face { continue; }
             let own = if *b == 1 { 3u8 } else if *b == 2 { 4u8 } else { continue };
             if !extra.iter().any(|(m, x)| m == n && *x == own) { extra.push((n.clone(), own)); }
@@ -1948,7 +1953,7 @@ fn run() -> Result<()> {
     }
     // 1.2.2-dev.1101: the mod's own special styles (special.rs), made anew by every run of the leads' set
     if rig_only.is_none() {
-        let src = special::Sources { read: &read, to_lucia: head_move(&male, &female), fit_lucia: fit_for(1), game_names: &|h| index.contains_key(&h) };
+        let src = special::Sources { read: &read, game_names: &|h| index.contains_key(&h) };
         let (special_lines, note) = special::make_all(&out, &src);
         for l in &special_lines { txt.push_str(l); txt.push('\n'); }
         eprintln!("{note}");

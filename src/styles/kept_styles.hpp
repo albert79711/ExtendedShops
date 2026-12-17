@@ -291,6 +291,18 @@ void kept_styles_tick(const vise::Host& host, double dt);
 void kept_styles_redress_now();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
+// The styles bought for one player model (the mod API, plugin/mod_api.hpp).
+std::vector<uint32_t> kept_styles_of_model(uint32_t model);
+// For the mod API too (any thread, no game calls): the bought styles the mod puts on in the save loaded now (without
+// slots another mod's look took), a style's ES_STATE_* flags, whether two kits take the same place on the body, and
+// a count that goes up whenever any of that may have changed.
+std::vector<uint32_t> kept_styles_active_of_model(uint32_t model);
+uint32_t kept_style_state(uint32_t model, uint32_t kit);
+bool styles_share_slot(uint32_t a, uint32_t b);
+uint32_t kept_styles_change_count();
+// Another mod says the player emptied or replaced the slot of `kit` in its menu: the bought styles there go to it at
+// the next tick (release_asked_slots). Returns how many.
+uint32_t kept_styles_release_slot(uint32_t model, uint32_t kit);
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped
 // that wore it meanwhile shows nothing for it until its look is loaded again: the other character standing by is
 // dressed again (Nico 2026-12-13: Lucia bald beside Jason after a game start until he switched to her).

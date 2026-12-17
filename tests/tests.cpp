@@ -16,6 +16,7 @@
 #include "plugin/folder_migration.hpp"
 #include "plugin/hot_reload.hpp"
 #include "plugin/install_check.hpp"
+#include "plugin/mod_api.hpp"
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
@@ -927,11 +928,148 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(time_left_text(100 * 60) == L"About 1 h 40 min left");
 }
 
+namespace mod_api_test {
+
+std::vector<extshops::ModApiStyle> g_list;
+bool g_ready = false;
+bool ready() { return g_ready; }
+const std::vector<extshops::ModApiStyle>* styles() { return &g_list; }
+std::vector<uint32_t> bought(uint32_t model)
+{
+    return model == extshops::kJasonModel ? std::vector<uint32_t>{0x10u, 0x20u, 0x30u} : std::vector<uint32_t>{};
+}
+bool shop_open() { return true; }
+std::vector<uint32_t> active(uint32_t model)
+{
+    return model == extshops::kJasonModel ? std::vector<uint32_t>{0x10u} : std::vector<uint32_t>{};
+}
+uint32_t state(uint32_t, uint32_t kit) { return kit == 0x10u ? ES_STATE_BOUGHT | ES_STATE_ACTIVE : 0; }
+bool same_slot(uint32_t a, uint32_t b) { return a == b; }
+uint32_t g_changes = 0;
+uint32_t changes() { return g_changes; }
+uint32_t release(uint32_t, uint32_t kit) { return kit == 0x10u ? 1 : 0; }
+
+// A second copy's table (as after a hot reload): only its version answer differs.
+uint32_t newer_version(char* text, uint32_t size)
+{
+    std::snprintf(text, size, "next");
+    return 4;
+}
+uint32_t newer_changes() { return 9; }
+
+} // namespace mod_api_test
+
+void mod_api_answers_and_hands_over_after_a_reload()
+{
+    using namespace extshops;
+    using namespace mod_api_test;
+    g_list = {{0x10u, ES_KIND_HAIR, 0, ES_STYLE_IN_SHOPS, 0, "NPC Hairstyle 1", "NPC Hairstyle"},
+              {0x20u, ES_KIND_TATTOO, 24, ES_STYLE_COPY, 0x10u, std::string(200, 'x'), "NPC Tattoo"}};
+    CHECK(es_api_get() == nullptr); // not published yet
+    ModApiSource source;
+    source.version = "1.2.2-dev.1";
+    source.ready = &ready;
+    source.styles = &mod_api_test::styles;
+    source.bought = &bought;
+    source.shop_open = &shop_open;
+    source.active = &active;
+    source.state = &state;
+    source.same_slot = &same_slot;
+    source.changes = &changes;
+    source.release = &release;
+    mod_api_publish(source);
+    const ES_Api* api = es_api_get();
+    CHECK(api == mod_api_table());
+    CHECK(api->is_ready() == 0 && api->style_count() == 0); // the names are not there yet
+    g_ready = true;
+    CHECK(api->is_ready() == 1 && api->style_count() == 2);
+    char version[8];
+    CHECK(api->mod_version(version, sizeof version) == 11 && std::string(version) == "1.2.2-d"); // cut, 0-ended
+    ES_StyleInfo info{};
+    info.size = sizeof info;
+    CHECK(api->find_style(0x20u, &info) == 1 && info.kind == ES_KIND_TATTOO && info.page == 24 &&
+          info.same_as == 0x10u && (info.flags & ES_STYLE_COPY) != 0);
+    CHECK(std::string(info.name).size() == sizeof info.name - 1 && std::string(info.kind_name) == "NPC Tattoo");
+    CHECK(api->find_style(0x10u, nullptr) == 1 && api->find_style(0x15u, nullptr) == 0);
+    CHECK(api->style_at(0, &info) == 1 && std::string(info.name) == "NPC Hairstyle 1" && api->style_at(2, &info) == 0);
+    ES_StyleInfo old_layout{};
+    old_layout.size = 8;
+    CHECK(api->style_at(0, &old_layout) == 0); // an unknown layout is never written past its size
+    uint32_t kits[2] = {};
+    CHECK(api->bought_styles(kJasonModel, kits, 2) == 3 && kits[0] == 0x10u && kits[1] == 0x20u);
+    CHECK(api->bought_styles(kLuciaModel, nullptr, 0) == 0 && api->is_shop_open() == 1);
+    // Version 1.1
+    CHECK(api->version_minor == 1 && api->size >= ES_API_SIZE_1_1 && ES_API_SIZE_1_0 < ES_API_SIZE_1_1);
+    CHECK(api->active_styles(kJasonModel, kits, 2) == 1 && kits[0] == 0x10u);
+    CHECK(api->style_state(kJasonModel, 0x10u) == (ES_STATE_BOUGHT | ES_STATE_ACTIVE) &&
+          api->style_state(kJasonModel, 0x30u) == 0);
+    CHECK(api->same_slot(0x10u, 0x10u) == 1 && api->same_slot(0x10u, 0x20u) == 0);
+    g_changes = 7;
+    CHECK(api->change_count() == 7);
+    CHECK(api->release_slot(kJasonModel, 0x10u) == 1 && api->release_slot(kJasonModel, 0x30u) == 0);
+
+    // Shut down with no copy after it: every call answers "not ready", the variable is gone.
+    mod_api_retire();
+    CHECK(es_api_get() == nullptr);
+    CHECK(api->is_ready() == 0 && api->style_count() == 0 && api->find_style(0x10u, nullptr) == 0 &&
+          api->is_shop_open() == 0);
+    // A newer copy published its table: the old one hands the call on.
+    ES_Api newer = *api;
+    newer.mod_version = &newer_version;
+    newer.change_count = &newer_changes;
+    char text[32];
+    std::snprintf(text, sizeof text, "%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(&newer)));
+    SetEnvironmentVariableA(ES_API_ENV, text);
+    CHECK(api->mod_version(version, sizeof version) == 4 && std::string(version) == "next");
+    CHECK(api->change_count() == 9); // handed on to the newer table
+    // A newer copy of version 1.0 (an older build loaded after this one) has no 1.1 functions: never called
+    newer.size = ES_API_SIZE_1_0;
+    newer.change_count = nullptr;
+    CHECK(api->change_count() == 0 && api->active_styles(kJasonModel, nullptr, 0) == 0);
+    SetEnvironmentVariableA(ES_API_ENV, nullptr);
+}
+
+void game_folder_is_found_above_the_runner()
+{
+    // like G:\GTAVI\Grand Theft Auto VI\larpmod\bin\larp.exe: the game two folders above the runner
+    const std::wstring top = temp_folder() + L"game_above\\";
+    CreateDirectoryW(top.c_str(), nullptr);
+    CreateDirectoryW((top + L"runner").c_str(), nullptr);
+    CreateDirectoryW((top + L"runner\\bin").c_str(), nullptr);
+    write_text(top + L"packs.rpf", "x");
+    CHECK(find_game_above(top + L"runner\\bin\\larp.exe") == top);
+    CHECK(find_game_above(top + L"packs.rpf") == top);
+    DeleteFileW((top + L"packs.rpf").c_str());
+    // a game\\ folder under one of the folders above
+    CreateDirectoryW((top + L"game").c_str(), nullptr);
+    write_text(top + L"game\\packs.rpf", "x");
+    CHECK(find_game_above(top + L"runner\\bin\\larp.exe") == top + L"game\\");
+    DeleteFileW((top + L"game\\packs.rpf").c_str());
+    CHECK(find_game_above(L"larp.exe").empty());
+}
+
+void game_folder_is_found_from_a_picked_folder()
+{
+    const std::wstring top = temp_folder() + L"game_pick\\";
+    CreateDirectoryW(top.c_str(), nullptr);
+    CreateDirectoryW((top + L"game").c_str(), nullptr);
+    CreateDirectoryW((top + L"larpmod").c_str(), nullptr);
+    write_text(top + L"game\\packs.rpf", "x");
+    CHECK(game_folder_of_pick(top) == top + L"game\\");
+    CHECK(game_folder_of_pick(top + L"game") == top + L"game\\");
+    CHECK(game_folder_of_pick(top + L"larpmod") == top + L"game\\");
+    DeleteFileW((top + L"game\\packs.rpf").c_str());
+    CHECK(game_folder_of_pick(top).empty());
+    CHECK(game_folder_of_pick(L"").empty());
+}
+
 int main()
 {
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     converter_folder_is_read_the_same_by_game_and_window();
+    game_folder_is_found_from_a_picked_folder();
+    game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
@@ -957,6 +1095,7 @@ int main()
     converter_files_move_together_or_stay();
     body_fit_crash_tells_a_converted_file_from_elsewhere();
     played_body_comes_from_the_lead_or_the_ped();
+    mod_api_answers_and_hands_over_after_a_reload();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

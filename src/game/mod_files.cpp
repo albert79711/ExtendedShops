@@ -81,4 +81,13 @@ std::wstring mod_file(ModPlace place, const std::wstring& name)
     return exists(other) ? other : path;
 }
 
+std::wstring mod_plugins_folder()
+{
+    std::wstring dir = mod_folder();
+    if (!dir.empty() && dir.back() == L'\\')
+        dir.pop_back();
+    const size_t cut = dir.find_last_of(L'\\');
+    return cut == std::wstring::npos ? std::wstring() : dir.substr(0, cut + 1);
+}
+
 } // namespace extshops

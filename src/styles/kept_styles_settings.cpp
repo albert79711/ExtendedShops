@@ -400,6 +400,13 @@ std::vector<uint32_t> kept_style_kits()
     return kits;
 }
 
+std::vector<uint32_t> kept_styles_of_model(uint32_t model)
+{
+    std::lock_guard<SafeMutex> g(g_mutex);
+    const auto it = g_kept.find(model);
+    return it != g_kept.end() ? it->second : std::vector<uint32_t>{};
+}
+
 bool tie_hair_on()
 {
     const int sw = g_tie_hair_switch.load(std::memory_order_relaxed);

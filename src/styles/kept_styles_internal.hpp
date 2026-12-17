@@ -119,6 +119,18 @@ void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_face;
+// head kit -> the game kits (hair, beard, make-up, brows) a swap mod's character wore when they were given to the lead
+extern std::map<uint32_t, std::vector<uint32_t>> g_character_look;
+// The kit category of hairstyles (the game's, the NPCs', the story characters' own)
+constexpr uint32_t kHairKitCategory = 0x864B03AEu;
+// The groups a swap mod's character keeps their own look in: what the remove tiles give back
+constexpr uint32_t kCharacterLookGroups = group_bit(StyleGroup::Hair) | group_bit(StyleGroup::FacialHair) |
+                                          group_bit(StyleGroup::Makeup) | group_bit(StyleGroup::Brows);
+// Remembers the look a swap mod gave the lead with the head kit `head`, if not known yet. Takes g_mutex.
+void remember_character_look(EntityHandle ped, uint32_t model, uint32_t head);
+// The kits of `groups` of the look of the swap mod's character the lead of `model` plays now; empty while the lead
+// wears their own face or the character's look is not known. Takes g_mutex.
+std::vector<uint32_t> character_look_kits(EntityHandle ped, uint32_t model, uint32_t groups);
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
@@ -901,6 +913,13 @@ extern std::atomic<bool> g_loading_now;
 extern std::atomic<bool> g_other_char_dressing;
 extern std::atomic<bool> g_npc_guard_dressing;
 void save_locked();
+// The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
+// the kept lists; both move the API's change count.
+void note_active_styles(uint32_t model, const std::vector<uint32_t>& kits);
+void note_kept_lists_changed();
+std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, bought style), see release_asked_slots
+// Script thread: the slots other mods gave up through the mod API go to them (taken off the player). True: it dressed.
+bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
 extern std::vector<uint32_t> g_use_up;
@@ -988,6 +1007,7 @@ void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);

@@ -123,6 +123,13 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
   </tr>
 </table>
 
+<a name="other-mods"></a>
+> [!TIP]
+> **Protagonist Swap:** in its F5 menu set **Body: Lucia's own** and **Wardrobe: On** under the character, then save and load
+> once. With Body: theirs it leaves out the game's shops. Wait about a second between two picks in its menu, quick
+> picks can crash the game in Protagonist Swap. **Modmee Character Editor:** support is expected and depends
+> on Modmee's developer. [Other mods in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
+
 <a name="known-issues"></a>
 
 <img src="docs/images/readme/section-known-issues.jpg" alt="Known issues" width="100%">
@@ -130,6 +137,9 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **Single styles still look wrong.** The converter fits the NPC styles and the other character's styles to Jason
   and Lucia, and nearly all look right now. A few single ones still don't: hair can float or clip, or a grill sits in
   the wrong place.
+- **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
+  Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
+  about a second, until the character has changed, before you pick the next one.
 
 <a name="upcoming"></a>
 
@@ -165,8 +175,8 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Screenshots](https://github.com/iMex6K/ExtendedShops/wiki/Screenshots)** | What it looks like in the shops |
 | **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu (Sort & check, Status, Logs), every ini switch, texts, files, logs |
 | **[Help sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
-| **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
-| **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
+| **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Protagonist Swap, Modmee, character editors, trainers, vise-menu |
+| **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [mod API](https://github.com/iMex6K/ExtendedShops/wiki/Mod-API), [all styles](docs/styles), building |
 
 <sub>Made by iMex6K, built with the help of Claude. Source available, not open source: [PolyForm Strict 1.0.0](LICENSE), free to play, source to read, no re-uploads or changed copies; [terms of use](docs/TERMS.md) ([Deutsch](docs/TERMS.de.md)) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not

@@ -62,6 +62,30 @@ std::wstring find_game_on_drives()
     return {};
 }
 
+// A runner in a folder of its own under the game (report 2026-12-17: G:\GTAVI\Grand Theft Auto VI\larpmod\bin\larp.exe):
+// the game is some folders above it, which the places on the drives miss.
+std::wstring find_game_above(const std::wstring& file)
+{
+    std::wstring dir = file.substr(0, file.find_last_of(L"\\/") + 1);
+    for (int up = 0; up < 5 && dir.size() > 3; ++up) {
+        if (has_packs(dir))
+            return dir;
+        if (has_packs(dir + L"game\\"))
+            return dir + L"game\\";
+        dir.pop_back();
+        const size_t cut = dir.find_last_of(L"\\/");
+        if (cut == std::wstring::npos)
+            break;
+        dir.resize(cut + 1);
+    }
+    return {};
+}
+
+std::wstring game_folder_of_pick(const std::wstring& picked)
+{
+    return picked.empty() ? std::wstring() : find_game_above(with_slash(picked) + L"picked");
+}
+
 bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
 {
     FILE* f = _wfopen((dir + L"convert_progress.txt").c_str(), L"r");

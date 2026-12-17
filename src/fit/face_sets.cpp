@@ -74,6 +74,33 @@ std::wstring set_dir(uint32_t head) { return faces_dir() + hex(head) + L"\\"; }
 std::wstring face_file(uint32_t head) { return faces_dir() + L"face_" + hex(head) + L".txt"; }
 std::wstring own_face_file(int rig) { return faces_dir() + L"own_" + std::to_wstring(rig) + L".txt"; }
 
+// What a finished set holds; a set made before (other first line of set_done.txt) is fitted again once, the run
+// reuses every part it has and adds the new ones. 2: the lead's own piercings fitted to the face too (Nico 12-17:
+// most piercings did nothing on Modmee's Vicki, they sat in Lucia's face shape)
+constexpr const char* kSetContent = "face set 2";
+
+void mark_set_done(uint32_t head, const char* how)
+{
+    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
+        std::fprintf(f, "%s\n%s\n", kSetContent, how);
+        std::fclose(f);
+    }
+}
+
+bool set_content_current(uint32_t head)
+{
+    FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"r");
+    if (!f)
+        return false;
+    char line[80] = {};
+    const bool current = std::fgets(line, sizeof line, f) &&
+                         std::strncmp(line, kSetContent, std::strlen(kSetContent)) == 0 &&
+                         (line[std::strlen(kSetContent)] == '\n' || line[std::strlen(kSetContent)] == '\r' ||
+                          line[std::strlen(kSetContent)] == 0);
+    std::fclose(f);
+    return current;
+}
+
 // A run that ended well while no copy of the mod watched it (the game closed, or a hot reload while the tick stood
 // still in a pause menu: Vicki's set, CNF 12-17 16:37) is taken as done: esconvert writes "done" last
 bool ended_well_unseen(uint32_t head)
@@ -83,10 +110,7 @@ bool ended_well_unseen(uint32_t head)
     ConvertProgress p;
     if (!read_convert_progress(set_dir(head), p) || p.state != "done" || !p.total || p.done != p.total)
         return false;
-    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
-        std::fputs("esconvert ended well (seen afterwards)\n", f);
-        std::fclose(f);
-    }
+    mark_set_done(head, "esconvert ended well (seen afterwards)");
     log("the styles are fitted to face " + narrow(hex(head)) + " (the run ended while the mod did not watch it)");
     return true;
 }
@@ -96,7 +120,7 @@ bool set_done(uint32_t head)
 {
     if (exists(set_dir(head) + L"convert_running.txt"))
         return false;
-    return (exists(set_dir(head) + L"set_done.txt") || ended_well_unseen(head)) &&
+    return (set_content_current(head) || (!exists(set_dir(head) + L"set_done.txt") && ended_well_unseen(head))) &&
            exists(set_dir(head) + L"converted.txt");
 }
 
@@ -313,10 +337,7 @@ void finish_run()
                  {{"face", narrow(hex(head))}, {"code", std::to_string(code)}});
         return;
     }
-    if (FILE* f = _wfopen((set_dir(head) + L"set_done.txt").c_str(), L"w")) {
-        std::fputs("esconvert ended well\n", f);
-        std::fclose(f);
-    }
+    mark_set_done(head, "esconvert ended well");
     log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
         narrow(hex(head)));
     overlay_show(std::string(g_run_only ? "Reported style fitted to " : "Styles fitted to ") +
@@ -381,23 +402,14 @@ std::string clean_name(const std::string& text)
     return name;
 }
 
-std::wstring plugins_folder()
-{
-    std::wstring dir = mod_folder();
-    if (!dir.empty() && dir.back() == L'\\')
-        dir.pop_back();
-    const size_t cut = dir.find_last_of(L'\\');
-    return cut == std::wstring::npos ? std::wstring() : dir.substr(0, cut + 1);
-}
-
 std::string name_from_other_mod(uint32_t character)
 {
     wchar_t file[64];
     swprintf(file, 64, L"modmee_character_%08x.txt", character);
-    std::wstring path = plugins_folder() + file;
+    std::wstring path = mod_plugins_folder() + file;
     // Lucia's pick stood in the file without a character (CNF 12-17: "Tal Sr" there, Jason's in his own file)
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-        path = plugins_folder() + L"modmee_character.txt";
+        path = mod_plugins_folder() + L"modmee_character.txt";
     std::string name;
     if (FILE* f = _wfopen(path.c_str(), L"r")) {
         char line[256];
@@ -412,6 +424,57 @@ std::string name_from_other_mod(uint32_t character)
         std::fclose(f);
     }
     return name;
+}
+
+// Protagonist Swap names the character a lead plays as in protagonist-swap.log beside the game's exe: "<lead> now
+// plays as <name>, look <n>" at a pick, and at a game start only "<lead> wears: peds of ... are dressed as <name> in
+// [" (Nico 12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
+// the lead names the face.
+std::string swap_mod_name_in(const char* line, const std::string& lead)
+{
+    const std::string picked = lead + " now plays as ";
+    if (const char* at = std::strstr(line, picked.c_str())) {
+        at += picked.size();
+        return clean_name(std::string(at, std::strcspn(at, ",\r\n")));
+    }
+    const std::string worn = lead + " wears: peds of ";
+    const char* dressed = std::strstr(line, " are dressed as ");
+    if (std::strstr(line, worn.c_str()) && dressed) {
+        dressed += 16;
+        const char* end = std::strstr(dressed, " in [");
+        if (end)
+            return clean_name(std::string(dressed, end));
+    }
+    return {};
+}
+
+std::string name_from_swap_mod(int rig)
+{
+    wchar_t exe[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring path(exe, n);
+    const size_t cut = path.find_last_of(L'\\');
+    if (!n || cut == std::wstring::npos)
+        return {};
+    path = path.substr(0, cut + 1) + L"protagonist-swap.log";
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f)
+        return {};
+    // Only the end: the log grows by every dressing (600 KB in an evening), the picks are near its end
+    constexpr long kTail = 256 * 1024;
+    if (std::fseek(f, 0, SEEK_END) == 0 && std::ftell(f) > kTail)
+        std::fseek(f, -kTail, SEEK_END);
+    else
+        std::fseek(f, 0, SEEK_SET);
+    const std::string lead = rig == 1 ? "Lucia" : "Jason";
+    std::string name;
+    char line[1024];
+    while (std::fgets(line, sizeof line, f))
+        if (std::string found = swap_mod_name_in(line, lead); !found.empty())
+            name = found;
+    std::fclose(f);
+    // Back to the lead: the lead's own face, no name to keep
+    return name == "himself" || name == "herself" ? std::string() : name;
 }
 
 void read_names()
@@ -429,7 +492,9 @@ void read_names()
 
 void learn_name(uint32_t head, int rig)
 {
-    const std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    if (name.empty())
+        name = name_from_swap_mod(rig);
     if (name.empty() || g_names[head] == name)
         return;
     g_names[head] = name;

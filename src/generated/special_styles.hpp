@@ -21,6 +21,7 @@ struct SpecialStyle {
 
 inline constexpr SpecialStyle kSpecialStyles[] = {
     {0xE57D7001u, 0x623A3675u, 0x876BEDED4E8C5A28ull, "ExtendedShops Logo"},
+    {0xE57D7002u, 0x02469F79u, 0xB7AA8DD3B24CCBBDull, "ExtendedShops Shaved Logo"},
 };
 
 } // namespace extshops
