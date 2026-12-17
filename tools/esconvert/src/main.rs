@@ -349,7 +349,18 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     let off = [r.f32(data, 0x60)? as f64, r.f32(data, 0x64)? as f64, r.f32(data, 0x68)? as f64];
                     let sc = [r.f32(data, 0x70)? as f64, r.f32(data, 0x74)? as f64, r.f32(data, 0x78)? as f64];
                     let wslots: Vec<usize> = [16, 17].into_iter().filter(|&s| sizes[s] == 4).collect();
-                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4).collect();
+                    // the base head keeps 16 bytes per index slot (4 x u32 or 4 x f32, face test only so far:
+                    // styles with such slots follow the head move as before)
+                    let wide = !order.is_empty();
+                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4 || (wide && sizes[s] == 16)).collect();
+                    let index_of = |s: usize, v: usize, c: usize| -> usize {
+                        if sizes[s] == 4 { return snapshot[base + offs[s] + 4 * v + c] as usize; }
+                        let a = base + offs[s] + 16 * v + 4 * c;
+                        let w = u32::from_le_bytes(snapshot[a..a + 4].try_into().unwrap());
+                        if (w as usize) < nb.max(1) { return w as usize; }
+                        let f = f32::from_bits(w);
+                        if f.is_finite() && f >= 0.0 && (f as usize) < nb { f.round() as usize } else { usize::MAX }
+                    };
                     let mut np = vec![[0.0f64; 3]; n];
                     // the bone each vertex hangs on most (upper teeth / jaw for a grill)
                     let mut dom = vec![0u32; n];
@@ -371,7 +382,7 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                             for c in 0..4 {
                                 let w = snapshot[base + offs[*ws] + 4 * v + c] as f64 / 255.0;
                                 if w == 0.0 { continue; }
-                                let j = snapshot[base + offs[*is] + 4 * v + c] as usize;
+                                let j = index_of(*is, v, c);
                                 let t = xs.get(j).unwrap_or(&head);
                                 if w > wmax && j < nb && bl != 0 { wmax = w; dom[v] = r.u32(bl, 4 * j)?; }
                                 all_face &= on_face.get(j).copied().unwrap_or(true);
@@ -492,6 +503,14 @@ fn face_test(file: &str, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<
                     let slots: Vec<String> = (0..52).filter(|&k| bd[da + 0xD0 + k] != 0)
                         .map(|k| format!("{k}@{:X}/{}", r.u32(decl, 4 * k).unwrap_or(0), bd[da + 0xD0 + k])).collect();
                     report.push_str(&format!("  vertex slots (slot@offset/size): {} | decl +0x104 = {:02X}\n", slots.join(" "), bd[da + 0x104]));
+                    let data = r.q(vb, 0x18)?;
+                    let base = r.at(data)?;
+                    for k in [16usize, 20, 21] {
+                        let (o, z) = (r.u32(decl, 4 * k).unwrap_or(0) as usize, bd[da + 0xD0 + k] as usize);
+                        if z == 0 { continue; }
+                        let b: Vec<String> = (0..3).map(|v| bd[base + o + z * v..base + o + z * v + z].iter().map(|x| format!("{x:02X}")).collect()).collect();
+                        report.push_str(&format!("  slot {k}, first 3 vertices: {}\n", b.join(" ")));
+                    }
                 }
                 report.push_str(&format!("drawable {i} lod {lod} model {mi}: {nb} bones{}, {} in the skeleton, {} in the face; first {:08X?}\n",
                     if listed { "" } else { " (no list)" }, hs.iter().filter(|h| male.contains_key(h)).count(),
