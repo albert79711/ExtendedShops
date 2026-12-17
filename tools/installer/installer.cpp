@@ -1335,16 +1335,38 @@ ViseBundle& vise_bundle() {
     return b;
 }
 
+// Runs VISE's own Install-VISE.cmd (verb "/install" or "/uninstall") for `dir` and returns its exit code (-1 when
+// it did not start or finish). Its window is shown minimized, not hidden: the player can see VISE's installer at
+// work, and a downloader that starts a hidden command shell is one of the patterns virus scanners flag.
+int run_vise_installer(const ViseBundle& b, const wchar_t* verb, const std::wstring& dir, const std::wstring& log) {
+    wchar_t comspec[MAX_PATH];
+    if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
+    std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /s /c \"\"" + join(b.root, L"Install-VISE.cmd") + L"\" " + verb +
+                       L" \"" + dir + L"\" > \"" + log + L"\" 2>&1\"";
+    STARTUPINFOW si{};
+    si.cb = sizeof si;
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_SHOWMINNOACTIVE;
+    std::wstring title = L"VISE installer (started by the ExtendedShops Setup)";
+    si.lpTitle = title.data();
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, b.root.c_str(), &si, &pi))
+        return -1;
+    DWORD wait = WaitForSingleObject(pi.hProcess, 300000);
+    DWORD code = (DWORD)-1;
+    if (wait == WAIT_OBJECT_0) GetExitCodeProcess(pi.hProcess, &code);
+    else TerminateProcess(pi.hProcess, 1);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return wait == WAIT_OBJECT_0 ? (int)code : -1;
+}
+
 // Installs or updates VISE in `dir` with VISE's own installer. Returns an empty string on success.
 std::wstring install_vise(const std::wstring& dir) {
     ViseBundle& b = vise_bundle();
     if (!b.ok) return b.error;
     std::wstring log = join(b.root, L"install-" + std::to_wstring(GetTickCount64()) + L".log");
-    wchar_t comspec[MAX_PATH];
-    if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
-    std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /s /c \"\"" + join(b.root, L"Install-VISE.cmd") +
-                       L"\" /install \"" + dir + L"\" > \"" + log + L"\" 2>&1\"";
-    int rc = run_hidden(cmd, 300000);
+    int rc = run_vise_installer(b, L"/install", dir, log);
     if (rc == 0) return {};
     std::wstring tail = last_lines(read_file(log), 2);
     switch (rc) {
@@ -1963,11 +1985,7 @@ std::wstring uninstall_vise(const std::wstring& dir) {
     ViseBundle& b = vise_bundle();
     if (!b.ok) return b.error;
     std::wstring log = join(b.root, L"uninstall-" + std::to_wstring(GetTickCount64()) + L".log");
-    wchar_t comspec[MAX_PATH];
-    if (!GetEnvironmentVariableW(L"ComSpec", comspec, MAX_PATH)) wcscpy(comspec, (system_dir() + L"\\cmd.exe").c_str());
-    std::wstring cmd = L"\"" + std::wstring(comspec) + L"\" /d /s /c \"\"" + join(b.root, L"Install-VISE.cmd") +
-                       L"\" /uninstall \"" + dir + L"\" > \"" + log + L"\" 2>&1\"";
-    int rc = run_hidden(cmd, 300000);
+    int rc = run_vise_installer(b, L"/uninstall", dir, log);
     if (rc == 0 || rc == 4) return {};
     std::wstring tail = last_lines(read_file(log), 2);
     switch (rc) {
