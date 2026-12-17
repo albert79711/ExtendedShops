@@ -82,12 +82,7 @@ bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t mode
                 return true;
             }
         } else if (!cparked.empty() && now - cparked_at > 2500 &&
-                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000) &&
-                   !(shop_menu_open_for_guard() && body_fit_companion_shares_slots())) {
-            // During a shop visit a parked style that shares slots with the played look stays off until the shop
-            // is left: put back, it took the shared slots again, was parked again a few seconds later, and the shop's
-            // preview never finished loading (Vicki's lashes and Jason's kept lashes, CNF 12-17 16:56: no hairstyle
-            // changed in the barber, the game's own neither).
+                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
             const bool stuck = body_fit_companion_any_stuck();
             log("body fit: the other character's %zu styles are put on again after %.1f s (%s)", cparked.size(),
                 double(now - cparked_at) / 1000.0, stuck ? "some slots still busy" : "fitted files in");
@@ -473,15 +468,13 @@ void put_own_brows_and_lashes_back(EntityHandle ped, const std::vector<uint32_t>
 // the visit counted as shown and not bought: Vicki's nails 614A8CEF (put on by another mod) were taken off the
 // player and the shop's ped every 2 s, which put the ped's look on anew and left every hairstyle tile of the
 // barber on the hair worn (12-17).
-std::vector<uint32_t> g_worn_before_visit; // guarded by g_worn_before_visit_mutex (the preview hook reads it)
-SafeMutex g_worn_before_visit_mutex;
+std::vector<uint32_t> g_worn_before_visit;
 
 // How long after the shop showed a style it still counts as shown in that visit
 constexpr uint64_t kVisitMs = 10 * 60 * 1000;
 
 bool was_worn_before_visit(uint32_t kit)
 {
-    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     return std::find(g_worn_before_visit.begin(), g_worn_before_visit.end(), kit) != g_worn_before_visit.end();
 }
 
@@ -536,10 +529,8 @@ void take_off_unbought_previews(EntityHandle ped, uint32_t model)
     if (static uint64_t read = 0; ms_since_last_preview() >= kVisitMs && now - read >= 1000 && ped.valid()) {
         read = now;
         std::vector<uint32_t> on, parts;
-        if (ped_worn_kits(ped, on, parts)) {
-            std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
+        if (ped_worn_kits(ped, on, parts))
             g_worn_before_visit = std::move(on);
-        }
     }
     if (g_state != Dress::Idle || now - checked < 300 || !model || !ped.valid())
         return;
@@ -936,17 +927,13 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
 }
 } // namespace kept_styles_parts
 
-bool worn_as_visit_began(uint32_t kit) { return was_worn_before_visit(kit); }
-
 void worn_before_visit_hand_over(std::vector<uint64_t>& out)
 {
-    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     out.assign(g_worn_before_visit.begin(), g_worn_before_visit.end());
 }
 
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in)
 {
-    std::lock_guard<SafeMutex> g(g_worn_before_visit_mutex);
     g_worn_before_visit.assign(in.begin(), in.end());
     return in.size();
 }

@@ -739,20 +739,12 @@ void on_preview_kit(uint32_t kit)
     // Jason's beard while Lucia is played) and took it out of the companion set
     if (g_other_char_dressing.load(std::memory_order_relaxed))
         return;
-    // A style the player wore as the shop visit began comes along in every look the shop shows: no preview of a
-    // new style. Its slots are in use on the player, so the body fit found them busy at every tile and tried to
-    // free them again, and the shop's ped never finished loading the tile's look (Vicki's lashes 4D156356, whose
-    // slots Jason's kept lashes share, CNF 12-17: the game put each tile's look on the shop's ped, nothing changed).
-    const bool worn_look = kit && (in_style_shop() || shop_menu_open_for_guard()) && worn_as_visit_began(kit);
-    if (!worn_look) {
-        // 1.1.3: the style's copies for the played body before the shop builds the preview (fit/copies.hpp)
-        copies_prepare_preview(kit, played_rig());
-        body_fit_on_preview(kit);
-    }
+    // 1.1.3: the style's copies for the played body before the shop builds the preview (fit/copies.hpp)
+    copies_prepare_preview(kit, played_rig());
+    body_fit_on_preview(kit);
     if (g_dressing.load(std::memory_order_relaxed) || !kit)
         return;
-    if (!worn_look)
-        body_fit_note_shop_preview(kit);
+    body_fit_note_shop_preview(kit);
     // One line per style looked at: after a crash in a menu the log's last one names the style that was shown.
     // The shop puts the whole look into its preview, the style looked at last: gathered here, written as one line
     // by the tick once the burst is over. After a crash in a menu the last such line names what was shown.

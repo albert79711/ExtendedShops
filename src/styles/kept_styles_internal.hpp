@@ -313,7 +313,6 @@ struct FilledCollection {
     bool whole_look = false;
     std::vector<uint32_t> put_in;            // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;             // kits of the game's the mod took out for them
-    std::vector<uint32_t> face_taken;        // base brow/lash kits out for a style with its own (stay out)
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
     bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
     std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)
@@ -862,8 +861,7 @@ void owed_hair_hand_over(std::vector<uint64_t>& out);             // hot reload:
 size_t owed_hair_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many kits
 void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload: styles taken off in the last seconds
 size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-bool worn_as_visit_began(uint32_t kit);                       // the player wore it as the shop visit began (any thread)
-void worn_before_visit_hand_over(std::vector<uint64_t>& out); // hot reload: the look worn as the shop visit began
+void worn_before_visit_hand_over(std::vector<uint64_t>& out);     // hot reload: the look worn as the shop visit began
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 struct RigKit {
     uint32_t kit, cat;

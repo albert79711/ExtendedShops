@@ -273,23 +273,9 @@ void note_shop_look_put_on(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
 {
     if (!coll)
         return;
-    {
-        std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
-        g_shown_coll = coll;
-        g_shown_ped = EntityHandle{ped_lo, ped_hi};
-    }
-    // Research (Vicki's barber, 12-17): which ped each look of the shop goes on; removed once answered.
-    static std::atomic<int> lines{0};
-    if (g_options.developer && in_style_shop() && lines.fetch_add(1) < 300) {
-        const bool player = ped_lo == g_player_lo.load(std::memory_order_relaxed) &&
-                            ped_hi == g_player_hi.load(std::memory_order_relaxed);
-        const EntityHandle ped{ped_lo, ped_hi};
-        log("dev: shop look %08X put on %s (%016llX %016llX)", coll,
-            player              ? "the player"
-            : ped == shop_ped() ? "the shop's ped"
-                                : "another ped",
-            static_cast<unsigned long long>(ped_lo), static_cast<unsigned long long>(ped_hi));
-    }
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    g_shown_coll = coll;
+    g_shown_ped = EntityHandle{ped_lo, ped_hi};
 }
 
 // A step of kept_styles_tick: while the focused tile's look was built without its kit, "Loading hairstyle..."; once
@@ -687,9 +673,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
     // A previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
-    // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place. They stay out
-    // of a whole look too: the player wears the style without them (Vicki's lashes 4D156356 from another mod), and
-    // put back, every tile's look on the shop's ped held both lashes and never took its hairstyle (CNF 12-17).
+    // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
     const uint8_t preview_face = is_reset_item(kit) ? 0 : style_face_parts(std::vector<uint32_t>{kit});
     if (preview_face) {
         g_dressing = true;
@@ -700,8 +684,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 continue;
             if (remove_collection_item(coll, b)) {
                 ++out;
-                if (std::find(filled.face_taken.begin(), filled.face_taken.end(), b) == filled.face_taken.end())
-                    filled.face_taken.push_back(b);
+                if (std::find(filled.taken.begin(), filled.taken.end(), b) == filled.taken.end())
+                    filled.taken.push_back(b);
             }
         }
         // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
@@ -710,8 +694,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             for (uint32_t own : own_face_kits_of(player, preview_face))
                 if (own != kit && remove_collection_item(coll, own)) {
                     ++out;
-                    if (std::find(filled.face_taken.begin(), filled.face_taken.end(), own) == filled.face_taken.end())
-                        filled.face_taken.push_back(own);
+                    if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
+                        filled.taken.push_back(own);
                 }
         g_dressing = false;
         static std::atomic<int> lines{0};
