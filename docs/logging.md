@@ -10,7 +10,7 @@ ExtendedShops writes its logs to `bin\plugins\ExtendedShops\` (since 1.0.35):
 | `dev\anim_seen.tsv` | Developer anim probe (`developer=1` and `[Developer] anim_probe=1`): the game's facial clips, moods, animation dictionaries and scenarios, each once ([screenshot-scenes.md](screenshot-scenes.md)) |
 | `dev\model_probe.txt` | Developer model probe (`developer=1`): what a mod that swaps the player's look, head or model changed on the played ped, one block per change ([model-probe.md](model-probe.md)) |
 | `dev\model_probe_bones.txt` | Developer model probe (`developer=1`): the played ped's skeleton, rest and current pose of the bones its body controls move ([model-probe.md](model-probe.md)) |
-| `dev\played_face.txt` | Developer model probe (`developer=1`): the settled face, every body bone in the ped's space ([model-probe.md](model-probe.md)) |
+| `dev\played_face.txt`, `dev\played_face_<head kit>.txt` | Developer model probe (`developer=1`): the settled face (latest, one per head), every body bone in the ped's space ([model-probe.md](model-probe.md)) |
 | `logs\install_check.txt` | The install check of this game start (also on the menu's **Install** page): VISE, the mod's files, the fitted styles, mods known to clash (the setup's `tools/installer/conflicts.ini`, built into the mod), the other mods VISE and the runner loaded. Written again by **Check again** |
 | `data\install_check_seen.txt` | The clashing files already told in a message; a new one is told once |
 | `*.previous.log`, `logs\summary.previous.txt` | The same of the session before (at the next game start they go to the archive) |

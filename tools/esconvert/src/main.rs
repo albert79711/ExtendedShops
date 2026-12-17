@@ -466,7 +466,7 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
 /// Developer research (1.2.2-dev.672): skins Jason's base head with a played face from the mod's model probe and
 /// measures it against Jason's own head (and the plain base head against it, for comparison), for both rotation
 /// orders. Report: face_test.txt in the output folder.
-fn face_test(file: &str, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<(Vec<u8>, usize)>, out: &Path) -> Result<()> {
+fn face_test(file: &str, own: Option<&str>, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<(Vec<u8>, usize)>, out: &Path) -> Result<()> {
     let (face, order) = face::read_played_face(&std::fs::read_to_string(file).with_context(|| file.to_string())?)?;
     let (bd, bv) = read("head_mr1_base_000_m_full+hi")?;
     let (jd, jv) = read("player_story000_01_head_mr1_cau_000_m+hi")?;
@@ -536,6 +536,18 @@ fn face_test(file: &str, male: &HashMap<u32, M4>, read: &dyn Fn(&str) -> Result<
         report.push_str(&format!("  skinning moved {} vertices, the most by {moved:.2} mm\n", before.len()));
         report.push_str(&format!("rotation {}: head bones from bind median {:.1} mm 90% {:.1} mm; skinned base head -> Jason: {}\n",
             if transposed { "transposed" } else { "as read" }, bind.0, bind.1, stats(field::paired_distances(&field::read_head(&d, bv)?, &jason))));
+    }
+    // --face-own <the lead's own face>: how far the face moves the base head against the lead's own bones (the
+    // change the converter would add to the lead's head)
+    if let Some(own) = own {
+        let skin = |path: &str| -> Result<field::Head> {
+            let (f, o) = face::read_played_face(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
+            let to = face::targets(&f, male, HEAD_BONE, false).context("a face without the head bone")?;
+            let mut d = bd.clone();
+            retarget(&mut d, bv, male, &to, None, None, &Default::default(), &none, &o)?;
+            field::read_head(&d, bv)
+        };
+        report.push_str(&format!("face against the own face ({own}): {}\n", stats(field::paired_distances(&skin(file)?, &skin(own)?))));
     }
     print!("{report}");
     std::fs::write(out.join("face_test.txt"), &report)?;
@@ -1253,7 +1265,7 @@ fn run() -> Result<()> {
     let remap_to_f = remap_for(&mnames, &fnames);
     eprintln!("bones bound anew: {} for Jason, {} for Lucia", remap_to_m.len(), remap_to_f.len());
     let face: std::collections::HashSet<u32> = fnames.iter().chain(mnames.iter()).filter(|(_, n)| face_bone(n)).map(|(h, _)| *h).collect();
-    if let Some(ff) = arg(&args, "--face-test") { return face_test(&ff, &male, &read, &out); }
+    if let Some(ff) = arg(&args, "--face-test") { return face_test(&ff, arg(&args, "--face-own").as_deref(), &male, &read, &out); }
     // surface fit: the base head of the body a style was made for -> the played character's own head
     let head_move = |a: &HashMap<u32, M4>, b: &HashMap<u32, M4>| -> M4 {
         match (a.get(&HEAD_BONE), b.get(&HEAD_BONE)) { (Some(x), Some(y)) => mul(x, &inv(y)), _ => EYE }
