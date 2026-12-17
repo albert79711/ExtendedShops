@@ -381,23 +381,14 @@ std::string clean_name(const std::string& text)
     return name;
 }
 
-std::wstring plugins_folder()
-{
-    std::wstring dir = mod_folder();
-    if (!dir.empty() && dir.back() == L'\\')
-        dir.pop_back();
-    const size_t cut = dir.find_last_of(L'\\');
-    return cut == std::wstring::npos ? std::wstring() : dir.substr(0, cut + 1);
-}
-
 std::string name_from_other_mod(uint32_t character)
 {
     wchar_t file[64];
     swprintf(file, 64, L"modmee_character_%08x.txt", character);
-    std::wstring path = plugins_folder() + file;
+    std::wstring path = mod_plugins_folder() + file;
     // Lucia's pick stood in the file without a character (CNF 12-17: "Tal Sr" there, Jason's in his own file)
     if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
-        path = plugins_folder() + L"modmee_character.txt";
+        path = mod_plugins_folder() + L"modmee_character.txt";
     std::string name;
     if (FILE* f = _wfopen(path.c_str(), L"r")) {
         char line[256];
