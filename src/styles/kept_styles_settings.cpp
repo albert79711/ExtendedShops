@@ -30,9 +30,20 @@ void kept_styles_set_report_keys(uint16_t pad, int key)
     g_random.report_key = key;
 }
 
+namespace {
+// Read by the pad thread and the studio's tick, written by the menu: its own atomic, not g_random.
+std::atomic<uint32_t> g_keys_off{0};
+} // namespace
+
+bool key_binding_on(KeyBinding b)
+{
+    return (g_keys_off.load(std::memory_order_relaxed) & static_cast<uint32_t>(b)) == 0;
+}
+
 void kept_styles_set_random(const RandomLookOptions& o)
 {
     g_random = o;
+    g_keys_off.store(o.keys_off, std::memory_order_relaxed);
     // Only a changed start style counts (this is called again on every menu setting; the panel's style and
     // its rows stayed reset to the ini's before)
     static int applied = -1;
