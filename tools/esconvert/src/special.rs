@@ -251,9 +251,9 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
         if paths.len() == 1 { 0 } else if k < count / 2 { 0 } else if k < count * 3 / 4 { 1 } else { 2 }
     };
     let mut out = d.to_vec();
-    let (pa, la, ta, sa) = (word(d, virt, 17)?, word(d, virt, 12)?, word(d, virt, 14)?, word(d, virt, 13)?);
-    let mut lo = [f64::MAX; 3];
-    let mut hi = [f64::MIN; 3];
+    let (pa, la, ta, sa, ra) =
+        (word(d, virt, 17)?, word(d, virt, 12)?, word(d, virt, 14)?, word(d, virt, 13)?, word(d, virt, 15)?);
+    let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
     for (k, &i) in order.iter().enumerate() {
         let pts = &src.points[i * per..(i + 1) * per];
         let seg: Vec<f64> = pts.windows(2).map(|w| len(sub(w[1], w[0]))).collect();
@@ -262,7 +262,8 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
         let need = arcs(path).last().copied().unwrap_or(0.0) * 1.25;
         let grow = (need / own.max(1e-6)).max(1.0); // longer segments where the letter needs more length
         let seg: Vec<f64> = seg.iter().map(|x| x * grow).collect();
-        let radius = rng.range(0.002, 0.0055) * SCALE / 0.8 * 0.6;
+        // a wide twist: thick letters (Nico: "richtig dicke Buchstaben")
+        let radius = rng.range(0.003, 0.008) * SCALE;
         let new = lay(pts[0], &seg, path, radius, rng.range(0.0, 2.0 * std::f64::consts::PI));
         for (j, p) in new.iter().enumerate() {
             let o = virt + pa + 8 * (i * per + j);
@@ -272,9 +273,19 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
                 hi[ci] = hi[ci].max(*v);
             }
         }
-        // word 13, second value of each point: how firmly it keeps its place. The bun is firm only up to about the
-        // middle of a strand; its soft ends sag and curled the longer letters into horns, so every point gets the
-        // root's firmness and the whole rope keeps the letter's shape.
+        // word 15, one per segment: the direction the strand keeps at rest (3 bytes, b / 127.5 - 1, and a flag
+        // byte). The game pulls each strand back into the shape these directions draw, so they are the letter's;
+        // with the bun's own they rose from the crown as two curling horns (game test, dev.1231 and dev.1281).
+        for j in 0..per - 1 {
+            let t = norm(sub(new[j + 1], new[j]));
+            let o = virt + ra + 4 * (i * (per - 1) + j);
+            for ci in 0..3 {
+                out[o + ci] = ((t[ci] + 1.0) * 127.5).round().clamp(0.0, 255.0) as u8;
+            }
+            out[o + 3] = 0;
+        }
+        // word 13, second value of each point: how firmly it keeps that shape. The bun is firm only up to about the
+        // middle of a strand, so every point gets the root's firmness.
         let firm = f16_at(d, virt + sa + 4 * (i * per) + 2);
         for j in 0..per {
             put_f16(&mut out, virt + sa + 4 * (i * per + j) + 2, firm);
@@ -310,7 +321,7 @@ pub struct Sources<'a> {
 /// her (converted\r1); without it only Jason's are made.
 /// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
 /// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
-pub const RECIPE: u32 = 2;
+pub const RECIPE: u32 = 4;
 
 pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
     let mut lines = Vec::new();

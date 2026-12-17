@@ -749,8 +749,11 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     more_to_ask = waiting != 0;
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
     // A bought style could not be dressed before its kit was there.
-    if (face == face_all && last_face != SIZE_MAX && last_face != face)
+    if (face == face_all && last_face != SIZE_MAX && last_face != face) {
+        if (log)
+            log("NPC outfits: every face tattoo kit is in the kit store now: the player is dressed again");
         kept_styles_redress_now();
+    }
     last_face = face;
     log_styles_in_the_kit_store(wishes, asked || given_back || count != last_count, clock, log);
     // dev.191: at most one line in kStoreWriteSeconds (up to 49 a minute in town); the requests in between are summed

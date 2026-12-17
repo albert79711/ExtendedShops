@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Less stutter in shop tabs
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
+- 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
 
 Restart needed: no
 
@@ -34,6 +35,9 @@ Restart needed: no
   style is not fitted to the face you wear yet, or when the game still shows its old shape
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
+- Make-up and nails another mod put on you are no longer taken off in a shop
+- A style reported in a shop while you wear another mod's face is fitted again to that face
+- Toenail previews no longer show the feet in the floor when another mod makes you taller
 
 ### Shops
 
@@ -41,6 +45,8 @@ Restart needed: no
 - The barber's Special tab has the mod's own hairstyle "ExtendedShops Logo" (an ES in hair); it is made with the
   fitted styles, so it shows up after the first fitting
 - A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
+- NPC Grillz in the studio show the open mouth with the grill camera
+- Grill colours list only the designs of the character played (the other character's all looked alike)
 
 ### Mod Menu
 

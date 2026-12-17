@@ -29,6 +29,7 @@
 #include "generated/appearance_items.hpp"
 #include "generated/shop_item_kinds.hpp"
 #include "shop/virtual_items.hpp"
+#include "fit/grill_colours.hpp"
 
 #include <MinHook.h>
 #include <windows.h>
@@ -323,6 +324,19 @@ int read_property_cells(const NativeCallContext* c, uint64_t (&cells)[8])
 
 // Research (camera of the NPC face tattoos): what the game learns from a kit's properties, once per kit, property
 // and answer. The studio picks a tattoo's pose and camera from them. The developer recorder keeps them per tile.
+// The game grill whose kit properties (camera, open mouth) the NPC grillz borrow in the studio: Lucia's Gold Canine
+// Panels, the stand-in the studio's lists already gave them (it shows both bodies' mouths right).
+constexpr uint32_t kMouthPoseGrill = 0x492B56B6u;
+
+// An NPC grill (not one of the mod's own colours, whose records carry their game grill's properties) without a
+// stand-in from the studio's list.
+bool is_npc_grill_without_pose(uint32_t key)
+{
+    StyleGroup group;
+    return !is_reset_item(key) && style_group_of(key, group) && group == StyleGroup::Grills && !grill_colour_of(key) &&
+           !pose_stand_in(key);
+}
+
 void log_kit_property(NativeCallContext* c, uint32_t key, uint32_t asked_as)
 {
     if ((!g_dev_log && !recorder_on()) || c->arg_count < 3 || !c->result)
@@ -419,6 +433,13 @@ void call_with_alias(size_t site, NativeCallContext* c)
                 log_kit_property(c, key, body);
                 return;
             }
+        }
+        // NPC grillz have no position value of their own: asked as themselves the studio showed them with the
+        // wrong camera and the mouth closed (Nico 2026-12-17). They take a game grill's (mouth camera, open mouth).
+        if (is_npc_grill_without_pose(key)) {
+            call_as(site, c, kMouthPoseGrill);
+            log_kit_property(c, key, kMouthPoseGrill);
+            return;
         }
         const uint32_t tmpl = is_virtual_tattoo(key) || is_reset_item(key) ? virtual_template(key) : 0;
         if (tmpl)
