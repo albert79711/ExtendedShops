@@ -18,7 +18,7 @@ namespace extshops {
 
 // How the converter makes the special styles now: special.rs RECIPE, written to converter\special\recipe.txt. A set
 // with another number gets one short run that makes them again.
-constexpr int kSpecialRecipe = 4;
+constexpr int kSpecialRecipe = 5;
 
 // The special style of that kit name, nullptr for any other kit.
 const SpecialStyle* special_style_of(uint32_t kit);
