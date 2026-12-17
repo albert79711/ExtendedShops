@@ -489,34 +489,31 @@ HookReport install_hooks(uintptr_t image_base, StyleRules& rules, void (*log)(co
         {kGetItemSubsets, reinterpret_cast<void*>(&detour_subsets), &g_orig_subsets},
     };
     for (const NativeHook& h : native_hooks)
-        r.installed += hook(image_base, h.site, h.detour, h.original, r.details);
+        r.count(hook(image_base, h.site, h.detour, h.original, r.details));
     hook_alert_buttons(image_base, r);
-    if (hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode, &detour_unlock_check,
-                  &g_orig_unlock_check, "transaction unlock check", r.details))
-        ++r.installed;
-    else
+    const bool unlock_check =
+        hook_code(image_base, kUnlockCheckRva, kUnlockCheckCode, sizeof kUnlockCheckCode, &detour_unlock_check,
+                  &g_orig_unlock_check, "transaction unlock check", r.details);
+    r.count(unlock_check);
+    if (!unlock_check)
         r.not_working = "buying locked and NPC styles, the Remove tiles";
-    r.installed += hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,
-                             &detour_unlock_flag_test, &g_orig_unlock_flag_test, "unlock flag test", r.details);
+    r.count(hook_code(image_base, kUnlockFlagTestRva, kUnlockFlagTestCode, sizeof kUnlockFlagTestCode,
+                      &detour_unlock_flag_test, &g_orig_unlock_flag_test, "unlock flag test", r.details));
     hook_text_lookup(image_base, r);
     hook_item_marks(image_base, r);
-    r.installed += hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode, &detour_item_lookup,
-                             &g_orig_item_lookup, "item database lookup", r.details);
+    r.count(hook_code(image_base, kItemLookupRva, kItemLookupCode, sizeof kItemLookupCode, &detour_item_lookup,
+                      &g_orig_item_lookup, "item database lookup", r.details));
     hook_logo_pictures(image_base, rules, r);
-    r.wanted = static_cast<int>(std::size(native_hooks)) + 6;
     g_game_base = image_base;
     hook_layout_research(image_base, r);
-    r.installed += hook_sound_probe(image_base, r.details); // developer research, off unless enabled
+    r.count(hook_sound_probe(image_base, r.details)); // developer research, off unless enabled
     // Always: a saved game read before the start thread extended the item tables would lose its NPC styles.
-    r.installed += hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
-                             &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details);
-    ++r.wanted;
+    r.count(hook_code(image_base, kItemDefLookupRva, kItemDefLookupCode, sizeof kItemDefLookupCode,
+                      &detour_item_def_lookup, &g_orig_item_def_lookup, "item definition lookup", r.details));
     // How the game's process ends: a close is told from a crash for the body fit guard (game/process_end.hpp)
-    r.installed += hook_process_end(r.details);
-    ++r.wanted;
+    r.count(hook_process_end(r.details));
     // 1.1.3: the per-character copies' lookups and the kit swap at the look build (fit/copies.hpp)
-    r.installed += copies_hook(image_base, r.details);
-    r.wanted += 6;
+    r.count(copies_hook(image_base, r.details));
     // The item natives (native_aliases.cpp) are queued too; one thread suspension enables everything.
     r.aliases = install_alias_hooks(image_base, r.details);
     if (g_wheel_trace && g_log)

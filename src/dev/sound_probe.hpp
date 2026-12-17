@@ -10,6 +10,8 @@
 // Nothing in the game is changed. Removed once the menu sounds are known.
 #pragma once
 
+#include "game/hook_tally.hpp"
+
 #include <cstdint>
 #include <string>
 
@@ -17,8 +19,8 @@ namespace extshops {
 
 void sound_probe_enable(bool on, void (*log)(const std::string&));
 
-// install_hooks: the three watch hooks, when enabled; returns how many were placed.
-int hook_sound_probe(uintptr_t image_base, std::string& details);
+// install_hooks: the four watch hooks, when enabled.
+HookTally hook_sound_probe(uintptr_t image_base, std::string& details);
 
 // Tick thread, every frame: names the sounds started since the last call (once a second).
 void sound_probe_tick(double dt);

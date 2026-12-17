@@ -12,6 +12,8 @@
 // copy; the inventory, the save and the mod's own lists keep the game's kit. The game finds the copy, its parts and
 // the own kits through four lookups the mod answers (copies_hooks.cpp); everything handed to the game lives in memory
 // that is never given back, so it outlives a hot reload. Research: docs/modding-notes.md "Per-character copies".
+#include "game/hook_tally.hpp"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -21,8 +23,8 @@ namespace extshops {
 // Game start or hot reload, before the hooks: the game image and the log. False: the game's code is not the build
 // the copies were made for (logged; everything stays off).
 bool copies_configure(uintptr_t image_base, void (*log)(const std::string&));
-// install_hooks: the lookups and the look build (queued, enabled with the others). The number placed.
-int copies_hook(uintptr_t image_base, std::string& details);
+// install_hooks: the lookups and the look build (queued, enabled with the others).
+HookTally copies_hook(uintptr_t image_base, std::string& details);
 // Body fit on or off (off also after a crash pause): off, every lookup goes to the game as it is.
 void copies_set_on(bool on);
 // converted.txt (game thread): its "copy" / "copyt" and "special" / "specialt" lines. A list read again (after a conversion) starts anew.
