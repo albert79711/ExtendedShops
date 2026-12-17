@@ -32,13 +32,17 @@ The style kept is the game's own when one is in the group (it stays in its shop)
 (the lowest number). Make-up, tattoos and nails stay: their look is picked outside the data, so only a look in game
 can tell (the copy check).
 
-usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder>]
-Writes src/generated/identical_styles.hpp, src/generated/proven_copies.hpp, docs/styles/identical_styles.md and
+usage: gen_identical_styles.py <character_kits_streamed.zmt> <repo folder> [<kit files folder> [<grill kit files>]]
+(the fourth: model kit files for the NPC grillz only, which the zmt does not hold; give "" as the third to leave the
+other kinds to the zmt)
+Writes src/generated/identical_styles.hpp, src/generated/proven_copies.hpp, src/generated/piercing_templates.hpp,
+docs/styles/identical_styles.md and
 docs/styles/proven_copies.md.
 """
 import csv
 import os
 import re
+import struct
 import sys
 from collections import Counter, defaultdict
 
@@ -51,7 +55,7 @@ PROVEN_KINDS = ("Hair colours", "Beard colours", "Hairstyles")
 PROVEN_WHEN_LOOK_NAMED = ("Piercings",)  # proven only where the data names the model
 
 zmt, repo = sys.argv[1], sys.argv[2]
-K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 else None)
+K = KitRecords(zmt, sys.argv[3] if len(sys.argv) > 3 and sys.argv[3] else None)
 records = K.records
 fingerprint = K.fingerprint
 
@@ -194,6 +198,164 @@ def keep_one(members, why):
 for kd, _, styles, game in groups:
     if kd in PROVEN_KINDS or (kd in PROVEN_WHEN_LOOK_NAMED and names_look(styles[0])):
         keep_one(styles + ([game] if game else []), "same data")
+
+
+# Grillz made from the game's grill bases: their look is the base's parts in the part slots the kit shows (property
+# 1C65C1AA), coloured by the three tint bytes of the record (+0x20; +0x1C picks the colouring) (docs/notes/
+# items-and-kits.md, "Teeth and grillz"). An NPC grill with no parts of its own and the same base, shown slots,
+# +0x1C and tints as a game grill or one of the mod's own colours (tools/grill_colours.tsv) looks the same. Its other
+# properties are outfit tags. The NPC grills of the model kit files are read from the fourth argument.
+GRILL_BASES = (0x5E8B3D38, 0x11E6C54D)
+SHOWN_SLOTS = 0x1C65C1AA
+GRILL_COLOUR_FIELD = 0x2071BB12  # +0x1C of every grill the mod colours (src/fit/grill_colours.cpp)
+GK = KitRecords(zmt, sys.argv[4]) if len(sys.argv) > 4 else K
+
+
+def grill_look(k):
+    if k not in GK.records:
+        return None
+    doc, o = GK.records[k]
+    base, count = GK.u32(doc, o + 4), GK.u32(doc, o + 8)
+    if base not in GRILL_BASES or count:
+        return None
+    slots = tuple(sorted(GK.properties(k).get(SHOWN_SLOTS, ())))
+    return base, slots, GK.u32(doc, o + 0x1C), doc.d[o + 0x20:o + 0x23]
+
+
+grill_looks = {}  # look -> the style kept
+for k in sorted(shop):
+    look = grill_look(k)
+    if look:
+        grill_looks.setdefault(look, k)
+for row in csv.reader((line for line in open(os.path.join(repo, "tools/grill_colours.tsv"), encoding="utf-8")
+                       if line.strip() and not line.startswith("#")), delimiter="\t"):
+    number, source, tints, _name, developer = (x.strip() for x in row[:5])
+    look = grill_look(int(source, 16))
+    if developer == "1" or len(row) > 5 or not look:
+        continue
+    own = 0xE57D6000 + int(number)
+    look = (look[0], look[1], GRILL_COLOUR_FIELD, bytes.fromhex(tints))
+    grill_looks.setdefault(look, own)
+for k in sorted(npc):
+    if kind(k) == "Grillz" and k not in copy_of:
+        keeper = grill_looks.get(grill_look(k))
+        if keeper:
+            copy_of[k] = keeper
+            reason[k] = "same base, shown part slots and colour as %08X" % keeper
+
+# ---- piercing templates ---------------------------------------------------------------------------------------------
+# 21 NPC piercing sets are template kits other kits are made from: their parts draw with the palette set D2288F45 /
+# 13B3A5B9 / 8DC90D48 and a palette name, their tints are unset (FF FF FF). The game never puts a template on a ped
+# and the look build draws nothing of it, the same as the grill templates (docs/notes/items-and-kits.md); Nico saw
+# them empty in the Piercing Sets tab (2026-12-18). The kits made from one show its model in a real material (each
+# part slot of the template, or only the slots their list 1C65C1AA names). So each template wears, in every part,
+# the material of a kit made from it whose look no style in the shops shows yet: a material no listed kit made from
+# it shows on every slot. Where the only such kit is listed and shows every slot, the template in its material is
+# that kit's look: a proven copy. Most piercing sets are only in the model kit files (the fourth argument).
+PALETTE_SET = 0xD2288F45
+
+
+def base_of(k):
+    doc, o = GK.records[k]
+    return GK.u32(doc, o + 4)
+
+
+def part_slots(k):
+    doc, parts = GK.parts(k)
+    return doc, parts, {GK.u32(doc, p) for p in parts}
+
+
+def material_of(k):
+    doc, parts = GK.parts(k)
+    return GK.u64(doc, parts[0] + 16) >> 32 if parts else None
+
+
+def shows_every_slot(k, slots):
+    shown = GK.properties(k).get(SHOWN_SLOTS, ())
+    return not shown or set(shown) >= slots
+
+
+# How the studios' own piercings are coloured, by material (every one of the 51 the game sells): the metal set
+# 2E679672 with no colour field and tints unset (its metal at +0x24 colours it), the palette material D01C36CA with
+# colour field 2071BB12 (or 05317603) and three tints, most often 3D 3D 3D. 171 NPC piercings carry neither: colour
+# field A7C8D8E0 with tints 00 00 00, or none with the material that needs one. Nico saw many sets black
+# (2026-12-18); they get the game's colouring of their material.
+METAL_SET, TINTED_SET = 0x2E679672, 0xD01C36CA
+GAME_COLOUR_FIELDS = (0x2071BB12, 0x05317603)
+
+
+def game_colouring(material):
+    """(colour field, tints) the game's piercings of that material carry."""
+    return (0, 0xFFFFFF) if material == METAL_SET else (0x2071BB12, 0x3D3D3D)
+
+
+def worn_material(k):
+    """The material of the parts a kit shows: its own or its base kit's."""
+    for _ in range(6):
+        if k not in GK.records:
+            return None
+        if GK.parts(k)[1]:
+            return material_of(k)
+        k = base_of(k)
+    return None
+
+
+made_from = defaultdict(list)
+for k in GK.records:
+    if base_of(k) in GK.records:
+        made_from[base_of(k)].append(k)
+piercing_templates = {}  # template -> (kit made from it whose material it wears, materials, colour field, tints)
+for t in sorted(k for k in npc if kind(k) == "Piercings" and k in GK.records and k not in copy_of):
+    doc, o = GK.records[t]
+    if material_of(t) != PALETTE_SET or doc.d[o + 0x20:o + 0x23] != b"\xff\xff\xff":
+        continue
+    _, _, slots = part_slots(t)
+    children = sorted(c for c in made_from[t] if GK.parts(c)[1] and material_of(c) != PALETTE_SET)
+    in_full = {material_of(c): c for c in children if c in npc and c not in copy_of and shows_every_slot(c, slots)}
+    free = [c for c in children if material_of(c) not in in_full]
+    if not free:
+        copy_of[t] = min(in_full.values())  # the kit made from it stays, the template goes
+        reason[t] = "template, draws only in the material of the kit kept"
+        continue
+    # A kit of that material showing every slot brings its colour along; else the first of that material.
+    pick = min(free, key=lambda c: (not shows_every_slot(c, slots), c))
+    cdoc, cparts = GK.parts(pick)
+    materials = struct.unpack_from("<3Q", cdoc.d, cparts[0] + 0x10)
+    piercing_templates[t] = (pick, materials) + game_colouring(material_of(pick))
+
+piercing_colours = {}  # NPC piercing -> the game's (colour field, tints) for its material
+for k in sorted(k for k in npc if kind(k) == "Piercings" and k in GK.records and k not in piercing_templates):
+    doc, o = GK.records[k]
+    material, field = worn_material(k), GK.u32(doc, o + 0x1C)
+    if (material == METAL_SET and field) or (material == TINTED_SET and field not in GAME_COLOUR_FIELDS):
+        piercing_colours[k] = game_colouring(material)
+
+with open(os.path.join(src, "piercing_templates.hpp"), "w") as f:
+    f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")
+    f.write("// NPC piercing sets that are template kits (palette materials, no tints): drawn by nothing as they are,\n")
+    f.write("// worn in the material of a kit made from them that no listed style shows on every slot\n")
+    f.write("// (fit/kit_templates.cpp).\n")
+    f.write("#pragma once\n\n#include <cstdint>\n\nnamespace extshops {\n\n")
+    f.write("struct PiercingTemplate {\n    uint32_t kit;\n    uint32_t made_from_it; // the kit whose material it wears\n"
+            "    uint64_t materials[3]; // part +0x10, the same on every part of that kit\n"
+            "    uint32_t colour_field; // record +0x1C of that kit\n    uint32_t tints;        // record +0x20, three bytes\n};\n\n")
+    f.write("// Sorted by kit.\ninline constexpr PiercingTemplate kPiercingTemplates[] = {\n")
+    for t in sorted(piercing_templates):
+        pick, m, colour, tints = piercing_templates[t]
+        f.write("    {0x%08Xu, 0x%08Xu, {0x%016Xull, 0x%016Xull, 0x%016Xull}, 0x%08Xu, 0x%06Xu},\n"
+                % (t, pick, m[0], m[1], m[2], colour, tints))
+    f.write("};\n\n")
+    f.write("// NPC piercings coloured unlike any piercing the game sells (colour field A7C8D8E0 with tints 0, or none on\n")
+    f.write("// the tinted material): the game's colouring of their material, written into the store's record.\n")
+    f.write("struct PiercingColour {\n    uint32_t kit;\n    uint32_t colour_field; // record +0x1C\n"
+            "    uint32_t tints;        // record +0x20, three bytes\n};\n\n")
+    f.write("// Sorted by kit.\ninline constexpr PiercingColour kPiercingColours[] = {\n")
+    for k in sorted(piercing_colours):
+        f.write("    {0x%08Xu, 0x%08Xu, 0x%06Xu},\n" % ((k,) + piercing_colours[k]))
+    f.write("};\n\n} // namespace extshops\n")
+print("NPC piercings given the game's colouring", len(piercing_colours))
+print("piercing templates worn in a material", len(piercing_templates), "left out as copies",
+      sum(1 for k in copy_of if reason[k].startswith("template")))
 
 with open(os.path.join(src, "proven_copies.hpp"), "w") as f:
     f.write("// GENERATED by tools/gen_identical_styles.py from character_kits_streamed.zmt (1.0.2.1) - do not edit.\n")

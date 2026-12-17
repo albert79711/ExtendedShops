@@ -128,3 +128,7 @@
 116	3FC7A60F	3B3F3F	Texture test teal (Jason)	1	42633fdcfca6128a
 117	3FC7A60F	3B3F3F	Texture test Lucia's grill (Jason)	1	db74b93326beaf3f
 118	27DAF62E	3B223F	Texture test pink (Jason)	1	0f53929ab5821e66
+# Lucia's colours of Panels, Bejeweled, Window Frame and Canine Panels all looked alike (Nico 2026-12-18), Gem
+# Bejeweled (2D949F89) did not: it has record +0x1C 2071BB12 and its body slot in texture 6EB9DCFF (the others 0 and
+# DB74B933). Every own colour now has 2071BB12; this tile also has 6EB9DCFF, in case the texture decides it.
+119	14A3ED98	1E1E1E	Tint test Pink Panels in texture 6EB9DCFF (Lucia)	1	6eb9dcffa44d73e3

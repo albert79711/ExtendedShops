@@ -141,6 +141,7 @@ inline constexpr GrillColour kGrillColours[] = {
     {0xE57D6074u, 0x3FC7A60Fu, 0x3F3F3Bu, "Texture test teal (Jason)", true, 2, 0x42633FDCFCA6128Aull},
     {0xE57D6075u, 0x3FC7A60Fu, 0x3F3F3Bu, "Texture test Lucia's grill (Jason)", true, 2, 0xDB74B93326BEAF3Full},
     {0xE57D6076u, 0x27DAF62Eu, 0x3F223Bu, "Texture test pink (Jason)", true, 2, 0x0F53929AB5821E66ull},
+    {0xE57D6077u, 0x14A3ED98u, 0x1E1E1Eu, "Tint test Pink Panels in texture 6EB9DCFF (Lucia)", true, 1, 0x6EB9DCFFA44D73E3ull},
 };
 
 } // namespace extshops

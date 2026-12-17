@@ -26,6 +26,11 @@ namespace {
 // fourth byte is 0 on every grill). A part is 184 bytes, +0x10 the texture it draws (64-bit name in the game's
 // texture stores), then its normal and third map; the game's grills have no parts of their own and draw their base's.
 constexpr size_t kRecordSize = 0x58, kKitAt = 0, kBaseAt = 4, kPartCountAt = 8, kPartsAt = 0x10, kTintsAt = 0x20;
+// Record +0x1C: the tints colour the grill only with this value there. Jason's grills all have it, of Lucia's only
+// Gold & Pink Bejeweled 2D949F89; her other grills draw their texture's own gold with any tints (Nico 2026-12-18: her
+// own colours of Panels, Bejeweled, Window Frame and Canine Panels all looked alike, those of 2D949F89 did not).
+constexpr size_t kColourFieldAt = 0x1C;
+constexpr uint32_t kTintedColourField = 0x2071BB12u;
 constexpr size_t kPartSize = 184, kPartTextureAt = 0x10;
 constexpr uint32_t kMaxParts = 32;
 
@@ -64,6 +69,7 @@ uint8_t* make_record(const GrillColour& c, const uint8_t* game, const uint8_t* b
     std::memcpy(rec, game, kRecordSize);
     std::memcpy(rec + kKitAt, &c.kit, 4);
     std::memcpy(rec + kTintsAt, &c.tints, 3);
+    std::memcpy(rec + kColourFieldAt, &kTintedColourField, 4);
     if (c.texture) {
         uint32_t count = 0;
         const uint8_t* const parts = base ? parts_with_texture(c.texture, base, count) : nullptr;

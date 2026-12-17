@@ -108,10 +108,22 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
   not enough (dev.433). The cause is the parts' materials (dev.441, 2026-12-16 16:45): templates draw with the
   palette set `D2288F45` / `13B3A5B9` / `8DC90D48` and a palette name at part +0x40 (fr1 `C31870ED`); only the 601
   kits other kits are made from use it, the kits made from them name real materials. With the materials of
-  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs; parts lying in the mod's own
-  memory are fine. The two templates are the only ones in the mod's tables; `fit/kit_templates.cpp` gives their
-  records own parts in the materials of their game grill, without the choice maps, +0x54 0 and the colour of the
-  game's grill made from them (1.1.3-dev.492).
+  `5E8B3D38` / `11E6C54D` in each slot, both templates stayed on Jason and four NPCs. `fit/kit_templates.cpp` writes
+  the materials of their game grill into the store's own parts, clears the choice maps, sets +0x54 0 and gives them
+  the colour of the game's grill made from them (1.1.3-dev.492; in place since 1.2.2-dev.1861).
+- The kit store owns a record's parts array and frees it: when it removes a record it moves the last one into its
+  slot (+0x3E4A894, the 184-byte part array assign +0x55682B0 frees the old parts and their lists through +0x3AB0).
+  +0x3AB0 asks each of the game's allocators whether it owns the pointer and stops at `int3` +0x3BF4 when none does.
+  Parts the mod allocated itself (`VirtualAlloc`, 1.1.3-dev.492 to 1.2.2-dev.1832) crashed CNF there 2026-12-18
+  00:32 while NPC outfits were given back in the Piercing Sets tab (freed pointer page-aligned, its parts in the
+  piercing template material `D01C36CA...`). Never point a store record at memory the game did not allocate.
+- NPC piercing sets have templates too (2026-12-18): 25 NPC piercings draw with the palette set `D2288F45` and a
+  palette name `8FF4334D`, tints `FF FF FF`, and showed nothing in the studio (Nico). The kits made from them name
+  `D01C36CA...` or `2E679672...` materials (per model), either on every part slot or only on the slots of their
+  `1C65C1AA` list (most list one, `44E21C90`). `tools/gen_identical_styles.py` gives each template the material of
+  a kit made from it whose look no listed style shows on every slot (`generated/piercing_templates.hpp`, worn
+  through `fit/kit_templates.cpp`); where only a listed kit showing every slot is left, the template is its proven
+  copy (1.2.2-dev.1831).
 - The game's grills are colour variants of two kits made from the templates, `5E8B3D38` (Lucia's `fr1_001`, five
   parts in real materials) and `11E6C54D` (Jason's `mr1_001`, fifteen parts): each sold grill names one of them as
   its base, has no parts of its own (`2D949F89` / `052BB0D0` add two gem parts) and differs only in its properties
@@ -127,3 +139,11 @@ written as `<model base>__<hash>.strands` when a known part of that model covers
 - The three tint bytes are colour zones (test 1.2.2-dev.961 on Panels and Bejeweled of both bodies): the first
   colours the grill's body, the second its stones, the third showed nothing on those designs (maybe used by another
   design). Two-tone grills are therefore body and stones in different palette colours.
+- The tints colour a grill only with `2071BB12` at record +0x1C: every one of Jason's grills has it, of Lucia's only
+  Gold & Pink Bejeweled `2D949F89` (which also draws its body slot in `6EB9DCFF`, the others in `DB74B933`). Lucia's
+  own colours made from her other grills (+0x1C 0) all looked the same gold in game (1.2.2-dev.1741); the mod's own
+  colours now carry `2071BB12` (unconfirmed in game whether the texture matters too).
+- A kit part's words at +0x10 are 64-bit texture names (diffuse, then normal and a third map) that override the
+  drawable's shader parameters: the grill drawable names its five textures by such hashes only (shader parameters
+  of type 6) and holds no texture data. Textures live in the `.ttpf` stores. A kit made from a base can override one
+  slot's textures with a part of model 0 (`2D949F89`).

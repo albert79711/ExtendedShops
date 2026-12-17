@@ -13,6 +13,7 @@
 #include "shop/item_texts.hpp"
 
 #include "generated/appearance_items.hpp"
+#include "generated/piercing_templates.hpp"
 #include "game/game_calls.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/native_aliases.hpp"
@@ -1105,6 +1106,23 @@ void item_tables_tick(uintptr_t image_base)
 
 namespace {
 std::atomic<bool> g_piercing_metal_due{true}; // the first tick walks once
+
+// An NPC piercing coloured unlike every piercing the game sells (generated/piercing_templates.hpp) gets the game's
+// colouring of its material: colour field +0x1C and the three tints at +0x20 (the fourth byte stays).
+bool give_game_colouring(uint32_t hash, const uint8_t* rec, uint8_t* at)
+{
+    const auto it = std::lower_bound(std::begin(kPiercingColours), std::end(kPiercingColours), hash,
+                                     [](const PiercingColour& c, uint32_t k) { return c.kit < k; });
+    if (it == std::end(kPiercingColours) || it->kit != hash)
+        return false;
+    uint32_t colour[2];
+    std::memcpy(colour, rec + 0x1C, sizeof colour);
+    const uint32_t wanted[2] = {it->colour_field, (colour[1] & 0xFF000000u) | it->tints};
+    // Kit records lie in read-only pages: write_game_memory unprotects them (a writable-only check never wrote).
+    if (std::memcmp(colour, wanted, sizeof wanted) == 0)
+        return false;
+    return write_game_memory(at + 0x1C, wanted, sizeof wanted);
+}
 } // namespace
 
 void npc_piercings_need_metal() { g_piercing_metal_due.store(true, std::memory_order_relaxed); }
@@ -1129,9 +1147,11 @@ bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, s
         if (!piercings.count(hash) || *reinterpret_cast<const uint32_t*>(rec) != hash)
             return; // not the record layout this was made for
         ++walk_found;
+        if (give_game_colouring(hash, rec, at))
+            ++walk_changed;
         if (*reinterpret_cast<const uint32_t*>(rec + 0x24) != 0)
             return;
-        if (readable_remembered(at + 0x24, 4, true) && write_game_memory(at + 0x24, &material, sizeof material))
+        if (write_game_memory(at + 0x24, &material, sizeof material))
             ++walk_changed;
     });
     if (!done)

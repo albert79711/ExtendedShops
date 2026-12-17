@@ -61,7 +61,8 @@ bool kit_store_code_matches(uintptr_t image_base);
 
 // NPC piercings come without a metal: their kit record (+0x24, the variant's material) is 0 where every piercing the
 // studios sell has one (2CD39019 = Silver), and the shop shows them black. Gives the NPC piercings in the game's kit
-// stores `material` where theirs is 0. Walks about 1 ms per call and goes on where it stopped; true once the walk is
+// stores `material` where theirs is 0, and those coloured unlike every piercing the game sells the game's colouring
+// of their material (generated/piercing_templates.hpp kPiercingColours; Nico 2026-12-18: many sets black). Walks about 1 ms per call and goes on where it stopped; true once the walk is
 // through: `changed` then holds how many records it changed, `in_store` how many NPC piercing records the stores
 // hold. Script thread.
 bool give_npc_piercings_material_step(uintptr_t image_base, uint32_t material, size_t& changed, size_t& in_store);

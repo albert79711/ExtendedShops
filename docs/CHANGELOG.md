@@ -58,6 +58,9 @@ Restart needed: no
 - NPC Grillz in the studio show the open mouth with the grill camera
 - Grill colours list only the designs of the character played (the other character's all looked alike)
 - The Piercing Sets tab lists each set once (79 sets were copies of six others and looked the same)
+- Piercing sets that showed nothing in the studio now show their piercings (10 of them were copies of other sets and are gone)
+- NPC piercings that showed black are coloured like the studio's own piercings
+- NPC Grillz 12 is left out: it looked exactly like the grill colour Beige Bejeweled
 
 ### Mod Menu
 
@@ -88,6 +91,8 @@ Restart needed: no
   work together with ExtendedShops ([mod API](guide.md#mod-api))
 
 ### Bug Fixes
+
+- Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**
   - Fixed the game crashing in shops on runners that load the game another way (e.g. CNF): after such a crash the

@@ -41,7 +41,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1812";
+constexpr const char* kVersion = "1.2.2-dev.1871";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -362,8 +362,9 @@ void give_npc_piercings_their_metal(const extshops::RuleSettings& s, bool npc_st
         return;
     walking = false;
     if (changed)
-        log_line("NPC piercings: " + std::to_string(changed) + " got silver as their metal (" +
-                 std::to_string(in_store) + " NPC piercings in the kit store)");
+        log_line("NPC piercings: " + std::to_string(changed) +
+                 " changes for silver as their metal or the game's colouring (" + std::to_string(in_store) +
+                 " NPC piercings in the kit store)");
 }
 
 void log_whether_own_window_is_up(double dt)
@@ -1052,7 +1053,12 @@ void pause_copies_after_a_crash_in_them(const std::wstring& dir, const extshops:
     const std::wstring file = dir + L"copies_paused.txt";
     std::string release = kVersion;
     release = release.substr(0, release.find('-'));
-    if (last.end != extshops::BodyFitEnd::Clean && last.last_call.rfind("fit: copies", 0) == 0) {
+    // Only while the crashing thread was still inside a copies hook: "came back" means the game crashed after the
+    // hook had returned (CNF 2026-12-18 00:32, the game freeing a template's parts, paused copies for nothing).
+    const bool in_copies_hook = last.last_call.rfind("fit: copies", 0) == 0 &&
+                                last.last_call.find("(the crashing thread)") != std::string::npos &&
+                                last.last_call.find("still running") != std::string::npos;
+    if (last.end != extshops::BodyFitEnd::Clean && in_copies_hook) {
         if (FILE* f = _wfopen(file.c_str(), L"w")) {
             std::fprintf(f, "%s\n%s | %s\n", release.c_str(), last.where.c_str(), last.last_call.c_str());
             std::fclose(f);
