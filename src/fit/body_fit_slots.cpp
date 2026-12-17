@@ -331,11 +331,35 @@ void notice_file_left_on_by_old_copy(Repl& r)
         g_log(line);
     }
 }
+bool take_next_path(Repl& r)
+{
+    if (r.next_path.empty())
+        return true;
+    if (r.ours) {
+        const uint32_t str = str_of(r.hash, r.type);
+        if (str == 0xFFFFFFFF || (slot_loaded(str) && !slot_evict(str)))
+            return false; // held by the game: tried again by the next pass
+        if (r.own)
+            set_handle(str, r.own);
+        r.ours = false;
+    }
+    r.path.swap(r.next_path);
+    r.next_path.clear();
+    r.raw = 0xFFFF;
+    r.failed = false;
+    r.checked = false;
+    g_model_repl_size = SIZE_MAX; // the model a strand part belongs to follows its file name
+    g_repl_stems_n = size_t(-1);
+    return true;
+}
+
 // Returns true when a converted file went on.
 bool repl_one(size_t idx, int rig)
 {
     bool on_now = false;
     Repl& r = g_repl[idx];
+    if (!take_next_path(r))
+        return false;
     if (r.never && !r.checked) {
         // left on the converted file by an older build: give the slot its own file back once it is free
         const uint32_t s0 = str_of(r.hash, r.type);

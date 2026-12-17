@@ -8,6 +8,8 @@
 // NPC style, and what the game's own items of a kind leave behind.
 #include "styles/kept_styles_internal.hpp"
 
+#include "fit/body_fit.hpp"
+#include "fit/face_sets.hpp"
 #include "shop/remove_prompt.hpp"
 #include "ui/notify.hpp"
 
@@ -333,6 +335,7 @@ struct UnfittedCheck {
     uint64_t since_ms = 0;
     bool done = false;
     bool shown = false; // the notice is up (it stays while the player looks at such tiles)
+    KitFit said = KitFit::Unknown;
 };
 UnfittedCheck g_unfitted_check;
 constexpr const char* kUnfittedNotice = "tile_unfitted";
@@ -366,7 +369,7 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     polled = now;
     const uint32_t tile = focused_tile(host, player);
     if (tile != c.tile)
-        c = {tile, now, false, c.shown};
+        c = {tile, now, false, c.shown, KitFit::Unknown};
     if (c.done)
         return;
     if (!tile || !is_virtual_item(tile) || is_reset_item(tile)) {
@@ -375,22 +378,32 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     const uint32_t kit = hair_variant_chosen(tile);
-    const int unfitted = body_fit_kit_unfitted(kit);
+    const KitFit fit = body_fit_kit_fit(kit);
     constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
-    if (unfitted < 0) {
+    if (fit == KitFit::Unknown) {
         c.done = now - c.since_ms > kGiveUpMs;
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
         return;
     }
-    c.done = true;
-    if (!unfitted) {
+    // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
+    // slot lets go some time: both are looked at again while the tile is focused
+    c.done = fit == KitFit::Fits || fit == KitFit::NotForBody;
+    constexpr uint64_t kPreviewSwapMs = 1500; // the tile's look puts the fitted files on first
+    std::string text;
+    if (fit == KitFit::NotForBody)
+        text = "Not fitted to this body yet: this style may look broken.";
+    else if (fit == KitFit::NotForFace)
+        text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
+    else if (fit == KitFit::OldShape && now - c.since_ms > kPreviewSwapMs)
+        text = "Fitted, but the game still shows the old shape: it changes once the game lets go of it.";
+    if (text.empty()) {
         take_down_unfitted_notice(c);
         return;
     }
-    show_while_it_holds(kUnfittedNotice, "Not fitted to this body yet: this style may look broken.");
-    if (!c.shown)
-        log("shop: tile %08X (kit %08X) is made for the other body and has no fitted copy yet: notice shown", tile,
-            kit);
+    show_while_it_holds(kUnfittedNotice, text);
+    if (!c.shown || c.said != fit)
+        log("shop: tile %08X (kit %08X): %s", tile, kit, text.c_str());
+    c.said = fit;
     c.shown = true;
 }
 

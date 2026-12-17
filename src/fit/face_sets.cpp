@@ -43,6 +43,9 @@ std::set<uint32_t> g_failed;  // sets whose run ended with an error this session
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
 int g_run_rig = 0;
+std::atomic<int> g_settled_rig{0}; // the played lead's body and head at the last face check
+std::atomic<uint32_t> g_settled_head{0};
+long long g_live_off = 0; // bytes of the running set's convert_live.txt handed to body fit
 
 std::string face_title_name(uint32_t head, int rig); // below, with the names
 uint64_t g_last_ms = 0;
@@ -75,6 +78,34 @@ bool set_done(uint32_t head)
 {
     return exists(set_dir(head) + L"set_done.txt") && exists(set_dir(head) + L"converted.txt") &&
            !exists(set_dir(head) + L"convert_running.txt");
+}
+
+// A face set some of whose parts are fitted (a run going or cut off): those parts are used already
+bool has_parts(uint32_t head)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    for (const wchar_t* name : {L"converted.txt", L"convert_live.txt"})
+        if (GetFileAttributesExW((set_dir(head) + name).c_str(), GetFileExInfoStandard, &a) &&
+            (a.nFileSizeLow || a.nFileSizeHigh))
+            return true;
+    return false;
+}
+
+// A line of a face set's converted.txt or convert_live.txt for `rig`, its path made relative to the converter folder
+// replace <model> <rig> <path> | replacet <type> <model> <rig> <path> | copy <model> <copy> <rig> <path>
+// | copyt <type> <model> <copy> <rig> <path>: the rig is the word before the path
+bool face_line(std::string s, int rig, const std::string& prefix, std::string& out)
+{
+    while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
+        s.pop_back();
+    const size_t path_at = s.find_last_of(' ');
+    if (path_at == std::string::npos || (s.rfind("replace", 0) != 0 && s.rfind("copy", 0) != 0))
+        return false;
+    const size_t rig_at = s.find_last_of(' ', path_at - 1);
+    if (rig_at == std::string::npos || s.substr(rig_at + 1, path_at - rig_at - 1) != std::to_string(rig))
+        return false;
+    out = s.substr(0, path_at + 1) + prefix + s.substr(path_at + 1) + "\n";
+    return true;
 }
 
 } // namespace
@@ -180,6 +211,9 @@ void start_run(int rig, uint32_t head)
         return; // another run is going: tried again at the next settled face check
     g_run_head = head;
     g_run_rig = rig;
+    g_live_off = 0;
+    if (head == g_head)
+        use_set(rig, head); // its parts are used as they come (Nico 12-17)
     g_shown = 0.0;
     log("fitting the styles to face " + narrow(hex(head)) + " started");
 }
@@ -193,6 +227,39 @@ void tell_progress()
     overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) +
                      "\x01You can keep playing, the styles change when it is done");
+}
+
+// The parts the run fitted since the last look go to body fit at once (as the run of all styles does)
+void tail_live()
+{
+    if (g_active[g_run_rig].load() != g_run_head)
+        return; // the set is not worn: its parts are read when it is
+    FILE* f = _wfopen((set_dir(g_run_head) + L"convert_live.txt").c_str(), L"rb");
+    if (!f)
+        return;
+    _fseeki64(f, 0, SEEK_END);
+    const long long size = _ftelli64(f);
+    if (size < g_live_off)
+        g_live_off = 0; // the run started the file again
+    std::string buf(size_t(size - g_live_off), '\0');
+    _fseeki64(f, g_live_off, SEEK_SET);
+    buf.resize(std::fread(buf.data(), 1, buf.size(), f));
+    std::fclose(f);
+    const size_t end = buf.rfind('\n');
+    if (end == std::string::npos)
+        return;
+    g_live_off += static_cast<long long>(end + 1);
+    const std::string prefix = "faces\\" + narrow(hex(g_run_head)) + "\\";
+    std::vector<std::string> lines;
+    std::string l;
+    for (size_t at = 0; at <= end;) {
+        const size_t nl = buf.find('\n', at);
+        if (face_line(buf.substr(at, nl - at), g_run_rig, prefix, l))
+            lines.push_back(l);
+        at = nl + 1;
+    }
+    if (!lines.empty())
+        body_fit_add_lines_later(std::move(lines), true);
 }
 
 void finish_run()
@@ -379,6 +446,8 @@ bool can_run(int rig, uint32_t head)
 // The face stood still for a second: written, and its set used or converted
 void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
 {
+    g_settled_rig = rig;
+    g_settled_head = head;
     // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
@@ -406,7 +475,8 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         use_set(rig, head);
         return;
     }
-    use_set(rig, 0);
+    // the parts fitted so far are worn already, the rest keeps the normal shape until its part comes
+    use_set(rig, has_parts(head) ? head : 0);
     g_worn_unfitted = head;
     g_worn_rig = rig;
     if (g_run || g_failed.count(head))
@@ -549,6 +619,22 @@ void face_sets_start(uint32_t head)
     start_run(rig, head);
 }
 
+int face_sets_worn_state(int rig)
+{
+    if (rig != g_settled_rig)
+        return 0;
+    const uint32_t head = g_settled_head;
+    if (!head || head == kJasonOwnHead || head == kLuciaOwnHead)
+        return 0;
+    return set_done(head) && !(g_run && g_run_head == head) ? 1 : 2;
+}
+
+std::string face_sets_worn_name()
+{
+    const std::string name = face_sets_name(g_settled_head);
+    return name.empty() ? std::string("this face") : name + "'s face";
+}
+
 std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; }
 
 void face_sets_tick(EntityHandle ped, uint32_t model)
@@ -564,6 +650,7 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
         } else if ((g_shown += 1.0) >= 1.0) {
             g_shown = 0.0;
             tell_progress();
+            tail_live();
         }
     }
     const Lead lead = lead_of_model(model);
@@ -601,26 +688,19 @@ std::vector<std::string> face_set_lines()
         if (!head)
             continue;
         const std::wstring dir = set_dir(head);
-        FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
-        if (!f)
-            continue;
         const std::string prefix = "faces\\" + narrow(hex(head)) + "\\";
-        char line[512];
-        while (std::fgets(line, sizeof line, f)) {
-            // replace <model> <rig> <path> | replacet <type> <model> <rig> <path> | copy <model> <copy> <rig> <path>
-            // | copyt <type> <model> <copy> <rig> <path>: the rig is the word before the path
-            std::string s = line;
-            while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
-                s.pop_back();
-            const size_t path_at = s.find_last_of(' ');
-            if (path_at == std::string::npos || (s.rfind("replace", 0) != 0 && s.rfind("copy", 0) != 0))
+        // the finished list, and the parts a run fitted so far (Nico 12-17: styles come in while the run goes)
+        for (const wchar_t* name : {L"converted.txt", L"convert_live.txt"}) {
+            FILE* f = _wfopen((dir + name).c_str(), L"r");
+            if (!f)
                 continue;
-            const size_t rig_at = s.find_last_of(' ', path_at - 1);
-            if (rig_at == std::string::npos || s.substr(rig_at + 1, path_at - rig_at - 1) != std::to_string(rig))
-                continue;
-            out.push_back(s.substr(0, path_at + 1) + prefix + s.substr(path_at + 1) + "\n");
+            char line[512];
+            std::string l;
+            while (std::fgets(line, sizeof line, f))
+                if (face_line(line, rig, prefix, l))
+                    out.push_back(l);
+            std::fclose(f);
         }
-        std::fclose(f);
     }
     return out;
 }

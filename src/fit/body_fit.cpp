@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "fit/body_fit_internal.hpp"
 #include "fit/convert.hpp"
+#include "fit/face_sets.hpp"
 #include "game/game_call_mark.hpp"
 
 namespace extshops {
@@ -1152,17 +1153,38 @@ bool body_fit_kit_free(uint32_t kit)
 }
 // Whether the kit draws a model made for the other body that has no fitted copy for the played body yet (Nico
 // 2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
-int body_fit_kit_unfitted(uint32_t kit)
+// Nico 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
+// has its own set: a part the body has a fitted file for needs that face's file too (the run fits them one by one).
+// A slot the game still holds shows the shape it had until it lets go.
+KitFit body_fit_kit_fit(uint32_t kit)
 {
     const std::vector<uint64_t> models = body_fit_kit_models(kit);
     if (models.empty())
-        return -1; // not in the kit store yet
+        return KitFit::Unknown; // not in the kit store yet
     std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
     if (!l.owns_lock() || !g_rig)
-        return -1;
-    for (uint64_t m : models)
+        return KitFit::Unknown;
+    const int face = face_sets_worn_state(g_rig);
+    KitFit fit = KitFit::Fits;
+    for (uint64_t m : models) {
         if (convert_body_needing_copy(m) == g_rig && !listed_for(m, g_rig) && !pair_for(m, g_rig))
-            return 1;
-    return 0;
+            return KitFit::NotForBody;
+        const std::vector<uint32_t>* slots = repl_slots_of(m, g_rig);
+        if (!slots)
+            continue;
+        for (uint32_t q : *slots) {
+            const Repl& r = g_repl[q];
+            if (r.hash != m || r.rig != g_rig || r.never || r.failed)
+                continue;
+            const std::string& path = r.next_path.empty() ? r.path : r.next_path;
+            if (face && path.rfind("faces\\", 0) != 0)
+                return KitFit::NotForFace;
+            const uint32_t str = str_of(r.hash, r.type);
+            if ((!r.ours || !r.next_path.empty()) && str != 0xFFFFFFFF && slot_loaded(str))
+                fit = KitFit::OldShape;
+        }
+    }
+    return fit;
 }
+
 } // namespace extshops

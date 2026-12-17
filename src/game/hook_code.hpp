@@ -8,6 +8,7 @@
 #pragma once
 
 #include "game/hook_count.hpp"
+#include "game/hook_tally.hpp"
 #include "game/hook_target.hpp"
 
 #include <MinHook.h>

@@ -307,22 +307,22 @@ void sound_probe_enable(bool on, void (*log)(const std::string&))
     g_log = log;
 }
 
-int hook_sound_probe(uintptr_t image_base, std::string& details)
+HookTally hook_sound_probe(uintptr_t image_base, std::string& details)
 {
     if (!g_on)
-        return 0;
+        return {};
     g_base = image_base;
-    int placed = 0;
-    placed += hook_code(image_base, kPlayByNameRva, kPlayByNameCode, sizeof kPlayByNameCode, &detour_play_by_name,
-                        &g_orig_play_by_name, "sound probe: play by name (developer)", details);
-    placed += hook_code(image_base, kSetLookupRva, kSetLookupCode, sizeof kSetLookupCode, &detour_set_lookup,
-                        &g_orig_set_lookup, "sound probe: sound set lookup (developer)", details);
-    placed += hook_code(image_base, kMetadataOfRva, kMetadataOfCode, sizeof kMetadataOfCode, &detour_metadata_of,
-                        &g_orig_metadata_of, "sound probe: metadata lookup (developer)", details);
-    placed += hook_code(image_base, kReferenceOfRva, kReferenceOfCode, sizeof kReferenceOfCode, &detour_reference_of,
-                        &g_orig_reference_of, "sound probe: name lookup (developer)", details);
-    placed += hook_code(image_base, kSoundStartRva, kSoundStartCode, sizeof kSoundStartCode, &detour_sound_start,
-                        &g_orig_sound_start, "sound probe: sound start (developer)", details);
+    HookTally placed;
+    placed.add(hook_code(image_base, kPlayByNameRva, kPlayByNameCode, sizeof kPlayByNameCode, &detour_play_by_name,
+                         &g_orig_play_by_name, "sound probe: play by name (developer)", details));
+    placed.add(hook_code(image_base, kSetLookupRva, kSetLookupCode, sizeof kSetLookupCode, &detour_set_lookup,
+                         &g_orig_set_lookup, "sound probe: sound set lookup (developer)", details));
+    placed.add(hook_code(image_base, kMetadataOfRva, kMetadataOfCode, sizeof kMetadataOfCode, &detour_metadata_of,
+                         &g_orig_metadata_of, "sound probe: metadata lookup (developer)", details));
+    placed.add(hook_code(image_base, kReferenceOfRva, kReferenceOfCode, sizeof kReferenceOfCode, &detour_reference_of,
+                         &g_orig_reference_of, "sound probe: name lookup (developer)", details));
+    placed.add(hook_code(image_base, kSoundStartRva, kSoundStartCode, sizeof kSoundStartCode, &detour_sound_start,
+                         &g_orig_sound_start, "sound probe: sound start (developer)", details));
     return placed;
 }
 

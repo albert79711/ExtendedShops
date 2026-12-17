@@ -47,6 +47,11 @@ struct FaceListEntry {
 std::vector<FaceListEntry> face_sets_list();
 // Fits the styles to a face (menu): its answer becomes yes; waits when it cannot start now
 void face_sets_start(uint32_t head);
+// The face the played lead (body rig) wears: 0 its own or none known, 1 another mod's with its set done, 2 another
+// mod's whose set is not done (running, cut off or not wanted): styles have face lines only for parts fitted so far
+int face_sets_worn_state(int rig);
+// "Drequan's face" or "this face", for messages
+std::string face_sets_worn_name();
 // The lead that wears the face of face_sets_worn_unfitted / face_sets_question ("Jason", "Lucia")
 std::string face_sets_lead_name();
 // The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
