@@ -25,6 +25,7 @@
 #include "generated/shop_item_kinds.hpp"
 #include "styles/npc_outfits.hpp"
 #include "shop/item_tables.hpp"
+#include "shop/look_layers.hpp"
 #include "ui/alert_dialog.hpp"
 #include "game/game_image.hpp"
 #include "shop/mod_actions.hpp"
@@ -258,9 +259,6 @@ void step(const char* fmt, A... a)
     log("dev: dressing step: %s", text);
 }
 extern bool g_dress_quiet;
-bool is_base_lash_kit(uint32_t k);
-bool is_base_brow_kit(uint32_t k);
-bool is_base_face_kit(uint32_t k);
 bool brows_style_draws_brows(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 // Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it
