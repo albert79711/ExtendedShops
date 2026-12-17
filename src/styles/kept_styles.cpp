@@ -953,6 +953,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
     if (settle_after_load_or_new_ped(ped, loading))
         return;
+    dress_after_look_swap(ped, loading);
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))

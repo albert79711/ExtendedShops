@@ -115,8 +115,20 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
 - Length: the game draws a strand only about as long as it was; lengthened strands (dev.1281, dev.1391) showed only
   their first part. dev.1431: strands keep their length (words 12/14 untouched) and their roots move along the
   letter (in the air), each stroke getting strands by its length, starts spread evenly; word 15 from the letter.
-- A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
-  under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
+- dev.1431 in game: loose loops from the crown. The game binds each strand's root to the scalp (word 6, 12 B a
+  strand, looks like six u16: scalp mesh references, not a position), so roots in the air go back to the bun; the
+  bun's 25 strands are 8 to 22 cm, game strands at most about 35 cm. Strands cannot hold a letter bigger than that.
+- dev.1511: the letters are a solid model. Source: `cs_kent_legacyhaircs_mr1_000_regular_ws00_full`, an NPC's old
+  style hair of plain triangles (916 vertices, 514 triangles: a cap and 189 single triangles). The single triangles
+  become the letters' front and back faces (50 cm high, 9 cm strokes, 6 cm deep), taking the look of quads at the
+  top of the cap; the cap folds into one point inside the head, so the topknot's strands (the kit's own parts, kept
+  from the game) show under the letters. Index data: meshlets (layout in special.rs); their cone bytes are set so they
+  are never culled; drawable box/sphere and the geometry boxes grow to the letters.
+- The game keeps what it read of a loose file it opened once (size, layout): the special model rewritten with
+  another size by the short run while the game ran stopped it at the barber (dev.1511, int3 in the loader's pointer
+  check at +0x4DA6315, pointer 0x50000D70 past the old file). Each recipe now writes into special\r<rig>\<recipe>\.
+- A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy (until dev.1431 with
+  strand parts under their own hashes, every LOD of the game part pointing at them); no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
   it for hers through the copies' own kits (model_of_original[1] keyed by Jason's special model).
 

@@ -10,7 +10,6 @@
 //              and start extending the item tables (item_tables.cpp)
 //   VISE tick  vise-menu page, item tables, the face tattoo kits and the re-dress after loading
 //   rules      style_rules.cpp decides which "no" of the game becomes a "yes"
-#include "plugin/mod_api_styles.hpp"
 #include "plugin/plugin_internal.hpp"
 
 #include "fit/copies.hpp"
@@ -41,7 +40,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1481";
+constexpr const char* kVersion = "1.2.2-dev.1521";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1479,7 +1478,6 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
         warn_about_failed_hooks(r);
 
     take_over_from_copy_before();
-    extshops::mod_api_publish(extshops::mod_api_source(kVersion)); // other mods ask about the styles (docs/mod-api.md)
     const vise_status_t st = h.register_tick(&on_tick, nullptr, &g_tick);
     extshops::input_device_attach_vise(host); // VISE 0.5.0 game-window keys
     register_pause_entry(host);               // Own row in the game's pause menu
@@ -1494,7 +1492,6 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
 {
     vise::Host h(host);
     log_line("shutting down (hot reload or the game is closing)");
-    extshops::mod_api_retire(); // calls of other mods go to the next copy from now on
     // The tick goes first: nothing below may be torn down while a tick could still run on it.
     if (vise_handle_valid(g_tick)) {
         h.unregister_tick(g_tick);

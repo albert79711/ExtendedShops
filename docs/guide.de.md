@@ -590,7 +590,7 @@ gelöscht wird nichts). **About > Open the mod folder** im Fenster des Mods öff
 | `ExtendedShops.ini` | Einstellungen |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log dieser und der letzten Sitzung: Kopf, Kern des Mods und jede Warnung und jeder Fehler. **Bitte bei Fehlermeldungen anhängen.** |
 | Ordner `logs\` | Ein Log pro Teil des Mods (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (Zählung und Codes der Sitzung), `install_check.txt` (das Ergebnis der Installationsprüfung, wie auf der Menüseite Status), `archive\` (ältere Logs, nach 14 Tagen gelöscht). Siehe [Logs](#logs) |
-| Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat), `ModmeeSkips.txt` (Teile von Modmees Look, die der Mod in Modmees `skip=`-Liste eingetragen hat, weil sie den Platz eines gekauften Styles genommen haben; sie kommen wieder raus, sobald der Style weg ist) |
+| Ordner `data\` | Was du gemacht hast: `KeptStyles.txt` (gekaufte NPC-Styles pro Figur, zum Wiederanziehen nach dem Laden), `category_fixes.txt` und `copy_check.txt` (deine Sortierung von der Seite Sort & check), `TattooCameras.txt` (die Kameras, die du für NPC-Tattoos gewählt hast), `RandomLookBackup.txt` und `UnderwearBackup.txt` (dein eigener Look, solange Zufalls-Look oder Unterwäsche-Modus an sind, damit er auch nach einem Absturz zurückkommt), `UnderwearLook.txt` (die Unterwäsche-Sets für den Zufalls-Look), `install_check_seen.txt` (die störenden Mods, die dir die Installationsprüfung schon gemeldet hat) |
 | Ordner `converter\` | Der Konverter, der Styles an deinen Körper anpasst: `esconvert.exe`, `ExtendedShops Converter.exe` (passt sie ohne das Spiel an), `convert_models.txt` (die Modelle, die er umwandelt), `game_folder.txt` (der Spielordner, für das Konverter-Fenster), `converted.txt`, `convert_*.txt` (was er angepasst hat, sein Fortschritt und seine Fehler), `convert_tidy.request` (nach einem fertigen Lauf: nicht gelistete angepasste Dateien werden beim nächsten Start gelöscht), `reported_styles.txt` (Styles, die du als falsch gemeldet hast), `body_fit_running.txt`, `body_fit_paused.txt` und `body_fit_unclear_ends.txt` (die Absturz-Sicherung: umgewandelte Styles in Gebrauch, nach einem Absturz abgeschaltet, Sitzungen ohne erkanntes Ende) und der Ordner `converted\` mit den angepassten Dateien und `copies\` mit den Kopien der Styles für den anderen Körper |
 | Ordner `cache\` | Was der Mod beim Spielen vom Spiel gelernt hat (`catalog.txt` mit Shop-Listen und Artikeln, `hair_kit_models.txt`, ...). Wird neu angelegt, wenn du ihn löschst |
 | Ordner `reports\` | Für dich zum Lesen oder Senden: `ExtendedShops_report_<Zeit>.zip` und `ExtendedShops_worn_styles.txt` von der About-Seite, `exports\ExtendedShops_sorting_<Zeit>.txt` von der Seite Sort & check |
@@ -635,7 +635,7 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 
 <img src="images/readme/section-other-mods.de.jpg" alt="Andere Mods" width="100%">
 
-- **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. ExtendedShops
+- **Charakter-Editoren und Trainer**: laufen nebeneinander. ExtendedShops
   zieht seine Styles nur zu festen Zeitpunkten an (Spielstand laden, Figur wechseln, einen Style kaufen) und prüft nie
   in Abständen, ob sie noch an sind. Ändert danach ein anderer Mod oder das Spiel dein Aussehen, bleibt es so: Die
   NPC-Styles, die dabei abgenommen werden, bleiben einfach weg. Legt ein anderer Mod dir einen Look an (ein Kleider-
@@ -643,6 +643,22 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
   Platz frei lässt. Einen Platz, den ein anderer Mod mit etwas Eigenem belegt, übernimmt dieser Mod ab dann, auch nach
   dem Laden des Spielstands: ExtendedShops zieht dort nichts mehr an und kümmert sich weiter um alle anderen Plätze.
   Der Style bleibt deiner; ziehst du ihn im Shop wieder an oder kaufst ihn neu, gehört der Platz wieder ExtendedShops.
+- **Protagonist Swap** (eine andere Story-Figur statt Lucia oder Jason spielen): läuft mit diesen Einstellungen in
+  seinem F5-Menü, unter der Figur:
+  - **Body: Lucia's own** (oder Jason's own): ihr Körper im Look der Figur. Mit **Body: theirs** benutzt Protagonist Swap den
+    Kleiderschrank, den Friseur und die Shops des Spiels gar nicht, dort lässt sich dann nichts kaufen oder ansehen.
+  - **Wardrobe: On**. Mit Off lässt Protagonist Swap das Outfit aus seinem Menü an und die Vorschauen der Shops
+    erscheinen nicht.
+  - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
+    laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
+
+  Gekaufte Styles kommen gleich nach dem Wählen einer Figur wieder dran und bleiben beim Speichern und Laden an. Hat
+  die Figur ein eigenes Gesicht, fragt ExtendedShops einmal, ob es seine Styles daran anpassen soll (Seite **Faces**
+  im Menü des Mods).
+- **Modmee Character Editor**: Unterstützung wird erwartet und hängt vom Entwickler von Modmee ab. Modmee legt
+  immer wieder seinen eigenen gespeicherten Look an, deshalb kann ein Style, den du kaufst, während es dich anzieht,
+  wieder abgehen. ExtendedShops bietet dafür die [Mod-Schnittstelle](#mod-api); sobald Modmee die gekauften Styles
+  dort liest, bleiben sie an.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
   sie kommen sich auch nicht in die Quere.
 - **Andere Mods, die die Textsuche des Spiels hooken** (und andere Hooks anderer Mods), werden verkettet, nicht

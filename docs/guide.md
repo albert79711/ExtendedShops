@@ -572,7 +572,7 @@ folders (since 1.1.0; the first start of 1.1.0 moves the files of earlier versio
 | `ExtendedShops.ini` | Settings |
 | `ExtendedShops.log`, `ExtendedShops.previous.log` | Log of this and the last session: its header, the mod's core and every warning and error. **Please attach it to bug reports.** |
 | folder `logs\` | One log per part of the mod (`shop`, `styles`, `random`, `convert`, `fit`, `ui`, `update`, `dev`, `reload`, `install`), `summary.txt` (counts and codes of the session), `install_check.txt` (the result of the install check, as on the menu's Status page), `archive\` (older logs, deleted after 14 days). See [Logs](#logs) |
-| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about), `ModmeeSkips.txt` (pieces of Modmee's look the mod put into Modmee's `skip=` list because they took the place of a style you bought; taken out again once that style is gone) |
+| folder `data\` | What you made: `KeptStyles.txt` (NPC styles you bought, per character, for putting them back on after loading), `category_fixes.txt` and `copy_check.txt` (your sorting from the Sort & check page), `TattooCameras.txt` (the cameras you picked for NPC tattoos), `RandomLookBackup.txt` and `UnderwearBackup.txt` (your own look while the random look or underwear mode is on, so it comes back even after a crash), `UnderwearLook.txt` (the underwear sets for the random look), `install_check_seen.txt` (the clashing mods the install check has already told you about) |
 | folder `converter\` | The converter that fits styles to your body: `esconvert.exe`, `ExtendedShops Converter.exe` (fits them without the game), `convert_models.txt` (the models it converts), `game_folder.txt` (the game folder, for the converter window), `converted.txt`, `convert_*.txt` (what it fitted, its progress and errors), `convert_tidy.request` (after a finished run: unlisted fitted files are deleted at the next start), `reported_styles.txt` (styles you reported as looking wrong), `body_fit_running.txt`, `body_fit_paused.txt` and `body_fit_unclear_ends.txt` (the crash guard: converted styles in use, switched off after a crash, sessions that ended unseen) and the folder `converted\` with the fitted files and `copies\` with the copies of styles for the other body |
 | folder `cache\` | What the mod learned from the game while you played (`catalog.txt` with shop lists and items, `hair_kit_models.txt`, ...). Made again when deleted |
 | folder `reports\` | Written for you to read or send: `ExtendedShops_report_<time>.zip` and `ExtendedShops_worn_styles.txt` from the About page, `exports\ExtendedShops_sorting_<time>.txt` from the Sort & check page |
@@ -615,7 +615,7 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
 
 <img src="images/readme/section-other-mods.jpg" alt="Other mods" width="100%">
 
-- **Character editors and trainers** (for example the Modmee Character Editor): work side by side. ExtendedShops
+- **Character editors and trainers**: work side by side. ExtendedShops
   puts its styles on only at fixed moments (loading a save, switching characters, buying one) and never checks on a
   timer whether they are still on. When another mod or the game changes your look afterwards, that look stays: the
   NPC styles it takes off simply stay off. When another mod puts a look on you (a wardrobe or inventory menu, for
@@ -623,6 +623,20 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   fills with something of its own belongs to that mod from then on, also after loading the save: ExtendedShops no
   longer puts its style there and keeps looking after all other spots. The style stays yours; put it on or buy it in a
   shop again and the spot is ExtendedShops' again.
+- **Protagonist Swap** (play as another story character in place of Lucia or Jason): works with these settings in
+  its F5 menu, under the character:
+  - **Body: Lucia's own** (or Jason's own): their body in the character's look. With **Body: theirs** Protagonist Swap does not
+    use the game's wardrobe, barber and shops at all, so nothing can be bought or previewed there.
+  - **Wardrobe: On**. With Off, Protagonist Swap keeps its menu's outfit on and the shops' previews don't show.
+  - After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
+    autosave). Only then do the wardrobe and the shops work for the new character.
+
+  Bought styles go back on right after a character is picked and stay on through saving and loading. When the
+  character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
+  page of the mod's menu).
+- **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own
+  saved look back on, so a style bought while it dresses you can come off again. ExtendedShops offers the
+  [mod API](#mod-api) for this; once Modmee reads the bought styles from it, they stay on.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.

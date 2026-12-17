@@ -13,7 +13,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 - No bald preview on the first NPC hairstyle looked at
 - "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
-- New hairstyle "ExtendedShops Logo" in the barber's Special tab: the letters ES twisted from hair, for Jason and Lucia
+- New hairstyle "ExtendedShops Logo" in the barber's Special tab: a huge ES of hair standing on the head, for Jason and Lucia
 - Less stutter in shop tabs
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
@@ -38,10 +38,9 @@ Restart needed: no
 - Make-up and nails another mod put on you are no longer taken off in a shop
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
+- Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
-- Styles you bought stay on with Modmee: its own piece in the same place is left out of its look
-- Styles you bought with Modmee stay on after loading a save
 
 ### Shops
 

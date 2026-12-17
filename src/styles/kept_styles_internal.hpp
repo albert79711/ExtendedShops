@@ -112,17 +112,6 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
 extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
-// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
-// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot (kept_styles_look_loss.cpp).
-bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other);
-// Modmee (kept_styles_modmee.cpp): its pieces that took the slot of bought styles go into its ini's skip list; false
-// when Modmee is not installed. The second takes out again what the mod put in once no bought style is in that slot.
-bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs);
-void drop_modmee_skips_without_bought_style();
-// After the mod dressed the lead: the pieces the bought styles put out of the look (Modmee's hairstyle under a bought
-// one, its make-up under a bought make-up) go into Modmee's skip list too, else Modmee puts its whole look back on at
-// once and takes the bought styles off (Nico 12-17, Vicki: everything bought gone after a load)
-void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
@@ -999,6 +988,7 @@ void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+void dress_after_look_swap(EntityHandle ped, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);
@@ -1032,7 +1022,6 @@ namespace extshops {
 EntityHandle player_ped(const vise::Host& host);
 extern int g_start_refresh;
 extern std::vector<uint32_t> g_hair_before_load;
-extern std::vector<uint32_t> g_look_before_load;
 EntityHandle companion_ped(uint32_t& model);
 EntityHandle companion_ped(uint32_t& model);
 

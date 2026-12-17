@@ -14,6 +14,7 @@
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
+#include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
 
@@ -72,20 +73,14 @@ void watch_price_range_research()
 
 void save_kept_list_if_changed()
 {
-    if (g_since_save < 2.0)
-        return;
-    g_since_save = 0.0;
-    bool saved = false;
-    {
+    if (g_since_save >= 2.0) {
+        g_since_save = 0.0;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_dirty) {
             g_dirty = false;
             save_locked();
-            saved = true;
         }
     }
-    if (saved) // the bought styles changed: Modmee's pieces whose slot is free again go back into its look
-        drop_modmee_skips_without_bought_style();
 }
 
 void note_loading_change(bool loading)
@@ -152,6 +147,44 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
         return true;
     }
     return false;
+}
+
+namespace {
+
+// The lead's head as last seen on the same ped, to notice a swap mod's new look in the running game.
+struct LookSwapWatch {
+    EntityHandle ped{};
+    uint32_t head = 0;
+};
+LookSwapWatch g_look_swap;
+
+} // namespace
+
+// A swap mod (Protagonist Swap's F5 menu) gives the lead another character's look while the game runs: the ped stays,
+// only the head and the look change, and the game does not dress from the inventory. That counts as the mod's own
+// event like a load (Nico 2026-12-17): the bought styles go on again once it is quiet.
+void dress_after_look_swap(EntityHandle ped, bool loading)
+{
+    if (loading || !ped.valid() || !(ped == g_look_swap.ped)) {
+        g_look_swap = {ped, 0};
+        return;
+    }
+    if (g_state != Dress::Idle || g_dressing.load() || g_random_on.load() || shop_menu_open())
+        return;
+    const uint32_t head = worn_head_kit(ped);
+    if (!head || head == g_look_swap.head)
+        return;
+    const uint32_t before = g_look_swap.head;
+    g_look_swap.head = head;
+    if (!before)
+        return;
+    log("look swap: the lead's head changed from %08X to %08X while the game ran (another mod gave them another "
+        "look): dressing again once it is quiet",
+        before, head);
+    g_after_load = true;
+    g_state = Dress::Settling;
+    g_waited = 0.0;
+    g_retries_left = kMaxRetries;
 }
 
 bool run_dressing_timers(EntityHandle ped, uint32_t model)
