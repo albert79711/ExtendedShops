@@ -1865,13 +1865,25 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
         took = g_preview_off;
     }
     forget_remove_tile_preview();
+    // Bought is what the inventory holds or what the mod keeps for the character: a kept NPC hairstyle the dressing
+    // put on has no count in the inventory (Nico 12-17: only looked at Remove Mod Hairstyles, left the barber bald)
+    std::vector<uint32_t> kept;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (const auto it = g_kept.find(model); it != g_kept.end())
+            kept = it->second;
+    }
     std::vector<uint32_t> on, parts;
     const uint32_t inventory = g_inventory.load(std::memory_order_relaxed);
+    const bool inventory_ready = inventory && inventory_calls_ready();
     size_t missing = 0;
-    if (ped_worn_kits(ped, on, parts) && inventory && inventory_calls_ready())
-        for (uint32_t kit : took)
-            if (inventory_item_count(inventory, kit) && !wears(on, parts, kit))
+    if (ped_worn_kits(ped, on, parts))
+        for (uint32_t kit : took) {
+            const bool owned = std::find(kept.begin(), kept.end(), kit) != kept.end() ||
+                               (inventory_ready && inventory_item_count(inventory, kit));
+            if (owned && !wears(on, parts, kit))
                 ++missing;
+        }
     if (!missing) {
         log("a remove tile was looked at but not bought: the shop has closed, nothing it took off is missing");
         return false;
