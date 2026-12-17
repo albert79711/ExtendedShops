@@ -10,6 +10,9 @@ detection name under the table in the release notes; the name says which vendor 
 - No hidden `cmd /c ping ... & del` to delete the uninstaller's copy in `%TEMP%` after it exits (the next start of
   the Setup or uninstaller removes it).
 - No hidden `powershell -Command`: VISE's zip is unpacked with Windows' own `tar.exe` only.
+- No hidden command shell: VISE's own installer (`Install-VISE.cmd`) runs in a minimized window the player can see.
+- No second program inside: the uninstaller is a copy of the Setup itself (it removes when its file name says
+  Uninstall). The mod's files inside are stored with their SHA-256 and checked before they are written.
 - A normal Windows app header: version info with InternalName and Comments, manifest (`asInvoker`), PE checksum,
   terminal-server aware, a debug directory.
 - No packer, no compression of the payload, no obfuscation: every file inside stays readable for a scanner.
@@ -47,8 +50,8 @@ Long version (mail or free text field):
 > What it does, all shown in its window and only after the user clicks Install:
 > - finds the game runner folders on the PC (a list of known folder names, and the running game process),
 > - copies the user's save files into %LOCALAPPDATA%\ExtendedShops\Save backups before it changes anything,
-> - writes the mod's files (an .asi plugin, a converter .exe, pictures) and an uninstaller into the chosen folder and
->   registers the uninstaller under HKCU "Apps & features",
+> - writes the mod's files (an .asi plugin, a converter .exe, pictures) and a copy of itself as uninstaller into the
+>   chosen folder and registers that under HKCU "Apps & features",
 > - optionally downloads the VISE loader from its official GitHub release, verifies every file against the
 >   release's SHA256SUMS.txt and runs VISE's own installer script,
 > - checks GitHub for a newer Setup and starts it only after the user agrees (SHA-256 checked).

@@ -17,6 +17,7 @@
 #include "game/game_call_mark.hpp"
 #include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
+#include "dev/sound_probe.hpp"
 #include "game/frontend_sound.hpp"
 #include "game/mod_files.hpp"
 #include "game/process_end.hpp"
@@ -37,7 +38,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1222";
+constexpr const char* kVersion = "1.2.2-dev.1251";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -742,6 +743,7 @@ void VISE_CALL on_tick(void*, double dt)
     extshops::game_dump_tick(dt);
     extshops::tick_step("menu sounds");
     extshops::menu_sound_tick(g_dir, dt);
+    extshops::sound_probe_tick(dt);
     extshops::store_trace_tick(dt);
     extshops::tick_step("converter");
     extshops::convert_tick(dt);
@@ -1185,6 +1187,9 @@ void configure_menu_sounds(const extshops::RuleSettings& s)
     }
     extshops::frontend_sound_configure(g_image_base, &log_ui);
     extshops::menu_sound_configure(m, &log_ui);
+    // Research: which sounds the game's own menus play (dev/sound_probe.hpp).
+    extshops::sound_probe_enable(
+        s.developer && GetPrivateProfileIntW(L"Developer", L"sound_probe", 1, g_ini.c_str()) != 0, &log_ui);
 }
 
 // developer=1 only: [Developer] update_test_folder stands in for GitHub's releases (update_test_source.hpp), so the

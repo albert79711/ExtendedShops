@@ -14,9 +14,11 @@ usage: pack_payload.py <payload folder> <out file>
     plugins/ExtendedShops/logo.png
 (the CI release folder dist/bin is exactly that).
 
-Format (little endian): b"ESPK", u32 file count, then per file:
-    u16 path length, path (UTF-8, backslashes), u32 size, data
+Format (little endian): b"ESP2", u32 file count, then per file:
+    u16 path length, path (UTF-8, backslashes), u32 size, 32 bytes SHA-256 of the data, data
+The Setup checks every file against its SHA-256 at start (a damaged download) and after writing it.
 """
+import hashlib
 import os
 import struct
 import sys
@@ -39,7 +41,7 @@ def main() -> int:
     if not any(rel.lower().endswith("extendedshops.asi") for rel, _ in files):
         raise SystemExit(f"{root} has no ExtendedShops.asi: wrong payload folder?")
     with open(out, "wb") as f:
-        f.write(b"ESPK")
+        f.write(b"ESP2")
         f.write(struct.pack("<I", len(files)))
         for rel, full in files:
             path = rel.encode("utf-8")
@@ -47,6 +49,7 @@ def main() -> int:
             f.write(struct.pack("<H", len(path)))
             f.write(path)
             f.write(struct.pack("<I", len(data)))
+            f.write(hashlib.sha256(data).digest())
             f.write(data)
             print(f"  {rel} ({len(data)} bytes)")
     print(f"packed {len(files)} files into {out}")

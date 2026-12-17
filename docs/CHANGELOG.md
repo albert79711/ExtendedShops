@@ -52,6 +52,10 @@ Restart needed: no
 ### Updates and Setup
 
 - The Setup shows where it found each runner's saves, and **Change save folder** lets you pick another folder
+- The Setup shows an Overview before it installs: every other mod in the runner folder and whether it works with
+  ExtendedShops, and what is in the way (the game still running, no write access, too little space)
+- The Setup shows when a newer VISE is out and can update it
+- The Setup checks its own files before it installs them
 
 ### Bug Fixes
 
