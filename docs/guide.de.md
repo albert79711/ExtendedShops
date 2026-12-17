@@ -624,7 +624,9 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Charakter-Editoren und Trainer** (zum Beispiel der Modmee Character Editor): laufen nebeneinander. ExtendedShops
   zieht seine Styles nur zu festen Zeitpunkten an (Spielstand laden, Figur wechseln, einen Style kaufen) und prüft nie
   in Abständen, ob sie noch an sind. Ändert danach ein anderer Mod oder das Spiel dein Aussehen, bleibt es so: Die
-  NPC-Styles, die dabei abgenommen werden, bleiben einfach weg. Zieht der andere Mod dich über die Umzieh-Natives des Spiels um, zieht ExtendedShops seine
+  NPC-Styles, die dabei abgenommen werden, bleiben einfach weg. Legt ein anderer Mod dir einen Look an (ein Kleider-
+  oder Inventar-Menü, zum Beispiel für eine Brille), bleiben deine gekauften Styles überall dort an, wo sein Look den
+  Platz frei lässt. Zieht der andere Mod dich über die Umzieh-Natives des Spiels um, zieht ExtendedShops seine
   Styles für den Rest der Sitzung auch zu diesen Zeitpunkten nicht mehr an und zeigt einen kurzen Hinweis. Mit
   `other_look_mods=0` zieht ExtendedShops zu diesen Zeitpunkten trotzdem an.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und

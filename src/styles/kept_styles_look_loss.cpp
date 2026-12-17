@@ -10,7 +10,8 @@
 // player wears with the last check and writes one line when that changed. Nothing runs while no event came, and an
 // unchanged look writes nothing. A look the game chose stays as it is (CLAUDE.md). After another mod's look the styles
 // it took off go back on where its look left their slot empty (issue 309: glasses put on by a VISE plugin took the
-// bought hairstyle with them); a style of its own in that slot stays.
+// bought hairstyle with them); a style of its own in that slot stays. They go into that mod's look before the game
+// applies it (before_other_mod_look); the check after it is the fallback for a style that was not loaded then.
 #include "styles/kept_styles_internal.hpp"
 #include "dev/recorder.hpp"
 #include "game/game_call_mark.hpp"
@@ -138,8 +139,26 @@ void put_back_where_slot_is_empty(EntityHandle ped, uint32_t model, const std::v
              {{"by", by}, {"back", back.empty() ? "-" : styles_text(back)}});
     if (back.empty())
         return;
-    g_leave_off_once[model] = filled;
+    kept_styles_parts::g_leave_off_once[model] = filled;
     g_redress_asked = true;
+}
+
+// Items put into outfit collections outside a style shop lately: what another mod chose for its look.
+struct ChosenLook {
+    uint32_t coll = 0;
+    std::vector<uint32_t> items;
+};
+SafeMutex g_chosen_mutex;
+ChosenLook g_chosen[8]; // the last collections filled, oldest overwritten first
+size_t g_chosen_next = 0;
+
+std::vector<uint32_t> chosen_items_of(uint32_t coll)
+{
+    std::lock_guard<SafeMutex> g(g_chosen_mutex);
+    for (const ChosenLook& c : g_chosen)
+        if (c.coll == coll)
+            return c.items;
+    return {};
 }
 
 void tell_back(const std::vector<uint32_t>& back, const std::string& cause, int clock)
@@ -193,6 +212,72 @@ void on_player_look_call(const char* native, const uint64_t* args, int count, co
             note_player_look_event(native, by);
             return;
         }
+}
+
+void note_other_look_item(uint32_t coll, uint32_t item)
+{
+    std::lock_guard<SafeMutex> g(g_chosen_mutex);
+    for (ChosenLook& c : g_chosen)
+        if (c.coll == coll) {
+            if (!holds(c.items, item) && c.items.size() < 64)
+                c.items.push_back(item);
+            return;
+        }
+    ChosenLook& c = g_chosen[g_chosen_next++ % std::size(g_chosen)];
+    c.coll = coll;
+    c.items.assign(1, item);
+}
+
+// Arguments of MISC::_FORCE_APPLY_OUTFIT_(AND_OVERRIDES_)FROM_COLLECTION_TO_PED: collection, cell, ped (two cells), ...
+void before_other_mod_look(const uint64_t* args, int count, const char* by)
+{
+    if (!args || count < 4 || g_dressing.load(std::memory_order_relaxed) || !outfit_calls_ready())
+        return;
+    if (args[2] != g_player_lo.load(std::memory_order_relaxed) ||
+        args[3] != g_player_hi.load(std::memory_order_relaxed))
+        return;
+    const uint32_t coll = static_cast<uint32_t>(args[0]);
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    if (!coll || !model)
+        return;
+    std::vector<uint32_t> kits = kept_of(model);
+    kept_styles_parts::filter_by_save(model, kits, false);
+    const std::vector<uint32_t> chosen = chosen_items_of(coll);
+    const std::vector<uint32_t> own_hair = own_hair_to_put_back(model);
+    size_t in = 0, filled = 0, failed = 0;
+    std::string in_list;
+    for (uint32_t kit : kits) {
+        // Taking a style out tells whether the look holds it already (then it goes straight back in)
+        if (remove_collection_item(coll, kit)) {
+            insert_kit(coll, kit);
+            continue;
+        }
+        AppearanceItem a{};
+        if (describe(kit, a) &&
+            std::any_of(chosen.begin(), chosen.end(), [&](uint32_t c) { return fills_slot_of(kit, a, c); })) {
+            ++filled;
+            continue;
+        }
+        if (a.group == StyleGroup::Hair && a.sub_page == 0)
+            for (uint32_t k : own_hair)
+                remove_collection_item(coll, k);
+        if (!insert_kit(coll, kit)) {
+            ++failed; // not in the game's kit store now: the check after the look puts it back
+            continue;
+        }
+        ++in;
+        char k[12];
+        std::snprintf(k, sizeof k, " %08X", kit);
+        in_list += k;
+    }
+    char look[12];
+    std::snprintf(look, sizeof look, "%08X", coll);
+    if (in || failed)
+        log_info(LogArea::Styles,
+                 "another mod's look for the player: " + std::to_string(in) +
+                     " bought styles put into it where it left the slot empty, " + std::to_string(filled) +
+                     " stay out (its own style in their slot), " + std::to_string(failed) + " not loaded now",
+                 {{"by", by}, {"look", look}, {"in", in_list.empty() ? "-" : in_list}});
 }
 
 void forget_look_baseline()

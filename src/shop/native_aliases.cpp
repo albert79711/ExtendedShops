@@ -1274,8 +1274,12 @@ void detour(NativeCallContext* c)
     // Every native that changes what a ped wears: an event for the "why did the bought styles leave" line. Noted
     // before the call: the check waits for quiet anyway, and a call that runs long (a scene outfit, 2026-12-16
     // 07:59:14) was missing from the log when noted after it.
-    if (g_look_site[I] && c->arg_count > 0 && c->args && !is_own_code(caller))
-        on_player_look_call(kAliasSites[I].name, c->args, c->arg_count, other_caller(caller));
+    if (g_look_site[I] && c->arg_count > 0 && c->args && !is_own_code(caller)) {
+        const char* by = other_caller(caller);
+        on_player_look_call(kAliasSites[I].name, c->args, c->arg_count, by);
+        if (by && std::strncmp(kAliasSites[I].name, "MISC::_FORCE_APPLY_OUTFIT", 25) == 0)
+            before_other_mod_look(c->args, c->arg_count, by);
+    }
     const uint32_t watched = watched_key_in(c);
     call_with_alias(I, c);
     if (watched)

@@ -247,6 +247,7 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
     if (g_dressing.load(std::memory_order_relaxed) || !coll || !kit || !outfit_calls_ready())
         return;
     if (!in_style_shop()) {
+        note_other_look_item(coll, kit);
         static std::atomic<int> lines{0};
         if (lines.fetch_add(1) < 10)
             log("the game fills an outfit collection outside a style shop (collection %08X, item %08X): left as it is",

@@ -47,8 +47,10 @@ when the work touches one of them.
   hook checks the first bytes of its target first.
 - Shop items follow the game's own flow (buy, mark, save, remove), no separate paths of the mod's own.
 - The mod puts its styles on only at its own events (load, character switch, purchase, its own dressing and the one
-  check a moment after it). Nothing checks on a timer whether they are still on; a look the game, a shop or another
-  mod sets afterwards stays (Nico 2026-12-15). The game keeps them on only through the inventory. A kit that must be
+  check a moment after it). Nothing checks on a timer whether they are still on; a look the game or a shop sets
+  afterwards stays (Nico 2026-12-15). Another mod's look keeps what it put in, but bought styles whose slot it left
+  empty go into it before it is applied, else back on right after (issue 309, Nico 2026-12-17). The game keeps them on
+  only through the inventory. A kit that must be
   put on anew stays on until the look holding it is applied again (`g_renew_on_apply`): never take styles off first
   and wait for a load.
 - Never drop a feature or content to get around a bug.
