@@ -163,7 +163,7 @@ LookSwapWatch g_look_swap;
 // A swap mod (Protagonist Swap's F5 menu) gives the lead another character's look while the game runs: the ped stays,
 // only the head and the look change, and the game does not dress from the inventory. That counts as the mod's own
 // event like a load (Nico 2026-12-17): the bought styles go on again once it is quiet.
-void dress_after_look_swap(EntityHandle ped, bool loading)
+void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
 {
     if (loading || !ped.valid() || !(ped == g_look_swap.ped)) {
         g_look_swap = {ped, 0};
@@ -176,6 +176,7 @@ void dress_after_look_swap(EntityHandle ped, bool loading)
         return;
     const uint32_t before = g_look_swap.head;
     g_look_swap.head = head;
+    use_lists_of_face(model, head);
     if (!before)
         return;
     log("look swap: the lead's head changed from %08X to %08X while the game ran (another mod gave them another "
