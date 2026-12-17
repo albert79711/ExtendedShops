@@ -652,6 +652,8 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
     erscheinen nicht.
   - Nach dem Wählen einer Figur oder dem Ändern von Body einmal speichern und diesen Spielstand unter **Spiel laden**
     laden („Fortsetzen“ lädt den Autosave). Erst dann gehen Kleiderschrank und Shops für die neue Figur.
+  - Immer nur eine Figur wählen und etwa eine Sekunde warten, bis der Wechsel fertig ist: mehrere schnell
+    hintereinander können das Spiel in Protagonist Swap abstürzen lassen ([Bekannte Probleme](#bekannte-probleme)).
 
   Gekaufte Styles, die des Mods und die des Spiels, kommen auf die gewählte Figur und bleiben beim Speichern und Laden
   an: sie gehören Jason oder Lucia, egal wen du spielst. Die Entfernen-Kacheln beim Friseur geben der gespielten
@@ -682,6 +684,9 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
 - **Einzelne Styles sehen noch falsch aus.** Der Konverter passt die NPC-Styles und die Styles der anderen Figur an
   Jason und Lucia an, und fast alle sitzen inzwischen. Ein paar einzelne noch nicht: Haare können schweben oder
   durchragen, oder ein Grill sitzt an der falschen Stelle.
+- **Protagonist Swap: das Spiel kann abstürzen, wenn du in seinem F5-Menü schnell hintereinander Figuren wählst.**
+  Das kommt von Protagonist Swap, nicht von ExtendedShops (das Spiel hält an, während Protagonist Swap die letzte Wahl
+  noch lädt). Warte etwa eine Sekunde, bis die Figur gewechselt hat, bevor du die nächste wählst.
 
 <a name="sortieren-helfen"></a>
 
