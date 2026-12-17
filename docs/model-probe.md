@@ -76,6 +76,6 @@ is named by its name hash from its piece. With another face from a look mod abou
 lead's own face they are exactly as before.
 
 Once the body controls stay the same for a second after a change (a face mod takes about a second to set a face),
-the probe writes the settled face to `dev\played_face.txt` (overwritten each time): every bone of the body piece by
-name hash, with its rotation, position and size in the ped's space. That is the input the converter will deform the
-shared base head with.
+the probe writes the settled face to `dev\played_face.txt` (the latest) and `dev\played_face_<head kit>.txt` (one
+per head): every bone of the body piece by name hash, with its rotation, position and size in the ped's space. That
+is the input the converter will deform the shared base head with.

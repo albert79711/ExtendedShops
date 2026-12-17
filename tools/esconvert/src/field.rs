@@ -95,6 +95,20 @@ pub fn paired_distances(a: &Head, b: &Head) -> Vec<f64> {
     a.keys.iter().enumerate().filter_map(|(i, k)| by_key.get(k.as_slice()).map(|&j| d2(&a.pos[i], &b.pos[j]).sqrt() * 1000.0)).collect()
 }
 
+impl Head {
+    /// This head with every vertex moved as the vertex of the same key moves from `from` to `to` (three heads of
+    /// one layout): a lead's head given the change a played face makes to the shared base head (face.rs).
+    pub fn moved(&self, from: &Head, to: &Head) -> Head {
+        let mut by_key: HashMap<&[u8], usize> = HashMap::new();
+        for (i, k) in from.keys.iter().enumerate() { by_key.entry(k.as_slice()).or_insert(i); }
+        let pos = self.pos.iter().zip(&self.keys).map(|(p, k)| match by_key.get(k.as_slice()) {
+            Some(&j) => [0, 1, 2].map(|c| p[c] + to.pos[j][c] - from.pos[j][c]),
+            None => *p,
+        }).collect();
+        Head { pos, keys: self.keys.clone() }
+    }
+}
+
 /// Uniform grid over the source head's vertices for nearest-neighbour queries.
 struct Grid {
     cell: f64,

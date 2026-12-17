@@ -256,22 +256,28 @@ void write_skeleton(const Seen& s, const std::string& why, bool all)
     std::fclose(f);
 }
 
-// The settled face (its body controls the same for a second): every body bone in the ped's space, the converter's
-// future input for a face other than the lead's own (docs/model-probe.md). Overwritten each time.
-void write_played_face(const Seen& s)
+// The worn head kit (category 378AD10C): names the face's file, so a lead's own face and a foreign one both stay.
+uint32_t worn_head_kit(const Seen& s)
 {
-    SkeletonReading r;
-    if (!ped_skeleton_pose({s.ped_lo, s.ped_hi}, r))
-        return;
-    const std::wstring path = mod_file(ModPlace::Dev, L"played_face.txt");
+    constexpr uint32_t kHeadCategory = 0x378AD10C;
+    for (uint32_t kit : s.kits)
+        if (kit_category(kit) == kHeadCategory)
+            return kit;
+    return 0;
+}
+
+void write_face_file(const Seen& s, const SkeletonReading& r, const wchar_t* name)
+{
+    const std::wstring path = mod_file(ModPlace::Dev, name);
     FILE* f = _wfopen(path.c_str(), L"w");
     if (!f)
         return;
     SYSTEMTIME t;
     GetLocalTime(&t);
     const uint32_t body = std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size()));
-    std::fprintf(f, "# played face %02u:%02u:%02u  model %08X  character %08X  controls %zu  body bones %u\n", t.wHour,
-                 t.wMinute, t.wSecond, s.model, s.character, s.controls.size(), body);
+    std::fprintf(
+        f, "# played face %02u:%02u:%02u  model %08X  character %08X  head kit %08X  controls %zu  body bones %u\n",
+        t.wHour, t.wMinute, t.wSecond, s.model, s.character, worn_head_kit(s), s.controls.size(), body);
     std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
     for (uint32_t i = 0; i < body; ++i) {
         const BonePose& b = r.bones[i];
@@ -283,7 +289,21 @@ void write_played_face(const Seen& s)
         std::fprintf(f, "\n");
     }
     std::fclose(f);
-    log("dev: model probe: settled face written (%u body bones) -> dev\\played_face.txt", body);
+}
+
+// The settled face (its body controls the same for a second): every body bone in the ped's space, the converter's
+// input for a face other than the lead's own (docs/model-probe.md). played_face.txt is the latest,
+// played_face_<head kit>.txt one per head.
+void write_played_face(const Seen& s)
+{
+    SkeletonReading r;
+    if (!ped_skeleton_pose({s.ped_lo, s.ped_hi}, r))
+        return;
+    wchar_t per_head[48];
+    std::swprintf(per_head, 48, L"played_face_%08X.txt", worn_head_kit(s));
+    write_face_file(s, r, L"played_face.txt");
+    write_face_file(s, r, per_head);
+    log("dev: model probe: settled face written (head kit %08X) -> dev\\played_face.txt", worn_head_kit(s));
 }
 
 void write_block(const Seen& s, const std::string& why)
