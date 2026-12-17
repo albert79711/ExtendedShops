@@ -81,6 +81,8 @@ Restart needed: no
 - **Fitting Styles**
   - Fixed the game crashing in shops on runners that load the game another way (e.g. CNF): after such a crash the
     copies for the other character pause instead
+  - Fixed "game folder not found" when the runner sits in a folder inside the game folder (e.g. LarpCity's
+    larpmod\bin): fitting could not start
 - **Other mods**
   - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
   - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its

@@ -146,21 +146,19 @@ void ini_set(const wchar_t* key, const std::wstring& v)
 bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 // The game folder (holds packs.rpf): [Convert] game_folder, else the folder of the module the game image came
-// from, else the usual install places on every drive.
+// from or of the runner's exe and the folders above them, else the usual install places on every drive.
 std::wstring find_game(uintptr_t base)
 {
     wchar_t buf[MAX_PATH] = {};
     GetPrivateProfileStringW(L"Convert", L"game_folder", L"", buf, MAX_PATH, g_ini.c_str());
     if (std::wstring g = with_slash(buf); has_packs(g))
         return g;
-    if (base) {
+    // the game image's module first (0: none known, then that entry asks the exe as well), then the runner's exe
+    for (const HMODULE module : {reinterpret_cast<HMODULE>(base), HMODULE{nullptr}}) {
         wchar_t m[MAX_PATH] = {};
-        if (GetModuleFileNameW(reinterpret_cast<HMODULE>(base), m, MAX_PATH)) {
-            std::wstring g = m;
-            g = g.substr(0, g.find_last_of(L"\\/") + 1);
-            if (has_packs(g))
+        if (GetModuleFileNameW(module, m, MAX_PATH))
+            if (std::wstring g = find_game_above(m); !g.empty())
                 return g;
-        }
     }
     return find_game_on_drives();
 }
