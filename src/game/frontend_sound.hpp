@@ -26,6 +26,10 @@ const char* frontend_sound_result_name(FrontendSoundResult r);
 // Tick thread only.
 FrontendSoundResult play_frontend_sound(uint32_t set_hash, uint32_t sound_hash);
 
+// Any thread: hands {set, sound} to the game's menu feedback slot, the way a menu layout's feedback sound does; the
+// game's interface update plays it (also in the pause menu). False when the slot is not known in this build.
+bool trigger_menu_feedback_sound(uint32_t set_hash, uint32_t sound_hash);
+
 // Tick thread: stops sounds that still play after a few seconds (a looping sound never keeps going).
 void frontend_sound_tick();
 

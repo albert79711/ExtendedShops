@@ -17,7 +17,8 @@
 
 namespace extshops {
 
-void sound_probe_enable(bool on, void (*log)(const std::string&));
+// `on`: the whole sound research; `menu_on`: only the menus' sound call (set and sound of each).
+void sound_probe_enable(bool on, bool menu_on, void (*log)(const std::string&));
 
 // install_hooks: the four watch hooks, when enabled.
 HookTally hook_sound_probe(uintptr_t image_base, std::string& details);

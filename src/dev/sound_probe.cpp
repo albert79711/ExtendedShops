@@ -39,11 +39,17 @@ constexpr uint8_t kPlayByNameCode[] = {0x41, 0x56, 0x56, 0x57, 0x55, 0x53, 0x48,
                                        0xEC, 0x40, 0x4C, 0x8D, 0x74, 0x24, 0x3C};
 constexpr uint32_t kPlayByNameReturn = 0x014A558Au; // its call of the sound start
 
+constexpr uint32_t kMenuSoundRva = 0x01D28D60u; // (player, set hash, sound hash, ...): the menus' sounds
+constexpr uint8_t kMenuSoundCode[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                      0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x48};
+
+using MenuSoundFn = uint64_t (*)(void*, uint32_t, uint32_t, uint32_t, uint8_t, float);
 using SetLookupFn = void (*)(void**, uint32_t);
 using PlayByNameFn = uint32_t (*)(uint32_t, void**, void*, int32_t);
 using MetadataOfFn = void* (*)(void*, uint32_t, uint32_t);
 using ReferenceOfFn = void (*)(void*, uint32_t*, uint32_t);
 using SoundStartFn = void (*)(void*, void*, void*, void*, int32_t, uint8_t);
+MenuSoundFn g_orig_menu_sound = nullptr;
 SetLookupFn g_orig_set_lookup = nullptr;
 PlayByNameFn g_orig_play_by_name = nullptr;
 MetadataOfFn g_orig_metadata_of = nullptr;
@@ -51,6 +57,7 @@ ReferenceOfFn g_orig_reference_of = nullptr;
 SoundStartFn g_orig_sound_start = nullptr;
 
 bool g_on = false;
+bool g_menu_on = false; // only the menus' sound call (cheap: a few calls per press)
 uintptr_t g_base = 0;
 void (*g_log)(const std::string&) = nullptr;
 
@@ -79,6 +86,16 @@ thread_local LastSet t_last_set;
 thread_local uint32_t t_play_name = 0; // the name hash of the play-by-name call running on this thread
 // The mod's tick: while it stands still (LarpCity's pause menu) every start is kept, not only new ones.
 std::atomic<uint64_t> g_last_tick_ms{0};
+
+struct MenuSoundCall {
+    uint32_t set, sound, caller;
+    uint64_t at_ms;
+    bool tick_stood;
+};
+constexpr size_t kMenuCalls = 600;
+MenuSoundCall g_menu_calls[kMenuCalls];
+std::atomic<size_t> g_menu_call_count{0};
+size_t g_menu_named = 0;
 
 struct Start {
     uintptr_t meta;
@@ -163,6 +180,19 @@ SetSeen g_sets_seen[kSetsSeen];
 std::atomic<size_t> g_sets_seen_count{0};
 size_t g_sets_named = 0;
 std::atomic<uint64_t> g_set_keys[kTable];
+
+uint64_t detour_menu_sound(void* player, uint32_t set_hash, uint32_t sound_hash, uint32_t a, uint8_t b, float volume)
+{
+    const GameCallMark mark("sound probe", "detour_menu_sound");
+    const uint64_t now = GetTickCount64();
+    const uint64_t last_tick = g_last_tick_ms.load(std::memory_order_relaxed);
+    const size_t i = g_menu_call_count.fetch_add(1);
+    if (i < kMenuCalls)
+        g_menu_calls[i] = {set_hash, sound_hash,
+                           static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_base),
+                           now, last_tick && now - last_tick > 200};
+    return g_orig_menu_sound(player, set_hash, sound_hash, a, b, volume);
+}
 
 void detour_set_lookup(void** reference, uint32_t set_hash)
 {
@@ -329,18 +359,22 @@ void name_start(const Start& st)
 
 } // namespace
 
-void sound_probe_enable(bool on, void (*log)(const std::string&))
+void sound_probe_enable(bool on, bool menu_on, void (*log)(const std::string&))
 {
     g_on = on;
+    g_menu_on = menu_on;
     g_log = log;
 }
 
 HookTally hook_sound_probe(uintptr_t image_base, std::string& details)
 {
-    if (!g_on)
-        return {};
     g_base = image_base;
     HookTally placed;
+    if (g_menu_on)
+        placed.add(hook_code(image_base, kMenuSoundRva, kMenuSoundCode, sizeof kMenuSoundCode, &detour_menu_sound,
+                             &g_orig_menu_sound, "sound probe: menu sounds (developer)", details));
+    if (!g_on)
+        return placed;
     placed.add(hook_code(image_base, kPlayByNameRva, kPlayByNameCode, sizeof kPlayByNameCode, &detour_play_by_name,
                          &g_orig_play_by_name, "sound probe: play by name (developer)", details));
     placed.add(hook_code(image_base, kSetLookupRva, kSetLookupCode, sizeof kSetLookupCode, &detour_set_lookup,
@@ -358,9 +392,22 @@ void sound_probe_tick(double dt)
 {
     g_last_tick_ms.store(GetTickCount64(), std::memory_order_relaxed);
     static double since = 0.0;
-    if (!g_on || (since += dt) < 1.0)
+    if ((!g_on && !g_menu_on) || (since += dt) < 1.0)
         return;
     since = 0.0;
+    const size_t calls = g_menu_call_count.load();
+    for (; g_menu_named < calls && g_menu_named < kMenuCalls; ++g_menu_named) {
+        const MenuSoundCall& c = g_menu_calls[g_menu_named];
+        const double ago = (GetTickCount64() - c.at_ms) / 1000.0;
+        char line[200];
+        std::snprintf(line, sizeof line, "dev: sound probe: menu sound %.1f s ago%s: set %08X sound %08X from %08X%s",
+                      ago, c.tick_stood ? " (tick stands still)" : "", c.set, c.sound, c.caller,
+                      gui_is_open() ? " (mod window open)" : "");
+        if (g_log)
+            g_log(line);
+    }
+    if (!g_on)
+        return;
     const size_t count = g_start_count.load();
     const size_t upto = count < kStarts ? count : kStarts;
     for (; g_named < upto; ++g_named)
