@@ -31,6 +31,7 @@
 #include "shop/item_marks.hpp"
 #include "dev/anim_probe.hpp"
 #include "dev/start_watch.hpp"
+#include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
 #include "ui/own_tones.hpp"
 
@@ -40,7 +41,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1511";
+constexpr const char* kVersion = "1.2.2-dev.1563";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1518,6 +1519,7 @@ VISE_PLUGIN_SHUTDOWN(const vise_host_api_v1* host)
     extshops::
         body_fit_shutdown(); // the game's own models back into the kit store (a hot reload keeps the game running)
     extshops::gui_stop();
+    extshops::folder_pick_stop();
     extshops::overlay_stop();
     unregister_menu();
     if (g_hooked) {

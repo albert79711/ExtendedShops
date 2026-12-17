@@ -8,6 +8,8 @@
 #include "plugin/plugin_internal.hpp"
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
+#include "game/text.hpp"
+#include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
 #include "ui/own_tones.hpp"
 
@@ -477,6 +479,7 @@ extshops::GuiPage face_popup_page()
 {
     extshops::GuiPage page{"New face", "The styles are not fitted to this face yet.", {}};
     page.popup = true;
+    page.game_shows_through = true;
     extshops::GuiRow headline;
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;
@@ -503,6 +506,64 @@ extshops::GuiPage face_popup_page()
                                    "start it later on the Conversion page of this menu or in ExtendedShops "
                                    "Converter."));
     return page;
+}
+
+// The game folder popup (Nico 12-17): a run was asked for and the mod does not find the game's files; the player picks
+// the folder in Windows' folder picker, opened from here once the window is closed. A wrong pick asks again.
+bool g_folder_popup = false;
+bool g_pick_folder_when_closed = false;
+std::string g_wrong_folder; // the last pick that held no game, shown in the popup
+
+extshops::GuiPage game_folder_popup_page()
+{
+    extshops::GuiPage page{"Game folder", "Fitting styles needs your game files.", {}};
+    page.popup = true;
+    page.game_shows_through = true;
+    extshops::GuiRow headline;
+    headline.kind = extshops::GuiKind::Text;
+    headline.headline = true;
+    headline.label = g_wrong_folder.empty() ? "Game folder not found" : "This is not the game folder";
+    page.rows.push_back(headline);
+    extshops::GuiRow t;
+    t.kind = extshops::GuiKind::Text;
+    t.label = (g_wrong_folder.empty()
+                   ? std::string("To fit the styles to your body, the mod reads them from your game files (packs.rpf) "
+                                 "and could not find the folder they are in.")
+                   : "There is no packs.rpf in " + g_wrong_folder + " or in the folders around it.") +
+              " Pick the folder GTA VI is installed in: the one with packs.rpf or the folder \"game\" in it. It is "
+              "kept, and fitting starts right after.";
+    page.rows.push_back(t);
+    page.rows.push_back(action_row("game_folder_pick", "Pick the game folder",
+                                   "Opens the Windows folder picker over the game. Use the mouse or the keyboard "
+                                   "there."));
+    page.rows.push_back(action_row("game_folder_later", "Not now",
+                                   "Nothing is fitted. \"Start fitting\" on the Conversion page asks again."));
+    return page;
+}
+
+// The folder picker's answer: a good pick starts the run that was asked for, a wrong one opens the popup again
+void take_picked_game_folder()
+{
+    if (g_pick_folder_when_closed && !extshops::gui_shows_window()) {
+        g_pick_folder_when_closed = false;
+        log_line("game folder: the folder picker opens");
+        extshops::folder_pick_open(L"Pick the GTA VI game folder (the one with packs.rpf)");
+    }
+    std::wstring picked;
+    if (!extshops::folder_pick_take(picked))
+        return;
+    if (picked.empty()) {
+        log_line("game folder: the folder picker was closed without a pick");
+    } else if (extshops::convert_use_game_folder(picked)) {
+        g_wrong_folder.clear();
+        menu_message("Game folder: " + extshops::narrow(extshops::convert_game_folder()), "game-folder");
+    } else {
+        g_wrong_folder = extshops::narrow(picked);
+        g_folder_popup = true;
+        g_gui_build_wait = 0.0;
+        extshops::gui_open(false);
+        extshops::gui_set_page(0);
+    }
 }
 
 // "Open changelog": the notes full screen as on GitHub; there X / square or Tab opens the release page itself.
@@ -816,6 +877,13 @@ extshops::GuiPage conversion_page()
                        "priority; you can keep playing. Progress shows here and in the small window. Run it "
                        "again after a game update."));
     }
+    {
+        const std::wstring game = extshops::convert_game_folder();
+        fit.rows.push_back(action_row("conv_game_folder", "Pick the game folder",
+                                      "The folder your game files are read from: " +
+                                          (game.empty() ? std::string("not found") : extshops::narrow(game)) +
+                                          ". Opens the Windows folder picker over the game."));
+    }
     fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
                                   "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
                                   "them again at once and only converts what is missing."));
@@ -845,6 +913,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
         pages.push_back(update_popup_page());
     if (g_face_popup && !setup)
         pages.push_back(face_popup_page());
+    if (g_folder_popup && !setup)
+        pages.push_back(game_folder_popup_page());
 
     {
         // The presets as four pictures side by side, name and points on the picture
@@ -1201,6 +1271,7 @@ void gui_do(const extshops::GuiInput& in)
     if (id == "__closed") {
         g_update_popup = false;
         g_face_popup = 0; // no answer: asked again at the next game start
+        g_folder_popup = false;
         // No message after it (1.0.2, Nico): the setup's last page already says where the settings are
         if (dir == 1 || !g_setup_done)
             finish_setup();
@@ -1362,6 +1433,15 @@ void gui_do(const extshops::GuiInput& in)
             g_face_popup = 0;
             extshops::gui_close();
         }
+    } else if (id == "game_folder_pick" || id == "conv_game_folder") {
+        g_folder_popup = false;
+        g_pick_folder_when_closed = true; // the picker opens once the window is gone (it would cover it)
+        extshops::gui_close();
+    } else if (id == "game_folder_later") {
+        log_line("game folder: not now");
+        g_folder_popup = false;
+        g_wrong_folder.clear();
+        extshops::gui_close();
     } else if (id == "upd_later") {
         log_update("auto-update: popup: later");
         extshops::gui_close();
@@ -1511,6 +1591,24 @@ void ask_about_face(const vise::Host& host, double dt)
     extshops::gui_set_page(0);
 }
 
+// A run asked for with no game folder known: the popup at once over an open window (the player pressed "Start
+// fitting"), else once the player is in the game with no shop menu open.
+void ask_about_game_folder(const vise::Host& host)
+{
+    static bool waiting = false;
+    waiting = extshops::convert_take_game_folder_question() || waiting;
+    if (!waiting || !g_setup_done || extshops::shop_menu_open() || extshops::folder_pick_is_open() ||
+        (!extshops::gui_is_open() && !extshops::player_in_game(host)))
+        return;
+    waiting = false;
+    log_line("game folder popup shown");
+    g_folder_popup = true;
+    g_gui_build_wait = 0.0;
+    if (!extshops::gui_is_open())
+        extshops::gui_open(false);
+    extshops::gui_set_page(0);
+}
+
 } // namespace
 
 // Plugin thread, every frame.
@@ -1537,6 +1635,8 @@ void gui_main_tick(double dt)
     }
     ask_about_update(host, dt);
     ask_about_face(host, dt);
+    ask_about_game_folder(host);
+    take_picked_game_folder();
     const bool vise_open = g_menu_ext && g_menu_ext->size >= sizeof(vise_menu_ext_v1) && g_menu_ext->is_menu_open &&
                            g_menu_ext->is_menu_open() != 0;
     for (const extshops::GuiInput& in : extshops::gui_tick(host, dt, vise_open))

@@ -14,6 +14,7 @@
 #include "dev/store_trace.hpp"
 #include "dev/test_peds.hpp"
 #include "fit/copies.hpp"
+#include "fit/face_sets.hpp"
 #include "fit/kit_templates.hpp"
 #include "shop/style_copies.hpp"
 
@@ -146,6 +147,55 @@ bool settle_after_load_or_new_ped(EntityHandle ped, bool loading)
         return true;
     }
     return false;
+}
+
+namespace {
+
+// The lead's head as last seen on the same ped, to notice a swap mod's new look in the running game.
+struct LookSwapWatch {
+    EntityHandle ped{};
+    uint32_t head = 0;
+};
+LookSwapWatch g_look_swap;
+
+} // namespace
+
+// A swap mod (Protagonist Swap's F5 menu) gives the lead another character's look while the game runs: the ped stays,
+// only the head and the look change, and the game does not dress from the inventory. That counts as the mod's own
+// event like a load (Nico 2026-12-17): the bought styles go on again once it is quiet.
+void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
+{
+    if (loading || !ped.valid() || !(ped == g_look_swap.ped)) {
+        g_look_swap = {ped, 0};
+        return;
+    }
+    if (g_state != Dress::Idle || g_dressing.load() || g_random_on.load() || shop_menu_open())
+        return;
+    const uint32_t head = worn_head_kit(ped);
+    if (!head || head == g_look_swap.head)
+        return;
+    const uint32_t before = g_look_swap.head;
+    g_look_swap.head = head;
+    remember_character_look(ped, model, head);
+    if (!before)
+        return;
+    // The lead keeps what they wore, as in the game: the styles their inventory wears go onto the new look too
+    // (Nico 12-17), the mod's bought styles come with the dressing as ever.
+    size_t game_kits = 0;
+    for (uint32_t item : inventory_worn_styles(inventory_of_model(model), kRandomGroups))
+        if (!is_virtual_item(item))
+            for (uint32_t kit : kits_of_item(item))
+                if (std::find(g_put_on_extra.begin(), g_put_on_extra.end(), kit) == g_put_on_extra.end()) {
+                    g_put_on_extra.push_back(kit);
+                    ++game_kits;
+                }
+    log("look swap: the lead's head changed from %08X to %08X while the game ran (another mod gave them another "
+        "look): dressing again once it is quiet, with %zu kits of the game styles the inventory wears",
+        before, head, game_kits);
+    g_after_load = true;
+    g_state = Dress::Settling;
+    g_waited = 0.0;
+    g_retries_left = kMaxRetries;
 }
 
 bool run_dressing_timers(EntityHandle ped, uint32_t model)

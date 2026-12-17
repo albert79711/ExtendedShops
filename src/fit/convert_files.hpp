@@ -30,6 +30,11 @@ bool has_packs(const std::wstring& game);
 std::wstring with_slash(std::wstring g);
 // The usual install places on every fixed drive; empty when none holds the game
 std::wstring find_game_on_drives();
+// The folder of `file` and up to four folders above it, each also with game\ under it; empty when none holds the game
+std::wstring find_game_above(const std::wstring& file);
+// The game folder for a folder the player picked: the folder itself, its game\ or a folder up to four above it
+// (a runner's folder under the game was picked); empty when none holds the game
+std::wstring game_folder_of_pick(const std::wstring& picked);
 
 // convert_progress.txt: "<done> <total> <bytes> <state> <current> <work done> <work total>". The work (KB of game
 // data to fit, parts taken from an earlier run left out) is what the time left goes by: a run does the small styles

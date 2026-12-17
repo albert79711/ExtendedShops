@@ -174,6 +174,7 @@ std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 // bought style brought any. Jason and Lucia have fixed base kits; a model another mod makes the player has its own,
 // which stayed on under a bought brow make-up (Nico 2026-12-17). Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_own_face;
+std::map<uint32_t, std::vector<uint32_t>> g_character_look;
 
 uint32_t g_pending_kit = 0; // passed the purchase check, waiting for the apply
 
@@ -292,11 +293,27 @@ void save_locked()
             text += line;
         }
     if (!g_own_hair.empty())
-        text += "; \"hair\": the game's own hairstyle the character wore last (put back when a remove tile takes "
-                "the mod's hair off).\n";
+        text += "; \"ownhair\": the game's own hairstyle the character wore last with their own face (put back when "
+                "a remove tile takes the mod's hair off and the inventory wears no game hairstyle).\n";
     for (const auto& [model, kits] : g_own_hair)
         for (uint32_t k : kits) {
-            std::snprintf(line, sizeof line, "hair %08X %08X\n", model, k);
+            std::snprintf(line, sizeof line, "ownhair %08X %08X\n", model, k);
+            text += line;
+        }
+    if (!g_character_look.empty())
+        text += "; \"charlook\": head kit and game kit of the look a swap mod's character had (put back by remove "
+                "tiles while they are played).\n";
+    for (const auto& [head, kits] : g_character_look)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "charlook %08X %08X\n", head, k);
+            text += line;
+        }
+    if (!g_own_face.empty())
+        text += "; \"face\": the own brows and lashes of a ped model other than Jason's and Lucia's (left out under a "
+                "style that brings its own, put back after it).\n";
+    for (const auto& [model, kits] : g_own_face)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "face %08X %08X\n", model, k);
             text += line;
         }
     if (!g_own_face.empty())
@@ -350,6 +367,7 @@ void load_locked()
     g_off.clear();
     g_free.clear();
     g_own_hair.clear();
+    g_character_look.clear();
     g_own_face.clear();
     g_other_mod_slots.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
@@ -364,9 +382,16 @@ void load_locked()
                 kits.push_back(kit);
             continue;
         }
-        if (std::sscanf(line, "hair %x %x", &model, &kit) == 2 && model && kit) {
+        // Lines "hair" (up to dev.1542) are left out once: they could hold a swap mod character's hair
+        if (std::sscanf(line, "ownhair %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_own_hair[model];
             if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
+        if (std::sscanf(line, "charlook %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_character_look[model];
+            if (kits.size() < 32 && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
             continue;
         }
@@ -953,6 +978,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
     if (settle_after_load_or_new_ped(ped, loading))
         return;
+    dress_after_look_swap(ped, model, loading);
     if (run_dressing_timers(ped, model))
         return;
     if (tidy_old_makeup_and_nails(model))
