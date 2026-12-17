@@ -244,87 +244,65 @@ fn letter_file(d: &[u8], src: &Strands, letter: Letter, rng: &mut Rng) -> Result
     for r in &roots { c = add(c, mulf(*r, 1.0 / count as f64)); }
     let base_z = roots.iter().map(|r| r[2]).fold(f64::MIN, f64::max) + 0.03;
     let paths = letter_paths(letter, c, base_z);
-    let pieces = rope_pieces(&paths, &src.points, per, count);
+    // the strokes' share of strands: E spine 1/2, the two short arms 1/4 each
+    let mut order: Vec<usize> = (0..count).collect();
+    order.sort_by(|a, b| roots[*a][0].partial_cmp(&roots[*b][0]).unwrap());
+    let stroke_of = |k: usize| -> usize {
+        if paths.len() == 1 { 0 } else if k < count / 2 { 0 } else if k < count * 3 / 4 { 1 } else { 2 }
+    };
     let mut out = d.to_vec();
-    let (pa, sa) = (word(d, virt, 17)?, word(d, virt, 13)?);
+    let (pa, la, ta, sa, ra) =
+        (word(d, virt, 17)?, word(d, virt, 12)?, word(d, virt, 14)?, word(d, virt, 13)?, word(d, virt, 15)?);
     let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
-    let (mut root_lo, mut root_hi) = ([f64::MAX; 3], [f64::MIN; 3]);
-    for (i, piece) in pieces.iter().enumerate() {
+    for (k, &i) in order.iter().enumerate() {
         let pts = &src.points[i * per..(i + 1) * per];
         let seg: Vec<f64> = pts.windows(2).map(|w| len(sub(w[1], w[0]))).collect();
-        let radius = rng.range(0.002, 0.0055) * SCALE / 0.8 * 0.6;
-        let new = lay(piece[0], &seg, piece, radius, rng.range(0.0, 2.0 * std::f64::consts::PI));
+        let own: f64 = seg.iter().sum();
+        let path = &paths[stroke_of(k)];
+        let need = arcs(path).last().copied().unwrap_or(0.0) * 1.25;
+        let grow = (need / own.max(1e-6)).max(1.0); // longer segments where the letter needs more length
+        let seg: Vec<f64> = seg.iter().map(|x| x * grow).collect();
+        // a wide twist: thick letters (Nico: "richtig dicke Buchstaben")
+        let radius = rng.range(0.003, 0.008) * SCALE;
+        let new = lay(pts[0], &seg, path, radius, rng.range(0.0, 2.0 * std::f64::consts::PI));
         for (j, p) in new.iter().enumerate() {
             let o = virt + pa + 8 * (i * per + j);
             for (ci, v) in p.iter().enumerate() {
                 put_f16(&mut out, o + 2 * ci, *v);
                 lo[ci] = lo[ci].min(*v);
                 hi[ci] = hi[ci].max(*v);
-                if j == 0 {
-                    root_lo[ci] = root_lo[ci].min(*v);
-                    root_hi[ci] = root_hi[ci].max(*v);
-                }
             }
         }
-        // word 13, second value of each point: how firmly it keeps its place. The bun is firm only up to about the
-        // middle of a strand, so every point gets the root's firmness and the whole rope keeps the letter's shape.
+        // word 15, one per segment: the direction the strand keeps at rest (3 bytes, b / 127.5 - 1, and a flag
+        // byte). The game pulls each strand back into the shape these directions draw, so they are the letter's;
+        // with the bun's own they rose from the crown as two curling horns (game test, dev.1231 and dev.1281).
+        for j in 0..per - 1 {
+            let t = norm(sub(new[j + 1], new[j]));
+            let o = virt + ra + 4 * (i * (per - 1) + j);
+            for ci in 0..3 {
+                out[o + ci] = ((t[ci] + 1.0) * 127.5).round().clamp(0.0, 255.0) as u8;
+            }
+            out[o + 3] = 0;
+        }
+        // word 13, second value of each point: how firmly it keeps that shape. The bun is firm only up to about the
+        // middle of a strand, so every point gets the root's firmness.
         let firm = f16_at(d, virt + sa + 4 * (i * per) + 2);
         for j in 0..per {
             put_f16(&mut out, virt + sa + 4 * (i * per + j) + 2, firm);
         }
-    }
-    for (at, lo, hi, pad) in [(0x30, root_lo, root_hi, 0.001), (0x50, lo, hi, 0.002)] {
-        for c in 0..3 {
-            out[at + 4 * c..at + 4 + 4 * c].copy_from_slice(&((lo[c] - pad) as f32).to_le_bytes());
-            out[at + 0x10 + 4 * c..at + 0x14 + 4 * c].copy_from_slice(&((hi[c] + pad) as f32).to_le_bytes());
+        // the length tables: the strand's length, then (word 14) the rest length of each segment
+        let lo12 = virt + la + 2 * i;
+        put_f16(&mut out, lo12, f16_at(d, lo12) * grow);
+        for j in 0..per {
+            let o = virt + ta + 2 * (i * per + j);
+            put_f16(&mut out, o, f16_at(d, o) * grow);
         }
     }
+    for c in 0..3 {
+        out[0x50 + 4 * c..0x54 + 4 * c].copy_from_slice(&((lo[c] - 0.002) as f32).to_le_bytes());
+        out[0x60 + 4 * c..0x64 + 4 * c].copy_from_slice(&((hi[c] + 0.002) as f32).to_le_bytes());
+    }
     Ok(out)
-}
-
-/// The piece of a letter's centre lines each strand is laid along. The game draws a strand only as long as it was
-/// (in game 1.2.2-dev.1231 strands made 2.5x longer showed just their first part, two "horns"), so the strands keep
-/// their length and start along the letter instead of all at the crown: their starts are spread evenly over the
-/// letter's strokes (a stroke that leaves another one counts from where it leaves it), each piece as long as the
-/// strand over its twist, and a piece that would run past its stroke's end starts earlier.
-fn rope_pieces(paths: &[Vec<P3>], points: &[P3], per: usize, count: usize) -> Vec<Vec<P3>> {
-    const TWIST: f64 = 1.2; // strand length over piece length (the rope's twist)
-    let arc: Vec<Vec<f64>> = paths.iter().map(|p| arcs(p)).collect();
-    // where each stroke leaves the first one
-    let leaves: Vec<f64> = paths
-        .iter()
-        .zip(&arc)
-        .enumerate()
-        .map(|(k, (p, s))| {
-            if k == 0 { return 0.0; }
-            let i = p.iter().position(|q| paths[0].iter().all(|r| len(sub(*q, *r)) > 0.003)).unwrap_or(0);
-            s[i]
-        })
-        .collect();
-    let own: Vec<f64> = (0..count)
-        .map(|i| points[i * per..(i + 1) * per].windows(2).map(|w| len(sub(w[1], w[0]))).sum())
-        .collect();
-    let total: f64 = arc.iter().zip(&leaves).map(|(s, l)| s[s.len() - 1] - l).sum();
-    (0..count)
-        .map(|i| {
-            let mut at = total * i as f64 / count as f64;
-            let mut k = 0;
-            while k + 1 < paths.len() && at >= arc[k][arc[k].len() - 1] - leaves[k] {
-                at -= arc[k][arc[k].len() - 1] - leaves[k];
-                k += 1;
-            }
-            let end = arc[k][arc[k].len() - 1];
-            let cover = (own[i] / TWIST).min(end);
-            let from = (leaves[k] + at).min(end - cover).max(0.0);
-            sub_path(&paths[k], &arc[k], from, from + cover)
-        })
-        .collect()
-}
-
-/// The part of a polyline between two arc lengths, evenly resampled
-fn sub_path(p: &[P3], s: &[f64], from: f64, to: f64) -> Vec<P3> {
-    const N: usize = 200;
-    (0..N).map(|i| at_arc(p, s, from + (to - from) * i as f64 / (N - 1) as f64)).collect()
 }
 
 /// Replaces the dictionary's own name ("<name>.#dr") and its key; false when the name is not inside
@@ -343,7 +321,7 @@ pub struct Sources<'a> {
 /// her (converted\r1); without it only Jason's are made.
 /// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
 /// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
-pub const RECIPE: u32 = 3;
+pub const RECIPE: u32 = 4;
 
 pub fn make_all(out: &Path, src: &Sources) -> (Vec<String>, String) {
     let mut lines = Vec::new();

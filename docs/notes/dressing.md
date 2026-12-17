@@ -104,13 +104,12 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   middle, bun2 20 down to 0.02 from point 6), 14 per point f16 (the strand's length, then each segment's rest length; already up to 25 %
   off the real segment in game files), 15 per segment 4 B (unknown, left), 16 triangles over the roots, 17/18 points
   (4 x f16), 23 points per strand; body 0x30/0x40 roots box, 0x50/0x60 points box.
-- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). In game (dev.1231) the
-  strands showed two horns, the same left and right: the game draws a strand only about as long as it was, so only
-  the start of each longer strand showed. dev.1361: strands keep their length and start spread along the letter (roots
-  in the air, pinned to the head like the bun's); every point gets the root's firmness (word 13). special\recipe.txt
-  holds the recipe, a set with an older one is made again by one short run.
-- Word 15 per segment: a unit vector (3 B, b/127.5-1) and a 0/1 byte; at the root at right angles to the strand,
-  towards the tip along it backwards. Meaning not found, left as it is.
+- Longer strands: segments scaled with words 12 and 14 (2.5x bigger letters). Every point gets the root's
+  firmness (word 13). special\recipe.txt holds the recipe, a set with an older one is made again by one short run.
+- Word 15 per segment: the direction the strand keeps at rest (3 B, b/127.5-1, then a 0/1 byte): drawn from the root
+  these directions give a smooth shape the game pulls the strand back into (the bun's rise from the crown and curl).
+  Left as the bun's, the letters became two horns (dev.1231/1281) and loose curls (dev.1361, strands rooted along the
+  letter). dev.1362: written from the letter's own segments, strands from the crown again.
 - A special style is a model of its own (`_mr1_` -> `_es2_` Jason, `_es1_` Lucia) registered like a copy, its parts
   under their own hashes with every LOD of the game part pointing at them; no +lo/+hi (they would draw the game
   style). Its kit E57D7000+n is answered with the game kit's record drawing Jason's special model; Lucia's looks swap
