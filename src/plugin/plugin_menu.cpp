@@ -8,6 +8,10 @@
 #include "plugin/plugin_internal.hpp"
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
+#include "ui/menu_sound.hpp"
+#include "ui/own_tones.hpp"
+
+#include <cstdlib>
 
 namespace es_plugin {
 
@@ -164,6 +168,28 @@ const char* kNotifyNames[] = {"Off", "Problems only", "Problems and actions"};
 const char* kCornerNames[] = {"Top right", "Top left", "Bottom right", "Bottom left"};
 
 const char* kPadNames[] = {"Automatic", "Xbox", "PlayStation"};
+// The mod window's sounds: [ExtendedShops] menu_sound_volume (0 = off) per level of the menu choice.
+const char* kMenuSoundNames[] = {"Off", "Quiet", "Normal", "Loud"};
+constexpr int kMenuSoundVolumes[] = {0, 12, 20, 35};
+
+int menu_sound_level()
+{
+    const int v = static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", 20, g_ini.c_str()));
+    int best = 0;
+    for (int i = 1; i < 4; ++i)
+        if (std::abs(kMenuSoundVolumes[i] - v) < std::abs(kMenuSoundVolumes[best] - v))
+            best = i;
+    return best;
+}
+
+void set_menu_sound_level(int level)
+{
+    const int v = kMenuSoundVolumes[std::clamp(level, 0, 3)];
+    ini_write(L"ExtendedShops", L"menu_sound_volume", std::to_wstring(v));
+    if (v > 0)
+        extshops::own_tones_prepare(v);
+    extshops::menu_sound_set_on(v > 0);
+}
 
 // "report a wrong style" buttons (with R3 held) and keys
 const std::pair<const char*, uint16_t> kReportPads[] = {
@@ -674,6 +700,10 @@ void add_message_rows(extshops::GuiPage& page)
                    "Which controller buttons the mod's panels and this menu show. Automatic: PlayStation "
                    "symbols when a PlayStation controller is plugged in.",
                    kPadNames[std::clamp(g_pad_symbols, 0, 2)], "Automatic"));
+    page.rows.push_back(choice_row("menu_sounds", "Menu sounds",
+                                   "Short sounds when this menu opens and closes and when you move, switch tabs, "
+                                   "pick or go back.",
+                                   kMenuSoundNames[menu_sound_level()], "Normal"));
 }
 
 // The Conversion page (the old "NPC style conversion"), dev.152 in two columns: why, what and the kinds on the left,
@@ -1059,6 +1089,7 @@ void reset_to_recommended()
     g_notice_corner = 0;
     extshops::overlay_set_corner(0);
     ini_write(L"ExtendedShops", L"notice_corner", L"0");
+    set_menu_sound_level(2);
     g_check_updates = true;
     ini_write(L"ExtendedShops", L"check_updates", L"1");
     extshops::auto_update_set_download_at_start(false);
@@ -1230,6 +1261,8 @@ void gui_do(const extshops::GuiInput& in)
         g_random.panel = flip(g_random.panel);
         extshops::kept_styles_set_random(g_random);
         ini_write(L"Random", L"panel", g_random.panel ? L"1" : L"0");
+    } else if (id == "menu_sounds") {
+        set_menu_sound_level((menu_sound_level() + (dir < 0 ? 3 : 1)) % 4);
     } else if (id == "pad_symbols") {
         g_pad_symbols = (g_pad_symbols + (dir < 0 ? 2 : 1)) % 3;
         extshops::set_pad_symbols(g_pad_symbols);

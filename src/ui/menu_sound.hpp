@@ -24,7 +24,8 @@ struct MenuSoundSettings {
 };
 void menu_sound_configure(const MenuSoundSettings& s, void (*log)(const std::string&));
 
-void menu_sound(MenuSound cue); // any thread
+void menu_sound(MenuSound cue);  // any thread
+void menu_sound_set_on(bool on); // the menu's "Menu sounds" choice
 
 // Tick thread, every frame: plays the waiting cue, and with developer=1 the test file menu_sound.request beside
 // the ini (one "SET SOUND" per line, played one after another).
