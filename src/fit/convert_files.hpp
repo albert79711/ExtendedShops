@@ -9,11 +9,21 @@
 // use: the game folder, the progress line, the list of styles to fit first and the names of the mutexes and events
 // that keep the two from running esconvert at the same time.
 #include <string>
+#include <vector>
 
 namespace extshops {
 
 // esconvert holds it while it runs (tools/esconvert main.rs): one run at a time
 inline constexpr const wchar_t* kEsconvertMutex = L"Local\\ExtendedShopsEsconvert";
+// The mod holds it while the game runs: the converter window does not start a run then (the game fits the styles)
+inline constexpr const wchar_t* kGameMutex = L"Local\\ExtendedShopsGame";
+// The converter window waits on it while its run goes; the game sets it when it starts and takes the run over (it
+// goes on where the window's run stopped: journal, convert_running.txt)
+inline constexpr const wchar_t* kHandOverEvent = L"Local\\ExtendedShopsConvertHandOver";
+// The header of converted.txt the mod accepts; an older one is converted again
+inline constexpr const char* kFitHeader = "esconvert fit 19";
+
+bool named_mutex_exists(const wchar_t* name);
 
 // The game folder (holds packs.rpf), with the backslash
 bool has_packs(const std::wstring& game);
@@ -28,5 +38,35 @@ bool read_convert_progress(const std::wstring& dir, unsigned& done, unsigned& to
 // Once a run has ended: drops the lines for missing files (kit 0) and repeated models from convert_priority.txt.
 // Returns a line for the log, empty when nothing changed.
 std::string compact_priority_list(const std::wstring& dir);
+
+// What a converter folder holds: nothing fitted yet, a run cut off, an older fit, or fitted
+enum class FitState { kNone, kCutOff, kOlder, kFitted };
+struct FitStatus {
+    FitState state = FitState::kNone;
+    size_t files = 0;  // replace lines of converted.txt
+    unsigned done = 0; // a cut-off run: where it stood
+    unsigned total = 0;
+};
+FitStatus read_fit_status(const std::wstring& dir);
+
+// Time left of a run from its progress: the speed of the last minutes (parts used again from an earlier run go
+// fast at the start and would make the first guess far too short).
+class TimeLeft {
+public:
+    void add(double seconds, unsigned done, unsigned total);
+    // seconds, or -1 while there is too little to go by
+    double seconds_left() const;
+    void clear() { samples_.clear(); }
+
+private:
+    struct Sample {
+        double at;
+        unsigned done;
+    };
+    std::vector<Sample> samples_;
+    unsigned total_ = 0;
+};
+// "About 25 minutes left", "Less than a minute left", "About 1 h 20 min left"; empty for -1
+std::wstring time_left_text(double seconds);
 
 } // namespace extshops

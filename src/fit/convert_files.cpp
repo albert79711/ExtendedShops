@@ -11,10 +11,20 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <cstring>
 #include <unordered_set>
 #include <vector>
 
 namespace extshops {
+
+bool named_mutex_exists(const wchar_t* name)
+{
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, name)) {
+        CloseHandle(m);
+        return true;
+    }
+    return false;
+}
 
 bool has_packs(const std::wstring& g)
 {
@@ -98,6 +108,75 @@ std::string compact_priority_list(const std::wstring& dir)
     }
     return "list of styles to fit first: " + std::to_string(dropped) + " lines done, " + std::to_string(keep.size()) +
            " reported styles kept";
+}
+
+FitStatus read_fit_status(const std::wstring& dir)
+{
+    FitStatus st;
+    std::string state, cur;
+    unsigned long long bytes = 0;
+    if (GetFileAttributesW((dir + L"convert_running.txt").c_str()) != INVALID_FILE_ATTRIBUTES) {
+        st.state = FitState::kCutOff;
+        read_convert_progress(dir, st.done, st.total, bytes, state, cur);
+        return st;
+    }
+    FILE* f = _wfopen((dir + L"converted.txt").c_str(), L"r");
+    if (!f)
+        return st;
+    char line[512];
+    bool current = false;
+    if (fgets(line, sizeof line, f))
+        current = strstr(line, kFitHeader) != nullptr;
+    while (fgets(line, sizeof line, f))
+        st.files += strncmp(line, "replace", 7) == 0;
+    fclose(f);
+    if (st.files)
+        st.state = current ? FitState::kFitted : FitState::kOlder;
+    return st;
+}
+
+namespace {
+constexpr double kSpeedWindow = 300.0; // seconds of progress the speed is taken from
+constexpr double kFirstGuessAfter = 30.0;
+} // namespace
+
+void TimeLeft::add(double seconds, unsigned done, unsigned total)
+{
+    if (!samples_.empty() && (done < samples_.back().done || total != total_))
+        samples_.erase(samples_.begin(), samples_.end() - 1); // a new pass or a new total: the old speed is no guide
+    total_ = total;
+    samples_.push_back({seconds, done});
+    while (samples_.size() > 2 && seconds - samples_[1].at >= kSpeedWindow)
+        samples_.erase(samples_.begin());
+}
+
+double TimeLeft::seconds_left() const
+{
+    if (samples_.size() < 2 || total_ == 0)
+        return -1.0;
+    const Sample& a = samples_.front();
+    const Sample& b = samples_.back();
+    const double span = b.at - a.at;
+    if (b.done >= total_)
+        return 0.0;
+    if (span < kFirstGuessAfter || b.done - a.done < 3)
+        return -1.0;
+    const double per_second = (b.done - a.done) / span;
+    return (total_ - b.done) / per_second;
+}
+
+std::wstring time_left_text(double seconds)
+{
+    if (seconds < 0)
+        return {};
+    if (seconds < 60)
+        return L"Less than a minute left";
+    int minutes = int(seconds / 60.0 + 0.5);
+    if (minutes >= 10)
+        minutes = (minutes + 2) / 5 * 5; // a guess: no false precision
+    if (minutes < 90)
+        return L"About " + std::to_wstring(minutes) + (minutes == 1 ? L" minute left" : L" minutes left");
+    return L"About " + std::to_wstring(minutes / 60) + L" h " + std::to_wstring(minutes % 60) + L" min left";
 }
 
 } // namespace extshops

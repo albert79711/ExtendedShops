@@ -56,6 +56,7 @@ std::string g_last_progress;
 double g_progress_since = 0.0;
 int g_hang_restarts = 0;
 constexpr double kHangSeconds = 15.0 * 60.0;
+HANDLE g_game_mutex = nullptr;         // kGameMutex: the converter window sees that the game runs
 constexpr int kExitAlreadyRunning = 3; // esconvert: another esconvert holds Local\ExtendedShopsEsconvert
 std::atomic<bool> g_measuring{false};
 // The measuring runs (esconvert --measure, one per kind) wait on their own thread. Plugin shutdown (a hot reload)
@@ -275,6 +276,47 @@ void measure_all()
 
 } // namespace
 
+namespace {
+
+// 1.2.2 (Nico: fit the styles without the game, weak PCs): the converter window (tools/installer, offline fitting) finds
+// the game folder in this file; the mod knows it from the running game.
+void write_game_folder_for_the_window()
+{
+    const std::wstring path = g_dir + L"game_folder.txt";
+    const std::string want = narrow(g_game) + "\n";
+    char have[MAX_PATH * 3] = {};
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        fgets(have, sizeof have, f);
+        fclose(f);
+    }
+    if (g_game.empty() || want == have)
+        return;
+    if (FILE* f = open_new_version(path)) {
+        fputs(want.c_str(), f);
+        put_new_version(f, path);
+    }
+}
+
+// A run of the converter window is under way when the game starts: the window ends it and the game goes on where it
+// stopped (convert_running.txt and the journal), so the two never fit at the same time. Waits up to 5 s for the
+// window's esconvert to end. Returns true when a window run was taken over.
+bool take_over_window_run()
+{
+    HANDLE ev = OpenEventW(EVENT_MODIFY_STATE, FALSE, kHandOverEvent);
+    if (!ev)
+        return false;
+    SetEvent(ev);
+    CloseHandle(ev);
+    for (int i = 0; i < 50 && named_mutex_exists(kEsconvertMutex); ++i)
+        Sleep(100);
+    log(named_mutex_exists(kEsconvertMutex)
+            ? "the converter window was asked to hand its run over; its esconvert has not ended yet"
+            : "the converter window's run was handed over: it goes on in the game where it stopped");
+    return true;
+}
+
+} // namespace
+
 static bool g_folder_lost = false; // the folder "converted" was gone at the start: a fresh run follows
 static void forget_conversion_of_lost_folder();
 
@@ -318,6 +360,10 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
         }
         fclose(f);
     }
+    if (!g_game_mutex)
+        g_game_mutex = CreateMutexW(nullptr, FALSE, kGameMutex);
+    write_game_folder_for_the_window();
+    take_over_window_run();
     forget_conversion_of_lost_folder();
     load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
@@ -550,6 +596,10 @@ void convert_shutdown()
 {
     stop_conversion();
     stop_measuring();
+    if (g_game_mutex) {
+        CloseHandle(g_game_mutex);
+        g_game_mutex = nullptr;
+    }
 }
 
 bool esconvert_running_elsewhere()
@@ -795,6 +845,8 @@ static void refresh_old_conversion()
         return;
     }
     if (marker) {
+        if (!redone && esconvert_running_elsewhere())
+            take_over_window_run(); // a window opened after the game started; the run goes on at the next look
         if (redone || esconvert_running_elsewhere())
             return;
         redone = checked = true;

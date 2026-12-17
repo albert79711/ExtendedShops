@@ -136,7 +136,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1242; // 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1242; // 1.2.2-dev.861: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
@@ -766,6 +766,15 @@ fn kit_record_blocks(b: &[u8]) -> Vec<(usize, usize)> {
     out
 }
 
+fn open_converter_window() -> Result<()> {
+    let here = std::env::current_exe()?;
+    let dir = here.parent().context("no folder")?;
+    let window = dir.join("ExtendedShops Converter.exe");
+    ensure!(window.exists(), "ExtendedShops Converter.exe is missing next to esconvert.exe: install ExtendedShops again");
+    std::process::Command::new(&window).current_dir(dir).spawn()?;
+    Ok(())
+}
+
 fn main() {
     if let Err(e) = run() {
         eprintln!("esconvert: {e:#}");
@@ -781,6 +790,9 @@ fn run() -> Result<()> {
         println!("converter build {CONVERTER_BUILD}");
         return Ok(());
     }
+    // 1.2.2 (Nico): started by hand (a double click, no arguments), esconvert opens the converter window next to it,
+    // which fits the styles without the game (tools/installer, the Setup's look)
+    if args.len() == 1 { return open_converter_window(); }
     if args.get(1).map(String::as_str) == Some("retarget") {
         // developer check: retarget <decoded zdd> <virt> <female zft> <virt> <male zft> <virt> <out> [m2f|f2m|f2f|m2m]
         // [<decoded teeth zdd> <virt>]: moves a model between the bodies; with teeth given, a grill is laid over them

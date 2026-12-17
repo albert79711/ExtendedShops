@@ -29,6 +29,7 @@
 #include "game/played_body.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
+#include "fit/convert_files.hpp"
 #include "game/model_hash.hpp"
 #include "game/state_file.hpp"
 #include "game/text.hpp"
@@ -839,10 +840,61 @@ void played_body_comes_from_the_lead_or_the_ped()
     CHECK(body_of_model(0x12345678u) == kNoBody && body_of_model(0, 1) == kNoBody);
 }
 
+// The converter window and the game read the same files: the state of a converter folder, the priority list after a
+// run and the time left of a run.
+void converter_folder_is_read_the_same_by_game_and_window()
+{
+    const std::wstring dir = temp_folder() + L"conv\\";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    for (const wchar_t* n :
+         {L"converted.txt", L"convert_running.txt", L"convert_progress.txt", L"convert_priority.txt"})
+        DeleteFileW((dir + n).c_str());
+    CHECK(read_fit_status(dir).state == FitState::kNone);
+    write_text(dir + L"converted.txt", "# converted models (esconvert fit 18)\nreplace 4 A 1 converted\\r1\\a.zdd\n");
+    CHECK(read_fit_status(dir).state == FitState::kOlder);
+    write_text(dir + L"converted.txt",
+               "# converted models (esconvert fit 19)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
+    CHECK(read_fit_status(dir).state == FitState::kFitted);
+    CHECK(read_fit_status(dir).files == 2);
+    write_text(dir + L"convert_running.txt", "esconvert is writing converted files\n");
+    write_text(dir + L"convert_progress.txt", "120 5000 1000 converting hairbun\n");
+    const FitStatus cut = read_fit_status(dir);
+    CHECK(cut.state == FitState::kCutOff);
+    CHECK(cut.done == 120 && cut.total == 5000);
+
+    write_text(dir + L"convert_priority.txt",
+               "00000000000000AA 00000000\n00000000000000BB 1234ABCD\n00000000000000BB 1234ABCD\n00000000000000CC 0\n");
+    CHECK(!compact_priority_list(dir).empty());
+    CHECK(read_all(dir + L"convert_priority.txt") == "00000000000000BB 1234ABCD\n");
+    CHECK(compact_priority_list(dir).empty()); // nothing left to drop
+
+    TimeLeft t;
+    CHECK(t.seconds_left() < 0);
+    t.add(0, 0, 1000);
+    t.add(5, 400, 1000); // parts used again from the last run: no guess from these seconds alone
+    CHECK(t.seconds_left() < 0);
+    for (int s = 10; s <= 70; s += 10)
+        t.add(s, 400 + unsigned(s - 5) * 2, 1000); // 2 parts a second from here on
+    const double left = t.seconds_left();
+    CHECK(left > 0);
+    t.clear();
+    t.add(0, 100, 1000);
+    t.add(60, 220, 1000); // 2 a second: 780 left = 390 s
+    CHECK(t.seconds_left() > 389 && t.seconds_left() < 391);
+    t.add(70, 5, 1200); // a new pass with a new total starts the speed again
+    CHECK(t.seconds_left() < 0);
+    CHECK(time_left_text(-1).empty());
+    CHECK(time_left_text(30) == L"Less than a minute left");
+    CHECK(time_left_text(390) == L"About 7 minutes left");
+    CHECK(time_left_text(25 * 60 + 40) == L"About 25 minutes left");
+    CHECK(time_left_text(100 * 60) == L"About 1 h 40 min left");
+}
+
 int main()
 {
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
+    converter_folder_is_read_the_same_by_game_and_window();
     ini_is_written_with_defaults_and_keeps_changes();
     handover_reaches_the_next_copy();
     log_line_has_fixed_columns();
