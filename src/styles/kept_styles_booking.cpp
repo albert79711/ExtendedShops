@@ -49,7 +49,7 @@ void inv_probe_tick()
         if (const auto it = g_kept.find(model); it != g_kept.end())
             items = it->second;
     }
-    const uint32_t inv = model == kJasonModel ? 0xC0000003u : model == kLuciaModel ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     log("inventory probe: model %08X inventory %08X, %zu items", model, inv, items.size());
     static const uint32_t kSlots[] = {0, 0xD1845892u, 0x05A6C39Du, 0x908CE235u, 0x6D815602u};
     for (uint32_t item : items) {
@@ -735,7 +735,7 @@ void log_marked_styles_later(BookJob& job)
         log_slot_children(job.inventory, "after booking");
     // Developer: where the styles the game itself marked worn sit, beside the booked ones.
     if (g_options.developer) {
-        const uint32_t model = job.inventory == 0xC0000003u ? kJasonModel : kLuciaModel;
+        const uint32_t model = job.inventory == kJasonInventory ? kJasonModel : kLuciaModel;
         std::vector<uint32_t> worn_by_game;
         {
             std::lock_guard<SafeMutex> g(g_mutex);

@@ -9,6 +9,7 @@
 #pragma once
 
 #include "game/log.hpp"
+#include "game/played_body.hpp"
 
 #include "game/safe_lock.hpp"
 #include "game/state_file.hpp"
@@ -116,6 +117,8 @@ extern uint64_t g_pending_ms;
 extern std::atomic<uint32_t> g_booked_kit;
 extern std::atomic<uint64_t> g_booked_ms;
 extern std::atomic<uint32_t> g_player_model;
+// The played body (game/played_body.hpp): a lead's model gives its own, any other model PED::IS_PED_MALE.
+extern std::atomic<int> g_player_body;
 extern std::atomic<uint64_t> g_player_lo, g_player_hi;
 extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
@@ -412,7 +415,6 @@ void note_owned_styles_changed();
 // Logs the item's count 1.5 s after the mod used it up (the use record), from the removals' check.
 void watch_used_up_count(uint32_t inventory, uint32_t item);
 extern std::atomic<uint32_t> g_help_remove_asked;
-uint32_t inventory_of_model(uint32_t model);
 // kept_styles_booking_place.cpp (developer): where booked items sit in the inventory; the tattoo_alone.request test.
 std::string booking_places_text(uint32_t inventory, uint32_t item); // developer: every place listed
 void log_slot_children(uint32_t inventory, const char* when);       // developer research
@@ -432,7 +434,6 @@ std::vector<uint32_t> owed_hair_kits(uint32_t model); // put into every look of 
 
 // ---- the random look ------------------------------------------------------------------------------------------
 
-constexpr uint32_t kJasonModel = 0x1545B75Du, kLuciaModel = 0x3F959856u;
 struct RandomPools {
     std::vector<uint32_t> npc, game;
 };
@@ -534,8 +535,9 @@ constexpr RandomTag kRandomTags[kRandomTagCount] = {
 constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i);
 
-// 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character.
-bool lucia_played();
+// 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character, the female
+// body's apart (1.2.2: by the played body, so a swapped-in woman counts like Lucia).
+bool female_body_played();
 bool tag_on(int i);
 void sync_inc_from_tags();
 extern std::atomic<int> g_tag_change;
@@ -883,6 +885,7 @@ extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
 extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
+extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;

@@ -23,7 +23,7 @@ const char* random_tag_key(int i) { return i >= 0 && i < kRandomTagCount ? kRand
 
 bool tag_on(int i)
 {
-    if ((i == 2 || i == 3) && lucia_played())
+    if ((i == 2 || i == 3) && female_body_played())
         return (g_random.lucia_beard >> (i - 2)) & 1u;
     return (g_random.tags >> i) & 1u;
 }
@@ -731,7 +731,7 @@ size_t let_last_rolls_sit_out(LookPools& pools)
 // barber's make-up purchase sets it back with 0 (shared.cs ~1625617). A roll that changes make-up does the same.
 void set_makeup_fading_back(const vise::Host& host, uint32_t model)
 {
-    const uint32_t character = model == 0x1545B75Du ? 0x072B3FF4u : model == kLuciaModel ? 0xD058819Fu : 0;
+    const uint32_t character = character_of_model(model);
     if (character) {
         vise::NativeCall c;
         c.push_u32(character);

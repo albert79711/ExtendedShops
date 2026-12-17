@@ -110,7 +110,7 @@ namespace {
 void want_copies_of_both_characters(uint32_t model, const std::vector<uint32_t>& mine,
                                     const std::vector<uint32_t>& theirs)
 {
-    const int rig = model == kLuciaModel ? 1 : model == kJasonModel ? 2 : 0;
+    const int rig = body_of(lead_of_model(model));
     if (!rig)
         return;
     copies_want_kits(mine, rig, false);
@@ -132,7 +132,7 @@ void tell_body_fit_both_characters_styles(uint32_t model)
     const uint64_t now = GetTickCount64();
     if (now - comp_at > 5000) {
         comp_at = now;
-        const uint32_t other = model == kJasonModel ? kLuciaModel : model == kLuciaModel ? kJasonModel : 0;
+        const uint32_t other = other_lead_model(model);
         std::vector<uint32_t> mine, theirs;
         {
             std::lock_guard<SafeMutex> g(g_mutex);
@@ -341,7 +341,7 @@ void note_other_characters_ped(const vise::Host& host, uint32_t model)
             // The other character (standing by, called over): the game dresses them from their inventory like the
             // player after a load, without the NPC styles. Their own kept styles are put on once per ped.
             static EntityHandle dressed{};
-            if (g_options.companion_look && (theirs == 0x1545B75Du || theirs == 0x3F959856u) && !(other == dressed)) {
+            if (g_options.companion_look && is_lead_model(theirs) && !(other == dressed)) {
                 dressed = other;
                 g_companion = other;
                 g_companion_model = theirs;
@@ -565,7 +565,7 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
             }
         }
     }
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     if (AppearanceItem a{}; mark && inv && describe(mark, a)) {
         int others = 0;
         // The older ones of the kind leave the inventory, as the game's own styles do at a purchase (they
@@ -652,7 +652,7 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
             // nothing remembered (the build before did not): the game's partner ped, if it is the other character
             h = portrait_partner_ped(host);
             m = h.valid() ? entity_model(host, h) : 0;
-            if (m != 0x1545B75Du && m != 0x3F959856u)
+            if (!is_lead_model(m))
                 m = 0;
         }
         {

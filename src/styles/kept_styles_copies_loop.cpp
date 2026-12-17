@@ -106,8 +106,7 @@ void choose_loop_npcs(const vise::Host& host, EntityHandle player, LoopTest& t)
     int npcs = 0;
     for (const EntityHandle& ped : around) {
         const uint32_t m = entity_model(host, ped);
-        if (npcs >= std::max<int>(3, int(spawned)) || !m || ped == player || ped == g_companion || m == 0x1545B75Du ||
-            m == 0x3F959856u)
+        if (npcs >= std::max<int>(3, int(spawned)) || !m || ped == player || ped == g_companion || is_lead_model(m))
             continue;
         if (const int body = npc_body(host, ped)) {
             char who[40];
@@ -122,9 +121,9 @@ void log_line(const std::string& text) { log("%s", text.c_str()); }
 // The player and the other character, with the look each has now
 void choose_loop_characters(EntityHandle player, uint32_t model, LoopTest& t)
 {
-    t.peds.push_back({player, model == 0x1545B75Du ? "Jason" : "Lucia", save_test_look(player)});
+    t.peds.push_back({player, is_jason_model(model) ? "Jason" : "Lucia", save_test_look(player)});
     if (g_companion.valid() && !(g_companion == player))
-        t.peds.push_back({g_companion, model == 0x1545B75Du ? "Lucia" : "Jason", save_test_look(g_companion)});
+        t.peds.push_back({g_companion, is_jason_model(model) ? "Lucia" : "Jason", save_test_look(g_companion)});
 }
 
 // One step of dressing every ped in turn; true once all are done

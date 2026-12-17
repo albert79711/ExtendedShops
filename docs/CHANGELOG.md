@@ -26,6 +26,8 @@ Restart needed: no
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
+- **Other mods**
+  - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
 
 ## [1.2.1] - 2026-12-16
 

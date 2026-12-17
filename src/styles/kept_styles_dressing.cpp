@@ -66,6 +66,9 @@ namespace kept_styles_parts {
 // first, the head stood bare for the whole load (game start, dev.65 log 2026-12-15 09:10:00: Jason 1.6 s, Lucia
 // beside him 3.4 s), and for good when the load did not come in time. Script thread only.
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply; // per model, for its next dressing
+// Bought styles whose slot another mod's look filled with something of its own: the next dressing of that model leaves
+// them off, so the other mod's choice stays (issue 309). Script thread only.
+std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 } // namespace kept_styles_parts
 
 namespace {
@@ -307,7 +310,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
                 return std::find(it->second.begin(), it->second.end(), k) != it->second.end();
             });
     }
-    const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+    const uint32_t inv = inventory_of_model(model);
     if (!inv || kits.empty())
         return;
     static std::string last;
@@ -627,7 +630,7 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
                        : "brows",
             out);
     // In a shop the mod's dressing copies the ped with the shop's preview on it: the shop's look is left as it is
-    if ((model != kJasonModel && model != kLuciaModel) || shop_menu_open())
+    if (!is_lead_model(model) || shop_menu_open())
         return out;
     const bool jason = model == kJasonModel;
     const bool lashes = (face & 1) || std::any_of(look.begin(), look.end(), is_base_lash_kit);
@@ -666,6 +669,11 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
+    if (const auto it = g_leave_off_once.find(model); it != g_leave_off_once.end()) {
+        std::erase_if(
+            kits, [&](uint32_t k) { return std::find(it->second.begin(), it->second.end(), k) != it->second.end(); });
+        g_leave_off_once.erase(it);
+    }
     if ((kits.empty() && !refresh && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> renew;

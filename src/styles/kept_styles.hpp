@@ -231,6 +231,12 @@ void on_ped_dressed(uint64_t ped_lo, uint64_t ped_hi, const char* other_mod);
 // not dressing, the event is noted for the "why did the bought styles leave the look" line
 // (kept_styles_look_loss.cpp). `by`: another mod's file name, null for the game. Any thread, no game calls.
 void on_player_look_call(const char* native, const uint64_t* args, int count, const char* by);
+// Another mod is about to put look `collection` on a ped (MISC::_FORCE_APPLY_OUTFIT_..., `args` as the native got
+// them, `by` its file name): when that is the player, the bought styles it leaves out go into its look where it left
+// their slot empty, before the game applies it (issue 309). Script thread.
+void before_other_mod_look(const uint64_t* args, int count, const char* by);
+// An item went into an outfit collection outside a style shop: what another mod chose for its look.
+void note_other_look_item(uint32_t collection, uint32_t item);
 void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t collection); // 0.32.232
 void before_look_kits_fetched(uint32_t collection);                                // 0.32.236
 void before_ped_dressed(uint32_t collection); // the game is about to dress a ped with this look

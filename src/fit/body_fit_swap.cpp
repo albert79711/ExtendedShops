@@ -661,9 +661,9 @@ double g_since_fit = 0.0;
 // body_fit_tick is not reached): a switch starts the pass at once. True when the played character changed.
 bool body_fit_model_seen(uint32_t model)
 {
-    log_set_character(model == kLucia ? "Lucia" : model == kJason ? "Jason" : nullptr); // for the log's header
+    log_set_character(is_lead_model(model) ? lead_name(lead_of_model(model)) : nullptr); // for the log's header
     std::lock_guard<std::mutex> l(g_mx);
-    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    const int rig = !g_on ? 0 : body_of(lead_of_model(model));
     if (!rig)
         return false;
     const bool switched = g_last_played_rig && g_last_played_rig != rig;

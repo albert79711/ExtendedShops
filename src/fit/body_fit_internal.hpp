@@ -12,6 +12,7 @@
 #include "fit/grill_colours.hpp"
 #include "game/log.hpp"
 #include "game/mod_files.hpp"
+#include "game/played_body.hpp"
 #include "dev/start_watch.hpp"
 #include "fit/body_fit_guard.hpp"
 #include "fit/copies.hpp"
@@ -39,7 +40,6 @@
 namespace extshops::body_fit_parts {
 
 constexpr uintptr_t kKitStoresRva = 0xAB566C0; // item_tables.cpp: 0x30 bytes per store
-constexpr uint32_t kJason = 0x1545B75Du, kLucia = 0x3F959856u;
 extern uintptr_t g_base;
 extern std::atomic<bool> g_on;
 extern std::atomic<bool> g_material;

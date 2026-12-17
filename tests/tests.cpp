@@ -26,6 +26,7 @@
 #include "game/log.hpp"
 #include "game/log_codes.hpp"
 #include "game/mod_files.hpp"
+#include "game/played_body.hpp"
 #include "game/semver.hpp"
 #include "game/sha256.hpp"
 #include "game/state_file.hpp"
@@ -814,6 +815,21 @@ void body_fit_crash_tells_a_converted_file_from_elsewhere()
     CHECK(body_fit_end_log_line(loading).find("2000 ms") != std::string::npos);
 }
 
+void played_body_comes_from_the_lead_or_the_ped()
+{
+    // the two leads: model, inventory and character name each other both ways
+    CHECK(lead_of_model(0x1545B75Du) == Lead::Jason && lead_of_model(0x3F959856u) == Lead::Lucia);
+    CHECK(inventory_of_model(0x1545B75Du) == 0xC0000003u && inventory_of_model(0x3F959856u) == 0xC0000002u);
+    CHECK(model_of_inventory(0xC0000003u) == 0x1545B75Du && model_of_inventory(0xC0000002u) == 0x3F959856u);
+    CHECK(character_of_model(0x1545B75Du) == 0x072B3FF4u && character_of_model(0x3F959856u) == 0xD058819Fu);
+    CHECK(lead_of_character(0xD058819Fu) == Lead::Lucia && other_lead_model(0x3F959856u) == 0x1545B75Du);
+    CHECK(inventory_of_model(0x12345678u) == 0 && model_of_inventory(0xC0000004u) == 0 && !is_lead_model(0));
+    // the body: a lead's model gives its own (the ped's answer does not matter), any other model the ped's answer
+    CHECK(body_of_model(0x1545B75Du) == kMaleBody && body_of_model(0x3F959856u, 1) == kFemaleBody);
+    CHECK(body_of_model(0x12345678u, 1) == kMaleBody && body_of_model(0x12345678u, 0) == kFemaleBody);
+    CHECK(body_of_model(0x12345678u) == kNoBody && body_of_model(0, 1) == kNoBody);
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -840,6 +856,7 @@ int main()
     old_files_move_into_the_mod_folders();
     converter_files_move_together_or_stay();
     body_fit_crash_tells_a_converted_file_from_elsewhere();
+    played_body_comes_from_the_lead_or_the_ped();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

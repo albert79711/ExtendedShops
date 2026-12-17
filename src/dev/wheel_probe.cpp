@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include "game/game_calls.hpp"
+#include "game/played_body.hpp"
 
 #include <cstdarg>
 #include <cstdio>
@@ -197,7 +198,7 @@ void run(const vise::Host& host, int step)
     }
     case 7:
     case 8: {
-        const uint32_t inv = p.character == 0xD058819Fu ? 0xC0000002u : p.character == 0x072B3FF4u ? 0xC0000003u : 0;
+        const uint32_t inv = inventory_of(lead_of_character(p.character));
         g_inventory = inv;
         for (uint32_t item : g_items) {
             const bool worn = inventory_item_worn(inv, item);

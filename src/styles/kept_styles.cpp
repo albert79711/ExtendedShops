@@ -172,6 +172,7 @@ std::atomic<uint32_t> g_booked_kit{0}; // NPC style the transaction code looked 
 std::atomic<uint64_t> g_booked_ms{0};
 
 std::atomic<uint32_t> g_player_model{0};
+std::atomic<int> g_player_body{kNoBody};
 
 std::atomic<uint64_t> g_player_lo{0}, g_player_hi{0}; // player ped handle, for the dressing observer
 
@@ -680,7 +681,7 @@ namespace {
 int played_rig()
 {
     const uint32_t m = g_player_model.load(std::memory_order_relaxed);
-    return m == kLuciaModel ? 1 : m == kJasonModel ? 2 : 0;
+    return body_of(lead_of_model(m));
 }
 } // namespace
 
@@ -864,8 +865,12 @@ void kept_styles_tick(const vise::Host& host, double dt)
         SlowPart t("model");
         return ped.valid() ? entity_model(host, ped) : 0;
     }();
-    if (model)
+    if (model) {
         g_player_model.store(model, std::memory_order_relaxed);
+        // 1.2.2: a model that is not a lead's (a swap mod's "Body: theirs", Menyoo "Become") is asked for its body
+        g_player_body.store(is_lead_model(model) ? body_of_model(model) : npc_body(host, ped),
+                            std::memory_order_relaxed);
+    }
     if (model && body_fit_model_seen(model)) {
         // A character switch. The mod's own NPC outfit requests kept hair models loaded, so their slots
         // kept the files fitted for the other head (Nico 17:53: many hairstyles broken on Jason after a switch)

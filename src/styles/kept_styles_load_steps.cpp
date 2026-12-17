@@ -217,7 +217,7 @@ bool tidy_old_makeup_and_nails(uint32_t model)
     if (g_start_refresh == 2 && g_options.tidy_old_styles && !g_tidied && g_state == Dress::Idle && !shop_menu_open() &&
         use_up_ready()) {
         g_tidy_wait += 0.5;
-        const uint32_t inv = model == 0x1545B75Du ? 0xC0000003u : model == 0x3F959856u ? 0xC0000002u : 0;
+        const uint32_t inv = inventory_of_model(model);
         if (g_tidy_wait >= 15.0 && inv) {
             g_tidied = true;
             int used = 0, failed = 0, worn = 0;

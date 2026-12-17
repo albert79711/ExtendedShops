@@ -336,7 +336,7 @@ int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange
 
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 
-bool lucia_played() { return g_player_model.load() == kLuciaModel; }
+bool female_body_played() { return g_player_body.load(std::memory_order_relaxed) == kFemaleBody; }
 
 bool kept_styles_random_tag(int i) { return tag_on(i); }
 
@@ -344,7 +344,7 @@ void kept_styles_set_random_tag(int i, bool on)
 {
     if (i < 0 || i >= kRandomTagCount)
         return;
-    if ((i == 2 || i == 3) && lucia_played()) {
+    if ((i == 2 || i == 3) && female_body_played()) {
         const uint32_t bit = 1u << (i - 2);
         g_random.lucia_beard = on ? (g_random.lucia_beard | bit) : (g_random.lucia_beard & ~bit);
         g_lucia_beard_change = static_cast<int>(g_random.lucia_beard);
@@ -400,9 +400,9 @@ void set_tie_hair(bool on) { g_tie_hair_switch.store(on ? 1 : 0, std::memory_ord
 bool tie_hair_possible()
 {
     const uint32_t model = g_player_model.load(std::memory_order_relaxed);
-    return model == 0x3F959856u   ? g_options.tattoo_hair_lucia != 0
-           : model == 0x1545B75Du ? g_options.tattoo_hair_jason != 0
-                                  : false;
+    return is_lucia_model(model)   ? g_options.tattoo_hair_lucia != 0
+           : is_jason_model(model) ? g_options.tattoo_hair_jason != 0
+                                   : false;
 }
 
 void set_tie_hair_keys(bool on) { g_tie_hair_keys.store(on, std::memory_order_relaxed); }

@@ -51,6 +51,7 @@
 #include "ui/overlay_toast.hpp"
 #include "ui/mod_gui.hpp"
 #include "styles/worn_styles.hpp"
+#include "dev/model_probe.hpp"
 #include "dev/wheel_probe.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"

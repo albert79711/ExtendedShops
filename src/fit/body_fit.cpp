@@ -893,7 +893,7 @@ std::vector<uint32_t> body_fit_tick(EntityHandle ped, uint32_t model, double dt)
         }
     }
     std::lock_guard<std::mutex> l(g_mx);
-    const int rig = !g_on ? 0 : model == kLucia ? 1 : model == kJason ? 2 : 0;
+    const int rig = !g_on ? 0 : body_of(lead_of_model(model));
     if (rig != g_rig) {
         if (rig) {
             rig_changed(rig);

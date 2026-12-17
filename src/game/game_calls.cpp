@@ -16,6 +16,7 @@
 #include <vise.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <algorithm>
 #include <iterator>
@@ -615,6 +616,109 @@ bool ped_worn_kits(EntityHandle ped, std::vector<uint32_t>& kits, std::vector<ui
     for (uint32_t i = 0; part && i < part_count && i < 1024; ++i)
         if (part[i])
             parts.push_back(*part[i]);
+    return true;
+}
+
+namespace {
+// Body controls, found through the offsets another mod (Modmee) uses for its "body controls" (credited in
+// THIRD_PARTY_NOTICES): id (+0x9C) -> 0x4D9FA40 -> the entity's object. Three slot bytes at 0xABC3B18, 0x99A9FE8 and
+// 0xA95DF30 lead through it: a component of slot s is the first of the six bytes at object + (s + 4) * 6 that is not
+// 0x1E, naming the pointer at object + (byte + 0x14) * 8. Object -> component (slot 1) -> [+8] -> component (slot 2)
+// -> [+0x18] = holder; byte holder[0xC0 + slot 3] (0xFF: none) names the body at holder + (byte + 2) * 8. The body
+// lists its controls at +0x20 (12 bytes each: hash, kind, index of the value at +0xA), count at +0x50 and the float
+// values at +0x68; kind 0x2DEEFADD is a float control.
+constexpr uintptr_t kObjectOfId = 0x04D9FA40, kSlotA = 0x0ABC3B18, kSlotB = 0x099A9FE8, kSlotC = 0x0A95DF30;
+constexpr uint8_t kObjectOfIdCode[] = {0x48, 0x83, 0xEC, 0x28, 0xE8, 0x17, 0x00, 0x00,
+                                       0x00, 0x48, 0x85, 0xC0, 0x74, 0x09, 0x48, 0x8B};
+constexpr uint32_t kFloatControl = 0x2DEEFADDu;
+constexpr uint8_t kNoComponent = 0x1E;
+
+template <typename T>
+bool read_at(const uint8_t* at, T& out)
+{
+    if (!at || !readable_remembered(at, sizeof(T)))
+        return false;
+    std::memcpy(&out, at, sizeof(T));
+    return true;
+}
+
+const uint8_t* component_of(const uint8_t* object, uint8_t slot)
+{
+    for (int i = 0; i < 6; ++i) {
+        uint8_t index = kNoComponent;
+        if (!read_at(object + (slot + 4) * 6 + i, index))
+            return nullptr;
+        if (index == kNoComponent)
+            continue;
+        const uint8_t* component = nullptr;
+        return read_at(object + (index + 0x14) * 8, component) ? component : nullptr;
+    }
+    return nullptr;
+}
+
+const uint8_t* body_of_object(uintptr_t base, const uint8_t* object)
+{
+    const auto* image = reinterpret_cast<const uint8_t*>(base);
+    uint8_t slot_a = 0, slot_b = 0, slot_c = 0xFF;
+    if (!read_at(image + kSlotA, slot_a) || !read_at(image + kSlotB, slot_b) || !read_at(image + kSlotC, slot_c))
+        return nullptr;
+    const uint8_t* first = component_of(object, slot_a);
+    const uint8_t* next = nullptr;
+    if (!first || !read_at(first + 0x8, next) || !next)
+        return nullptr;
+    const uint8_t* second = component_of(next, slot_b);
+    const uint8_t* holder = nullptr;
+    if (!second || !read_at(second + 0x18, holder) || !holder)
+        return nullptr;
+    uint8_t index = 0xFF;
+    const uint8_t* body = nullptr;
+    if (!read_at(holder + 0xC0 + slot_c, index) || index == 0xFF || !read_at(holder + (index + 2) * 8, body))
+        return nullptr;
+    return body;
+}
+} // namespace
+
+bool ped_body_controls(EntityHandle ped, std::vector<BodyControl>& controls)
+{
+    controls.clear();
+    const Wearer w = wearer_of(ped);
+    if (!w.ped ||
+        std::memcmp(reinterpret_cast<const void*>(w.base + kObjectOfId), kObjectOfIdCode, sizeof kObjectOfIdCode) != 0)
+        return false;
+    const GameCallMark mark("game", "body controls: object of id");
+    const auto* object = reinterpret_cast<const uint8_t* (*)(uint32_t)>(w.base + kObjectOfId)(w.id);
+    const uint8_t* body = object ? body_of_object(w.base, object) : nullptr;
+    const uint8_t* entries = nullptr;
+    const uint8_t* values = nullptr;
+    uint32_t count = 0;
+    if (!body || !read_at(body + 0x20, entries) || !read_at(body + 0x50, count) || !count || count > 50000)
+        return false;
+    // Two blocks, checked once each: a VirtualQuery in the game's large heap regions can take milliseconds, so the
+    // lists are checked as a whole (and the regions remembered), never control by control (that made a 300 ms tick every second in 1.2.2-dev.561).
+    if (!readable_remembered(entries, size_t(count) * 12))
+        return false;
+    std::vector<uint8_t> list(size_t(count) * 12);
+    std::memcpy(list.data(), entries, list.size());
+    uint32_t value_count = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        uint16_t index = 0;
+        std::memcpy(&index, list.data() + i * 12 + 0xA, sizeof index);
+        value_count = std::max<uint32_t>(value_count, index + 1u);
+    }
+    if (!read_at(body + 0x68, values) || !values || !readable_remembered(values, size_t(value_count) * 4))
+        return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint8_t* entry = list.data() + i * 12;
+        uint32_t hash = 0, kind = 0;
+        uint16_t index = 0;
+        std::memcpy(&hash, entry, 4);
+        std::memcpy(&kind, entry + 4, 4);
+        std::memcpy(&index, entry + 0xA, 2);
+        float value = 0.0f;
+        std::memcpy(&value, values + index * 4, 4);
+        if (kind == kFloatControl && std::isfinite(value))
+            controls.push_back({hash, value});
+    }
     return true;
 }
 

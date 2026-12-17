@@ -22,7 +22,7 @@ using namespace kept_styles_parts;
 
 namespace {
 
-int g_played_rig_for_guard(uint32_t model) { return model == 0x1545B75Du ? 2 : model == 0x3F959856u ? 1 : 0; }
+int g_played_rig_for_guard(uint32_t model) { return body_of(lead_of_model(model)); }
 
 uint32_t guard_stand_in(uint32_t bad, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots = {})
 {
@@ -391,7 +391,7 @@ void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model)
         if (ped == player || ped == comp || std::find(spawned.begin(), spawned.end(), ped) != spawned.end())
             continue;
         const uint32_t m = entity_model(host, ped);
-        if (!m || m == 0x1545B75Du || m == 0x3F959856u || m == model)
+        if (!m || is_lead_model(m) || m == model)
             continue; // the two characters (shop copies, companion) are the mod's own business
         const int body = npc_body(host, ped);
         if (!body)
