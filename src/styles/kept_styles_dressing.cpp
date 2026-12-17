@@ -550,16 +550,22 @@ bool brows_style_draws_brows(uint32_t k)
     return (face & 2) || face == 0;
 }
 
-// 1 = some kit of the list other than a base kit brings lashes, 2 = brows
+// 1 = some kit of the list other than a base kit brings lashes, 2 = brows. A brows style whose models the face-part
+// table does not know counts as brows here too, as in brows_style_draws_brows: else the look counted its brows (the
+// base brows were not put in) but the base brows already on stayed under them, two pairs drawn.
 uint8_t style_face_parts(const std::vector<uint32_t>& kits)
 {
     std::vector<uint32_t> ask;
     for (uint32_t k : kits)
-        if (!is_base_lash_kit(k) && !is_base_brow_kit(k))
+        if (!is_base_face_kit(k))
             ask.push_back(k);
     uint8_t f = 0;
-    for (uint8_t x : body_fit_face_parts(ask))
-        f |= x;
+    const std::vector<uint8_t> parts = body_fit_face_parts(ask);
+    for (size_t i = 0; i < ask.size(); ++i) {
+        f |= parts[i];
+        if (!(f & 2) && !parts[i] && body_fit_kit_model_count(ask[i]) > 0 && brows_style_draws_brows(ask[i]))
+            f |= 2;
+    }
     return f;
 }
 
