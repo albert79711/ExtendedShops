@@ -34,7 +34,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.672";
+constexpr const char* kVersion = "1.2.2-dev.731";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1024,7 +1024,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
     const bool rename = GetPrivateProfileIntW(L"ExtendedShops", L"pause_row_name", 1, g_ini.c_str()) != 0;
     extshops::pause_icon_configure(icon, &log_ui, rename);
-    extshops::set_pause_research(icon || rename); // the same parser detour carries it
+    // the same parser detour carries both, and the mod's row beside rows of other mods (dev.711): always on
+    extshops::set_pause_research(true);
 }
 
 // [ExtendedShops] body_fit (0.32.62, default 1): styles made for the other body use this body's model where the

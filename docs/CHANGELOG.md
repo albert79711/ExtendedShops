@@ -27,11 +27,17 @@ Restart needed: no
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
 - **Other mods**
+  - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
   - Fixed bought styles no longer being put on for the rest of the session once another mod changed the look (the
     setting `other_look_mods` is gone)
   - A spot another mod fills with its own item (hair, beard, make-up ...) now stays with that mod, also after loading,
     until you put a style on there in a shop again
+- **Fitting styles to the body**
+  - Fixed the counter going past the total (e.g. 2702 of 2564); it is full only when fitting is done
+  - Fixed fitting that never finished because the same styles were fitted again every game start
+  - Fixed the fitted files' folders growing with every run: files no longer used are deleted
+  - Fitting can no longer run twice at once; a run that stands still is restarted
 
 ## [1.2.1] - 2026-12-16
 

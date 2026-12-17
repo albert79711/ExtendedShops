@@ -7,7 +7,9 @@
 // The mod's row in the game's own pause menu (VISE 0.5.0, ABI 1.5 "pause_menu").
 #include "plugin/plugin_internal.hpp"
 
+#include "dev/ui_research.hpp"
 #include "game/game_call_mark.hpp"
+#include "game/game_image.hpp"
 
 namespace es_plugin {
 
@@ -23,6 +25,8 @@ bool g_pause_return = false; // [Developer] pause_return (0.32.275)
 namespace {
 
 std::atomic<uint64_t> g_pause_select_at{0}; // GetTickCount64 of the last Accept on the row, 0 = none waiting
+
+constexpr uint64_t kLateOpenMs = 1000; // a window opened later than this after the row's select: the tick stood still
 
 std::atomic<bool> g_pause_owned{false}; // the window was opened from the row and holds the pause commands
 
@@ -151,6 +155,8 @@ void register_pause_entry(const vise_host_api_v1* host)
         h.register_pause_entry(label, &on_pause_select, &on_pause_command, nullptr, &g_pause_entry);
     log_line(st == VISE_OK ? "pause menu: row \"" + label + "\" added"
                            : std::string("pause menu: row not added (") + vise_status_name(st) + ")");
+    if (st == VISE_OK)
+        extshops::pause_row_configure(extshops::find_game_image()); // the row beside other mods' rows (dev.711)
 }
 
 void close_window_into_game(void (*then)())
@@ -189,6 +195,15 @@ void pause_entry_tick()
         const uint64_t waited = GetTickCount64() - g_pause_select_at.load();
         log_line(std::string("pause menu: row chosen, window ") + (open ? "open" : "opening") + " after " +
                  std::to_string(waited) + " ms, pause commands " + (page_active ? "held" : "NOT held"));
+        // dev.711 (a player via Nico 2026-12-17, no log: the row was chosen, nothing opened, the window came only
+        // when the pause menu was left): the row's select comes on the game's UI thread, the window opens on the
+        // mod's tick. A tick that does not run while the pause menu is open would give exactly that; this line says
+        // so in a player's log.
+        if (waited > kLateOpenMs)
+            extshops::log_warn(extshops::LogArea::Core, "UI-W04",
+                               "pause menu: the window chosen in the pause menu opened only after " +
+                                   std::to_string(waited) + " ms, the mod's tick did not run in between (game " +
+                                   (game_paused(h) ? "still paused" : "no longer paused") + ")");
     }
     if (g_pause_owned && was_open && !open) {
         // closed: back to the pause menu, on this row, game still paused
