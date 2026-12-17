@@ -477,6 +477,7 @@ extshops::GuiPage face_popup_page()
 {
     extshops::GuiPage page{"New face", "The styles are not fitted to this face yet.", {}};
     page.popup = true;
+    page.game_shows_through = true;
     extshops::GuiRow headline;
     headline.kind = extshops::GuiKind::Text;
     headline.headline = true;

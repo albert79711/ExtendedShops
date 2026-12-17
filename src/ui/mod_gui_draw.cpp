@@ -91,6 +91,8 @@ const wchar_t* const kTips[] = {
 };
 constexpr int kTipCount = static_cast<int>(sizeof kTips / sizeof kTips[0]);
 constexpr ULONGLONG kTipMs = 9000;
+// Around a popup the game shows through: the mod's ground over it at this alpha (0..255), dark enough to read the card
+constexpr int kGameShowsThroughAlpha = 110;
 
 // The pictures, each kept at the size it was last drawn (UI thread only)
 Picture g_logo, g_icon, g_random_card, g_band, g_figure;
@@ -677,8 +679,8 @@ void draw_controls(Canvas& c, const State& s, const Layout& l, const GuiPage* pa
 
 // ---- whole screens ----------------------------------------------------------------------------------------------
 
-// The update popup: a card in the middle with the versions, what is new and the buttons in a row
-void draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
+// The update popup: a card in the middle with the versions, what is new and the buttons in a row. Returns the card.
+RECT draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
 {
     const int u = l.u;
     const int w = std::min(l.W - 2 * l.edge, u * 80), x = (l.W - w) / 2, pad = u * 44 / 10;
@@ -816,6 +818,7 @@ void draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
     const int y = std::max(l.top, (l.foot_y - u * 2 - h) / 2);
     c.hud_panel(x, y, w, h, true, kAccent);
     layout(true, y);
+    return RECT{x, y, x + w, y + h};
 }
 
 // The setup's last step: the page's picture band with the figure, the logo, "You're all set", the steps, the buttons
@@ -1004,10 +1007,12 @@ void render(const State& s, Drawing& out)
         c.fill(0, 0, W, H, kGround);
         const GuiPage* page = s.page >= 0 && s.page < static_cast<int>(s.pages.size()) ? &s.pages[s.page] : nullptr;
         const bool done_step = s.setup && page && s.page + 1 == static_cast<int>(s.pages.size()) && s.page > 0;
+        std::vector<RECT> solid; // with a popup the game shows through: only these stay opaque
+        const bool see_through = !s.notes_open && page && page->popup && page->game_shows_through;
         if (s.notes_open) {
             draw_notes(c, s, l);
         } else if (page && page->popup) {
-            draw_popup(c, s, l, *page);
+            solid.push_back(draw_popup(c, s, l, *page));
         } else if (done_step) {
             draw_setup_done(c, s, l, *page);
         } else {
@@ -1033,7 +1038,12 @@ void render(const State& s, Drawing& out)
             draw_controls(c, s, l, page);
         // Opaque: the window opens from the game's pause menu, whose side bar and button hints stay drawn under it and
         // showed through at the slightest transparency (1.1.3-dev.461, Nico 2026-12-16)
-        c.finish_alpha(255);
+        if (see_through) {
+            solid.push_back(RECT{0, l.foot_y - l.u, W, H}); // the controls line
+            c.finish_alpha(kGameShowsThroughAlpha, solid);
+        } else {
+            c.finish_alpha(255);
+        }
     }
     SelectObject(mem, old_bmp);
     DeleteDC(mem);
