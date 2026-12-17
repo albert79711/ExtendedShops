@@ -12,6 +12,7 @@
 #include "fit/convert.hpp"
 #include "fit/convert_files.hpp"
 #include "game/log.hpp"
+#include "generated/own_faces.hpp"
 #include "game/mod_files.hpp"
 #include "game/played_body.hpp"
 #include "game/state_file.hpp"
@@ -92,11 +93,37 @@ uint32_t worn_head_kit(EntityHandle ped)
 namespace {
 
 // Every body bone in the ped's space: the converter's input (esconvert face.rs reads it; the header names the model)
+// A skeleton read with fewer bones has no face bones yet (Lucia 12-17: 70 body bones right after a switch, a whole
+// skeleton has over 500): such a face is not written, it is read again at the next face check.
+constexpr uint32_t kFaceBonesAtLeast = 200;
+
+uint32_t bones_in_face_file(const std::wstring& path)
+{
+    unsigned bones = 0;
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        char line[160];
+        if (std::fgets(line, sizeof line, f))
+            if (const char* at = std::strstr(line, "body bones "))
+                std::sscanf(at + 11, "%u", &bones);
+        std::fclose(f);
+    }
+    return bones;
+}
+
+bool face_file_ready(const std::wstring& path) { return bones_in_face_file(path) >= kFaceBonesAtLeast; }
+
 bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstring& path)
 {
     SkeletonReading r;
     if (!ped_skeleton_pose(ped, r))
         return false;
+    if (std::min<uint32_t>(r.words[1], static_cast<uint32_t>(r.bones.size())) < kFaceBonesAtLeast) {
+        static std::set<uint32_t> told;
+        if (told.insert(head).second)
+            log("face " + narrow(hex(head)) + ": the skeleton has only " + std::to_string(r.words[1]) +
+                " bones yet (no face bones), read again later");
+        return false;
+    }
     CreateDirectoryW(faces_dir().c_str(), nullptr);
     FILE* f = open_new_version(path);
     if (!f)
@@ -323,7 +350,12 @@ int g_worn_rig = 0;
 uint32_t g_question = 0;    // a face the popup asks about
 std::set<uint32_t> g_asked; // asked this session (closing the popup asks again at the next start)
 
-bool can_run(int rig) { return exists(own_face_file(rig)) && exists(g_dir + L"converted.txt") && !convert_running(); }
+// The change a face makes is measured against the lead's own face: both files whole, and the normal set there
+bool can_run(int rig, uint32_t head)
+{
+    return face_file_ready(own_face_file(rig)) && face_file_ready(face_file(head)) &&
+           exists(g_dir + L"converted.txt") && !convert_running();
+}
 
 // The face stood still for a second: written, and its set used or converted
 void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
@@ -335,14 +367,22 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     }
     g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
-        if (g_written.insert(uint32_t(rig)).second && write_face(ped, model, head, own_face_file(rig)))
-            log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
+        if (g_written.insert(uint32_t(rig)).second) {
+            if (write_face(ped, model, head, own_face_file(rig)))
+                log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
+            else
+                g_written.erase(uint32_t(rig));
+        }
         use_set(rig, 0);
         return;
     }
     learn_name(head, rig);
-    if (g_written.insert(head).second && write_face(ped, model, head, face_file(head)))
-        log("face " + narrow(hex(head)) + " written (" + (rig == 1 ? "Lucia" : "Jason") + ")");
+    if (g_written.insert(head).second) {
+        if (write_face(ped, model, head, face_file(head)))
+            log("face " + narrow(hex(head)) + " written (" + (rig == 1 ? "Lucia" : "Jason") + ")");
+        else
+            g_written.erase(head);
+    }
     if (set_done(head)) {
         use_set(rig, head);
         return;
@@ -350,15 +390,32 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     use_set(rig, 0);
     g_worn_unfitted = head;
     g_worn_rig = rig;
-    // the change the face makes is measured against the own face: without it (the lead was never seen with it on
-    // since the mod has faces) nothing is converted yet
-    if (g_run || g_failed.count(head) || !can_run(rig))
+    if (g_run || g_failed.count(head))
         return;
+    // Nico 12-17: asked also when the run cannot start yet (loaded straight into the face, own face never seen):
+    // a yes waits until it can, looked at again every 30 s
     const int choice = choice_of(head);
-    if (choice == 1)
-        start_run(rig, head);
-    else if (choice < 0 && g_asked.insert(head).second)
+    if (choice < 0 && g_asked.insert(head).second)
         g_question = head;
+    else if (choice == 1 && can_run(rig, head))
+        start_run(rig, head);
+}
+
+// A lead's own face the mod has not read itself (the player loaded straight into another face) comes from the
+// table: the leads' own faces are the same for every player
+void put_in_own_faces()
+{
+    for (const OwnFace& own : kOwnFaces) {
+        const std::wstring path = own_face_file(own.rig);
+        if (face_file_ready(path))
+            continue;
+        CreateDirectoryW(faces_dir().c_str(), nullptr);
+        if (FILE* f = open_new_version(path)) {
+            std::fputs(own.text, f);
+            put_new_version(f, path);
+            log(std::string(own.rig == 1 ? "Lucia" : "Jason") + "'s own face written from the mod's table");
+        }
+    }
 }
 
 } // namespace
@@ -368,6 +425,7 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
     g_dir = converter_dir;
     g_log = log_fn;
     read_names();
+    put_in_own_faces();
     if (FILE* f = _wfopen((faces_dir() + L"worn.txt").c_str(), L"r")) {
         char line[64];
         while (std::fgets(line, sizeof line, f)) {
@@ -472,10 +530,18 @@ void face_sets_answer(uint32_t head, bool fit)
 {
     save_choice(head, fit);
     log("face " + narrow(hex(head)) + ": the player chose " + (fit ? "to fit the styles to it" : "not to fit them"));
-    if (fit && head == g_worn_unfitted && !g_run && can_run(g_worn_rig)) {
-        g_failed.erase(head);
+    if (!fit || head != g_worn_unfitted || g_run)
+        return;
+    g_failed.erase(head);
+    if (can_run(g_worn_rig, head))
         start_run(g_worn_rig, head);
-    }
+    else if (!face_file_ready(own_face_file(g_worn_rig)))
+        overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig),
+                     std::string("Starts once ") + (g_worn_rig == 1 ? "Lucia has worn her" : "Jason has worn his") +
+                         " own face in the game",
+                     8.0f);
+    else
+        overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
 }
 
 void face_sets_stop_run()
