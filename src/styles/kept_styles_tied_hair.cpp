@@ -520,7 +520,16 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         if (g_state != Dress::Idle || now - tried < 500)
             return;
         tried = now;
-        const uint32_t coll = hair_look_of(player, hair[state], off[state]);
+        // The player's whole look, as a swap mod (Protagonist Swap) puts its own whole look in place of a look that
+        // holds none of its body pieces: a look of the hair alone came back as that look, without the tied hair, every
+        // 0.5 s (Nico 2026-12-18 00:13, protagonist-swap.log "holds no body ... put on in its place"). The styles a
+        // studio shows (piercings, tattoos, make-up, nails, grillz) stay out of it: the player's own piercings put
+        // over the previewed one made the Piercings tab flicker (Nico 00:08, log 00:06:30-48).
+        std::vector<uint32_t> out = off[state];
+        for (uint32_t k : worn_style_kits(player, kStripGroups))
+            if (std::find(hair[state].begin(), hair[state].end(), k) == hair[state].end())
+                out.push_back(k);
+        const uint32_t coll = hair_look_of(player, hair[state], out);
         if (coll)
             r = ReadyLook{coll, {}, false, model, now, hair[state]};
         return;
