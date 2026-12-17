@@ -403,12 +403,19 @@ void drop_saved_look_styles_no_longer_kept()
     if (gone.empty())
         return;
     std::string list;
+    std::vector<uint32_t> kits;
     for (const auto& [person, kit] : gone) {
         change_saved_look(person, {}, {kit});
+        kits.push_back(kit);
         list += (list.empty() ? "" : " ") + hex_lower(kit);
     }
     write_look_track(track);
     log_info(LogArea::Styles, "styles no longer bought left Modmee's saved look", {{"drop", list}});
+    // Modmee keeps the look it read at the game start until the next one and put a replaced style back on after a
+    // purchase, which booked it again over the new one (Nico 12-17, hairstyle 8F7D7A5D over 5B1A8720). Its skip list
+    // is read at once: the style stays out of its look from now on.
+    leave_out_of_modmee_look(kLuciaModel, kits,
+                             "styles no longer bought are still in Modmee's look until it reads it again");
 }
 
 } // namespace
