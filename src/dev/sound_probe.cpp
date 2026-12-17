@@ -151,11 +151,39 @@ uint32_t name_of(uint32_t reference)
     return 0;
 }
 
+// Every new (set, calling code) pair: which sound sets the game's menus look up, also without a sound start after.
+struct SetSeen {
+    uint32_t hash;
+    uint32_t caller;
+    uint64_t at_ms;
+    bool found;
+};
+constexpr size_t kSetsSeen = 512;
+SetSeen g_sets_seen[kSetsSeen];
+std::atomic<size_t> g_sets_seen_count{0};
+size_t g_sets_named = 0;
+std::atomic<uint64_t> g_set_keys[kTable];
+
 void detour_set_lookup(void** reference, uint32_t set_hash)
 {
     const GameCallMark mark("sound probe", "detour_set_lookup");
+    const uint32_t caller = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_base);
     g_orig_set_lookup(reference, set_hash);
-    t_last_set = {set_hash, reference ? reinterpret_cast<uintptr_t>(*reference) : 0, GetTickCount64()};
+    const uintptr_t meta = reference ? reinterpret_cast<uintptr_t>(*reference) : 0;
+    const uint64_t now = GetTickCount64();
+    t_last_set = {set_hash, meta, now};
+    const uint64_t key = (uint64_t(caller) << 32) | set_hash;
+    for (size_t k = slot_of(key), n = 0; n < 32; ++n, k = (k + 1) & (kTable - 1)) {
+        uint64_t was = g_set_keys[k].load(std::memory_order_relaxed);
+        if (was == key)
+            return;
+        if (was == 0 && g_set_keys[k].compare_exchange_strong(was, key)) {
+            const size_t i = g_sets_seen_count.fetch_add(1);
+            if (i < kSetsSeen)
+                g_sets_seen[i] = {set_hash, caller, now, meta != 0};
+            return;
+        }
+    }
 }
 
 uint32_t detour_play_by_name(uint32_t name_hash, void** slot, void* requests, int32_t a)
@@ -337,6 +365,15 @@ void sound_probe_tick(double dt)
     const size_t upto = count < kStarts ? count : kStarts;
     for (; g_named < upto; ++g_named)
         name_start(g_starts[g_named]);
+    const size_t sets = g_sets_seen_count.load();
+    for (; g_sets_named < sets && g_sets_named < kSetsSeen; ++g_sets_named) {
+        const SetSeen& v = g_sets_seen[g_sets_named];
+        char line[160];
+        std::snprintf(line, sizeof line, "dev: sound probe: %.1f s ago set %08X looked up by %08X%s",
+                      (GetTickCount64() - v.at_ms) / 1000.0, v.hash, v.caller, v.found ? "" : " (not found)");
+        if (g_log)
+            g_log(line);
+    }
 }
 
 } // namespace extshops
