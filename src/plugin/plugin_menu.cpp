@@ -478,9 +478,15 @@ extshops::GuiPage face_popup_page()
     page.rows.push_back(headline);
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
-    t.label = "Another mod gave your character a new face. NPC hairstyles, beards and piercings are fitted to the "
-              "character's own face, so on this one they can sit a little off. The mod can fit them to this face "
-              "in the background while you play.";
+    // Nico 12-17: say which face it is (the name the other mod gave it, else its head kit) and on whom
+    const std::string lead = extshops::face_sets_lead_name();
+    char kit[16];
+    std::snprintf(kit, sizeof kit, "%08X", g_face_popup);
+    t.label = (name.empty() ? "Another mod gave " + lead + " a new face (head " + std::string(kit) + ")"
+                            : "Another mod gave " + lead + " the face of " + name) +
+              ". NPC hairstyles, beards and piercings are fitted to " + lead +
+              "'s own face, so on this one they can sit a little off. The mod can fit them to this face in the "
+              "background while you play.";
     page.rows.push_back(t);
     page.rows.push_back(action_row("face_fit_yes", "Fit styles to this face",
                                    "Converts the styles once for this face from your game files, in the background. "
@@ -671,6 +677,43 @@ void add_message_rows(extshops::GuiPage& page)
 }
 
 // The Conversion page (the old "NPC style conversion"), dev.152 in two columns: why, what and the kinds on the left,
+// Nico 12-17: every face from another mod the mod has seen, the state of its fitting, and a start for it
+extshops::GuiPage faces_page()
+{
+    extshops::GuiPage page{"Faces", "Faces other mods gave Jason or Lucia, and whether the styles fit them.", {}};
+    const std::vector<extshops::FaceListEntry> faces = extshops::face_sets_list();
+    extshops::GuiRow t;
+    t.kind = extshops::GuiKind::Text;
+    t.label = faces.empty() ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
+                              "shows up here."
+                            : "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
+                              "Press on a face to fit the styles to it.";
+    page.rows.push_back(t);
+    for (int rig = 2; rig >= 1; --rig) {
+        bool section = false;
+        for (const extshops::FaceListEntry& f : faces) {
+            if (f.rig != rig)
+                continue;
+            if (!section) {
+                page.rows.push_back(section_row(rig == 1 ? "Lucia" : "Jason"));
+                section = true;
+            }
+            char kit[16];
+            std::snprintf(kit, sizeof kit, "%08X", f.head);
+            extshops::GuiRow r;
+            r.kind = extshops::GuiKind::Choice;
+            r.id = std::string("face_") + kit;
+            r.label = (f.name.empty() ? "Face " + std::string(kit) : f.name) + (f.worn ? " (worn now)" : "");
+            r.value = f.state;
+            r.help = f.can_start
+                         ? "Fits the styles to this face once, in the background. Head kit " + std::string(kit) + "."
+                         : "Head kit " + std::string(kit) + ".";
+            page.rows.push_back(r);
+        }
+    }
+    return page;
+}
+
 // the buttons and the progress on the right, at the top where they are seen at once
 extshops::GuiPage conversion_page()
 {
@@ -861,6 +904,7 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     }
 
     pages.push_back(conversion_page());
+    pages.push_back(faces_page());
 
     // The Remove styles page (the old Help tab) takes the mod's styles off the current character at once, should
     // something not work. Same steps as the shops' remove tiles (kept list, inventory unequip, ped, stored outfit).
@@ -1264,6 +1308,9 @@ void gui_do(const extshops::GuiInput& in)
             menu_message("Leave the shop first, then start the update", "update-now");
         else
             extshops::auto_update_start();
+    } else if (id.rfind("face_", 0) == 0 && id.size() == 13 && in.dir == 1) {
+        extshops::face_sets_start(static_cast<uint32_t>(std::strtoul(id.c_str() + 5, nullptr, 16)));
+        g_gui_build_wait = 0.0;
     } else if (id == "face_fit_yes" || id == "face_fit_no" || id == "face_fit_now") {
         const uint32_t face = id == "face_fit_now" ? extshops::face_sets_worn_unfitted() : g_face_popup;
         if (face)

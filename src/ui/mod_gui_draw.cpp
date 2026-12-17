@@ -696,7 +696,8 @@ void draw_popup(Canvas& c, const State& s, const Layout& l, const GuiPage& page)
         const int icon = u * 8;
         if (draw) {
             c.art(kGuiArtIcon, x + pad, y + u * 2, icon, icon, g_icon);
-            c.chip(x + pad + icon + u * 25 / 10, y, L"Update", kAccent, kWhite, 14);
+            c.chip(x + pad + icon + u * 25 / 10, y, page.name.empty() ? L"Update" : wide(page.name), kAccent, kWhite,
+                   14);
         }
         const int chip_h = c.measure(c.text_font(14, FW_BOLD), L"X").cy + u * 4 / 10;
         const SIZE ts = c.marker_title(x + pad + icon + u * 25 / 10, y + chip_h + u / 2,

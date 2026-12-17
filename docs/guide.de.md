@@ -425,6 +425,7 @@ drücken und dort **ExtendedShops** wählen. Jede Zeile zeigt eine Erklärung un
 | **Settings** | Links: was Friseure, Tattoostudios und Nagelstudios verkaufen (gesperrte Styles, NPC-Styles, Styles der anderen Figur, Preise, jeder Shop alles oder eigenes Sortiment). Rechts: wie viele Meldungen der Mod zeigt und wo (in einem eigenen kleinen Fenster), Tastensymbole |
 | **Controls** | Die Tasten und Controller-Knöpfe des Mods: die Kombination, die den Zufalls-Look öffnet, falschen Style im Shop melden, die Tasten im Panel des Zufalls-Looks |
 | **Conversion** | Links: warum und was, welche Arten an deinen Körper angepasst werden. Rechts: starten, ausschalten, neu konvertieren oder löschen, und der Fortschritt |
+| **Faces** | Gesichter, die eine andere Mod (z. B. Modmee) Jason oder Lucia gegeben hat, ob die Styles an jedes angepasst sind, und ein Start für jedes |
 | **Remove styles** | Alle Styles des Mods oder eine Art abnehmen, ohne Shop |
 | **Sort & check** | NPC-Styles in die richtigen Tabs sortieren, gleich aussehende Styles finden, die Sortierung exportieren (siehe [Styles sortieren helfen](#sortieren-helfen)) |
 | **Status** | Was gerade läuft (Shops, NPC-Style-Lader, behaltene Styles, Zufalls-Look, Konvertierung ...), Probleme dieser Sitzung, ob der Mod so installiert ist, dass er läuft (VISE, die Dateien des Mods, die angepassten Styles, Mods, die bekanntlich stören, die anderen Mods), die neuesten Log-Zeilen |

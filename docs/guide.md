@@ -410,6 +410,7 @@ pick **ExtendedShops** there. Every row shows an explanation and its recommended
 | **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols |
 | **Controls** | The keys and controller buttons of the mod: the combo that opens Random look, reporting a wrong style in a shop, the keys inside the Random look panel |
 | **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, and the progress |
+| **Faces** | Faces another mod (e.g. Modmee) gave Jason or Lucia, whether the styles are fitted to each, and a start for each |
 | **Remove styles** | Take off all styles of the mod, or one kind, without a shop |
 | **Sort & check** | Put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
 | **Status** | What runs right now (shops, NPC style loader, kept styles, random look, conversion ...), problems of this session, whether the mod is installed so that it runs (VISE, the mod's files, the fitted styles, mods known to clash with it, the other mods), the newest log lines |

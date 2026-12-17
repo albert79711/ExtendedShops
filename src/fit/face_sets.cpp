@@ -293,8 +293,12 @@ std::string name_from_other_mod(uint32_t character)
 {
     wchar_t file[64];
     swprintf(file, 64, L"modmee_character_%08x.txt", character);
+    std::wstring path = plugins_folder() + file;
+    // Lucia's pick stood in the file without a character (CNF 12-17: "Tal Sr" there, Jason's in his own file)
+    if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        path = plugins_folder() + L"modmee_character.txt";
     std::string name;
-    if (FILE* f = _wfopen((plugins_folder() + file).c_str(), L"r")) {
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
         char line[256];
         while (std::fgets(line, sizeof line, f)) {
             if (std::strncmp(line, "walkstyle ", 10) != 0)
@@ -349,6 +353,20 @@ uint32_t g_worn_unfitted = 0; // the played lead's foreign face that has no set 
 int g_worn_rig = 0;
 uint32_t g_question = 0;    // a face the popup asks about
 std::set<uint32_t> g_asked; // asked this session (closing the popup asks again at the next start)
+
+// The lead a face file was read on (its first line names the model)
+int rig_of_face_file(const std::wstring& path)
+{
+    unsigned model = 0;
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        char line[160];
+        if (std::fgets(line, sizeof line, f))
+            if (const char* at = std::strstr(line, "model "))
+                std::sscanf(at + 6, "%x", &model);
+        std::fclose(f);
+    }
+    return model == kLuciaModel ? 1 : 2;
+}
 
 // The change a face makes is measured against the lead's own face: both files whole, and the normal set there
 bool can_run(int rig, uint32_t head)
@@ -442,6 +460,76 @@ std::string face_sets_name(uint32_t head)
     const auto it = g_names.find(head);
     return it == g_names.end() ? std::string() : it->second;
 }
+
+// Nico 12-17: a list of all faces the mod knows (converter\faces\face_<head>.txt), their state, started from the menu
+std::vector<FaceListEntry> face_sets_list()
+{
+    std::vector<FaceListEntry> out;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((faces_dir() + L"face_*.txt").c_str(), &fd);
+    if (h == INVALID_HANDLE_VALUE)
+        return out;
+    do {
+        unsigned head = 0;
+        if (std::swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head)
+            continue;
+        FaceListEntry e;
+        e.head = head;
+        e.rig = rig_of_face_file(face_file(head));
+        e.name = face_sets_name(head);
+        e.worn = head == g_head;
+        const char* lead = e.rig == 1 ? "Lucia" : "Jason";
+        ConvertProgress p;
+        if (g_run && g_run_head == head) {
+            e.state = read_convert_progress(set_dir(head), p) && p.total
+                          ? "Fitting: " + std::to_string(std::min(p.done, p.total) * 100 / p.total) + " %"
+                          : std::string("Fitting");
+        } else if (set_done(head)) {
+            e.state = "Fitted";
+        } else {
+            e.can_start = !g_run;
+            if (g_failed.count(head))
+                e.state = "Stopped with an error";
+            else if (!face_file_ready(face_file(head)))
+                e.state = "Face not read yet", e.can_start = false;
+            else if (!face_file_ready(own_face_file(e.rig)))
+                e.state = std::string("Waits for ") + lead + "'s own face";
+            else if (choice_of(head) == 0)
+                e.state = "Not wanted";
+            else if (read_convert_progress(set_dir(head), p) && p.total)
+                e.state = "Paused at " + std::to_string(std::min(p.done, p.total) * 100 / p.total) + " %";
+            else
+                e.state = "Not fitted";
+        }
+        out.push_back(std::move(e));
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+    return out;
+}
+
+void face_sets_start(uint32_t head)
+{
+    save_choice(head, true);
+    g_failed.erase(head);
+    const int rig = rig_of_face_file(face_file(head));
+    const std::string title = "Fitting styles for " + face_title_name(head, rig);
+    if (g_run && g_run_head == head)
+        return;
+    if (g_run || !can_run(rig, head)) {
+        overlay_show(title,
+                     g_run ? std::string("Starts when the run now going has finished")
+                     : !face_file_ready(own_face_file(rig))
+                         ? std::string("Starts once ") + (rig == 1 ? "Lucia" : "Jason") +
+                               " has worn the own face in the game"
+                         : std::string("Starts in a moment"),
+                     6.0f);
+        return;
+    }
+    log("face " + narrow(hex(head)) + ": started from the mod menu");
+    start_run(rig, head);
+}
+
+std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; }
 
 void face_sets_tick(EntityHandle ped, uint32_t model)
 {

@@ -34,6 +34,20 @@ uint32_t face_sets_question();
 uint32_t face_sets_worn_unfitted();
 // The name of a face as another mod calls it (Modmee: the person picked), "" when unknown
 std::string face_sets_name(uint32_t head);
+// A face the mod knows, for the list in the mod menu
+struct FaceListEntry {
+    uint32_t head = 0;
+    int rig = 2;       // 1 Lucia, 2 Jason
+    std::string name;  // as the other mod calls it, "" unknown
+    std::string state; // "Fitted", "Fitting: 40 %", "Not fitted", ...
+    bool worn = false; // the played lead wears it now
+    bool can_start = false;
+};
+std::vector<FaceListEntry> face_sets_list();
+// Fits the styles to a face (menu): its answer becomes yes; waits when it cannot start now
+void face_sets_start(uint32_t head);
+// The lead that wears the face of face_sets_worn_unfitted / face_sets_question ("Jason", "Lucia")
+std::string face_sets_lead_name();
 // The player's answer (popup or mod menu), kept in converter\faces\choices.txt; yes starts the run now
 void face_sets_answer(uint32_t head, bool fit);
 // A run of all styles goes first (convert_start): a face's run stops and goes on where it stopped later.
