@@ -313,6 +313,7 @@ struct FilledCollection {
     bool whole_look = false;
     std::vector<uint32_t> put_in;            // kept styles the mod put in that were not there
     std::vector<uint32_t> taken;             // kits of the game's the mod took out for them
+    std::vector<uint32_t> face_taken;        // base brow/lash kits out for a style with its own (stay out)
     std::vector<uint32_t> npc_one_of_a_kind; // NPC make-up / nails the shop put into this preview
     bool tied_hair = false;                  // the tied-back hair of Head & Neck is in this preview
     std::vector<uint32_t> hair_taken;        // the hair kits it replaced (back in when the player leaves Head & Neck)

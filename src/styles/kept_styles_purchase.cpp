@@ -687,7 +687,9 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 shown.group == StyleGroup::Makeup ? "make-up" : "nails", kit, out);
     }
     // A previewed style with lashes/brows of its own: the base lash/brow kits leave the preview (the shop
-    // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place
+    // look is what a purchase puts on), as the game's own lash make-ups take the base lash kit's place. They stay out
+    // of a whole look too: the player wears the style without them (Vicki's lashes 4D156356 from another mod), and
+    // put back, every tile's look on the shop's ped held both lashes and never took its hairstyle (CNF 12-17).
     const uint8_t preview_face = is_reset_item(kit) ? 0 : style_face_parts(std::vector<uint32_t>{kit});
     if (preview_face) {
         g_dressing = true;
@@ -698,8 +700,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                 continue;
             if (remove_collection_item(coll, b)) {
                 ++out;
-                if (std::find(filled.taken.begin(), filled.taken.end(), b) == filled.taken.end())
-                    filled.taken.push_back(b);
+                if (std::find(filled.face_taken.begin(), filled.face_taken.end(), b) == filled.face_taken.end())
+                    filled.face_taken.push_back(b);
             }
         }
         // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
@@ -708,8 +710,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             for (uint32_t own : own_face_kits_of(player, preview_face))
                 if (own != kit && remove_collection_item(coll, own)) {
                     ++out;
-                    if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
-                        filled.taken.push_back(own);
+                    if (std::find(filled.face_taken.begin(), filled.face_taken.end(), own) == filled.face_taken.end())
+                        filled.face_taken.push_back(own);
                 }
         g_dressing = false;
         static std::atomic<int> lines{0};
