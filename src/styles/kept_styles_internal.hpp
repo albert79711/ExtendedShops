@@ -111,6 +111,12 @@ extern SafeMutex g_mutex;
 extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
+extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
+// The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
+void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
+// Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
+// `inventory` holds). Takes g_mutex.
+bool slot_is_other_mods(uint32_t model, uint32_t kit, uint32_t inventory, uint32_t count);
 extern std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 extern uint32_t g_pending_kit;
 extern uint64_t g_pending_ms;
@@ -888,7 +894,6 @@ extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
 extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
-extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 extern EntityHandle g_last_ped;
 extern double g_since_watch;
 extern double g_since_save;

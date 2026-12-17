@@ -605,8 +605,10 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   puts its styles on only at fixed moments (loading a save, switching characters, buying one) and never checks on a
   timer whether they are still on. When another mod or the game changes your look afterwards, that look stays: the
   NPC styles it takes off simply stay off. When another mod puts a look on you (a wardrobe or inventory menu, for
-  example to put on glasses), your bought styles stay on wherever its look leaves the spot empty. At the fixed
-  moments ExtendedShops goes on putting them on afterwards.
+  example to put on glasses), your bought styles stay on wherever its look leaves the spot empty. A spot another mod
+  fills with something of its own belongs to that mod from then on, also after loading the save: ExtendedShops no
+  longer puts its style there and keeps looking after all other spots. The style stays yours; put it on or buy it in a
+  shop again and the spot is ExtendedShops' again.
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.
