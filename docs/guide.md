@@ -625,14 +625,15 @@ the **Logs** page. Section `[Log]` of the ini: `level` (`info`, `warn`, `error`)
   shop again and the spot is ExtendedShops' again.
 - **Protagonist Swap** (play as another story character in place of Lucia or Jason): works with these settings in
   its F5 menu, under the character:
-  - **Body: own**: Lucia's or Jason's body in the character's look. With **Body: theirs** Protagonist Swap does not
+  - **Body: Lucia's own** (or Jason's own): their body in the character's look. With **Body: theirs** Protagonist Swap does not
     use the game's wardrobe, barber and shops at all, so nothing can be bought or previewed there.
   - **Wardrobe: On**. With Off, Protagonist Swap keeps its menu's outfit on and the shops' previews don't show.
   - After picking a character or changing Body, save once and load that save under **Load Game** (Continue loads the
     autosave). Only then do the wardrobe and the shops work for the new character.
 
-  Bought styles stay on through saving and loading. When the character has a face of their own, ExtendedShops asks
-  once whether to fit its styles to that face (the **Faces** page of the mod's menu).
+  Bought styles go back on right after a character is picked and stay on through saving and loading. When the
+  character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
+  page of the mod's menu).
 - **Modmee Character Editor**: support is expected and depends on Modmee's developer. Modmee keeps putting its own
   saved look back on, so a style bought while it dresses you can come off again. ExtendedShops offers the
   [mod API](#mod-api) for this; once Modmee reads the bought styles from it, they stay on.

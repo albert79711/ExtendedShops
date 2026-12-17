@@ -988,6 +988,7 @@ void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+void dress_after_look_swap(EntityHandle ped, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);

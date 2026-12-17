@@ -125,7 +125,7 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 
 <a name="other-mods"></a>
 > [!TIP]
-> **Protagonist Swap:** in its F5 menu set **Body: own** and **Wardrobe: On** under the character, then save and load
+> **Protagonist Swap:** in its F5 menu set **Body: Lucia's own** and **Wardrobe: On** under the character, then save and load
 > once. With Body: theirs it leaves out the game's shops. **Modmee Character Editor:** support is expected and depends
 > on Modmee's developer. [Other mods in the wiki](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)
 
