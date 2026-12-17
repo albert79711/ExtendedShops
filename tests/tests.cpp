@@ -1018,11 +1018,27 @@ void game_folder_is_found_above_the_runner()
     CHECK(find_game_above(L"larp.exe").empty());
 }
 
+void game_folder_is_found_from_a_picked_folder()
+{
+    const std::wstring top = temp_folder() + L"game_pick\\";
+    CreateDirectoryW(top.c_str(), nullptr);
+    CreateDirectoryW((top + L"game").c_str(), nullptr);
+    CreateDirectoryW((top + L"larpmod").c_str(), nullptr);
+    write_text(top + L"game\\packs.rpf", "x");
+    CHECK(game_folder_of_pick(top) == top + L"game\\");
+    CHECK(game_folder_of_pick(top + L"game") == top + L"game\\");
+    CHECK(game_folder_of_pick(top + L"larpmod") == top + L"game\\");
+    DeleteFileW((top + L"game\\packs.rpf").c_str());
+    CHECK(game_folder_of_pick(top).empty());
+    CHECK(game_folder_of_pick(L"").empty());
+}
+
 int main()
 {
     text_goes_both_ways();
     state_file_replaces_the_old_one_whole();
     converter_folder_is_read_the_same_by_game_and_window();
+    game_folder_is_found_from_a_picked_folder();
     game_folder_is_found_above_the_runner();
     ini_is_written_with_defaults_and_keeps_changes();
     handover_reaches_the_next_copy();

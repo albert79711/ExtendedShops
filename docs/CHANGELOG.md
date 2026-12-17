@@ -42,6 +42,8 @@ Restart needed: no
 - Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
+- When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts
+  right after; the Conversion page can change it later
 
 ### Shops
 

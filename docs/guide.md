@@ -517,7 +517,9 @@ Changes in the ini are read at the next game start.
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | How long an NPC outfit stays loaded after its styles were last shown, and how many at most |
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
-buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+buttons), and `[Convert] game_folder=` names the game folder for the conversion. Should the mod not find it by itself, starting the
+fitting asks you to pick it in a folder window and keeps it here; "Pick the game folder" on the Conversion page
+changes it.
 `[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
 look's controller combo is off with `pad_toggle=none`.
 
