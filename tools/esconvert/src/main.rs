@@ -352,7 +352,11 @@ fn retarget(d: &mut Vec<u8>, virt: usize, from: &HashMap<u32, M4>, to: &HashMap<
                     // the base head keeps 16 bytes per index slot (4 x u32 or 4 x f32, face test only so far:
                     // styles with such slots follow the head move as before)
                     let wide = !order.is_empty();
-                    let islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4 || (wide && sizes[s] == 16)).collect();
+                    let mut islots: Vec<usize> = [20, 21].into_iter().filter(|&s| sizes[s] == 4 || (wide && sizes[s] == 16)).collect();
+                    // base head (face test, CNF 12-17): slot 21 holds four u32 indices under slot 16's four weights,
+                    // slot 20 holds something else
+                    let mut wslots = wslots;
+                    if wide && sizes[20] == 16 && sizes[21] == 16 { wslots = vec![16]; islots = vec![21]; }
                     let index_of = |s: usize, v: usize, c: usize| -> usize {
                         if sizes[s] == 4 { return snapshot[base + offs[s] + 4 * v + c] as usize; }
                         let a = base + offs[s] + 16 * v + 4 * c;
