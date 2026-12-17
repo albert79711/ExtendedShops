@@ -135,7 +135,7 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
   `grep -m1 '^//' src/*/*.hpp` prints the whole map. The table "How it works" in `docs/guide.md` groups them.
 - Read the header before the .cpp, and search (`grep -n`) for a function instead of reading a whole file.
 - A module too big for one file is split into units named `<module>_<part>.cpp` with one `<module>_internal.hpp`
-  that declares only what more than one of them uses: `kept_styles*` (twenty-two units), `plugin_*` (namespace
+  that declares only what more than one of them uses: `kept_styles*` (twenty-seven units; what the former kept_styles.cpp parts share in `kept_styles_parts`), `body_fit*` (namespace `extshops::body_fit_parts`), `plugin_*` (namespace
   `es_plugin`), `native_hooks*` (namespace `extshops::shop_hooks`), `recorder*` (namespace
   `extshops::recorder_parts`). A function or variable only one unit needs lives in that unit's
   unnamed namespace and is not declared in the header.
