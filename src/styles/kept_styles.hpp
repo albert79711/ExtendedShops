@@ -291,6 +291,8 @@ void kept_styles_tick(const vise::Host& host, double dt);
 void kept_styles_redress_now();
 // Every kept style of both characters (for the loader of the NPC outfits, which asks for these first).
 std::vector<uint32_t> kept_style_kits();
+// The styles bought for one player model (the mod API, plugin/mod_api.hpp).
+std::vector<uint32_t> kept_styles_of_model(uint32_t model);
 // A kept style's kit had left the game's kit store and is back (the NPC loader's fast round saw it). A ped
 // that wore it meanwhile shows nothing for it until its look is loaded again: the other character standing by is
 // dressed again (Nico 2026-12-13: Lucia bald beside Jason after a game start until he switched to her).

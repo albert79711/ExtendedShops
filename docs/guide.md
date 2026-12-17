@@ -875,6 +875,9 @@ Everything we learned on the way, with the exact hashes and offsets, is in
 - [loading NPC styles without NPCs](notes/dressing.md#loading-an-npcs-outfit-without-the-npc) and
   [the character kit files](notes/items-and-kits.md#character-kit-files)
 
+**Mod API:** another mod (a look editor, for example) can ask a running ExtendedShops for the name and kind of
+every NPC style and the styles a character bought, through a small C header: [`docs/mod-api.md`](mod-api.md).
+
 **Style and item list:** [`docs/styles`](styles) has every style item of the game
 ([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC
 style ([`npc_styles.csv`](styles/npc_styles.csv): kind, shop and the NPC models that wear them), generated from

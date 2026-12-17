@@ -166,7 +166,7 @@ screenshot if it is about something you see. The mod sends nothing; you need a G
 | **[Settings](https://github.com/iMex6K/ExtendedShops/wiki/Settings)** | The mod's menu (Sort & check, Status, Logs), every ini switch, texts, files, logs |
 | **[Help sort the styles](https://github.com/iMex6K/ExtendedShops/wiki/Help-sort-styles)** | Put styles into the right tabs, find copies, send in your sorting |
 | **[Other mods](https://github.com/iMex6K/ExtendedShops/wiki/Other-mods)** | Character editors, trainers, vise-menu |
-| **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [all styles](docs/styles), building |
+| **[For modders](https://github.com/iMex6K/ExtendedShops/wiki/For-modders)** | How it works, [modding notes](docs/modding-notes.md), [mod API](docs/mod-api.md), [all styles](docs/styles), building |
 
 <sub>Made by iMex6K, built with the help of Claude. Source available, not open source: [PolyForm Strict 1.0.0](LICENSE), free to play, source to read, no re-uploads or changed copies; [terms of use](docs/TERMS.md) ([Deutsch](docs/TERMS.de.md)) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md).
 Single-player mod. No game files included: every style comes from your own copy of the game at runtime. Not

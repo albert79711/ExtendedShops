@@ -827,6 +827,10 @@ auf die Kacheln gebracht, eigene Tabs gebaut, Namen und Badges ersetzt und NPC-S
 ([`shop_items.csv`](styles/shop_items.csv)), jeden NPC-Style ([`npc_styles.csv`](styles/npc_styles.csv)) und
 den Vergleich aller NPC-Styles mit denen des Spiels ([`style_check.csv`](styles/style_check.csv)).
 
+**Mod-API:** Eine andere Mod (etwa ein Look-Editor) kann ein laufendes ExtendedShops nach Name und Art jedes
+NPC-Styles und nach den gekauften Styles einer Figur fragen, über einen kleinen C-Header:
+[`docs/mod-api.md`](mod-api.md) (englisch).
+
 ### Alle Styles im Überblick
 
 [`docs/styles`](styles) listet alles, was der Mod anbietet, erzeugt aus den Dateien des Spiels: die Style-Artikel

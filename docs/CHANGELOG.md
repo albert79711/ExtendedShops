@@ -70,6 +70,11 @@ Restart needed: no
 - The Setup shows when a newer VISE is out and can update it
 - The Setup checks its own files before it installs them
 
+### For Mod Authors
+
+- Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
+  show and save them by name ([mod API](mod-api.md))
+
 ### Bug Fixes
 
 - **Fitting Styles**

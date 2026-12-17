@@ -74,6 +74,8 @@ when the work touches one of them.
   (`shop/style_copies.hpp`, `tools/gen_identical_styles.py`): code that offers or rolls NPC styles skips
   `is_left_out_copy`; the tables keep the copies. A kit category's kind comes from the game's items in it as the
   appearance table files them, not from the shops' kind names (`by_shop_name_only`).
+- The mod API (`sdk/extendedshops_api.h`, `plugin/mod_api*`, docs/mod-api.md) is a stable ABI for other mods: only
+  read, no game calls; never change or remove a field or function, add new ones at the end with a higher minor version.
 - Network only over HTTPS through `plugin/web_get.hpp`; downloads are checked against GitHub's SHA-256
   (`game/sha256.hpp`); nothing runs without the player's pick. Keep the Setup's `--update-after` working.
 - A search through game memory walks a little per tick under a time budget, tries a known place (checked by a hash)

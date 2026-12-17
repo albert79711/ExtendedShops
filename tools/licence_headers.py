@@ -12,7 +12,8 @@ travel with each file, also when LICENSE and docs/TERMS.md are left out).
   tools/licence_headers.py --check   only list the files without it (exit code 1), as the CI does
 
 C, C++, Rust and JavaScript get a /* */ block, so `grep -m1 '^//' src/*/*.hpp` still prints each unit's own first
-comment line; Python and shell get # lines below the #! line. third_party/ keeps its own notices.
+comment line; Python and shell get # lines below the #! line. third_party/ keeps its own notices; sdk/ (the mod API
+header and its example, docs/mod-api.md) has its own notice, as other mods may copy it.
 """
 import os
 import subprocess
@@ -43,7 +44,7 @@ def notice_for(path):
 def source_files():
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     for path in out.splitlines():
-        if path.startswith(("third_party/", "docs/")) or "/node_modules/" in path:
+        if path.startswith(("third_party/", "docs/", "sdk/")) or "/node_modules/" in path:
             continue
         if path.endswith(BLOCK_KINDS + HASH_KINDS):
             yield path
