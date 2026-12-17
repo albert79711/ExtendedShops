@@ -16,18 +16,21 @@ use std::collections::HashMap;
 /// One bone in the ped's space: rotation x y z w, position x y z, size x y z.
 pub type Pose = [f64; 10];
 
-/// `HASH: 10 floats` lines; `#` lines are comments.
-pub fn read_played_face(text: &str) -> Result<HashMap<u32, Pose>> {
+/// `HASH: 10 floats` lines; `#` lines are comments. Also the bones' order (the skeleton's own order).
+pub fn read_played_face(text: &str) -> Result<(HashMap<u32, Pose>, Vec<u32>)> {
     let mut out = HashMap::new();
+    let mut order = Vec::new();
     for line in text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         let (h, rest) = line.split_once(':').context("line without a bone hash")?;
         let v: Vec<f64> = rest.split_whitespace().map(str::parse).collect::<Result<_, _>>()?;
         anyhow::ensure!(v.len() == 10, "bone {h}: {} values", v.len());
         let mut p = [0.0; 10];
         p.copy_from_slice(&v);
-        out.insert(u32::from_str_radix(h.trim(), 16)?, p);
+        let h = u32::from_str_radix(h.trim(), 16)?;
+        out.insert(h, p);
+        order.push(h);
     }
-    Ok(out)
+    Ok((out, order))
 }
 
 /// Row-vector matrix (p' = p * M) of a pose: size, then rotation, then position. `transposed` takes the rotation
