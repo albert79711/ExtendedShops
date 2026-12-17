@@ -426,8 +426,28 @@ std::string name_from_other_mod(uint32_t character)
     return name;
 }
 
-// Protagonist Swap writes "<lead> now plays as <name>, look <n>" into protagonist-swap.log beside the game's exe at
-// every pick (Nico 12-17: "for Jason" while Jason played as Raul). The last such line of the lead names the face.
+// Protagonist Swap names the character a lead plays as in protagonist-swap.log beside the game's exe: "<lead> now
+// plays as <name>, look <n>" at a pick, and at a game start only "<lead> wears: peds of ... are dressed as <name> in
+// [" (Nico 12-17: "for Jason", then "Dre'Quan" while Jason played as Raul after a restart). The last such line of
+// the lead names the face.
+std::string swap_mod_name_in(const char* line, const std::string& lead)
+{
+    const std::string picked = lead + " now plays as ";
+    if (const char* at = std::strstr(line, picked.c_str())) {
+        at += picked.size();
+        return clean_name(std::string(at, std::strcspn(at, ",\r\n")));
+    }
+    const std::string worn = lead + " wears: peds of ";
+    const char* dressed = std::strstr(line, " are dressed as ");
+    if (std::strstr(line, worn.c_str()) && dressed) {
+        dressed += 16;
+        const char* end = std::strstr(dressed, " in [");
+        if (end)
+            return clean_name(std::string(dressed, end));
+    }
+    return {};
+}
+
 std::string name_from_swap_mod(int rig)
 {
     wchar_t exe[MAX_PATH];
@@ -446,16 +466,12 @@ std::string name_from_swap_mod(int rig)
         std::fseek(f, -kTail, SEEK_END);
     else
         std::fseek(f, 0, SEEK_SET);
-    const std::string key = std::string(rig == 1 ? "Lucia" : "Jason") + " now plays as ";
+    const std::string lead = rig == 1 ? "Lucia" : "Jason";
     std::string name;
-    char line[512];
-    while (std::fgets(line, sizeof line, f)) {
-        const char* at = std::strstr(line, key.c_str());
-        if (!at)
-            continue;
-        at += key.size();
-        name = clean_name(std::string(at, std::strcspn(at, ",\r\n")));
-    }
+    char line[1024];
+    while (std::fgets(line, sizeof line, f))
+        if (std::string found = swap_mod_name_in(line, lead); !found.empty())
+            name = found;
     std::fclose(f);
     // Back to the lead: the lead's own face, no name to keep
     return name == "himself" || name == "herself" ? std::string() : name;
