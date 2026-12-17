@@ -88,7 +88,7 @@ thread_local uint32_t t_play_name = 0; // the name hash of the play-by-name call
 std::atomic<uint64_t> g_last_tick_ms{0};
 
 struct MenuSoundCall {
-    uint32_t set, sound, caller;
+    uint32_t sound, set, caller; // the call takes the sound first, then its set
     uint64_t at_ms;
     bool tick_stood;
 };
@@ -181,17 +181,17 @@ std::atomic<size_t> g_sets_seen_count{0};
 size_t g_sets_named = 0;
 std::atomic<uint64_t> g_set_keys[kTable];
 
-uint64_t detour_menu_sound(void* player, uint32_t set_hash, uint32_t sound_hash, uint32_t a, uint8_t b, float volume)
+uint64_t detour_menu_sound(void* player, uint32_t sound_hash, uint32_t set_hash, uint32_t a, uint8_t b, float volume)
 {
     const GameCallMark mark("sound probe", "detour_menu_sound");
     const uint64_t now = GetTickCount64();
     const uint64_t last_tick = g_last_tick_ms.load(std::memory_order_relaxed);
     const size_t i = g_menu_call_count.fetch_add(1);
     if (i < kMenuCalls)
-        g_menu_calls[i] = {set_hash, sound_hash,
+        g_menu_calls[i] = {sound_hash, set_hash,
                            static_cast<uint32_t>(reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_base),
                            now, last_tick && now - last_tick > 200};
-    return g_orig_menu_sound(player, set_hash, sound_hash, a, b, volume);
+    return g_orig_menu_sound(player, sound_hash, set_hash, a, b, volume);
 }
 
 void detour_set_lookup(void** reference, uint32_t set_hash)
@@ -400,8 +400,8 @@ void sound_probe_tick(double dt)
         const MenuSoundCall& c = g_menu_calls[g_menu_named];
         const double ago = (GetTickCount64() - c.at_ms) / 1000.0;
         char line[200];
-        std::snprintf(line, sizeof line, "dev: sound probe: menu sound %.1f s ago%s: set %08X sound %08X from %08X%s",
-                      ago, c.tick_stood ? " (tick stands still)" : "", c.set, c.sound, c.caller,
+        std::snprintf(line, sizeof line, "dev: sound probe: menu sound %.1f s ago%s: sound %08X set %08X from %08X%s",
+                      ago, c.tick_stood ? " (tick stands still)" : "", c.sound, c.set, c.caller,
                       gui_is_open() ? " (mod window open)" : "");
         if (g_log)
             g_log(line);

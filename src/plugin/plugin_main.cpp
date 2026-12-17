@@ -35,6 +35,7 @@
 #include "ui/own_tones.hpp"
 
 #include <algorithm>
+#include <iterator>
 
 namespace es_plugin {
 
@@ -1168,9 +1169,20 @@ void configure_own_menu()
     extshops::gui_start(&log_ui);
 }
 
-// The mod window's sounds (ui/menu_sound.hpp): the mod's own tones until the game's menu sounds are found.
-// [ExtendedShops] menu_sound_volume 0-100 (0 = off, the menu's "Menu sounds" choice). With developer=1 a cue can name
-// a game sound instead: [Developer] menu_sound_<cue> = "SET SOUND" (names or 0x hashes), default "own".
+// The mod window's sounds (ui/menu_sound.hpp): the sounds of the game's own pause menu, as its log showed them
+// (docs/notes/menu-sounds.md); the mod's own tones stand in where the game's slot is not found.
+// [ExtendedShops] menu_sound_volume 0-100 (0 = off, the menu's "Menu sounds" choice; the own tones' loudness). With
+// developer=1 a cue can name another sound: [Developer] menu_sound_<cue> = "own" | "ui SET SOUND" | "SET SOUND".
+const wchar_t* const kGameMenuSounds[] = {
+    L"ui 0xC39B8368 0x9D8CDDC8",             // open: the pause menu opening
+    L"ui 0xC39B8368 RESUME",                 // close: the pause menu closing
+    L"ui PAUSE_MENU_SOUNDSET NAV_DOWN",      // move
+    L"ui SETTINGS_MENU_SOUNDSET 0x94C04065", // tab: left/right in the game's settings
+    L"ui PAUSE_MENU_SOUNDSET ACCEPT",        // select
+    L"ui PAUSE_MENU_SOUNDSET BACK",          // back
+};
+static_assert(std::size(kGameMenuSounds) == static_cast<size_t>(extshops::MenuSound::kCount));
+
 void configure_menu_sounds(const extshops::RuleSettings& s)
 {
     if (static_cast<int>(GetPrivateProfileIntW(L"ExtendedShops", L"menu_sound_volume", -1, g_ini.c_str())) == -1)
@@ -1182,9 +1194,10 @@ void configure_menu_sounds(const extshops::RuleSettings& s)
     for (int i = 0; i < static_cast<int>(extshops::MenuSound::kCount); ++i) {
         const std::wstring key =
             L"menu_sound_" + extshops::wide(extshops::menu_sound_name(static_cast<extshops::MenuSound>(i)));
-        wchar_t text[128] = L"own";
+        wchar_t text[128] = {};
+        wcsncpy(text, kGameMenuSounds[i], 127);
         if (s.developer)
-            GetPrivateProfileStringW(L"Developer", key.c_str(), L"own", text, 128, g_ini.c_str());
+            GetPrivateProfileStringW(L"Developer", key.c_str(), kGameMenuSounds[i], text, 128, g_ini.c_str());
         m.cue[i] = extshops::narrow(text);
     }
     extshops::frontend_sound_configure(g_image_base, &log_ui);

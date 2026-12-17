@@ -45,8 +45,8 @@ Restart needed: no
 ### Mod Menu
 
 - Every key and controller combo on the Controls tab can be switched off one by one
-- The menu makes short sounds when it opens and closes and when you move, switch tabs, pick or go back; Settings >
-  Menu sounds sets them quieter, louder or off
+- The menu plays the game's own menu sounds when it opens and closes and when you move, switch tabs, pick or go
+  back; Settings > Menu sounds turns them off
 
 ### Messages
 
