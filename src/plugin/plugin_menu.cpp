@@ -344,13 +344,13 @@ const std::pair<const char*, uint16_t> kHoldPads[] = {{"R3", 0x0080}, {"L3", 0x0
 
 const wchar_t* kHoldPadIni[] = {L"r3", L"l3", L"view"};
 
-const std::pair<const char*, uint16_t> kTogglePads[] = {{"D-pad up", 0x0001},
-                                                        {"D-pad left", 0x0004},
-                                                        {"D-pad right", 0x0008},
-                                                        {"Y / triangle", 0x8000},
-                                                        {"X / square", 0x4000}};
+const std::pair<const char*, uint16_t> kTogglePads[] = {{"D-pad up", 0x0001},    {"D-pad left", 0x0004},
+                                                        {"D-pad right", 0x0008}, {"Y / triangle", 0x8000},
+                                                        {"X / square", 0x4000},  {"Off", 0}};
 
-const wchar_t* kTogglePadIni[] = {L"up", L"left", L"right", L"y", L"x"};
+const wchar_t* kTogglePadIni[] = {L"up", L"left", L"right", L"y", L"x", L"none"};
+
+constexpr int kTogglePadCount = static_cast<int>(std::size(kTogglePads));
 
 std::string key_name(int vk)
 {
@@ -369,7 +369,7 @@ int hold_pad_index()
 
 int toggle_pad_index()
 {
-    for (int i = 0; i < 5; ++i)
+    for (int i = 0; i < kTogglePadCount; ++i)
         if (kTogglePads[i].second == g_random.pad_toggle)
             return i;
     return 0;
@@ -383,7 +383,77 @@ std::string random_key_text()
 
 std::string random_pad_text()
 {
-    return std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first;
+    return g_random.pad_toggle == 0
+               ? "Off"
+               : std::string(kHoldPads[hold_pad_index()].first) + " + " + kTogglePads[toggle_pad_index()].first;
+}
+
+// The keys switched off one by one (Nico 2026-12-17): a row each, the keys it means beside the switch
+struct KeySwitch {
+    const char* id;
+    extshops::KeyBinding bit;
+    const char* label;
+    const char* keys; // "%h" is the controller's hold button
+    const char* help;
+};
+
+const KeySwitch kShopKeySwitches[] = {
+    {"key_hair_variant", extshops::KeyBinding::HairVariant, "Hair variants", "Up / down or D-pad up / down",
+     "Steps through the variants on an NPC hairstyle tile."},
+    {"key_tattoo_camera", extshops::KeyBinding::TattooCamera, "Tattoo camera", "Page Up / Down or D-pad up / down",
+     "Moves the camera on an NPC tattoo tile in the tattoo studio."},
+    {"key_tie_hair", extshops::KeyBinding::TieHair, "Tied-back hair", "T or L3",
+     "Ties long hair back in the tattoo studio, or lets it down."},
+};
+
+const KeySwitch kPanelKeySwitches[] = {
+    {"key_panel_move", extshops::KeyBinding::PanelMove, "Move / change", "Arrow keys or D-pad",
+     "Up and down move through the panel, left and right change a value."},
+    {"key_panel_select", extshops::KeyBinding::PanelSelect, "Select", "Enter or A / cross",
+     "Presses the button under the cursor or opens a group."},
+    {"key_panel_clear", extshops::KeyBinding::PanelClear, "Take a kind off", "Delete or X / square",
+     "Takes the kind under the cursor off."},
+    {"key_panel_hide", extshops::KeyBinding::PanelHide, "Hide the panel", "H or %h + D-pad down",
+     "Hides the panel for screenshots; the same again shows it."},
+    {"key_panel_end", extshops::KeyBinding::PanelEnd, "End Random look", "Esc, Backspace or B / circle",
+     "Closes the panel and puts your own look back on."},
+    {"key_random_style", extshops::KeyBinding::RandomStyle, "Next style", "%h + LB",
+     "Switches to the next Random look style."},
+    {"key_random_underwear", extshops::KeyBinding::RandomUnderwear, "Underwear only", "%h + RB",
+     "Switches underwear only on or off."},
+};
+
+bool key_switch_on(extshops::KeyBinding bit) { return (g_random.keys_off & static_cast<uint32_t>(bit)) == 0; }
+
+void add_key_switch_rows(extshops::GuiPage& page, const KeySwitch* list, size_t count, const std::string& hold)
+{
+    for (size_t i = 0; i < count; ++i) {
+        std::string keys = list[i].keys;
+        if (const size_t at = keys.find("%h"); at != std::string::npos)
+            keys.replace(at, 2, hold);
+        page.rows.push_back(toggle_row(list[i].id, list[i].label,
+                                       std::string(list[i].help) + " Off: these keys do nothing for the mod.",
+                                       key_switch_on(list[i].bit), true, keys));
+    }
+}
+
+const KeySwitch* find_key_switch(const std::string& id)
+{
+    for (const KeySwitch& k : kShopKeySwitches)
+        if (id == k.id)
+            return &k;
+    for (const KeySwitch& k : kPanelKeySwitches)
+        if (id == k.id)
+            return &k;
+    return nullptr;
+}
+
+void set_key_switch(const KeySwitch& k, bool on)
+{
+    const auto bit = static_cast<uint32_t>(k.bit);
+    g_random.keys_off = on ? g_random.keys_off & ~bit : g_random.keys_off | bit;
+    write_keys_off();
+    extshops::kept_styles_set_random(g_random);
 }
 
 // The update popup (Nico 2026-12-15: ask in game, never update on its own): the first page of the mod window while it
@@ -701,7 +771,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
     pages.push_back(std::move(shops));
 
     if (!setup) {
-        GuiPage ctl{"Controls", "Keys and controller buttons of the mod. Left / right changes a combo.", {}};
+        GuiPage ctl{"Controls",
+                    "Keys and controller buttons of the mod. Left / right changes a combo; each one can be off.",
+                    {}};
         ctl.rows.push_back(section_row("Open / close Random look (anywhere in the game)"));
         ctl.rows.push_back(choice_row("key_mod", "Keyboard: hold",
                                       "The keys to hold for the Random look combo. Now: " + random_key_text() +
@@ -721,6 +793,8 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                        "The button to press while the hold button is held. Now: " + random_pad_text() + ".",
                        kTogglePads[toggle_pad_index()].first, "D-pad up"));
         const std::string hold = kHoldPads[hold_pad_index()].first;
+        ctl.rows.push_back(section_row("In the shops"));
+        add_key_switch_rows(ctl, kShopKeySwitches, std::size(kShopKeySwitches), hold);
         int rp = 3;
         for (int i = 0; i < 4; ++i)
             if (kReportPads[i].second == g_random.pad_report)
@@ -736,21 +810,9 @@ std::vector<extshops::GuiPage> build_gui_pages(bool setup)
                        rp < 3 ? hold + " + " + parts[rp] : "Off", hold + " + D-pad down"));
         ctl.rows.push_back(choice_row("report_key", "Keyboard", "The same on the keyboard.",
                                       kReportKeys[std::clamp(g_random.report_key, 0, 3)], "Ctrl + Shift + C"));
-        // Last, because they cannot be changed (Nico): the keys inside the Random look panel. The cursor still stops
-        // on each of them, so the page scrolls through them and the help says what the key does.
-        ctl.rows.push_back(section_row("In the Random look panel (fixed)"));
-        const auto fixed = [&](const char* label, const std::string& keys, const char* help) {
-            extshops::GuiRow r = info_row(label, keys);
-            r.focus = true;
-            r.help = std::string(help) + " This one is fixed and cannot be changed.";
-            ctl.rows.push_back(std::move(r));
-        };
-        fixed("Move / change", "Arrow keys or D-pad",
-              "Up and down move through the panel, left and right change a value.");
-        fixed("Select", "Enter or A / cross", "Presses the button under the cursor or opens a group.");
-        fixed("Hide the panel", "H or " + hold + " + D-pad down",
-              "Hides the panel for screenshots; the same again shows it.");
-        fixed("End Random look", "Esc, Backspace or B / circle", "Closes the panel and puts your own look back on.");
+        // The keys inside the Random look panel: fixed keys, but each can be switched off (Nico 2026-12-17)
+        ctl.rows.push_back(section_row("In the Random look panel"));
+        add_key_switch_rows(ctl, kPanelKeySwitches, std::size(kPanelKeySwitches), hold);
         pages.push_back(std::move(ctl));
     }
 
@@ -1122,10 +1184,12 @@ void gui_do(const extshops::GuiInput& in)
         ini_write(L"Random", L"pad_hold", kHoldPadIni[i]);
         extshops::kept_styles_set_random(g_random);
     } else if (id == "pad_toggle") {
-        const int i = (toggle_pad_index() + (dir < 0 ? 4 : 1)) % 5;
+        const int i = (toggle_pad_index() + (dir < 0 ? kTogglePadCount - 1 : 1)) % kTogglePadCount;
         g_random.pad_toggle = kTogglePads[i].second;
         ini_write(L"Random", L"pad_toggle", kTogglePadIni[i]);
         extshops::kept_styles_set_random(g_random);
+    } else if (const KeySwitch* k = find_key_switch(id)) {
+        set_key_switch(*k, flip(key_switch_on(k->bit)));
     } else if (id == "report_pad") {
         int rp = 3;
         for (int i = 0; i < 4; ++i)
@@ -1327,7 +1391,8 @@ void gui_main_tick(double dt)
     if (g_gui_build_wait > 0.0)
         return;
     g_gui_build_wait = 0.1;
-    extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(), random_pad_text());
+    extshops::gui_set_random_hint(g_random.key_mod == 5 ? std::string() : random_key_text(),
+                                  g_random.pad_toggle == 0 ? std::string() : random_pad_text());
     extshops::gui_set_content("ExtendedShops", kVersion, build_gui_pages(extshops::gui_in_setup()));
 }
 
