@@ -72,7 +72,7 @@
 
 namespace es_plugin {
 
-extern std::string g_mod_name, g_other_mod_text, g_removed_text;
+extern std::string g_mod_name, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
 constexpr const char* kName = "ExtendedShops";
 extern const char* const kVersion; // plugin_main.cpp

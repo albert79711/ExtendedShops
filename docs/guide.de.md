@@ -490,7 +490,6 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `remove_all_tiles` | 1 | Mit `remove_entry`: **Remove Mod Tattoos** und **Remove Mod Piercings** bekommen eine zweite Kachel, die jedes Tattoo bzw. Piercing abnimmt, auch die des Spiels (sie bleiben im Inventar) |
 | `remove_nails_entry` | 1 | Mit `remove_entry` bekommt auch das Nagelstudio so einen Eintrag (ein Reiter mit einer Kachel) |
 | `remove_alert` | 0 | Im Test: die Meldung nach dem Entfernen ist der Hinweisbildschirm des Spiels mit Knopf statt einer Meldungskarte |
-| `other_look_mods` | 1 | Hält sich zurück, wenn ein anderer Mod die Figur umzieht (siehe [Andere Mods](#andere-mods)) |
 | `logo` | 1 | Kacheln der NPC-Styles zeigen `logo.png` |
 | `mod_symbol` | 0 | Legt `symbol.png` über die rechte untere Ecke des Logos |
 | `random_beard` | 0 | Der Zufalls-Look gibt Jason auch einen zufälligen Bart mit zufälliger Farbe |
@@ -552,7 +551,6 @@ Zufalls-Look-Panel sind englisch.
 | `hair_variant` | `Variant` (Name der Varianten einer Frisuren-Kachel: Variant 1, 2, 3 ...) |
 | `remove_beard_tile` | `Clean Shaven` |
 | `alert_button` | `OK` (Knopf des Hinweisbildschirms mit `remove_alert=1`) |
-| `other_mod_message` | `Another mod changes the character's look. Bought NPC styles are not put back on until the game is restarted.` |
 
 </details>
 
@@ -626,9 +624,7 @@ Start außerdem Logdateien früherer Versionen, die nichts mehr schreibt. Das Me
   in Abständen, ob sie noch an sind. Ändert danach ein anderer Mod oder das Spiel dein Aussehen, bleibt es so: Die
   NPC-Styles, die dabei abgenommen werden, bleiben einfach weg. Legt ein anderer Mod dir einen Look an (ein Kleider-
   oder Inventar-Menü, zum Beispiel für eine Brille), bleiben deine gekauften Styles überall dort an, wo sein Look den
-  Platz frei lässt. Zieht der andere Mod dich über die Umzieh-Natives des Spiels um, zieht ExtendedShops seine
-  Styles für den Rest der Sitzung auch zu diesen Zeitpunkten nicht mehr an und zeigt einen kurzen Hinweis. Mit
-  `other_look_mods=0` zieht ExtendedShops zu diesen Zeitpunkten trotzdem an.
+  Platz frei lässt. Zu den festen Zeitpunkten zieht ExtendedShops sie danach weiter an.
 - **Andere Look-Mods,** die nur etwas hinzufügen und nie einen deiner NPC-Styles abnehmen, werden nicht erkannt, und
   sie kommen sich auch nicht in die Quere.
 - **Andere Mods, die die Textsuche des Spiels hooken** (und andere Hooks anderer Mods), werden verkettet, nicht

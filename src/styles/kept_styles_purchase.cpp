@@ -1149,8 +1149,6 @@ void on_purchase_applied(bool ok)
 // the player's look alone for the rest of the game session, so the two do not undo each other's work.
 std::atomic<bool> g_other_mod{false};
 
-std::atomic<bool> g_shop_visited{false};
-
 char g_other_mod_name[64] = ""; // written once, before g_other_mod is set
 
 // A ped the game's scripts dress that is not the player: a shop may show its menu's look on a ped of its own. A

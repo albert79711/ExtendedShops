@@ -71,7 +71,6 @@ struct RuleSettings {
     bool remove_nails_entry =
         true; // the same in the nail salon (confirmed by Nico 2026-12-13 10:20; on by default since 0.32.263)
     bool remove_alert = false;         // its message is the game's alert screen (in test), else a message card
-    bool other_look_mods = true;       // yield to another mod that dresses the player (kept_styles.cpp)
     bool random_beard = false;         // the menu's random look also gives a beard with a random colour
     bool developer = false;            // menu action that writes the data the generators in tools/ read
     uint32_t group_mask = 0xFFFFFFFFu; // bit per StyleGroup

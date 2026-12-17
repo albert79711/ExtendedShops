@@ -33,7 +33,7 @@ enum Visit : size_t {
     kBoughtMakeup,
     kBoughtNails,
     kBoughtLookAge,
-    kShopVisited,
+    kUnusedShopVisited, // kept so a copy before 1.2.2-dev.603 hands over the same slots
     kVisitCount
 };
 
@@ -53,7 +53,6 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     visit[kBoughtMakeup] = g_bought_makeup.load();
     visit[kBoughtNails] = g_bought_nails.load();
     visit[kBoughtLookAge] = age_of(g_bought_look_ms.load(), now);
-    visit[kShopVisited] = g_shop_visited.load() ? 1 : 0;
     out["visit"] = std::move(visit);
     shop_priority_hand_over(out["npcs_changed_for_priority"]);
     tied_hair_hand_over(out["tied_hair"]);
@@ -93,7 +92,6 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     note_bought_makeup(static_cast<uint32_t>(visit[kBoughtMakeup])); // its category only; the others: the look
     note_bought_nails(static_cast<uint32_t>(visit[kBoughtNails]));   // fingernails or toenails; the other: the look
     g_bought_look_ms = time_of(visit[kBoughtLookAge], now);
-    g_shop_visited = visit[kShopVisited] != 0;
     const std::vector<uint64_t>& removed = list("removed_in_shop");
     {
         std::lock_guard<SafeMutex> g(g_removed_mutex);

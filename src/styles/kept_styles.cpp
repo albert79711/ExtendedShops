@@ -904,8 +904,6 @@ void kept_styles_tick(const vise::Host& host, double dt)
         developer_watch_inventory(host, ped, model, loading);
     }
     tick_step("look: settle, timers"); // dev.105: the round after "position" cost 12-18 ms, split to find where
-    if (only_by_hand_beside_other_look_mod(host, ped, model, loading))
-        return;
     if (settle_after_load_or_new_ped(ped, loading))
         return;
     if (run_dressing_timers(ped, model))

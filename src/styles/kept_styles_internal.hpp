@@ -355,13 +355,11 @@ void watch_out_item_tick();
 void show_tile_again_once_its_kit_is_in(); // kept_styles_purchase.cpp: a tile previewed before its kit was in
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
-extern std::atomic<bool> g_shop_visited;
 extern char g_other_mod_name[64];
 extern std::atomic<uint64_t> g_other_ped_lo, g_other_ped_hi, g_other_ped_ms;
 extern std::atomic<uint64_t> g_shop_ped_gone_ms;
 extern std::atomic<uint64_t> g_shop_ped_alive_ms;
 void watch_shop_ped();
-bool other_mod_changes_look();
 
 // Items the game was asked to unequip. The game works such a request off later, and not while a shop holds the
 // inventory: each is looked at every two seconds and asked for again every ten until it is no longer worn (two
@@ -966,7 +964,6 @@ void watch_price_range_research();
 void save_kept_list_if_changed();
 void note_loading_change(bool loading);
 void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
-bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
 bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);

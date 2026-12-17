@@ -30,9 +30,7 @@ struct KeptStylesOptions {
     bool remember = true; // note bought NPC styles
     bool redress_after_load = true;
     bool developer = false;                 // log what the inventory holds of the kept styles
-    bool yield_to_other_mods = true;        // stop putting styles back on once another mod dresses the player
-    std::string mod_name = "ExtendedShops"; // title of the hint shown in a shop then
-    std::string other_mod_text;             // its text
+    std::string mod_name = "ExtendedShops"; // title of the mod's messages
     std::string removed_text;               // message after a shop's tile took the mod's styles off
     bool removed_alert = false;             // ... as the game's alert screen with a button, else a message card
     int self_test = 0;                      // developer: 1 styles on and off again, 2 play a mod that fights the look
@@ -256,10 +254,10 @@ uint8_t hair_colour_family_listed(uint32_t kit);
 void on_style_shop_visit(); // a style shop asked for a list (native_hooks.cpp)
 
 // Another mod was seen putting a look on the player, and the mod yields to it (KeptStylesOptions).
-bool other_mod_changes_look();
-bool shop_menu_open_for_guard();                    // Shop ped still there since the last preview (15 min)
-bool shop_menu_open();                              // a style shop's menu is open (its own ped is there)
-uint32_t kept_makeup_of_page(int page);             // the NPC make-up of that category worn (kept, held), 0: none
+bool other_look_mod_seen();             // another mod put a look on the player in this session (shown in the menu)
+bool shop_menu_open_for_guard();        // Shop ped still there since the last preview (15 min)
+bool shop_menu_open();                  // a style shop's menu is open (its own ped is there)
+uint32_t kept_makeup_of_page(int page); // the NPC make-up of that category worn (kept, held), 0: none
 bool player_owns_mod_style_for_tile(uint32_t tile); // owns a mod style the remove tile would take off
 bool shop_closed_since_preview();                   // The shop's ped left after the last preview
 
