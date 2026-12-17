@@ -492,6 +492,13 @@ void report_listed_styles(uint32_t type, uint32_t node, const std::vector<SetEnt
         if (is_virtual_item(entries[i].item))
             kits.push_back(entries[i].item);
     note_listed_styles(type, node, kits.data(), kits.size());
+    // 1.2.2-dev.521: the first tiles of a list are asked for as soon as the list is made, before the menu shows
+    // them: the tile looked at first had no kit yet and its preview stayed bald (Nico 2026-12-17). Only a few, so
+    // nothing like the old load of all outfits ahead (0.32.15, ~3.4 GB).
+    constexpr size_t kFirstTilesLoadedAhead = 6;
+    for (size_t i = 0; i < kits.size() && i < kFirstTilesLoadedAhead; ++i)
+        if (!is_reset_item(kits[i]))
+            npc_outfit_wanted_first(kits[i]);
 }
 
 size_t add_face_tattoos(uint32_t studio, std::vector<SetEntry>& merged, std::unordered_set<uint32_t>& have,
