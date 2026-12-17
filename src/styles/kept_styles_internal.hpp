@@ -352,7 +352,10 @@ uint32_t purchase_model();
 extern std::atomic<uint32_t> g_clean_in;
 void clean_kind_leftovers(EntityHandle ped, uint32_t model);
 void watch_out_item_tick();
-void show_tile_again_once_its_kit_is_in(); // kept_styles_purchase.cpp: a tile previewed before its kit was in
+// kept_styles_purchase.cpp: a tile's look built before its kit was in ("Loading hairstyle...", then on again)
+void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle player);
+void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
+size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
 extern char g_other_mod_name[64];
@@ -768,6 +771,8 @@ bool offset_from_ped(const vise::Host& host, EntityHandle ped, const vise::Vec3&
 // salon's preview, a script camera looks at the feet of the ped that wears it.
 constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
+// The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
+uint32_t focused_tile(const vise::Host& host, EntityHandle player);
 bool underwear_busy();
 
 // The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio
