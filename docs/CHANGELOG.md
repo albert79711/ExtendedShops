@@ -35,6 +35,7 @@ Restart needed: no
   style is not fitted to the face you wear yet, or when the game still shows its old shape
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
+- The face fitting names the character picked in Protagonist Swap (e.g. "for Raul")
 - Make-up and nails another mod put on you are no longer taken off in a shop
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller

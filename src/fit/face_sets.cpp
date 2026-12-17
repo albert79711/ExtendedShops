@@ -426,6 +426,41 @@ std::string name_from_other_mod(uint32_t character)
     return name;
 }
 
+// Protagonist Swap writes "<lead> now plays as <name>, look <n>" into protagonist-swap.log beside the game's exe at
+// every pick (Nico 12-17: "for Jason" while Jason played as Raul). The last such line of the lead names the face.
+std::string name_from_swap_mod(int rig)
+{
+    wchar_t exe[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring path(exe, n);
+    const size_t cut = path.find_last_of(L'\\');
+    if (!n || cut == std::wstring::npos)
+        return {};
+    path = path.substr(0, cut + 1) + L"protagonist-swap.log";
+    FILE* f = _wfopen(path.c_str(), L"rb");
+    if (!f)
+        return {};
+    // Only the end: the log grows by every dressing (600 KB in an evening), the picks are near its end
+    constexpr long kTail = 256 * 1024;
+    if (std::fseek(f, 0, SEEK_END) == 0 && std::ftell(f) > kTail)
+        std::fseek(f, -kTail, SEEK_END);
+    else
+        std::fseek(f, 0, SEEK_SET);
+    const std::string key = std::string(rig == 1 ? "Lucia" : "Jason") + " now plays as ";
+    std::string name;
+    char line[512];
+    while (std::fgets(line, sizeof line, f)) {
+        const char* at = std::strstr(line, key.c_str());
+        if (!at)
+            continue;
+        at += key.size();
+        name = clean_name(std::string(at, std::strcspn(at, ",\r\n")));
+    }
+    std::fclose(f);
+    // Back to the lead: the lead's own face, no name to keep
+    return name == "himself" || name == "herself" ? std::string() : name;
+}
+
 void read_names()
 {
     if (FILE* f = _wfopen((faces_dir() + L"names.txt").c_str(), L"r")) {
@@ -441,7 +476,9 @@ void read_names()
 
 void learn_name(uint32_t head, int rig)
 {
-    const std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    std::string name = name_from_other_mod(rig == 1 ? kLuciaCharacter : kJasonCharacter);
+    if (name.empty())
+        name = name_from_swap_mod(rig);
     if (name.empty() || g_names[head] == name)
         return;
     g_names[head] = name;
