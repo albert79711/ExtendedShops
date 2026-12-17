@@ -190,8 +190,27 @@ void finish_run()
 }
 
 // The face stood still for a second: written, and its set used or converted
+void stop_run(const char* why)
+{
+    if (!g_run)
+        return;
+    TerminateProcess(g_run, 1);
+    WaitForSingleObject(g_run, 5000);
+    CloseHandle(g_run);
+    g_run = nullptr;
+    overlay_busy_clear(kProgressKey);
+    log("fitting the styles to face " + narrow(hex(g_run_head)) + " stopped: " + why +
+        " (it goes on where it stopped when that face is worn again)");
+    g_run_head = 0;
+}
+
 void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
 {
+    // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
+    if (g_run && g_run_head != head) {
+        stop_run("the played lead wears another face now");
+        overlay_show("Fitting styles to this face", "Stopped: another face is worn now", 4.0f);
+    }
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
         if (g_written.insert(uint32_t(rig)).second && write_face(ped, model, head, own_face_file(rig)))
             log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
@@ -300,15 +319,7 @@ std::vector<std::string> face_set_lines()
 
 void face_sets_stop_run()
 {
-    if (!g_run)
-        return;
-    TerminateProcess(g_run, 1);
-    WaitForSingleObject(g_run, 5000);
-    CloseHandle(g_run);
-    g_run = nullptr;
-    overlay_busy_clear(kProgressKey);
-    log("fitting the styles to face " + narrow(hex(g_run_head)) + " stopped: a run of all styles goes first");
-    g_run_head = 0;
+    stop_run("a run of all styles goes first");
     g_settled = false;
 }
 
