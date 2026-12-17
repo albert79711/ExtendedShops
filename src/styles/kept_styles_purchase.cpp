@@ -108,7 +108,9 @@ bool style_of_kind(uint32_t kit, uint32_t groups, int sub)
 
 // 0.32.232 (Nico 07:52: going through the NPC beards, the beard worn so far showed together with the new one): the
 // other direction of 0.32.230. The game item of that kind the player wears (asked of the inventory, kept 2 s) and
-// the kits its outfit names.
+// the kits its outfit names. The character's own face set (base brows, lashes, brow colour and texture) is not part of
+// it: every game make-up names it, so an NPC brow make-up looked at took the base lashes out of the preview with the
+// worn game make-up and the character showed without lashes (Nico 2026-12-17).
 std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group)
 {
     static SafeMutex m;
@@ -145,7 +147,7 @@ std::vector<uint32_t> worn_game_kits_of_kind(StyleGroup group)
             continue;
         slot.second.push_back(k.item);
         for (uint32_t real : kits_of_item(k.item))
-            if (real != k.item)
+            if (real != k.item && !is_base_face_kit(real))
                 slot.second.push_back(real);
     }
     return slot.second;

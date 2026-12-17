@@ -104,6 +104,7 @@ Restart needed: no
   - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
     characters
   - Fixed an NPC's own brows staying on under bought brows or make-up when another mod makes you that NPC
+  - Fixed NPC make-up previews taking your own lashes away (brow make-ups showed without lashes)
 - **Other mods**
   - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
   - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
