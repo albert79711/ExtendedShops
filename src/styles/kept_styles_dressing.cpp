@@ -66,9 +66,6 @@ namespace kept_styles_parts {
 // first, the head stood bare for the whole load (game start, dev.65 log 2026-12-15 09:10:00: Jason 1.6 s, Lucia
 // beside him 3.4 s), and for good when the load did not come in time. Script thread only.
 std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply; // per model, for its next dressing
-// Bought styles whose slot another mod's look filled with something of its own: the next dressing of that model leaves
-// them off, so the other mod's choice stays (issue 309). Script thread only.
-std::unordered_map<uint32_t, std::vector<uint32_t>> g_leave_off_once;
 } // namespace kept_styles_parts
 
 namespace {
@@ -338,6 +335,14 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
             grill_off.push_back(kit);
             continue;
         }
+        if (slot_is_other_mods(model, kit, inv, n)) {
+            if (tell) {
+                char part[24];
+                std::snprintf(part, sizeof part, " %08X:%uo", kit, n);
+                line += part;
+            }
+            continue;
+        }
         const bool is_free = std::find(free.begin(), free.end(), kit) != free.end();
         const bool booked_back = !n && is_being_booked_back(model, kit);
         // Brows have no inventory place, the game's own ones neither: the save holds them only through the look,
@@ -355,7 +360,9 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
     if (tell && line != last) {
         last = line;
         log("kept styles of model %08X against this save's inventory %08X (style:count, w = worn there):%s%s", model,
-            inv, line.c_str(), " -- styles with count 0 are not put on (b = being booked back, n = no place)");
+            inv, line.c_str(),
+            " -- styles with count 0 are not put on (b = being booked back, n = no place, o = slot of another mod's "
+            "look)");
     }
 
     {
@@ -669,11 +676,6 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     if (outfit_calls_ready())
         sync_stored_outfit(model, kits);
     kits.insert(kits.end(), g_test_styles.begin(), g_test_styles.end());
-    if (const auto it = g_leave_off_once.find(model); it != g_leave_off_once.end()) {
-        std::erase_if(
-            kits, [&](uint32_t k) { return std::find(it->second.begin(), it->second.end(), k) != it->second.end(); });
-        g_leave_off_once.erase(it);
-    }
     if ((kits.empty() && !refresh && !g_renew_on_apply.count(model)) || !outfit_calls_ready())
         return;
     std::vector<uint32_t> renew;
