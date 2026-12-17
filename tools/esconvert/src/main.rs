@@ -22,6 +22,7 @@
 mod copies;
 mod face;
 mod field;
+mod shaved;
 mod special;
 mod teeth;
 
@@ -137,7 +138,7 @@ const FIXES: &[(&str, u32)] = &[
     ("hairhalfbun_fr1_001_braided_l08_non_sm_n", 14),
     ("haircornrows_fr1_008_braided_l05_non_sl_n", 14),
 ];
-const CONVERTER_BUILD: u32 = 1253; // special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
+const CONVERTER_BUILD: u32 = 1255; // 1.2.2-dev.1591: the shaved logo (crew cut, ES shaved into the sides, RECIPE 9); 1.2.2-dev.1571: the logo letters as boxes of hair tufts along the strokes (RECIPE 8); special styles in a folder per recipe (a file rewritten with another size while the game runs stopped it); 1.2.2-dev.1511: the logo as a solid model laid from an old style hair model's triangles (RECIPE 7); 1.2.2-dev.1441: a face set fits the lead's own piercings too; 1.2.2-dev.1431: the logo's strands keep their length, start along the letter and rest in its shape (RECIPE 6); 1.2.2-dev.1391: the logo big and in the middle on top of the head (RECIPE 5); 1.2.2-dev.1362: the logo's strands rest in the letter's shape (word 15), thick ropes from the crown (special.rs RECIPE 4); 1.2.2-dev.1361: strands along the letter; 1.2.2-dev.1281: the logo's letter ropes firm from root to tip; 1.2.2-dev.1101: special styles (special.rs, the ES logo hairstyle); 1.2.2-dev.1021: the least game data first, a style's model and strands together, work in the progress line for the time left; 1.2.2-dev.981: --rig and --face/--face-own for the set of a face another mod gives a lead; 1.2.2-dev.951: no arguments open the converter window; 1.2.2-dev.771: provenance mark in the binary and the converted.txt header (fit unchanged, no re-fit); 1.2.2-dev.721: exact counter, one run at a time, journal checks files; 1.1.3-dev.351: per-character copies (copies.rs)
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() { Some(b'm') => RULES_M, Some(b'h') => RULES_H, _ => RULES_A };
     FIXES.iter().filter(|(k, _)| key.contains(k)).map(|(_, v)| *v).fold(base, u32::max)
