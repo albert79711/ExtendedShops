@@ -32,6 +32,8 @@ Restart needed: no
   the new Faces page of the mod menu lists every face, its state and a start
 - Styles fitted to a new face are worn as soon as each is done, not only at the end; a shop tile says when its
   style is not fitted to the face you wear yet, or when the game still shows its old shape
+- Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
+- A face's fitting that ends during a mod update is no longer started again
 
 ### Shops
 
