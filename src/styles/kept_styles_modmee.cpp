@@ -80,7 +80,7 @@ std::string trimmed_lower(std::string s)
     return s;
 }
 
-// The kits of one of the ini's lists (`key` "skip", "add" or "keep") are changed: `add` go in, `drop` come out. Every other
+// The kits of one of the ini's lists (`key` "skip" or "add") are changed: `add` go in, `drop` come out. Every other
 // line stays as it is. Returns false when there is no modmee.ini (Modmee not installed) or it cannot be written.
 bool change_ini_list(const std::string& key, const std::vector<uint32_t>& add, const std::vector<uint32_t>& drop,
                      std::vector<uint32_t>* already = nullptr)
@@ -188,15 +188,13 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     return true;
 }
 
-// The bought styles go into Modmee's add list (pieces its look puts on) and its keep list (pieces Lucia wears that
-// its look keeps on her when it is built again, as at the editor's close): both are needed, its add list alone left
-// them out on Lucia (1.2.2-dev.1491)
+// The bought styles go into Modmee's add list: its look puts them on itself and keeps them
 void put_bought_styles_into_modmee_look(uint32_t model, const std::vector<uint32_t>& bought)
 {
     if (bought.empty())
         return;
     std::vector<uint32_t> players_own;
-    if (!change_ini_list("add", bought, {}, &players_own) || !change_ini_list("keep", bought, {}, &players_own))
+    if (!change_ini_list("add", bought, {}, &players_own))
         return;
     std::vector<Entry> track = read_track(true);
     const size_t before = track.size();
@@ -210,11 +208,10 @@ void put_bought_styles_into_modmee_look(uint32_t model, const std::vector<uint32
     std::string list;
     for (const Entry& e : track)
         list += (list.empty() ? "" : " ") + hex_lower(e.second);
-    log_info(LogArea::Styles, "bought styles go into Modmee's look: its add and keep lists hold them now",
-             {{"add", list}});
+    log_info(LogArea::Styles, "bought styles go into Modmee's look: its add list holds them now", {{"add", list}});
 }
 
-// Bought styles the lead no longer keeps leave Modmee's add and keep lists again
+// Bought styles the lead no longer keeps leave Modmee's add list again
 void drop_modmee_adds_no_longer_kept()
 {
     std::vector<Entry> track = read_track(true);
@@ -232,13 +229,186 @@ void drop_modmee_adds_no_longer_kept()
             drop.push_back(e.second);
         return !kept;
     });
-    if (drop.empty() || !change_ini_list("add", {}, drop) || !change_ini_list("keep", {}, drop))
+    if (drop.empty() || !change_ini_list("add", {}, drop))
         return;
     write_track(track, true);
     std::string list;
     for (uint32_t kit : drop)
         list += (list.empty() ? "" : " ") + hex_lower(kit);
-    log_info(LogArea::Styles, "styles no longer bought left Modmee's add and keep lists", {{"add", list}});
+    log_info(LogArea::Styles, "styles no longer bought left Modmee's add list", {{"add", list}});
+}
+
+// A whole look (Become someone or the F5 editor with "Everything") is built from Modmee's saved file of the person's
+// pieces minus its skip list; its add, keep and remove lists are not read then (seen in modmee_core, 1.2.2-dev.1493).
+// So the bought styles also go into that file, "<kit> 44e21c90" (the plain variant, as Modmee logs them). Only lines
+// the mod put in come out again (data\ModmeeLook.txt "<person's model> <kit>"); Modmee reads the file when it
+// builds its look (game start, a pick, the editor's close), and writes it anew only when it reads the person again.
+uint64_t modmee_source_model()
+{
+    uint64_t model = 0;
+    if (FILE* f = _wfopen(modmee_ini().c_str(), L"r")) {
+        char line[256];
+        unsigned long long value = 0;
+        while (std::fgets(line, sizeof line, f))
+            if (std::sscanf(line, " source_model = %llx", &value) == 1)
+                model = value;
+        std::fclose(f);
+    }
+    return model;
+}
+
+std::wstring modmee_saved_look(uint64_t person)
+{
+    wchar_t name[64];
+    std::swprintf(name, 64, L"modmee_src_look_%016llx.txt", static_cast<unsigned long long>(person));
+    return mod_plugins_folder() + name;
+}
+
+using LookEntry = std::pair<uint64_t, uint32_t>; // the person's model, the bought style in their saved look
+
+std::wstring look_track_file() { return mod_file(ModPlace::Data, L"ModmeeLook.txt"); }
+
+std::vector<LookEntry> read_look_track()
+{
+    std::vector<LookEntry> out;
+    if (FILE* f = _wfopen(look_track_file().c_str(), L"r")) {
+        unsigned long long person = 0;
+        unsigned kit = 0;
+        char line[80];
+        while (std::fgets(line, sizeof line, f))
+            if (std::sscanf(line, "%llx %x", &person, &kit) == 2)
+                out.emplace_back(person, kit);
+        std::fclose(f);
+    }
+    return out;
+}
+
+void write_look_track(const std::vector<LookEntry>& entries)
+{
+    const std::wstring path = look_track_file();
+    FILE* f = open_new_version(path);
+    if (!f)
+        return;
+    std::fputs("# bought styles the mod put into Modmee's saved look of a person: <person's model> <kit>\n", f);
+    for (const auto& [person, kit] : entries)
+        std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(person), kit);
+    put_new_version(f, path);
+}
+
+// The saved look's lines; false when Modmee has no saved look of that person
+bool read_saved_look(uint64_t person, std::vector<std::string>& lines)
+{
+    FILE* f = _wfopen(modmee_saved_look(person).c_str(), L"rb");
+    if (!f)
+        return false;
+    std::string line;
+    for (int c; (c = std::fgetc(f)) != EOF;) {
+        line += char(c);
+        if (c == '\n') {
+            lines.push_back(std::move(line));
+            line.clear();
+        }
+    }
+    if (!line.empty())
+        lines.push_back(line + "\n");
+    std::fclose(f);
+    return !lines.empty();
+}
+
+uint32_t kit_of_saved_line(const std::string& line)
+{
+    unsigned kit = 0, variant = 0;
+    return std::sscanf(line.c_str(), "%x %x", &kit, &variant) == 2 && line.find('.') == std::string::npos ? kit : 0;
+}
+
+// Puts `add` into the saved look of `person` and takes `drop` out; false when nothing changed or it can't be written
+bool change_saved_look(uint64_t person, const std::vector<uint32_t>& add, const std::vector<uint32_t>& drop)
+{
+    std::vector<std::string> lines;
+    if (!read_saved_look(person, lines))
+        return false;
+    const size_t before = lines.size();
+    // the first line is the person's model and size, every other one "<kit> <variant>"
+    lines.erase(std::remove_if(lines.begin() + 1, lines.end(),
+                               [&](const std::string& l) {
+                                   return std::find(drop.begin(), drop.end(), kit_of_saved_line(l)) != drop.end();
+                               }),
+                lines.end());
+    bool changed = lines.size() != before;
+    for (uint32_t kit : add)
+        if (std::none_of(lines.begin() + 1, lines.end(),
+                         [&](const std::string& l) { return kit_of_saved_line(l) == kit; })) {
+            lines.push_back(hex_lower(kit) + " 44e21c90\n");
+            changed = true;
+        }
+    if (!changed)
+        return false;
+    const std::wstring path = modmee_saved_look(person);
+    FILE* f = open_new_version(path);
+    if (!f)
+        return false;
+    for (const std::string& l : lines)
+        std::fputs(l.c_str(), f);
+    put_new_version(f, path);
+    return true;
+}
+
+void put_bought_styles_into_modmee_saved_look(const std::vector<uint32_t>& bought)
+{
+    const uint64_t person = modmee_source_model();
+    if (!person || bought.empty())
+        return;
+    std::vector<LookEntry> track = read_look_track();
+    std::vector<uint32_t> add;
+    std::vector<std::string> lines;
+    if (!read_saved_look(person, lines))
+        return;
+    for (uint32_t kit : bought) {
+        const bool listed = std::any_of(lines.begin() + 1, lines.end(),
+                                        [&](const std::string& l) { return kit_of_saved_line(l) == kit; });
+        if (!listed)
+            add.push_back(kit);
+        // a style already in the person's own look is theirs: the mod does not take it out later
+        if (!listed && std::find(track.begin(), track.end(), LookEntry{person, kit}) == track.end())
+            track.emplace_back(person, kit);
+    }
+    if (add.empty() || !change_saved_look(person, add, {}))
+        return;
+    write_look_track(track);
+    std::string list;
+    for (uint32_t kit : add)
+        list += (list.empty() ? "" : " ") + hex_lower(kit);
+    log_info(LogArea::Styles, "bought styles go into Modmee's saved look of the person: its whole look holds them now",
+             {{"add", list}});
+}
+
+// Bought styles no lead keeps any more leave Modmee's saved looks again
+void drop_saved_look_styles_no_longer_kept()
+{
+    std::vector<LookEntry> track = read_look_track();
+    if (track.empty())
+        return;
+    std::vector<LookEntry> gone;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        std::erase_if(track, [&](const LookEntry& e) {
+            const bool kept = std::any_of(g_kept.begin(), g_kept.end(), [&](const auto& m) {
+                return std::find(m.second.begin(), m.second.end(), e.second) != m.second.end();
+            });
+            if (!kept)
+                gone.push_back(e);
+            return !kept;
+        });
+    }
+    if (gone.empty())
+        return;
+    std::string list;
+    for (const auto& [person, kit] : gone) {
+        change_saved_look(person, {}, {kit});
+        list += (list.empty() ? "" : " ") + hex_lower(kit);
+    }
+    write_look_track(track);
+    log_info(LogArea::Styles, "styles no longer bought left Modmee's saved look", {{"drop", list}});
 }
 
 } // namespace
@@ -262,6 +432,7 @@ void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
     if (!head || head == own_head_of(lead_of_model(model)))
         return;
     put_bought_styles_into_modmee_look(model, bought);
+    put_bought_styles_into_modmee_saved_look(bought);
     std::erase_if(before,
                   [&](uint32_t k) { return is_base_face_kit(k) || std::find(on.begin(), on.end(), k) != on.end(); });
     if (!before.empty())
@@ -271,6 +442,7 @@ void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
 void drop_modmee_skips_without_bought_style()
 {
     drop_modmee_adds_no_longer_kept();
+    drop_saved_look_styles_no_longer_kept();
     std::vector<Entry> track = read_track();
     if (track.empty())
         return;
