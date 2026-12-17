@@ -28,12 +28,15 @@ namespace {
 using Entry = std::pair<uint32_t, uint32_t>; // the lead's model, the piece of Modmee's look left out
 
 std::wstring modmee_ini() { return mod_plugins_folder() + L"modmee.ini"; }
-std::wstring track_file() { return mod_file(ModPlace::Data, L"ModmeeSkips.txt"); }
+std::wstring track_file(bool adds = false)
+{
+    return mod_file(ModPlace::Data, adds ? L"ModmeeAdds.txt" : L"ModmeeSkips.txt");
+}
 
-std::vector<Entry> read_track()
+std::vector<Entry> read_track(bool adds = false)
 {
     std::vector<Entry> out;
-    if (FILE* f = _wfopen(track_file().c_str(), L"r")) {
+    if (FILE* f = _wfopen(track_file(adds).c_str(), L"r")) {
         unsigned model = 0, kit = 0;
         char line[64];
         while (std::fgets(line, sizeof line, f))
@@ -44,13 +47,15 @@ std::vector<Entry> read_track()
     return out;
 }
 
-void write_track(const std::vector<Entry>& entries)
+void write_track(const std::vector<Entry>& entries, bool adds = false)
 {
-    const std::wstring path = track_file();
+    const std::wstring path = track_file(adds);
     FILE* f = open_new_version(path);
     if (!f)
         return;
-    std::fputs("# pieces of Modmee's look the mod put into modmee.ini's skip list: <lead model> <kit>\n", f);
+    std::fputs(adds ? "# bought styles the mod put into modmee.ini's add list: <lead model> <kit>\n"
+                    : "# pieces of Modmee's look the mod put into modmee.ini's skip list: <lead model> <kit>\n",
+               f);
     for (const auto& [model, kit] : entries)
         std::fprintf(f, "%08X %08X\n", model, kit);
     put_new_version(f, path);
@@ -75,11 +80,12 @@ std::string trimmed_lower(std::string s)
     return s;
 }
 
-// The kits of the ini's skip list are changed: `add` go in, `drop` come out. Every other line stays as it is.
-// Returns false when there is no modmee.ini (Modmee not installed) or it cannot be written.
-bool change_skip_list(const std::vector<uint32_t>& add, const std::vector<uint32_t>& drop,
-                      std::vector<uint32_t>* already = nullptr)
+// The kits of one of the ini's lists (`key` "skip" or "add") are changed: `add` go in, `drop` come out. Every other
+// line stays as it is. Returns false when there is no modmee.ini (Modmee not installed) or it cannot be written.
+bool change_ini_list(const std::string& key, const std::vector<uint32_t>& add, const std::vector<uint32_t>& drop,
+                     std::vector<uint32_t>* already = nullptr)
 {
+    const std::string prefix = key + "=";
     const std::wstring path = modmee_ini();
     FILE* in = _wfopen(path.c_str(), L"rb");
     if (!in)
@@ -96,12 +102,15 @@ bool change_skip_list(const std::vector<uint32_t>& add, const std::vector<uint32
     if (!line.empty())
         lines.push_back(std::move(line));
     std::fclose(in);
-    auto it = std::find_if(lines.begin(), lines.end(), [](const std::string& l) { return l.rfind("skip=", 0) == 0; });
-    if (it == lines.end())
-        it = lines.insert(lines.end(), "skip=\n");
+    auto it = std::find_if(lines.begin(), lines.end(), [&](const std::string& l) { return l.rfind(prefix, 0) == 0; });
+    if (it == lines.end()) {
+        if (!lines.empty() && !lines.back().empty() && lines.back().back() != '\n')
+            lines.back() += "\n";
+        it = lines.insert(lines.end(), prefix + "\n");
+    }
     const bool crlf = it->size() >= 2 && (*it)[it->size() - 2] == '\r';
     std::vector<std::string> kits;
-    std::string rest = it->substr(5);
+    std::string rest = it->substr(prefix.size());
     for (size_t at = 0; at <= rest.size();) {
         const size_t comma = std::min(rest.find(',', at), rest.size());
         if (std::string k = trimmed_lower(rest.substr(at, comma - at)); !k.empty())
@@ -109,13 +118,16 @@ bool change_skip_list(const std::vector<uint32_t>& add, const std::vector<uint32
         at = comma + 1;
     }
     const std::vector<std::string> before = kits;
+    // an entry of the add list may carry a variant ("hash:variant"): the hash part names the kit
+    const auto kit_of = [](const std::string& k) { return k.substr(0, k.find(':')); };
     for (uint32_t kit : drop)
-        std::erase(kits, hex_lower(kit));
+        std::erase_if(kits, [&](const std::string& k) { return kit_of(k) == hex_lower(kit); });
     for (uint32_t kit : add) {
         const std::string k = hex_lower(kit);
-        if (std::find(before.begin(), before.end(), k) != before.end() && already)
+        const auto same = [&](const std::string& e) { return kit_of(e) == k; };
+        if (std::any_of(before.begin(), before.end(), same) && already)
             already->push_back(kit); // the player's own entry: the mod does not take it out later
-        if (std::find(kits.begin(), kits.end(), k) == kits.end())
+        if (std::none_of(kits.begin(), kits.end(), same))
             kits.push_back(k);
     }
     if (kits == before)
@@ -123,7 +135,7 @@ bool change_skip_list(const std::vector<uint32_t>& add, const std::vector<uint32
     std::string joined;
     for (const std::string& k : kits)
         joined += (joined.empty() ? "" : ",") + k;
-    *it = "skip=" + joined + (crlf ? "\r\n" : "\n");
+    *it = prefix + joined + (crlf ? "\r\n" : "\n");
     FILE* f = open_new_version(path);
     if (!f)
         return false;
@@ -158,7 +170,7 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     if (theirs.empty())
         return false;
     std::vector<uint32_t> players_own;
-    if (!change_skip_list(theirs, {}, &players_own))
+    if (!change_ini_list("skip", theirs, {}, &players_own))
         return false;
     std::vector<Entry> track = read_track();
     const size_t before = track.size();
@@ -176,6 +188,56 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
     return true;
 }
 
+// The bought styles go into Modmee's add list: its look puts them on itself and keeps them
+void put_bought_styles_into_modmee_look(uint32_t model, const std::vector<uint32_t>& bought)
+{
+    if (bought.empty())
+        return;
+    std::vector<uint32_t> players_own;
+    if (!change_ini_list("add", bought, {}, &players_own))
+        return;
+    std::vector<Entry> track = read_track(true);
+    const size_t before = track.size();
+    for (uint32_t kit : bought)
+        if (std::find(players_own.begin(), players_own.end(), kit) == players_own.end() &&
+            std::find(track.begin(), track.end(), Entry{model, kit}) == track.end())
+            track.emplace_back(model, kit);
+    if (track.size() == before)
+        return;
+    write_track(track, true);
+    std::string list;
+    for (const Entry& e : track)
+        list += (list.empty() ? "" : " ") + hex_lower(e.second);
+    log_info(LogArea::Styles, "bought styles go into Modmee's look: its add list holds them now", {{"add", list}});
+}
+
+// Bought styles the lead no longer keeps leave Modmee's add list again
+void drop_modmee_adds_no_longer_kept()
+{
+    std::vector<Entry> track = read_track(true);
+    if (track.empty())
+        return;
+    std::vector<uint32_t> drop;
+    std::erase_if(track, [&](const Entry& e) {
+        bool kept = false;
+        {
+            std::lock_guard<SafeMutex> g(g_mutex);
+            const auto it = g_kept.find(e.first);
+            kept = it != g_kept.end() && std::find(it->second.begin(), it->second.end(), e.second) != it->second.end();
+        }
+        if (!kept)
+            drop.push_back(e.second);
+        return !kept;
+    });
+    if (drop.empty() || !change_ini_list("add", {}, drop))
+        return;
+    write_track(track, true);
+    std::string list;
+    for (uint32_t kit : drop)
+        list += (list.empty() ? "" : " ") + hex_lower(kit);
+    log_info(LogArea::Styles, "styles no longer bought left Modmee's add list", {{"add", list}});
+}
+
 } // namespace
 
 bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs)
@@ -185,16 +247,18 @@ bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& their
 
 void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
 {
-    std::vector<uint32_t> before = std::move(g_look_before_load);
+    std::vector<uint32_t> before = std::move(g_look_before_load), bought = std::move(g_kept_in_load);
     g_look_before_load.clear();
+    g_kept_in_load.clear();
     std::vector<uint32_t> on, parts;
-    if (before.empty() || !is_lead_model(model) || shop_menu_open() || g_in_loading || g_random_on.load() ||
-        !ped_worn_kits(ped, on, parts))
+    if ((before.empty() && bought.empty()) || !is_lead_model(model) || shop_menu_open() || g_in_loading ||
+        g_random_on.load() || !ped_worn_kits(ped, on, parts))
         return;
     // only while Modmee's look is on the lead (another head than the lead's own)
     const uint32_t head = worn_head_kit(ped);
     if (!head || head == own_head_of(lead_of_model(model)))
         return;
+    put_bought_styles_into_modmee_look(model, bought);
     std::erase_if(before,
                   [&](uint32_t k) { return is_base_face_kit(k) || std::find(on.begin(), on.end(), k) != on.end(); });
     if (!before.empty())
@@ -203,6 +267,7 @@ void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model)
 
 void drop_modmee_skips_without_bought_style()
 {
+    drop_modmee_adds_no_longer_kept();
     std::vector<Entry> track = read_track();
     if (track.empty())
         return;
@@ -219,7 +284,7 @@ void drop_modmee_skips_without_bought_style()
     std::erase_if(drop, [&](uint32_t kit) {
         return std::any_of(track.begin(), track.end(), [&](const Entry& e) { return e.second == kit; });
     });
-    if (!drop.empty() && !change_skip_list({}, drop))
+    if (!drop.empty() && !change_ini_list("skip", {}, drop))
         return;
     write_track(track);
     std::string list;
