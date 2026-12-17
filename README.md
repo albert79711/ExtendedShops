@@ -140,6 +140,10 @@ Every setting and ini switch: [Settings in the wiki](https://github.com/iMex6K/E
 - **Protagonist Swap: the game can crash when you pick characters quickly in its F5 menu.** This comes from
   Protagonist Swap, not from ExtendedShops (the game stops while Protagonist Swap is still loading the last pick). Wait
   about a second, until the character has changed, before you pick the next one.
+- **Protagonist Swap is unfinished: not every character works everywhere, for example in the tattoo studio.** With
+  some of Jason's characters (e.g. Raul) the studio's previews show the character's plain look, without bought styles
+  or grillz, and switching tiles looks odd. Protagonist Swap puts its own look over the studio's previews there; this
+  has nothing to do with ExtendedShops.
 
 <a name="upcoming"></a>
 
