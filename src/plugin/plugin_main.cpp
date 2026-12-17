@@ -34,7 +34,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.521";
+constexpr const char* kVersion = "1.2.2-dev.541";
 
 std::string g_mod_name = "ExtendedShops", g_other_mod_text, g_removed_text;
 
@@ -541,6 +541,18 @@ void self_test_own_window(double dt)
                           ? "shown"
                           : "NOT shown (window missing or game not in front)"));
             extshops::notify(extshops::Notice::Problem, "self-test", "Self-test: a problem message");
+        }
+        // The spinner message 8 s later, up for 5 s, then taken down
+        static bool busy_up = false, busy_done = false;
+        if (done && !busy_up && in_game > 18.0) {
+            busy_up = true;
+            extshops::show_busy("self-test-busy", "Loading hairstyle...");
+            log_line("self-test 15: spinner message asked for");
+        }
+        if (busy_up && !busy_done && in_game > 23.0) {
+            busy_done = true;
+            extshops::clear_busy("self-test-busy");
+            log_line("self-test 15: spinner message taken down");
         }
     }
 }

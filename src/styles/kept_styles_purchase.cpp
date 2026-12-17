@@ -9,6 +9,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "shop/remove_prompt.hpp"
+#include "ui/notify.hpp"
 
 #include <utility>
 
@@ -171,6 +172,7 @@ struct TileWithoutKit {
     bool requested = false;
 };
 SafeMutex g_tile_without_kit_mutex;
+constexpr const char* kBusyKey = "tile_kit_loading"; // the "Loading hairstyle..." notice
 TileWithoutKit g_tile_without_kit;
 
 void note_tile_kit_not_loaded(uint32_t coll, uint32_t kit)
@@ -203,8 +205,10 @@ void show_tile_again_once_its_kit_is_in()
     if (t.kit != g_focus_kit.load(std::memory_order_relaxed) || waited > kGiveUpMs || !shop_menu_open() ||
         g_in_loading) {
         t = {}; // scrolled on, closed, or never came
+        clear_busy(kBusyKey);
         return;
     }
+    show_busy(kBusyKey, is_hair_kit(t.kit) ? "Loading hairstyle..." : "Loading style...");
     if (!t.ped.valid() || !kit_in_store_now(hair_variant_chosen(t.kit)))
         return;
     if (!t.requested) {
@@ -219,6 +223,7 @@ void show_tile_again_once_its_kit_is_in()
     log("shop look %08X of tile %08X was put on before the tile's kit was loaded: on again after %.1f s%s", t.coll,
         t.kit, double(waited) / 1000.0, ok ? "" : " (the game refused it)");
     t = {};
+    clear_busy(kBusyKey);
 }
 
 void on_preview_collection(uint32_t coll, uint32_t kit)
