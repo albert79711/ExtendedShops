@@ -17,6 +17,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - Less stutter in shop tabs
 - Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
 - NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
+- 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
 
 Restart needed: no
 
