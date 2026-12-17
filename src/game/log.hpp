@@ -22,8 +22,8 @@
 // all with developer=1, so the old "dev:" lines stay where they were). Lines from the older text logs that begin with
 // "dev:" are Debug lines.
 //
-// Codes (game/log_codes.hpp): every warning and error has a fixed code such as CONV-E01; docs/logging.md lists them
-// with what they mean, the likely cause and where in the code they are written.
+// Codes (game/log_codes.hpp): every warning and error has a fixed code such as CONV-E01; docs/notes/log-codes.md lists
+// them with what they mean, the likely cause and where in the code they are written.
 //
 // Rotation, invisible to the player: a file over its size goes to logs\archive\ (with its time in the name) and a new
 // one begins; at a fresh game start the last session's files become <name>.previous.log and the files before those

@@ -608,7 +608,7 @@ nächsten Start.
 
 Jede Zeile hat dieselben Spalten: `Zeit | Stufe | Bereich | Code | Text | Schlüssel=Wert`. Stufen sind `ERROR`, `WARN`,
 `INFO` (immer geschrieben) und `DEBUG`, `TRACE` (nur mit `developer=1`). Jede Warnung und jeder Fehler hat einen festen
-Code wie `CONV-E01`; [logging.md](logging.md) listet sie mit Bedeutung und wahrscheinlicher Ursache. Dieselbe Zeile
+Code wie `CONV-E01`; [die Log-Codes](notes/log-codes.md) listen sie mit Bedeutung und wahrscheinlicher Ursache. Dieselbe Zeile
 viele Male hintereinander wird einmal geschrieben, gefolgt von `same as above xN`. Die Logs räumen sich selbst auf: eine
 volle Datei (4 MB bei `ExtendedShops.log`, 2 MB bei einem Teil) kommt nach `logs\archive\`, die Dateien der letzten
 Sitzung bleiben als `.previous.log` und kommen beim nächsten Start ins Archiv, und archivierte Dateien werden nach 14

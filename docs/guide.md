@@ -591,7 +591,7 @@ where it crashed. A crash it could not see is named at the next start.
 
 Every line has the same columns: `time | level | area | code | text | key=value`. Levels are `ERROR`, `WARN`,
 `INFO` (always written) and `DEBUG`, `TRACE` (only with `developer=1`). Every warning and error has a fixed code such as
-`CONV-E01`; [logging.md](logging.md) lists them with their meaning and likely cause. The same line many times in a row
+`CONV-E01`; [the log codes](notes/log-codes.md) list them with their meaning and likely cause. The same line many times in a row
 is written once, followed by `same as above xN`. Logs rotate by themselves: a full file (4 MB for `ExtendedShops.log`, 2 MB for a
 part) goes to `logs\archive\`, the last session's files are kept as `.previous.log` and go to the archive at the next
 start, and archived files are deleted after 14 days or when the archive grows above 64 MB (oldest first). After an
@@ -812,13 +812,14 @@ scripts in `tools/`).
 | `shop_tabs.cpp`, `mod_actions.hpp` | Own tabs and the Remove Mod Styles entry |
 | `remove_prompt.cpp` | The barber's Remove Makeup per make-up tab, the plain look on the tile after it, no leftover prompt on other tiles |
 | `kept_styles.cpp` | Remembers bought NPC styles and puts them back on after loading; its tick drives the units below |
+| `kept_styles_dressing.cpp`, `kept_styles_booking.cpp`, `kept_styles_npc_guard.cpp`, `kept_styles_load_steps.cpp`, `kept_styles_character_steps.cpp`, `kept_styles_settings.cpp` | Dressing the character with the kept styles, booking them into the game's inventory, NPCs nearby that share converted styles, the tick's steps around loads and for the other character and the shop, the settings the rest of the mod sets |
 | `kept_styles_purchase.cpp`, `kept_styles_removal.cpp`, `kept_styles_tied_hair.cpp` | What a shop previews and sells, taking styles off again, hair tied back in the tattoo studio |
 | `kept_styles_random.cpp`, `kept_styles_random_panel.cpp`, `kept_styles_look_backup.cpp`, `kept_styles_underwear.cpp`, `kept_styles_face_camera.cpp`, `kept_styles_copy_check.cpp` | The random look: rolling, its controls and panel, the look before it, underwear only, the face camera, the copy check of styles with identical data and Fix categories |
 | `kept_styles_handover.cpp` | The shop visit in progress, handed to the next copy on a hot reload |
 | `kept_styles_shop_priority.cpp` | In a shop the style you look at comes first: NPCs anywhere that hold its parts get another style for the visit, and their own back after it |
 | `kept_styles_look_loss.cpp` | Writes to the log why bought styles left the character's look and what put them back on (only when something changed) |
 | `kept_styles_self_test.cpp`, `kept_styles_copies_loop.cpp`, `kept_styles_inventory_test.cpp`, `kept_styles_shots.cpp`, `kept_styles_shots_panel.cpp`, `kept_styles_test_dressing.cpp`, `kept_styles_internal.hpp` | Developer self-tests, the loop test of per-character copies ([copies-loop-test.md](copies-loop-test.md)), the inventory test ([inventory-test.md](inventory-test.md)), the screenshot scenes and their panel ([screenshot-scenes.md](screenshot-scenes.md)) and the dressing they share; what the `kept_styles*` units share |
-| `convert.cpp`, `body_fit.cpp`, `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
+| `convert.cpp`, `body_fit.cpp` (and its parts `body_fit_slots`, `_probe`, `_load`, `_kit_store`, `_companion`, `_swap`), `body_fit_guard.cpp`, `body_fit_crash.cpp`, `tools/esconvert` (Rust) | Fitting styles to the other body: starts the converter, uses its results |
 | `copies.cpp`, `copies_hooks.cpp` | Per-character copies: a converted style is its own model for the other body, and each body's look wears it |
 | `kit_templates.cpp` | The game's grill templates (NPC Grillz offered by the mod) made wearable kits |
 | `grill_colours.cpp`, `tools/gen_grill_colours.py` | The mod's own grill colours: a game grill's kit under a name of its own with other palette colours |
@@ -851,11 +852,11 @@ scripts in `tools/`).
 Everything we learned on the way, with the exact hashes and offsets, is in
 [`docs/modding-notes.md`](modding-notes.md), including how we did the visible parts:
 
-- [the logo on the item tiles and the message card](modding-notes.md#pictures-and-message-cards)
-- [own tabs and the Remove Mod Styles tile](modding-notes.md#own-menu-entries-and-action-tiles)
-- [item names, badges and texts](modding-notes.md#item-names-badges-and-texts)
-- [loading NPC styles without NPCs](modding-notes.md#loading-an-npcs-outfit-without-the-npc) and
-  [the character kit files](modding-notes.md#character-kit-files)
+- [the logo on the item tiles and the message card](notes/shops.md#pictures-and-message-cards)
+- [own tabs and the Remove Mod Styles tile](notes/shops.md#own-menu-entries-and-action-tiles)
+- [item names, badges and texts](notes/shops.md#item-names-badges-and-texts)
+- [loading NPC styles without NPCs](notes/dressing.md#loading-an-npcs-outfit-without-the-npc) and
+  [the character kit files](notes/items-and-kits.md#character-kit-files)
 
 **Style and item list:** [`docs/styles`](styles) has every style item of the game
 ([`shop_items.csv`](styles/shop_items.csv): 1,466 items with name, kind and which shops sell them) and every NPC

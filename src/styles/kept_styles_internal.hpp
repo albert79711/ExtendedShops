@@ -868,3 +868,136 @@ int copy_check_camera_turn(); // Fix categories: the camera a quarter turn round
 void head_still_tick(const vise::Host& host, EntityHandle ped); // copy check: the head looks straight ahead
 
 } // namespace extshops
+
+// What the parts of the former kept_styles.cpp share (it was split into units by topic).
+namespace extshops::kept_styles_parts {
+
+extern std::atomic<bool> g_loading_now;
+extern std::atomic<bool> g_other_char_dressing;
+extern std::atomic<bool> g_npc_guard_dressing;
+void save_locked();
+extern uint64_t g_mark_ms;
+extern int g_mark_pass;
+extern std::vector<uint32_t> g_use_up;
+extern uint32_t g_use_up_model;
+extern uint64_t g_use_up_ms;
+extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_renew_on_apply;
+extern EntityHandle g_last_ped;
+extern double g_since_watch;
+extern double g_since_save;
+extern int g_retries_left;
+extern double g_retry_at;
+extern double g_refresh_at;
+extern bool g_tidied;
+extern double g_tidy_wait;
+extern double g_start_wait;
+extern bool g_after_load;
+extern std::string g_left_off_line;
+void forget_styles_left_off();
+extern SafeMutex g_parked_mutex;
+extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_parked_now;
+void set_parked(uint32_t model, const std::vector<uint32_t>& kits);
+extern SafeMutex g_booked_back_mutex;
+extern std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back;
+void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell);
+void store_players_look(EntityHandle ped, uint32_t model);
+extern const char* g_dress_why;
+void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own);
+void poll_dressing(double dt);
+extern std::atomic<uint32_t> g_switches;
+void inv_probe_tick();
+void queue_booking(uint32_t inventory, const std::vector<uint32_t>& items);
+
+// A walk through the game's committed read-write memory, read with ReadProcessMemory (a region the game frees
+// meanwhile gives an error, not a crash).
+struct TypeSearch {
+    uintptr_t next = 0x10000;
+    bool done = false;
+    uint64_t started_ms = 0;
+    size_t scanned_bytes = 0;
+    int rounds = 0;
+    uint64_t done_ms = 0;
+    bool past_usual_place = false; // the quick look below found nothing: the whole memory is read
+    // The first look: the 2 MB blocks of the allocation the type was in last time (dev.56). 0: not started yet.
+    uintptr_t block_next = 0, block_end = 0;
+    bool past_blocks = false;
+    // The region `next` is in, asked of Windows once (dev.53): VirtualQuery inside a large committed region looks
+    // through it to its end, so asking again for every step cost several ms each and the game stuttered for minutes
+    // after every start (~0.8 s of every second in the tick, Vodka 2026-12-15 07:46).
+    uintptr_t region_end = 0;
+    bool region_wanted = false;
+    uint64_t found = 0; // what walk_memory_for_type found
+};
+extern TypeSearch g_type_search;
+extern TypeSearch g_use_type_search;
+uint32_t booking_template(uint32_t item);
+void book_next_style();
+void book_probe_tick();
+extern std::atomic<bool> g_npc_guard;
+extern std::optional<GuardJob> g_guard_job;
+extern std::map<uint64_t, std::pair<uint64_t, int>> g_guard_ped_jobs;
+extern std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries;
+extern std::vector<RigKit> g_rig_kits;
+extern size_t g_guard_fixed;
+
+// 1.1.0-dev.101: a previewed style whose parts the game still held with the old shape (worn by the preview, or by an
+// NPC near that the NPC guard gives a stand-in). show_refitted_style_in_shop_preview takes it off, waits for the
+// fitted files and shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
+// body_fit_stuck_kits, and only while the dressing was idle.
+struct BusyPreview {
+    uint32_t kit = 0;
+    std::vector<size_t> slots;
+    EntityHandle wearer;
+    // 1.1.0-dev.123: the other character's ped wears a kit on the same slots (Lucia keeps Jason's own French Crop
+    // A0803A27): it must let go as well, or the slot keeps the file fitted to her head
+    uint32_t other_character_kit = 0;
+};
+extern BusyPreview g_busy_preview;
+extern bool g_preview_held;
+void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player);
+void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model);
+void warm_hair_types_after_start();
+void count_down_random_loop(double dt);
+void watch_price_range_research();
+void save_kept_list_if_changed();
+void note_loading_change(bool loading);
+void tell_player_map_cell(const vise::Host& host, EntityHandle ped, bool loading);
+bool only_by_hand_beside_other_look_mod(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
+bool settle_after_load_or_new_ped(EntityHandle ped, bool loading);
+bool run_dressing_timers(EntityHandle ped, uint32_t model);
+bool tidy_old_makeup_and_nails(uint32_t model);
+bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);
+bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model);
+bool convert_probe_step(EntityHandle ped, uint32_t model, double dt);
+bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt);
+bool park_styles_with_old_shape(EntityHandle ped, uint32_t model);
+bool put_own_hair_on_bare_head(EntityHandle ped, uint32_t model);
+bool put_back_hair_lost_in_load(EntityHandle ped, uint32_t model);
+bool unmark_game_hair_beside_kept_hair(uint32_t model);
+bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t model);
+void tell_body_fit_both_characters_styles(uint32_t model);
+void show_refitted_style_in_shop_preview(EntityHandle ped, uint32_t model);
+void note_other_characters_ped(const vise::Host& host, uint32_t model);
+void take_off_replaced_styles(EntityHandle ped, uint32_t model);
+void clear_styles_the_shop_used_up(EntityHandle ped);
+void take_off_unbought_previews(EntityHandle ped, uint32_t model);
+void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
+void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
+void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);
+bool dress_companion_when_due(const vise::Host& host);
+bool dress_once_things_are_quiet(EntityHandle ped, uint32_t model);
+void dev_log_what_player_wears(EntityHandle ped);
+bool reload_shop_peds_look_after_removal(EntityHandle ped, uint32_t model);
+bool check_look_after_dressing(EntityHandle ped, uint32_t model);
+
+} // namespace extshops::kept_styles_parts
+
+namespace extshops {
+
+EntityHandle player_ped(const vise::Host& host);
+extern int g_start_refresh;
+extern std::vector<uint32_t> g_hair_before_load;
+EntityHandle companion_ped(uint32_t& model);
+EntityHandle companion_ped(uint32_t& model);
+
+} // namespace extshops
