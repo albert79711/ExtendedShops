@@ -170,7 +170,8 @@ void dress_after_look_swap(EntityHandle ped, uint32_t model, bool loading)
         g_look_swap = {ped, 0};
         return;
     }
-    if (g_state != Dress::Idle || g_dressing.load() || g_random_on.load() || shop_menu_open())
+    if (g_state != Dress::Idle || g_dressing.load() || g_random_on.load() || shop_menu_open() ||
+        g_skin_probe_holds_head.load())
         return;
     const uint32_t head = worn_head_kit(ped);
     if (!head || head == g_look_swap.head)
