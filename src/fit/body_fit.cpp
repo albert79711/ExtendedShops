@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include "fit/body_fit_internal.hpp"
 #include "fit/convert.hpp"
+#include "fit/copies.hpp"
 #include "fit/face_sets.hpp"
 #include "fit/grill_colours.hpp"
 #include "game/game_call_mark.hpp"
@@ -1169,7 +1170,10 @@ KitFit body_fit_kit_fit(uint32_t kit)
     const int face = face_sets_worn_state(g_rig);
     KitFit fit = KitFit::Fits;
     for (uint64_t m : models) {
-        if (convert_body_needing_copy(m) == g_rig && !listed_for(m, g_rig) && !pair_for(m, g_rig))
+        // A model with a fitted copy of its own keeps the game's file in its slot (its line is "never"): the copy
+        // carries the fit, so it is fitted (Nico 12-17: with copies on again every such hairstyle said "not fitted")
+        if (convert_body_needing_copy(m) == g_rig && !listed_for(m, g_rig) && !pair_for(m, g_rig) &&
+            !copies_has_copy(m, Repl{}.type, g_rig))
             return KitFit::NotForBody;
         const std::vector<uint32_t>* slots = repl_slots_of(m, g_rig);
         if (!slots)

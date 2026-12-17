@@ -38,6 +38,7 @@ Restart needed: no
 - Make-up and nails another mod put on you are no longer taken off in a shop
 - A style reported in a shop while you wear another mod's face is fitted again to that face
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
+- NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Styles you bought stay on with Modmee: its own piece in the same place is left out of its look
 
 ### Shops
