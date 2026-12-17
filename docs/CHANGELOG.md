@@ -35,6 +35,8 @@ Restart needed: no
 - **Shops**
   - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
   - Fixed stutter while a shop tab builds the previews of its tiles
+  - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
+    has its own part of them
   - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck
 - **Other mods**
   - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
