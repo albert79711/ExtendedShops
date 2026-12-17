@@ -259,6 +259,10 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         g_filled.clear();
     FilledCollection& filled = g_filled[coll];
     filled.filled_ms = GetTickCount64();
+    // The game put this kit in itself: if it is a kept style, it is no longer the mod's last word (and a step below
+    // may take it out again)
+    if (const auto it = std::find(filled.kept_in.begin(), filled.kept_in.end(), kit); it != filled.kept_in.end())
+        filled.kept_in.erase(it);
     // 0.32.230 (Nico 07:37, log 07:34:38 / 07:35:23): a game beard bought over a worn NPC beard never stayed. The game
     // fills the shop's look with the item looked at, then the worn look; its own worn item of the same kind stays out
     // (same kit category), a worn NPC style does not (NPC kits have categories of their own) - so the NPC beard went
@@ -486,6 +490,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
         if (!previewed)
             game_item_kind(kit, kind_groups, kind_sub);
         auto same_kind = [&](uint32_t kept) { return style_of_kind(kept, kind_groups, kind_sub); };
+        // A style, a game shop item or a hair kit: the kept styles go in after it again, so they keep the last word.
+        const bool style_kit = previewed || kind_groups || preview_face || is_hair_kit(kit);
         g_dressing = true;
         size_t kind_out = 0;
         for (uint32_t kept : kits) {
@@ -503,8 +509,16 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             kind_out += by_kind && !left_out ? 1 : 0;
             const bool replaced =
                 by_kind || (previewed ? slot_of(kept) == previewed : category && kit_category(kept) == category);
+            const auto in_look = std::find(filled.kept_in.begin(), filled.kept_in.end(), kept);
+            // A kept style the mod already put last stays where it is when the game adds a kit that is no style
+            // (clothes, body parts): taking it out and in again after every such kit doubled the inserts of a look
+            // and made the shop stutter while it built a tab's looks (Vodka 2026-12-17 09:04:57, 1250 a second).
+            if (!replaced && !style_kit && in_look != filled.kept_in.end())
+                continue;
             const bool was_on = remove_collection_item(coll, kept);
             const bool ours = std::find(filled.put_in.begin(), filled.put_in.end(), kept) != filled.put_in.end();
+            if (in_look != filled.kept_in.end())
+                filled.kept_in.erase(in_look);
             if (replaced) {
                 if (was_on && !ours)
                     filled.taken.push_back(kept);
@@ -512,7 +526,10 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             }
             if (!was_on)
                 remove_slot_rivals(coll, kept, &filled.taken);
-            if (insert_kit(coll, kept) && !was_on && !ours)
+            if (!insert_kit(coll, kept))
+                continue;
+            filled.kept_in.push_back(kept);
+            if (!was_on && !ours)
                 filled.put_in.push_back(kept);
         }
         g_dressing = false;
