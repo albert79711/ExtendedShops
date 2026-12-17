@@ -12,9 +12,9 @@
 //! The letters are a solid model, not strands: the game binds every strand's root to the scalp and draws a strand
 //! only about as long as it was, so strands could never hold a letter bigger than the bun (game tests dev.1231 to
 //! dev.1431, docs/notes/dressing.md). The model is a copy of a game hair model made of plain triangles (an NPC's old
-//! style hair: a cap and single triangles for tufts). The single triangles are laid out as the letters' front and
-//! back faces; each takes the look (texture place, normal, bone weights) of a quad near the top of the cap, and the
-//! cap is folded into one point inside the head so the topknot's own hair shows under the letters. Nothing is added
+//! style hair: a cap and single triangles for tufts). The tufts are laid out as boxes along the letters' strokes,
+//! two tufts a face, their hair running along the stroke (Nico: the letters must be hair); the cap is folded into
+//! one point inside the head so the topknot's own hair shows under the letters. Nothing is added
 //! or removed: the triangle lists stay as they are, only vertices move.
 //!
 //! The special model stands in for the topknot's model in the special kit (src/fit/special_styles.hpp); the topknot's
@@ -32,7 +32,6 @@
 
 use crate::{copies::joaat, name64, rsc8, write_whole, Res};
 use anyhow::{bail, ensure, Context, Result};
-use std::collections::HashMap;
 use std::path::Path;
 
 type P3 = [f64; 3];
@@ -52,7 +51,7 @@ const LOGO: Recipe = Recipe {
 const HEIGHT: f64 = 0.50;
 /// Half the width of a letter's stroke and half its depth (m): thick letters
 const HALF_WIDTH: f64 = 0.045;
-const HALF_DEPTH: f64 = 0.03;
+const HALF_DEPTH: f64 = 0.045;
 /// How far the letters' foot sits in the hair under the top of the head
 const SINK: f64 = 0.04;
 
@@ -123,44 +122,59 @@ fn strokes() -> Vec<Vec<P3>> {
     ]
 }
 
-/// `count` pieces of the strokes, each stroke getting pieces by its length (at least one)
-fn segments(count: usize) -> Vec<(P3, P3)> {
+/// The pieces of the strokes, each a box: a straight stroke is one piece, the curved ones share the rest by their
+/// length. Each stroke takes two quads for its ends, a piece four for its sides.
+fn segments(quads: usize) -> Vec<(P3, P3, bool, bool)> {
     let st = strokes();
-    let lens: Vec<f64> = st.iter().map(|s| *arcs(s).last().unwrap()).collect();
+    let straight = st.iter().filter(|s| s.len() == 2).count();
+    let curved: Vec<usize> = (0..st.len()).filter(|&i| st[i].len() > 2).collect();
+    let left = quads.saturating_sub(6 * straight + 2 * curved.len()) / 4;
+    let lens: Vec<f64> = curved.iter().map(|&i| *arcs(&st[i]).last().unwrap()).collect();
     let total: f64 = lens.iter().sum();
-    let mut share: Vec<usize> = lens.iter().map(|l| ((count as f64 * l / total).round() as usize).max(1)).collect();
-    while share.iter().sum::<usize>() > count {
+    let mut share: Vec<usize> = lens.iter().map(|l| ((left as f64 * l / total).floor() as usize).max(1)).collect();
+    while share.iter().sum::<usize>() > left.max(curved.len()) {
         let i = (0..share.len()).max_by_key(|&i| share[i]).unwrap();
         share[i] -= 1;
     }
     let mut out = Vec::new();
-    for (s, &n) in st.iter().zip(&share) {
+    for (k, s) in st.iter().enumerate() {
+        let n = curved.iter().position(|&i| i == k).map_or(1, |j| share[j]);
         let a = arcs(s);
         let end = a[a.len() - 1];
         for i in 0..n {
-            out.push((at_arc(s, &a, end * i as f64 / n as f64), at_arc(s, &a, end * (i + 1) as f64 / n as f64)));
+            out.push((at_arc(s, &a, end * i as f64 / n as f64), at_arc(s, &a, end * (i + 1) as f64 / n as f64), i == 0, i + 1 == n));
         }
     }
     out
 }
 
-/// The letters' faces: four corners (start left/right, end left/right) and the side they face, a front and a back
-/// face per piece; the foot of the letters' middle at `base`. Pieces overlap a little so the joints have no gaps.
+/// The letters' faces: four corners (two at one end of the face, two at the other) and the side they face. Each
+/// piece is a box: front, back and both sides, closed at the ends of its stroke; the foot of the letters' middle at
+/// `base`. Pieces of a curve overlap a little so the joints have no gaps.
 fn letter_quads(quads: usize, base: P3) -> Vec<([P3; 4], P3)> {
     let mut out = Vec::new();
-    for (a, b) in segments(quads / 2) {
+    let depth = [0.0, 1.0, 0.0];
+    for (a, b, first, last) in segments(quads) {
         let (a, b) = (mulf(a, HEIGHT), mulf(b, HEIGHT));
         let t = norm(sub(b, a));
         let n = [-t[2], 0.0, t[0]];
-        let (a, b) = (sub(a, mulf(t, HALF_WIDTH * 0.6)), add(b, mulf(t, HALF_WIDTH * 0.6)));
-        let at = |q: P3, y: f64| -> P3 { [base[0] + q[0], base[1] + y, base[2] + q[2]] };
-        for side in [-1.0, 1.0] {
-            let y = side * HALF_DEPTH;
-            let q = [at(add(a, mulf(n, HALF_WIDTH)), y), at(sub(a, mulf(n, HALF_WIDTH)), y),
-                     at(add(b, mulf(n, HALF_WIDTH)), y), at(sub(b, mulf(n, HALF_WIDTH)), y)];
-            out.push((q, [0.0, side, 0.0]));
+        let (a, b) = (sub(a, mulf(t, HALF_WIDTH * if first { 1.0 } else { 0.6 })), add(b, mulf(t, HALF_WIDTH * if last { 1.0 } else { 0.6 })));
+        let at = |q: P3, side: f64, up: f64| -> P3 {
+            let q = add(add(q, mulf(n, side * HALF_WIDTH)), mulf(depth, up * HALF_DEPTH));
+            [base[0] + q[0], base[1] + q[1], base[2] + q[2]]
+        };
+        // front and back (across the depth), then the two sides (across the stroke)
+        for f in [-1.0, 1.0] {
+            out.push(([at(a, 1.0, f), at(a, -1.0, f), at(b, 1.0, f), at(b, -1.0, f)], mulf(depth, f)));
+            out.push(([at(a, f, 1.0), at(a, f, -1.0), at(b, f, 1.0), at(b, f, -1.0)], mulf(n, f)));
+        }
+        for (end, f, cap) in [(a, -1.0, first), (b, 1.0, last)] {
+            if cap {
+                out.push(([at(end, 1.0, 1.0), at(end, -1.0, 1.0), at(end, 1.0, -1.0), at(end, -1.0, -1.0)], mulf(t, f)));
+            }
         }
     }
+    out.truncate(quads);
     out
 }
 
@@ -171,7 +185,6 @@ struct Geometry {
     data: usize,               // vertex data block (header: +0x60 offset, +0x6C axis order, +0x70 scale)
     count: usize,              // vertices
     position: usize,           // packed positions (8 bytes each)
-    others: Vec<(usize, usize)>, // every other vertex slot: offset, bytes per vertex
     axes: [usize; 3],
     index: usize,              // index data
     index_size: usize,
@@ -212,7 +225,6 @@ fn geometries(d: &[u8], virt: usize) -> Result<Vec<Geometry>> {
                         data: base,
                         count: (next - pos) / 8,
                         position: base + pos,
-                        others: slots[1..].iter().map(|s| (base + s.1, s.2)).collect(),
                         axes,
                         index: r.at(r.q(ib, 0x18)?)?,
                         index_size: 4 * r.u32(ib, 8)? as usize, // in u32 words
@@ -304,9 +316,8 @@ fn triangles(d: &[u8], g: &Geometry) -> Result<(Vec<[usize; 3]>, usize)> {
     bail!("the triangle list was not understood")
 }
 
-/// The letters laid into one geometry: new positions and, per vertex, the vertex whose look (every other slot) it
-/// takes
-fn lay_letters(p: &[P3], tris: &[[usize; 3]]) -> Result<(Vec<P3>, Vec<usize>)> {
+/// The letters laid into one geometry: the vertices' new positions (every other slot stays the vertex's own)
+fn lay_letters(p: &[P3], tris: &[[usize; 3]]) -> Result<Vec<P3>> {
     let mut uses = vec![0usize; p.len()];
     for t in tris { for &v in t { uses[v] += 1; } }
     let single: Vec<usize> = (0..tris.len()).filter(|&i| tris[i].iter().all(|&v| uses[v] == 1)).collect();
@@ -325,42 +336,28 @@ fn lay_letters(p: &[P3], tris: &[[usize; 3]]) -> Result<(Vec<P3>, Vec<usize>)> {
         (n[0] * (c[0] - mid[0]) + n[1] * (c[1] - mid[1]) + n[2] * (c[2] - mid[2])).signum()
     }).sum();
     let outward = out_sum > 0.0;
-    // quads of the cap (two triangles on one edge), the highest first: their look goes onto the letters
-    let mut edge = HashMap::new();
-    for &i in &cap { let t = tris[i]; for k in 0..3 { edge.insert((t[k], t[(k + 1) % 3]), t[(k + 2) % 3]); } }
-    let mut looks: Vec<[usize; 4]> = edge.iter()
-        .filter_map(|(&(u, v), &w)| if u < v { edge.get(&(v, u)).map(|&x| [w, u, v, x]) } else { None })
-        .collect();
-    looks.sort_by(|a, b| {
-        let h = |q: &[usize; 4]| q.iter().map(|&v| p[v][2]).sum::<f64>();
-        h(b).partial_cmp(&h(a)).unwrap().then(a.cmp(b))
-    });
-    looks.truncate((looks.len() / 6).max(4));
-    ensure!(!looks.is_empty(), "the cap has no quads");
     let inside = [mid[0], mid[1], top - 0.10];
     let mut np = p.to_vec();
-    let mut from: Vec<usize> = (0..p.len()).collect();
     for &i in &cap { for &v in &tris[i] { np[v] = inside; } }
     let quads = letter_quads(single.len() / 2, [mid[0], mid[1], top - SINK]);
+    ensure!(quads.len() <= single.len() / 2, "more faces than loose triangles");
+    // a loose triangle is a tuft: its texture runs from the two corners on the head to the tip farthest from it.
+    // On a face, one tuft grows from each end towards the other, so the hair runs along the letter's stroke.
+    let away = |v: usize| len(sub(p[v], mid));
     for (k, (q, facing)) in quads.iter().enumerate() {
-        let look = looks[k % looks.len()];
-        for (j, (corners, takes)) in [([0, 1, 2], [0, 1, 2]), ([2, 1, 3], [2, 1, 3])].into_iter().enumerate() {
-            let mut pos = corners.map(|c| q[c]);
-            let mut at = takes.map(|c| look[c]);
-            let n = normal(pos);
-            if ((n[0] * facing[0] + n[1] * facing[1] + n[2] * facing[2]) > 0.0) != outward {
-                pos.swap(1, 2);
-                at.swap(1, 2);
-            }
-            for c in 0..3 {
-                let v = tris[single[2 * k + j]][c];
-                np[v] = pos[c];
-                from[v] = at[c];
-            }
+        for (j, (base, tip)) in [([0, 1], 2), ([2, 3], 1)].into_iter().enumerate() {
+            let mut t = tris[single[2 * k + j]];
+            t.sort_by(|&x, &y| away(x).partial_cmp(&away(y)).unwrap());
+            let (mut a, mut b) = (q[base[0]], q[base[1]]);
+            let n = normal([a, b, q[tip]]);
+            if ((n[0] * facing[0] + n[1] * facing[1] + n[2] * facing[2]) > 0.0) != outward { std::mem::swap(&mut a, &mut b); }
+            np[t[0]] = a;
+            np[t[1]] = b;
+            np[t[2]] = q[tip];
         }
     }
     for &i in &single[2 * quads.len()..] { for &v in &tris[i] { np[v] = inside; } }
-    Ok((np, from))
+    Ok(np)
 }
 
 /// The letters laid into a copy of the model `d` (body): every geometry, the meshlets' cones (never culled: the
@@ -371,15 +368,7 @@ fn letters_model(d: &[u8], virt: usize) -> Result<Vec<u8>> {
     for g in geometries(d, virt)? {
         let p = positions(d, &g);
         let (tris, meshlets) = triangles(d, &g)?;
-        let (np, from) = lay_letters(&p, &tris)?;
-        for &(at, size) in &g.others {
-            for v in 0..g.count {
-                if from[v] != v {
-                    let src = at + size * from[v];
-                    out.copy_within(src..src + size, at + size * v);
-                }
-            }
-        }
+        let np = lay_letters(&p, &tris)?;
         for q in &p { for c in 0..3 { old_lo[c] = old_lo[c].min(q[c]); old_hi[c] = old_hi[c].max(q[c]); } }
         let (l, h) = write_positions(&mut out, &g, &np);
         for c in 0..3 { lo[c] = lo[c].min(l[c]); hi[c] = hi[c].max(h[c]); }
@@ -449,7 +438,7 @@ pub struct Sources<'a> {
 
 /// Raised when the special styles come out differently; written to special\recipe.txt so the mod makes them again
 /// (kSpecialRecipe in src/fit/special_styles.hpp, the same number).
-pub const RECIPE: u32 = 7;
+pub const RECIPE: u32 = 8;
 
 /// The special styles' files under `out`\special and their converted.txt lines. Lucia's need the letters' model
 /// converted for her (converted\r1); without it only Jason's are made.
@@ -526,11 +515,10 @@ mod tests {
     }
 
     #[test]
-    fn letters_use_every_quad_and_stand_upright() {
+    fn letters_are_boxes_within_the_quads_and_stand_upright() {
         let q = letter_quads(94, [0.0, 0.0, 0.7]);
-        assert_eq!(q.len(), 94);
-        for (c, facing) in &q {
-            assert_eq!(facing[0], 0.0);
+        assert!(q.len() > 80 && q.len() <= 94, "{}", q.len());
+        for (c, _) in &q {
             for p in c {
                 assert!(p[2] > 0.6 && p[2] < 0.7 + HEIGHT + 0.1, "{p:?}");
                 assert!(p[0].abs() < 0.7 * HEIGHT + 0.1);
