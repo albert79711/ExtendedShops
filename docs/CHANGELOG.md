@@ -40,8 +40,6 @@ Restart needed: no
 - Toenail previews no longer show the feet in the floor when another mod makes you taller
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
-- Styles you bought stay on with Modmee: its own piece in the same place is left out of its look
-- Styles you bought stay on with Modmee after loading a save, and no longer flicker on and off
 
 ### Shops
 

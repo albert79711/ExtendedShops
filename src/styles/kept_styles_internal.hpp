@@ -112,20 +112,6 @@ extern std::map<uint32_t, std::vector<uint32_t>> g_kept;
 extern std::map<uint32_t, std::vector<uint32_t>> g_free;
 extern std::map<uint32_t, std::vector<uint32_t>> g_off;
 extern std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
-// Whether `other`, worn on the player, fills the slot of the bought style `kit` (described as `a`): the same group
-// and page, for a hairstyle any hairstyle kit. Tattoos and piercings share no slot (kept_styles_look_loss.cpp).
-bool fills_slot_of(uint32_t kit, const AppearanceItem& a, uint32_t other);
-// Modmee (kept_styles_modmee.cpp): its pieces that took the slot of bought styles go into its ini's skip list; false
-// when Modmee is not installed. The second takes out again what the mod put in once no bought style is in that slot.
-bool leave_out_of_modmee_look(uint32_t model, const std::vector<uint32_t>& theirs);
-void drop_modmee_skips_without_bought_style();
-// After the mod dressed the lead in Modmee's look: the bought styles go into Modmee's add list and the pieces they put
-// out of its look (its hairstyle under a bought one) into its skip list. Modmee puts its own look on again and again
-// and keeps only what it knows: unknown pieces came and went (Nico 12-17, Vicki: everything bought gone after a load)
-void leave_modmee_pieces_lost_in_load(EntityHandle ped, uint32_t model);
-// At the mod's dressing of Lucia in Modmee's look: the bought styles go into Modmee's saved look of the person, which
-// a whole look is built from (its add list is not read for one)
-void put_bought_styles_into_modmee_saved_look(EntityHandle ped, uint32_t model, const std::vector<uint32_t>& kits);
 // The player bought or put on `kit` (of the mod's slot `slot`, 0 none): its slot is the mod's again. g_mutex held.
 void take_slot_back_from_other_mod(uint32_t model, uint32_t kit, uint64_t slot);
 // Whether the dressing leaves `kit` off because another mod's look owns its slot in this save (`count`: how many of it
@@ -1035,8 +1021,6 @@ namespace extshops {
 EntityHandle player_ped(const vise::Host& host);
 extern int g_start_refresh;
 extern std::vector<uint32_t> g_hair_before_load;
-extern std::vector<uint32_t> g_look_before_load;
-extern std::vector<uint32_t> g_kept_in_load;
 EntityHandle companion_ped(uint32_t& model);
 EntityHandle companion_ped(uint32_t& model);
 

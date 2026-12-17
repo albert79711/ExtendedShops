@@ -923,7 +923,6 @@ bool check_look_after_dressing(EntityHandle ped, uint32_t model)
     if (!missing.empty())
         log_styles_left_off(ped, missing);
     take_off_removed_styles_again(ped, model);
-    leave_modmee_pieces_lost_in_load(ped, model);
     return put_back_hair_lost_in_load(ped, model) || put_own_hair_on_bare_head(ped, model);
 }
 } // namespace kept_styles_parts

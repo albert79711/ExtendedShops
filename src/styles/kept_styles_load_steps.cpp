@@ -72,20 +72,14 @@ void watch_price_range_research()
 
 void save_kept_list_if_changed()
 {
-    if (g_since_save < 2.0)
-        return;
-    g_since_save = 0.0;
-    bool saved = false;
-    {
+    if (g_since_save >= 2.0) {
+        g_since_save = 0.0;
         std::lock_guard<SafeMutex> g(g_mutex);
         if (g_dirty) {
             g_dirty = false;
             save_locked();
-            saved = true;
         }
     }
-    if (saved) // the bought styles changed: Modmee's pieces whose slot is free again go back into its look
-        drop_modmee_skips_without_bought_style();
 }
 
 void note_loading_change(bool loading)

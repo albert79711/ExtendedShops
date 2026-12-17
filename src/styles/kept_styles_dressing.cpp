@@ -579,8 +579,6 @@ uint8_t style_face_parts(const std::vector<uint32_t>& kits)
 }
 
 std::vector<uint32_t> g_hair_before_load; // hairstyle kits the player wore when the mod last loaded a look
-std::vector<uint32_t> g_look_before_load; // the other kits the player wore then (not the kept styles, not taken off)
-std::vector<uint32_t> g_kept_in_load;     // the kept styles of this save that look put on the player
 namespace {
 
 // Worn kits whose parts body fit changed just now are renewed in this same load, so the look shows the models for
@@ -916,21 +914,10 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
     }
     g_renew_now = std::move(renew);
     g_hair_before_load.clear();
-    g_look_before_load.clear();
-    g_kept_in_load.clear();
-    if (!other_char.on) {
-        g_kept_in_load = kits;
-        put_bought_styles_into_modmee_saved_look(ped, model, kits);
-    }
     if (ped_read && !other_char.on)
-        for (uint32_t k : on_ped) {
-            if (std::find(take_off.begin(), take_off.end(), k) != take_off.end())
-                continue;
-            if (is_hair_kit(k))
+        for (uint32_t k : on_ped)
+            if (is_hair_kit(k) && std::find(take_off.begin(), take_off.end(), k) == take_off.end())
                 g_hair_before_load.push_back(k);
-            if (std::find(kits.begin(), kits.end(), k) == kits.end())
-                g_look_before_load.push_back(k);
-        }
     g_coll = coll;
     g_dress_ped = ped;
     g_waited = 0.0;
