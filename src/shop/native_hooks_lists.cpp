@@ -14,6 +14,7 @@
 #include "generated/identical_styles.hpp"
 #include "game/log.hpp"
 #include "shop/list_coverage.hpp"
+#include "shop/look_layers.hpp"
 
 namespace extshops::shop_hooks {
 
@@ -356,8 +357,9 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         if (kVirtualStyleKits[i].group == StyleGroup::Tattoos && kVirtualStyleKits[i].sub_page == kBodyTattooPage &&
             !g_rules->settings().npc_body_tattoos)
             continue;
-        if (kVirtualStyleKits[i].group == StyleGroup::Brows && !g_rules->settings().npc_brows)
-            continue; // the game has no brows to choose: left out unless wanted
+        if (kVirtualStyleKits[i].group == StyleGroup::Brows &&
+            (!g_rules->settings().npc_brows || is_base_face_kit(kit)))
+            continue; // switched off, or Jason's and Lucia's own brows and lashes (their face set, never a style)
         const uint32_t cat = kit_category(kit);
         // The appearance table's zones of NPC tattoos do not match the shop's (no NPC tattoo has the back's
         // zone), so NPC styles go by kind only.
@@ -374,9 +376,10 @@ size_t add_npc_styles(std::vector<SetEntry>& merged, std::unordered_set<uint32_t
         }
         // A tab of the mod's own for one kind of style takes every NPC style of that kind (NPC make-up has kit
         // categories no make-up of the game has).
+        // NPC brows and lashes go with the brow and lash make-ups (shop/look_layers.hpp).
         if (whole_group >= 0) {
-            if (static_cast<int>(kVirtualStyleKits[i].group) != whole_group ||
-                !(whole_pages >> (kVirtualStyleKits[i].sub_page & 63) & 1))
+            const AppearanceItem layer = look_layer_of(kVirtualStyleKits[i]);
+            if (static_cast<int>(layer.group) != whole_group || !(whole_pages >> (layer.sub_page & 63) & 1))
                 continue;
             if (!model && own && fits_by_page(kVirtualStyleKits[i], cat, node))
                 model = &merged[0];

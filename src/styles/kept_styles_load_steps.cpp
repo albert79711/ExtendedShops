@@ -241,7 +241,8 @@ bool tidy_old_makeup_and_nails(uint32_t model)
             }
             const auto is_kept = [&](uint32_t kit) { return std::find(kept.begin(), kept.end(), kit) != kept.end(); };
             for (const AppearanceItem& v : kVirtualStyleKits) {
-                if (v.group != StyleGroup::Nails && v.group != StyleGroup::Makeup)
+                // NPC brows and lashes count as the brow / lash make-up they replace (shop/look_layers.hpp)
+                if (v.group != StyleGroup::Nails && look_layer_of(v).group != StyleGroup::Makeup)
                     continue;
                 const uint32_t count = inventory_item_count(inv, v.hash);
                 uint64_t guid[2];

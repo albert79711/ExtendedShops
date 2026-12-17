@@ -65,7 +65,7 @@ constexpr KindTabTitle kKindTabTitles[] = {
     {kNpcMakeupPageTabNode + 0, "Eyeshadow"},
     {kNpcMakeupPageTabNode + 1, "Eyeliner"},
     {kNpcMakeupPageTabNode + 2, "Blush"},
-    {kNpcMakeupPageTabNode + 3, "Brow Makeup"},
+    {kNpcMakeupPageTabNode + 3, "Brows"},
     {kNpcMakeupPageTabNode + 4, "Lashes"},
     {kNpcMakeupPageTabNode + 5, "Other Makeup"},
     {kNpcNailsTabNode, "Fingernails"},
@@ -153,7 +153,7 @@ const char* style_kind_name(StyleGroup group, uint8_t sub_page)
     case StyleGroup::FacialHair:
         return sub_page == 4 || sub_page == 6 ? "NPC Beard Color" : sub_page == 5 ? "NPC Moustache" : "NPC Beard";
     case StyleGroup::Brows:
-        return "NPC Brows";
+        return sub_page == 9 || sub_page == 10 ? "NPC Lashes" : "NPC Brows";
     case StyleGroup::Makeup:
         return "NPC Makeup";
     case StyleGroup::Nails:

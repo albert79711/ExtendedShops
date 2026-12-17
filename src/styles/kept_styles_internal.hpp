@@ -169,6 +169,8 @@ void log_random(const char* fmt, A... a)
     log_text_line(LogArea::Random, line);
 }
 bool describe(uint32_t kit, AppearanceItem& out);
+// describe() as purchases see it: NPC brows and lashes as the brow / lash make-up layer (shop/look_layers.hpp).
+bool describe_layer(uint32_t kit, AppearanceItem& out);
 bool is_game_hairstyle(uint32_t item);   // a hairstyle the game's barbers sell (not in the appearance table)
 std::vector<uint32_t> game_hairstyles(); // all of them
 uint64_t slot_of(uint32_t kit);

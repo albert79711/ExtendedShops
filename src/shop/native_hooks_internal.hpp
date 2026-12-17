@@ -171,9 +171,9 @@ constexpr NpcKindTab kNpcKindTabs[] = {
     {kNpcMakeupPageTabNode + 2, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 14,
      "make-up, blush", 0, kNpcMakeupPageTabNode + 1},
     {kNpcMakeupPageTabNode + 3, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 15,
-     "make-up, brows", 0, kNpcMakeupPageTabNode + 2},
+     "make-up, brows", 0, kNpcMakeupPageTabNode + 2}, // with the NPC brows (shop/look_layers.hpp)
     {kNpcMakeupPageTabNode + 4, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup), 1ull << 16,
-     "make-up, lashes", 0, kNpcMakeupPageTabNode + 3},
+     "make-up, lashes", 0, kNpcMakeupPageTabNode + 3}, // with the NPC lashes
     {kNpcMakeupPageTabNode + 5, 0x114C7BD5u, false, false, static_cast<int>(StyleGroup::Makeup),
      ~((1ull << 11) | (1ull << 12) | (1ull << 13) | (1ull << 14) | (1ull << 15) | (1ull << 16)), "make-up, other", 0,
      kNpcMakeupPageTabNode + 4},
