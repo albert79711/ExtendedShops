@@ -684,10 +684,11 @@ extshops::GuiPage faces_page()
     const std::vector<extshops::FaceListEntry> faces = extshops::face_sets_list();
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
-    t.label = faces.empty() ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
-                              "shows up here."
-                            : "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
-                              "Press on a face to fit the styles to it.";
+    t.label = faces.size() <= 2
+                  ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
+                    "shows up here."
+                  : "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
+                    "Press on a face to fit the styles to it.";
     page.rows.push_back(t);
     for (int rig = 2; rig >= 1; --rig) {
         bool section = false;
@@ -704,6 +705,15 @@ extshops::GuiPage faces_page()
             r.kind = extshops::GuiKind::Choice;
             r.id = std::string("face_") + kit;
             r.label = (f.name.empty() ? "Face " + std::string(kit) : f.name) + (f.worn ? " (worn now)" : "");
+            if (f.own) {
+                // the own face is fitted with all styles on the Conversion page: shown, nothing to press here
+                r.kind = extshops::GuiKind::Info;
+                r.value = f.state;
+                r.focus = true;
+                r.help = "The styles are fitted to this face on the Conversion page.";
+                page.rows.push_back(r);
+                continue;
+            }
             r.value = f.state;
             r.help = f.can_start
                          ? "Fits the styles to this face once, in the background. Head kit " + std::string(kit) + "."
@@ -1491,7 +1501,7 @@ void gui_main_tick(double dt)
     if (!extshops::gui_is_open()) {
         // dev.1112 (Nico 2026-12-17, LarpCity: the window from the pause menu came up empty): there the window opens
         // while this tick stands still, so its pages must be there before it opens; built every 2 s while closed
-        static double idle = 0.0;
+        static double idle = 2.0; // the first tick after a load or hot reload builds them at once
         if ((idle += dt) < 2.0)
             return;
         idle = 0.0;

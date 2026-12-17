@@ -41,6 +41,7 @@ struct FaceListEntry {
     std::string name;  // as the other mod calls it, "" unknown
     std::string state; // "Fitted", "Fitting: 40 %", "Not fitted", ...
     bool worn = false; // the played lead wears it now
+    bool own = false;  // the lead's own face: fitted by the normal conversion
     bool can_start = false;
 };
 std::vector<FaceListEntry> face_sets_list();

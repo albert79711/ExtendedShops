@@ -156,10 +156,21 @@ int32_t VISE_CALL on_pause_command(void*, vise_handle_t, const vise_pause_comman
     return 1;
 }
 
+// Window thread: the window was closed while the tick stood still; the tick gives nothing back until the pause
+// menu is closed, so the pause menu's commands are handed back here.
+void give_pause_commands_back()
+{
+    if (!g_pause_owned.exchange(false))
+        return;
+    g_pause_release_at = GetTickCount64() + 400;
+    vise::Host(g_host).set_pause_page_active(g_pause_entry, false);
+}
+
 } // namespace
 
 void register_pause_entry(const vise_host_api_v1* host)
 {
+    extshops::gui_on_closed_while_tick_stands(&give_pause_commands_back);
     const vise::Host h(host);
     if (!h.has_pause_menu()) {
         log_line("pause menu: VISE has no pause menu entries (needs VISE 0.5.0 or newer), no row added");

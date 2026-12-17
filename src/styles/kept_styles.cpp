@@ -170,6 +170,11 @@ std::map<uint32_t, std::vector<uint32_t>> g_other_mod_slots;
 // a remove tile can give the character its own hair back. Guarded by g_mutex.
 std::map<uint32_t, std::vector<uint32_t>> g_own_hair;
 
+// ped model other than Jason's and Lucia's -> the kits that draw its own brows and lashes, seen on the ped while no
+// bought style brought any. Jason and Lucia have fixed base kits; a model another mod makes the player has its own,
+// which stayed on under a bought brow make-up (Nico 2026-12-17). Guarded by g_mutex.
+std::map<uint32_t, std::vector<uint32_t>> g_own_face;
+
 uint32_t g_pending_kit = 0; // passed the purchase check, waiting for the apply
 
 uint64_t g_pending_ms = 0;
@@ -294,6 +299,14 @@ void save_locked()
             std::snprintf(line, sizeof line, "hair %08X %08X\n", model, k);
             text += line;
         }
+    if (!g_own_face.empty())
+        text += "; \"face\": the own brows and lashes of a ped model other than Jason's and Lucia's (left out under a "
+                "style that brings its own, put back after it).\n";
+    for (const auto& [model, kits] : g_own_face)
+        for (uint32_t k : kits) {
+            std::snprintf(line, sizeof line, "face %08X %08X\n", model, k);
+            text += line;
+        }
     if (!g_other_mod_slots.empty())
         text += "; \"other\": bought styles whose slot another mod's look took over (bought again = worn again).\n";
     for (const auto& [model, kits] : g_other_mod_slots)
@@ -337,6 +350,7 @@ void load_locked()
     g_off.clear();
     g_free.clear();
     g_own_hair.clear();
+    g_own_face.clear();
     g_other_mod_slots.clear();
     FILE* f = _wfopen(g_file.c_str(), L"r");
     if (!f)
@@ -352,6 +366,12 @@ void load_locked()
         }
         if (std::sscanf(line, "hair %x %x", &model, &kit) == 2 && model && kit) {
             auto& kits = g_own_hair[model];
+            if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
+                kits.push_back(kit);
+            continue;
+        }
+        if (std::sscanf(line, "face %x %x", &model, &kit) == 2 && model && kit) {
+            auto& kits = g_own_face[model];
             if (kits.size() < 8 && std::find(kits.begin(), kits.end(), kit) == kits.end())
                 kits.push_back(kit);
             continue;
@@ -997,6 +1017,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     clear_styles_the_shop_used_up(ped);
     take_off_unbought_previews(ped, model);
     remember_own_hairstyle(ped, model);
+    remember_own_face(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {

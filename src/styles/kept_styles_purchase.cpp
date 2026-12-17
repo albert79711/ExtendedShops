@@ -417,6 +417,31 @@ size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in)
     return g_tiles_without_kit.size();
 }
 
+namespace {
+// A player model other than Jason's and Lucia's: its own brows/lashes kit the shop puts into a look after the style
+// looked at, which brings its own, stays out (the other order is done where the style looked at goes in)
+bool leave_own_face_kit_out(uint32_t coll, uint32_t kit, FilledCollection& filled)
+{
+    const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+    if (!filled.first_kit || is_lead_model(player) || is_reset_item(filled.first_kit) || !body_fit_face_parts({kit})[0])
+        return false;
+    const uint8_t face = style_face_parts(std::vector<uint32_t>{filled.first_kit});
+    const std::vector<uint32_t> own = own_face_kits_of(player, face);
+    if (std::find(own.begin(), own.end(), kit) == own.end())
+        return false;
+    g_dressing = true;
+    remove_collection_item(coll, kit);
+    g_dressing = false;
+    if (std::find(filled.taken.begin(), filled.taken.end(), kit) == filled.taken.end())
+        filled.taken.push_back(kit);
+    static std::atomic<int> lines{0};
+    if (lines.fetch_add(1) < 20)
+        log("shop preview %08X: own brows/lashes %08X of model %08X left out, %08X brings its own", coll, kit, player,
+            filled.first_kit);
+    return true;
+}
+} // namespace
+
 void on_preview_collection(uint32_t coll, uint32_t kit)
 {
     if (coll && kit && in_style_shop())
@@ -496,6 +521,8 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
             return;
         }
     }
+    if (!first_style && leave_own_face_kit_out(coll, kit, filled))
+        return;
     if (!first_style && is_virtual_item(kit)) {
         bool gone;
         {
@@ -648,6 +675,15 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
                     filled.taken.push_back(b);
             }
         }
+        // A player model other than Jason's and Lucia's: its own brows/lashes kits (another mod made the player an NPC)
+        const uint32_t player = g_player_model.load(std::memory_order_relaxed);
+        if (!is_lead_model(player))
+            for (uint32_t own : own_face_kits_of(player, preview_face))
+                if (own != kit && remove_collection_item(coll, own)) {
+                    ++out;
+                    if (std::find(filled.taken.begin(), filled.taken.end(), own) == filled.taken.end())
+                        filled.taken.push_back(own);
+                }
         g_dressing = false;
         static std::atomic<int> lines{0};
         if (out && lines.fetch_add(1) < 30)

@@ -457,6 +457,8 @@ void face_sets_configure(const std::wstring& converter_dir, void (*log_fn)(const
 
 std::string face_sets_name(uint32_t head)
 {
+    if (head == kJasonOwnHead || head == kLuciaOwnHead)
+        return {};
     const auto it = g_names.find(head);
     return it == g_names.end() ? std::string() : it->second;
 }
@@ -464,15 +466,27 @@ std::string face_sets_name(uint32_t head)
 // Nico 12-17: a list of all faces the mod knows (converter\faces\face_<head>.txt), their state, started from the menu
 std::vector<FaceListEntry> face_sets_list()
 {
+    // Nico 12-17: the leads' own faces head the list (their styles come from the normal conversion)
     std::vector<FaceListEntry> out;
+    for (int rig = 2; rig >= 1; --rig) {
+        FaceListEntry own;
+        own.head = rig == 1 ? kLuciaOwnHead : kJasonOwnHead;
+        own.rig = rig;
+        own.own = true;
+        own.name = rig == 1 ? "Lucia's own face" : "Jason's own face";
+        own.worn = own.head == g_head;
+        own.state = exists(g_dir + L"converted.txt") ? "Fitted (Conversion page)" : "Not fitted (Conversion page)";
+        out.push_back(own);
+    }
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((faces_dir() + L"face_*.txt").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE)
         return out;
     do {
         unsigned head = 0;
-        if (std::swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head)
-            continue;
+        if (std::swscanf(fd.cFileName, L"face_%8x.txt", &head) != 1 || !head || head == kJasonOwnHead ||
+            head == kLuciaOwnHead)
+            continue; // an own face written as a foreign one before 1.2.2-dev.1122 (Lucia's head was taken wrong)
         FaceListEntry e;
         e.head = head;
         e.rig = rig_of_face_file(face_file(head));

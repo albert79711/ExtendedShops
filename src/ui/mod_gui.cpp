@@ -15,6 +15,7 @@
 #include "ui/input_device.hpp"
 #include "ui/game_window.hpp"
 #include "ui/markdown.hpp"
+#include "ui/menu_sound.hpp"
 
 #include <windows.h>
 
@@ -323,7 +324,11 @@ void keep_above_other_windows()
         return;
     for (HWND w = GetWindow(g_window, GW_HWNDPREV); w; w = GetWindow(w, GW_HWNDPREV)) {
         RECT r{}, both{};
-        if (!IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) || !IntersectRect(&both, &mine, &r))
+        DWORD owner = 0;
+        GetWindowThreadProcessId(w, &owner);
+        // another program's window (a phone app's alert, Nico 2026-12-17) is left over the window
+        if (owner != GetCurrentProcessId() || !IsWindowVisible(w) || is_mod_window(w) || !GetWindowRect(w, &r) ||
+            !IntersectRect(&both, &mine, &r))
             continue;
         HWND above = GetWindow(w, GW_HWNDPREV);
         SetWindowPos(g_window, above ? above : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE);
@@ -332,11 +337,8 @@ void keep_above_other_windows()
             wchar_t cls[64] = {}, title[64] = {};
             GetClassNameW(w, cls, 64);
             GetWindowTextW(w, title, 64);
-            DWORD pid = 0;
-            GetWindowThreadProcessId(w, &pid);
-            log("menu window: another window had come over it (class \"" + narrow(cls) + "\", title \"" +
-                narrow(title) + "\", " + (pid == GetCurrentProcessId() ? "the game's process" : "another program") +
-                "): put back on top");
+            log("another window of the game had come over it (class \"" + narrow(cls) + "\", title \"" + narrow(title) +
+                "\"): put back on top");
         }
         return;
     }
@@ -679,6 +681,9 @@ bool g_look_played = false;
 std::atomic<uint64_t> g_last_tick_ms{0}; // when gui_tick last ran (the plugin's tick)
 std::mutex g_input_mutex;               // the input state below: gui_tick, or the window's thread while the tick stands
 std::vector<GuiInput> g_pending_inputs; // chosen while the tick stood still, handed out by the next tick
+std::atomic<void (*)()> g_on_closed_while_still{nullptr}; // the pause row gives the pause menu its commands back
+bool g_closed_while_still = false; // window thread: the close while the tick stood still was handled
+uint64_t g_closed_still_at = 0;
 uint64_t g_held_since = 0, g_last_repeat = 0;
 double g_after_close = 0.0; // blocking goes on a moment after closing, until the buttons are let go
 bool g_closed_pending = false;
@@ -721,6 +726,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     if (s.notes_open) {
         // the changelog: scroll, open the release page on GitHub, or close it (back to the menu)
         const int most = g_notes_most.load();
+        menu_sound((fire & kB) ? MenuSound::kBack : (fire & kColumn) ? MenuSound::kSelect : MenuSound::kMove);
         if (fire & kB)
             s.notes_open = false;
         else if (fire & kColumn)
@@ -740,6 +746,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     if (s.info_open) {
         // the info window: scroll, or close it (back to the menu, which stays open)
         const int most = std::max(0, static_cast<int>(s.info_lines.size()) - g_info_visible.load());
+        menu_sound((fire & (kB | kA)) ? MenuSound::kBack : MenuSound::kMove);
         if (fire & (kB | kA))
             s.info_open = false;
         else if (fire & kUp)
@@ -755,6 +762,7 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
         return;
     }
     if (fire & kB) {
+        menu_sound(MenuSound::kClose);
         g_closed_setup = s.setup;
         s.open = false;
         s.setup = false;
@@ -766,29 +774,34 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
     const int pages = static_cast<int>(s.pages.size());
     if (pages && (fire & (kLB | kRB))) {
         s.page = (s.page + ((fire & kRB) ? 1 : -1) + pages) % pages;
+        menu_sound(MenuSound::kTab);
         fix_cursor(s, s.page, 1);
         ++s.serial;
     }
-    if (fire & kColumn)
+    if (fire & kColumn) {
         switch_column(s);
+        menu_sound(MenuSound::kMove);
+    }
     if (has_button_row(s, s.page)) {
-        if (fire & kLeft)
-            move_cursor(s, -1);
-        else if (fire & kRight)
-            move_cursor(s, 1);
+        if (fire & (kLeft | kRight)) {
+            move_cursor(s, (fire & kLeft) ? -1 : 1);
+            menu_sound(MenuSound::kMove);
+        }
         poke();
         if ((fire & kA) && s.page < static_cast<int>(s.cursor.size())) {
             const int c = s.cursor[s.page];
             if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size()) &&
-                s.pages[s.page].rows[c].kind != GuiKind::Info)
+                s.pages[s.page].rows[c].kind != GuiKind::Info) {
                 out.push_back({s.pages[s.page].rows[c].id, 0});
+                menu_sound(MenuSound::kSelect);
+            }
         }
         return;
     }
-    if (fire & kUp)
-        move_cursor(s, -1);
-    else if (fire & kDown)
-        move_cursor(s, 1);
+    if (fire & (kUp | kDown)) {
+        move_cursor(s, (fire & kUp) ? -1 : 1);
+        menu_sound(MenuSound::kMove);
+    }
     if (s.page >= 0 && s.page < pages && s.page < static_cast<int>(s.cursor.size())) {
         const int c = s.cursor[s.page];
         if (c >= 0 && c < static_cast<int>(s.pages[s.page].rows.size())) {
@@ -801,13 +814,19 @@ void apply_buttons(unsigned b, uint64_t now_ms, std::vector<GuiInput>& out)
                     s.card.resize(s.pages.size(), -1);
                     s.card[s.page] = pick;
                     ++s.serial;
+                    menu_sound(MenuSound::kMove);
                 }
-                if (fire & kA)
+                if (fire & kA) {
                     out.push_back({r.id, pick});
-            } else if ((fire & kA) && r.kind != GuiKind::Info)
+                    menu_sound(MenuSound::kSelect);
+                }
+            } else if ((fire & kA) && r.kind != GuiKind::Info) {
                 out.push_back({r.id, r.kind == GuiKind::Choice ? 1 : 0});
-            else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle))
+                menu_sound(MenuSound::kSelect);
+            } else if ((fire & (kLeft | kRight)) && (r.kind == GuiKind::Choice || r.kind == GuiKind::Toggle)) {
                 out.push_back({r.id, (fire & kRight) ? 1 : -1});
+                menu_sound(MenuSound::kMove);
+            }
         }
     }
     poke();
@@ -839,6 +858,7 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
         g_insert_sent = 0;
         g_vise_since = now_ms;
         g_look_played = !g_open_without_look.exchange(false);
+        menu_sound(MenuSound::kOpen);
         log(std::string("opened") + (req == 2 ? " (first-start setup)" : "") +
             (vise_menu_open ? ", VISE menu open" : ""));
     }
@@ -880,13 +900,24 @@ void drive_while_tick_stands()
     if (!g_open_flag.load())
         return;
     if (!open) {
-        // closed here: the game gets its keys back once they are let go (the press that closed is no pause command)
-        if (g_key_filter && read_buttons(nullptr) == 0) {
+        // closed here (dev.1151, Nico: after closing with Circle the pause menu stayed deaf): the pause menu gets its
+        // commands back at once, the game its pad and keys once they are let go (at most 1 s), so the closing press
+        // does not also go to the pause menu
+        if (!g_closed_while_still) {
+            g_closed_while_still = true;
+            g_closed_still_at = now_ms;
+            log("closed while the mod's tick stood still: the pause menu has its commands again");
+            if (void (*then)() = g_on_closed_while_still.load())
+                then();
+        }
+        if (read_buttons(nullptr) == 0 || now_ms - g_closed_still_at > 1000) {
             set_mask(0);
             g_key_filter = false;
+            g_open_flag = false;
         }
         return;
     }
+    g_closed_while_still = false;
     install_key_filter();
     g_key_filter = true;
     set_mask(0xFFFF);
@@ -928,6 +959,7 @@ void gui_open_over_pause_menu()
 }
 void gui_close() { g_open_request = 3; }
 bool gui_is_open() { return g_open_flag.load(std::memory_order_relaxed); }
+void gui_on_closed_while_tick_stands(void (*then)()) { g_on_closed_while_still = then; }
 bool gui_shows_window()
 {
     std::lock_guard<std::mutex> lock(g_mutex);
@@ -1085,6 +1117,7 @@ std::vector<GuiInput> gui_tick(const vise::Host& host, double dt, bool vise_menu
         if (open_window(req, vise_menu_open, now_ms) && g_look_played)
             pause_look(host, true);
     } else if (req == 3 && g_open_flag.load()) {
+        menu_sound(MenuSound::kClose);
         std::lock_guard<std::mutex> lock(g_mutex);
         g_closed_setup = g_state.setup;
         g_state.open = false;
