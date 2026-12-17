@@ -27,7 +27,7 @@ bool copies_configure(uintptr_t image_base, void (*log)(const std::string&));
 HookTally copies_hook(uintptr_t image_base, std::string& details);
 // Body fit on or off (off also after a crash pause): off, every lookup goes to the game as it is.
 void copies_set_on(bool on);
-// converted.txt (game thread): its "copy" / "copyt" and "special" / "specialt" lines. A list read again (after a conversion) starts anew.
+// converted.txt (game thread): its "copy" / "copyt" lines. A list read again (after a conversion) starts anew.
 void copies_load_list(const std::wstring& file);
 // After a crash in the copies' way (plugin_main, converter\copies_paused.txt): no copies are listed, styles made for
 // the other body take the converted file in the original's slot as before 1.1.3. Before copies_load_list.
@@ -47,13 +47,6 @@ void copies_early(int rig);
 void copies_tick();
 // Worn kits whose copies became ready since they were put on: dressed again to show them (once each).
 std::vector<uint32_t> copies_take_ready();
-// Whether converted.txt lists special styles (fit/special_styles.hpp). Any thread.
-bool copies_has_specials();
-// The special model made from `source_model` for Jason (the one a special kit's record names; Lucia's looks take hers
-// in its place), 0 while none is listed or it could not be registered. Any thread.
-uint64_t copies_special_model(uint64_t source_model);
-// The record of special kit `kit` in kit store `store` made last (nullptr while none was asked for). Any thread.
-const uint8_t* copies_special_record_made(uint32_t store, uint32_t kit);
 // An own kit of the mod -> the game's kit it stands for; 0 for any other kit. Any thread.
 uint32_t copies_game_kit_of(uint32_t kit);
 // A game kit -> the own kits of the mod that stand for it in looks (up to two, one per body). Any thread.

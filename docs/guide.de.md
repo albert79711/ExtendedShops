@@ -1053,7 +1053,7 @@ unterhalb des Kopfes, 45 Grillz; Piercings haben Seite 0.
 | `ES_STYLE_IN_SHOPS` | Die Shops führen ihn. |
 | `ES_STYLE_COPY` | Er sieht aus wie `same_as`, das die Shops stattdessen führen. Eine gekaufte oder behaltene Kopie zählt als dieser Style. |
 | `ES_STYLE_VARIANT` | Eine Frisur mit Varianten auf einer Shop-Kachel; `same_as` ist das Kit der Kachel (bei einer Kopie bleibt `same_as` das Original). |
-| `ES_STYLE_MOD_MADE` | Ein Kit, das ExtendedShops selbst baut (Grill-Farben, Spezial-Frisuren wie "ExtendedShops Logo"). Es gibt ihn nur, solange ExtendedShops läuft: Eine Mod, die ihn speichert, sollte ihn per Kit speichern und damit rechnen, dass er ohne ExtendedShops fehlt. |
+| `ES_STYLE_MOD_MADE` | Ein Kit, das ExtendedShops selbst baut (die Grill-Farben). Es gibt ihn nur, solange ExtendedShops läuft: Eine Mod, die ihn speichert, sollte ihn per Kit speichern und damit rechnen, dass er ohne ExtendedShops fehlt. |
 
 **Namen** sind je Art durchnummeriert und behalten ihre Nummer von Version zu Version; ein herausgenommener Style
 lässt seine Nummer frei. Frisuren mit demselben 3D-Modell teilen sich eine Nummer; eine Variante bekommt

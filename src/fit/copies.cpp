@@ -51,13 +51,9 @@ bool parse_copy_line(const char* line, CopyEntry& c, uint32_t& type)
     unsigned long long original = 0, copy = 0;
     unsigned rig = 0, t = 0;
     char path[300] = {};
-    c.special = !std::strncmp(line, "special", 7);
-    const char* const strands =
-        c.special ? "specialt %u %llx %llx %u %299[^\r\n]" : "copyt %u %llx %llx %u %299[^\r\n]";
-    const char* const model = c.special ? "special %llx %llx %u %299[^\r\n]" : "copy %llx %llx %u %299[^\r\n]";
-    if (sscanf(line, strands, &t, &original, &copy, &rig, path) == 5 && t == 88) {
+    if (sscanf(line, "copyt %u %llx %llx %u %299[^\r\n]", &t, &original, &copy, &rig, path) == 5 && t == 88) {
         type = 88;
-    } else if (sscanf(line, model, &original, &copy, &rig, path) == 4) {
+    } else if (sscanf(line, "copy %llx %llx %u %299[^\r\n]", &original, &copy, &rig, path) == 4) {
         type = 4;
     } else {
         return false;
@@ -91,9 +87,7 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
     }
     for (auto& [c, type] : files) {
         auto& by_copy = type == 88 ? l->strand_of_copy : l->model_of_copy;
-        auto& by_original = c.special
-                                ? (type == 88 ? l->special_strand_of_original[c.rig] : l->special_of_source[c.rig])
-                                : (type == 88 ? l->strand_of_original[c.rig] : l->model_of_original[c.rig]);
+        auto& by_original = type == 88 ? l->strand_of_original[c.rig] : l->model_of_original[c.rig];
         auto& to = type == 88 ? l->strands : l->models;
         if (by_copy.count(c.copy) || by_original.count(c.original))
             continue;
@@ -101,10 +95,6 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
         by_original[c.original] = uint32_t(to.size());
         to.push_back(std::move(c));
     }
-    // Lucia's special model stands in for Jason's in her looks (the special kit's record names Jason's)
-    for (const auto& [source, idx] : l->special_of_source[1])
-        if (const auto jason = l->special_of_source[2].find(source); jason != l->special_of_source[2].end())
-            l->model_of_original[1][l->models[jason->second].copy] = idx;
     l->model_state.reset(new ModelCopyState[l->models.size() + 1]);
     l->strand_state.reset(new StrandCopyState[l->strands.size() + 1]);
     if (before) {
@@ -156,14 +146,11 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
                   {{"file", c.path}});
         return false;
     }
-    // its LOD parts: the copies of the original's LODs (each converted on its own); a special part has no others and
-    // stands in for every LOD of the game part
+    // its LOD parts: the copies of the original's LODs (each converted on its own)
     uint64_t lods[8];
     const uint32_t n = strand_lods_of(c.original, lods, 8);
     if (n) {
-        for (uint32_t i = 0; i < n && c.special; ++i)
-            lods[i] = c.copy;
-        for (uint32_t i = 0; i < n && !c.special; ++i) {
+        for (uint32_t i = 0; i < n; ++i) {
             const auto it = l.strand_of_original[c.rig].find(lods[i]);
             if (depth == 0 && it != l.strand_of_original[c.rig].end() && it->second != idx &&
                 register_strand(l, it->second, depth + 1))
@@ -203,7 +190,7 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     for (size_t at = 4; at + 8 <= kListSize; at += 4) {
         uint64_t part = 0;
         std::memcpy(&part, own_list + at, 8);
-        const auto& parts = c.special ? l.special_strand_of_original[c.rig] : l.strand_of_original[c.rig];
+        const auto& parts = l.strand_of_original[c.rig];
         const auto it = parts.find(part);
         if (it != parts.end() && register_strand(l, it->second, 0)) {
             std::memcpy(own_list + at, &l.strands[it->second].copy, 8);
@@ -232,8 +219,6 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
         return false;
     }
     uint8_t* const data = copy_model_data(l, c);
-    if (!data && c.special)
-        return false; // its parts are the special ones: tried again until the game knows the original's parts
     if (data)
         s.data.store(data, std::memory_order_release);
     uint64_t* const own = reinterpret_cast<uint64_t*>(lasting_bytes(4 * sizeof(uint64_t)));
@@ -242,9 +227,9 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
         return false;
     }
     own[0] = c.copy;
-    // its +lo and +hi models: their copies where ready; a special model has none (they would draw the game's style)
-    own[1] = value[1] && !c.special ? copy_of(l, value[1], c.rig, depth) : 0;
-    own[2] = value[2] && !c.special ? copy_of(l, value[2], c.rig, depth) : 0;
+    // its +lo and +hi models: their copies where ready
+    own[1] = value[1] ? copy_of(l, value[1], c.rig, depth) : 0;
+    own[2] = value[2] ? copy_of(l, value[2], c.rig, depth) : 0;
     own[3] = value[3];
     s.registry.store(own, std::memory_order_release);
     s.state.store(CopyState::Ready, std::memory_order_release);
@@ -293,19 +278,6 @@ void queue_models(const std::vector<uint32_t>& models)
     for (uint32_t m : models)
         if (g_queued.insert(m).second)
             g_queue.push_back(m);
-}
-
-// Special styles are registered soon after the list is read: no game kit names their models, so no look asks for them
-// before the player wears one. The number of special models.
-size_t queue_special_models(const CopyList& l)
-{
-    std::vector<uint32_t> models;
-    size_t n = 0;
-    for (uint32_t i = 0; i < l.models.size(); ++i)
-        if (l.models[i].special && ++n && l.model_state[i].state.load() == CopyState::NotYet)
-            models.push_back(i);
-    queue_models(models);
-    return n;
 }
 
 bool ms_budget_left(LARGE_INTEGER t0, double ms)
@@ -376,9 +348,8 @@ void copies_load_list(const std::wstring& file)
             lines.push_back(std::move(line));
     if (FILE* f = _wfopen(file.c_str(), L"r")) {
         char line[512];
-        // special styles stay listed while copies are paused: they are drawn only while the player wears one
         while (fgets(line, sizeof line, f))
-            if ((!g_paused && !std::strncmp(line, "copy", 4)) || !std::strncmp(line, "special", 7))
+            if (!g_paused && !std::strncmp(line, "copy", 4))
                 lines.emplace_back(line);
         fclose(f);
     }
@@ -391,14 +362,10 @@ void copies_load_list(const std::wstring& file)
     g_queued.clear();
     g_worn_waiting.clear();
     g_ready_generation.fetch_add(1);
-    const size_t specials = queue_special_models(*l);
     char text[220];
-    snprintf(text, sizeof text,
-             "%zu model copies and %zu strand part copies listed in converted.txt, %zu special style models%s",
-             l->models.size() - specials, l->strands.size(), specials,
-             l->models.size() == specials
-                 ? " (no copies: the styles converted for the other body use the original's slot)"
-                 : "");
+    snprintf(text, sizeof text, "%zu model copies and %zu strand part copies listed in converted.txt%s",
+             l->models.size(), l->strands.size(),
+             l->models.empty() ? " (no copies: the styles converted for the other body use the original's slot)" : "");
     log_line(text);
 }
 
@@ -406,7 +373,7 @@ void copies_add_lines(const std::vector<std::string>& lines)
 {
     std::vector<std::string> mine;
     for (const std::string& x : lines)
-        if ((!g_paused && !x.compare(0, 4, "copy")) || !x.compare(0, 7, "special"))
+        if (!g_paused && !x.compare(0, 4, "copy"))
             mine.push_back(x);
     if (mine.empty())
         return;
@@ -417,25 +384,7 @@ void copies_add_lines(const std::vector<std::string>& lines)
     g_queue.clear();                            // indices of the old list
     g_queued.clear();
     g_worn_waiting.clear();
-    queue_special_models(*l);
     log_line(std::to_string(mine.size()) + " copies added by the conversion");
-}
-
-bool copies_has_specials()
-{
-    const CopyList* l = g_list.load(std::memory_order_acquire);
-    return l && !l->special_of_source[2].empty();
-}
-
-uint64_t copies_special_model(uint64_t source_model)
-{
-    const CopyList* l = list_now();
-    if (!l)
-        return 0;
-    const auto it = l->special_of_source[2].find(source_model);
-    if (it == l->special_of_source[2].end() || l->model_state[it->second].state.load() == CopyState::Failed)
-        return 0;
-    return l->models[it->second].copy;
 }
 
 bool copies_has_copy(uint64_t model, uint32_t type, int rig)
@@ -528,11 +477,6 @@ void copies_tick()
     }
     for (const auto& [kit, rig] : waiting)
         queue_models(waiting_models_of(*l, kit, rig));
-    static uint64_t specials_ms = 0;
-    if (const uint64_t now = GetTickCount64(); now - specials_ms > 5000) {
-        specials_ms = now;
-        queue_special_models(*l); // the ones not registered yet (the game did not know their original's parts)
-    }
     if (g_queue.empty() && g_worn_waiting.empty())
         return;
     LARGE_INTEGER t0;

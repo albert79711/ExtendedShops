@@ -142,8 +142,6 @@ uintptr_t kit_record(uint32_t kit)
     // the mod's own grill colours are not in the store: their record (the way to their game grill's parts)
     if (const uint8_t* own = grill_colour_record_made(0, kit))
         return reinterpret_cast<uintptr_t>(own);
-    if (const uint8_t* special = copies_special_record_made(0, kit)) // the mod's own special styles too
-        return reinterpret_cast<uintptr_t>(special);
     if (kit_probe_ok())
         return probe_kit_record(kit);
     const auto it = g_index.find(kit);
