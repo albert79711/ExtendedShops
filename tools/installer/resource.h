@@ -10,6 +10,7 @@
 #define IDR_PAYLOAD 101
 #define IDR_RUNNERS 102
 #define IDR_CONFLICTS 103  // conflicts.ini: mods known to get in the way (install check)
+#define IDR_MODS 108  // mods.ini: other mods known to work with ExtendedShops (the Overview page)
 #define IDR_LOGO 104  // images/logo.png: the logo with the sun (make_look.py)
 #define IDR_UNINSTALLER 106  // the separate uninstaller, written next to the mod at install
 #define IDR_NOTICE 107  // build/installer/notice.txt: LICENSE and the terms of use, built in (build.sh)
