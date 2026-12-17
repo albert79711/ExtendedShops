@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 #include <filesystem>
 #include "fit/convert.hpp"
+#include "fit/convert_files.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/thread_stop.hpp"
@@ -135,13 +136,6 @@ bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INV
 
 // The game folder (holds packs.rpf): [Convert] game_folder, else the folder of the module the game image came
 // from, else the usual install places on every drive.
-bool has_packs(const std::wstring& g) { return !g.empty() && exists(g + L"packs.rpf"); }
-std::wstring with_slash(std::wstring g)
-{
-    if (!g.empty() && g.back() != L'\\' && g.back() != L'/')
-        g += L'\\';
-    return g;
-}
 std::wstring find_game(uintptr_t base)
 {
     wchar_t buf[MAX_PATH] = {};
@@ -157,28 +151,7 @@ std::wstring find_game(uintptr_t base)
                 return g;
         }
     }
-    // 1.0.22: a game folder right on a drive was not found (outside report 2026-12-14, drive Z:)
-    const wchar_t* places[] = {L"Grand Theft Auto VI\\game\\",
-                               L"Grand Theft Auto VI\\",
-                               L"Games\\Grand Theft Auto VI\\game\\",
-                               L"Games\\Grand Theft Auto VI\\",
-                               L"XboxGames\\Grand Theft Auto VI\\Content\\",
-                               L"XboxGames\\Grand Theft Auto VI\\Content\\game\\",
-                               L"Program Files\\Rockstar Games\\Grand Theft Auto VI\\",
-                               L"Program Files (x86)\\Steam\\steamapps\\common\\Grand Theft Auto VI\\",
-                               L"SteamLibrary\\steamapps\\common\\Grand Theft Auto VI\\"};
-    const DWORD drives = GetLogicalDrives();
-    for (int d = 0; d < 26; ++d) {
-        if (!(drives & (1u << d)))
-            continue;
-        const std::wstring root = std::wstring(1, wchar_t(L'A' + d)) + L":\\";
-        if (GetDriveTypeW(root.c_str()) != DRIVE_FIXED)
-            continue;
-        for (const wchar_t* p : places)
-            if (has_packs(root + p))
-                return root + p;
-    }
-    return {};
+    return find_game_on_drives();
 }
 
 // Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt.
@@ -248,20 +221,6 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr)
     return pi.hProcess;
 }
 
-// "<done> <total> <bytes> <state> <current>"
-bool read_progress(unsigned& done, unsigned& total, unsigned long long& bytes, std::string& state, std::string& cur)
-{
-    FILE* f = _wfopen((g_dir + L"convert_progress.txt").c_str(), L"r");
-    if (!f)
-        return false;
-    char st[64] = {}, c[256] = {};
-    const int n = fscanf(f, "%u %u %llu %63s %255s", &done, &total, &bytes, st, c);
-    fclose(f);
-    state = st;
-    cur = n >= 5 ? c : "";
-    return n >= 4;
-}
-
 std::string mb(uint64_t b)
 {
     char s[32];
@@ -285,7 +244,7 @@ DWORD WINAPI measure_kinds(void*)
         unsigned done = 0, total = 0;
         unsigned long long bytes = 0;
         std::string st, cur;
-        if (read_progress(done, total, bytes, st, cur)) {
+        if (read_convert_progress(g_dir, done, total, bytes, st, cur)) {
             g_bytes[k] = bytes;
             ini_set((std::wstring(L"bytes_") + kKindKey[k]).c_str(), std::to_wstring(bytes));
             log(std::string(kKindName[k]) + ": " + std::to_string(done) + " of " + std::to_string(total) +
@@ -452,39 +411,6 @@ void stop_measuring()
 
 namespace {
 
-// 1.2.2: once a run has ended, the lines for missing files (kit 0) are done; reported styles stay (a later full run
-// fits them the best way again), each model once. The file only grew before: a user's held 2,220 lines, read from the
-// start by every run, which then never ended.
-void compact_priority_list()
-{
-    const std::wstring path = g_dir + L"convert_priority.txt";
-    FILE* f = _wfopen(path.c_str(), L"r");
-    if (!f)
-        return;
-    std::vector<std::string> keep;
-    std::unordered_set<unsigned long long> seen;
-    size_t dropped = 0;
-    char line[128];
-    while (fgets(line, sizeof line, f)) {
-        unsigned long long model = 0;
-        unsigned kit = 0;
-        if (sscanf(line, "%llx %x", &model, &kit) != 2 || kit == 0 || !seen.insert(model).second)
-            ++dropped;
-        else
-            keep.emplace_back(line);
-    }
-    fclose(f);
-    if (!dropped)
-        return;
-    if (FILE* o = open_new_version(path)) {
-        for (const std::string& l : keep)
-            fputs(l.c_str(), o);
-        put_new_version(o, path);
-    }
-    log("list of styles to fit first: " + std::to_string(dropped) + " lines done, " + std::to_string(keep.size()) +
-        " reported styles kept");
-}
-
 // The files converted.txt names (relative to the converter folder, lower case)
 std::unordered_set<std::wstring> listed_converted_files(const std::wstring& dir)
 {
@@ -607,7 +533,7 @@ void convert_shutdown()
 
 bool esconvert_running_elsewhere()
 {
-    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, L"Local\\ExtendedShopsEsconvert")) {
+    if (HANDLE m = OpenMutexW(SYNCHRONIZE, FALSE, kEsconvertMutex)) {
         CloseHandle(m);
         return true;
     }
@@ -992,7 +918,7 @@ void convert_tick(double dt)
     unsigned done = 0, total = 0;
     unsigned long long bytes = 0;
     std::string state, cur;
-    const bool have = read_progress(done, total, bytes, state, cur);
+    const bool have = read_convert_progress(g_dir, done, total, bytes, state, cur);
     const bool ended = WaitForSingleObject(g_proc, 0) == WAIT_OBJECT_0;
     if (!ended && restart_stuck_run(have ? std::to_string(done) + " " + std::to_string(bytes) + " " + state + " " + cur
                                          : std::string()))
@@ -1025,7 +951,8 @@ void convert_tick(double dt)
         return;
     }
     if (code == 0 && !g_prio_pending)
-        compact_priority_list();
+        if (const std::string tidy = compact_priority_list(g_dir); !tidy.empty())
+            log(tidy);
     if (was_only) {
         log("short run for reported styles ended with " + std::to_string(code));
         merge_converted_list();
