@@ -20,6 +20,7 @@
 #include <atomic>
 #include <cwctype>
 #include <deque>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <utility>
@@ -136,51 +137,30 @@ void draw_spinner(Canvas& c, double cx, double cy, double r, int step, COLORREF 
     }
 }
 
-// A title that starts with the mod's name shows the name as the page's wordmark (marker letters, white with the ink
-// outline, over the pink brush) instead of small orange capitals, which were hard to read over the game (Nico
-// 2026-12-17); what follows the name (a version, "mod info") stays in condensed capitals beside it.
+// A title that is the mod's name shows it as the page's wordmark (marker letters, white with the ink outline, over the
+// pink brush) instead of small orange capitals, which were hard to read over the game (Nico 2026-12-17). Players see
+// only the name there: whatever a title adds after it (a version, "mod info") is left out (Nico 2026-12-17). Other
+// titles stay condensed capitals in the message's colour.
 constexpr wchar_t kModName[] = L"ExtendedShops";
 
-struct TitleParts {
-    bool has_mod_name = false;
-    std::wstring rest; // in capitals
-};
+bool is_mod_name_title(const std::wstring& title) { return title.compare(0, std::size(kModName) - 1, kModName) == 0; }
 
-TitleParts split_title(const std::wstring& title)
-{
-    TitleParts parts;
-    const std::wstring name = kModName;
-    parts.has_mod_name = title.compare(0, name.size(), name) == 0;
-    parts.rest = parts.has_mod_name ? title.substr(name.size()) : title;
-    if (parts.has_mod_name) {
-        const size_t first = parts.rest.find_first_not_of(L" -");
-        parts.rest = first == std::wstring::npos ? std::wstring() : parts.rest.substr(first);
-    }
-    for (wchar_t& ch : parts.rest)
-        ch = static_cast<wchar_t>(std::towupper(ch));
-    return parts;
-}
-
-// Draws (or only measures) the title at x, y; returns its size. The wordmark's letters hang lower than the capitals,
-// so the capitals beside it sit on the wordmark's middle.
-SIZE draw_title(Canvas& c, int x, int y, const TitleParts& parts, int label_tenths, int mark_tenths, COLORREF tone,
+// Draws (or only measures) the title at x, y; returns its size.
+SIZE draw_title(Canvas& c, int x, int y, const std::wstring& title, int label_tenths, int mark_tenths, COLORREF tone,
                 bool draw)
 {
-    SIZE size{0, 0};
-    const int brush_room = c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
-    if (parts.has_mod_name) {
-        size = c.marker_title(x, y, kModName, mark_tenths, draw);
-        size.cy += brush_room;
-    }
-    if (parts.rest.empty())
+    if (is_mod_name_title(title)) {
+        SIZE size = c.marker_title(x, y, kModName, mark_tenths, draw);
+        size.cy += c.u() * 6 / 10; // the brush hangs below the letters: room before the line under it
         return size;
+    }
+    std::wstring caps = title;
+    for (wchar_t& ch : caps)
+        ch = static_cast<wchar_t>(std::towupper(ch));
     HFONT f = c.label_font(label_tenths);
-    const SIZE rs = c.measure(f, parts.rest);
-    const int gap = parts.has_mod_name ? c.u() : 0;
-    const int ry = parts.has_mod_name ? y + (size.cy - brush_room - rs.cy) / 2 : y;
     if (draw)
-        c.text(f, tone, x + size.cx + gap, ry, parts.rest);
-    return {size.cx + gap + rs.cx, std::max(size.cy, rs.cy)};
+        c.text(f, tone, x, y, caps);
+    return c.measure(f, caps);
 }
 
 // Draws the card into a 32-bit picture with alpha (dev.411, the mod's look): dark glass with the top right corner
@@ -207,12 +187,11 @@ void build(const Text& t, int spin = 0)
         main_line = t.line.substr(0, cut);
         warn_line = t.line.substr(cut + 1);
     }
-    const TitleParts title = split_title(t.title);
     const UINT line_flags = t.list ? DT_NOPREFIX | DT_EXPANDTABS | DT_END_ELLIPSIS : DT_WORDBREAK | DT_NOPREFIX;
     int w = 0, h = 0, text_w = 0, title_h = 0, line_h = 0, warn_h = 0;
     {
         Canvas m(mem, nullptr, 0, 0, u); // measures only
-        const SIZE ts = draw_title(m, 0, 0, title, title_t, mark_t, tone, false);
+        const SIZE ts = draw_title(m, 0, 0, t.title, title_t, mark_t, tone, false);
         SelectObject(mem, m.text_font(line_t, FW_NORMAL));
         RECT lr{0, 0, max_text, 0};
         DrawTextW(mem, main_line.c_str(), -1, &lr, DT_CALCRECT | line_flags);
@@ -250,7 +229,7 @@ void build(const Text& t, int spin = 0)
         const int tx = ix + icon + pad;
         const int text_h = title_h + line_h + (warn_line.empty() ? 0 : u / 2 + warn_h);
         const int ty = t.list ? pad : (h - text_h) / 2;
-        draw_title(c, tx, ty, title, title_t, mark_t, tone, true);
+        draw_title(c, tx, ty, t.title, title_t, mark_t, tone, true);
         SelectObject(mem, c.text_font(line_t, FW_NORMAL));
         SetTextColor(mem, look::kText);
         RECT lr{tx, ty + title_h, tx + text_w, ty + title_h + line_h};
