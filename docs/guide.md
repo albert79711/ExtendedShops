@@ -506,6 +506,8 @@ Changes in the ini are read at the next game start.
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
 buttons), and `[Convert] game_folder=` names the game folder for the conversion, should the mod not find it by itself.
+`[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
+look's controller combo is off with `pad_toggle=none`.
 
 </details>
 

@@ -555,14 +555,15 @@ void tattoo_camera_tick(const vise::Host& host)
     const int keys[2] = {VK_PRIOR, VK_NEXT};
     const uint32_t pad = take_tattoo_camera_pad();
     for (int i = 0; i < 2; ++i) {
-        const bool down = game_is_foreground() && (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
+        const bool down = game_is_foreground() && key_binding_on(KeyBinding::TattooCamera) &&
+                          (GetAsyncKeyState(keys[i]) & 0x8000) != 0;
         if ((down && !g_was_down[i]) || (pad & (i == 0 ? 1u : 2u)))
             step(host, i == 0 ? 1 : -1);
         g_was_down[i] = down;
     }
     // T (keyboard) / L3 (pad) = tied-back hair on / off while the studio ties it (panel shown)
     static bool t_was = false;
-    const bool t = game_is_foreground() && (GetAsyncKeyState('T') & 0x8000) != 0;
+    const bool t = game_is_foreground() && key_binding_on(KeyBinding::TieHair) && (GetAsyncKeyState('T') & 0x8000) != 0;
     if (g_panel_shown && g_focus_own && !random_look_on() && studio_head_neck_open() && tie_hair_possible() &&
         ((t && !t_was) || (pad & 8u))) {
         set_tie_hair(!tie_hair_on());
