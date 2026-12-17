@@ -30,6 +30,8 @@ bool start_look_load(LookLoad& l, EntityHandle ped, uint32_t saved, const std::v
         // A kit the look does not take is left out and the rest still goes on: all or nothing, one kit the game
         // refused for this body left the whole scene off a character (dev.435: "the game did not take the look")
         l.left_out.clear();
+        for (uint32_t kit : l.take_out)
+            remove_collection_item(l.coll, kit);
         for (uint32_t kit : kits) {
             remove_slot_rivals(l.coll, kit);
             if (!insert_kit(l.coll, kit))

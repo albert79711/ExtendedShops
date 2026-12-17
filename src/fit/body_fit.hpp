@@ -40,6 +40,7 @@ void body_fit_reload_converted_later(const std::wstring& file);
 // otherwise only parts not listed yet are added
 void body_fit_add_lines_later(std::vector<std::string> lines, bool renew);
 std::vector<uint64_t> body_fit_kit_models(uint32_t kit);
+std::vector<uint32_t> body_fit_kits_with_model(uint64_t model); // developer research (skin probe)
 // Whether a kit is there for the played look: fitted to the body and, with a face another mod gave the lead, to
 // that face; OldShape: fitted, but a slot the game holds still shows the shape it had
 enum class KitFit { Unknown, Fits, NotForBody, NotForFace, OldShape };
