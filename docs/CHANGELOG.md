@@ -44,6 +44,8 @@ Restart needed: no
 - A remove tile no longer gives you the hairstyle of a character you played before with a swap mod
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
 - Piercings fit a face that another mod gives Jason or Lucia
+- When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts
+  right after; the Conversion page can change it later
 
 ### Shops
 

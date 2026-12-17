@@ -533,8 +533,9 @@ Alles andere steht in `bin\plugins\ExtendedShops\ExtendedShops.ini`, Abschnitt `
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | Wie lange ein NPC-Outfit geladen bleibt, nachdem seine Styles zuletzt gezeigt wurden, und wie viele höchstens |
 
 Der Abschnitt `[Random]` hält fest, was das Zufalls-Look-Panel setzt (Stil, Schleifenzeit, Lautstärke, Kategorien,
-die Controller-Tasten), und `[Convert] game_folder=` nennt den Spielordner für die Umwandlung, falls der Mod ihn nicht
-selbst findet.
+die Controller-Tasten), und `[Convert] game_folder=` nennt den Spielordner für die Umwandlung. Findet der Mod ihn nicht
+selbst, fragt das Anpassen beim Start in einem Ordnerfenster danach und merkt ihn sich hier; "Pick the game folder"
+auf der Seite Conversion ändert ihn.
 `[Random] keys_off=` listet die Tasten, die im Tab Controls aus sind (zum Beispiel `panel_hide,tie_hair`); die
 Controller-Kombination des Zufalls-Looks ist mit `pad_toggle=none` aus.
 

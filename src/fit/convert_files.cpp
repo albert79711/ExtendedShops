@@ -81,6 +81,11 @@ std::wstring find_game_above(const std::wstring& file)
     return {};
 }
 
+std::wstring game_folder_of_pick(const std::wstring& picked)
+{
+    return picked.empty() ? std::wstring() : find_game_above(with_slash(picked) + L"picked");
+}
+
 bool read_convert_progress(const std::wstring& dir, ConvertProgress& p)
 {
     FILE* f = _wfopen((dir + L"convert_progress.txt").c_str(), L"r");
