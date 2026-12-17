@@ -429,6 +429,24 @@ void set_wide_trace(bool on) { g_wide_trace = on; }
 // game item per position of that row's tattoos (both studios), at Head & Neck the face cameras first.
 bool studio_head_neck_open() { return current_studio() != 0 && g_head_neck_open.load(std::memory_order_relaxed); }
 
+// Nico 2026-12-17 14:48: after a hot reload in the studio the tied-back hair panel was gone until the list was left:
+// the new copy knew no studio and no list.
+void studio_hand_over(std::vector<uint64_t>& out)
+{
+    out.push_back(current_studio());
+    out.push_back(last_studio_node());
+}
+
+size_t studio_take_over(const std::vector<uint64_t>& in)
+{
+    if (in.size() < 2 || !in[0])
+        return 0;
+    const uint32_t studio = static_cast<uint32_t>(in[0]);
+    set_current_studio(studio);
+    note_studio_node(studio, static_cast<uint32_t>(in[1]));
+    return 1;
+}
+
 void developer_log_again()
 {
     std::lock_guard<SafeMutex> g(g_seen_mutex);

@@ -59,7 +59,9 @@ Restart needed: no
   - Fixed stutter while a shop tab builds the previews of its tiles
   - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
     has its own part of them
-  - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck
+  - Tattoo studio: the own hair shows for a much shorter moment when the hair is tied back for Head & Neck, also on
+    the first tile after switching between tied-back and own hair
+  - Tattoo studio: the tied-back hair panel no longer disappears when the mod updates during a visit
   - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
     characters
 - **Other mods**

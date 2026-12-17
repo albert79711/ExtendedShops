@@ -41,6 +41,10 @@ uint32_t last_studio_node();
 std::vector<uint32_t> tattoo_camera_candidates(uint32_t studio);
 // Whether a tattoo studio's Head & Neck list (any of its tabs) was the list asked for last.
 bool studio_head_neck_open();
+// Hot reload in a studio visit: the studio and its list asked for last (list "studio": studio, node), so the
+// tied-back hair and its panel work on without leaving the list first.
+void studio_hand_over(std::vector<uint64_t>& out);
+size_t studio_take_over(const std::vector<uint64_t>& in);
 
 // The PNG shown on tiles of NPC styles (see mod_picture.hpp). Call before install_hooks.
 void set_logo_file(const std::wstring& file, const std::wstring& symbol_file);

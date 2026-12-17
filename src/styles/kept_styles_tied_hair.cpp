@@ -467,16 +467,40 @@ void tell_where_own_hair_came_from(const char* who, uint64_t now)
         studio_tile_focused() ? "a tile" : "a menu row");
 }
 
+// Nico 2026-12-17 14:47 (dev.1071 log 14:47:12.088, 18.476): after the switch the first tile showed the other state
+// until a swap had loaded a whole new look of the ped. A look put on a ped only adds kits, so the other hairstyle can
+// stay beside the wanted one. With the wanted hair already on it only has to come off: at once, no look to load and no
+// bald gap (nothing is missing). This also works while a swap of the mod still loads.
+void take_other_hair_off(EntityHandle who, const std::vector<uint32_t>& off, const char* name, bool tied)
+{
+    const bool was = g_dressing.exchange(true);
+    for (uint32_t k : off)
+        take_style_off_ped(who, k);
+    g_dressing = was;
+    static int lines = 0;
+    if (lines < 40 && ++lines) {
+        std::string b;
+        for (uint32_t k : off) {
+            char w[12];
+            std::snprintf(w, sizeof w, " %08X", k);
+            b += w;
+        }
+        log("tied-back hair %s: %s wore the wanted hair and other hair beside it, taken off:%s", tied ? "on" : "off",
+            name, b.c_str());
+    }
+}
+
 void hair_ensure(EntityHandle ped, uint32_t model)
 {
-    if (g_state != Dress::Idle)
-        return;
+    const bool busy = g_state != Dress::Idle; // a look of the mod is loading: only taking off, no new swap
     static uint64_t checked = 0;
     const uint64_t now = GetTickCount64();
-    // For a second after the game dressed a ped, every tick looks: a look whose kits were read before the hair was
-    // tied brings the own hair back (dev.496 log 19:26:58), and every tick it stays on is seen.
+    // For a second after the game dressed a ped, and for two after the switch, every tick looks: a look whose kits
+    // were read before the hair was tied brings the own hair back (dev.496 log 19:26:58), and every tick it stays on
+    // is seen.
     const uint64_t dressed = g_last_dressed_ms.load(std::memory_order_relaxed);
-    const bool just_dressed = dressed && now - dressed < 1000;
+    const bool just_dressed =
+        (dressed && now - dressed < 1000) || now - g_switched_ms.load(std::memory_order_relaxed) < 2000;
     if (!just_dressed && now - checked < 150)
         return;
     checked = now;
@@ -591,7 +615,15 @@ void hair_ensure(EntityHandle ped, uint32_t model)
                     }
             if (!missing && off.empty())
                 continue;
+            if (!missing) {
+                take_other_hair_off(t.who, off, t.name, tied);
+                continue;
+            }
+            if (busy)
+                continue;
         } else {
+            if (busy)
+                continue;
             // not readable (seen at Jason's studio): swap without looking, once per switch and then every 2 s
             if (blind_at[i] && now - blind_at[i] < 2000)
                 continue;
