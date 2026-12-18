@@ -98,6 +98,9 @@ Restart needed: yes
 
 - Fixed "Underwear only" sometimes not switching when pressed while a new random look was still loading
 - Fixed Lucia leaving the tattoo studio bald when a kept hairstyle was not in the current save
+- Fixed NPC piercings and grillz reading "Owned" right after their purchase and coming off at the next removal
+- Fixed a hairstyle bought while it was still loading being paid for but not received
+- Fixed leaving the barber bald after looking at several remove tiles without buying one
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

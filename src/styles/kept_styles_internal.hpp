@@ -924,6 +924,12 @@ std::vector<std::pair<uint32_t, uint32_t>> take_release_asked(); // (model, boug
 bool release_asked_slots(EntityHandle ped, uint32_t model);
 extern uint64_t g_mark_ms;
 extern int g_mark_pass;
+struct WearMark {
+    uint32_t kit = 0, model = 0;
+    uint64_t due_ms = 0;
+    int pass = 0;
+};
+extern WearMark g_wear_mark;
 extern std::vector<uint32_t> g_use_up;
 extern uint32_t g_use_up_model;
 extern uint64_t g_use_up_ms;
@@ -999,6 +1005,7 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model);
 void clear_styles_the_shop_used_up(EntityHandle ped);
 void take_off_unbought_previews(EntityHandle ped, uint32_t model);
 void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model);
+void mark_bought_piercing_or_grill_worn(uint32_t model);
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model);
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model);
 bool dress_companion_when_due(const vise::Host& host);

@@ -410,6 +410,44 @@ void mark_bought_makeup_or_nails_worn(EntityHandle ped, uint32_t model)
     }
 }
 
+// A bought NPC piercing or grill keeps its place on the player through its "worn" mark in the inventory, like the
+// game's own. The game marks it at the purchase, and 150 ms later, dressing the player from the shop's look, takes the
+// mark off again (round 7, 2026-12-18 09:59:13 piercing 03E5BAAB, 10:02:49 grill F7B9C418): the tile then read
+// "Owned / EQUIP", the next remove tile's dressing left the piercing out and the studio check took the grill for one
+// the player had taken off. In passes 0.7 s apart the mark is asked for again until the inventory shows it.
+void mark_bought_piercing_or_grill_worn(uint32_t model)
+{
+    WearMark job;
+    {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (!g_wear_mark.kit || GetTickCount64() < g_wear_mark.due_ms)
+            return;
+        if (g_wear_mark.model != model) {
+            g_wear_mark = {};
+            return;
+        }
+        g_wear_mark.due_ms = GetTickCount64() + 700;
+        ++g_wear_mark.pass;
+        job = g_wear_mark;
+    }
+    const uint32_t inv = inventory_of_model(model);
+    if (!inv || !inventory_calls_ready())
+        return;
+    const uint32_t count = inventory_item_count(inv, job.kit);
+    const bool worn = count && inventory_item_worn(inv, job.kit);
+    int64_t answer = -1;
+    const bool asked = count && !worn && put_on_inventory_item(inv, job.kit, &answer);
+    if (asked || job.pass == 1 || job.pass >= 8)
+        log("bought NPC piercing or grill %08X, pass %d: inventory %08X holds %u, %s%s (the game answered %lld)",
+            job.kit, job.pass, inv, count, worn ? "marked worn" : "not marked worn", asked ? ", asked to be worn" : "",
+            static_cast<long long>(answer));
+    if (worn || !count || job.pass >= 8) {
+        std::lock_guard<SafeMutex> g(g_mutex);
+        if (g_wear_mark.kit == job.kit)
+            g_wear_mark = {};
+    }
+}
+
 void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
 {
     if (g_in_loading) {

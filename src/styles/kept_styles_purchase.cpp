@@ -232,6 +232,16 @@ const TileWithoutKit* shown_tile_without_kit(uint32_t focused)
     return newest;
 }
 
+// Whether that tile's look was built without its kit and the kit has still not come
+bool tile_look_lacks_kit(uint32_t tile)
+{
+    std::lock_guard<SafeMutex> g(g_tile_without_kit_mutex);
+    for (const TileWithoutKit& t : g_tiles_without_kit)
+        if (same_tile(t.kit, tile))
+            return !kit_in_store_now(hair_variant_chosen(t.kit));
+    return false;
+}
+
 void forget_tile_look(uint32_t coll)
 {
     auto& tiles = g_tiles_without_kit;
@@ -794,6 +804,15 @@ void on_preview_collection(uint32_t coll, uint32_t kit)
 }
 
 uint32_t last_previewed_kit() { return g_last_kit.load(std::memory_order_relaxed); }
+
+// A purchase of a tile whose look still waits for its kit (round 7, 2026-12-18 10:07:13: NPC Hairstyle 12 bought
+// 3 s after the focus, during "Loading hairstyle..."): the shop dressed the player from that look, which held the
+// old hairstyle and not the bought one, so the engine put the old item back into the hair slot and the bought one
+// left the inventory - paid, not owned. The purchase waits until the tile shows what it sells.
+bool tile_waits_for_its_kit(uint32_t tile)
+{
+    return is_virtual_item(tile) && !is_reset_item(tile) && tile_look_lacks_kit(tile);
+}
 
 uint64_t ms_since_last_preview()
 {
@@ -1570,6 +1589,10 @@ namespace {
 // What the preview of the remove tile looked at last took off the player (kits).
 SafeMutex g_preview_off_mutex;
 std::vector<uint32_t> g_preview_off;
+// Every kit a remove tile's preview took off the player in this shop visit (guarded by g_preview_off_mutex). Going
+// tile -> another remove tile -> back, the first tile found its styles off already and noted nothing, so the shop
+// closed with "nothing is missing" and the player left bald (round 7, 2026-12-18 10:10:27-10:11:08).
+std::vector<uint32_t> g_preview_off_in_visit;
 
 // 1.1.0-dev.146 (Nico 2026-12-15 18:38: beard removed, then Remove Mod Make-up still showed the beard, and the other
 // way round): styles the shop's remove took away, with their real kits. The preview of the next tile must neither
@@ -1625,6 +1648,7 @@ void forget_preview_off()
 {
     std::lock_guard<SafeMutex> g(g_preview_off_mutex);
     g_preview_off.clear();
+    g_preview_off_in_visit.clear();
     g_pending_tile_looks.clear();
     g_preview_tile = 0;
 }
@@ -1677,6 +1701,10 @@ bool show_remove_tile_look(EntityHandle ped, uint32_t model)
         // What the tile before took off and this one does not went back through this tile's look
         // (on_preview_without_kept): only this tile's kits are off now.
         g_preview_off = look.take;
+        for (uint32_t kit : look.take)
+            if (std::find(g_preview_off_in_visit.begin(), g_preview_off_in_visit.end(), kit) ==
+                g_preview_off_in_visit.end())
+                g_preview_off_in_visit.push_back(kit);
     }
     if (g_options.developer)
         log("dev: remove tile %08X shown (look %08X): %zu kits off the player", look.tile, look.coll, look.take.size());
@@ -1834,7 +1862,7 @@ void remove_preview_hand_over(std::vector<uint64_t>& out)
         return;
     std::lock_guard<SafeMutex> g(g_preview_off_mutex);
     out.push_back(1);
-    out.insert(out.end(), g_preview_off.begin(), g_preview_off.end());
+    out.insert(out.end(), g_preview_off_in_visit.begin(), g_preview_off_in_visit.end());
 }
 
 size_t remove_preview_take_over(const std::vector<uint64_t>& in)
@@ -1844,6 +1872,7 @@ size_t remove_preview_take_over(const std::vector<uint64_t>& in)
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
         g_preview_off.assign(in.begin() + 1, in.end());
+        g_preview_off_in_visit = g_preview_off;
     }
     g_preview_took_off = true;
     return in.size() - 1;
@@ -1865,9 +1894,10 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
     std::vector<uint32_t> took;
     {
         std::lock_guard<SafeMutex> g(g_preview_off_mutex);
-        took = g_preview_off;
+        took = g_preview_off_in_visit;
     }
     forget_remove_tile_preview();
+    drop_removed(took, removed_styles_and_kits(model)); // a tile bought meanwhile: its styles stay off
     // Bought is what the inventory holds or what the mod keeps for the character: a kept NPC hairstyle the dressing
     // put on has no count in the inventory (Nico 12-17: only looked at Remove Mod Hairstyles, left the barber bald)
     std::vector<uint32_t> kept;

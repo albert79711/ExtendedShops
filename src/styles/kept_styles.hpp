@@ -319,6 +319,7 @@ void kept_styles_remove_all(uint32_t tile);
 // Bits 0-7 = StyleGroup bits, 0x100 hairstyles only, 0x200 hair colours only. Done by the next tick.
 void kept_styles_help_remove(uint32_t ask);
 void on_inventory_seen(uint32_t inventory);
+bool tile_waits_for_its_kit(uint32_t tile); // its shop look was built without its kit, which has not come yet
 // The player's inventory as the game last named it, 0 before that.
 uint32_t known_inventory();          // the inventory a shop's purchase goes to
 int npc_style_applied(uint32_t kit); // 1 the shop's look wears it, 0 not, -1 unknown or switched off

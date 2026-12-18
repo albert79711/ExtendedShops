@@ -32,6 +32,7 @@ int install_alias_hooks(uintptr_t image_base, std::string& details);
 // The purchase code checked one of the tiles that take the mod's styles off (mod_actions.hpp), inside the list
 // check that is running on this thread.
 void note_reset_tile_in_purchase(uint32_t tile);
+void note_unloaded_tile_in_purchase(uint32_t tile); // a tile bought while its style still loads: refused
 void set_purchase_check_fix(bool (*fix)(uint32_t error));
 // UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED(field*): a script UI field the mod changed is shown anew (game script
 // thread). False when the native is not hooked.

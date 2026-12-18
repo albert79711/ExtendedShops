@@ -274,6 +274,12 @@ bool detour_unlock_check(uint32_t id, const uint8_t* flag, void* transaction)
             g_log("dev: remove tile: checked by the purchase code");
         return false;
     }
+    if (is_virtual_item(id) && !is_reset_item(id) &&
+        reinterpret_cast<uintptr_t>(__builtin_return_address(0)) - g_game_base == kPurchaseUnlockCheckCaller &&
+        tile_waits_for_its_kit(id)) {
+        note_unloaded_tile_in_purchase(id);
+        return false;
+    }
     const bool ok = g_orig_unlock_check(id, flag, transaction);
     if (ok || !g_rules)
         return ok;

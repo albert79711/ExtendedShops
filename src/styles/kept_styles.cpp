@@ -457,6 +457,8 @@ uint64_t g_mark_ms = 0;
 
 int g_mark_pass = 0;
 
+WearMark g_wear_mark; // a bought NPC piercing or grill still to be marked worn (guarded by g_mutex)
+
 std::vector<uint32_t> g_use_up; // NPC styles a purchase replaced (guarded by g_mutex)
 
 uint32_t g_use_up_model = 0;
@@ -521,6 +523,9 @@ void note_bought(uint32_t model, uint32_t kit, bool rolled)
                                   }),
                    kits.end());
     }
+    if (AppearanceItem a{};
+        npc && !rolled && describe_layer(kit, a) && (a.group == StyleGroup::Piercings || a.group == StyleGroup::Grills))
+        g_wear_mark = {kit, model, GetTickCount64() + 1000, 0};
     // dev.90: a purchase's replaced NPC styles leave this save's inventory as a replaced game tattoo does (count 0,
     // take_off_replaced_styles); they leave the kept list now so no dressing puts them back meanwhile, and come back
     // onto it once used up, for the saves that still hold them.
@@ -1029,6 +1034,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     remember_own_hairstyle(ped, model);
     remember_own_face(ped, model);
     mark_bought_makeup_or_nails_worn(ped, model);
+    mark_bought_piercing_or_grill_worn(model);
     tick_step("look: stored look, companion");
     if (g_store_due && GetTickCount64() >= g_store_due && g_state == Dress::Idle && !shop_menu_open()) {
         g_store_due = 0;

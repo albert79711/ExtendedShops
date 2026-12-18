@@ -13,6 +13,7 @@
 #include "game/hook_count.hpp"
 #include "game/log.hpp"
 #include "ui/input_device.hpp"
+#include "ui/notify.hpp"
 #include "styles/hair_variants.hpp"
 #include "dev/wide_trace.hpp"
 #include "dev/recorder.hpp"
@@ -264,7 +265,8 @@ constexpr uint32_t kExclusiveTag = 0xE286433Du;
 constexpr uint32_t kUltimateEditionTag = 0x52E8F0C7u;
 constexpr uint32_t kVintagePackTag = 0x400BDAA6u;
 bool (*g_purchase_fix)(uint32_t) = nullptr;
-thread_local uint32_t t_reset_tile_checked = 0; // set while a list check runs (note_reset_tile_in_purchase)
+thread_local uint32_t t_reset_tile_checked = 0;    // set while a list check runs (note_reset_tile_in_purchase)
+thread_local uint32_t t_unloaded_tile_checked = 0; // set while a list check runs (note_unloaded_tile_in_purchase)
 
 uint32_t low(uint64_t v) { return static_cast<uint32_t>(v); }
 
@@ -1216,9 +1218,23 @@ bool is_own_code(const void* address)
     // check, which notes the tile (native_hooks.cpp): then the mod does the work and the purchase is refused.
     if (I == g_validate_item_list && c->arg_count >= 2 && c->result) {
         t_reset_tile_checked = 0;
+        t_unloaded_tile_checked = 0;
         call_with_alias(I, c);
         if (refuse_purchase_nobody_asked_for(c)) {
             t_reset_tile_checked = 0; // a remove tile's work is not done either
+            on_purchase_checked(1);
+            return;
+        }
+        if (const uint32_t tile = std::exchange(t_unloaded_tile_checked, 0u)) {
+            c->result[0] = 0xB1362542u; // the game's own "not unlocked for purchase": nothing paid or booked
+            static std::atomic<int> lines{0};
+            if (lines.fetch_add(1) < 50) {
+                char line[96];
+                std::snprintf(line, sizeof line,
+                              "purchase of tile %08X refused while its style still loads: nothing paid", tile);
+                log_text<LogArea::Shop>(line);
+            }
+            notify(Notice::Action, "tile_kit_loading_buy", "Still loading: buy it in a moment.");
             on_purchase_checked(1);
             return;
         }
@@ -1420,6 +1436,7 @@ int install_alias_hooks(uintptr_t base, std::string& details)
 }
 
 void note_reset_tile_in_purchase(uint32_t tile) { t_reset_tile_checked = tile; }
+void note_unloaded_tile_in_purchase(uint32_t tile) { t_unloaded_tile_checked = tile; }
 
 bool notify_ui_field_changed(uint64_t field)
 {
