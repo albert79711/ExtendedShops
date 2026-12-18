@@ -127,10 +127,22 @@ void take_off_replaced_styles(EntityHandle ped, uint32_t model)
         AppearanceItem a{};
         const bool look_kind =
             describe_layer(kit, a) && (a.group == StyleGroup::Makeup || a.group == StyleGroup::Nails);
-        const bool used = had && !look_kind && is_virtual_item(kit) && use_up_inventory_item(inv, kit);
+        // A piercing or grill stays owned like the game's own (its tile reads "Owned", EQUIP puts it on again without
+        // paying): only its worn mark goes (round 14, 2026-12-18 12:54:40: putting on an owned NPC grill used the
+        // other one up, switching back cost the full price).
+        const bool stays_owned =
+            had && is_virtual_item(kit) && (a.group == StyleGroup::Piercings || a.group == StyleGroup::Grills);
+        const bool used = had && !look_kind && !stays_owned && is_virtual_item(kit) && use_up_inventory_item(inv, kit);
         g_dressing = true;
         take_style_off_ped(ped, kit);
         g_dressing = false;
+        if (stays_owned) {
+            const TakeOff step = take_off_inventory_item(inv, kit);
+            log("NPC piercing or grill %08X replaced by a newer one: it stays owned in this save, %s, taken off the "
+                "player",
+                kit, step == TakeOff::Asked ? "the game was asked to unequip it" : "it was not marked worn");
+            continue;
+        }
         // Out of this save (used up now, or already taken out by the game's own out record: a barber's NPC hair,
         // log 13:32:18 dev.90): back on the kept list for the saves that still hold it (filter_by_save).
         if (used || (!had && !look_kind && is_virtual_item(kit))) {
