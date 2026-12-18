@@ -873,7 +873,7 @@ void converter_folder_is_read_the_same_by_game_and_window()
     write_text(dir + L"converted.txt", "# converted models (esconvert fit 18)\nreplace 4 A 1 converted\\r1\\a.zdd\n");
     CHECK(read_fit_status(dir).state == FitState::kOlder);
     write_text(dir + L"converted.txt",
-               "# converted models (esconvert fit 19)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
+               "# converted models (esconvert fit 20)\nreplace 4 A 1 x\nreplace 4 B 2 y\ncopy 1 2\n");
     CHECK(read_fit_status(dir).state == FitState::kFitted);
     CHECK(read_fit_status(dir).files == 2);
     write_text(dir + L"convert_running.txt", "esconvert is writing converted files\n");

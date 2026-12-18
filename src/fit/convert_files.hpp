@@ -21,7 +21,7 @@ inline constexpr const wchar_t* kGameMutex = L"Local\\ExtendedShopsGame";
 // goes on where the window's run stopped: journal, convert_running.txt)
 inline constexpr const wchar_t* kHandOverEvent = L"Local\\ExtendedShopsConvertHandOver";
 // The header of converted.txt the mod accepts; an older one is converted again
-inline constexpr const char* kFitHeader = "esconvert fit 19";
+inline constexpr const char* kFitHeader = "esconvert fit 20";
 
 bool named_mutex_exists(const wchar_t* name);
 

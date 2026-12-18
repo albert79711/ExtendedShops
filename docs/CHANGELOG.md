@@ -104,6 +104,8 @@ Restart needed: yes
 - Fixed hairstyles of the other character's tabs showing strands shaped for the wrong body
 - Fixed styles flickering off and on while resting on a remove tile
 - Fixed Remove Mod Tattoos taking a piercing off in its preview
+- Fixed flat pieces of hair floating above the head on hairstyles of the other character
+- Fixed grillz and piercings of the other body sitting off the teeth or face close up; styles are fitted again once
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

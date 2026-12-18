@@ -51,6 +51,7 @@ struct CopyList {
     std::unique_ptr<StrandCopyState[]> strand_state;
     std::unordered_map<uint64_t, uint32_t> model_of_copy, strand_of_copy;
     std::unordered_map<uint64_t, uint32_t> model_of_original[3], strand_of_original[3]; // [rig]
+    std::unordered_map<std::string, uint32_t> strand_of_path[3];                        // [rig], by file path
 
     // The copy of `model` for `rig` that is ready, or nullptr
     const CopyEntry* ready_model(uint64_t model, int rig) const;

@@ -434,6 +434,12 @@ uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
                 g_counts.data.fetch_add(1, std::memory_order_relaxed);
                 return data;
             }
+        // A copy with no model data of its own (the original's was not loaded when the copy was registered: the
+        // grills, round 10 of 2026-12-18, their previews showed bare teeth) is drawn with the original's
+        if (it != list->model_of_copy.end()) {
+            uint8_t* const own = g_orig_model_data(hash, flags);
+            return own ? own : g_orig_model_data(list->models[it->second].original, flags);
+        }
     }
     return g_orig_model_data(hash, flags);
 }

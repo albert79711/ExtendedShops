@@ -155,7 +155,11 @@ pub fn copy_line(line: &str, out: &Path, game_names: &dyn Fn(u64) -> bool, c: &m
                 return None;
             }
             let dst = format!("copies\\r{rig}\\{copy}.zdd");
-            if !write_model_copy(out, file, &dst, stem, &copy, c) {
+            // A model's +hi and +lo files keep the model's own name inside: patched under the full name nothing
+            // was found and they got no copy, so a grill or piercing of the other body was drawn close up with the
+            // game's own +hi model, off the teeth (1.2.2-dev.1927)
+            let inner = |s: &str| s.strip_suffix("+hi").or_else(|| s.strip_suffix("+lo")).unwrap_or(s).to_string();
+            if !write_model_copy(out, file, &dst, &inner(stem), &inner(&copy), c) {
                 return None;
             }
             c.models += 1;

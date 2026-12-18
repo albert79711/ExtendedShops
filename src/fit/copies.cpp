@@ -95,6 +95,8 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
             continue;
         by_copy[c.copy] = uint32_t(to.size());
         by_original[c.original] = uint32_t(to.size());
+        if (type == 88)
+            l->strand_of_path[c.rig][c.path] = uint32_t(to.size());
         to.push_back(std::move(c));
     }
     l->model_state.reset(new ModelCopyState[l->models.size() + 1]);
@@ -136,6 +138,26 @@ bool registered_now(const CopyEntry& c, uint32_t type)
     return true;
 }
 
+bool register_strand(const CopyList& l, uint32_t idx, int depth);
+
+// A strand part's LODs are its files "<name>_lod<N>.strands". They are registered with the part: the game asks for a
+// copy's LODs once, when the look is built, and a LOD whose copy was not registered then stayed the other body's
+// part for that look (round 10, 2026-12-18: flat discs of hair floating above Lucia's head on Jason's hairstyles,
+// "LODs asked before their copies were registered" at every such tile).
+void register_lods_by_name(const CopyList& l, const CopyEntry& c)
+{
+    static const std::string kEnd = ".strands";
+    if (c.path.size() <= kEnd.size() || c.path.compare(c.path.size() - kEnd.size(), kEnd.size(), kEnd) != 0)
+        return;
+    const std::string stem = c.path.substr(0, c.path.size() - kEnd.size());
+    for (int lod = 1; lod <= 7; ++lod) {
+        const auto it = l.strand_of_path[c.rig].find(stem + "_lod" + std::to_string(lod) + kEnd);
+        if (it == l.strand_of_path[c.rig].end())
+            break;
+        register_strand(l, it->second, 1);
+    }
+}
+
 bool register_strand(const CopyList& l, uint32_t idx, int depth)
 {
     StrandCopyState& s = l.strand_state[idx];
@@ -155,6 +177,8 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
     // "copies: strand lods of an original", twice).
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
+    if (depth == 0)
+        register_lods_by_name(l, c);
     return true;
 }
 
@@ -166,18 +190,24 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     const uint8_t* const data = model_data_of(c.original);
     if (!data)
         return nullptr;
-    uint8_t* const object = lasting_bytes(kObjectSize + kListSize);
-    if (!object || !readable(data, kObjectSize, false))
-        return nullptr;
-    std::memcpy(object, data, kObjectSize);
+    // read first: a model without a strand list (a grill, a piercing) must not leave lasting memory behind at each ask
+    uint8_t head[kObjectSize], strands[kListSize];
     uint64_t list = 0;
-    std::memcpy(&list, object + 0x10, 8);
-    uint8_t* const own_list = object + kObjectSize;
     SIZE_T got = 0;
+    if (!readable(data, kObjectSize, false))
+        return nullptr;
+    std::memcpy(head, data, kObjectSize);
+    std::memcpy(&list, head + 0x10, 8);
     if (!list ||
-        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), own_list, kListSize, &got) ||
+        !ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(list), strands, kListSize, &got) ||
         got != kListSize)
         return nullptr;
+    uint8_t* const object = lasting_bytes(kObjectSize + kListSize);
+    if (!object)
+        return nullptr;
+    std::memcpy(object, head, kObjectSize);
+    uint8_t* const own_list = object + kObjectSize;
+    std::memcpy(own_list, strands, kListSize);
     for (size_t at = 4; at + 8 <= kListSize; at += 4) {
         uint64_t part = 0;
         std::memcpy(&part, own_list + at, 8);
@@ -193,7 +223,31 @@ uint8_t* copy_model_data(const CopyList& l, const CopyEntry& c)
     return object;
 }
 
-uint64_t copy_of(const CopyList& l, uint64_t model, int rig, int depth);
+// The ready copy of a model's +lo or +hi model for the body, else that model itself. Such a model has no entry of
+// its own in the asset registry (it is a word of its model's entry), so its copy is only the registered file: asked
+// for an entry it failed with FIT-W03 "no entry of the original" and the grill kept the game's own +hi model, off the
+// teeth close up (round 11, 2026-12-18).
+uint64_t detail_copy_of(const CopyList& l, uint64_t model, int rig)
+{
+    const auto it = l.model_of_original[rig].find(model);
+    if (it == l.model_of_original[rig].end())
+        return model;
+    ModelCopyState& s = l.model_state[it->second];
+    const CopyEntry& c = l.models[it->second];
+    if (s.state.load() == CopyState::NotYet) {
+        if (registered_now(c, 4)) {
+            s.state.store(CopyState::Ready, std::memory_order_release);
+            g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
+        } else {
+            s.state.store(CopyState::Failed);
+            body_fit_note_missing_file(c.original, c.path);
+            log_write(LogLevel::Warn, LogArea::Fit, "FIT-W03",
+                      "copies: a model copy could not be registered: the style keeps the game's shape on this body",
+                      {{"file", c.path}, {"why", "the game did not take the file"}});
+        }
+    }
+    return s.state.load() == CopyState::Ready ? c.copy : model;
+}
 
 bool register_model(const CopyList& l, uint32_t idx, int depth)
 {
@@ -224,8 +278,8 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     }
     own[0] = c.copy;
     // its +lo and +hi models: their copies where ready
-    own[1] = value[1] ? copy_of(l, value[1], c.rig, depth) : 0;
-    own[2] = value[2] ? copy_of(l, value[2], c.rig, depth) : 0;
+    own[1] = value[1] ? detail_copy_of(l, value[1], c.rig) : 0;
+    own[2] = value[2] ? detail_copy_of(l, value[2], c.rig) : 0;
     own[3] = value[3];
     s.registry.store(own, std::memory_order_release);
     s.state.store(CopyState::Ready, std::memory_order_release);
@@ -233,13 +287,25 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     return true;
 }
 
-// The ready copy of a model for the body (registered now if listed), else the model itself
-uint64_t copy_of(const CopyList& l, uint64_t model, int rig, int depth)
+// A copy registered while its original's model data was not loaded has none of its own (its strands would be the
+// other body's): made as soon as the original's is there, before the next preview of the kit.
+void give_copies_their_model_data(const CopyList& l, uint32_t kit, int rig)
 {
-    const auto it = l.model_of_original[rig].find(model);
-    if (it != l.model_of_original[rig].end() && depth < 1 && register_model(l, it->second, depth + 1))
-        return l.models[it->second].copy;
-    return model;
+    std::vector<uint64_t> models;
+    if (!kit || !kit_models(kit, models))
+        return;
+    for (uint64_t model : models) {
+        const auto it = l.model_of_original[rig].find(model);
+        if (it == l.model_of_original[rig].end())
+            continue;
+        ModelCopyState& s = l.model_state[it->second];
+        if (s.state.load() != CopyState::Ready || s.data.load(std::memory_order_acquire))
+            continue;
+        if (uint8_t* const data = copy_model_data(l, l.models[it->second])) {
+            s.data.store(data, std::memory_order_release);
+            g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
+        }
+    }
 }
 
 // ---- what is wanted -----------------------------------------------------------------------------------------------
@@ -530,6 +596,7 @@ void copies_prepare_preview(uint32_t kit, int rig)
     // before the shop builds the preview: a hairstyle is one model and a dozen strand parts, a few ms the first time
     for (uint32_t m : waiting_models_of(*l, kit, rig))
         register_model(*l, m, 0);
+    give_copies_their_model_data(*l, kit, rig);
 }
 
 void copies_early()
