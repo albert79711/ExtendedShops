@@ -268,6 +268,7 @@ uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig
     }
     if (waiting)
         note_kit_waiting(kit, rig);
+    tell_kit_outcome(kit, rig, made, waiting);
     return made ? own_kit_hash(kit, rig) : 0;
 }
 

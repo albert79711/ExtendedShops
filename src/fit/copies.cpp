@@ -18,6 +18,7 @@
 #include "game/state_file.hpp"
 #include "game/text.hpp"
 
+#include <map>
 #include <windows.h>
 
 #include <algorithm>
@@ -267,7 +268,9 @@ std::vector<uint32_t> waiting_models_of(const CopyList& l, uint32_t kit, int rig
 // The models of the characters' styles that have copies, with when they were last asked for: written to
 // needed_models.txt ("4 <model> <rig>"), whose copies the next game start registers while the save is read
 // (copies_early). g_register_mutex.
-std::unordered_map<uint64_t, uint64_t> g_needed; // model << 2 | rig -> ms
+// Keyed by model and body: packed into one number the model's two highest bits were lost, so three of four models
+// were written with another hash and their copies were not registered while the save was read.
+std::map<std::pair<uint64_t, int>, uint64_t> g_needed; // (model, rig) -> ms
 bool g_needed_dirty = false;
 
 void note_needed_models(const CopyList& l, uint32_t kit, int rig, uint64_t now)
@@ -277,7 +280,7 @@ void note_needed_models(const CopyList& l, uint32_t kit, int rig, uint64_t now)
         return;
     for (uint64_t m : models)
         if (l.model_of_original[rig].count(m)) {
-            uint64_t& at = g_needed[(m << 2) | uint64_t(rig)];
+            uint64_t& at = g_needed[{m, rig}];
             g_needed_dirty = g_needed_dirty || !at;
             at = now;
         }
@@ -300,26 +303,27 @@ void save_needed_models()
     if (FILE* f = open_new_version(path)) {
         fputs("# ExtendedShops: models of the characters' styles with copies (registered at the next game start)\n", f);
         for (const auto& [key, at] : g_needed)
-            fprintf(f, "4 %016llX %u\n", static_cast<unsigned long long>(key >> 2), unsigned(key & 3));
+            fprintf(f, "4 %016llX %u\n", static_cast<unsigned long long>(key.first), unsigned(key.second));
         put_new_version(f, path);
     }
 }
 
-// Strand LODs the game asked for whose copies are not registered yet (original << 2 | rig), any thread
+// Strand LODs the game asked for whose copies are not registered yet (original, rig), any thread. Kept as a pair:
+// packed into one number the original's two highest bits were lost, and three of four waiting strand copies were
+// never found in the list, so the other body's strands were drawn.
 SafeMutex g_strands_waiting_mutex;
-std::vector<uint64_t> g_strands_waiting;
+std::vector<std::pair<uint64_t, int>> g_strands_waiting;
 
 // g_register_mutex held, game thread
 void register_strands_waiting(const CopyList& l)
 {
-    std::vector<uint64_t> waiting;
+    std::vector<std::pair<uint64_t, int>> waiting;
     {
         std::lock_guard<SafeMutex> g(g_strands_waiting_mutex);
         waiting.swap(g_strands_waiting);
     }
-    for (uint64_t key : waiting) {
-        const int rig = int(key & 3);
-        const auto it = l.strand_of_original[rig].find(key >> 2);
+    for (const auto& [original, rig] : waiting) {
+        const auto it = l.strand_of_original[rig].find(original);
         if (it != l.strand_of_original[rig].end())
             register_strand(l, it->second, 0);
     }
@@ -357,10 +361,32 @@ void tell_counts()
 void note_strand_waiting(uint64_t original, int rig)
 {
     std::lock_guard<SafeMutex> g(g_strands_waiting_mutex);
-    const uint64_t key = (original << 2) | uint64_t(rig);
+    const std::pair<uint64_t, int> key{original, rig};
     if (g_strands_waiting.size() < 256 &&
         std::find(g_strands_waiting.begin(), g_strands_waiting.end(), key) == g_strands_waiting.end())
         g_strands_waiting.push_back(key);
+}
+
+void tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting)
+{
+    static std::atomic<bool> full{false};
+    if (!g_log || full.load(std::memory_order_relaxed))
+        return;
+    static SafeMutex mutex;
+    static std::unordered_set<uint64_t> told;
+    {
+        std::lock_guard<SafeMutex> g(mutex);
+        full = told.size() >= 600;
+        if (full ||
+            !told.insert(uint64_t(kit) << 8 | uint64_t(rig) << 2 | (own_kit_made ? 2u : 0u) | (waiting ? 1u : 0u))
+                 .second)
+            return;
+    }
+    char line[160];
+    snprintf(line, sizeof line, "kit %08X on a %s body: %s%s", kit, rig == 1 ? "female" : "male",
+             own_kit_made ? "drawn from its copies" : "the game's own models (no ready copy)",
+             waiting ? ", copies listed but not registered yet" : "");
+    log_write(LogLevel::Debug, LogArea::Fit, nullptr, std::string("dev: copies: ") + line);
 }
 
 const CopyList* list_now()

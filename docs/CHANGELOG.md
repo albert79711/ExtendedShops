@@ -101,6 +101,9 @@ Restart needed: yes
 - Fixed NPC piercings and grillz reading "Owned" right after their purchase and coming off at the next removal
 - Fixed a hairstyle bought while it was still loading being paid for but not received
 - Fixed leaving the barber bald after looking at several remove tiles without buying one
+- Fixed hairstyles of the other character's tabs showing strands shaped for the wrong body
+- Fixed styles flickering off and on while resting on a remove tile
+- Fixed Remove Mod Tattoos taking a piercing off in its preview
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

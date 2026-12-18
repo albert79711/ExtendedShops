@@ -998,7 +998,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (show_remove_tile_look(ped, model))
         return;
-    if (put_back_what_a_remove_preview_took(ped, model))
+    if (put_back_what_a_remove_preview_took(host, ped, model))
         return;
     tick_step("look: refit");
     if (refit_worn_styles(ped, model, dt))

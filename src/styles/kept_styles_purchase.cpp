@@ -1677,6 +1677,13 @@ bool take_tile_look_of_burst(PendingTileLook& out)
             out = *it;
             break;
         }
+    // A look that lists several remove tiles (the studio's top row) shows the one it names first: the last one's
+    // kinds came off instead (round 8, 2026-12-18 10:33:12: Remove Mod Tattoos looked at, the piercing went)
+    for (const PendingTileLook& first : looks)
+        if (first.coll == out.coll) {
+            out = first;
+            break;
+        }
     return true;
 }
 
@@ -1878,7 +1885,7 @@ size_t remove_preview_take_over(const std::vector<uint64_t>& in)
     return in.size() - 1;
 }
 
-bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
+bool put_back_what_a_remove_preview_took(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     if (!g_preview_took_off.load(std::memory_order_relaxed) || !ped.valid() || !model ||
         g_remove_asked.load(std::memory_order_relaxed))
@@ -1887,8 +1894,13 @@ bool put_back_what_a_remove_preview_took(EntityHandle ped, uint32_t model)
     // the player again as the chair is left; dressing at the same moment read a head without hair and put the own
     // hairstyle in. Now a moment later, and only when a style the preview took off is still owned and not worn.
     // 1.1.0-dev.109: only once the shop is really closed (the quiet time alone fired while Nico stayed on a tile)
-    const bool closed = (shop_closed_since_preview() && ms_since_last_preview() >= 3000) ||
-                        (!shop_menu_open() && ms_since_last_preview() >= kShopQuietMs);
+    // The quiet time alone is no closed shop while the menu still has its focus on a remove tile: resting on the
+    // tile dressed the player every 8.7 s and the tile's look took the styles off again (round 8, 10:33:12-10:33:29).
+    // A focus the menu left behind gives way after a minute.
+    const uint64_t quiet = ms_since_last_preview();
+    const bool quiet_closed =
+        !shop_menu_open() && quiet >= kShopQuietMs && (quiet >= 60000 || !is_reset_item(focused_tile(host, ped)));
+    const bool closed = (shop_closed_since_preview() && quiet >= 3000) || quiet_closed;
     if (!closed || g_state != Dress::Idle)
         return false;
     std::vector<uint32_t> took;
