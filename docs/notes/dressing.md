@@ -56,7 +56,7 @@ request that never loads.
   index by `id & 0x1FFFF`. Pool: +0 items, +8 item size (u32), +0xC and +0x10 two size fields (the pool statistics
   at 0x88AE4A read both), +0x28 one u32 per index (bits 17..26 the generation, `(word & [+0x30]) == [+0x30]` in
   use). The player's own id gives the ped pool. `peds_in_pool_of` (`src/game/game_calls.cpp`) walks it up to the
-  larger size field, after `readable()` of the words and the items; the shop priority logs both fields once.
+  larger size field, after `readable()` of the words and the items.
 - The game also keeps per-type lists of used indices (u32 count + u16 array, e.g. 0x77D8E5C / 0x77D8E60 for pool 1,
   loop at 0x33AE66); not used yet.
 
@@ -92,6 +92,14 @@ copy's hash. What the game asks of a copy, each answered by a hook in `src/fit/c
   a look held the slot (dev.341).
 - Worn-kit reads map an own kit back to the game kit (`copies_game_kit_of`), or the mod's own-hair rule dressed the
   player again every 0.6 s (dev.261).
+- Since 1.2.2-dev.1911 the copies are the only way a style reaches the other body: no slot of the game's models gets
+  another file, no NPC is parked or redressed for a slot, the kit store's records are never given other models. A
+  face piece made for the other body that has no copy (the leads' own `player_story000` brows and lashes, a few
+  `fr1` lashes) is drawn in the own kit by a stand-in (`src/fit/stand_ins.cpp`): the rig pair, else the body's own
+  brows or lashes. Only looks of that body see it, so women around Jason keep their own pieces.
+- Strand LODs are asked of the game only inside its own call to 0x2BD1980 for a copy's strand (the mod's
+  tick never calls into the game's streaming); until all three LODs have a ready copy, the answer lives
+  in one small buffer per strand and the waiting LODs are registered by the next tick.
 
 ## Special styles: hairstyles of the mod's own (2026-12-17, 1.2.2-dev.1131)
 

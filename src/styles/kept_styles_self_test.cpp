@@ -648,7 +648,7 @@ void same_style_test_tick(const vise::Host& host, EntityHandle player, uint32_t 
             female);
         return;
     }
-    if (!npc_guard_dress(queue.front().first, 0, queue.front().second, "same style test"))
+    if (!npc_dress(queue.front().first, 0, queue.front().second, "same style test"))
         return; // the guard is busy: next tick
     queue.erase(queue.begin());
     if (++dressed == total)

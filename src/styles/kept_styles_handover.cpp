@@ -54,7 +54,6 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     visit[kBoughtNails] = g_bought_nails.load();
     visit[kBoughtLookAge] = age_of(g_bought_look_ms.load(), now);
     out["visit"] = std::move(visit);
-    shop_priority_hand_over(out["npcs_changed_for_priority"]);
     tied_hair_hand_over(out["tied_hair"]);
     studio_hand_over(out["studio"]);
     remove_preview_hand_over(out["remove_preview_off"]);
@@ -110,7 +109,6 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
             if (const uint64_t at = time_of(previewed[i + 1], now))
                 g_previewed_ms.emplace(static_cast<uint32_t>(previewed[i]), at);
     }
-    const size_t npcs_changed = shop_priority_take_over(list("npcs_changed_for_priority"));
     const size_t own_hair = tied_hair_take_over(list("tied_hair"));
     const size_t studio = studio_take_over(list("studio"));
     const size_t preview_off = remove_preview_take_over(list("remove_preview_off"));
@@ -124,7 +122,7 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     std::snprintf(line, sizeof line,
                   "shop visit: shop ped %016llX %016llX (seen %.1f s ago, -1 = never), last preview %08X %.1f s ago, "
                   "shop ped gone %.1f s ago, bought make-up %08X, nails %08X, %zu taken off by the shop's remove, "
-                  "%zu previewed, %zu NPCs with other styles for the shop, %zu own hair kits of a tied-back visit, "
+                  "%zu previewed, %zu own hair kits of a tied-back visit, "
                   "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
                   "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
                   "%zu skin probe head to put back",
@@ -132,8 +130,8 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
                   static_cast<unsigned long long>(visit[kOtherPedHi]), seconds(visit[kOtherPedAge]),
                   static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]), seconds(visit[kShopPedGoneAge]),
                   static_cast<unsigned>(visit[kBoughtMakeup]), static_cast<unsigned>(visit[kBoughtNails]),
-                  removed.size(), previewed.size() / 2, npcs_changed, own_hair, preview_off, owed, just_off,
-                  without_kit, studio, worn_before, skin_probe);
+                  removed.size(), previewed.size() / 2, own_hair, preview_off, owed, just_off, without_kit, studio,
+                  worn_before, skin_probe);
     return line;
 }
 

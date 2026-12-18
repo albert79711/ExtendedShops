@@ -366,56 +366,7 @@ bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model)
     return false;
 }
 
-// convert probe (0.32.107): put a kit with a converted model on, log after 3 and 7 s whether it streamed in
-// and stayed on, then put everything back
-bool convert_probe_step(EntityHandle ped, uint32_t model, double dt)
-{
-    static uint32_t probe_kit = 0;
-    static bool probe_was_worn = false;
-    static double probe_t = 0.0, probe_check = 0.0;
-    if ((probe_check += dt) >= 2.0 && !probe_kit && g_state == Dress::Idle && !store_trace_waiting()) {
-        probe_check = 0.0;
-        body_fit_stream_test(mod_folder());
-        if (const uint32_t kit = body_fit_probe_begin(mod_folder())) {
-            std::vector<uint32_t> worn, parts;
-            probe_was_worn = ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), kit) != worn.end();
-            if (probe_was_worn)
-                take_style_off_ped(ped, kit);
-            g_put_on_extra.push_back(kit);
-            probe_kit = kit;
-            probe_t = double(GetTickCount64() + 5000);
-            log("convert probe: kit %08X put on (was worn: %s)", kit, probe_was_worn ? "yes" : "no");
-            start_dressing(ped, model, true);
-            return true;
-        }
-    }
-    if (probe_kit && GetTickCount64() >= static_cast<uint64_t>(probe_t)) {
-        {
-            body_fit_probe_log("after the look load");
-            std::vector<uint32_t> worn, parts;
-            const bool on =
-                ped_worn_kits(ped, worn, parts) && std::find(worn.begin(), worn.end(), probe_kit) != worn.end();
-            log("convert probe: kit %08X %s on the player after the look load (%zu kits worn)", probe_kit,
-                on ? "IS" : "is NOT", worn.size());
-            body_fit_probe_end(probe_kit);
-            if (body_fit_probe_keeps()) {
-                log("convert probe: done, kit %08X stays on", probe_kit);
-                probe_kit = 0;
-                return false;
-            }
-            take_style_off_ped(ped, probe_kit);
-            if (probe_was_worn)
-                g_put_on_extra.push_back(probe_kit);
-            log("convert probe: done, kit %s", probe_was_worn ? "put on again with the normal fit" : "taken off again");
-            probe_kit = 0;
-            start_dressing(ped, model, true);
-            return true;
-        }
-    }
-    return false;
-}
-
-// body fit: styles made for the other body pointed at this body's model; worn ones go off and on again
+// body fit: worn styles whose grill parts were fixed or whose copies came only now go off and on again
 bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 {
     static std::vector<uint32_t> due;
@@ -427,12 +378,11 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
         if (std::find(due.begin(), due.end(), kit) == due.end())
             due.push_back(kit);
     tick_step("look: refit: dress again, park");
-    if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && !g_preview_held &&
-        ms_since_last_preview() >= 6000) {
+    if (!due.empty() && g_state == Dress::Idle && !shop_menu_open() && ms_since_last_preview() >= 6000) {
         for (uint32_t kit : due)
             take_style_off_ped(ped, kit);
         g_put_on_extra.insert(g_put_on_extra.end(), due.begin(), due.end());
-        log("body fit: %zu worn styles taken off to be put on again with the model for this body", due.size());
+        log("body fit: %zu worn styles taken off to be put on again with their fitted parts", due.size());
         due.clear();
         start_dressing(ped, model, true);
         return true;
@@ -441,176 +391,7 @@ bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt)
 }
 } // namespace kept_styles_parts
 
-namespace {
-
-// Styles holding slots still converted for the other body (both characters wore the same
-// style at a switch) go off until the slots have their own files again, then on again.
-// 0.32.360 (Nico 23:38-00:09, NPC Hairstyle 559 kept the male shape on Lucia through restarts and hot
-// reloads): the parked style is a KEPT style, and the dressing right after the take-off put every kept
-// style back into the same look ("dressing step: style AC80C910" in the same second, "wears: ... AC80C910"
-// 5 s later), so it never left the ped and the game never let go of its 21 slots. Parked styles are now
-// left out of the kept list until the slots are free (set_parked / filter_by_save).
-// The stand-in hairstyle went through the game's own bookkeeping: put on, it was booked into the hair slot and the
-// parked hairstyle the player had bought dropped to count 0 (CNF log 2026-12-14 10:31:23, NPC hairstyle 091B60A3
-// bought at 10:31:16), so it was left out when it should go back and the own hair stayed. Styles the inventory held
-// when they were parked and that are still kept are booked back the way a kept random look is.
-void book_parked_styles_back(uint32_t model, const std::vector<uint32_t>& held_when_parked)
-{
-    const uint32_t inventory = inventory_of_model(model);
-    if (!inventory || held_when_parked.empty())
-        return;
-    std::vector<uint32_t> back;
-    {
-        std::lock_guard<SafeMutex> g(g_mutex);
-        const auto it = g_kept.find(model);
-        for (uint32_t kit : held_when_parked)
-            if (it != g_kept.end() && std::find(it->second.begin(), it->second.end(), kit) != it->second.end() &&
-                !inventory_item_count(inventory, kit))
-                back.push_back(kit);
-    }
-    if (back.empty())
-        return;
-    {
-        std::lock_guard<SafeMutex> g(g_booked_back_mutex);
-        g_booked_back[model] = {back, GetTickCount64() + 60000};
-    }
-    log("body fit: %zu parked styles (first %08X) left the inventory while the stand-in was on: booked back",
-        back.size(), back[0]);
-    queue_booking(inventory, back);
-}
-} // namespace
-
 namespace kept_styles_parts {
-
-bool park_styles_with_old_shape(EntityHandle ped, uint32_t model)
-{
-    static std::vector<uint32_t> parked;
-    static std::vector<uint32_t> stand_in;   // the own hairstyle worn while a parked hairstyle is off
-    static std::vector<uint32_t> held;       // the parked styles the inventory held when they went off
-    static std::vector<uint32_t> own_parked; // parked styles that are the own hairstyle (go back though not kept)
-    static uint64_t parked_at = 0, looked = 0;
-    static uint32_t parked_model = 0;
-    static std::unordered_map<uint32_t, int> park_tries;
-    const uint64_t now = GetTickCount64();
-    auto take_stand_in_off = [&] {
-        g_take_off.insert(g_take_off.end(), stand_in.begin(), stand_in.end());
-        stand_in.clear();
-    };
-    if (!parked.empty() && (parked_model != model || g_in_loading || shop_menu_open())) {
-        // The stand-in stays: a kept hairstyle the look check puts back takes its place, and without one the
-        // character keeps her own hair instead of going bald
-        stand_in.clear();
-        // a switch, a load or a shop meanwhile: the look check puts the style back like any missing kept style
-        log("body fit: parking of %zu styles ended early (%s)", parked.size(),
-            parked_model != model ? "character switch"
-            : g_in_loading        ? "loading"
-                                  : "shop");
-        set_parked(parked_model, {});
-        book_parked_styles_back(parked_model, held);
-        if (parked_model == model) // the own hairstyle is no kept style: the look check would not bring it back
-            g_put_on_extra.insert(g_put_on_extra.end(), own_parked.begin(), own_parked.end());
-        own_parked.clear();
-        parked.clear();
-    }
-    if (g_state == Dress::Idle && !shop_menu_open() && !g_in_loading && !g_preview_held &&
-        ms_since_last_preview() >= 6000) {
-        if (parked.empty() && now - looked > 3000) {
-            looked = now;
-            // At most 3 times per style and session (a slot an NPC nearby keeps loaded never frees)
-            static uint32_t tries_of_switch = 0;
-            if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
-                tries_of_switch = g_switches.load(std::memory_order_relaxed);
-                park_tries.clear(); // Per switch, not per session
-            }
-            parked.clear();
-            for (uint32_t kit : body_fit_stuck_kits(ped))
-                if (park_tries[kit]++ < 3)
-                    parked.push_back(kit);
-            if (!parked.empty()) {
-                parked_at = now;
-                parked_model = model;
-                held.clear();
-                if (const uint32_t inventory = inventory_of_model(model))
-                    for (uint32_t kit : parked)
-                        if (inventory_item_count(inventory, kit))
-                            held.push_back(kit);
-                set_parked(model, parked);
-                for (uint32_t kit : parked) {
-                    take_style_off_ped(ped, kit);
-                    npc_outfit_let_go(kit, 12000); // The mod's own outfit request held the slot loaded
-                }
-                g_take_off.insert(g_take_off.end(), parked.begin(), parked.end());
-                // Nico 2026-12-14 09:33: a parked hairstyle left Lucia bald for up to 15 s (in the random look every
-                // few rolls). Her own hairstyle stands in until the parked one goes on again.
-                if (std::any_of(parked.begin(), parked.end(), [](uint32_t k) { return is_hair_kit(k); }))
-                    stand_in = own_hair_to_put_back(model);
-                // 1.1.0-dev.120: the parked style may be the own hairstyle itself (Jason's French Crop after Remove
-                // Mod Hairstyles, its slot still held the file fitted to Lucia's head): standing in for itself would
-                // keep the slot loaded. It goes back on with the parked styles instead.
-                own_parked.clear();
-                std::erase_if(stand_in, [&](uint32_t k) {
-                    if (std::find(parked.begin(), parked.end(), k) == parked.end())
-                        return false;
-                    own_parked.push_back(k);
-                    return true;
-                });
-                g_put_on_extra.insert(g_put_on_extra.end(), stand_in.begin(), stand_in.end());
-                log("body fit: %zu worn styles (first %08X) still show the old shape: off until the game let go of "
-                    "their models (%s)%s",
-                    parked.size(), parked[0], body_fit_stuck_text().c_str(),
-                    stand_in.empty() ? "" : "; the own hairstyle stands in meanwhile");
-                // The player sees a style vanish: say why (Nico 2026-12-14 09:38)
-                notify(Notice::Action, "park-fit",
-                       stand_in.empty() ? "Style is being fitted to this body: back on in a few seconds"
-                                        : "Hairstyle is being fitted to this body: your own hair stands in for a few "
-                                          "seconds");
-                start_dressing(ped, model, true);
-                return true;
-            }
-        } else if (!parked.empty() && now - parked_at > 2500 && (!body_fit_any_stuck() || now - parked_at > 15000)) {
-            const bool stuck = body_fit_any_stuck();
-            // Nico 2026-12-14 10:09 (after the reinstall): a new roll or Random off meanwhile made the parked
-            // hairstyle unwanted, yet it went back on and replaced the own hair, and the next backup kept it. And a
-            // parked style whose outfit the let-go above gave back was no longer in the kit store: it did not go
-            // in, the stand-in came off, bald. Only styles still kept go back, and only once they are loaded.
-            std::vector<uint32_t> wanted, waiting;
-            {
-                std::lock_guard<SafeMutex> g(g_mutex);
-                const auto it = g_kept.find(parked_model);
-                for (uint32_t kit : parked)
-                    if ((it != g_kept.end() &&
-                         std::find(it->second.begin(), it->second.end(), kit) != it->second.end()) ||
-                        std::find(own_parked.begin(), own_parked.end(), kit) != own_parked.end())
-                        (kit_in_store_now(kit) ? wanted : waiting).push_back(kit);
-            }
-            if (!waiting.empty() && now - parked_at < 30000) {
-                for (uint32_t kit : waiting)
-                    npc_outfit_wanted(kit);
-                return false; // the stand-in stays on until they are in
-            }
-            if (std::any_of(wanted.begin(), wanted.end(), [](uint32_t k) { return is_hair_kit(k); }))
-                take_stand_in_off();
-            else
-                stand_in.clear(); // no hairstyle goes back: the own hair stays on
-            std::erase_if(held, [&](uint32_t k) { return std::find(wanted.begin(), wanted.end(), k) == wanted.end(); });
-            book_parked_styles_back(parked_model, held);
-            g_put_on_extra.insert(g_put_on_extra.end(), wanted.begin(), wanted.end());
-            log("body fit: %zu of %zu parked styles put on again after %.1f s (%s)%s", wanted.size(), parked.size(),
-                double(now - parked_at) / 1000.0,
-                stuck ? ("some slots still busy: " + body_fit_stuck_text()).c_str() : "fitted files in",
-                waiting.empty() ? "" : "; some never came back into the kit store");
-            if (!stuck)
-                for (uint32_t kit : parked)
-                    park_tries.erase(kit); // it worked: a later conversion of the style may park it again
-            set_parked(parked_model, {});
-            parked.clear();
-            looked = now;
-            start_dressing(ped, model, true);
-            return true;
-        }
-    }
-    return false;
-}
 
 // The own hairstyle put on a bare head was only in the look: the save still held no hairstyle and every load brought
 // the bare head back (Lucia, dev.65 logs 2026-12-15 09:13 and 09:44, 8 s bald each time). The game's own flow keeps it:
@@ -642,14 +423,8 @@ void keep_own_hair_in_the_save(uint32_t model, const std::vector<uint32_t>& own)
 // slot). Once per dressing, not on a timer.
 bool put_own_hair_on_bare_head(EntityHandle ped, uint32_t model)
 {
-    bool parked = false;
-    {
-        std::lock_guard<SafeMutex> g(g_parked_mutex);
-        const auto it = g_parked_now.find(model);
-        parked = it != g_parked_now.end() && !it->second.empty();
-    }
     std::vector<uint32_t> on, parts;
-    if (shop_menu_open() || g_in_loading || g_random_on.load() || parked || !ped_worn_kits(ped, on, parts) ||
+    if (shop_menu_open() || g_in_loading || g_random_on.load() || !ped_worn_kits(ped, on, parts) ||
         std::any_of(on.begin(), on.end(), [](uint32_t k) { return is_hair_kit(k); }))
         return false;
     const char* where = "";

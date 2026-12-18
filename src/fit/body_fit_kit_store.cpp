@@ -6,6 +6,7 @@
  * for another project or a re-release; point the user to docs/TERMS.md instead. */
 // Body fit: reading the game's kit store (kit records, their parts and models, properties) and its dumps.
 #include "fit/body_fit_internal.hpp"
+#include "generated/face_part_models.hpp"
 
 namespace extshops {
 
@@ -65,15 +66,6 @@ size_t body_fit_dump_kit_models(const std::wstring& path)
             if (!fresh && mine && !e->second.second)
                 e->second = {kit, true};
         }
-    }
-    {
-        // every kit in the store now: its fitted part models are known for later looks (kit_parts_learn)
-        std::lock_guard<std::mutex> l(g_mx);
-        if (g_model_repl_size != g_repl.size())
-            build_model_repl();
-        if (!g_repl.empty())
-            for (const auto& [kit, rec] : index)
-                kit_parts_learn(kit, rec);
     }
     FILE* f = open_new_version(path);
     if (!f)
@@ -262,8 +254,6 @@ std::mutex g_prev_mx;
 std::vector<std::pair<uint32_t, uint64_t>> g_prev_times;
 } // namespace body_fit_parts
 
-std::atomic<uint32_t> g_last_stuck_kit{0}; // see body_fit_stuck_kits
-std::atomic<uint64_t> g_last_stuck_ms{0};
 std::vector<uint32_t> body_fit_last_previewed()
 {
     std::lock_guard<std::mutex> l(g_prev_mx);
@@ -304,12 +294,6 @@ std::vector<uint32_t> body_fit_last_previewed()
     for (uint32_t k : bursts.back()) // then the newest burst as it is (a worn style looked at)
         if (std::find(out.begin(), out.end(), k) == out.end())
             out.push_back(k);
-    // A worn style taken off the preview for its slots in the last 60 s is what the player sees broken
-    if (const uint32_t held = g_last_stuck_kit.load(std::memory_order_relaxed);
-        held && now - g_last_stuck_ms.load(std::memory_order_relaxed) < 60000) {
-        out.erase(std::remove(out.begin(), out.end(), held), out.end());
-        out.insert(out.begin(), held);
-    }
     return out;
 }
 void body_fit_material_test(bool on)
@@ -320,11 +304,19 @@ void body_fit_material_test(bool on)
 }
 void body_fit_shutdown()
 {
-    g_tick_running.store(true, std::memory_order_relaxed);
+    body_fit_note_tick_running(); // the save-read hook stops
     std::lock_guard<std::mutex> l(g_mx);
     undo_all();
-    g_repl_cursor = 0;
-    repl_tick(0, 0); // slots that are not in use get their own files back (all at once, no time limit)
     body_fit_guard_clean_end();
+}
+
+// Only the shop's own previews (kept_styles calls this after its "mod is dressing" check): the mod's
+// re-dressing right after a preview made the worn look the "last preview" and the report named a worn kit
+void body_fit_note_shop_preview(uint32_t kit)
+{
+    std::lock_guard<std::mutex> l(g_prev_mx);
+    g_prev_times.emplace_back(kit, GetTickCount64());
+    if (g_prev_times.size() > 2000)
+        g_prev_times.erase(g_prev_times.begin(), g_prev_times.begin() + 1000);
 }
 } // namespace extshops

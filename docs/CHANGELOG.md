@@ -19,7 +19,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 - 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
 - The brows and lashes of all NPCs at the barber, in the Brows and Lashes tabs
 
-Restart needed: no
+Restart needed: yes
 
 ### Fitting Styles
 
@@ -32,7 +32,7 @@ Restart needed: no
 - A face from another mod: the mod asks once whether to fit the styles to it, then does it in the background;
   the new Faces page of the mod menu lists every face, its state and a start
 - Styles fitted to a new face are worn as soon as each is done, not only at the end; a shop tile says when its
-  style is not fitted to the face you wear yet, or when the game still shows its old shape
+  style is not fitted to the face you wear yet
 - Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
 - A face's fitting that ends during a mod update is no longer started again
 - The face fitting names the character picked in Protagonist Swap (e.g. "for Raul")
@@ -45,6 +45,10 @@ Restart needed: no
 - With a swap mod, the remove tiles give the played character their own hairstyle, beard and make-up back
 - Only looking at a remove tile no longer leaves you without your bought NPC hairstyle after the shop
 - NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
+- Fitted styles now come only from each character's own copy: NPCs nearby keep their styles while you shop, and
+  Jason and Lucia can wear the same style at the same time everywhere
+- Brows and lashes made for Lucia show Jason's own on him (and the other way round) without changing them on NPCs
+- A crash while a fitted style loads no longer switches fitted styles off; the log notes it
 - Piercings fit a face that another mod gives Jason or Lucia
 - When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts
   right after; the Conversion page can change it later

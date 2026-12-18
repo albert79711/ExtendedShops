@@ -152,10 +152,6 @@ std::atomic<uint64_t> g_wanted_ms[std::size(kNpcKitModels)]; // last time a styl
 std::vector<Request> g_held[std::size(kNpcKitModels)];
 uint8_t g_pinned[std::size(kNpcKitModels)];  // a kept style's model (or a face tattoo model without tiles_always)
 uint8_t g_evicted[std::size(kNpcKitModels)]; // over max_models this round: not needed although wanted lately
-std::atomic<uint64_t> g_let_go_until[std::size(kNpcKitModels)]; // Given back until then (slot swap)
-// Every outfit, after a character switch: the mod's requests kept hair models loaded, and a loaded slot
-// keeps the file fitted for the other character's head
-std::atomic<uint64_t> g_let_go_all_until{0};
 std::atomic<bool> g_round_now{false};
 // Script thread writes, any thread reads: the mod holds a request for the model's outfit.
 std::atomic<uint8_t> g_holding[std::size(kNpcKitModels)];
@@ -176,7 +172,6 @@ size_t held_models()
         n += h.empty() ? 0 : 1;
     return n;
 }
-bool let_go(size_t i, uint64_t now) { return now < g_let_go_until[i].load(std::memory_order_relaxed); }
 
 // Which model brings a kit (each style is listed with one model), SIZE_MAX for none.
 size_t model_of_kit(uint32_t kit)
@@ -207,11 +202,6 @@ bool wanted_lately(size_t i, const NpcOutfitWishes& wishes, uint64_t now)
 bool needed(size_t i, const NpcOutfitWishes& wishes, uint64_t now)
 {
     const NpcKitModel& m = kNpcKitModels[i];
-    if (let_go(i, now))
-        return false;
-    // the kept styles' models stay (the player wears them; kept_styles parks those that hold a wrong file)
-    if (!g_pinned[i] && now < g_let_go_all_until.load(std::memory_order_relaxed))
-        return false;
     if (wishes.all && wishes.preload)
         return true;
     if (g_pinned[i])
@@ -241,19 +231,6 @@ void npc_outfit_wanted_first(uint32_t kit)
     if (i == SIZE_MAX || g_holding[i].load(std::memory_order_relaxed) || g_first[i].exchange(1))
         return;
     g_round_now.store(true, std::memory_order_relaxed); // the next tick asks for it, not the next round
-}
-
-void npc_outfit_let_go(uint32_t kit, uint32_t ms)
-{
-    const size_t i = model_of_kit(kit);
-    if (i != SIZE_MAX)
-        g_let_go_until[i].store(GetTickCount64() + ms, std::memory_order_relaxed);
-}
-
-void npc_outfits_let_go_all(uint32_t ms)
-{
-    g_let_go_all_until.store(GetTickCount64() + ms, std::memory_order_relaxed);
-    g_round_now.store(true, std::memory_order_relaxed);
 }
 
 void set_npc_tiles_always(bool on) { g_tiles_always.store(on, std::memory_order_relaxed); }
@@ -306,8 +283,6 @@ void ask_for_kept_styles_first(uintptr_t base, double dt, double clock, uint64_t
             } else if (!in_store && w == was_missing.end()) {
                 was_missing.push_back(kit);
             }
-            if (mi != SIZE_MAX && let_go(mi, now_ms))
-                continue;
             if (mi != SIZE_MAX)
                 g_pinned[mi] = 1;
             if (in_store) {

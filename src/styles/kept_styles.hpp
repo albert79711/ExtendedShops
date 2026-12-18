@@ -342,5 +342,4 @@ void set_tie_hair_keys(bool on);    // L3 goes to the panel, not the game
 // Whether random mode is on (any thread).
 bool random_look_on();
 
-void kept_styles_set_npc_guard(bool on); // [ExtendedShops] npc_guard
 } // namespace extshops

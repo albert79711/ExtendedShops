@@ -20,9 +20,10 @@ enum class BodyFitEnd {
     Clean,         // the session closed normally (no marker left)
     ConvertedFile, // a crash while a converted file was being loaded: converted styles go off
     Elsewhere,     // a crash somewhere else: converted styles stay on
-    Unclear,       // the session ended without a close the mod saw and without a crash it saw (e.g. killed)
-    UnclearAgain,  // the second unclear end in a row: converted styles go off to be safe
-    StillPaused,   // converted styles were switched off by an earlier start of this version
+    InCopies,     // a crash inside one of the per-character copies' hooks: logged, nothing is switched off (Nico 12-18)
+    Unclear,      // the session ended without a close the mod saw and without a crash it saw (e.g. killed)
+    UnclearAgain, // the second unclear end in a row: converted styles go off to be safe
+    StillPaused,  // converted styles were switched off by an earlier start of this version
 };
 
 // A crash this soon after the mod pointed a slot at a converted file (or registered a copy of one) counts as a crash

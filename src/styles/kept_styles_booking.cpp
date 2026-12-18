@@ -875,24 +875,8 @@ void book_probe_tick()
 EntityHandle companion_ped(uint32_t& model); // below
 namespace kept_styles_parts {
 
-// 0.32.324 NPC guard (Nico 19:18 local 12-13: an NPC wearing exactly the player's style must stay right). A
-// converted file replaces the model's one slot, which every ped shares; an NPC of the OTHER body wearing a kit
-// whose model streams the player's fitted file draws it 9 cm off (floating brows, lashes, nails, hair). Twice a
-// second the peds near the player are read; such an NPC gets a stand-in of its own body for that kit (same
-// category, a model streaming its own file, not wanted by any character style), dressed the way the player is
-// (copy of its look, kit out, stand-in in, the game's load and apply), and the kit taken off. Without a stand-in the
-// kit only comes off. NPCs of the played body are left alone: the fitted file is right for them.
-std::atomic<bool> g_npc_guard{true};
-
-std::optional<GuardJob> g_guard_job;
-
-std::map<uint64_t, std::pair<uint64_t, int>> g_guard_ped_jobs; // ped -> (first job time, jobs) : max 2 a minute
-
-std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries; // (ped, kit) -> tries
-
-std::vector<RigKit> g_rig_kits;
-
-size_t g_guard_fixed = 0;
+// The one NPC dressing at a time (kept_styles_npc_dressing.cpp): a copy of the NPC's look with a kit in or out
+std::optional<NpcDressJob> g_npc_job;
 } // namespace kept_styles_parts
 
 } // namespace extshops

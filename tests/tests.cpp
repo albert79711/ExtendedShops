@@ -806,11 +806,13 @@ void body_fit_crash_tells_a_converted_file_from_elsewhere()
     CHECK(later_text.find("not while loading a converted style") != std::string::npos);
     CHECK(later_text.find("styles: native 0x0000000000ABCDEF") != std::string::npos);
     CHECK(later_text.find("Use the game's own model") == std::string::npos);
-    // inside one of the mod's converted-file hooks: counts as loading one, however long after the switch
+    // inside one of the copies' hooks: told, nothing switched off (also right after a switch)
     const BodyFitCrash in_hook = read_body_fit_crash(
-        body_fit_crash_line(600000, "exception C0000005 at GTA6.exe+0x10",
+        body_fit_crash_line(2000, "exception C0000005 at GTA6.exe+0x10",
                             "fit: copies: model data on thread 4 (the crashing thread), still running"));
-    CHECK(in_hook.end == BodyFitEnd::ConvertedFile);
+    CHECK(in_hook.end == BodyFitEnd::InCopies);
+    CHECK(body_fit_end_message(in_hook).find("stay on") != std::string::npos);
+    CHECK(body_fit_end_message(in_hook).find("Use the game's own model") == std::string::npos);
     // the same hook mark on another thread says nothing about this crash
     CHECK(read_body_fit_crash(body_fit_crash_line(600000, "exception C0000005 at GTA6.exe+0x10",
                                                   "fit: copies: model data on thread 4, still running"))
@@ -820,7 +822,7 @@ void body_fit_crash_tells_a_converted_file_from_elsewhere()
         read_body_fit_crash(body_fit_crash_line(-1, "the game ends its process, exit code C0000409", "none"));
     CHECK(exit_code.end == BodyFitEnd::Elsewhere && exit_code.ms_since_converted_file == -1);
     // the pause file's reason goes both ways, and a later start of the same version says why they are still off
-    for (BodyFitEnd end : {BodyFitEnd::ConvertedFile, BodyFitEnd::UnclearAgain})
+    for (BodyFitEnd end : {BodyFitEnd::ConvertedFile, BodyFitEnd::InCopies, BodyFitEnd::UnclearAgain})
         CHECK(body_fit_end_from_name(body_fit_end_name(end)) == end);
     BodyFitCrash still;
     still.end = BodyFitEnd::StillPaused;

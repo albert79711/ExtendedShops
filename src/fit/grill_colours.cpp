@@ -45,22 +45,31 @@ std::unordered_map<uint64_t, Made> g_made; // store << 32 | kit
 std::atomic<uint32_t> g_records{0}, g_answers{0};
 std::atomic<int> g_played_body{0};
 
-// The parts of the grill's base, each drawing `texture`: the record's own parts (lasting memory), nullptr while the
-// base is not in the store.
-const uint8_t* parts_with_texture(uint64_t texture, const uint8_t* base, uint32_t& count)
+// A copy of `record`'s own parts in lasting memory, each drawing `texture` where it is not 0; nullptr when it has
+// none. The record must not keep the game's parts: the store frees them when the outfit that brought the grill goes
+// (a crash in the studio's Grillz tab, 2026-12-18 00:44, right as an outfit was given back while colours of Gold &
+// Pink Bejeweled 2D949F89, the one grill with parts of its own, were previewed).
+const uint8_t* copy_parts(const uint8_t* record, uint64_t texture, uint32_t& count)
 {
     const uint8_t* parts = nullptr;
-    std::memcpy(&count, base + kPartCountAt, 4);
-    std::memcpy(&parts, base + kPartsAt, 8);
+    std::memcpy(&count, record + kPartCountAt, 4);
+    std::memcpy(&parts, record + kPartsAt, 8);
     if (!parts || !count || count > kMaxParts)
         return nullptr;
     uint8_t* const own = lasting_bytes(size_t(count) * kPartSize);
     if (!own)
         return nullptr;
     std::memcpy(own, parts, size_t(count) * kPartSize);
-    for (uint32_t i = 0; i < count; ++i)
+    for (uint32_t i = 0; texture && i < count; ++i)
         std::memcpy(own + size_t(i) * kPartSize + kPartTextureAt, &texture, 8);
     return own;
+}
+
+void set_parts(uint8_t* rec, const uint8_t* parts, uint32_t count)
+{
+    std::memcpy(rec + kPartCountAt, &count, 4);
+    std::memcpy(rec + kPartCountAt + 4, &count, 4);
+    std::memcpy(rec + kPartsAt, &parts, 8);
 }
 
 uint8_t* make_record(const GrillColour& c, const uint8_t* game, const uint8_t* base)
@@ -70,14 +79,19 @@ uint8_t* make_record(const GrillColour& c, const uint8_t* game, const uint8_t* b
     std::memcpy(rec + kKitAt, &c.kit, 4);
     std::memcpy(rec + kTintsAt, &c.tints, 3);
     std::memcpy(rec + kColourFieldAt, &kTintedColourField, 4);
+    uint32_t count = 0;
     if (c.texture) {
-        uint32_t count = 0;
-        const uint8_t* const parts = base ? parts_with_texture(c.texture, base, count) : nullptr;
+        // every part of the base, each in the test's texture
+        const uint8_t* const parts = base ? copy_parts(base, c.texture, count) : nullptr;
         if (!parts)
             return nullptr;
-        std::memcpy(rec + kPartCountAt, &count, 4);
-        std::memcpy(rec + kPartCountAt + 4, &count, 4);
-        std::memcpy(rec + kPartsAt, &parts, 8);
+        set_parts(rec, parts, count);
+    } else if (const uint8_t* const parts = copy_parts(game, 0, count)) {
+        set_parts(rec, parts, count);
+    } else {
+        std::memcpy(&count, game + kPartCountAt, 4);
+        if (count)
+            return nullptr; // parts the mod could not copy: not the game's
     }
     uint8_t* const own = lasting_bytes(kRecordSize);
     if (own) {

@@ -15,6 +15,7 @@
 #include "game/game_image.hpp"
 #include "game/log.hpp"
 #include "game/safe_lock.hpp"
+#include "game/state_file.hpp"
 #include "game/text.hpp"
 
 #include <windows.h>
@@ -110,6 +111,7 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
             StrandCopyState& to = l->strand_state[i];
             to.lods.store(from.lods.load());
             to.lod_count.store(from.lod_count.load());
+            to.partial.store(from.partial.load());
             to.state.store(from.state.load());
         }
     }
@@ -129,7 +131,7 @@ bool registered_now(const CopyEntry& c, uint32_t type)
     if (body_fit_register_copy_file(c.path, c.copy, type) == 0xFFFFFFFF)
         return false;
     if (!g_any_registered.exchange(true))
-        body_fit_guard_note_switch(); // a crash from here on pauses converted styles at the next start
+        body_fit_guard_note_switch(); // a crash while the game loads a copy is told at the next start
     return true;
 }
 
@@ -141,27 +143,15 @@ bool register_strand(const CopyList& l, uint32_t idx, int depth)
     const CopyEntry& c = l.strands[idx];
     if (!registered_now(c, 88)) {
         s.state.store(CopyState::Failed);
+        body_fit_note_missing_file(c.original, c.path);
         log_write(LogLevel::Warn, LogArea::Fit, "FIT-W03",
                   "copies: a strand part copy could not be registered: the part keeps the game's shape",
                   {{"file", c.path}});
         return false;
     }
-    // its LOD parts: the copies of the original's LODs (each converted on its own)
-    uint64_t lods[8];
-    const uint32_t n = strand_lods_of(c.original, lods, 8);
-    if (n) {
-        for (uint32_t i = 0; i < n; ++i) {
-            const auto it = l.strand_of_original[c.rig].find(lods[i]);
-            if (depth == 0 && it != l.strand_of_original[c.rig].end() && it->second != idx &&
-                register_strand(l, it->second, depth + 1))
-                lods[i] = l.strands[it->second].copy;
-        }
-        if (uint64_t* const own = reinterpret_cast<uint64_t*>(lasting_bytes(n * 8))) {
-            std::memcpy(own, lods, n * 8);
-            s.lod_count.store(n);
-            s.lods.store(own, std::memory_order_release);
-        }
-    }
+    // Its LOD parts are asked of the game only when the game itself asks for the copy's LODs (copies_hooks.cpp,
+    // detour_strand_lods): asking for an original's LODs from the mod's tick ended in the game's own int3 (CNF 12-17,
+    // "copies: strand lods of an original", twice).
     s.state.store(CopyState::Ready, std::memory_order_release);
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
     return true;
@@ -213,6 +203,7 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     const uint64_t* const value = asset_value_of(c.original);
     if (!value || !registered_now(c, 4)) {
         s.state.store(CopyState::Failed);
+        body_fit_note_missing_file(c.original, c.path);
         log_write(LogLevel::Warn, LogArea::Fit, "FIT-W03",
                   "copies: a model copy could not be registered: the style keeps the game's shape on this body",
                   {{"file", c.path}, {"why", value ? "the game did not take the file" : "no entry of the original"}});
@@ -273,6 +264,67 @@ std::vector<uint32_t> waiting_models_of(const CopyList& l, uint32_t kit, int rig
     return out;
 }
 
+// The models of the characters' styles that have copies, with when they were last asked for: written to
+// needed_models.txt ("4 <model> <rig>"), whose copies the next game start registers while the save is read
+// (copies_early). g_register_mutex.
+std::unordered_map<uint64_t, uint64_t> g_needed; // model << 2 | rig -> ms
+bool g_needed_dirty = false;
+
+void note_needed_models(const CopyList& l, uint32_t kit, int rig, uint64_t now)
+{
+    std::vector<uint64_t> models;
+    if (!kit || !kit_models(kit, models))
+        return;
+    for (uint64_t m : models)
+        if (l.model_of_original[rig].count(m)) {
+            uint64_t& at = g_needed[(m << 2) | uint64_t(rig)];
+            g_needed_dirty = g_needed_dirty || !at;
+            at = now;
+        }
+}
+
+// g_register_mutex held: every 10 s at most, styles not asked for in 10 minutes left out
+void save_needed_models()
+{
+    static uint64_t saved_at = 0;
+    const uint64_t now = GetTickCount64();
+    if (g_dir_utf8.empty() || now - saved_at < 10000)
+        return;
+    saved_at = now;
+    const size_t before = g_needed.size();
+    std::erase_if(g_needed, [&](const auto& e) { return now - e.second > 600000; });
+    if (!g_needed_dirty && before == g_needed.size())
+        return;
+    g_needed_dirty = false;
+    const std::string path = g_dir_utf8 + "needed_models.txt";
+    if (FILE* f = open_new_version(path)) {
+        fputs("# ExtendedShops: models of the characters' styles with copies (registered at the next game start)\n", f);
+        for (const auto& [key, at] : g_needed)
+            fprintf(f, "4 %016llX %u\n", static_cast<unsigned long long>(key >> 2), unsigned(key & 3));
+        put_new_version(f, path);
+    }
+}
+
+// Strand LODs the game asked for whose copies are not registered yet (original << 2 | rig), any thread
+SafeMutex g_strands_waiting_mutex;
+std::vector<uint64_t> g_strands_waiting;
+
+// g_register_mutex held, game thread
+void register_strands_waiting(const CopyList& l)
+{
+    std::vector<uint64_t> waiting;
+    {
+        std::lock_guard<SafeMutex> g(g_strands_waiting_mutex);
+        waiting.swap(g_strands_waiting);
+    }
+    for (uint64_t key : waiting) {
+        const int rig = int(key & 3);
+        const auto it = l.strand_of_original[rig].find(key >> 2);
+        if (it != l.strand_of_original[rig].end())
+            register_strand(l, it->second, 0);
+    }
+}
+
 void queue_models(const std::vector<uint32_t>& models)
 {
     for (uint32_t m : models)
@@ -302,9 +354,24 @@ void tell_counts()
 
 } // namespace
 
+void note_strand_waiting(uint64_t original, int rig)
+{
+    std::lock_guard<SafeMutex> g(g_strands_waiting_mutex);
+    const uint64_t key = (original << 2) | uint64_t(rig);
+    if (g_strands_waiting.size() < 256 &&
+        std::find(g_strands_waiting.begin(), g_strands_waiting.end(), key) == g_strands_waiting.end())
+        g_strands_waiting.push_back(key);
+}
+
 const CopyList* list_now()
 {
-    return g_on.load(std::memory_order_acquire) ? g_list.load(std::memory_order_acquire) : nullptr;
+    if (!g_on.load(std::memory_order_acquire))
+        return nullptr;
+    if (const CopyList* l = g_list.load(std::memory_order_acquire))
+        return l;
+    // no conversion yet: the own kits still draw the stand-ins (fit/stand_ins.hpp)
+    static const CopyList kNoCopies;
+    return &kNoCopies;
 }
 
 const CopyEntry* CopyList::ready_model(uint64_t model, int rig) const
@@ -330,11 +397,6 @@ bool copies_configure(uintptr_t image_base, void (*log)(const std::string&))
 
 void copies_set_on(bool on) { g_on.store(on && g_base, std::memory_order_release); }
 
-namespace {
-bool g_paused = false; // copies_pause
-} // namespace
-void copies_pause(bool paused) { g_paused = paused; }
-
 void copies_load_list(const std::wstring& file)
 {
     {
@@ -343,13 +405,13 @@ void copies_load_list(const std::wstring& file)
     }
     // the copies of a face set (fit/face_sets.hpp) come first: a copy listed twice keeps its first line
     std::vector<std::string> lines;
-    for (std::string& line : g_paused ? std::vector<std::string>() : face_set_lines())
+    for (std::string& line : face_set_lines())
         if (!std::strncmp(line.c_str(), "copy", 4))
             lines.push_back(std::move(line));
     if (FILE* f = _wfopen(file.c_str(), L"r")) {
         char line[512];
         while (fgets(line, sizeof line, f))
-            if (!g_paused && !std::strncmp(line, "copy", 4))
+            if (!std::strncmp(line, "copy", 4))
                 lines.emplace_back(line);
         fclose(f);
     }
@@ -365,7 +427,7 @@ void copies_load_list(const std::wstring& file)
     char text[220];
     snprintf(text, sizeof text, "%zu model copies and %zu strand part copies listed in converted.txt%s",
              l->models.size(), l->strands.size(),
-             l->models.empty() ? " (no copies: the styles converted for the other body use the original's slot)" : "");
+             l->models.empty() ? " (no copies: the styles converted for the other body show the game's shape)" : "");
     log_line(text);
 }
 
@@ -373,7 +435,7 @@ void copies_add_lines(const std::vector<std::string>& lines)
 {
     std::vector<std::string> mine;
     for (const std::string& x : lines)
-        if (!g_paused && !x.compare(0, 4, "copy"))
+        if (!x.compare(0, 4, "copy"))
             mine.push_back(x);
     if (mine.empty())
         return;
@@ -385,6 +447,15 @@ void copies_add_lines(const std::vector<std::string>& lines)
     g_queued.clear();
     g_worn_waiting.clear();
     log_line(std::to_string(mine.size()) + " copies added by the conversion");
+}
+
+bool copies_copy_is_from_face_set(uint64_t model, int rig)
+{
+    const CopyList* l = g_list.load(std::memory_order_acquire);
+    if (!l || rig < 1 || rig > 2)
+        return false;
+    const auto it = l->model_of_original[rig].find(model);
+    return it != l->model_of_original[rig].end() && l->models[it->second].path.rfind("faces\\", 0) == 0;
 }
 
 bool copies_has_copy(uint64_t model, uint32_t type, int rig)
@@ -408,6 +479,7 @@ void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn)
         if (at && now - at < 5000)
             continue;
         at = now;
+        note_needed_models(*l, kit, rig, now);
         std::vector<uint32_t> models = waiting_models_of(*l, kit, rig);
         if (models.empty())
             continue;
@@ -428,14 +500,14 @@ void copies_prepare_preview(uint32_t kit, int rig)
         register_model(*l, m, 0);
 }
 
-void copies_early(int rig)
+void copies_early()
 {
     static std::atomic<bool> done{false};
     const CopyList* l = list_now();
-    if (!l || l->models.empty() || rig < 1 || rig > 2 || done.exchange(true))
+    if (!l || l->models.empty() || done.exchange(true))
         return;
     start_watch_note("copies: the game reads a saved game (first item definition lookup)");
-    // the slots the characters' styles used last session (body_fit's needed_models.txt: "<type> <hash> <rig>")
+    // the models the characters' styles used last session (save_needed_models: "<type> <hash> <rig>")
     FILE* f = fopen((g_dir_utf8 + "needed_models.txt").c_str(), "r");
     if (!f)
         return;
@@ -477,6 +549,8 @@ void copies_tick()
     }
     for (const auto& [kit, rig] : waiting)
         queue_models(waiting_models_of(*l, kit, rig));
+    save_needed_models();
+    register_strands_waiting(*l);
     if (g_queue.empty() && g_worn_waiting.empty())
         return;
     LARGE_INTEGER t0;

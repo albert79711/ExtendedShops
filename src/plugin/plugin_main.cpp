@@ -41,7 +41,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.1871";
+constexpr const char* kVersion = "1.2.2-dev.1911";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -940,15 +940,6 @@ void read_developer_switches()
     g_price_rows = GetPrivateProfileIntW(L"Developer", L"price_rows", 1, g_ini.c_str()) != 0;
     g_menu_look_fix = GetPrivateProfileIntW(L"Developer", L"menu_look_fix", 1, g_ini.c_str()) != 0;
     g_companion_look = GetPrivateProfileIntW(L"Developer", L"companion_look", 1, g_ini.c_str()) != 0;
-    {
-        // [ExtendedShops] npc_guard (0.32.324, default 1): NPCs of the other body never wear a file fitted for the player
-        int guard = GetPrivateProfileIntW(L"ExtendedShops", L"npc_guard", -1, g_ini.c_str());
-        if (guard < 0) {
-            guard = 1;
-            WritePrivateProfileStringW(L"ExtendedShops", L"npc_guard", L"1", g_ini.c_str());
-        }
-        extshops::kept_styles_set_npc_guard(guard != 0);
-    }
     g_start_refresh = GetPrivateProfileIntW(L"Developer", L"start_refresh", 1, g_ini.c_str()) != 0;
     g_tidy_old_styles = GetPrivateProfileIntW(L"Developer", L"tidy_old_styles", 1, g_ini.c_str()) != 0;
     g_unworn_grillz = GetPrivateProfileIntW(L"Developer", L"unworn_grillz", 1, g_ini.c_str()) != 0;
@@ -1045,59 +1036,26 @@ void configure_layout_research(const extshops::RuleSettings& s)
 // off at the next start instead of crashing again (fit/body_fit_guard.hpp); the ini keeps the player's choice.
 // 1.1.3 (Nico 2026-12-16): only a crash while a converted file was loading switches them off; any other end of the
 // session is told in the small window with what happened, and a pause says how to switch them on again.
-// A crash in the copies' way (per-character copies, fit/copies.hpp) pauses them for this runner until the next release:
-// the styles made for the other body take their converted file in the original's slot instead (CNF 12-17, twice
-// "copies: strand lods of an original", game breakpoint). Converted styles themselves stay on.
-void pause_copies_after_a_crash_in_them(const std::wstring& dir, const extshops::BodyFitCrash& last)
-{
-    const std::wstring file = dir + L"copies_paused.txt";
-    std::string release = kVersion;
-    release = release.substr(0, release.find('-'));
-    // Only while the crashing thread was still inside a copies hook: "came back" means the game crashed after the
-    // hook had returned (CNF 2026-12-18 00:32, the game freeing a template's parts, paused copies for nothing).
-    const bool in_copies_hook = last.last_call.rfind("fit: copies", 0) == 0 &&
-                                last.last_call.find("(the crashing thread)") != std::string::npos &&
-                                last.last_call.find("still running") != std::string::npos;
-    if (last.end != extshops::BodyFitEnd::Clean && in_copies_hook) {
-        if (FILE* f = _wfopen(file.c_str(), L"w")) {
-            std::fprintf(f, "%s\n%s | %s\n", release.c_str(), last.where.c_str(), last.last_call.c_str());
-            std::fclose(f);
-        }
-    }
-    char line[64] = {};
-    if (FILE* f = _wfopen(file.c_str(), L"r")) {
-        std::fgets(line, sizeof line, f);
-        std::fclose(f);
-    }
-    std::string paused_for = line;
-    while (!paused_for.empty() && (paused_for.back() == '\n' || paused_for.back() == '\r'))
-        paused_for.pop_back();
-    if (paused_for.empty())
-        return;
-    if (paused_for != release) {
-        DeleteFileW(file.c_str());
-        return;
-    }
-    extshops::copies_pause(true);
-    extshops::log_warn(extshops::LogArea::Fit, "FIT-W05",
-                       "per-character copies are paused after a crash in them: styles made for the other body use "
-                       "the original's slot until the next release (converter\\copies_paused.txt)",
-                       {{"crash", last.where}});
-}
+// 1.2.2-dev.1911 (Nico): a crash in the copies' way no longer pauses them; the pause file of an older version goes.
+void forget_copies_pause(const std::wstring& dir) { DeleteFileW((dir + L"copies_paused.txt").c_str()); }
 
 void pause_body_fit_after_a_crash()
 {
     const std::wstring dir = extshops::mod_place(extshops::ModPlace::Converter);
     if (g_hot_reloaded) {
         extshops::body_fit_guard_configure(dir, g_image_base, &log_fit);
-        pause_copies_after_a_crash_in_them(dir, {});
+        forget_copies_pause(dir);
         return;
     }
     const extshops::BodyFitCrash last = extshops::body_fit_guard_start(dir, kVersion, g_image_base, &log_fit);
-    pause_copies_after_a_crash_in_them(dir, last);
+    forget_copies_pause(dir);
     if (last.end == extshops::BodyFitEnd::Clean || g_body_fit == 0)
         return;
     const std::string line = extshops::body_fit_end_log_line(last);
+    if (last.end == extshops::BodyFitEnd::InCopies) { // only logged (Nico 2026-12-18)
+        extshops::log_warn(extshops::LogArea::Fit, "FIT-W06", "body fit: " + line);
+        return;
+    }
     const std::string message = extshops::body_fit_end_message(last);
     if (!extshops::body_fit_end_pauses(last.end)) {
         extshops::log_warn(extshops::LogArea::Fit, "FIT-W04", "body fit: " + line);

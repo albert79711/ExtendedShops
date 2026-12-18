@@ -391,14 +391,11 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
     // slot lets go some time: both are looked at again while the tile is focused
     c.done = fit == KitFit::Fits || fit == KitFit::NotForBody;
-    constexpr uint64_t kPreviewSwapMs = 1500; // the tile's look puts the fitted files on first
     std::string text;
     if (fit == KitFit::NotForBody)
         text = "Not fitted to this body yet: this style may look broken.";
     else if (fit == KitFit::NotForFace)
         text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
-    else if (fit == KitFit::OldShape && now - c.since_ms > kPreviewSwapMs)
-        text = "Fitted, but the game still shows the old shape: it changes once the game lets go of it.";
     if (text.empty()) {
         take_down_unfitted_notice(c);
         return;

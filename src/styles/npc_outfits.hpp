@@ -46,11 +46,6 @@ bool npc_kit_has_model(uint32_t kit);
 void npc_outfit_wanted(uint32_t kit);
 // The same for the style a shop previews (the tile the player is on): its outfit is asked for before the others.
 void npc_outfit_wanted_first(uint32_t kit);
-// The outfit of the model that brings the kit is given back for ms and not asked for again meanwhile
-// (a kept style's outfit holds its drawables loaded, so a converted file could never be swapped in). Any thread.
-void npc_outfit_let_go(uint32_t kit, uint32_t ms);
-// All outfits the mod asked for are given back for ms (a character switch), then asked for again
-void npc_outfits_let_go_all(uint32_t ms);
 
 // Where the mod keeps its files (held_outfits.txt). Before the first tick.
 void npc_outfits_configure(const std::wstring& dir);

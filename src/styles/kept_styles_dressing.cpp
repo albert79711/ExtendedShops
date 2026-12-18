@@ -209,24 +209,6 @@ size_t just_taken_off_take_over(const std::vector<uint64_t>& in)
                                     now + std::min<uint64_t>(in[i + 2], 5000)});
     return n;
 }
-namespace kept_styles_parts {
-
-// Kept styles parked off a ped (per ped model) until their slots took the fitted file: every "which kept
-// styles should the ped wear" answer leaves them out (filter_by_save). Before, the dressing that followed the
-// take-off put the kept style straight back into the same look, so the parking never took anything off.
-SafeMutex g_parked_mutex;
-
-std::unordered_map<uint32_t, std::vector<uint32_t>> g_parked_now;
-
-void set_parked(uint32_t model, const std::vector<uint32_t>& kits)
-{
-    std::lock_guard<SafeMutex> g(g_parked_mutex);
-    if (kits.empty())
-        g_parked_now.erase(model);
-    else
-        g_parked_now[model] = kits;
-}
-} // namespace kept_styles_parts
 
 // Kits the next dressing puts into the look besides the kept styles (the player's own hair back after the tied-back
 // hair of the studio's Head & Neck reached the player). Script thread only.
@@ -280,9 +262,9 @@ std::unordered_map<uint32_t, std::vector<uint32_t>> g_not_held; // per model: ke
 
 namespace kept_styles_parts {
 
-// Bought styles a stand-in took out of the inventory while they were parked (the game books a hairstyle that is put
-// on into the hair slot, and the bought one drops to count 0): they are booked back, and until the inventory holds
-// them again they count as held, so the dressing that puts them back does not leave them out.
+// Bought styles booked back into the inventory after the random look (book_kept_styles_not_held; the game books a
+// hairstyle only once it is worn): until the inventory holds them again they count as held, so the dressing that
+// puts them back does not leave them out.
 SafeMutex g_booked_back_mutex;
 
 std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back; // per model: kits, until
@@ -303,13 +285,6 @@ namespace kept_styles_parts {
 
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
 {
-    {
-        std::lock_guard<SafeMutex> g(g_parked_mutex);
-        if (const auto it = g_parked_now.find(model); it != g_parked_now.end())
-            std::erase_if(kits, [&](uint32_t k) {
-                return std::find(it->second.begin(), it->second.end(), k) != it->second.end();
-            });
-    }
     const uint32_t inv = inventory_of_model(model);
     if (!inv || kits.empty())
         return;
@@ -692,7 +667,7 @@ size_t fit_base_face_kits_to_look(uint32_t coll, uint32_t model, const std::vect
 // Pieces the player wears that the kit store no longer holds (another mod's outfit, e.g. Modmee's "keep current
 // clothing" after a look of another person, let go of its memory) are still drawn, but a look loaded anew leaves them
 // out: Jason went naked at the mod's next dressing and that look went into his stored outfit (Nico 2026-12-17,
-// shirt D79C53C7, trousers CEFAA225 and hair BFE8C7D1 of Drequan's look). Like the NPC guard, the look is then left
+// shirt D79C53C7, trousers CEFAA225 and hair BFE8C7D1 of Drequan's look). Like the NPC dressing, the look is then left
 // as it is until the game dresses the player itself.
 bool look_load_would_lose_worn_kits(const std::vector<uint32_t>& on_ped, const std::vector<uint32_t>& take_off)
 {

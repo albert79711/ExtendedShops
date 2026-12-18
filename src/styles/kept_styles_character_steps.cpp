@@ -21,88 +21,6 @@ namespace extshops {
 
 using namespace kept_styles_parts;
 
-namespace kept_styles_parts {
-
-// 0.32.360 (Nico 23:39 "also Jason in the wheel"): the same for the other character's ped standing by. Their
-// kept styles stream the files fitted for them (body_fit g_comp), but a slot the game loaded first, or a
-// file fitted anew in this session, kept the old shape for good: nothing ever took the style off that ped.
-bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t model)
-{
-    static std::vector<uint32_t> cparked;
-    static uint64_t cparked_at = 0, clooked = 0;
-    static uint32_t cmodel = 0;
-    static std::unordered_map<uint32_t, int> ctries;
-    static uint32_t ctries_of_switch = 0;
-    const uint64_t now = GetTickCount64();
-    const bool comp_ok = g_companion.valid() && g_companion_model && g_companion_model != model &&
-                         entity_model(host, g_companion) == g_companion_model;
-    if (!cparked.empty() && (!comp_ok || cmodel != g_companion_model || g_in_loading)) {
-        set_parked(cmodel, {});
-        cparked.clear();
-    }
-    if (ctries_of_switch != g_switches.load(std::memory_order_relaxed)) {
-        ctries_of_switch = g_switches.load(std::memory_order_relaxed);
-        ctries.clear();
-    }
-    // 1.1.0-dev.120: also in a shop when that ped holds a model the played character wears or looks at (one slot
-    // for both: the barber showed Jason's French Crop with the file fitted to Lucia's head while she kept it too)
-    if (comp_ok && g_state == Dress::Idle && (!shop_menu_open() || body_fit_companion_shares_slots()) &&
-        !g_in_loading && !g_companion_due) {
-        if (cparked.empty() && now - clooked > 3000) {
-            clooked = now;
-            std::vector<uint32_t> theirs;
-            {
-                std::lock_guard<SafeMutex> g(g_mutex);
-                if (const auto it = g_kept.find(g_companion_model); it != g_kept.end())
-                    theirs = it->second;
-            }
-            {
-                std::vector<uint32_t> on, parts;
-                if (ped_worn_kits(g_companion, on, parts))
-                    for (uint32_t k : on)
-                        if (std::find(theirs.begin(), theirs.end(), k) == theirs.end())
-                            theirs.push_back(k);
-            }
-            for (uint32_t kit : body_fit_companion_stuck_kits(theirs))
-                if (ctries[kit]++ < 3)
-                    cparked.push_back(kit);
-            if (!cparked.empty()) {
-                cparked_at = now;
-                cmodel = g_companion_model;
-                set_parked(cmodel, cparked);
-                for (uint32_t kit : cparked) {
-                    take_style_off_ped(g_companion, kit);
-                    npc_outfit_let_go(kit, 12000);
-                }
-                g_take_off.insert(g_take_off.end(), cparked.begin(), cparked.end());
-                log("body fit: %zu styles of the other character's ped (first %08X) still show the old shape: off "
-                    "until the game let go of their models",
-                    cparked.size(), cparked[0]);
-                start_dressing(g_companion, g_companion_model, true);
-                return true;
-            }
-        } else if (!cparked.empty() && now - cparked_at > 2500 &&
-                   (!body_fit_companion_any_stuck() || now - cparked_at > 15000)) {
-            const bool stuck = body_fit_companion_any_stuck();
-            log("body fit: the other character's %zu styles are put on again after %.1f s (%s)", cparked.size(),
-                double(now - cparked_at) / 1000.0, stuck ? "some slots still busy" : "fitted files in");
-            if (!stuck)
-                for (uint32_t kit : cparked)
-                    ctries.erase(kit);
-            set_parked(cmodel, {});
-            // back on in this dressing (a style that is not on the kept list would stay off otherwise)
-            g_put_on_extra.insert(g_put_on_extra.end(), cparked.begin(), cparked.end());
-            cparked.clear();
-            clooked = now;
-            start_dressing(g_companion, g_companion_model, true);
-            portrait_refresh_redraw(1);
-            return true;
-        }
-    }
-    return false;
-}
-} // namespace kept_styles_parts
-
 namespace {
 
 // 1.1.3: the per-character copies of what both characters keep and the played one wears (fit/copies.hpp); worn
@@ -124,9 +42,8 @@ void want_copies_of_both_characters(uint32_t model, const std::vector<uint32_t>&
 
 namespace kept_styles_parts {
 
-// The other character's kept styles (the companion beside the played one) stream their own
-// character's converted files
-void tell_body_fit_both_characters_styles(uint32_t model)
+// The copies of both characters' kept styles (the companion beside the played one wears theirs)
+void tell_copies_both_characters_styles(uint32_t model)
 {
     static uint64_t comp_at = 0;
     const uint64_t now = GetTickCount64();
@@ -155,180 +72,13 @@ void tell_body_fit_both_characters_styles(uint32_t model)
         for (uint32_t k : g_companion_worn)
             if (std::find(theirs.begin(), theirs.end(), k) == theirs.end())
                 theirs.push_back(k);
-        body_fit_set_companion_kits(theirs, mine);
+        body_fit_set_played_kept(mine);
         want_copies_of_both_characters(model, mine, theirs);
-        if (body_fit_companion_refit() && g_companion.valid() && !g_companion_due) {
-            g_companion_due = now + 500;
-            g_companion_tries = std::max(g_companion_tries, 1);
-        }
     }
 }
 } // namespace kept_styles_parts
 
-namespace {
-
-// In a shop the parking above is off, so a style shown in the preview kept the OLD shape after
-// its repair / conversion finished (Nico 23:27: "the new versions are not put on the shop ped"). The held
-// styles come off the preview; once the game let go of the slots (or after 8 s) the menu hops off the tile
-// and back, and the shop shows the style anew with the new file. At most twice per style and session.
-// The other character's ped wears a kit on the slots a preview needs: it lets go, and its next dressing (in about
-// 4 s) puts the kept style back on, then with the played character's file (a model has one slot for both)
-bool take_shared_style_off_other_character(uint32_t kit)
-{
-    if (!kit || !g_companion.valid())
-        return false;
-    take_style_off_ped(g_companion, kit);
-    npc_outfit_let_go(kit, 6000);
-    g_companion_due = GetTickCount64() + 4000;
-    g_companion_tries = std::max(g_companion_tries, 1);
-    return true;
-}
-
-// 1.1.0-dev.143: the barber builds all tiles of a page at once, and the game keeps the far-away detail and _full
-// parts of each loaded with the old file. Their busy report came then (log 2026-12-15 18:06:05, 20 beards in 0.1 s)
-// and was dropped as nobody looked at those tiles yet; seconds later beard 30786CF3 was looked at with three parts
-// still the male shape (Nico 18:07: moustache as a thin bar in front of the lip, chin too high). The tile looked at
-// is asked again here, once it has been shown for 1.5 s.
-void note_old_parts_of_tile_looked_at(EntityHandle ped)
-{
-    static uint32_t asked = 0;
-    static uint64_t asked_ms = 0;
-    if (g_busy_preview.kit || ms_since_last_preview() < 1500)
-        return;
-    const std::vector<uint32_t> looked_at = body_fit_last_previewed();
-    if (looked_at.empty())
-        return;
-    const uint64_t now = GetTickCount64();
-    if (looked_at.front() == asked && now - asked_ms < 3000)
-        return;
-    asked = looked_at.front();
-    asked_ms = now;
-    std::vector<size_t> slots;
-    if (!body_fit_kit_unswapped_slots(asked, slots))
-        return;
-    const EntityHandle copy = shop_ped();
-    shop_priority_note_busy_slots(asked, slots);
-    g_busy_preview = {asked, std::move(slots), copy.valid() ? copy : ped, 0};
-}
-
-// The held style back on the player who wore it (bought, kept): out of the parked list, into the next dressing
-void put_held_style_back_on_player(EntityHandle ped, uint32_t model, std::vector<uint32_t>& off_player)
-{
-    if (off_player.empty())
-        return;
-    set_parked(model, {});
-    g_put_on_extra.insert(g_put_on_extra.end(), off_player.begin(), off_player.end());
-    off_player.clear();
-    if (g_state == Dress::Idle)
-        start_dressing(ped, model, true);
-}
-} // namespace
-
 namespace kept_styles_parts {
-
-void show_refitted_style_in_shop_preview(EntityHandle ped, uint32_t model)
-{
-    static std::vector<uint32_t> held;
-    static uint64_t held_at = 0, looked = 0;
-    static std::unordered_map<uint32_t, int> tries;
-    const uint64_t now = GetTickCount64();
-    static uint32_t tries_of_switch = 0;
-    if (tries_of_switch != g_switches.load(std::memory_order_relaxed)) {
-        tries_of_switch = g_switches.load(std::memory_order_relaxed);
-        tries.clear(); // Per switch, not per session
-    }
-    static std::vector<size_t> held_slots;   // 1.1.0-dev.101: the busy slots of a held preview (empty: stuck kits)
-    static std::vector<uint32_t> off_player; // 1.1.0-dev.188: held styles the player wore too (bought in this visit)
-    g_preview_held = !held.empty();
-    if (held.empty() && shop_menu_open() && !g_in_loading)
-        note_old_parts_of_tile_looked_at(ped);
-    // While a style is held off the preview, nothing is previewed: after 8 s of that shop_menu_open() said "closed"
-    // and the held style was dropped without being shown again, so the player stood bald on the tile (Nico
-    // 2026-12-15 18:36, NPC Hairstyle 181 = 28CA57AA held at 18:36:19, never back). The shop's ped decides then.
-    const bool in_shop = held.empty() ? shop_menu_open() : shop_menu_open_for_guard();
-    if (!in_shop || g_in_loading) {
-        held.clear();
-        held_slots.clear();
-        g_busy_preview = {};
-        put_held_style_back_on_player(ped, model, off_player);
-    } else if (held.empty() && g_busy_preview.kit && ms_since_last_preview() >= 1500) {
-        // Not tied to an idle dressing: in a barber it was rarely idle while a tile was looked at
-        BusyPreview busy = std::move(g_busy_preview);
-        g_busy_preview = {};
-        const std::vector<uint32_t> looked_at = body_fit_last_previewed();
-        // Only while that tile is still the one looked at: a style already scrolled past is no longer shown
-        if (std::find(looked_at.begin(), looked_at.end(), busy.kit) != looked_at.end() && tries[busy.kit] < 2) {
-            ++tries[busy.kit];
-            held = {busy.kit};
-            held_slots = std::move(busy.slots);
-            held_at = now;
-            take_style_off_ped(busy.wearer, busy.kit);
-            // 1.1.0-dev.188: a style bought in this visit is worn by the player as well as by the barber's preview
-            // ped ("worn by: player ...; shop ped ..." 21:08:28): off one of them, the other still held its parts
-            std::vector<uint32_t> on, parts;
-            if (!(busy.wearer == ped) && ped_worn_kits(ped, on, parts) && wears(on, parts, busy.kit)) {
-                take_style_off_ped(ped, busy.kit);
-                off_player = {busy.kit};
-                set_parked(model, off_player); // the kept dressing leaves it out until it goes back
-            }
-            npc_outfit_let_go(busy.kit, 6000);
-            const bool off_other = take_shared_style_off_other_character(busy.other_character_kit);
-            log("body fit: the shop preview shows %08X with %zu parts the game still held with the old shape: taken "
-                "off the preview%s%s, shown again once the fitted files are in",
-                busy.kit, held_slots.size(), off_player.empty() ? "" : " and off the player",
-                off_other ? " and off the other character's ped (same model, it gets the played character's file)"
-                          : "");
-        }
-    } else if (held.empty()) {
-        if (g_state == Dress::Idle && now - looked > 1000 && ms_since_last_preview() >= 1500) {
-            looked = now;
-            // 1.1.0-dev.71: a barber shows the preview on a ped of its own, not on the player: the styles held
-            // with the old shape there were never seen (log 2026-12-15 09:14, "worn by: shop ped", beards on
-            // Lucia 1-2 cm too high for the whole visit)
-            const EntityHandle copy = shop_ped();
-            const bool on_copy = copy.valid() && !(copy == ped);
-            std::vector<uint32_t> stuck = body_fit_stuck_kits(ped);
-            EntityHandle wearer = ped;
-            if (stuck.empty() && on_copy) {
-                stuck = body_fit_stuck_kits(copy);
-                wearer = copy;
-            }
-            for (uint32_t kit : stuck)
-                if (tries[kit] < 2) {
-                    ++tries[kit];
-                    held.push_back(kit);
-                }
-            if (!held.empty()) {
-                held_at = now;
-                for (uint32_t kit : held) {
-                    take_style_off_ped(wearer, kit);
-                    npc_outfit_let_go(kit, 6000);
-                }
-                log("body fit: the shop preview holds %zu styles whose file was fitted anew (first %08X): taken off "
-                    "the preview, shown again once the new file is in",
-                    held.size(), held[0]);
-            }
-        }
-    } else if (const bool files_in = held_slots.empty() ? !body_fit_any_stuck() : body_fit_slots_swapped(held_slots);
-               now - held_at > 1200 &&
-               ((files_in && std::all_of(held.begin(), held.end(), kit_in_store_now)) || now - held_at > 10000)) {
-        // 1.1.0-dev.71: also once the let-go NPC outfits brought the kits back (asked again after 6 s): a hop
-        // before that showed a tile whose kit was not in the store
-        log("body fit: shop preview shown again (%s)", files_in ? "new files in" : "some slots still busy");
-        // Still busy after the whole wait: the game holds those slots for the shop itself (the barber builds the
-        // looks of the tiles around, both variants of 181 at 18:36), so a second hold only leaves the player bald
-        // again for 10 s (18:36:17 shown, 18:36:19 held again). Such a style is shown with the old shape.
-        if (!files_in)
-            for (uint32_t kit : held)
-                tries[kit] = 2;
-        held.clear();
-        held_slots.clear();
-        g_preview_held = false;
-        put_held_style_back_on_player(ped, model, off_player);
-        looked = now;
-        menu_rehop(true); // the menu is open: nothing was previewed while the style was held
-    }
-}
 
 // A ped the scripts dress that is not the player's own model is not a shop's copy of the player (the other
 // character standing by, a companion): its look is not the mod's.
@@ -697,11 +447,10 @@ void find_companion_after_hot_reload(const vise::Host& host, uint32_t model)
     }
 }
 
-// A kept style of the other character came back into the kit store after it had left (the body
-// fit gives an NPC outfit back for a slot swap, an NPC nearby that brought it went away): the ped standing
-// by wore it meanwhile without its model (Nico 17:59: Lucia bald beside Jason after a game start, in the
-// world and in the wheel, until he switched to her; log 17:58:04 her hair 062C9306 left the store with
-// the outfit given back for Jason's parked style, 17:58:12 it came back, nothing dressed her again).
+// A kept style of the other character came back into the kit store after it had left (an NPC outfit that
+// brought it was given back, an NPC nearby went away): the ped standing by wore it meanwhile without its
+// model (Nico 17:59: Lucia bald beside Jason after a game start, in the world and in the wheel, until he
+// switched to her; her hair 062C9306 left the store with an outfit, came back 8 s later, nothing dressed her).
 void redress_companion_when_style_is_back(const vise::Host& host, uint32_t model)
 {
     std::vector<uint32_t> back;
@@ -903,24 +652,15 @@ void log_styles_left_off(EntityHandle ped, const std::vector<uint32_t>& missing)
 
 namespace kept_styles_parts {
 
-// A moment after the mod dressed the player, once: a kept style whose converted model did not load goes on again
-// with the normal fit, a hairstyle the load lost goes on again, a bare head gets the own hairstyle. Nothing here
-// runs on a timer (Nico 2026-12-15: no check whether our styles are still on, for other mods' sake).
+// A moment after the mod dressed the player, once: a hairstyle the load lost goes on again, a bare head gets the own
+// hairstyle. Nothing here runs on a timer (Nico 2026-12-15: no check whether our styles are still on, for other
+// mods' sake).
 bool check_look_after_dressing(EntityHandle ped, uint32_t model)
 {
     if (!g_verify_at || GetTickCount64() < g_verify_at)
         return false;
     g_verify_at = 0;
     const std::vector<uint32_t> missing = missing_kept_styles(ped, model);
-    bool refit = false;
-    for (uint32_t kit : missing)
-        refit = body_fit_style_missing(kit) || refit; // each kit falls back to the normal fit only once
-    if (refit) {
-        log("kept NPC styles: a converted model did not load, dressed again with the normal fit");
-        g_dress_why = "taken-off";
-        start_dressing(ped, model);
-        return true;
-    }
     if (!missing.empty())
         log_styles_left_off(ped, missing);
     take_off_removed_styles_again(ped, model);

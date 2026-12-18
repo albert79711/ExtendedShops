@@ -834,19 +834,18 @@ void shot_panel_press(uint16_t pressed); // pad thread: buttons that went down w
 bool shot_panel_keyboard(bool toggle, bool (*down)(int vk));
 void shot_panel_tick(const vise::Host& host); // script thread
 void mouth_tick(const vise::Host& host, EntityHandle ped, bool in_game);
-struct GuardJob {
+// One dressing of an NPC (kept_styles_npc_dressing.cpp): a copy of its look with put_on in and take_off out
+struct NpcDressJob {
     EntityHandle ped{};
-    uint32_t bad = 0, stand_in = 0, coll = 0;
+    uint32_t bad = 0, stand_in = 0, coll = 0; // the kit taken off, the kit put on, the collection of the copy
     OutfitRequest req{};
     bool have_req = false, applied = false;
     uint64_t since = 0, check_at = 0; // check_at: the game works the apply and the removal off a moment later
-    const char* why = nullptr;        // set for a job of the barber's priority (its own log line)
+    const char* why = nullptr;        // who asked (its log line)
     // dev.189 (Nico 2026-12-15: a topless NPC in the barber): the kits the NPC wore before, the rivals of the
-    // stand-in taken out of the copy on purpose, and for a job that puts lost kits back, those kits
+    // kit put on taken out of the copy on purpose, and for a job that puts lost kits back, those kits
     std::vector<uint32_t> before, taken_on_purpose, put_back;
 };
-// kept_styles.cpp: the NPC guard's parts the barber's priority uses (kept_styles_shop_priority.cpp)
-bool npc_guard_on();
 uint32_t entity_model(const vise::Host& host, EntityHandle e); // ENTITY::GET_ENTITY_MODEL
 // The kept styles the player does not wear right now (none when all are on or it cannot be told). Script thread.
 std::vector<uint32_t> missing_kept_styles(EntityHandle ped, uint32_t model);
@@ -856,21 +855,15 @@ void note_player_look_event(const char* what, const char* by);
 void forget_look_baseline();
 void explain_lost_styles(const vise::Host& host, EntityHandle ped, uint32_t model, bool loading);
 int npc_body(const vise::Host& host, EntityHandle ped); // 2 male, 1 female, 0 not a human ped
-uint32_t npc_stand_in(uint32_t kit, int body, EntityHandle ped, const std::vector<size_t>& avoid_slots);
 // The kits of `worn` (other than `leaving`) the game's kit store does not hold: a copy of the ped's look applied to it
 // would lose them (an NPC's own clothes or head can be such kits). Asks the game for each kit.
 std::vector<uint32_t> kits_a_look_copy_would_lose(const std::vector<uint32_t>& worn, uint32_t leaving);
-// Queue a dressing of an NPC through the guard's one job: put_on goes on, take_off (may be 0) comes off. False:
-// the guard is busy with another job (ask again next tick).
-bool npc_guard_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);
-// kept_styles_shop_priority.cpp
-void shop_priority_note_busy_slots(uint32_t kit, const std::vector<size_t>& slots);
-void shop_priority_tick(const vise::Host& host, EntityHandle player, uint32_t model);
-void shop_priority_walk_tick(const vise::Host& host);            // every tick: the walk over the ped pool
-void shop_priority_hand_over(std::vector<uint64_t>& out);        // hot reload: the NPCs changed in this visit
-size_t shop_priority_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-void tied_hair_hand_over(std::vector<uint64_t>& out);            // hot reload: own hair and tie state of a studio visit
-size_t tied_hair_take_over(const std::vector<uint64_t>& in);     // ... taken over, returns the own hair kits known
+// Queue a dressing of an NPC through the one job: put_on goes on, take_off (may be 0) comes off. False: another job
+// runs (ask again next tick).
+bool npc_dress(EntityHandle ped, uint32_t take_off, uint32_t put_on, const char* why);
+void npc_dressing_tick();                                    // works the job off
+void tied_hair_hand_over(std::vector<uint64_t>& out);        // hot reload: own hair and tie state of a studio visit
+size_t tied_hair_take_over(const std::vector<uint64_t>& in); // ... taken over, returns the own hair kits known
 bool is_tied_back_hairstyle(uint32_t model, const std::vector<uint32_t>& kits); // the studio's tie-back hair
 void remove_preview_hand_over(std::vector<uint64_t>& out);        // hot reload: what a remove tile's preview took off
 size_t remove_preview_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many kits
@@ -880,10 +873,6 @@ void just_taken_off_hand_over(std::vector<uint64_t>& out);        // hot reload:
 size_t just_taken_off_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
 void worn_before_visit_hand_over(std::vector<uint64_t>& out);     // hot reload: the look worn as the shop visit began
 size_t worn_before_visit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
-struct RigKit {
-    uint32_t kit, cat;
-    uint8_t rig;
-};
 bool describe_style(uint32_t key, AppearanceItem& out);
 const char* random_what_name(RandomWhat w);
 void kept_styles_random_mode(bool on);
@@ -916,7 +905,7 @@ namespace extshops::kept_styles_parts {
 
 extern std::atomic<bool> g_loading_now;
 extern std::atomic<bool> g_other_char_dressing;
-extern std::atomic<bool> g_npc_guard_dressing;
+extern std::atomic<bool> g_npc_dressing;
 void save_locked();
 // The mod API's view (kept_styles_mod_api.cpp): the bought styles a dressing worked out for this save, and a change of
 // the kept lists; both move the API's change count.
@@ -943,9 +932,6 @@ extern double g_start_wait;
 extern bool g_after_load;
 extern std::string g_left_off_line;
 void forget_styles_left_off();
-extern SafeMutex g_parked_mutex;
-extern std::unordered_map<uint32_t, std::vector<uint32_t>> g_parked_now;
-void set_parked(uint32_t model, const std::vector<uint32_t>& kits);
 extern SafeMutex g_booked_back_mutex;
 extern std::unordered_map<uint32_t, std::pair<std::vector<uint32_t>, uint64_t>> g_booked_back;
 void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell);
@@ -982,29 +968,7 @@ extern TypeSearch g_use_type_search;
 uint32_t booking_template(uint32_t item);
 void book_next_style();
 void book_probe_tick();
-extern std::atomic<bool> g_npc_guard;
-extern std::optional<GuardJob> g_guard_job;
-extern std::map<uint64_t, std::pair<uint64_t, int>> g_guard_ped_jobs;
-extern std::map<std::pair<uint64_t, uint32_t>, int> g_guard_tries;
-extern std::vector<RigKit> g_rig_kits;
-extern size_t g_guard_fixed;
-
-// 1.1.0-dev.101: a previewed style whose parts the game still held with the old shape (worn by the preview, or by an
-// NPC near that the NPC guard gives a stand-in). show_refitted_style_in_shop_preview takes it off, waits for the
-// fitted files and shows it again. The log of 2026-12-15 13:43-13:51 had 20 such reports and no repair: that one only looked at
-// body_fit_stuck_kits, and only while the dressing was idle.
-struct BusyPreview {
-    uint32_t kit = 0;
-    std::vector<size_t> slots;
-    EntityHandle wearer;
-    // 1.1.0-dev.123: the other character's ped wears a kit on the same slots (Lucia keeps Jason's own French Crop
-    // A0803A27): it must let go as well, or the slot keeps the file fitted to her head
-    uint32_t other_character_kit = 0;
-};
-extern BusyPreview g_busy_preview;
-extern bool g_preview_held;
-void report_who_holds_busy_slots(const vise::Host& host, EntityHandle player);
-void npc_guard_tick(const vise::Host& host, EntityHandle player, uint32_t model);
+extern std::optional<NpcDressJob> g_npc_job;
 void warm_hair_types_after_start();
 void count_down_random_loop(double dt);
 void watch_price_range_research();
@@ -1017,15 +981,11 @@ bool run_dressing_timers(EntityHandle ped, uint32_t model);
 bool tidy_old_makeup_and_nails(uint32_t model);
 bool refresh_look_after_game_start(const vise::Host& host, EntityHandle ped, uint32_t model);
 bool do_what_was_asked(const vise::Host& host, EntityHandle ped, uint32_t model);
-bool convert_probe_step(EntityHandle ped, uint32_t model, double dt);
 bool refit_worn_styles(EntityHandle ped, uint32_t model, double dt);
-bool park_styles_with_old_shape(EntityHandle ped, uint32_t model);
 bool put_own_hair_on_bare_head(EntityHandle ped, uint32_t model);
 bool put_back_hair_lost_in_load(EntityHandle ped, uint32_t model);
 bool unmark_game_hair_beside_kept_hair(uint32_t model);
-bool park_companions_styles_with_old_shape(const vise::Host& host, uint32_t model);
-void tell_body_fit_both_characters_styles(uint32_t model);
-void show_refitted_style_in_shop_preview(EntityHandle ped, uint32_t model);
+void tell_copies_both_characters_styles(uint32_t model);
 void note_other_characters_ped(const vise::Host& host, uint32_t model);
 void take_off_replaced_styles(EntityHandle ped, uint32_t model);
 void clear_styles_the_shop_used_up(EntityHandle ped);

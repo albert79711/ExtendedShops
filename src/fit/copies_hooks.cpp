@@ -8,6 +8,8 @@
 #include "fit/copies_internal.hpp"
 #include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
+#include "fit/stand_ins.hpp"
+#include "fit/body_fit.hpp"
 
 #include "game/game_call_mark.hpp"
 #include "game/game_image.hpp"
@@ -138,14 +140,36 @@ uint8_t* make_own_record(const CopyList& list, uint32_t store, uint32_t kit, int
         own_parts.resize(size_t(count) * kPartSize);
         if (!read_record(reinterpret_cast<const uint8_t*>(parts), own_parts.size(), own_parts.data()))
             return nullptr;
-        for (uint32_t i = 0; i < count; ++i) {
+        const auto model_at = [&](uint32_t i) {
             uint64_t model = 0;
             std::memcpy(&model, own_parts.data() + size_t(i) * kPartSize + 8, 8);
-            if (const CopyEntry* c = list.ready_model(model, rig)) {
-                std::memcpy(own_parts.data() + size_t(i) * kPartSize + 8, &c->copy, 8);
+            return model;
+        };
+        // the hidden head poly follows the other parts of the record (fit/stand_ins.hpp)
+        bool other_body = false;
+        for (uint32_t i = 0; i < count && !other_body; ++i) {
+            const uint64_t model = model_at(i);
+            other_body = is_other_body_part(model, rig, list.model_of_original[rig].count(model) != 0);
+        }
+        for (uint32_t i = 0; i < count; ++i) {
+            const uint64_t model = model_at(i);
+            const bool has_copy = list.model_of_original[rig].count(model) != 0;
+            uint64_t drawn_model = stand_in_model(model, rig, has_copy, other_body);
+            if (!drawn_model && has_copy) {
+                if (const CopyEntry* c = list.ready_model(model, rig))
+                    drawn_model = c->copy;
+                else
+                    waiting = true;
+            }
+            if (drawn_model) {
+                uint8_t* const part = own_parts.data() + size_t(i) * kPartSize;
+                std::memcpy(part + 8, &drawn_model, 8);
+                // a stand-in grill drawn with the other body's material set draws black: its own set
+                uint64_t material = 0, set[3];
+                std::memcpy(&material, part + 0x10, 8);
+                if (drawn_model != model && body_fit_grill_real_set(drawn_model, material, set))
+                    std::memcpy(part + 0x10, set, sizeof set);
                 drawn = true;
-            } else if (list.model_of_original[rig].count(model)) {
-                waiting = true;
             }
         }
     }
@@ -322,21 +346,81 @@ uint8_t* detour_model_data(uint64_t hash, uint32_t flags)
     return g_orig_model_data(hash, flags);
 }
 
+// A copy's LODs are the original's LODs, each replaced by its own copy where that is ready. Learned here, inside the
+// game's own call (the mod asking for an original's LODs from its tick ended in the game's int3, CNF 12-17); kept
+// once every LOD that has a copy is ready, until then made anew at each ask while the tick registers the missing ones.
+bool answer_copy_lods(const CopyList& list, uint32_t idx, StrandLodList* out)
+{
+    StrandCopyState& s = list.strand_state[idx];
+    if (uint64_t* const lods = s.lods.load(std::memory_order_acquire)) {
+        g_counts.lods.fetch_add(1, std::memory_order_relaxed);
+        out->items = lods;
+        out->count = s.lod_count.load(std::memory_order_relaxed);
+        out->pad = 0;
+        return true;
+    }
+    const CopyEntry& c = list.strands[idx];
+    StrandLodList game{};
+    g_orig_strand_lods(&game, c.original);
+    if (!game.count || !game.items)
+        return false;
+    uint64_t lods[8];
+    const uint32_t n = std::min<uint32_t>(game.count, 8);
+    if (!read_record(reinterpret_cast<const uint8_t*>(game.items), n * 8, lods))
+        return false;
+    bool all_ready = true;
+    for (uint32_t i = 0; i < n; ++i) {
+        const auto it = list.strand_of_original[c.rig].find(lods[i]);
+        if (it == list.strand_of_original[c.rig].end() || it->second == idx)
+            continue;
+        const CopyState state = list.strand_state[it->second].state.load(std::memory_order_acquire);
+        if (state == CopyState::Ready)
+            lods[i] = list.strands[it->second].copy;
+        else if (state == CopyState::NotYet) {
+            all_ready = false;
+            note_strand_waiting(lods[i], c.rig);
+        }
+    }
+    uint64_t* own = nullptr;
+    if (all_ready) {
+        own = reinterpret_cast<uint64_t*>(lasting_bytes(n * 8));
+        if (!own)
+            return false;
+        std::memcpy(own, lods, n * 8);
+        s.lod_count.store(n, std::memory_order_relaxed);
+        uint64_t* expected = nullptr;
+        if (!s.lods.compare_exchange_strong(expected, own, std::memory_order_acq_rel))
+            own = expected; // another thread was first
+    } else {
+        // one buffer per strand while it waits (each ask would leave new memory behind otherwise)
+        own = s.partial.load(std::memory_order_acquire);
+        if (!own) {
+            uint64_t* const made = reinterpret_cast<uint64_t*>(lasting_bytes(8 * 8));
+            if (!made)
+                return false;
+            std::memcpy(made, lods, n * 8);
+            uint64_t* expected = nullptr;
+            own = s.partial.compare_exchange_strong(expected, made, std::memory_order_acq_rel) ? made : expected;
+        }
+        for (uint32_t i = 0; i < n; ++i)
+            reinterpret_cast<std::atomic<uint64_t>*>(own + i)->store(lods[i], std::memory_order_relaxed);
+    }
+    g_counts.lods.fetch_add(1, std::memory_order_relaxed);
+    out->items = own;
+    out->count = n;
+    out->pad = 0;
+    return true;
+}
+
 void detour_strand_lods(StrandLodList* out, uint64_t hash)
 {
     GameCallMark mark("fit", "copies: strand lods");
     if (const CopyList* list = list_now()) {
         const auto it = list->strand_of_copy.find(hash);
-        if (it != list->strand_of_copy.end()) {
-            const StrandCopyState& s = list->strand_state[it->second];
-            if (uint64_t* const lods = s.lods.load(std::memory_order_acquire)) {
-                g_counts.lods.fetch_add(1, std::memory_order_relaxed);
-                out->items = lods;
-                out->count = s.lod_count.load(std::memory_order_relaxed);
-                out->pad = 0;
-                return;
-            }
-        }
+        if (it != list->strand_of_copy.end() &&
+            list->strand_state[it->second].state.load(std::memory_order_acquire) == CopyState::Ready &&
+            answer_copy_lods(*list, it->second, out))
+            return;
     }
     g_orig_strand_lods(out, hash);
 }
@@ -352,7 +436,7 @@ uint8_t* detour_kit_lookup(uint32_t store, uint32_t hash)
     if (found)
         return found;
     const CopyList* list = list_now();
-    if (!list || list->models.empty())
+    if (!list)
         return found;
     store &= 0xFF;
     for (int rig = 1; rig <= 2; ++rig) {
@@ -382,7 +466,7 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     GameCallMark mark("fit", "copies: fill kit object");
     uint32_t own = 0;
     if (t_look)
-        if (const CopyList* list = list_now(); list && !list->models.empty())
+        if (const CopyList* list = list_now())
             if (const int rig = rig_of_look(t_look))
                 own = own_kit_for(*list, store & 0xFF, kit, rig);
     if (!own)
@@ -415,19 +499,6 @@ uint8_t* model_data_of(uint64_t model)
 {
     GameCallMark mark("fit", "copies: model data of an original");
     return game_fn(g_orig_model_data, kModelDataRva)(model, 0);
-}
-
-uint32_t strand_lods_of(uint64_t strand, uint64_t* out, uint32_t room)
-{
-    StrandLodList list{};
-    {
-        GameCallMark mark("fit", "copies: strand lods of an original");
-        game_fn(g_orig_strand_lods, kStrandLodsRva)(&list, strand);
-    }
-    const uint32_t n = std::min(list.count, room);
-    if (!n || !list.items || !read_record(reinterpret_cast<const uint8_t*>(list.items), n * 8, out))
-        return 0;
-    return n;
 }
 
 void note_kit_waiting(uint32_t kit, int rig)
@@ -533,9 +604,10 @@ uint32_t copies_game_kit_of(uint32_t kit)
         if (const auto it = g_own_names.find(kit); it != g_own_names.end())
             return it->second;
     }
-    // made by the copy of the mod before a hot reload: the game's kit is in the store and has copies for the body
+    // made by the copy of the mod before a hot reload: the game's kit is in the store and has copies or stand-ins for
+    // the body
     const CopyList* list = list_now();
-    if (!list || list->models.empty() || !g_base)
+    if (!list || !g_base)
         return 0;
     for (int rig = 1; rig <= 2; ++rig) {
         const uint32_t game = kit ^ kOwnKitBits[rig];
@@ -543,7 +615,7 @@ uint32_t copies_game_kit_of(uint32_t kit)
         if (!kit_models(game, models))
             continue;
         for (uint64_t m : models)
-            if (list->model_of_original[rig].count(m))
+            if (list->model_of_original[rig].count(m) || stand_in_model(m, rig, false, true))
                 return game;
     }
     return 0;

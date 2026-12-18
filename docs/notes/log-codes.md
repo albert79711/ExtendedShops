@@ -31,7 +31,7 @@ The same table is in `src/game/log_codes.hpp`.
 | `STYL-W08` | a style was not taken into the inventory place the game named: booked by its pathset instead | the game refused the place (the style is held, but may not be worn after a load) | `src/styles/kept_styles.cpp` |
 | `STYL-W09` | the scripts' use record type was not found in the game's memory | the save's scripts were not up yet; a removed style stays in the inventory until a shop shows the record | `src/styles/kept_styles.cpp` |
 | `STYL-W10` | a removed style could not be taken out of the inventory | the use record type is not known yet: the style stays owned in this save | `src/styles/kept_styles_removal.cpp` |
-| `STYL-W11` | the game's ped pool could not be read: in a shop only the NPCs near get other styles | a game update moved the pool, or its size fields look wrong (named in the line) | `src/styles/kept_styles_shop_priority.cpp` |
+| `STYL-W11` | no longer written (up to 1.2.2-dev.1892: the shop priority could not read the game's ped pool) | kept so the code is never used again | `src/styles/kept_styles.cpp` |
 | `STYL-W12` | an NPC lost kits besides its old style when the mod gave it a stand-in: they are put back | the copy of the NPC's look the stand-in went into lacked them (the line names the kits) | `src/styles/kept_styles.cpp` |
 | `STYL-W13` | the nail salon's camera on the feet could not be made | the game refused a scripted camera | `src/styles/kept_styles_toenail_camera.cpp` |
 | `RAND-W01` | the random look's face camera could not be made | the game refused a scripted camera | `src/styles/kept_styles_face_camera.cpp` |
@@ -49,7 +49,8 @@ The same table is in `src/game/log_codes.hpp`.
 | `FIT-W02` | the game's file opening (CreateFileW, else CreateFile2) was not found: converted files are checked with Windows' own CreateFileW | a runner that loads the game in another way | `src/fit/body_fit_guard.cpp` |
 | `FIT-W03` | a copy of a converted style for the other character could not be registered: that character shows the game's own model of it | the original model has no entry in the game's asset list, or the game did not take the file | `src/fit/copies.cpp` |
 | `FIT-W04` | the last session crashed or ended unseen, not while a converted file was loading: converted styles stay on | a crash elsewhere in the game or the mod, or the game was ended from outside (the second such unseen end in a row gives FIT-W01) | `src/plugin/plugin_main.cpp` |
-| `FIT-W05` | per-character copies are paused after a crash in them: styles made for the other body use the original's slot until the next release | a crash of the game while it registered or streamed a copy (`converter\copies_paused.txt`; delete it to try again) | `src/plugin/plugin_main.cpp` |
+| `FIT-W05` | no longer written (up to 1.2.2-dev.1892: per-character copies were paused after a crash in them) | - | `src/plugin/plugin_main.cpp` |
+| `FIT-W06` | the last session crashed inside a per-character copies hook: nothing is switched off | a crash of the game while it registered or drew a copy of a fitted style (send the logs) | `src/plugin/plugin_main.cpp` |
 | `UI-W01` | the game's alert could not be shown: the message went to another place | a menu was open | `src/ui/notify.cpp` |
 | `UI-W02` | the banner picture could not be decoded: the window shows without it | damaged mod file | `src/ui/mod_gui.cpp` |
 | `UI-W03` | the mod's row could not be put into the pause menu beside the rows of another mod | another mod or runner (LarpCity) changed the pause list in a way not known, or a game update | `src/dev/ui_research.cpp` |

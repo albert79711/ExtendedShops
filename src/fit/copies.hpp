@@ -25,24 +25,24 @@ namespace extshops {
 bool copies_configure(uintptr_t image_base, void (*log)(const std::string&));
 // install_hooks: the lookups and the look build (queued, enabled with the others).
 HookTally copies_hook(uintptr_t image_base, std::string& details);
-// Body fit on or off (off also after a crash pause): off, every lookup goes to the game as it is.
+// Body fit on or off (off also after a crash pause of converted styles): off, every lookup goes to the game as it is.
 void copies_set_on(bool on);
 // converted.txt (game thread): its "copy" / "copyt" lines. A list read again (after a conversion) starts anew.
 void copies_load_list(const std::wstring& file);
-// After a crash in the copies' way (plugin_main, converter\copies_paused.txt): no copies are listed, styles made for
-// the other body take the converted file in the original's slot as before 1.1.3. Before copies_load_list.
-void copies_pause(bool paused);
 // Lines of a conversion that runs while the game does (any thread): the copy lines among them are added.
 void copies_add_lines(const std::vector<std::string>& lines);
-// A converted file listed for `rig` that has a copy: its original model's slot keeps the game's file (body_fit).
+// A converted file listed for `rig` that has a copy (the shop's "fitted" notice, body_fit).
 bool copies_has_copy(uint64_t model, uint32_t type, int rig);
+// The copy of `model` for `rig` comes from the set of a face another mod gave the lead (fit/face_sets.hpp)
+bool copies_copy_is_from_face_set(uint64_t model, int rig);
 // Styles the characters wear or keep (game thread): their copies are registered by copies_tick.
 // worn: the played character's ped wears them; once their copies are ready they come back from copies_take_ready.
 void copies_want_kits(const std::vector<uint32_t>& kits, int rig, bool worn);
 // A shop previews a kit on the played body (script thread, before the look is built): its copies at once.
 void copies_prepare_preview(uint32_t kit, int rig);
-// Game start, while the save is read (body_fit_early_hook): the copies of the styles of the last session.
-void copies_early(int rig);
+// Game start, while the save is read (body_fit_early_hook): the copies of the styles of the last session
+// (needed_models.txt, written from what copies_want_kits was asked for).
+void copies_early();
 // Every frame (game thread): registers wanted copies for about a millisecond.
 void copies_tick();
 // Worn kits whose copies became ready since they were put on: dressed again to show them (once each).

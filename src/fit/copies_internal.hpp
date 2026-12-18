@@ -38,8 +38,9 @@ struct ModelCopyState {
 };
 struct StrandCopyState {
     std::atomic<CopyState> state{CopyState::NotYet};
-    std::atomic<uint64_t*> lods{nullptr}; // the copy's LOD strands
+    std::atomic<uint64_t*> lods{nullptr}; // the copy's LOD strands, once every LOD's copy is ready
     std::atomic<uint32_t> lod_count{0};
+    std::atomic<uint64_t*> partial{nullptr}; // the answer while some LOD copies are not ready yet (8 words, reused)
 };
 
 // One converted.txt's copies. Never changed once published (the lookups read it from game threads without a lock);
@@ -61,9 +62,11 @@ extern std::atomic<uint32_t> g_ready_generation; // counts copies that became re
 
 // ---- copies_hooks.cpp ------------------------------------------------------------------------------------------------
 // The game's functions behind the hooks (the original when not hooked); game thread or the game's own threads.
-uint64_t* asset_value_of(uint64_t model);                               // asset registry 0x257FE90
-uint8_t* model_data_of(uint64_t model);                                 // model data map 0x694620
-uint32_t strand_lods_of(uint64_t strand, uint64_t* out, uint32_t room); // strand LOD table 0x2BD1980
+uint64_t* asset_value_of(uint64_t model); // asset registry 0x257FE90
+uint8_t* model_data_of(uint64_t model);   // model data map 0x694620
+// A strand LOD of a copy whose own copy is not registered yet (asked inside the game's LOD lookup): the tick registers
+// it. Any thread.
+void note_strand_waiting(uint64_t original, int rig);
 // A kit seen in a look of `rig` whose copies are not registered yet: the tick registers them (NPCs).
 void note_kit_waiting(uint32_t kit, int rig);
 std::vector<std::pair<uint32_t, int>> take_kits_waiting();
