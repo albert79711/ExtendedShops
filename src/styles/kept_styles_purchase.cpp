@@ -1336,9 +1336,34 @@ void on_purchase_add_record(uint32_t item)
     g_record_ms.store(GetTickCount64(), std::memory_order_relaxed);
 }
 
+namespace {
+
+// EQUIP on a tile of an NPC piercing or grill the character owns already: the game puts nothing into the inventory
+// (no record to book from) and its dressing a moment later takes the worn mark off again, so the tile stayed "Owned"
+// and the style did not stay on (round 12, 2026-12-18 12:04:45). It is kept and marked worn as after its purchase.
+std::atomic<uint32_t> g_put_on_owned{0}; // the tile an applied purchase without a put-in record was on
+
+bool wear_owned_piercing_or_grill(uint32_t kit)
+{
+    AppearanceItem a{};
+    if (!kit || !is_virtual_item(kit) || !describe_layer(kit, a) ||
+        (a.group != StyleGroup::Piercings && a.group != StyleGroup::Grills))
+        return false;
+    const uint32_t model = purchase_model();
+    const uint32_t inventory = model ? inventory_of_model(model) : 0;
+    if (!inventory || !g_options.remember || inventory_item_count(inventory, kit) == 0)
+        return false;
+    log("an owned NPC piercing or grill %08X was put on in the shop: kept and marked worn as after a purchase", kit);
+    note_bought(model, kit);
+    return true;
+}
+
+} // namespace
+
 void note_booked_purchase()
 {
     log_state_after_purchase();
+    wear_owned_piercing_or_grill(g_put_on_owned.exchange(0, std::memory_order_relaxed));
     const uint32_t kit = g_booked_kit.exchange(0, std::memory_order_relaxed);
     if (kit && kit == g_record_booked.load(std::memory_order_relaxed) &&
         GetTickCount64() - g_record_booked_ms.load(std::memory_order_relaxed) < 10000)
@@ -1356,15 +1381,18 @@ void note_booked_purchase()
 
 void on_purchase_applied(bool ok)
 {
+    uint32_t looked_at = 0;
     {
         std::lock_guard<SafeMutex> g(g_mutex);
-        g_pending_kit = 0; // The previewed kit is no longer used to book a purchase
+        looked_at = std::exchange(g_pending_kit, 0u); // The previewed kit is no longer used to book a purchase
     }
     const uint32_t item = g_record_item.exchange(0, std::memory_order_relaxed);
     const bool fresh = item && GetTickCount64() - g_record_ms.load(std::memory_order_relaxed) < 3000;
     if (!ok || !fresh) {
-        if (ok)
+        if (ok) {
             log("purchase applied, but the game's put-in record was not seen: nothing booked by the mod here");
+            g_put_on_owned.store(looked_at, std::memory_order_relaxed); // looked at by the tick (inventory calls)
+        }
         return;
     }
     note_owned_styles_changed();
