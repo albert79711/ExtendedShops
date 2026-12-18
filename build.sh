@@ -34,7 +34,9 @@ done
 # compiled again, several files at a time. "./build.sh clean" starts from nothing.
 [[ "${1:-}" == clean ]] && rm -f build/obj/es_*.o build/obj/es_*.d build/obj/flags.txt
 
-CXXFLAGS="-O2 -std=c++20 -Wall -Wextra -Wno-unused-parameter \
+# -fno-strict-aliasing: the mod reads the game's memory through pointers of other types all over; the compiler must
+# not assume such reads cannot see what was just written.
+CXXFLAGS="-O2 -fno-strict-aliasing -std=c++20 -Wall -Wextra -Wno-unused-parameter \
     -DWIN32_LEAN_AND_MEAN -DNOMINMAX -D_WIN32_WINNT=0x0A00 \
     -Isrc -Isdk -Ithird_party/vise -Ithird_party/minhook/include"
 if [[ "$(cat build/obj/flags.txt 2>/dev/null)" != "$CXX $CXXFLAGS" ]]; then

@@ -10,6 +10,8 @@
 // Windows or under Wine. A failed check prints its line; the exit code is the number of failures.
 #include "check.hpp"
 
+#include <cstdarg>
+
 #include "dev/recorder_filter.hpp"
 #include "fit/body_fit_crash.hpp"
 #include "plugin/config.hpp"
@@ -81,6 +83,18 @@ void text_goes_both_ways()
     const std::wstring beyond_bmp = L"\U0001F488"; // two UTF-16 units, four UTF-8 bytes
     CHECK(narrow(beyond_bmp).size() == 4);
     CHECK(wide(narrow(beyond_bmp)) == beyond_bmp);
+    // format_line: printf's text however long (the log helpers build their lines with it)
+    const auto formatted = [](const char* fmt, ...) {
+        va_list args;
+        va_start(args, fmt);
+        const std::string out = format_line(fmt, args);
+        va_end(args);
+        return out;
+    };
+    CHECK(formatted("plain") == "plain");
+    CHECK(formatted("%08X:%u %s", 0x1C25D5E8u, 3u, "worn") == "1C25D5E8:3 worn");
+    const std::string long_text(700, 'x'); // past the buffer on the stack: nothing is cut
+    CHECK(formatted("<%s>", long_text.c_str()) == "<" + long_text + ">");
 }
 
 void state_file_replaces_the_old_one_whole()

@@ -880,7 +880,8 @@ void underwear_tick(const vise::Host& host, EntityHandle ped, bool in_game)
         else if (c >= 0 && g_underwear_on && c != g_uw_applied)
             g_underwear_want = 2;
     }
-    int want = g_underwear_redress_at ? -1 : g_underwear_want.exchange(-1);
+    // A wish also waits while a look of the mod loads: the underwear's own look would start over it
+    int want = g_underwear_redress_at || g_state == Dress::Loading ? -1 : g_underwear_want.exchange(-1);
     if (let_go_at_a_loading_screen(in_game))
         return;
     if (in_game && ped.valid() && !shop_menu_open())

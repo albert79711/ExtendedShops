@@ -898,11 +898,12 @@ bool is_own_code(const void* address)
     return at >= range.first && at < range.second;
 }
 
-template <size_t I>
-void detour(NativeCallContext* c)
+// One body for every item native: the detours below only pass their number and their caller on (as a template body
+// each of the ~190 was a full copy of this function: 2.3 MB of the .asi and a minute of every build). The static
+// counters and lists in it each belong to the one native their branch asks for.
+[[gnu::noinline]] void detour_site(const size_t I, NativeCallContext* c, void* const caller)
 {
     const GameCallMark mark("shop hook", kAliasSites[I].name);
-    void* const caller = __builtin_return_address(0);
     if (wide_trace_running() || wide_trace_purchase_box() || recorder_on()) {
         const SiteTimer recorder_timer(kSites);
         wide_trace_alias_call(I, kAliasSites[I].name, c, reinterpret_cast<uintptr_t>(caller));
@@ -1319,6 +1320,12 @@ void detour(NativeCallContext* c)
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
+}
+
+template <size_t I>
+void detour(NativeCallContext* c)
+{
+    detour_site(I, c, __builtin_return_address(0));
 }
 
 template <size_t... I>

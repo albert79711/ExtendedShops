@@ -7,11 +7,14 @@
 // ExtendedShops - text between Windows' wide strings and the UTF-8 the mod writes to its log and files.
 #pragma once
 
+#include <cstdarg>
 #include <string>
 
 namespace extshops {
 
 std::string narrow(const std::wstring& w); // UTF-16 -> UTF-8
 std::wstring wide(const std::string& s);   // UTF-8 -> UTF-16
+// printf's text for `fmt` and its arguments, however long (the log helpers build their lines with it)
+std::string format_line(const char* fmt, va_list args);
 
 } // namespace extshops

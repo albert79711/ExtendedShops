@@ -436,6 +436,7 @@ bool hair_swap(EntityHandle who, const std::vector<uint32_t>& want, const std::v
         return false;
     // The old hair leaves the ped right before this look is applied, not now: a ped without hair until the look loads
     // showed as a flash of a bald head (Nico 2026-12-15 18:07).
+    drop_look_still_loading("a hair swap");
     g_coll = coll;
     g_dress_ped = who;
     g_waited = 0.0;

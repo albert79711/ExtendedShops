@@ -45,6 +45,9 @@ when the work touches one of them.
   twice one header. No new global where a parameter or a struct of the unit does.
 - Engine hooks are installed by a `hook_*` function beside their detours, called in order by `install_hooks`; every
   hook checks the first bytes of its target first.
+- A detour made once per entry of a table (a template over the site number) only passes its number and its caller
+  on to one shared function; the work is never in the template (190 copies of one body were 2.3 MB and a minute
+  of every build).
 - Shop items follow the game's own flow (buy, mark, save, remove), no separate paths of the mod's own.
 - The mod puts its styles on only at its own events (load, character switch, a swap mod giving the lead another look
   (the head kit changes on the same ped), purchase, its own dressing and the one check a moment after it). Nothing
@@ -91,6 +94,8 @@ when the work touches one of them.
   `detach()`, no wait without a limit.
 - A close is told from a crash by `game/process_end.hpp`; a guard that must survive a crash (body fit marker) goes
   at a close and stays at a crash. Never treat "no clean unload" alone as a crash.
+- A log helper that takes a printf format is a plain variadic function with `[[gnu::format(gnu_printf, ...)]]`
+  that builds its line with `format_line` (`game/text.hpp`): the compiler checks every call, and no line is cut.
 - Logging through `game/log.hpp`: level, area (one file each in `logs\`; a new system gets its own `LogArea`, named in
   `log.cpp`) and for every warning and error a fixed code from `game/log_codes.hpp` (also in `docs/notes/log-codes.md`,
   never reused). A unit takes its area's sink (`log_text<LogArea::...>`, `log_shop`, ...). A line that can come for every

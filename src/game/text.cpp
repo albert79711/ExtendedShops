@@ -8,6 +8,8 @@
 
 #include <windows.h>
 
+#include <cstdio>
+
 namespace extshops {
 
 std::string narrow(const std::wstring& w)
@@ -27,6 +29,26 @@ std::wstring wide(const std::string& s)
     const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), nullptr, 0);
     std::wstring out(static_cast<size_t>(n), L'\0');
     MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), out.data(), n);
+    return out;
+}
+
+std::string format_line(const char* fmt, va_list args)
+{
+    char fixed[256];
+    va_list again;
+    va_copy(again, args);
+    const int n = std::vsnprintf(fixed, sizeof fixed, fmt, args);
+    std::string out;
+    if (n < 0) {
+        out = fmt; // a format the C library refuses: the bare text is better than nothing
+    } else if (static_cast<size_t>(n) < sizeof fixed) {
+        out.assign(fixed, static_cast<size_t>(n));
+    } else {
+        out.resize(static_cast<size_t>(n) + 1);
+        std::vsnprintf(out.data(), out.size(), fmt, again);
+        out.resize(static_cast<size_t>(n));
+    }
+    va_end(again);
     return out;
 }
 

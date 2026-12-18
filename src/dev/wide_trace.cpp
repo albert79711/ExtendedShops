@@ -188,20 +188,26 @@ void after_call(size_t i, const uint64_t* a, int n, uint64_t result)
         note(i, kWideSites[i].name, a, n, true, result);
 }
 
-template <size_t I>
-void detour(NativeCallContext* c)
+// One body for every traced native: the ~2900 detours below only pass their number and their caller on (as a
+// template body each of them was a full copy of this code, 1.5 MB of the .asi).
+[[gnu::noinline]] void trace_site(size_t site, NativeCallContext* c, uintptr_t from)
 {
-    const uintptr_t from = reinterpret_cast<uintptr_t>(__builtin_return_address(0));
-    if (from < g_game_lo || from >= g_game_hi || !watched(I)) {
-        g_orig[I](c);
+    if (from < g_game_lo || from >= g_game_hi || !watched(site)) {
+        g_orig[site](c);
         return;
     }
     uint64_t a[6] = {};
     const int n = c && c->args && c->arg_count > 0 ? c->arg_count : 0;
     for (int i = 0; i < n && i < 6; ++i)
         a[i] = c->args[i];
-    g_orig[I](c);
-    after_call(I, a, n, c && c->result ? c->result[0] : 0);
+    g_orig[site](c);
+    after_call(site, a, n, c && c->result ? c->result[0] : 0);
+}
+
+template <size_t I>
+void detour(NativeCallContext* c)
+{
+    trace_site(I, c, reinterpret_cast<uintptr_t>(__builtin_return_address(0)));
 }
 
 template <size_t... I>

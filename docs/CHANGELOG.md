@@ -96,6 +96,7 @@ Restart needed: yes
 
 ### Bug Fixes
 
+- Fixed "Underwear only" sometimes not switching when pressed while a new random look was still loading
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

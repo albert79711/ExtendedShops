@@ -134,11 +134,12 @@ ShotState g_shot;
 
 void log_shots(const std::string& text) { log_text_line(LogArea::Shots, text); }
 
-template <typename... A>
-void log_shot(const char* fmt, A... a)
+[[gnu::format(gnu_printf, 1, 2)]] void log_shot(const char* fmt, ...)
 {
-    char line[240];
-    std::snprintf(line, sizeof line, fmt, a...);
+    va_list args;
+    va_start(args, fmt);
+    const std::string line = format_line(fmt, args);
+    va_end(args);
     log_shots(line);
 }
 

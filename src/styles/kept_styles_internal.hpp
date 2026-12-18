@@ -9,6 +9,7 @@
 #pragma once
 
 #include "game/log.hpp"
+#include "game/text.hpp"
 #include "game/played_body.hpp"
 
 #include "game/safe_lock.hpp"
@@ -143,29 +144,34 @@ extern std::atomic<uint64_t> g_player_lo, g_player_hi;
 extern uint64_t g_look_event_ms; // script thread
 extern bool g_dirty;
 extern std::vector<uint32_t> g_test_styles; // developer: put on with every dressing like kept styles
-template <typename... A>
-void log(const char* fmt, A... a)
+// The log helpers below are checked by the compiler like printf (a wrong %-word for an argument is a build warning).
+// A line longer than the buffer is written in full (it was cut at 200 characters).
+[[gnu::format(gnu_printf, 1, 2)]] inline void log(const char* fmt, ...)
 {
     if (!g_log)
         return;
-    char line[200];
-    std::snprintf(line, sizeof line, fmt, a...);
+    va_list args;
+    va_start(args, fmt);
+    const std::string line = format_line(fmt, args);
+    va_end(args);
     g_log(line);
 }
 // A warning with its fixed code (game/log_codes.hpp), into the area's file and ExtendedShops.log.
-template <typename... A>
-void warn(LogArea area, const char* code, const char* fmt, A... a)
+[[gnu::format(gnu_printf, 3, 4)]] inline void warn(LogArea area, const char* code, const char* fmt, ...)
 {
-    char line[240];
-    std::snprintf(line, sizeof line, fmt, a...);
+    va_list args;
+    va_start(args, fmt);
+    const std::string line = format_line(fmt, args);
+    va_end(args);
     log_warn(area, code, line);
 }
 // The random look's units (random, its panel, underwear, look backup, face camera) write to logs\random.log.
-template <typename... A>
-void log_random(const char* fmt, A... a)
+[[gnu::format(gnu_printf, 1, 2)]] inline void log_random(const char* fmt, ...)
 {
-    char line[200];
-    std::snprintf(line, sizeof line, fmt, a...);
+    va_list args;
+    va_start(args, fmt);
+    const std::string line = format_line(fmt, args);
+    va_end(args);
     log_text_line(LogArea::Random, line);
 }
 bool describe(uint32_t kit, AppearanceItem& out);
@@ -251,16 +257,18 @@ extern uint64_t g_store_due;
 
 // Developer trace of the dressing, one line per step: after a freeze the last line names the step that never
 // came back (freeze of 21:02 on 2026-12-11, right after a shop's menu closed).
-template <typename... A>
-void step(const char* fmt, A... a)
+[[gnu::format(gnu_printf, 1, 2)]] inline void step(const char* fmt, ...)
 {
     if (!g_options.developer)
         return;
-    char text[160];
-    std::snprintf(text, sizeof text, fmt, a...);
-    log("dev: dressing step: %s", text);
+    va_list args;
+    va_start(args, fmt);
+    const std::string text = format_line(fmt, args);
+    va_end(args);
+    log("dev: dressing step: %s", text.c_str());
 }
 extern bool g_dress_quiet;
+void drop_look_still_loading(const char* by); // before a new look takes g_coll
 bool brows_style_draws_brows(uint32_t k);
 uint8_t style_face_parts(const std::vector<uint32_t>& kits);
 // Takes the character's base lashes (face bit 1) and brows (bit 2) out of a look; answers how many were in it

@@ -233,6 +233,25 @@ std::atomic<uint32_t> g_remove_asked{0}; // the tile bought (mod_actions.hpp), 0
 std::atomic<uint32_t> g_inventory{0}; // the inventory id of the last purchase check
 namespace {
 
+} // namespace
+
+// A look of the mod that is still loading when the next one starts (underwear switched while a random look loads, a
+// hair swap during a dressing): its collection is given back and its request forgotten. Without this the new look
+// took over g_coll, the old collection was never released, and where the old request was already known it was the
+// old look that got applied in place of the new one.
+void drop_look_still_loading(const char* by)
+{
+    if (g_state != Dress::Loading || !g_coll)
+        return;
+    log("dressing: the look still loading (collection %08X) is given up for a newer one (%s)", g_coll, by);
+    release_outfit_collection(g_coll);
+    g_coll = 0;
+    g_have_request = false;
+    g_dress_quiet = false;
+    g_state = Dress::Idle;
+}
+namespace {
+
 void finish_dressing()
 {
     if (g_coll)
@@ -872,6 +891,7 @@ void start_dressing(EntityHandle ped, uint32_t model, bool refresh)
                 kits.size() - worn, g_not_streamed.size(), put_on ? ", the game did not take the look" : "");
         return;
     }
+    drop_look_still_loading("a dressing");
     g_renew_now = std::move(renew);
     g_hair_before_load.clear();
     if (ped_read && !other_char.on)

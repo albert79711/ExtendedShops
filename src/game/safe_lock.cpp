@@ -86,7 +86,7 @@ struct StepTime {
     long long ticks, longest;
     unsigned calls;
 };
-StepTime g_steps[48];
+StepTime g_steps[96]; // the tick has about 50 steps: a step past the end is not timed
 size_t g_step_count = 0;
 long long g_step_from = 0;
 uint64_t g_steps_logged_ms = 0;
@@ -152,14 +152,22 @@ struct StepRan {
     uint64_t ms;
 };
 
-StepRan g_ran[48];
+StepRan g_ran[96];
 size_t g_ran_count = 0;
 
 void note_step_ran(const char* name)
 {
     const uint64_t now = GetTickCount64();
+    // By address first: a step's name is one literal, and this runs for every step of every tick (comparing the
+    // texts of all steps before it cost ~1,400 strcmp a tick). The texts only for a name seen at a new address.
     for (size_t i = 0; i < g_ran_count; ++i)
-        if (g_ran[i].name == name || std::strcmp(g_ran[i].name, name) == 0) {
+        if (g_ran[i].name == name) {
+            g_ran[i].ms = now;
+            return;
+        }
+    for (size_t i = 0; i < g_ran_count; ++i)
+        if (std::strcmp(g_ran[i].name, name) == 0) {
+            g_ran[i].name = name;
             g_ran[i].ms = now;
             return;
         }
