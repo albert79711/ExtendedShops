@@ -107,6 +107,7 @@ Restart needed: yes
 - Fixed flat pieces of hair floating above the head on hairstyles of the other character
 - Fixed grillz and piercings of the other body sitting off the teeth or face close up; styles are fitted again once
 - Fixed EQUIP on an owned NPC piercing or grill not putting it on
+- Fixed a worn style of the other body reading "Owned" instead of "Applied" in the tattoo studio
 - Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
 
 - **Fitting Styles**

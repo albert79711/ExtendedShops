@@ -30,6 +30,7 @@
 #include "generated/appearance_items.hpp"
 #include "generated/shop_item_kinds.hpp"
 #include "shop/virtual_items.hpp"
+#include "fit/copies.hpp"
 #include "fit/grill_colours.hpp"
 
 #include <MinHook.h>
@@ -245,6 +246,7 @@ size_t g_use_stackable = SIZE_MAX;
 size_t g_compare_guids = SIZE_MAX;
 size_t g_is_equipped = SIZE_MAX;
 size_t g_apply_item_collection = SIZE_MAX;
+size_t g_using_component = SIZE_MAX;
 size_t g_kit_props = SIZE_MAX;
 size_t g_kit_exists = SIZE_MAX;
 size_t g_included_kits = SIZE_MAX;
@@ -1333,6 +1335,19 @@ bool is_own_code(const void* address)
     }
     if (I == g_apply_item_collection && c->arg_count >= 1 && c->result)
         on_purchase_applied(c->result[0] != 0);
+    // IS_META_PED_USING_COMPONENT(ped, kit): the studio reads "Applied" from it. A style drawn from its per-character
+    // copy is worn under the copy's own kit, so the game's kit read as not worn and the tile said "Owned" (round 13,
+    // 2026-12-18 12:18:43, grill EAD5F724 on Lucia): asked again with the own kits.
+    if (I == g_using_component && c->arg_count >= 3 && c->args && c->result && !(c->result[0] & 0xFF)) {
+        const uint64_t asked = c->args[2];
+        uint32_t own[2];
+        const int count = copies_own_kits_of(low(asked), own);
+        for (int i = 0; i < count && !(c->result[0] & 0xFF); ++i) {
+            c->args[2] = with_low(asked, own[i]);
+            g_orig[I](c);
+        }
+        c->args[2] = asked;
+    }
     // The game puts a look on a ped (dressing from the inventory after a shop, wardrobe or cut-scene ...).
     if ((I == g_add_to_ped || I == g_apply_to_ped) && c->arg_count >= 2 && c->args)
         on_ped_dressed(c->args[0], c->args[1], other_caller(caller));
@@ -1400,6 +1415,8 @@ int install_alias_hooks(uintptr_t base, std::string& details)
             g_is_equipped = i;
         else if (std::strcmp(name, "INVENTORY::_INVENTORY_APPLY_ITEM_COLLECTION") == 0)
             g_apply_item_collection = i;
+        else if (std::strcmp(name, "PED::IS_META_PED_USING_COMPONENT") == 0)
+            g_using_component = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_FILLOUT_UI_DATA") == 0)
             g_fillout_ui_data = i;
         else if (std::strcmp(name, "ITEMDATABASE::_ITEMDATABASE_DOES_ITEM_HAVE_TAG") == 0)

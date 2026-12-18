@@ -39,7 +39,9 @@ EXTRA = {"MISC::_INSERT_OUTFIT_COLLECTION_ITEM", "MISC::_GET_KIT_PROPERTY_VALUES
          # the barber's remove prompt: its text and the UI field it goes into (shop/remove_prompt.hpp)
          "HUD::_CREATE_LOCALIZED_TEXT", "UIEVENTS::_EVENTS_UI_NOTIFY_FIELD_CHANGED",
          # the game's calls that end a script camera: the nail salon's feet camera (kept_styles_toenail_camera.cpp)
-         "CAMERA::RENDER_SCRIPT_CAMS", "CAMERA::SET_CAM_ACTIVE", "CAMERA::DESTROY_CAM"}
+         "CAMERA::RENDER_SCRIPT_CAMS", "CAMERA::SET_CAM_ACTIVE", "CAMERA::DESTROY_CAM",
+         # the studio asks it for "Applied": a style drawn from its per-character copy is worn under the copy's kit
+         "PED::IS_META_PED_USING_COMPONENT"}
 WANT = re.compile(r"^(ITEMDATABASE|INVENTORY|UNLOCK)::")
 
 natives = json.load(open(sys.argv[1]))["natives"]
