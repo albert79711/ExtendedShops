@@ -213,6 +213,10 @@ bool register_model(const CopyList& l, uint32_t idx, int depth)
     uint8_t* const data = copy_model_data(l, c);
     if (data)
         s.data.store(data, std::memory_order_release);
+    else if (log_wants(LogLevel::Debug, LogArea::Fit))
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                  "dev: copies: copy registered without model data of its own (the original has none loaded): " +
+                      c.path);
     uint64_t* const own = reinterpret_cast<uint64_t*>(lasting_bytes(4 * sizeof(uint64_t)));
     if (!own) {
         s.state.store(CopyState::Failed);
@@ -367,11 +371,12 @@ void note_strand_waiting(uint64_t original, int rig)
         g_strands_waiting.push_back(key);
 }
 
-void tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting)
+bool tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting)
 {
     static std::atomic<bool> full{false};
-    if (!g_log || full.load(std::memory_order_relaxed))
-        return;
+    if (!g_log || !log_wants(LogLevel::Debug, LogArea::Fit) ||
+        (!own_kit_made && !waiting && kit != 0xEAD5F724u && kit != 0xF7B9C418u) || full.load(std::memory_order_relaxed))
+        return false;
     static SafeMutex mutex;
     static std::unordered_set<uint64_t> told;
     {
@@ -380,13 +385,14 @@ void tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting)
         if (full ||
             !told.insert(uint64_t(kit) << 8 | uint64_t(rig) << 2 | (own_kit_made ? 2u : 0u) | (waiting ? 1u : 0u))
                  .second)
-            return;
+            return false;
     }
     char line[160];
     snprintf(line, sizeof line, "kit %08X on a %s body: %s%s", kit, rig == 1 ? "female" : "male",
              own_kit_made ? "drawn from its copies" : "the game's own models (no ready copy)",
              waiting ? ", copies listed but not registered yet" : "");
     log_write(LogLevel::Debug, LogArea::Fit, nullptr, std::string("dev: copies: ") + line);
+    return true;
 }
 
 const CopyList* list_now()

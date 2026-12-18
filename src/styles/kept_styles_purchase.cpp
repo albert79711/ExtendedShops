@@ -1660,8 +1660,12 @@ bool is_whole_look(uint32_t coll)
     return it != g_filled.end() && it->second.whole_look;
 }
 
-// The look of the shop's burst that is the preview: the newest the shop filled with a whole look, else the newest.
-bool take_tile_look_of_burst(PendingTileLook& out)
+// The look of the shop's burst that is the preview: the look of the tile the menu's focus is on. A burst holds the
+// looks of the tiles beside it as well (the studio's top row: three remove tiles, the newest was taken and Remove Mod
+// Tattoos took the piercing off, rounds 8 and 9 of 2026-12-18; a grill tile's burst holds Remove Mod Tattoos). With
+// the focus on another tile than a remove tile nothing is shown; with no focus known the newest look the shop filled
+// with a whole look, else the newest.
+bool take_tile_look_of_burst(const vise::Host& host, EntityHandle ped, PendingTileLook& out)
 {
     constexpr uint64_t kBurstMs = 150;
     std::vector<PendingTileLook> looks;
@@ -1671,17 +1675,21 @@ bool take_tile_look_of_burst(PendingTileLook& out)
             return false;
         looks.swap(g_pending_tile_looks);
     }
+    const uint32_t focused = focused_tile(host, ped);
+    if (focused && !is_reset_item(focused)) {
+        if (g_options.developer)
+            log("dev: remove tile looks of a burst left alone: the focus is on tile %08X", focused);
+        return false;
+    }
+    for (auto it = looks.rbegin(); it != looks.rend(); ++it)
+        if (it->tile == focused) {
+            out = *it;
+            return true;
+        }
     out = looks.back();
     for (auto it = looks.rbegin(); it != looks.rend(); ++it)
         if (is_whole_look(it->coll)) {
             out = *it;
-            break;
-        }
-    // A look that lists several remove tiles (the studio's top row) shows the one it names first: the last one's
-    // kinds came off instead (round 8, 2026-12-18 10:33:12: Remove Mod Tattoos looked at, the piercing went)
-    for (const PendingTileLook& first : looks)
-        if (first.coll == out.coll) {
-            out = first;
             break;
         }
     return true;
@@ -1691,10 +1699,10 @@ bool take_tile_look_of_burst(PendingTileLook& out)
 
 // The remove tile looked at changes the player: its kinds come off, what the tile before took off and this one
 // does not goes back on.
-bool show_remove_tile_look(EntityHandle ped, uint32_t model)
+bool show_remove_tile_look(const vise::Host& host, EntityHandle ped, uint32_t model)
 {
     PendingTileLook look;
-    if (!ped.valid() || !model || !take_tile_look_of_burst(look))
+    if (!ped.valid() || !model || !take_tile_look_of_burst(host, ped, look))
         return false;
     if (!look.take.empty())
         drop_removed(look.take, removed_styles_and_kits(model));

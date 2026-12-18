@@ -67,8 +67,10 @@ uint8_t* model_data_of(uint64_t model);   // model data map 0x694620
 // A strand LOD of a copy whose own copy is not registered yet (asked inside the game's LOD lookup): the tick registers
 // it. Any thread.
 void note_strand_waiting(uint64_t original, int rig);
-// Developer: which kits a body drew from copies, once per kit, body and outcome (any thread)
-void tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting);
+// Developer: which kits a body drew from copies, once per kit, body and outcome (any thread); true when it was told
+// now. A kit with no listed copy is not told (the 600 lines were full of them before a shop was entered), but for the
+// two NPC grills under research (drawn at the forehead, 2026-12-18).
+bool tell_kit_outcome(uint32_t kit, int rig, bool own_kit_made, bool waiting);
 // A kit seen in a look of `rig` whose copies are not registered yet: the tick registers them (NPCs).
 void note_kit_waiting(uint32_t kit, int rig);
 std::vector<std::pair<uint32_t, int>> take_kits_waiting();

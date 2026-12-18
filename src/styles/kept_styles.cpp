@@ -996,7 +996,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
         return;
     if (do_what_was_asked(host, ped, model))
         return;
-    if (show_remove_tile_look(ped, model))
+    if (show_remove_tile_look(host, ped, model))
         return;
     if (put_back_what_a_remove_preview_took(host, ped, model))
         return;

@@ -257,6 +257,96 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     return own;
 }
 
+// Developer research (2026-12-18: the other character's hairstyles float on Lucia and NPC grills draw at the forehead
+// though their copies are listed): a kit that draws copies as the game's records hold it, and the strand parts in each
+// part model's data. One group of lines per kit and body; goes once the cause is in docs/notes/dressing.md.
+std::string hex_of(const uint8_t* bytes, size_t size)
+{
+    static const char kDigits[] = "0123456789ABCDEF";
+    std::string out;
+    out.reserve(size * 2);
+    for (size_t i = 0; i < size; ++i) {
+        out += kDigits[bytes[i] >> 4];
+        out += kDigits[bytes[i] & 15];
+    }
+    return out;
+}
+
+const char* state_word(CopyState state)
+{
+    return state == CopyState::Ready ? "ready" : state == CopyState::Failed ? "failed" : "not registered";
+}
+
+void tell_part_model(const CopyList& list, uint32_t kit, int rig, uint64_t model)
+{
+    char head[160];
+    const auto copy = list.model_of_original[rig].find(model);
+    std::snprintf(head, sizeof head, "dev: copies: kit %08X part model %016llX: copy %s", kit,
+                  static_cast<unsigned long long>(model),
+                  copy == list.model_of_original[rig].end() ? "none listed"
+                                                            : state_word(list.model_state[copy->second].state.load()));
+    std::string line = head;
+    uint8_t object[0x40], strands[0x110];
+    uint64_t strands_at = 0;
+    const uint8_t* const data = model_data_of(model);
+    if (!data || !read_record(data, sizeof object, object)) {
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line + ", no model data");
+        return;
+    }
+    std::memcpy(&strands_at, object + 0x10, 8);
+    if (!strands_at || !read_record(reinterpret_cast<const uint8_t*>(strands_at), sizeof strands, strands)) {
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line + ", model data without a strand list");
+        return;
+    }
+    line += ", strand list " + hex_of(strands, sizeof strands) + ";";
+    for (size_t at = 4; at + 8 <= sizeof strands; at += 4) {
+        uint64_t part = 0;
+        std::memcpy(&part, strands + at, 8);
+        for (int r = 1; r <= 2; ++r) {
+            const auto it = list.strand_of_original[r].find(part);
+            if (it == list.strand_of_original[r].end())
+                continue;
+            char word[96];
+            std::snprintf(word, sizeof word, " +%zX %016llX body %d %s", at, static_cast<unsigned long long>(part), r,
+                          state_word(list.strand_state[it->second].state.load()));
+            line += word;
+        }
+    }
+    log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
+}
+
+void tell_kit_parts(const CopyList& list, uint32_t store, uint32_t kit, int rig)
+{
+    uint32_t at_kit = kit;
+    for (int depth = 0; at_kit && depth < 4; ++depth) {
+        uint8_t rec[kRecordSize];
+        const uint8_t* const game = game_record(store, at_kit);
+        if (!game || !read_record(game, kRecordSize, rec))
+            return;
+        uint32_t base = 0, count = 0;
+        uint64_t parts = 0;
+        std::memcpy(&base, rec + 4, 4);
+        std::memcpy(&count, rec + 8, 4);
+        std::memcpy(&parts, rec + 0x10, 8);
+        char head[120];
+        std::snprintf(head, sizeof head, "dev: copies: kit %08X on a %s body, record of %08X: ", kit,
+                      rig == 1 ? "female" : "male", at_kit);
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + hex_of(rec, kRecordSize));
+        for (uint32_t i = 0; parts && i < count && i < 32; ++i) {
+            uint8_t part[kPartSize];
+            if (!read_record(reinterpret_cast<const uint8_t*>(parts + size_t(i) * kPartSize), kPartSize, part))
+                break;
+            std::snprintf(head, sizeof head, "dev: copies: kit %08X part %u of %08X: ", kit, i, at_kit);
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr, head + hex_of(part, kPartSize));
+            uint64_t model = 0;
+            std::memcpy(&model, part + 8, 8);
+            if (model)
+                tell_part_model(list, kit, rig, model);
+        }
+        at_kit = base != at_kit ? base : 0;
+    }
+}
+
 // The own kit a look of `rig` wears in place of `kit`, 0 when it draws no ready copy.
 uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig)
 {
@@ -268,7 +358,8 @@ uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig
     }
     if (waiting)
         note_kit_waiting(kit, rig);
-    tell_kit_outcome(kit, rig, made, waiting);
+    if (tell_kit_outcome(kit, rig, made, waiting))
+        tell_kit_parts(list, store, kit, rig);
     return made ? own_kit_hash(kit, rig) : 0;
 }
 
@@ -395,6 +486,11 @@ bool answer_copy_lods(const CopyList& list, uint32_t idx, StrandLodList* out)
     } else {
         // one buffer per strand while it waits (each ask would leave new memory behind otherwise)
         own = s.partial.load(std::memory_order_acquire);
+        if (!own && log_wants(LogLevel::Debug, LogArea::Fit))
+            log_write(LogLevel::Debug, LogArea::Fit, nullptr,
+                      "dev: copies: LODs asked before their copies were registered (the game's own LODs until the "
+                      "next ask): " +
+                          c.path);
         if (!own) {
             uint64_t* const made = reinterpret_cast<uint64_t*>(lasting_bytes(8 * 8));
             if (!made)
