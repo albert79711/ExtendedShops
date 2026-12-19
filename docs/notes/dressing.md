@@ -267,6 +267,10 @@ before that build.
   the street at each of the mod's dressings (2026-12-19). Now only copies of the player's ped that are not the mod's
   copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
   inside `CopyForTheSave`.
+- A dressing of the mod puts the lead's look on anew and the body showed the lead's own until `settle_look` wrote it
+  1.5 s later (standing as Cal, dev.4019: twice in 7 s, both from the face tattoo redress of `npc_outfits.cpp`, which
+  fired whenever the set of face tattoo kits changed with all of them there). The body is now held every tick from
+  the dressing to `settle_look` (`hold_lead_body_while_settling`), and that redress comes only when a kit was missing.
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then

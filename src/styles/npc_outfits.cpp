@@ -658,7 +658,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     static double since_check = kCheckSeconds, clock = 0.0;
     static double asked_at[kModels];
     static int asks[kModels];
-    static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
+    static size_t last_count = SIZE_MAX, last_face = SIZE_MAX, last_face_all = 0;
     static TabLoad tab_load;
     if (!base || code_ok == 0 || (!wishes.all && !wishes.face_tattoos && g_characters.empty()))
         return;
@@ -767,13 +767,16 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     }
     more_to_ask = waiting != 0;
     tell_whether_every_outfit_is_loaded(wishes, now_ms, asks);
-    // A bought style could not be dressed before its kit was there.
-    if (face == face_all && last_face != SIZE_MAX && last_face != face) {
+    // A bought style could not be dressed before its kit was there. Only when one was missing: a set of face tattoos
+    // that only grew or shrank with every kit there dressed the player for nothing, twice in 7 s in town (as Cal the
+    // body showed the lead's own for a moment at each; Nico 2026-12-19).
+    if (face == face_all && last_face != SIZE_MAX && last_face < last_face_all) {
         if (log)
             log("NPC outfits: every face tattoo kit is in the kit store now: the player is dressed again");
         kept_styles_redress_now();
     }
     last_face = face;
+    last_face_all = face_all;
     log_styles_in_the_kit_store(wishes, asked || given_back || count != last_count, clock, log);
     // dev.191: at most one line in kStoreWriteSeconds (up to 49 a minute in town); the requests in between are summed
     static double outfits_written_at = -kStoreWriteSeconds;
