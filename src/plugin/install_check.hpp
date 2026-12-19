@@ -10,7 +10,8 @@
 //
 // The clash list is the setup's own tools/installer/conflicts.ini, built into the .asi unchanged (one file for both).
 // The result goes to the mod window's Status page and to logs\install_check.txt. A clash found for the first time
-// is also told in a message the player clicks away (notify_alert).
+// is also told in a message the player clicks away (notify_alert), and so is a VISE older than the mod needs, at
+// every start until it is updated.
 //
 // The check never runs whole in one tick: the fitted styles' files are looked at a few hundred per tick.
 #pragma once
@@ -69,7 +70,8 @@ struct InstallCheckSetup {
     std::wstring module;     // the full path of this ExtendedShops.asi
     std::string version;     // this build's version
     bool fitting_on = false; // body_fit: fitted styles are used
-    void (*alert)(const std::string& text) = nullptr; // a message the player clicks away (notify_alert)
+    void (*alert)(const char* key,
+                  const std::string& text) = nullptr; // a message the player clicks away (notify_alert)
 };
 
 void install_check_configure(const InstallCheckSetup& setup);

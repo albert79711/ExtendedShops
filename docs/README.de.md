@@ -19,7 +19,7 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Getestet auf LarpCity und Vodka">
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.5.0-1f1f2e?style=for-the-badge" alt="VISE 0.5.0"></a>
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.7.1-1f1f2e?style=for-the-badge" alt="VISE 0.7.1"></a>
 </p>
 
 <p align="center"><b>
@@ -60,7 +60,7 @@
 3. **Spiel starten** und eine Voreinstellung wählen. Dann zu einem Friseur, Tattoostudio oder Nagelstudio gehen.
 
 **Voraussetzungen:** GTA VI Build 1.0.2.1 auf einem larp-basierten Runner (getestet: LarpCity v1.2.6 / CNF, Vodka
-0.4.14) und VISE 0.5.0 oder neuer. Auf anderen Builds tut der Mod nichts.
+0.4.14) und VISE 0.7.1 oder neuer. Auf anderen Builds tut der Mod nichts.
 
 > [!NOTE]
 > **Virenscanner-Warnung?** Einzelne Scanner melden das Setup mit heuristischen Treffern (keine bekannte

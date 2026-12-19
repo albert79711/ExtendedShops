@@ -19,7 +19,7 @@
   <br>
   <img src="https://img.shields.io/badge/GTA%20VI-1.0.2.1-1f1f2e?style=for-the-badge" alt="GTA VI 1.0.2.1">
   <img src="https://img.shields.io/badge/tested%20on-LarpCity%20%7C%20Vodka-1f1f2e?style=for-the-badge" alt="Tested on LarpCity and Vodka">
-  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.5.0-1f1f2e?style=for-the-badge" alt="VISE 0.5.0"></a>
+  <a href="https://github.com/letilav0/VISE"><img src="https://img.shields.io/badge/VISE-0.7.1-1f1f2e?style=for-the-badge" alt="VISE 0.7.1"></a>
 </p>
 
 <p align="center"><b>
@@ -59,7 +59,7 @@
    and adds an uninstaller. It backs up your saves first and checks the folder afterwards.
 3. **Start the game** and pick a preset. Then walk into any barber, tattoo studio or nail salon.
 
-**Needs:** GTA VI build 1.0.2.1 on a larp-based runner (tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14) and VISE 0.5.0
+**Needs:** GTA VI build 1.0.2.1 on a larp-based runner (tested: LarpCity v1.2.6 / CNF, Vodka 0.4.14) and VISE 0.7.1 or newer
 or newer. On other game builds the mod does nothing.
 
 <a name="virus-scanner"></a>

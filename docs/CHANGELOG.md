@@ -130,6 +130,10 @@ Restart needed: yes
   row. Rows are shorter; Show details opens the rest.</i></sub>
   </details>
 - Setup can update VISE
+- <details><summary>Needs VISE 0.7.1 or newer</summary>
+  <sub><i>The Setup installs or updates it. With an older VISE the mod still starts but asks at every start to
+  update.</i></sub>
+  </details>
 - Setup checks its own files before installing them
 
 ### Bug Fixes

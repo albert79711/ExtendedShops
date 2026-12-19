@@ -25,12 +25,13 @@ namespace extshops {
 
 namespace {
 
-constexpr const char* kMinVise = "0.5.0"; // the pause-menu row and key input need it (as the setup says)
+constexpr const char* kMinVise = "0.7.1"; // the oldest VISE the mod is tested on (the setup asks the same)
 constexpr size_t kFilesPerTick = 400;     // fitted files looked at per tick, at most
 constexpr double kBudgetMs = 1.0;
 
 InstallCheckSetup g_setup;
 InstallReport g_report;
+std::string g_vise_too_old; // the runner's VISE version when it is older than kMinVise, else empty
 
 // The walk: 0 = not started, 1 = the folder (one check per tick, g_folder_step), 2 = fitted files, 3 = done
 int g_stage = 0;
@@ -122,9 +123,10 @@ void check_vise()
         add_check(false, "VISE", "vise_core.dll not found beside the game's runner", help);
     else if (version.empty())
         add_check(true, "VISE", "found (version not known: no vise-bundle.json)", help);
-    else if (compare_versions(version, kMinVise) < 0)
+    else if (compare_versions(version, kMinVise) < 0) {
+        g_vise_too_old = version;
         add_check(false, "VISE", version + " is too old", help);
-    else
+    } else
         add_check(true, "VISE", version, help);
 }
 
@@ -365,12 +367,23 @@ void alert_new_conflicts()
     }
     if (fresh.empty())
         return;
-    g_setup.alert("ExtendedShops found mods that get in its way:" + fresh +
-                  "\n\nThe mod window's Help page lists them (pause menu > ExtendedShops).");
+    g_setup.alert("install_conflict", "ExtendedShops found mods that get in its way:" + fresh +
+                                          "\n\nThe mod window's Help page lists them (pause menu > ExtendedShops).");
     if (FILE* f = open_new_version(seen_path)) {
         fputs(all.c_str(), f);
         put_new_version(f, seen_path);
     }
+}
+
+// An old VISE is told at every start until it is updated: the mod is tested only from kMinVise on.
+void alert_old_vise()
+{
+    if (g_vise_too_old.empty() || !g_setup.alert)
+        return;
+    g_setup.alert("install_old_vise",
+                  "VISE " + g_vise_too_old + " is too old: ExtendedShops needs VISE " + kMinVise +
+                      " or newer. Run the ExtendedShops setup again (it updates VISE) or get VISE from "
+                      "github.com/letilav0/VISE.");
 }
 
 } // namespace
@@ -384,6 +397,7 @@ void install_check_configure(const InstallCheckSetup& setup)
 void install_check_start()
 {
     g_report = InstallReport{};
+    g_vise_too_old.clear();
     g_stage = 1;
     g_folder_step = 0;
 }
@@ -412,6 +426,7 @@ void install_check_tick()
         g_stage = 3;
         write_file();
         log_result();
+        alert_old_vise();
         alert_new_conflicts();
     }
 }

@@ -6,14 +6,14 @@ steps on the left, the page in
 the middle, and a picture column on the right over the full height, where in-game screenshots change by themselves,
 each with a line about a feature (click for the next one, the mouse on it holds it).
 
-1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.5.0+), where it was tested and
+1. **Welcome**: what the mod adds, what it needs (a runner on 1.0.2.1 with VISE 0.7.1+), where it was tested and
    that settings are kept.
 2. **Folder**: runner folders found on this PC, with a tick box each (more than one can be ticked), plus
    "Add folder" for any other folder and "Search again". Rows are compact (name, Tested/Untested, installed version,
    VISE); **Show details** (top right above the list) adds where the saves are and the whole path (Set or Change save folder is in every row). Each row shows the runner, its path, its VISE version
-   (or "No VISE" / "needs 0.5.0"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
+   (or "No VISE" / "needs 0.7.1"), the installed ExtendedShops version, "Tested" (LarpCity, Vodka: `tested = yes`
    in runners.ini) or "Untested" (other larp forks), "No saves found" and whether the runner is running.
-   When a ticked folder lacks VISE 0.5.0+, a tick box (on by default) installs it too. A VISE older than the newest
+   When a ticked folder lacks VISE 0.7.1+, a tick box (on by default) installs it too. A VISE older than the newest
    on GitHub shows "<newest> is out" next to its version.
 3. **Overview**: before anything changes, per ticked runner:
    - what stops the install, in a red box above the list (apart from the yellow notes): the runner or the converter (`esconvert.exe`) running from the
@@ -29,7 +29,7 @@ each with a line about a feature (click for the next one, the mouse on it holds 
      not tested.
 4. **Install**: backs up the runner's saves first (see below), then copies the files and shows a line per file.
    Failed lines say what went wrong.
-5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.5.0+; every file of
+5. **Check**: opens by itself when the install is done. Per runner: VISE there, switched on and 0.7.1+; every file of
    the installer in place with the right SHA-256; the installed version; other mods known to get in the way
    ([`conflicts.ini`](conflicts.ini)); the save backup; "untested" for runners other than LarpCity and Vodka.
    Red crosses keep the mod from working, yellow "!" lines are notes. "Install log" goes back to step 4,
@@ -128,11 +128,11 @@ Everything removed goes to the Recycle Bin, and the Apps & features entry is rem
 ## VISE
 
 VISE is MIT-licensed (github.com/letilav0/VISE). The installer does not bundle it. When a ticked runner has no VISE
-or one older than 0.5.0, it asks the GitHub API for the newest release, downloads the
+or one older than 0.7.1, it asks the GitHub API for the newest release, downloads the
 `VISE-Runner-Bundle-<ver>-windows-x64.zip`, unpacks it (Windows' `tar.exe`, in Windows 10 1803 and later; no PowerShell), checks every
 file against the bundle's `SHA256SUMS.txt`, and runs VISE's own `Install-VISE.cmd /install "<runner folder>"` in a
 minimized window (not a hidden one). The Overview's **Update VISE** tick does the same for a VISE that works but is
-older than the newest; ExtendedShops runs on every VISE from 0.5.0 on (tested up to 0.7.1).
+older than the newest; ExtendedShops needs VISE 0.7.1 or newer.
 That installer keeps `vise.ini`, user scripts and plugins and writes its own install manifest. A VISE switched off
 with `xinput1_4.dll.off` is left alone.
 

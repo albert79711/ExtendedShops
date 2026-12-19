@@ -36,7 +36,7 @@ body:
     id: runner_version
     attributes:
       label: Runner version, VISE version, other mods
-      placeholder: "LarpCity 1.2, VISE 0.5.0, no other look mods"
+      placeholder: "LarpCity 1.2, VISE 0.7.1, no other look mods"
   - type: dropdown
     id: character
     attributes:

@@ -98,7 +98,7 @@ constexpr bool kIsConverterApp = true;
 constexpr bool kIsConverterApp = false;
 #endif
 bool plain_window() { return g_is_uninstaller || kIsConverterApp; }  // no pictures, no intro, no update check
-const char* const kMinVise = "0.5.0";  // the pause-menu row and key input need VISE 0.5.0
+const char* const kMinVise = "0.7.1";  // the oldest VISE the mod is tested on (the mod's install check asks the same)
 const wchar_t* const kViseApiPath = L"/repos/letilav0/VISE/releases/latest";
 
 // rv-8e699d7b3911
@@ -557,7 +557,7 @@ struct Runner {
 };
 
 // The mod's version as stored in its .asi: a lone "1.0.31" or "1.1.0-dev.51" string. The .asi also holds the oldest
-// VISE it works with ("0.5.0"), so the highest such string is the mod's own. Empty if none was found.
+// VISE it works with ("0.7.1"), so the highest such string is the mod's own. Empty if none was found.
 std::string asi_version(const std::wstring& asi) {
     std::string data = read_file(asi, 32u << 20);
     std::string found;

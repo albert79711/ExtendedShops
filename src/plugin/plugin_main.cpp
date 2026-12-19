@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.2642";
+constexpr const char* kVersion = "1.2.2-dev.2811";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1244,7 +1244,7 @@ void start_install_check()
     setup.module = plugins + file.substr(file.find_last_of(L"\\/") + 1);
     setup.version = kVersion;
     setup.fitting_on = g_body_fit != 0;
-    setup.alert = [](const std::string& text) { extshops::notify_alert("install_conflict", text); };
+    setup.alert = [](const char* key, const std::string& text) { extshops::notify_alert(key, text); };
     extshops::install_check_configure(setup);
 }
 
@@ -1337,7 +1337,8 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
 {
     vise::fill_info(info, kName, kVersion, kAuthor);
     // Built with VISE 0.5.0's headers (ABI 1.5), but needs only ABI 1.1: newer calls (register_key) are
-    // checked by slot. Declaring 1.1 keeps the mod loading on VISE 0.4.0 (a host refuses a plugin newer than itself).
+    // checked by slot. Declaring 1.1 keeps the mod loading on an older VISE (a host refuses a plugin newer than itself),
+    // so its install check can tell the player to update to kMinVise.
     if (info)
         info->abi_minor = 1;
     vise::Host h(host);

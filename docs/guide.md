@@ -47,7 +47,7 @@ how it works inside. For the short version, see the [README](../README.md).
 |---|---|
 | **Game** | GTA VI, Xbox Series build **1.0.2.1**. Only this build: the mod checks every address it touches and switches the affected feature off when the code does not match, so on other builds it does nothing useful |
 | **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
-| **[VISE](https://github.com/letilav0/VISE)** | **0.5.0** or newer recommended: it brings the ExtendedShops row in the game's pause menu. 0.4.0 still loads the mod, the menu then opens through vise-menu only. The setup program can install VISE for you |
+| **[VISE](https://github.com/letilav0/VISE)** | **0.7.1** or newer. An older VISE still loads the mod, but its install check asks you at every start to update. The setup program installs or updates VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
 | **Disk space** | For the conversion: room for the fitted copies (the menu shows the size per kind before you start) |
 
@@ -403,7 +403,7 @@ in the tattoo studio (**Remove All Tattoos**, **Remove All Piercings**); they st
 
 ### The mod's menu
 
-Open the pause menu and choose **ExtendedShops** (needs VISE 0.5.0 or newer; the pause menu closes and the game shows
+Open the pause menu and choose **ExtendedShops** (needs VISE 0.7.1 or newer; the pause menu closes and the game shows
 in the middle of the menu), press <kbd>Ctrl</kbd> + <kbd>M</kbd> or hold <kbd>R3</kbd> and press D-pad right anywhere
 in the game, or press <kbd>F4</kbd> (vise-menu) and pick **ExtendedShops** there. The pages are in the bar on the
 left, the rows stand left and right of your character, and the box at the bottom right explains the row under the
@@ -680,7 +680,7 @@ of the mod's menu).
 - **Other look mods** that only add things and never take off one of your NPC styles are not noticed, and they don't
   get in each other's way either.
 - **Other mods that hook the game's text lookup** (and other hooks other mods placed) are chained, not replaced.
-- **vise-menu** is optional: with VISE 0.5.0 the mod's menu opens from the pause menu.
+- **vise-menu** is optional: with VISE 0.7.1 the mod's menu opens from the pause menu.
 
 <a name="known-issues"></a>
 
