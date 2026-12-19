@@ -473,15 +473,16 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     // 1.2.2-dev.2091 (Nico: fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
-    // now; once it fits, the shop draws it again with one tile hop
+    // now. The shop draws the fitted shape the next time the tile is looked at: a tile hop of the mod's own moved the
+    // player's focus (Nico 12-19: "das will ich auf jeden Fall nicht"), so the notice says so instead.
     constexpr uint64_t kFitAfterMs = 250;
     if (fit == KitFit::Fits && take_fitting_kit(kit)) {
-        take_down_unfitted_notice(c);
         c.done = true;
         g_refit_kit = kit;
         g_refit_ms = now;
-        menu_rehop();
-        log("shop: tile %08X (kit %08X): fitted now, the shop draws it again", tile, kit);
+        show_while_it_holds(kUnfittedNotice, "Fitted: it shows the next time you look at this style.");
+        c.shown = true;
+        log("shop: tile %08X (kit %08X): fitted now, shown when it is looked at again", tile, kit);
         return;
     }
     // Playing as a character (Nico 12-19, Cal at the barber): the fit to the body came in and the fit to the
