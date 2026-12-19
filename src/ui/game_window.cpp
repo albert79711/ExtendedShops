@@ -55,6 +55,45 @@ RECT game_client_area()
     return area;
 }
 
+bool grab_screen_area(const RECT& area, std::vector<uint8_t>& bgra)
+{
+    const int width = area.right - area.left, height = area.bottom - area.top;
+    if (width <= 0 || height <= 0 || width > 8192 || height > 8192)
+        return false;
+    HDC screen = GetDC(nullptr);
+    if (!screen)
+        return false;
+    HDC memory = CreateCompatibleDC(screen);
+    BITMAPINFO info{};
+    info.bmiHeader.biSize = sizeof info.bmiHeader;
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height; // top row first
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP bitmap = memory ? CreateDIBSection(screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+    bool ok = false;
+    if (bitmap && bits) {
+        HGDIOBJ old = SelectObject(memory, bitmap);
+        ok = BitBlt(memory, 0, 0, width, height, screen, area.left, area.top, SRCCOPY) != 0;
+        GdiFlush();
+        if (ok) {
+            const auto* p = static_cast<const uint8_t*>(bits);
+            bgra.assign(p, p + static_cast<size_t>(width) * height * 4);
+            for (size_t i = 3; i < bgra.size(); i += 4)
+                bgra[i] = 0xFF; // the screen has no alpha
+        }
+        SelectObject(memory, old);
+    }
+    if (bitmap)
+        DeleteObject(bitmap);
+    if (memory)
+        DeleteDC(memory);
+    ReleaseDC(nullptr, screen);
+    return ok;
+}
+
 void SentKey::send(WORD vk)
 {
     if (down_)

@@ -11,8 +11,10 @@
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
+#include "shop/mod_picture.hpp"
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
+#include "shop/style_pictures.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -376,9 +378,17 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     }
     if (!tile)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
+    if (!tile) {
+        const uint64_t own = style_picture_for_tile(key); // a picture of this style taken before, once it is loaded
+        if (own)
+            picture = own;
+    }
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     ++g_tiles_seen;
+    // The logo or a style picture the mod set at an earlier bind of this tile: the mod's own, replaced freely.
+    if (current == kModPictureKey || is_style_picture_key(current))
+        current = current == picture ? picture : 0;
     if (second != 0)
         ++g_tiles_other_shape;
     else if (current != 0 && current != picture)

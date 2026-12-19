@@ -219,7 +219,119 @@ void drop_dictionary(uint8_t* dictionary)
     }
 }
 
+std::atomic<bool> g_texture_code_mismatch{false};
+
 } // namespace
+
+// Whether the game's texture code is the one this build knows and its texture store is set up. A build that does
+// not match is said once and stays off (g_texture_code_mismatch).
+bool mod_picture_store_ready(void (*log)(const std::string&))
+{
+    if (!g_base || g_texture_code_mismatch.load())
+        return false;
+    for (const GameFn* f :
+         {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture, &kStoreLookup})
+        if (!matches(*f)) {
+            g_texture_code_mismatch.store(true);
+            if (log)
+                log("pictures: the texture code does not match this game build, left alone");
+            return false;
+        }
+    const auto* store = reinterpret_cast<const uintptr_t*>(g_base + kStoreRva);
+    if (*store != g_base + kStoreVtableRva) {
+        if (log)
+            log("pictures: the texture store is not ready");
+        return false;
+    }
+    return true;
+}
+
+// Makes a texture of `pixels` (width x height, 4 bytes each, in the order the game draws them), puts it into a
+// dictionary of its own under `name` and registers that under `key` in the texture store. The mod holds both many
+// times over: whatever shows the picture and lets go of it afterwards (a message card) must never be the last
+// holder, or the game frees a picture the menus still draw. `what` names the picture in the log.
+bool mod_picture_store(uint64_t key, uint32_t name, const uint8_t* pixels, uint32_t width, uint32_t height,
+                       StoredPicture& out, const char* what)
+{
+    TextureDescription description{};
+    description.width = static_cast<uint16_t>(width);
+    description.height = static_cast<uint16_t>(height);
+    const TextureSource source{pixels, static_cast<uint64_t>(width) * height * 4};
+    std::array<uint8_t, 0x30> extra{};
+    using CreateTexture =
+        void* (*)(uint64_t, const void*, uint32_t, uint32_t, const void*, uint32_t, uint8_t, void*, uint64_t, void*);
+    void* const texture =
+        game_fn<CreateTexture>(kCreateTexture.rva)(0, &description, 0, 2, &source, 8, 0, extra.data(), 0, nullptr);
+    if (!texture) {
+        if (g_log)
+            g_log(std::string(what) + ": the game made no texture of it");
+        return false;
+    }
+    const auto release_texture = game_fn<void (*)(void*)>(kReleaseTexture.rva);
+    auto* dictionary = static_cast<uint8_t*>(game_fn<void* (*)(uint64_t)>(kAllocate.rva)(0x40));
+    if (!dictionary) {
+        release_texture(texture);
+        return false;
+    }
+    game_fn<void* (*)(void*)>(kMakeDictionary.rva)(dictionary);
+    if (!game_fn<bool (*)(void*, uint32_t, void*)>(kAddTexture.rva)(dictionary, name, texture)) {
+        drop_dictionary(dictionary);
+        release_texture(texture);
+        if (g_log)
+            g_log(std::string(what) + ": the texture did not go into a dictionary");
+        return false;
+    }
+    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
+    void* store_slot = store;
+    uint32_t slot = kRefused;
+    game_fn<void (*)(void*, uint32_t*, uint64_t, void*)>(kRegister.rva)(&store_slot, &slot, key, dictionary);
+    if (slot == kRefused) {
+        drop_dictionary(dictionary); // it owns the texture
+        if (g_log)
+            g_log(std::string(what) + ": the texture store refused the dictionary");
+        return false;
+    }
+    InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
+    // The same for the texture itself (its count of users is the word at +0x46, see the release function).
+    __atomic_fetch_add(reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(texture) + 0x46),
+                       static_cast<uint16_t>(kOwnTextureHolds), __ATOMIC_SEQ_CST);
+    out.texture = texture;
+    out.dictionary = dictionary;
+    return true;
+}
+
+// The store's lookup finds the texture in the dictionary under `key` and makes the handle the menu draws with
+// itself (it ends in the same wrap call as the asset lookup); wrapping its answer again crashes the game.
+void* mod_picture_look_up(void* context, void* data, void* place, uint64_t key, uint32_t name)
+{
+    void* const renderer = context ? *reinterpret_cast<void**>(static_cast<uint8_t*>(context) + 0x18) : nullptr;
+    if (!renderer)
+        return nullptr;
+    std::array<uint8_t, 0x40> place_copy{};
+    if (place)
+        std::memcpy(place_copy.data(), place, place_copy.size());
+    using StoreLookup = void* (*)(void*, uint32_t, uint64_t, uint32_t, void*);
+    const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
+    return game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, key, name, place_copy.data());
+}
+
+int mod_picture_users_of(const void* texture)
+{
+    uint16_t users = 0;
+    SIZE_T got = 0;
+    if (!texture || !ReadProcessMemory(GetCurrentProcess(), static_cast<const uint8_t*>(texture) + 0x46, &users,
+                                       sizeof users, &got))
+        return -1;
+    return users;
+}
+
+void mod_picture_start(uintptr_t image_base, void (*log)(const std::string&))
+{
+    if (!g_base)
+        g_base = image_base;
+    if (!g_log)
+        g_log = log;
+}
 
 void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std::wstring& symbol_file,
                       void (*log)(const std::string&))
@@ -242,18 +354,11 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
             std::swap(pixels[i], pixels[i + 2]);
     g_width.store(width); // also kept when the texture is already in the store from before a reload
     g_height.store(height);
-    for (const GameFn* f :
-         {&kCreateTexture, &kMakeDictionary, &kAddTexture, &kRegister, &kKeyExists, &kReleaseTexture, &kStoreLookup})
-        if (!matches(*f)) {
-            log("logo: the texture code does not match this game build, left alone");
-            return;
-        }
-    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
-    if (*reinterpret_cast<const uintptr_t*>(store) != g_base + kStoreVtableRva) {
-        log("logo: the texture store is not ready");
-        tried = false; // again at the next menu
+    if (!mod_picture_store_ready(log)) {
+        tried = g_texture_code_mismatch.load(); // a store not ready yet: again at the next menu
         return;
     }
+    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
     if (game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, kModPictureKey)) {
         wchar_t kept[32] = {};
         if (GetEnvironmentVariableW(kDictionaryMark, kept, 32))
@@ -265,47 +370,12 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
             "game restart)");
         return;
     }
-    TextureDescription description{};
-    description.width = static_cast<uint16_t>(width);
-    description.height = static_cast<uint16_t>(height);
-    const TextureSource source{pixels.data(), pixels.size()};
-    std::array<uint8_t, 0x30> extra{};
-    using CreateTexture =
-        void* (*)(uint64_t, const void*, uint32_t, uint32_t, const void*, uint32_t, uint8_t, void*, uint64_t, void*);
-    void* const texture =
-        game_fn<CreateTexture>(kCreateTexture.rva)(0, &description, 0, 2, &source, 8, 0, extra.data(), 0, nullptr);
-    if (!texture) {
-        log("logo: the game made no texture of it");
+    StoredPicture stored;
+    if (!mod_picture_store(kModPictureKey, kTextureName, pixels.data(), width, height, stored, "logo"))
         return;
-    }
-    const auto release_texture = game_fn<void (*)(void*)>(kReleaseTexture.rva);
-    auto* dictionary = static_cast<uint8_t*>(game_fn<void* (*)(uint64_t)>(kAllocate.rva)(0x40));
-    if (!dictionary) {
-        release_texture(texture);
-        return;
-    }
-    game_fn<void* (*)(void*)>(kMakeDictionary.rva)(dictionary);
-    if (!game_fn<bool (*)(void*, uint32_t, void*)>(kAddTexture.rva)(dictionary, kTextureName, texture)) {
-        drop_dictionary(dictionary);
-        release_texture(texture);
-        log("logo: the texture did not go into a dictionary");
-        return;
-    }
-    void* store_slot = store;
-    uint32_t slot = kRefused;
-    game_fn<void (*)(void*, uint32_t*, uint64_t, void*)>(kRegister.rva)(&store_slot, &slot, kModPictureKey, dictionary);
-    if (slot == kRefused) {
-        drop_dictionary(dictionary); // it owns the texture
-        log("logo: the texture store refused the dictionary");
-        return;
-    }
-    // The mod's own hold on the dictionary, many times over: whatever shows the logo and lets go of it afterwards
-    // (a message card) must never be the last holder, or the game frees a picture the menus still draw.
+    void* const texture = stored.texture;
+    uint8_t* const dictionary = static_cast<uint8_t*>(stored.dictionary);
     wchar_t mark[32];
-    InterlockedExchangeAdd(reinterpret_cast<volatile LONG*>(dictionary + 0x18), kOwnHolds);
-    // The same for the texture itself (its count of users is the word at +0x46, see the release function).
-    __atomic_fetch_add(reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(texture) + 0x46),
-                       static_cast<uint16_t>(kOwnTextureHolds), __ATOMIC_SEQ_CST);
     g_texture = static_cast<uint8_t*>(texture);
     swprintf(mark, 32, L"%llX", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(texture)));
     SetEnvironmentVariableW(kTextureMark, mark);
@@ -332,7 +402,7 @@ void mod_picture_load(uintptr_t image_base, const std::wstring& file, const std:
                   "%02X %02X %02X %02X, format %02X",
                   g_swap_red_blue.load() ? "yes" : "no", static_cast<unsigned>(opaque / 4), pixels[opaque],
                   pixels[opaque + 1], pixels[opaque + 2], pixels[opaque + 3], pixels[centre], pixels[centre + 1],
-                  pixels[centre + 2], pixels[centre + 3], description.format);
+                  pixels[centre + 2], pixels[centre + 3], TextureDescription{}.format);
     log(line);
 }
 
@@ -357,14 +427,7 @@ bool mod_picture_held()
     return g_loaded.load(std::memory_order_relaxed) && g_dictionary != nullptr && g_texture != nullptr;
 }
 
-int mod_picture_texture_users()
-{
-    uint16_t users = 0;
-    SIZE_T got = 0;
-    if (!g_texture || !ReadProcessMemory(GetCurrentProcess(), g_texture + 0x46, &users, sizeof users, &got))
-        return -1;
-    return users;
-}
+int mod_picture_texture_users() { return mod_picture_users_of(g_texture); }
 
 // Developer: the dictionary's bytes and what its pointers point at, to find the texture of a session that did not
 // keep its address. Read with ReadProcessMemory: a bad pointer fails instead of faulting.
@@ -412,16 +475,8 @@ uint32_t mod_picture_texture() { return g_loaded.load(std::memory_order_relaxed)
 
 void* mod_picture_asset(void* context, void* data, void* place)
 {
-    void* const renderer = context ? *reinterpret_cast<void**>(static_cast<uint8_t*>(context) + 0x18) : nullptr;
-    if (!renderer || !g_loaded.load())
+    if (!g_loaded.load())
         return nullptr;
-    std::array<uint8_t, 0x40> place_copy{};
-    if (place)
-        std::memcpy(place_copy.data(), place, place_copy.size());
-    // The store's lookup finds the texture in the mod's dictionary and makes the handle the menu draws with
-    // itself (it ends in the same wrap call as the asset lookup); wrapping its answer again crashes the game.
-    using StoreLookup = void* (*)(void*, uint32_t, uint64_t, uint32_t, void*);
-    const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
     // A texture the game has let go of must not be handed to a menu: drawing it crashes the game's texture queue.
     const int users = mod_picture_texture_users();
     if (g_texture && (users <= 0 || users > 0x3000)) {
@@ -430,12 +485,12 @@ void* mod_picture_asset(void* context, void* data, void* place)
                   "): no longer handed out, tiles stay without it");
         return nullptr;
     }
-    void* const answer =
-        game_fn<StoreLookup>(kStoreLookupRva)(renderer, part, kModPictureKey, kTextureName, place_copy.data());
+    void* const answer = mod_picture_look_up(context, data, place, kModPictureKey, kTextureName);
     static std::atomic<uint32_t> answers{0};
     const uint32_t n = answers.fetch_add(1) + 1;
     if (g_log && (n <= 10 || n % 200 == 0)) {
         char line[160];
+        const uint32_t part = data ? *reinterpret_cast<const uint32_t*>(static_cast<const uint8_t*>(data) + 0x10) : 0;
         std::snprintf(line, sizeof line, "logo: handed to a menu, answer %u: handle %p, texture users %d, part %08X", n,
                       answer, users, part);
         g_log(line);
@@ -457,6 +512,57 @@ void mod_picture_fill(int percent) { g_fill_percent.store(std::clamp(percent, 20
 bool decode_png(const std::wstring& file, std::vector<uint8_t>& pixels, uint32_t& width, uint32_t& height)
 {
     return decode(file, pixels, width, height);
+}
+
+bool mod_picture_in_store(uint64_t key)
+{
+    if (!mod_picture_store_ready(nullptr))
+        return false;
+    void* const store = reinterpret_cast<void*>(g_base + kStoreRva);
+    return game_fn<bool (*)(void*, uint64_t)>(kKeyExists.rva)(store, key);
+}
+
+bool encode_png(const std::wstring& file, const std::vector<uint8_t>& bgra, uint32_t width, uint32_t height)
+{
+    if (bgra.size() < static_cast<size_t>(width) * height * 4)
+        return false;
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* factory = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* encoder = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    // Written beside the file first, so a picture that is read while it is written is never half there.
+    const std::wstring part = file + L".part";
+    bool ok = false;
+    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGRA;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_IWICImagingFactory,
+                                   reinterpret_cast<void**>(&factory))) &&
+        SUCCEEDED(factory->CreateStream(&stream)) &&
+        SUCCEEDED(stream->InitializeFromFilename(part.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(factory->CreateEncoder(GUID_ContainerFormatPng, nullptr, &encoder)) &&
+        SUCCEEDED(encoder->Initialize(stream, WICBitmapEncoderNoCache)) &&
+        SUCCEEDED(encoder->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
+        SUCCEEDED(frame->SetSize(width, height)) && SUCCEEDED(frame->SetPixelFormat(&format)) &&
+        IsEqualGUID(format, GUID_WICPixelFormat32bppBGRA) &&
+        SUCCEEDED(frame->WritePixels(height, width * 4, static_cast<UINT>(width * height * 4),
+                                     const_cast<BYTE*>(bgra.data()))) &&
+        SUCCEEDED(frame->Commit()) && SUCCEEDED(encoder->Commit()))
+        ok = true;
+    if (frame)
+        frame->Release();
+    if (encoder)
+        encoder->Release();
+    if (stream)
+        stream->Release();
+    if (factory)
+        factory->Release();
+    if (SUCCEEDED(com))
+        CoUninitialize();
+    if (ok)
+        ok = MoveFileExW(part.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING) != 0;
+    if (!ok)
+        DeleteFileW(part.c_str());
+    return ok;
 }
 
 } // namespace extshops

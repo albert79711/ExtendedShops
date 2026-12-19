@@ -75,6 +75,8 @@ namespace es_plugin {
 
 extern std::string g_mod_name, g_removed_text;
 extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s);
+// [ExtendedShops] style_pictures: on with the mod, the pictures in cache\pictures\.
+void configure_style_pictures(const extshops::RuleSettings& s);
 constexpr const char* kName = "ExtendedShops";
 extern const char* const kVersion; // plugin_main.cpp
 constexpr const char* kAuthor = "iMex6K";

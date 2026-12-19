@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.2131";
+constexpr const char* kVersion = "1.2.2-dev.2161";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1380,6 +1380,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info)
     constexpr uint32_t kDefaultHairTemplate = 0x89A8D826u;
     extshops::set_hair_template(g_saved_hair_template ? g_saved_hair_template : kDefaultHairTemplate);
     extshops::set_npc_style_prices(s.prices, s.price_range);
+    configure_style_pictures(s);
     configure_recorder(s);
     read_developer_switches();
     extshops::kept_styles_on_random_state(&on_random_state);

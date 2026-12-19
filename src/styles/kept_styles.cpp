@@ -7,6 +7,7 @@
 // The kept NPC styles: the list per character and its file, dressing the player with them after a load, the
 // preview watch, the tick that drives every kept_styles_* unit, and the calls the rest of the mod uses.
 #include "styles/kept_styles_internal.hpp"
+#include "styles/style_picture_capture.hpp"
 
 #include "game/mod_files.hpp"
 #include "game/game_call_mark.hpp"
@@ -919,6 +920,10 @@ void kept_styles_tick(const vise::Host& host, double dt)
     tick_step("style not fitted notice");
     tell_when_focused_style_is_unfitted(
         host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)});
+    tick_step("style pictures");
+    style_picture_tick(
+        host, EntityHandle{g_player_lo.load(std::memory_order_relaxed), g_player_hi.load(std::memory_order_relaxed)},
+        g_player_model.load(), g_in_loading);
     body_fit_note_tick_running();
     tick_step("copies");
     copies_tick();

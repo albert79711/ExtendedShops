@@ -839,6 +839,10 @@ constexpr wchar_t kToenailCamMark[] = L"EXTSHOPS_TOENAIL_CAM";
 void toenail_cam_tick(const vise::Host& host, EntityHandle player, bool in_game);
 // The item of the tile a shop menu has the focus on (the player's blackboard), 0 outside a menu
 uint32_t focused_tile(const vise::Host& host, EntityHandle player);
+// The ped a shop shows its previews on: its own ped while there, else the player.
+EntityHandle ped_of_preview(EntityHandle player);
+// Where a bone of the ped is in the world (index as GET_ENTITY_BONE_INDEX_BY_NAME gives it).
+bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise::Vec3& out);
 bool underwear_busy();
 
 // The underwear look as the tattoo studio shows it (Nico: underwear like at the tattoo artist). The studio

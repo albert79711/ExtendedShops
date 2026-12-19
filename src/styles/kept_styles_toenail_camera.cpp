@@ -82,6 +82,8 @@ bool is_npc_toenail(uint32_t key)
     return i != SIZE_MAX && kVirtualStyleKits[i].group == StyleGroup::Nails && kVirtualStyleKits[i].sub_page == 19;
 }
 
+} // namespace
+
 bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise::Vec3& out)
 {
     static const uint64_t world = native_of(host, "ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE");
@@ -95,6 +97,8 @@ bool bone_position(const vise::Host& host, EntityHandle ped, int32_t index, vise
     out = c.return_vec3();
     return out.x != 0.0f || out.y != 0.0f || out.z != 0.0f;
 }
+
+namespace {
 
 // Bones by name (joaat, as the models name them: SKEL_Head = 34C53E77), else by the classic bone tags.
 int32_t foot_bone(const vise::Host& host, EntityHandle ped, bool left)
@@ -212,12 +216,16 @@ bool feet_view(const vise::Host& host, EntityHandle ped, vise::Vec3& eye, vise::
     return true;
 }
 
+} // namespace
+
 EntityHandle ped_of_preview(EntityHandle player)
 {
     const EntityHandle own = shop_ped();
     const uint64_t alive = g_shop_ped_alive_ms.load(std::memory_order_relaxed);
     return own.valid() && alive && GetTickCount64() - alive < kShopPedFreshMs ? own : player;
 }
+
+namespace {
 
 // The shops that show their menu through a script camera put the camera into scripted scene mode first and stop
 // the cinematic camera (shared.cs func_77DA8F); the salon's own view is a custom camera request (func_6FE56A).

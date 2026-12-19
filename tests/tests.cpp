@@ -22,6 +22,8 @@
 #include "plugin/release_info.hpp"
 #include "plugin/update_test_source.hpp"
 #include "ui/markdown.hpp"
+#include "shop/mod_picture.hpp"
+#include "shop/picture_pixels.hpp"
 #include "shop/style_copies.hpp"
 #include "shop/virtual_items.hpp"
 #include "game/game_call_mark.hpp"
@@ -1096,6 +1098,50 @@ void game_folder_is_found_from_a_picked_folder()
     CHECK(game_folder_of_pick(L"").empty());
 }
 
+void style_pictures_scale_check_and_round_trip()
+{
+    // A 4 x 4 square of two colours (left half black, right half white) to 2 x 2: each half keeps its colour.
+    std::vector<uint8_t> square(4 * 4 * 4, 0);
+    for (int y = 0; y < 4; ++y)
+        for (int x = 2; x < 4; ++x)
+            for (int c = 0; c < 4; ++c)
+                square[(y * 4 + x) * 4 + c] = 255;
+    const std::vector<uint8_t> half = scale_square(square, 4, 2);
+    CHECK(half.size() == 2 * 2 * 4);
+    CHECK(half[0] == 0 && half[4] == 255 && half[8] == 0 && half[12] == 255);
+    // A mixed 2 x 2 block becomes its mean; a small picture is made larger by repeating pixels.
+    const std::vector<uint8_t> one = scale_square(square, 4, 1);
+    CHECK(one[0] == 127);
+    const std::vector<uint8_t> big = scale_square(half, 2, 4);
+    CHECK(big == square);
+    CHECK(scale_square(square, 5, 2) == std::vector<uint8_t>(2 * 2 * 4, 0)); // too few pixels for the side named
+    // One colour reads as blank, two colours do not.
+    CHECK(brightness_spread(std::vector<uint8_t>(64 * 64 * 4, 30)) < 1.0);
+    std::vector<uint8_t> striped(64 * 64 * 4);
+    for (size_t i = 0; i < striped.size(); ++i)
+        striped[i] = (i / 4) % 2 ? 200 : 10;
+    CHECK(brightness_spread(striped) > 50.0);
+    CHECK(brightness_spread({}) == 0.0);
+    // A picture written as a PNG (blue, green, red, alpha) is read back the same (decode gives red first).
+    const std::wstring file = temp_folder() + L"style_picture.png";
+    std::vector<uint8_t> bgra(8 * 8 * 4);
+    for (size_t i = 0; i < bgra.size(); i += 4) {
+        bgra[i] = 10;      // blue
+        bgra[i + 1] = 120; // green
+        bgra[i + 2] = 230; // red
+        bgra[i + 3] = 255;
+    }
+    CHECK(encode_png(file, bgra, 8, 8));
+    CHECK(GetFileAttributesW((file + L".part").c_str()) == INVALID_FILE_ATTRIBUTES);
+    std::vector<uint8_t> rgba;
+    uint32_t width = 0, height = 0;
+    CHECK(decode_png(file, rgba, width, height));
+    CHECK(width == 8 && height == 8 && rgba.size() == bgra.size());
+    CHECK(rgba.size() >= 4 && rgba[0] == 230 && rgba[1] == 120 && rgba[2] == 10 && rgba[3] == 255);
+    CHECK(!encode_png(file, bgra, 9, 9)); // fewer pixels than the size says
+    DeleteFileW(file.c_str());
+}
+
 int main()
 {
     text_goes_both_ways();
@@ -1128,6 +1174,7 @@ int main()
     body_fit_crash_tells_a_converted_file_from_elsewhere();
     played_body_comes_from_the_lead_or_the_ped();
     mod_api_answers_and_hands_over_after_a_reload();
+    style_pictures_scale_check_and_round_trip();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed;
 }

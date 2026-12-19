@@ -60,6 +60,12 @@ Restart needed: yes
 
 ### Shops
 
+- <details><summary>Pictures of NPC styles on their tiles (test, off by default)</summary>
+
+  <sub><i>Setting "Pictures of NPC styles on their tiles". When a shop shows an NPC style on your character, the mod
+  takes a picture of it and shows it on the style's tile instead of the logo. The mod menu can step through a shop tab
+  to take all of its pictures. Needs the game in a window or borderless window.</i></sub>
+  </details>
 - The brows and lashes of all NPCs are in the barber: the make-up tab Brow Makeup is now Brows, and Brows and
   Lashes hold them beside the brow and lash make-ups (one brows and one lashes worn at a time)
 - A notice with a spinner shows while an NPC style loads for its preview

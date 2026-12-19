@@ -53,6 +53,10 @@ inline constexpr LogCode kLogCodes[] = {
     {"SHOP-W05", "a purchase the shop started without a press of the player was refused",
      "the game's menu took a confirm right after the mod's own menu keys or the click that brought the window back",
      "shop/native_aliases.cpp"},
+    {"SHOP-W06", "style pictures: the game's window read as one colour, no more pictures this session",
+     "the game in exclusive full screen or minimised", "styles/style_picture_capture.cpp"},
+    {"SHOP-W07", "style pictures: a picture could not be put into the game's picture store",
+     "the game's texture code or memory", "shop/style_pictures.cpp"},
     {"STYL-W01", "kept NPC styles could not be put back on after a load",
      "the character was not ready or the kits were "
      "not loaded in time",

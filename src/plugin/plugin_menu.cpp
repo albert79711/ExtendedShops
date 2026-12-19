@@ -10,6 +10,8 @@
 #include "game/play_stats.hpp"
 #include "plugin/release_info.hpp"
 #include "game/mod_files.hpp"
+#include "shop/style_pictures.hpp"
+#include "styles/style_picture_capture.hpp"
 #include "game/text.hpp"
 #include "ui/folder_pick.hpp"
 #include "ui/menu_sound.hpp"
@@ -30,7 +32,14 @@ void apply_settings(const extshops::RuleSettings& s)
     extshops::save_switches(g_ini, s);
     extshops::kept_styles_set_options(kept_options(s));
     extshops::set_npc_style_prices(s.prices, s.price_range);
+    configure_style_pictures(s);
     apply_random_options(s);
+}
+
+void configure_style_pictures(const extshops::RuleSettings& s)
+{
+    extshops::style_pictures_configure(s.enabled && s.style_pictures,
+                                       extshops::mod_place(extshops::ModPlace::Cache) + L"pictures\\");
 }
 
 void VISE_CALL on_version(void*)
@@ -162,6 +171,10 @@ const GuiSwitch kGuiSwitches[] = {
     {"every", &extshops::RuleSettings::all_styles_everywhere, "Every shop has every style",
      "On: every shop sells all of the mod's styles. Off: like in the game, each shop sells its own part of them.",
      true},
+    {"pictures", &extshops::RuleSettings::style_pictures, "Pictures of NPC styles on their tiles (test)",
+     "On: when a shop shows an NPC style on your character, the mod takes a picture of it and shows it on the "
+     "style's tile from then on, instead of the logo. Needs the game in a window or borderless window.",
+     false},
 };
 
 const char* kStyleKeys[] = {"clean", "natural", "balanced", "glam", "bold", "inked", "punk", "wild"};
@@ -999,6 +1012,14 @@ extshops::GuiPage settings_page(bool setup)
     shops.rows.push_back(section_row("Shops"));
     for (const GuiSwitch& w : kGuiSwitches)
         shops.rows.push_back(toggle_row(w.id, w.label, w.help, s.*(w.field), w.rec));
+    if (s.style_pictures)
+        shops.rows.push_back(action_row(
+            "pictures_walk",
+            extshops::style_pictures_walk_waiting() ? "Taking the pictures of a shop tab ..."
+                                                    : "Take the pictures of a shop tab",
+            "Open a shop tab with NPC styles and close this window: the mod steps through the tab and takes the "
+            "picture of every tile that has none yet. Moving in the menu yourself or closing it stops it. " +
+                std::to_string(extshops::style_pictures_on_disk()) + " pictures so far for this character."));
     shops.right_from = static_cast<int>(shops.rows.size());
     add_message_rows(shops);
     add_update_rows(shops, setup);
@@ -1514,6 +1535,10 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id == "update_now") {
         extshops::update_check_now(kVersion, &log_update);
         menu_message("Checking for updates ...", "update-now");
+    } else if (id == "pictures_walk") {
+        extshops::style_pictures_walk_request();
+        menu_message("Open a shop tab and close this window: the mod takes the pictures of its tiles.",
+                     "pictures-walk");
     } else if (id == "report") {
         write_problem_report();
     } else if (id == "open_guide" || id == "open_website") {

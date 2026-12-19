@@ -10,12 +10,17 @@
 #include <windows.h>
 
 #include <cstdint>
+#include <vector>
 
 namespace extshops {
 
 // The client area of the game's window in screen coordinates (the largest visible window of this process); the
 // whole screen when there is none.
 RECT game_client_area();
+
+// The pixels of a part of the screen as Windows composed it (the game's window as the player sees it), as rows of
+// blue, green, red, alpha (alpha 255), top row first. Any thread; a few milliseconds for a few hundred pixels square.
+bool grab_screen_area(const RECT& area, std::vector<uint8_t>& bgra);
 
 // A key the mod presses for the player (the tile hops). The game samples keys per frame, so the key is held and
 // released 40 ms later: call release_tick() every tick. Nothing is pressed while another program is in front.
