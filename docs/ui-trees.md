@@ -41,3 +41,9 @@ panel and its parameters get the wrap panel's type names and the scroll bar the 
 the tree; the line then ends with `grid test: panel wrap, parameters wrap, scroll bar vertical` (or `NOT changed` for
 a part that was not found). The names point at copies on the process heap that are never freed (the menu source stays loaded and is read again at each visit, also after a hot reload); the game's shared strings are never written. Once changed, the row stays a grid until the game restarts, also with `tile_grid_test=0`.
 The menu is read at every shop visit, so the switch takes effect at the next visit.
+
+**Known crash (1.2.2-dev.2261):** with `tile_grid_test=1` the game stopped (breakpoint exception) 4 ms after the
+change, inside the layout parse. Elements are matched by a hash of their name at `+0x20` (case-sensitive joaat), not
+by the name text, so changed texts alone do not make a consistent tree. Do not switch the test on until the
+attribute records (now written raw under each element, `attrs @...`) show where a type's hash is kept. The game's
+own full-list grid is written the same way under `# game's full-list grid SV_List raw` for comparison.

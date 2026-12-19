@@ -865,6 +865,7 @@ std::atomic<bool> g_tile_row_dump{false};
 std::atomic<bool> g_tile_grid_test{false};
 SafeMutex g_tile_row_mutex;
 int g_tile_row_lines = 0;
+int g_grid_view_lines = 0;
 constexpr const char kWrapPanelType[] = "rage__fwuiVirtualizingWrapPanel";
 constexpr const char kWrapParamsType[] = "rage__WrapPanelParams";
 constexpr const char kVerticalBar[] = "vScrollBarVisibility";
@@ -947,6 +948,28 @@ bool rename_element(const void* element, const char* text)
            done == sizeof value;
 }
 
+// dev.2261 crash (tile_grid_test): elements are matched by a name hash at +0x20, not by their name text, so the
+// attribute records (24 bytes each, and what follows) are written raw too, to see where a type's hash is kept.
+void write_raw_attributes(std::string& f, const uint8_t (&e)[kElementBytes], int depth)
+{
+    const void* const attrs = read<const void*>(e, kAttributes);
+    const unsigned count = read<uint16_t>(e, kAttributeCount);
+    if (!attrs || count == 0 || count > 8)
+        return;
+    uint8_t raw[8 * sizeof(Attribute) + 32];
+    const size_t n = count * sizeof(Attribute) + 32;
+    if (!rd(attrs, raw, n))
+        return;
+    add(f, "%*s  attrs @%p:", depth * 2, "", attrs);
+    for (size_t i = 0; i < n; i += 8)
+        add(f, " %016llX", static_cast<unsigned long long>(read<uint64_t>(raw, i)));
+    for (unsigned i = 0; i < count; ++i) {
+        const Attribute a = read<Attribute>(raw, i * sizeof(Attribute));
+        add(f, " | %s=\"%s\"", safe_text(a.name).c_str(), safe_text(reinterpret_cast<const void*>(a.value)).c_str());
+    }
+    f += '\n';
+}
+
 void write_raw(std::string& f, const void* element, int depth, int& budget)
 {
     uint8_t e[kElementBytes];
@@ -957,10 +980,28 @@ void write_raw(std::string& f, const void* element, int depth, int& budget)
     for (size_t i = 0; i < kElementBytes; i += 8)
         add(f, " %016llX", static_cast<unsigned long long>(read<uint64_t>(e, i)));
     f += '\n';
+    write_raw_attributes(f, e, depth);
     if (read<uint32_t>(e, 0x18) & kTextNode)
         return;
     for (const void* c : children_of(e))
         write_raw(f, c, depth + 1, budget);
+}
+
+// Writes the grid of the game's own full-list view (WRAP_Shops_Grid_View) the same way, for comparison.
+void write_grid_view_raw(const void* element)
+{
+    const void* const holder = item_named(element, "GRD_List_and_ScrollBar");
+    const void* const scroll = holder ? item_named(child_called(holder, "Children"), "SV_List") : nullptr;
+    if (!scroll || g_grid_view_lines >= 2)
+        return;
+    ++g_grid_view_lines;
+    std::string f = "\n# game's full-list grid SV_List raw\n";
+    int budget = 400;
+    write_raw(f, scroll, 0, budget);
+    if (std::FILE* out = _wfopen((g_trees_folder + L"ExtendedShops_ui_trees.txt").c_str(), L"ab")) {
+        std::fwrite(f.data(), 1, f.size(), out);
+        std::fclose(out);
+    }
 }
 } // namespace
 
@@ -974,6 +1015,10 @@ void tile_row_before_parse(void* element)
 {
     if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
         return;
+    if (g_tile_row_dump.load(std::memory_order_relaxed)) {
+        std::lock_guard<SafeMutex> g(g_tile_row_mutex);
+        write_grid_view_raw(element);
+    }
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
         return;
