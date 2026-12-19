@@ -9,6 +9,7 @@
 #include "fit/body_fit.hpp"
 #include "game/game_call_mark.hpp"
 #include "game/log.hpp"
+#include "game/safe_lock.hpp"
 #include "game/text.hpp"
 #include "shop/mod_actions.hpp"
 #include "shop/picture_pixels.hpp"
@@ -177,23 +178,61 @@ bool worn_by(EntityHandle ped, uint32_t kit)
     return ped_worn_kits(ped, kits, parts) && std::find(kits.begin(), kits.end(), kit) != kits.end();
 }
 
+// When the shop last put this style into a preview (0: not since the shop opened). A preview burst puts the
+// looked-at style first and the worn ones after it, so the last kit previewed is not the tile's (dev.2184 round).
+uint64_t previewed_ms(uint32_t kit)
+{
+    std::lock_guard<SafeMutex> g(g_preview_mutex);
+    const auto it = g_previewed_ms.find(kit);
+    return it == g_previewed_ms.end() ? 0 : it->second;
+}
+
 // Whether the focused tile's picture can be taken now; `wait` tells a style that may still come from one that will
-// not (the walk goes on at once then).
-bool ready_to_take(uint32_t tile, EntityHandle ped, uint64_t now, bool& wait)
+// not (the walk goes on at once then). `why`: what it still waits for.
+bool ready_to_take(uint32_t tile, EntityHandle ped, uint64_t now, bool& wait, const char*& why)
 {
     wait = false;
+    why = "no NPC style, or its picture is there";
     if (!tile || !is_virtual_item(tile) || is_reset_item(tile) || style_picture_exists(tile))
         return false;
+    why = "a variant of the tile is shown, the picture shows the first one";
     if (hair_variant_chosen(tile) != tile)
-        return false; // a variant of the tile: the tile's picture shows its first one
-    wait = true;
-    if (body_fit_kit_fit(tile) != KitFit::Fits)
-        return false; // a picture of a style not fitted would show it in the wrong place
-    uint64_t previewed_at = 0;
-    if (last_previewed_kit(&previewed_at) != tile || now - previewed_at < kSettleMs ||
-        now - g_focus.since_ms < kSettleMs)
         return false;
+    wait = true;
+    switch (body_fit_kit_fit(tile)) {
+    case KitFit::Fits:
+        break;
+    case KitFit::Unknown:
+        why = "fit not known yet (kit not in the store)";
+        return false;
+    case KitFit::NotForBody:
+        why = "not fitted to this body";
+        return false;
+    case KitFit::NotForFace:
+        why = "not fitted to this face";
+        return false;
+    }
+    const uint64_t previewed = previewed_ms(tile);
+    why = "the shop has not previewed it yet";
+    if (!previewed)
+        return false;
+    why = "the preview is too new";
+    if (now - previewed < kSettleMs || now - g_focus.since_ms < kSettleMs)
+        return false;
+    why = "the shop's ped does not wear it";
     return worn_by(ped, tile);
+}
+
+// Once per tile looked at for 3 s without a picture: why (at most 60 lines a session).
+void say_why_not_taken(uint32_t tile, const char* why, uint64_t now)
+{
+    static int lines = 0;
+    static uint32_t said = 0;
+    if (said == tile || now - g_focus.since_ms < 3000 || lines >= 60 || !tile || !is_virtual_item(tile))
+        return;
+    said = tile;
+    ++lines;
+    log_pictures("style pictures: no picture of %08X yet: %s", tile, why);
 }
 
 void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
@@ -344,10 +383,13 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
         g_focus = {tile, now, false};
     const EntityHandle ped = ped_of_preview(player);
     bool wait = false;
-    if (!g_focus.done && ready_to_take(tile, ped, now, wait)) {
+    const char* why = "";
+    if (!g_focus.done && ready_to_take(tile, ped, now, wait, why)) {
         take_picture(host, tile, ped);
         g_focus.done = true;
         wait = false;
+    } else if (!g_focus.done && wait) {
+        say_why_not_taken(tile, why, now);
     }
     walk_tick(tile, wait && !g_focus.done, now);
 }
