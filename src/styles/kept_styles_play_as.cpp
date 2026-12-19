@@ -854,16 +854,16 @@ namespace {
 // The ped a clothes shop, barber or studio shows its previews on is a ped of the lead's model of its own: the looks
 // it gets draw the character's kits (the aliases answer any look), but its body controls and height are the model's
 // own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). The game sets them back to the model's own
-// when it draws a new look on it, some frames after it dressed the ped: written once 250 ms later, Jason's body
-// showed for a moment at every tile (tattoo studio as Cal, dev.3933). So for a while after each dressing they are
-// written every tick, from the dressing on: a few hundred floats a tick, and the game's dressing is the event.
+// when it draws a new look on it: written once 250 ms after a dressing, Jason's body showed for a moment at every
+// tile (dev.3933); written for 1.5 s after each dressing the game names, it still did at the tattoo studio (dev.3937):
+// the studio and the tied-back hair put ready looks on its ped by ways that are no dressing event here. So while a
+// shop shows its previews (one lately and its ped still there) they are written every tick: one control table and a
+// few hundred floats a tick, only in a shop menu.
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
-    constexpr uint64_t kAfterDressingMs = 1500;
     static EntityHandle checked{}, given{};
     static bool is_lead_copy = false;
-    const uint64_t dressed_at = g_other_ped_ms.load(std::memory_order_relaxed);
-    if (!dressed_at || GetTickCount64() - dressed_at > kAfterDressingMs)
+    if (ms_since_last_preview() >= kShopQuietMs || !g_shop_ped_alive_ms.load(std::memory_order_relaxed))
         return;
     const Played* p = played(model);
     const EntityHandle shop = shop_ped();
