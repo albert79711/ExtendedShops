@@ -80,7 +80,7 @@ bool game_has_focus()
 
 void keyboard_keys(WORD pad_now)
 {
-    static bool was[13] = {};
+    static bool was[15] = {};
     static uint64_t held_since = 0, last_repeat = 0;
     if (!game_has_focus() || gui_is_open()) {            // The mod's own menu window has the keys
         std::fill(std::begin(was), std::end(was), true); // no edge from keys held while away
@@ -112,7 +112,7 @@ void keyboard_keys(WORD pad_now)
     // LarpCity sends the arrow keys as the D-pad too: an arrow that also shows on the pad counts once (as the pad).
     // Up / down also step hair variants with the random look off, so the panel's move switch is checked there.
     const bool end = key_binding_on(KeyBinding::PanelEnd);
-    const bool now[13] = {down(VK_UP) && !(pad_now & 0x0001),
+    const bool now[15] = {down(VK_UP) && !(pad_now & 0x0001),
                           down(VK_DOWN) && !(pad_now & 0x0002),
                           down(VK_LEFT) && !(pad_now & 0x0004) && key_binding_on(KeyBinding::PanelMove),
                           down(VK_RIGHT) && !(pad_now & 0x0008) && key_binding_on(KeyBinding::PanelMove),
@@ -124,7 +124,9 @@ void keyboard_keys(WORD pad_now)
                           down(VK_DELETE) && key_binding_on(KeyBinding::PanelClear),
                           down(VK_SPACE) && g_copy_check.load(std::memory_order_relaxed),
                           down(VK_PRIOR) && g_copy_check.load(std::memory_order_relaxed),
-                          down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed)};
+                          down(VK_NEXT) && g_copy_check.load(std::memory_order_relaxed),
+                          down(VK_PRIOR),
+                          down(VK_NEXT)};
     // Report the style looked at in a shop as wrong (the converter fits it first and repairs it)
     {
         static bool rwas = true;
@@ -142,8 +144,10 @@ void keyboard_keys(WORD pad_now)
         g_pad_events.fetch_or(1);
     else if (on && (edge(5) || edge(7)))
         g_pad_events.fetch_or(1); // Backspace / Esc close the random look
-    if (!on && hair_variant_keys() && (edge(0) || edge(1)))
-        hair_variant_pad(edge(0) ? +1 : -1); // Arrow up / down on an NPC hairstyle tile with variants
+    // Arrow up / down on an NPC hairstyle tile with variants; Page Up / Down while up / down move through the grid
+    const int up = hair_variant_page_keys() ? 13 : 0, down_key = hair_variant_page_keys() ? 14 : 1;
+    if (!on && hair_variant_keys() && (edge(up) || edge(down_key)))
+        hair_variant_pad(edge(up) ? +1 : -1);
     if (on && key_binding_on(KeyBinding::PanelMove)) {
         if (edge(0) || edge(1)) {
             g_pad_events.fetch_or(edge(0) ? 8 : 16);
@@ -251,6 +255,13 @@ void pad_thread_main()
                 g_pad_events.fetch_or(256);
             else if (underwear && (pressed & underwear) && g_random_on.load(std::memory_order_relaxed))
                 g_pad_events.fetch_or(512);
+            else if (!random_on && hair_variant_page_keys() && hair_variant_keys() && (pressed & 0x0002)) {
+                // the grid test's up / down move between rows: hold button + D-pad down steps to the next variant
+                // (hold + up is the random look's switch)
+                combo_used = true;
+                want |= 0x0002;
+                hair_variant_pad(+1);
+            }
         } else if (!g_random_on.load(std::memory_order_relaxed) && (camera_keys || tie_keys)) {
             // L3 = tied-back hair on / off in the studio (tattoo_camera.cpp shows the panel); R3 is the
             // random look's hold button, so it cannot be used alone here.
@@ -270,7 +281,7 @@ void pad_thread_main()
                     g_camera_pad.fetch_or(2);
             }
 
-        } else if (!g_random_on.load(std::memory_order_relaxed) && hair_variant_keys()) {
+        } else if (!g_random_on.load(std::memory_order_relaxed) && hair_variant_keys() && !hair_variant_page_keys()) {
             // 0.32.149 (Nico 16:57): on an NPC hairstyle tile with variants D-pad up / down step through them.
             want = 0x0003;
             if (pressed & 0x0001)

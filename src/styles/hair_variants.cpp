@@ -34,6 +34,7 @@ namespace {
 void (*g_log)(const std::string&) = nullptr;
 bool g_on = false;
 bool g_native = false;
+bool g_page_keys = false;
 
 struct Group {
     std::vector<uint32_t> kits; // kits[0] = the tile
@@ -91,10 +92,11 @@ void write_name(Group& g)
 
 } // namespace
 
-void hair_variants_configure(bool on, bool native, void (*log)(const std::string&))
+void hair_variants_configure(bool on, bool native, bool page_keys, void (*log)(const std::string&))
 {
     g_log = log;
-    g_native = native;
+    g_page_keys = page_keys;
+    g_native = native && !page_keys;
     if (!g_groups.empty()) {
         g_on = on;
         return;
@@ -242,6 +244,8 @@ bool hair_variant_keys()
         return false;
     return shop_menu_open();
 }
+
+bool hair_variant_page_keys() { return g_page_keys; }
 
 void hair_variant_pad(int step) { g_pad_steps.fetch_add(step); }
 

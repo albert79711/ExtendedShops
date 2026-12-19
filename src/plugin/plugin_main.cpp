@@ -875,6 +875,14 @@ std::string barber_hair_tile_text()
     return extshops::load_text(g_ini, L"remove_tile", kText);
 }
 
+// [Developer] tile_grid_test: the parts of the shop grid test (dev/ui_research.hpp), only with developer=1
+int tile_grid_test(const extshops::RuleSettings& s)
+{
+    return s.developer
+               ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 511)
+               : 0;
+}
+
 // The shops' menu entry that takes the mod's styles off again (mod_actions.hpp).
 void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
 {
@@ -919,7 +927,9 @@ void read_texts_of_the_shop_entries(const extshops::RuleSettings& s)
     g_ready_text = extshops::load_text(g_ini, L"ready_message", L"All {count} NPC styles are ready");
     if (const size_t at = g_start_text.find("{version}"); at != std::string::npos)
         g_start_text.replace(at, 9, kVersion);
-    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, &log_shop);
+    // Nico 2026-12-19: with the shop grid test's up / down moving between rows, hair variants step with Page Up / Down
+    extshops::hair_variants_configure(s.hair_variant_tiles, s.hair_variant_native, (tile_grid_test(s) & 64) != 0,
+                                      &log_shop);
     extshops::item_texts_configure(extshops::load_text(g_ini, L"mod_name", L"ExtendedShops"),
                                    extshops::load_text(g_ini, L"npc_tab", L"NPCs"), s.compare_hair,
                                    extshops::load_text(g_ini, L"hair_variant", L"Variant"), s.compare_identical);
@@ -1034,9 +1044,7 @@ void configure_layout_research(const extshops::RuleSettings& s)
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
     extshops::tile_row_configure(
-        trees,
-        s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 511)
-                    : 0,
+        trees, tile_grid_test(s),
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())),
         static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str())));
     // The mod's pause row shows the mod's logo instead of the Settings icon
