@@ -180,7 +180,8 @@ std::wstring find_game(uintptr_t base)
 
 // Runs esconvert; returns the process (nullptr on failure). Output goes to convert_errors.txt in its out folder
 // (converter\, or a face's set: fit/face_sets.cpp).
-HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr, const std::wstring& out_dir = {})
+HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr, const std::wstring& out_dir = {},
+              bool keep_earlier_output = false)
 {
     const std::wstring& out = out_dir.empty() ? g_dir : out_dir;
     // The Setup's files: in converter\ (1.1.0), at the top in a folder an earlier version left untidied
@@ -193,8 +194,20 @@ HANDLE launch(const std::wstring& extra, bool wait, DWORD* exit_code = nullptr, 
                        out.substr(0, out.size() - 1) + L"\" --list \"" +
                        mod_file(ModPlace::Converter, L"convert_models.txt") + L"\" " + extra;
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-    HANDLE err = CreateFileW((out + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt")).c_str(),
-                             GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    // Short runs follow one another within seconds in a shop: each adds to the output of the ones before (up to
+    // 512 KB), else the next run wiped why a wanted style was not taken (12-19 round 3)
+    const std::wstring err_path = out + (wait ? L"convert_measure_errors.txt" : L"convert_errors.txt");
+    const bool add = keep_earlier_output && file_bytes(err_path) < 512 * 1024;
+    HANDLE err = CreateFileW(err_path.c_str(), add ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, &sa,
+                             add ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (add && err != INVALID_HANDLE_VALUE) {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        char head[48];
+        const int n = std::snprintf(head, sizeof head, "--- short run %02u:%02u:%02u\n", t.wHour, t.wMinute, t.wSecond);
+        DWORD written = 0;
+        WriteFile(err, head, static_cast<DWORD>(n), &written, nullptr);
+    }
     STARTUPINFOW si{};
     si.cb = sizeof si;
     si.dwFlags = STARTF_USESTDHANDLES;
@@ -508,7 +521,7 @@ void convert_start(bool fresh)
     g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
                         (prio_from > 0 ? L" --prio-from " + std::to_wstring(prio_from) : L"") +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
-                    false);
+                    false, nullptr, {}, true);
     g_since_start = 0.0;
     if (g_proc)
         g_want_unserved = false; // a full run reads the wanted styles first
@@ -760,7 +773,7 @@ static void start_priority_run()
     g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority --serve " + std::to_wstring(kServeSeconds) +
                         L" --prio-from " + std::to_wstring(g_prio_served) +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
-                    false);
+                    false, nullptr, {}, true);
     g_only = g_proc != nullptr;
     if (g_proc) {
         g_want_unserved = false;
