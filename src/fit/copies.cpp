@@ -80,6 +80,8 @@ bool parse_copy_line(const char* line, CopyEntry& c, uint32_t& type)
 
 // A new list from the files of `before` (its registered copies stay ready: the game holds what they handed it) and
 // the new lines; a copy listed twice keeps its first line.
+bool is_face_set_path(const std::string& path) { return path.rfind("faces\\", 0) == 0; }
+
 const CopyList* make_list(const CopyList* before, const std::vector<std::string>& lines)
 {
     auto* l = new CopyList;
@@ -100,7 +102,11 @@ const CopyList* make_list(const CopyList* before, const std::vector<std::string>
         auto& by_copy = type == 88 ? l->strand_of_copy : l->model_of_copy;
         auto& by_original = type == 88 ? l->strand_of_original[c.rig] : l->model_of_original[c.rig];
         auto& to = type == 88 ? l->strands : l->models;
-        if (by_copy.count(c.copy) || by_original.count(c.original))
+        // a face set's copy (fit/face_sets.cpp, a hash of its own) takes the original's place from the normal set's:
+        // the played lead wears that face now (a set fitted as needed brings its copies while the game runs)
+        const auto had = by_original.find(c.original);
+        if (by_copy.count(c.copy) ||
+            (had != by_original.end() && !(is_face_set_path(c.path) && !is_face_set_path(to[had->second].path))))
             continue;
         by_copy[c.copy] = uint32_t(to.size());
         by_original[c.original] = uint32_t(to.size());
@@ -621,7 +627,7 @@ bool copies_copy_is_from_face_set(uint64_t model, int rig)
     if (!l || rig < 1 || rig > 2)
         return false;
     const auto it = l->model_of_original[rig].find(model);
-    return it != l->model_of_original[rig].end() && l->models[it->second].path.rfind("faces\\", 0) == 0;
+    return it != l->model_of_original[rig].end() && is_face_set_path(l->models[it->second].path);
 }
 
 bool copies_has_copy(uint64_t model, uint32_t type, int rig)

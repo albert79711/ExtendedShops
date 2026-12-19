@@ -185,6 +185,11 @@ before that build.
   fitted to Jason's face on Cal, and `faces\own_<rig>.txt` was written with Cal's face shape. Since then the face check
   takes the character's head kit once its look and body controls are on (`play_as_face`), and an own face file
   without the line `# own face` is put back from `src/generated/own_faces.hpp`.
+- A face set's copies have the same name, and so the same hash, as the normal set's copy of a model. The game keeps
+  one file per hash for the session, so a style drawn once with the normal copy kept that shape after its face copy
+  came (barber as Cal, 12-19: "Being fitted to Cal's face" for good). Face set copy lines get a hash of their own
+  (`own_copy_hash`, the copy hash mixed with the head kit) and take the original's place in the copy list; while such
+  a face is worn and its set is not done, styles not fitted to the body go straight to the face's run.
 
 ## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2311)
 

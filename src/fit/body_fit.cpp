@@ -738,7 +738,8 @@ std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit)
 {
     std::vector<uint64_t> out;
     const int rig = played_rig_now();
-    if (!rig)
+    // a face whose set is fitted as needed takes them (below): fitted once, to that face, by one run
+    if (!rig || face_sets_worn_state(rig) == 2)
         return out;
     for (uint64_t m : body_fit_kit_models(kit))
         if (needs_fitted_copy(m, rig))
@@ -752,8 +753,10 @@ std::vector<uint64_t> body_fit_unfitted_face_models(uint32_t kit)
     const int rig = played_rig_now();
     if (!rig || face_sets_worn_state(rig) != 2)
         return out;
+    // Nico 12-19 (Cal at the barber): a style not fitted to the body yet goes straight to the face's set too; a run of
+    // the normal set first kept the face's run waiting while short runs followed one another in the shop
     for (uint64_t m : body_fit_kit_models(kit))
-        if (copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig))
+        if (needs_fitted_copy(m, rig) || (copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig)))
             out.push_back(m);
     return out;
 }

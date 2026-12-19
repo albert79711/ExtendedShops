@@ -149,7 +149,36 @@ bool has_parts(uint32_t head)
 // A line of a face set's converted.txt or convert_live.txt for `rig`, its path made relative to the converter folder
 // replace <model> <rig> <path> | replacet <type> <model> <rig> <path> | copy <model> <copy> <rig> <path>
 // | copyt <type> <model> <copy> <rig> <path>: the rig is the word before the path
-bool face_line(std::string s, int rig, const std::string& prefix, std::string& out)
+// A copy of a face set gets a hash of its own (the converter names it like the normal set's copy of the same model).
+// The game keeps a file under a hash for the whole session: with the normal set's hash, a style whose normal copy was
+// drawn once kept that shape (Nico 12-19, Cal at the barber: fitted to his face, still drawn fitted to Jason's).
+std::string own_copy_hash(const std::string& word, uint32_t head)
+{
+    const unsigned long long copy = std::strtoull(word.c_str(), nullptr, 16);
+    const unsigned long long mixed = copy ^ (static_cast<unsigned long long>(head) * 0x9E3779B97F4A7C15ull);
+    char out[20];
+    std::snprintf(out, sizeof out, "%016llX", mixed ? mixed : copy);
+    return out;
+}
+
+// The words of a copy line: copy <model> <copy> <rig> <path> | copyt <type> <model> <copy> <rig> <path>
+std::string with_own_copy_hash(const std::string& s, uint32_t head)
+{
+    const int copy_word = s.rfind("copyt ", 0) == 0 ? 3 : s.rfind("copy ", 0) == 0 ? 2 : -1;
+    if (copy_word < 0)
+        return s;
+    size_t from = 0;
+    for (int i = 0; i < copy_word && from != std::string::npos; ++i)
+        from = s.find(' ', from + (i ? 1 : 0));
+    if (from == std::string::npos)
+        return s;
+    const size_t to = s.find(' ', from + 1);
+    if (to == std::string::npos)
+        return s;
+    return s.substr(0, from + 1) + own_copy_hash(s.substr(from + 1, to - from - 1), head) + s.substr(to);
+}
+
+bool face_line(std::string s, int rig, uint32_t head, const std::string& prefix, std::string& out)
 {
     while (!s.empty() && (s.back() == '\n' || s.back() == '\r'))
         s.pop_back();
@@ -159,7 +188,8 @@ bool face_line(std::string s, int rig, const std::string& prefix, std::string& o
     const size_t rig_at = s.find_last_of(' ', path_at - 1);
     if (rig_at == std::string::npos || s.substr(rig_at + 1, path_at - rig_at - 1) != std::to_string(rig))
         return false;
-    out = s.substr(0, path_at + 1) + prefix + s.substr(path_at + 1) + "\n";
+    s = s.substr(0, path_at + 1) + prefix + s.substr(path_at + 1);
+    out = with_own_copy_hash(s, head) + "\n";
     return true;
 }
 
@@ -378,7 +408,7 @@ void tail_live()
     std::string l;
     for (size_t at = 0; at <= end;) {
         const size_t nl = buf.find('\n', at);
-        if (face_line(buf.substr(at, nl - at), g_run_rig, prefix, l))
+        if (face_line(buf.substr(at, nl - at), g_run_rig, g_run_head, prefix, l))
             lines.push_back(l);
         at = nl + 1;
     }
@@ -802,7 +832,7 @@ std::vector<std::string> face_set_lines()
             char line[512];
             std::string l;
             while (std::fgets(line, sizeof line, f))
-                if (face_line(line, rig, prefix, l))
+                if (face_line(line, rig, head, prefix, l))
                     out.push_back(l);
             std::fclose(f);
         }
