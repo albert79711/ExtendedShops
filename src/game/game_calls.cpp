@@ -1246,8 +1246,8 @@ struct InModsCopy {
 } // namespace
 
 bool is_mods_copy_to_wear() { return t_in_mods_copy && !t_for_the_save; }
-CopyForTheSave::CopyForTheSave() { ++t_for_the_save; }
-CopyForTheSave::~CopyForTheSave() { --t_for_the_save; }
+CopyWithGameKits::CopyWithGameKits() { ++t_for_the_save; }
+CopyWithGameKits::~CopyWithGameKits() { --t_for_the_save; }
 
 bool copy_ped_to_collection(EntityHandle ped, uint32_t coll)
 {

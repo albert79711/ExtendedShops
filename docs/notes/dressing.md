@@ -266,7 +266,8 @@ before that build.
   lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
   the street at each of the mod's dressings (2026-12-19). Now only copies of the player's ped that are not the mod's
   copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
-  inside `CopyForTheSave`.
+  inside `CopyWithGameKits`. The tied-back hair's ready looks for the studio's ped are made inside it too: with
+  the own kits in them the game crashed in a kit lookup 4 s after leaving the barber (dev.4019).
 - A dressing of the mod puts the lead's look on anew and the body showed the lead's own until `settle_look` wrote it
   1.5 s later (standing as Cal, dev.4019: twice in 7 s, both from the face tattoo redress of `npc_outfits.cpp`, which
   fired whenever the set of face tattoo kits changed with all of them there). The body is now held every tick from
