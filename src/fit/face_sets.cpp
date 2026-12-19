@@ -198,7 +198,26 @@ uint32_t bones_in_face_file(const std::wstring& path)
 
 bool face_file_ready(const std::wstring& path) { return bones_in_face_file(path) >= kFaceBonesAtLeast; }
 
-bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstring& path)
+// A lead's own face file carries this line. Before 1.2.2-dev.3912 the own face was also read while the lead played as
+// another character (that character's face shape under the lead's own head kit): a file without the line is put back
+// from the mod's table once.
+constexpr const char* kOwnFaceMark = "# own face (read while the lead plays as itself)";
+
+bool own_face_file_ready(const std::wstring& path)
+{
+    if (!face_file_ready(path))
+        return false;
+    bool marked = false;
+    if (FILE* f = _wfopen(path.c_str(), L"r")) {
+        char line[160];
+        for (int i = 0; i < 4 && !marked && std::fgets(line, sizeof line, f); ++i)
+            marked = std::strncmp(line, kOwnFaceMark, std::strlen(kOwnFaceMark)) == 0;
+        std::fclose(f);
+    }
+    return marked;
+}
+
+bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstring& path, bool own)
 {
     SkeletonReading r;
     if (!ped_skeleton_pose(ped, r))
@@ -219,6 +238,8 @@ bool write_face(EntityHandle ped, uint32_t model, uint32_t head, const std::wstr
     std::fprintf(f, "# played face  model %08X  head kit %08X  controls %zu  body bones %u\n", model, head,
                  g_controls.size(), body);
     std::fprintf(f, "# hash: rotation x y z w, position x y z, size x y z (the ped's space)\n");
+    if (own)
+        std::fprintf(f, "%s\n", kOwnFaceMark);
     for (uint32_t i = 0; i < body; ++i) {
         const BonePose& b = r.bones[i];
         if (!b.hash || !b.has_in_ped)
@@ -589,7 +610,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
         if (g_written.insert(uint32_t(rig)).second) {
-            if (write_face(ped, model, head, own_face_file(rig)))
+            if (write_face(ped, model, head, own_face_file(rig), true))
                 log(std::string(rig == 1 ? "Lucia" : "Jason") + "'s own face written");
             else
                 g_written.erase(uint32_t(rig));
@@ -599,7 +620,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     }
     learn_name(head, rig);
     if (g_written.insert(head).second) {
-        if (write_face(ped, model, head, face_file(head)))
+        if (write_face(ped, model, head, face_file(head), false))
             log("face " + narrow(hex(head)) + " written (" + (rig == 1 ? "Lucia" : "Jason") + ")");
         else
             g_written.erase(head);
@@ -640,13 +661,16 @@ void put_in_own_faces()
 {
     for (const OwnFace& own : kOwnFaces) {
         const std::wstring path = own_face_file(own.rig);
-        if (face_file_ready(path))
+        if (own_face_file_ready(path))
             continue;
+        const bool older = face_file_ready(path);
         CreateDirectoryW(faces_dir().c_str(), nullptr);
         if (FILE* f = open_new_version(path)) {
             std::fputs(own.text, f);
+            std::fprintf(f, "%s\n", kOwnFaceMark);
             put_new_version(f, path);
-            log(std::string(own.rig == 1 ? "Lucia" : "Jason") + "'s own face written from the mod's table");
+            log(std::string(own.rig == 1 ? "Lucia" : "Jason") + "'s own face written from the mod's table" +
+                (older ? " (the file before may hold a played character's face)" : ""));
         }
     }
 }
@@ -707,7 +731,7 @@ void stop_stuck_run(const ConvertProgress& p)
     g_failed.insert(head);
 }
 
-void face_sets_tick(EntityHandle ped, uint32_t model)
+void face_sets_tick(EntityHandle ped, uint32_t model, PlayedFace played)
 {
     const uint64_t now = GetTickCount64();
     if (now - g_last_ms < 1000)
@@ -733,7 +757,11 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
     const Lead lead = lead_of_model(model);
     if (lead == Lead::None || !ped.valid() || g_skin_probe_holds_head.load())
         return;
-    const uint32_t head = worn_head_kit(ped);
+    // Nico 12-19 (barber as Cal): playing as a character, its face is checked under its own head kit; until its look
+    // and face shape are on nothing is read, else the character's face would be written as the lead's own
+    if (played.playing && !played.head)
+        return;
+    const uint32_t head = played.playing ? played.head : worn_head_kit(ped);
     if (!head)
         return;
     std::vector<BodyControl> controls;

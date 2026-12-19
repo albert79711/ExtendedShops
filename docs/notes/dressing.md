@@ -180,6 +180,11 @@ before that build.
   these bones.
 - The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
   `1FFA54DC`, Lucia `144E6EE3`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).
+- Playing as a character, the look keeps the lead's own head kit and draws the character's (aliases, below), so the
+  worn head kit names the lead's own face. Until dev.3912 the face sets took that for the own face: styles stayed
+  fitted to Jason's face on Cal, and `faces\own_<rig>.txt` was written with Cal's face shape. Since then the face check
+  takes the character's head kit once its look and body controls are on (`play_as_face`), and an own face file
+  without the line `# own face` is put back from `src/generated/own_faces.hpp`.
 
 ## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2311)
 

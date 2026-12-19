@@ -713,6 +713,22 @@ uint8_t played_character_face_parts(uint32_t)
     return 0; // the look holds the lead's own lashes and brows: they are fitted to the styles like anyone's
 }
 
+PlayedFace play_as_face(uint32_t model)
+{
+    const Played* p = played(model);
+    // without play_as_body the lead keeps its own face shape: the styles fitted to it fit
+    if (!p || p->leaving || !g_options.play_as_body)
+        return {};
+    PlayedFace face{true, 0};
+    // the look draws the character and its face shape is written (settle_look): before that the face is the lead's
+    if (!g_look_drawn || g_settle_model == model || p->pairs.empty())
+        return face;
+    for (uint32_t k : p->face)
+        if (place_of(k) == kHeadCategory)
+            face.head = k;
+    return face;
+}
+
 void play_as_note_dressed(EntityHandle ped)
 {
     if (!g_settle_model || !(ped == current_player_ped()))

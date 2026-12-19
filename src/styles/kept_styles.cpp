@@ -1009,7 +1009,7 @@ void kept_styles_tick(const vise::Host& host, double dt)
     if (!g_in_loading)
         base_face_tick(ped, model);
     if (!g_in_loading)
-        face_sets_tick(ped, model);
+        face_sets_tick(ped, model, play_as_face(model));
     tick_step("look: NPC dressing, developer tests");
     if (!g_in_loading)
         npc_dressing_tick();

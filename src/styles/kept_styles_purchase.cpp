@@ -484,6 +484,12 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         log("shop: tile %08X (kit %08X): fitted now, the shop draws it again", tile, kit);
         return;
     }
+    // Playing as a character (Nico 12-19, Cal at the barber): the fit to the body came in and the fit to the
+    // character's face is still owed. It is asked for now, else the tile said "Being fitted" for good.
+    if (c.fitting && c.said == KitFit::NotForBody && fit == KitFit::NotForFace) {
+        c.fitting = false;
+        log("shop: tile %08X (kit %08X): fitted to the body, the face follows", tile, kit);
+    }
     const bool looked_long = now - c.since_ms >= kFitAfterMs;
     // 1.2.2: also to another mod's face the lead wears (its set fitted as needed)
     const bool unfitted = fit == KitFit::NotForBody || fit == KitFit::NotForFace;
@@ -498,8 +504,13 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
     c.done = fit == KitFit::Fits || (unfitted && looked_long && !c.fitting);
     std::string text;
-    const Lead played = lead_of_model(g_player_model.load(std::memory_order_relaxed));
-    const std::string lead = played == Lead::None ? std::string("this character") : lead_name(played);
+    const uint32_t model = g_player_model.load(std::memory_order_relaxed);
+    const Lead played = lead_of_model(model);
+    // playing as a character: its name (Nico 12-19: the barber said Jason while he played as Cal)
+    const std::string as = play_as_name(model);
+    const std::string lead = !as.empty()            ? as
+                             : played == Lead::None ? std::string("this character")
+                                                    : lead_name(played);
     if (fit == KitFit::NotForBody && c.fitting)
         text = "Being fitted to " + lead + ": it changes in a moment.";
     else if (fit == KitFit::NotForBody)

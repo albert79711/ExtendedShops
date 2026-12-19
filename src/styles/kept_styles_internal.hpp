@@ -16,6 +16,7 @@
 #include "game/state_file.hpp"
 #include "styles/kept_styles.hpp"
 #include "dev/wide_trace.hpp"
+#include "fit/face_sets.hpp"
 #include "styles/hair_variants.hpp"
 #include "ui/mod_gui.hpp"
 #include "ui/input_device.hpp"
@@ -337,6 +338,9 @@ size_t add_played_character(uint32_t model, const std::vector<uint32_t>& on_ped,
                             std::vector<uint32_t>& put_extra);
 // Lashes (1) and brows (2) the played character's kits bring: the lead's own base kits stay out of the look.
 uint8_t played_character_face_parts(uint32_t model);
+// The face the lead of `model` shows for the face sets (fit/face_sets.hpp): not playing, or the character's head kit
+// once its look and face shape are on.
+PlayedFace play_as_face(uint32_t model);
 // The mod's dressing of the player is on: body controls and height follow a moment later, once.
 void play_as_note_dressed(EntityHandle ped);
 // The lead's head changed through the mod's own dressing (no swap mod gave it another look). Asked once per change.

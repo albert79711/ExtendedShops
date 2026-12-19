@@ -19,9 +19,15 @@ namespace extshops {
 
 // The converter folder (with the backslash); reads which faces the leads wore last (their sets go on at once).
 void face_sets_configure(const std::wstring& converter_dir, void (*log)(const std::string&));
+// The face the lead shows while it plays as another character (styles/kept_styles_play_as.cpp): its look keeps the
+// lead's own head kit and draws the character's, so the worn head kit alone would name the lead's own face.
+struct PlayedFace {
+    bool playing = false; // the lead plays as a character with its face shape
+    uint32_t head = 0;    // the character's head kit, 0 while its look and face shape are not on yet
+};
 // Look checks of kept_styles (every 0.5 s, not while loading): notes the lead's head and face, writes the face once
 // it settled, converts the face's set when it is missing and switches the body fit to the set of the worn face.
-void face_sets_tick(EntityHandle ped, uint32_t model);
+void face_sets_tick(EntityHandle ped, uint32_t model, PlayedFace played);
 // The converted.txt lines of the face sets the leads wear now, paths made relative to converter\. Read after
 // converted.txt: a line takes the place of the normal line for the same model and lead.
 std::vector<std::string> face_set_lines();
