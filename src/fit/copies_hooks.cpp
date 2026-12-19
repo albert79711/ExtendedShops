@@ -132,7 +132,7 @@ bool look_items_hold_kit(const uint8_t* look, uint32_t kit)
         return false;
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t* const block = *reinterpret_cast<uint8_t* const*>(look + 0x358 + size_t(i >> 4) * 8);
-        if (!block || !readable(block, 0x80))
+        if (!block || !readable_remembered(block, 0x80))
             return false;
         const uint8_t* const entry = block + size_t(i & 15) * 8;
         if (entry[0] == 4 && *reinterpret_cast<const uint32_t*>(entry + 4) == kit)
@@ -147,7 +147,7 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
         return true;
     const uint32_t count = *reinterpret_cast<const uint32_t*>(look + 0x18C);
     const uint8_t* const list = *reinterpret_cast<uint8_t* const*>(look + 0x190);
-    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24))
+    if (!list || !count || count > 256 || !readable_remembered(list, size_t(count) * 24))
         return false;
     for (uint32_t i = 0; i < count; ++i)
         if (*reinterpret_cast<const uint32_t*>(list + size_t(i) * 24) == kit)
@@ -165,9 +165,19 @@ int rig_of_alias_look(const uint8_t* look)
     const int rig = g_alias_rig.load(std::memory_order_relaxed);
     if (!rig || !g_has_aliases.load(std::memory_order_relaxed))
         return 0;
-    std::lock_guard<SafeMutex> g(g_alias_mutex);
-    for (const auto& [own, theirs] : g_lead_aliases)
-        if (look_lists_kit(look, own) || look_lists_kit(look, own_kit_hash(own, rig)))
+    // Asked at every kit object of every look while the lead plays as someone: the own kits are copied out of the lock
+    // and the look is read through remembered regions. A VirtualQuery per read, under the lock, made every look build
+    // take about a second and the game run at a few frames a second (2026-12-19).
+    std::array<uint32_t, 32> own_kits{};
+    size_t count = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_alias_mutex);
+        for (const auto& pair : g_lead_aliases)
+            if (count < own_kits.size())
+                own_kits[count++] = pair.first;
+    }
+    for (size_t i = 0; i < count; ++i)
+        if (look_lists_kit(look, own_kits[i]) || look_lists_kit(look, own_kit_hash(own_kits[i], rig)))
             return rig;
     return 0;
 }
@@ -845,7 +855,7 @@ void swap_look_items(uint8_t* look, uint32_t kit, uint32_t own)
         return;
     for (uint32_t i = 0; i < count; ++i) {
         uint8_t* const block = *reinterpret_cast<uint8_t**>(look + 0x358 + size_t(i >> 4) * 8);
-        if (!block || !readable(block, 0x80, true))
+        if (!block || !readable_remembered(block, 0x80, true))
             return;
         uint8_t* const entry = block + size_t(i & 15) * 8;
         if (entry[0] == 4 && *reinterpret_cast<uint32_t*>(entry + 4) == kit) {
@@ -859,7 +869,7 @@ void swap_look_list_entry(uint8_t* look, uint32_t kit, uint32_t part, uint32_t o
 {
     const uint32_t count = *reinterpret_cast<uint32_t*>(look + 0x18C);
     uint8_t* const list = *reinterpret_cast<uint8_t**>(look + 0x190);
-    if (!list || !count || count > 256 || !readable(list, size_t(count) * 24, true)) {
+    if (!list || !count || count > 256 || !readable_remembered(list, size_t(count) * 24, true)) {
         g_counts.no_list.fetch_add(1, std::memory_order_relaxed);
         return;
     }

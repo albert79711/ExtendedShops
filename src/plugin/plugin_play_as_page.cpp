@@ -199,9 +199,11 @@ extshops::GuiPage play_as_page()
         return page;
     }
     if (extshops::play_as_rests()) {
-        page.rows.push_back(focus_info("Another mod gives your character its look", "Modmee",
-                                       "While Modmee is loaded, Play as rests: the two would take each other's face "
-                                       "and body off."));
+        const std::string mod = extshops::play_as_resting_for();
+        page.rows.push_back(focus_info("Another mod gives your character its look", mod,
+                                       "While " + mod +
+                                           " is loaded, Play as rests: the two would take each other's face and body "
+                                           "off. Remove it from the game to use Play as."));
         return page;
     }
     const std::string own = lead == extshops::Lead::Jason ? "Jason" : "Lucia";

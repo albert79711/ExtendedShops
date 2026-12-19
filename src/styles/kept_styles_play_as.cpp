@@ -80,6 +80,7 @@ bool g_look_drawn = true;       // the last dressing drew the character (false: 
 uint64_t g_kits_asked_at = 0;
 bool g_aliases_changed = false; // the next dressing loads the look anew although no kit of it changes
 int g_other_mod = -1;           // 1: a mod that swaps the lead's look itself is loaded
+std::string g_swap_mod_name;    // its name for the menu ("Modmee", "Protagonist Swap")
 
 bool has(const std::vector<uint32_t>& list, uint32_t k) { return std::find(list.begin(), list.end(), k) != list.end(); }
 
@@ -243,8 +244,26 @@ void read()
         g_older_picks = active;
 }
 
-// A mod that gives the lead another look itself (Modmee): the two would take each other's kits off, so playing as
-// a character through this mod rests while it is loaded (Nico 2026-12-18).
+// The name of a loaded module that gives the lead another look itself, "" for any other module. Protagonist Swap
+// comes as protagonist-swap.dll (Vodka's mods folder) or as winmm.dll (LarpCity's bin), its ini beside it either way.
+std::string swap_mod_of(const MODULEENTRY32W& entry)
+{
+    std::wstring name = entry.szModule;
+    std::transform(name.begin(), name.end(), name.begin(), towlower);
+    if (name.find(L"modmee") != std::wstring::npos)
+        return "Modmee";
+    if (name.find(L"protagonist") != std::wstring::npos)
+        return "Protagonist Swap";
+    std::wstring folder = entry.szExePath;
+    folder.resize(folder.find_last_of(L"\\/") + 1);
+    if (GetFileAttributesW((folder + L"protagonist-swap.ini").c_str()) != INVALID_FILE_ATTRIBUTES &&
+        name.find(L"winmm") != std::wstring::npos)
+        return "Protagonist Swap";
+    return "";
+}
+
+// A mod that gives the lead another look itself (Modmee, Protagonist Swap): the two would take each other's kits
+// off, so playing as a character through this mod rests while one is loaded (Nico 2026-12-18 and 12-19).
 bool other_swap_mod_loaded()
 {
     if (g_options.play_as_beside_modmee)
@@ -257,16 +276,16 @@ bool other_swap_mod_loaded()
         return false;
     MODULEENTRY32W entry{};
     entry.dwSize = sizeof entry;
-    for (BOOL more = Module32FirstW(snap, &entry); more; more = Module32NextW(snap, &entry)) {
-        std::wstring name = entry.szModule;
-        std::transform(name.begin(), name.end(), name.begin(), towlower);
-        if (name.find(L"modmee") != std::wstring::npos)
+    for (BOOL more = Module32FirstW(snap, &entry); more && g_other_mod == 0; more = Module32NextW(snap, &entry))
+        if (const std::string mod = swap_mod_of(entry); !mod.empty()) {
             g_other_mod = 1;
-    }
+            g_swap_mod_name = mod;
+        }
     CloseHandle(snap);
     if (g_other_mod == 1)
-        log("play as: Modmee is loaded, which gives the leads their look itself: playing as a character through "
-            "this mod rests");
+        log("play as: %s is loaded, which gives the leads their look itself: playing as a character through this mod "
+            "rests",
+            g_swap_mod_name.c_str());
     return g_other_mod == 1;
 }
 
@@ -772,6 +791,8 @@ bool play_as_stop(uint32_t model)
 }
 
 bool play_as_rests() { return other_swap_mod_loaded(); }
+
+std::string play_as_resting_for() { return other_swap_mod_loaded() ? g_swap_mod_name : std::string(); }
 
 std::string play_as_name(uint32_t model)
 {

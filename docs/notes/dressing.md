@@ -232,3 +232,8 @@ before that build.
   whether the game also writes the stored outfit another way (`PERSCHAR::_UPDATE_PERSCHAR_FROM_PED`).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 
+- The copies hooks inside a look build run for every kit object of every look, on the game's build threads, several
+  at once. While a lead played as someone, each one asked `VirtualQuery` a few times (through `readable()`) under a
+  lock of the mod: every look build took about a second and the game ran at 0 to 6 frames a second on Vodka and CNF
+  (2026-12-19, found by sampling the build threads' stacks, dev.3106). Code there reads through
+  `readable_remembered()` and holds no lock while it reads the game's memory.

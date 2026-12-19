@@ -56,7 +56,8 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
     bool play_as_body = true;  // playing as another character takes its body shape and height too
-    // [Developer] play_as_beside_modmee: playing as a character works although Modmee is loaded (test machines)
+    // [Developer] play_as_beside_modmee: playing as a character works although Modmee or Protagonist Swap is loaded
+    // (test machines)
     bool play_as_beside_modmee = false;
     bool menu_slow_world = false; // ini menu_slow_world: the world slower around the character while the menu is open
 };
@@ -363,8 +364,11 @@ bool random_look_on();
 std::string play_as_name(uint32_t model);
 // The lead of `model` gets its own face and body back at the next dressing; false when it plays as itself.
 bool play_as_stop(uint32_t model);
-// Another mod gives the leads their look itself (Modmee): playing as a character through this mod rests.
+// Another mod gives the leads their look itself (Modmee, Protagonist Swap): playing as a character through this mod
+// rests.
 bool play_as_rests();
+// That mod's name ("Modmee", "Protagonist Swap"); "" when play as does not rest.
+std::string play_as_resting_for();
 
 // A character the PLAY AS page of the mod menu lists (kept_styles_play_as_people.cpp); only a met one can be picked.
 struct PlayAsPerson {
