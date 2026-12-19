@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.2301";
+constexpr const char* kVersion = "1.2.2-dev.2302";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -1028,6 +1028,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
     // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
+    extshops::tile_row_configure(
+        trees, s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
