@@ -350,6 +350,8 @@ int kept_styles_take_hair_colour_change() { return g_hair_colour_change.exchange
 
 int kept_styles_take_lucia_beard_change() { return g_lucia_beard_change.exchange(-1); }
 
+int kept_styles_take_male_makeup_change() { return g_male_makeup_change.exchange(-1); }
+
 bool female_body_played() { return g_player_body.load(std::memory_order_relaxed) == kFemaleBody; }
 
 bool kept_styles_random_tag(int i) { return tag_on(i); }
@@ -362,6 +364,9 @@ void kept_styles_set_random_tag(int i, bool on)
         const uint32_t bit = 1u << (i - 2);
         g_random.lucia_beard = on ? (g_random.lucia_beard | bit) : (g_random.lucia_beard & ~bit);
         g_lucia_beard_change = static_cast<int>(g_random.lucia_beard);
+    } else if (i == kTagMakeup && !female_body_played()) {
+        g_random.male_makeup = on ? 1u : 0u;
+        g_male_makeup_change = static_cast<int>(g_random.male_makeup);
     } else if (on)
         g_random.tags |= 1u << i;
     else

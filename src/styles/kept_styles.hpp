@@ -113,6 +113,7 @@ struct RandomLookOptions {
     int makeup_chance = 80;    // percent: one make-up
     int npc_weight = 150;      // an NPC style's weight against a game style's 100
     uint32_t lucia_beard = 0;  // Lucia's own beard / beard colour tags (bits 0, 1), default off
+    uint32_t male_makeup = 0;  // the make-up tag of a male body played (bit 0), default off (Nico 2026-12-20)
     int hair_length = 0;       // 0 any, 1 short, 2 medium, 3 long
     int dreads = 0;            // 0 any, 1 no dreads, 2 only dreads
     int hair_colour = 0;       // 0 any, else colour family (hair_colour_families.hpp)
@@ -220,7 +221,8 @@ int kept_styles_take_hair_pref_change();
 int kept_styles_take_hair_colour_change(); // -1, or the Hair colour row's family after a change
 void kept_styles_set_style_settings(int style, const std::string& text); // [Random] style_settings
 std::string
-kept_styles_take_style_settings_change(); // "style;custom,tattoos,face,piercings,makeup,grill,theme,..." or empty
+kept_styles_take_style_settings_change();  // "style;custom,tattoos,face,piercings,makeup,grill,theme,..." or empty
+int kept_styles_take_male_makeup_change(); // -1, or the male body's make-up tag after a change
 int kept_styles_take_lucia_beard_change(); // -1, or Lucia's beard tag bits after a change // -1, or hair_length | dreads << 4 after a change in the panel
 int kept_styles_take_only_es_change(); // -1, or 0/1 after "Only ES styles" was switched in the panel
 int kept_styles_take_better_change();  // -1, or 0/1 after "Better randomness" was switched in the panel

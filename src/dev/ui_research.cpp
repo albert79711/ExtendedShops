@@ -878,7 +878,7 @@ constexpr int kGridUpDown = 64;
 constexpr int kGridCounter = 128;
 constexpr int kGridDownScroll = 256;
 constexpr int kGridRealizeMore = 512;
-constexpr double kGridRealized = 60.0;               // tiles the virtualizing panel keeps made ahead (the row has 6)
+constexpr int kGridRealized = 60;                    // tiles the virtualizing panel keeps made ahead (the row has 6)
 constexpr uint32_t kDownScrollBarHash = 0xAAE66720u; // joaat "vScrollBarVisibility", as the game's grid has it
 constexpr int kGridDefaultHeight = 708;              // three rows of tiles: 472 showed two (236 each with padding)
 std::atomic<int> g_tile_grid_height{0};
@@ -1077,6 +1077,25 @@ std::string describe_leaf(const void* element)
     std::snprintf(text, sizeof text, "%u attributes, first '%s' kind %u value %016llX", count,
                   safe_text(a.name).c_str(), a.kind, static_cast<unsigned long long>(a.value));
     return text;
+}
+
+// Sets the whole number of a leaf like VirtualizationThreshold (one attribute `value` of kind 1, the number in the
+// attribute itself: round 28 read "kind 1 value 0000000000000006").
+constexpr uint8_t kWholeNumberValue = 1;
+bool set_whole_number_leaf(const void* element, int number)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || read<uint16_t>(e, kAttributeCount) != 1)
+        return false;
+    auto* const attribute = read<Attribute*>(e, kAttributes);
+    Attribute a{};
+    if (!attribute || !rd(attribute, &a, sizeof a) || a.kind != kWholeNumberValue)
+        return false;
+    const uint64_t value = static_cast<uint64_t>(number);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<uint8_t*>(attribute) + 8, &value, sizeof value,
+                              &done) &&
+           done == sizeof value;
 }
 
 // Sets the number of a leaf like maxWidth (one attribute `value` of kind 2).
@@ -1363,8 +1382,8 @@ void tile_row_before_parse(void* element)
                     threshold = child_called(child_called(panel, holder_name), "VirtualizationThreshold");
             if (!threshold)
                 threshold = child_called(panel, "VirtualizationThreshold");
-            done += std::string(", tiles made ahead ") + (set_number_leaf(threshold, kGridRealized)
-                                                              ? std::to_string(static_cast<int>(kGridRealized))
+            done += std::string(", tiles made ahead ") + (set_whole_number_leaf(threshold, kGridRealized)
+                                                              ? std::to_string(kGridRealized)
                                                           : threshold ? "NOT changed (" + describe_leaf(threshold) + ")"
                                                                       : std::string("NOT found"));
         }

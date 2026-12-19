@@ -626,7 +626,7 @@ constexpr RandomTag kRandomTags[kRandomTagCount] = {
     {"Piercings", "piercings", 0},
     {"Grillz", "grillz", 0},
 };
-constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagZoneFirst = 5, kTagZoneLast = 15;
+constexpr int kTagBeard = 2, kTagBeardColour = 3, kTagMakeup = 4, kTagZoneFirst = 5, kTagZoneLast = 15;
 const char* random_tag_title(int i);
 
 // 0.32.253 (Nico: beard off by default for Lucia, on for Jason): the beard tags are kept per character, the female
@@ -643,6 +643,7 @@ constexpr const char* kHairColourNames[] = {"Any",      "Blonde",        "Brown"
                                             "Platinum", "Bleach blonde", "Red & fantasy", "Other"};
 constexpr int kHairColourCount = static_cast<int>(std::size(kHairColourNames));
 extern std::atomic<int> g_lucia_beard_change;
+extern std::atomic<int> g_male_makeup_change;
 extern std::unordered_map<uint32_t, int> g_sit_out;
 
 // The styles (Nico: more of them); low = two rolls, the lower one counts (fewer more often).

@@ -282,6 +282,8 @@ void write_panel_changes_to_ini()
         WritePrivateProfileStringW(L"Random", L"loop_seconds", std::to_wstring(sec).c_str(), g_ini.c_str());
     if (const int lb = extshops::kept_styles_take_lucia_beard_change(); lb >= 0)
         WritePrivateProfileStringW(L"Random", L"lucia_beard", std::to_wstring(lb).c_str(), g_ini.c_str());
+    if (const int mm = extshops::kept_styles_take_male_makeup_change(); mm >= 0)
+        WritePrivateProfileStringW(L"Random", L"male_makeup", std::to_wstring(mm).c_str(), g_ini.c_str());
     if (const std::string ss = extshops::kept_styles_take_style_settings_change(); !ss.empty())
         WritePrivateProfileStringW(L"Random", L"style_settings", std::wstring(ss.begin(), ss.end()).c_str(),
                                    g_ini.c_str());

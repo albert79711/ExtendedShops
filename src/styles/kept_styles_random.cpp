@@ -24,8 +24,11 @@ const char* random_tag_key(int i) { return i >= 0 && i < kRandomTagCount ? kRand
 
 bool tag_on(int i)
 {
-    if ((i == 2 || i == 3) && female_body_played())
-        return (g_random.lucia_beard >> (i - 2)) & 1u;
+    if ((i == kTagBeard || i == kTagBeardColour) && female_body_played())
+        return (g_random.lucia_beard >> (i - kTagBeard)) & 1u;
+    // Men roll no make-up unless it is switched on for them, as women no beard (Nico 2026-12-20).
+    if (i == kTagMakeup && !female_body_played())
+        return g_random.male_makeup & 1u;
     return (g_random.tags >> i) & 1u;
 }
 
@@ -150,6 +153,7 @@ uint8_t hair_colour_family_listed(uint32_t kit)
 }
 
 std::atomic<int> g_lucia_beard_change{-1};
+std::atomic<int> g_male_makeup_change{-1};
 
 // 0.32.202 (Nico, "Verbesserter Zufall"): rolled styles and how many rolls each still sits out.
 std::unordered_map<uint32_t, int> g_sit_out;
