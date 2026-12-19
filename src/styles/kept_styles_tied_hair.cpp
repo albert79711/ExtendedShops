@@ -526,9 +526,11 @@ void keep_ready_looks(EntityHandle player, uint32_t model, const std::vector<uin
         // Compared as a set: the look made before the first tile lists the same kits in another order
         std::vector<uint32_t> want = hair[state];
         std::sort(want.begin(), want.end());
-        // Made anew now and then: a purchase or a removal in the studio changes the player's look, and an old copy
-        // would put what was taken off back on the studio's ped.
-        if (r.coll && (r.model != model || r.want != want || (r.loaded && now - r.since > 8000))) {
+        // Kept for the whole visit: made anew every 8 s, the look was gone while its successor loaded, and switching
+        // to the own hair right then swapped it the slow way (Nico 2026-12-19 15:56, log 15:56:18.6). The copy holds
+        // none of the styles a studio sells (worn_style_kits(kStripGroups) left out), so a purchase there leaves it
+        // right.
+        if (r.coll && (r.model != model || r.want != want)) {
             release_outfit_collection(r.coll);
             r = ReadyLook{};
         }
