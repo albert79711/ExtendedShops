@@ -487,6 +487,14 @@ void store_players_look(EntityHandle ped, uint32_t model)
             g_store_model, who, outfit);
         return;
     }
+    // The game can name the other lead as the played character while the ped is still this one (a switch or a scene
+    // on its way; players' reports: Lucia with Jason's beard after a fence): this look is not theirs to store.
+    if (const Lead played = lead_of_character(who); is_lead_model(model) && played != lead_of_model(model)) {
+        log("stored outfit: not written, the game names character %08X (%s) as played while the player's ped is model "
+            "%08X",
+            who, lead_name(played), model);
+        return;
+    }
     const bool was_dressing = g_dressing.exchange(true);
     const uint32_t coll = request_outfit_collection();
     const bool copied = coll && copy_ped_to_collection(ped, coll);

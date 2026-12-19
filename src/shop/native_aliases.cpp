@@ -700,45 +700,6 @@ void log_record_cells(const char* what, const uint64_t* info)
     }
 }
 
-// Research (round 20, 18:47:08.061: beard 9CE0FB76 came back with the game's dressing although its look held none):
-// every NPC style named within two steps of the list the dressing is handed, with the place it stands at.
-void tell_npc_styles_behind(const uint64_t* cells)
-{
-    constexpr size_t kBytes = 0x200;
-    int told = 0;
-    char line[200];
-    const auto scan = [&](const uint8_t* at, int cell, int hop) {
-        if (!readable(at, kBytes))
-            return;
-        for (size_t off = 0; off + 4 <= kBytes && told < 24; off += 4) {
-            uint32_t v;
-            std::memcpy(&v, at + off, 4);
-            if (!v || !is_virtual_item(v))
-                continue;
-            std::snprintf(line, sizeof line, "dev: trace: dressing list names NPC style %08X: cell %d%s%d, +%zX", v,
-                          cell, hop < 0 ? " itself" : ", pointer ", hop < 0 ? 0 : hop, off);
-            g_dev_log(line);
-            ++told;
-        }
-    };
-    if (!readable(cells, 16 * sizeof(uint64_t)))
-        return;
-    for (int i = 0; i < 16; ++i) {
-        const auto* behind = reinterpret_cast<const uint8_t*>(cells[i]);
-        if (cells[i] < 0x10000 || (cells[i] >> 47) || !readable(behind, kBytes))
-            continue;
-        scan(behind, i, -1);
-        for (int j = 0; j < 16; ++j) {
-            uint64_t next;
-            std::memcpy(&next, behind + j * 8, 8);
-            if (next > 0x10000 && !(next >> 47))
-                scan(reinterpret_cast<const uint8_t*>(next), i, j);
-        }
-    }
-    std::snprintf(line, sizeof line, "dev: trace: dressing list searched for NPC styles: %d named", told);
-    g_dev_log(line);
-}
-
 void trace_call(size_t site, const NativeCallContext* c)
 {
     const char* name = kAliasSites[site].name;
@@ -775,15 +736,6 @@ void trace_call(size_t site, const NativeCallContext* c)
     // random look the way the shop does.
     if (std::strstr(name, "SET_TRANSACTION") && n > 1 && c->args[1] > 0x10000)
         log_record_cells("transaction info", reinterpret_cast<const uint64_t*>(c->args[1]));
-    // What the shop hands over with the look it dresses the player from after a purchase: a style of the bought kind
-    // came back from there although the look itself held none (round 19, 18:29:21.986, beard 24ADB8C0).
-    if (std::strstr(name, "ADD_INVENTORY_ITEM_TO_PED") && n > 3 && c->args[3] > 0x10000) {
-        std::snprintf(line, sizeof line, "dev: trace: its fifth argument: %llX",
-                      n > 4 ? static_cast<unsigned long long>(c->args[4]) : 0ull);
-        g_dev_log(line);
-        log_record_cells("dressing list", reinterpret_cast<const uint64_t*>(c->args[3]));
-        tell_npc_styles_behind(reinterpret_cast<const uint64_t*>(c->args[3]));
-    }
 }
 
 // Research: every call the game makes about one style (the first NPC styles a shop previews while the price range

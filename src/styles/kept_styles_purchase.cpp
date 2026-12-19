@@ -1248,25 +1248,6 @@ void before_player_dressed(uint64_t ped_lo, uint64_t ped_hi, uint32_t coll)
         log("look %08X the game puts on the player %llu ms after the purchase of %08X: no other NPC style of its kind "
             "in it (%zu looked for)",
             coll, static_cast<unsigned long long>(age), in, n);
-    // Research (round 20: a leftover beard came back with this dressing): what the ped wears of hair and beard
-    // styles right before it.
-    if (g_options.developer && in && age < 5000 && lines.load() < 40) {
-        std::vector<uint32_t> on, parts;
-        std::string words;
-        if (ped_worn_kits(EntityHandle{ped_lo, ped_hi}, on, parts))
-            for (uint32_t kit : on) {
-                AppearanceItem a{};
-                char w[12];
-                if (is_virtual_item(kit) && describe_layer(kit, a) &&
-                    (a.group == StyleGroup::Hair || a.group == StyleGroup::FacialHair)) {
-                    std::snprintf(w, sizeof w, " %08X", kit);
-                    words += w;
-                }
-            }
-        log("dev: before the game's dressing after the purchase of %08X the player wears these NPC hair and beard "
-            "styles:%s",
-            in, words.empty() ? " none" : words.c_str());
-    }
 }
 
 namespace {
