@@ -303,13 +303,6 @@ struct Focus {
 
 Focus g_focus;
 
-// A picture just taken: once it is in the store, one tile hop makes the menu draw its tile anew.
-struct Redraw {
-    uint32_t tile = 0;
-    uint64_t since_ms = 0;
-};
-Redraw g_redraw;
-constexpr uint64_t kRedrawGiveUpMs = 5000;
 int g_blank = 0; // pictures in a row that came out blank
 bool g_window_unreadable = false;
 
@@ -409,7 +402,6 @@ void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
     g_blank = 0;
     if (!style_picture_save(tile, scale_square(pixels, side, kStylePictureSide)))
         return;
-    g_redraw = {tile, GetTickCount64()};
     log_pictures("style pictures: picture of %08X taken (%ld x %ld pixels %s; placed by %s at %.3f, %.3f of a "
                  "%ld x %ld window, %u dpi), %u this session",
                  tile, area.right - area.left, area.bottom - area.top, how, *placing.by ? placing.by : "-", placing.x,
@@ -503,65 +495,6 @@ void walk_tick(uint32_t tile, bool tile_waits, uint64_t now)
     send_walk_key(VK_RIGHT, now);
 }
 
-// One tile hop once the picture is in the store, whichever tile has the focus then: the hop redraws the row the
-// tile is in (dev.2311 round: no redraw came while the tile kept its focus, so it does not wait for the focus).
-void redraw_when_loaded(uint64_t now)
-{
-    if (!g_redraw.tile)
-        return;
-    const uint32_t tile = g_redraw.tile;
-    // The picture's time is read after this poll's `now`: unsigned, it gave up at once (dev.2701 round).
-    const uint64_t waited = now > g_redraw.since_ms ? now - g_redraw.since_ms : 0;
-    if (g_walk.running || waited > kRedrawGiveUpMs) {
-        log_pictures("style pictures: tile %08X not drawn anew (%s)", tile,
-                     g_walk.running ? "the walk goes on"
-                                    : "its picture was not in the store, or another hop ran, for 5 s");
-        g_redraw = {};
-        return;
-    }
-    if (!style_picture_ready(tile) || !menu_rehop(true))
-        return; // another hop still runs: tried again at the next poll
-    g_redraw = {};
-    log_pictures("style pictures: tile %08X drawn anew with its picture", tile);
-}
-
-// Pictures from disk load only once a tile asks for them, and the tile is drawn with the logo meanwhile; the menu
-// draws a tile again only when it comes back into view, so a picture on disk showed only at a second visit of its
-// tile. One hop once the loads have ended draws the visible tiles anew.
-struct LoadedRedraw {
-    bool owed = false;
-    uint64_t last_load_ms = 0;
-    int lines = 0;
-};
-LoadedRedraw g_loaded_redraw;
-constexpr uint64_t kLoadsQuietMs = 300;    // no hop per picture while a page of tiles loads
-constexpr uint64_t kLoadedGiveUpMs = 5000; // the menu closed meanwhile: its next opening draws the tiles anyway
-
-// Every tick, menu or not: when the last picture a tile asked for came into the store.
-void note_pictures_loaded_for_tiles(uint64_t now)
-{
-    if (!style_pictures_take_loaded_for_tiles())
-        return;
-    g_loaded_redraw.owed = true;
-    g_loaded_redraw.last_load_ms = now;
-}
-
-void redraw_tiles_whose_pictures_loaded(uint64_t now)
-{
-    if (!g_loaded_redraw.owed || g_walk.running || g_redraw.tile)
-        return; // the walk and a taken picture's redraw hop anyway
-    const uint64_t since = now > g_loaded_redraw.last_load_ms ? now - g_loaded_redraw.last_load_ms : 0;
-    if (since > kLoadedGiveUpMs) {
-        g_loaded_redraw.owed = false;
-        return;
-    }
-    if (since < kLoadsQuietMs || !menu_rehop(true))
-        return;
-    g_loaded_redraw.owed = false;
-    if (g_loaded_redraw.lines++ < 10)
-        log_pictures("style pictures: tiles drawn anew with the pictures loaded from disk");
-}
-
 } // namespace
 
 void style_pictures_walk_request()
@@ -576,8 +509,7 @@ bool style_pictures_walk_waiting() { return g_walk_asked.load() || g_walk.runnin
 void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t player_model, bool in_loading)
 {
     g_walk_key.release_tick();
-    style_pictures_tick(player_model);
-    note_pictures_loaded_for_tiles(GetTickCount64());
+    style_pictures_tick(player_model, !in_loading && !shop_menu_open_for_guard());
     if (!style_pictures_on() || g_window_unreadable)
         return;
     const bool menu = shop_menu_open() && !in_loading && player.valid() && !gui_is_open();
@@ -606,8 +538,6 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
         say_why_not_taken(tile, why, now);
     }
     walk_tick(tile, wait && !g_focus.done, now);
-    redraw_when_loaded(now);
-    redraw_tiles_whose_pictures_loaded(now);
 }
 
 } // namespace extshops
