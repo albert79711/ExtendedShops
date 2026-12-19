@@ -46,7 +46,9 @@ one column in 1.2.2-dev.3501), `32` gives the viewer a fixed height so a long li
 upwards off the screen (the row sits at the bottom of the product panel): the viewer has no height leaf, so its
 scroll bar container's `height` leaf is moved (relinked) under it (trading contents with the viewer's
 `verticalAlignment` leaf instead stopped the game at the next shop visit, 1.2.2-dev.4026), and `heightContentMode` becomes
-`CONTENT_MODE_RAW`. `64` lets up and down go to the tile below: the row's navigable behaviour has only
+`CONTENT_MODE_RAW`. `64` lets up and down go to the tile below (with it the mod's NPC hairstyle variants are its own groups, not the
+game's, and step with Page Up / Down, on a controller with the hold button + D-pad down: the game's variant tiles
+keep up / down to themselves): the row's navigable behaviour has only
 `NAV_FLAGS_INSTANT_SCROLL_ON_FOCUS_HINT`, the game's grid `NAV_FLAGS_WRAPPING_Y` (written over it in place). `128` gives
 the description and counter grid above the row (`GRD_Description_And_Counter_Container`) the grid's width, so the
 counter sits above the grid's right edge instead of the row's. `256` renames the row's `hScrollBarVisibility` to `vScrollBarVisibility` (same length and text, hash
