@@ -42,11 +42,13 @@ scrolling off, `2` gives the panel the wrap panel's type, `4` gives its paramete
 the row's scroll viewer a fixed width as the game's own grid has it (`maxWidth` becomes `width`, `widthContentMode`
 becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, one column), `16` makes the panel stretch to the viewer's width
 (`HALIGN_STRETCH`, its text buffer swapped with the row's scroll bar container, which has it; fixed width alone left
-one column in 1.2.2-dev.3501), `31` does all. `32` (alone) lets the game's own full-list grid viewer
-(`GRD_List_and_ScrollBar > SV_List`, a wrap panel that does make columns) take the row's place: the two viewers'
-contents are swapped while each element keeps its links in its own tree, the children get their new parent, and the
-panels' Name texts are swapped back so the row's paths find `SP_List`. The grid viewer has to be read once first (the
-line says so; open the shop again). Parts 1 to 31 still gave one column in 1.2.2-dev.3502. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
+one column in 1.2.2-dev.3501), `32` gives the viewer a fixed height so a long list scrolls instead of growing
+upwards off the screen (the row sits at the bottom of the product panel): the viewer has no height leaf, so its
+`verticalAlignment` leaf trades contents with the scroll bar container's `height` leaf, and `heightContentMode` becomes
+`CONTENT_MODE_RAW`. `63` does all. `[Developer] tile_grid_height` sets that height (0 = 472, two rows). With `31`
+and width 712 the clothes shop showed three columns; the barber's long lists pushed tiles, name and price off the top,
+the tattoo studio's grid sat partly above the screen. (A test that swapped in the game's own full-list grid viewer
+was dropped: that tree is built anew at each shop open and freed after it is read.) The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
 `NOT changed` for a part that was not found). Every change is written into the game's own buffers (a shorter text over the old one; the
 yes/no leaf's attribute in the old text's buffer): the game frees the menu source's strings itself, and a copy on the
 mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it freed it. Shared strings are never

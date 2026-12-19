@@ -862,17 +862,16 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch (or-ed, 31 = all), or kGridGraft alone.
+// kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight (or-ed, 63 = all).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
 constexpr int kGridFixedWidth = 8;
 constexpr int kGridStretch = 16;
-constexpr int kGridGraft = 32;
-// the game's full-list grid viewer (SV_List under GRD_List_and_ScrollBar) and the lists looked at to find it
-std::atomic<const void*> g_grid_scroll{nullptr};
-std::atomic<int> g_grid_lists_seen{0};
+constexpr int kGridHeight = 32;
+constexpr int kGridDefaultHeight = 472; // two rows of tiles (about 230 each with padding)
+std::atomic<int> g_tile_grid_height{0};
 constexpr int kGridDefaultWidth = 712;       // three tiles: the row holds six in its 1432 (about 230 each with padding)
 constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
@@ -1068,11 +1067,9 @@ bool set_number_leaf(const void* element, double number)
            done == sizeof number;
 }
 
-// Rounds 5-7: the row's own viewer, retyped, wraps after every tile whatever its width. The game's full-list grid
-// viewer does wrap into columns, so the two viewers trade places: their contents (name, attributes, flags, hash,
-// children) are swapped while each element keeps its place in its own tree (parent and sibling links), and the
-// children are told their new parent. Every block stays the game's own and is freed once. The panels' Name texts
-// are swapped back, so the row's paths (".SV_List.SP_List", alpha and entry animations) find the grid panel.
+// Swaps the contents (name, attributes, flags, hash, children or text) of two elements while each keeps its place in
+// its own tree (parent and sibling links); children are told their new parent. Every block stays the game's own and
+// is freed once.
 bool swap_elements(const void* first, const void* second)
 {
     uint8_t a[kElementBytes], b[kElementBytes];
@@ -1096,82 +1093,21 @@ bool swap_elements(const void* first, const void* second)
     return true;
 }
 
-// The type text of an element's `type` attribute.
-std::string type_of(const void* element)
+std::string bound_grid_height(const void* scroll, const void* holder)
 {
-    uint8_t e[kElementBytes];
-    if (!element || !rd(element, e, sizeof e))
-        return {};
-    const auto* const attrs = read<const Attribute*>(e, kAttributes);
-    const unsigned count = read<uint16_t>(e, kAttributeCount);
-    for (unsigned i = 0; attrs && i < count && i < 16; ++i) {
-        Attribute a{};
-        if (rd(attrs + i, &a, sizeof a) && a.kind == 0 && safe_text(a.name) == "type")
-            return safe_text(reinterpret_cast<const void*>(a.value));
+    const void* const layout = child_called(scroll, "LayoutParams");
+    const void* height = child_called(layout, "height");
+    if (!height) {
+        const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
+        const void* const bar_height = child_called(child_called(bar_box, "LayoutParams"), "height");
+        const void* const alignment = child_called(layout, "verticalAlignment");
+        if (bar_height && alignment && swap_elements(alignment, bar_height))
+            height = alignment;
     }
-    return {};
-}
-
-// The first child Item of a viewer (its panel).
-const void* panel_of(const void* scroll)
-{
-    uint8_t e[kElementBytes];
-    const void* const list = child_called(scroll, "Children");
-    if (!list || !rd(list, e, sizeof e))
-        return nullptr;
-    const std::vector<const void*> items = children_of(e);
-    return items.empty() ? nullptr : items.front();
-}
-
-// The game's full-list grid viewer anywhere below `element`: an SV_List under a GRD_List_and_ScrollBar whose panel
-// is a wrap panel (at most `budget` elements are looked at). Round 8b: several lists share that name and most hold a
-// stack panel, so the first one found was the wrong one.
-const void* find_grid_viewer_below(const void* element, int depth, int& budget, int& lists_seen)
-{
-    uint8_t e[kElementBytes];
-    if (!element || depth > 12 || --budget < 0 || !rd(element, e, sizeof e))
-        return nullptr;
-    for (const void* child : children_of(e)) {
-        if (row_name(child) == "GRD_List_and_ScrollBar") {
-            ++lists_seen;
-            const void* const scroll = item_named(child_called(child, "Children"), "SV_List");
-            if (scroll && type_of(panel_of(scroll)) == kWrapPanelType)
-                return scroll;
-        }
-        if (const void* const found = find_grid_viewer_below(child, depth + 1, budget, lists_seen))
-            return found;
-    }
-    return nullptr;
-}
-
-// Remembers the game's full-list grid viewer when its tree is read. Round 8c: the tree that holds it (196 elements,
-// GRD_List_and_ScrollBar right under its root) came to the parser inside another parse (not a top call), so every
-// call checks its own items; only a top call searches down the whole tree.
-void note_grid_view(const void* element, bool top)
-{
-    int budget = top ? 800 : 1;
-    int lists_seen = 0;
-    if (const void* const scroll = find_grid_viewer_below(element, top ? 0 : 12, budget, lists_seen))
-        g_grid_scroll = scroll;
-    g_grid_lists_seen += lists_seen;
-}
-
-std::string graft_grid_view(const void* row_scroll, int width)
-{
-    if (type_of(panel_of(row_scroll)) == kWrapPanelType)
-        return ", graft: already the grid viewer";
-    const void* const grid_scroll = g_grid_scroll.load();
-    uint8_t probe[kElementBytes];
-    if (!grid_scroll || !rd(grid_scroll, probe, sizeof probe) || type_of(panel_of(grid_scroll)) != kWrapPanelType)
-        return ", graft: grid viewer not read yet (" + std::to_string(g_grid_lists_seen.load()) +
-               " lists looked at; open the shop again)";
-    if (!swap_elements(row_scroll, grid_scroll))
-        return ", graft: swap FAILED";
-    const bool named = swap_text_leaves(child_called(panel_of(row_scroll), "Name"),
-                                        child_called(panel_of(grid_scroll), "Name"), "SP_List");
-    const void* const fixed = child_called(child_called(row_scroll, "LayoutParams"), "width");
-    return std::string(", graft: viewers swapped, names ") + (named ? "swapped" : "NOT swapped") + ", width " +
-           (fixed && set_number_leaf(fixed, width) ? std::to_string(width) : "NOT changed");
+    const int rows = g_tile_grid_height.load() > 0 ? g_tile_grid_height.load() : kGridDefaultHeight;
+    const bool raw = set_text_leaf(child_called(layout, "heightContentMode"), "CONTENT_MODE_AUTO", "CONTENT_MODE_RAW");
+    return std::string(", height ") + (height && set_number_leaf(height, rows) ? std::to_string(rows) : "NOT changed") +
+           (raw ? " raw" : " NOT raw");
 }
 
 void write_raw_attributes(std::string& f, const uint8_t (&e)[kElementBytes], int depth)
@@ -1229,14 +1165,15 @@ void write_grid_view_raw(const void* element)
 }
 } // namespace
 
-void tile_row_configure(bool dump, int grid_test, int grid_width)
+void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_height)
 {
+    g_tile_grid_height = grid_height;
     g_tile_grid_width = grid_width;
     g_tile_row_dump = dump;
     g_tile_grid_test = grid_test;
 }
 
-void tile_row_before_parse(void* element, bool top)
+void tile_row_before_parse(void* element)
 {
     if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
         return;
@@ -1244,8 +1181,6 @@ void tile_row_before_parse(void* element, bool top)
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
-    if ((g_tile_grid_test.load() & kGridGraft) && !g_grid_scroll.load())
-        note_grid_view(element, top);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
         return;
@@ -1308,8 +1243,6 @@ void tile_row_before_parse(void* element, bool top)
         // game's grid panel stretches (HALIGN_STRETCH) to its viewer. The longer text does not fit the panel's buffer,
         // so the panel swaps buffers with the row's scroll bar container (HALIGN_STRETCH; a sideways bar is off):
         // both stay the game's own, each freed once.
-        if (parts & kGridGraft)
-            done += graft_grid_view(scroll, width);
         if (parts & kGridStretch) {
             const void* const bar_box = item_named(child_called(holder, "Children"), "PAN_ScrollBar_Container");
             const bool stretched = swap_text_leaves(
@@ -1317,6 +1250,12 @@ void tile_row_before_parse(void* element, bool top)
                 child_called(child_called(bar_box, "LayoutParams"), "horizontalAlignment"), "HALIGN_STRETCH");
             done += std::string(", panel ") + (stretched ? "stretched" : "NOT stretched");
         }
+        // round 9: with all parts the clothes shop showed 3 columns, but the barber's 60 tiles grew the grid upwards
+        // off the screen (the row sits at the panel's bottom), taking name and price with it. The viewer gets a fixed
+        // height so it scrolls: it has no height leaf, so it swaps its verticalAlignment leaf with the scroll bar
+        // container's height leaf (game memory only) and its heightContentMode becomes CONTENT_MODE_RAW.
+        if (parts & kGridHeight)
+            done += bound_grid_height(scroll, holder);
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)
