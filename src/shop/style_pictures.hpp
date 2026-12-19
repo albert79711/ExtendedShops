@@ -35,6 +35,9 @@ inline bool is_style_picture_key(uint64_t key) { return (key >> 48) == 0xE57Eu; 
 uint64_t style_picture_for_tile(uint32_t kit);
 // Script thread, every tick: the played character's model, and a few pictures put into the texture store.
 void style_pictures_tick(uint32_t player_model);
+// Script thread: whether pictures that tiles asked for came into the store since the last call. Those tiles were
+// drawn with the logo while their picture loaded, and the menu draws a tile only when it comes into view.
+bool style_pictures_take_loaded_for_tiles();
 // Whether a picture of this style for the played character is on disk.
 bool style_picture_exists(uint32_t kit);
 // Script thread: keeps a taken picture (rows of blue, green, red, alpha, kStylePictureSide square) and loads it.

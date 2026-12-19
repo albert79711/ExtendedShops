@@ -39,7 +39,8 @@ enum class PictureState : uint8_t { Wanted, Loaded, Failed };
 
 struct Picture {
     PictureState state = PictureState::Wanted;
-    void* texture = nullptr; // null after a hot reload: the copy before made it
+    void* texture = nullptr;    // null after a hot reload: the copy before made it
+    bool asked_by_tile = false; // a tile was drawn with the logo while this picture was not in the store yet
 };
 
 SafeMutex g_mutex;
@@ -54,6 +55,7 @@ std::unordered_map<uint64_t, Picture> g_pictures; // keys asked for by tiles (gu
 std::deque<uint64_t> g_queue;                     // keys to load (guarded)
 std::atomic<uint32_t> g_taken{0}, g_disk_count{0};
 size_t g_loaded = 0; // guarded
+std::atomic<bool> g_loaded_for_tiles{false};
 
 [[gnu::format(gnu_printf, 1, 2)]] void log_line(const char* fmt, ...)
 {
@@ -179,7 +181,9 @@ uint64_t style_picture_for_tile(uint32_t kit)
         return it->second.state == PictureState::Loaded ? key : 0;
     if (!g_on_disk.count(key))
         return 0;
-    g_pictures.emplace(key, Picture{});
+    Picture wanted;
+    wanted.asked_by_tile = true;
+    g_pictures.emplace(key, wanted);
     g_queue.push_back(key);
     return 0;
 }
@@ -227,7 +231,10 @@ void style_pictures_tick(uint32_t player_model)
         if (!model || !mod_picture_store_ready(&log_shop_line) || !load_picture(key, model, loaded))
             loaded.state = PictureState::Failed;
         std::lock_guard<SafeMutex> g(g_mutex);
-        g_pictures[key] = loaded;
+        Picture& entry = g_pictures[key];
+        if (loaded.state == PictureState::Loaded && entry.asked_by_tile)
+            g_loaded_for_tiles.store(true);
+        entry = loaded;
         if (loaded.state == PictureState::Loaded && ++g_loaded <= 20)
             log_line("style pictures: picture of %08X is in the game's picture store (%zu this session)",
                      static_cast<uint32_t>(key), g_loaded);
@@ -272,6 +279,8 @@ bool style_picture_save(uint32_t kit, const std::vector<uint8_t>& bgra)
     g_queue.push_front(key);
     return true;
 }
+
+bool style_pictures_take_loaded_for_tiles() { return g_loaded_for_tiles.exchange(false); }
 
 uint32_t style_pictures_taken() { return g_taken.load(); }
 uint32_t style_pictures_on_disk() { return g_disk_count.load(); }
