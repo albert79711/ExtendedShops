@@ -48,9 +48,15 @@ void badge_bound(void* cell);
 
 // A tile's model holds its item's key (4 bytes), 0x1C bytes on the key of its picture (8 bytes, 0: none) and 0x24
 // bytes on the switch "no picture" (1 byte). Call before a value of 8 bytes or of 1 byte is bound: when it is the
-// picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`.
+// picture key or the switch of an NPC style's tile without a picture, the tile gets `picture`. With `number` the
+// tile of one of the mod's items also gets its place in the list (note_tile_places) as its quantity, which the tile
+// shows in its bottom right corner (the counter the game's tiles have for an amount).
 // Returns, for a remove tile: 1 logo set, 2 logo set in place of a game picture, 3 not set; else 0.
-int mark_tile_picture(void* value, size_t size, uint64_t picture);
+int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number);
+// The items of a shop list in the order the menu gets them (the first is place 1): each of the mod's items keeps
+// its place for the number on its tile. An item in several lists keeps its place in the list asked last.
+// `entries`: `count` records of `stride` bytes, each starting with an item's key.
+void note_tile_places(const void* entries, uint32_t count, size_t stride);
 // NPC styles whose tile the menu bound for the first time since the last call (log: which list styles are shown).
 std::vector<uint32_t> take_new_tile_styles();
 std::string tile_picture_counts(); // log line: how the tiles of the mod's styles were found when bound

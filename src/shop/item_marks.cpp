@@ -11,10 +11,8 @@
 #include "styles/npc_outfits.hpp"
 #include "shop/mod_actions.hpp"
 
-#include "shop/mod_picture.hpp"
 #include "shop/item_tables.hpp"
 #include "shop/item_texts.hpp"
-#include "shop/style_pictures.hpp"
 #include "shop/virtual_items.hpp"
 
 #include <windows.h>
@@ -350,7 +348,52 @@ std::vector<uint32_t> take_new_tile_styles()
     return out;
 }
 
-int mark_tile_picture(void* value, size_t size, uint64_t picture)
+namespace {
+SafeMutex g_places_mutex;
+std::unordered_map<uint32_t, uint32_t> g_places; // the mod's items: place in the list asked last (1 = first)
+
+// The tile model's quantity (a 32-bit number, the script's field "Quantity") lies 0x7C bytes before the item's key.
+// The tile shows it in its bottom right corner while it is not 0.
+constexpr size_t kQuantityBeforeKey = 0x7C;
+
+void put_place_on_tile(uint8_t* model, uint32_t key)
+{
+    uint32_t place = 0;
+    {
+        std::lock_guard<SafeMutex> g(g_places_mutex);
+        if (const auto it = g_places.find(key); it != g_places.end())
+            place = it->second;
+    }
+    uint8_t* const quantity = model - kQuantityBeforeKey;
+    if (!place || !writable_pages(reinterpret_cast<uintptr_t>(quantity), 4))
+        return;
+    uint32_t current;
+    std::memcpy(&current, quantity, 4);
+    if (current != place)
+        std::memcpy(quantity, &place, 4);
+}
+} // namespace
+
+void note_tile_places(const void* entries, uint32_t count, size_t stride)
+{
+    // Menus ask for the same lists again and again: a list seen last time is skipped.
+    static const void* last_entries = nullptr;
+    static uint32_t last_count = 0;
+    std::lock_guard<SafeMutex> g(g_places_mutex);
+    if (entries == last_entries && count == last_count)
+        return;
+    last_entries = entries;
+    last_count = count;
+    const auto* at = static_cast<const uint8_t*>(entries);
+    for (uint32_t i = 0; i < count; ++i, at += stride) {
+        uint32_t item;
+        std::memcpy(&item, at, 4);
+        if (is_virtual_item(item))
+            g_places[item] = i + 1;
+    }
+}
+
+int mark_tile_picture(void* value, size_t size, uint64_t picture, bool number)
 {
     constexpr size_t kPictureAfterKey = 0x1C, kSwitchAfterKey = 0x24;
     const size_t after_key = size == 8 ? kPictureAfterKey : size == 1 ? kSwitchAfterKey : 0;
@@ -370,6 +413,8 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     std::memcpy(&current, model + kPictureAfterKey, 8);
     if (!is_virtual_item(key))
         return 0;
+    if (number)
+        put_place_on_tile(model, key);
     const bool tile = is_reset_item(key);
     if (!tile) {
         std::lock_guard<SafeMutex> g(g_tile_styles_mutex);
@@ -378,17 +423,9 @@ int mark_tile_picture(void* value, size_t size, uint64_t picture)
     }
     if (!tile)
         npc_outfit_wanted(key); // the menu shows this style's tile: its kit will be needed for the preview
-    if (!tile) {
-        const uint64_t own = style_picture_for_tile(key); // a picture of this style taken before, once it is loaded
-        if (own)
-            picture = own;
-    }
     if (!picture)
         return 0; // logo off: only the kit is asked for (without it NPC make-up showed no preview and no tick)
     ++g_tiles_seen;
-    // The logo or a style picture the mod set at an earlier bind of this tile: the mod's own, replaced freely.
-    if (current == kModPictureKey || is_style_picture_key(current))
-        current = current == picture ? picture : 0;
     if (second != 0)
         ++g_tiles_other_shape;
     else if (current != 0 && current != picture)
