@@ -228,8 +228,9 @@ void style_pictures_tick(uint32_t player_model)
             loaded.state = PictureState::Failed;
         std::lock_guard<SafeMutex> g(g_mutex);
         g_pictures[key] = loaded;
-        if (loaded.state == PictureState::Loaded)
-            ++g_loaded;
+        if (loaded.state == PictureState::Loaded && ++g_loaded <= 20)
+            log_line("style pictures: picture of %08X is in the game's picture store (%zu this session)",
+                     static_cast<uint32_t>(key), g_loaded);
     }
 }
 
@@ -265,12 +266,21 @@ bool style_picture_save(uint32_t kit, const std::vector<uint8_t>& bgra)
     std::lock_guard<SafeMutex> g(g_mutex);
     if (g_on_disk.insert(key).second)
         ++g_disk_count;
-    g_pictures.erase(key); // asked for again by the tile's next bind, and loaded then
+    // Loaded at once: the tile asks again only when the menu draws it anew, and the capture redraws it once the
+    // picture is in the store (dev.2231 round: the tile kept the logo after its picture was taken).
+    g_pictures[key] = Picture{};
+    g_queue.push_front(key);
     return true;
 }
 
 uint32_t style_pictures_taken() { return g_taken.load(); }
 uint32_t style_pictures_on_disk() { return g_disk_count.load(); }
+
+bool style_picture_ready(uint32_t kit)
+{
+    const uint16_t slot = g_model_slot.load(std::memory_order_relaxed);
+    return slot != 0xFFFF && style_picture_loaded(key_of(slot, kit));
+}
 
 bool style_picture_loaded(uint64_t key)
 {

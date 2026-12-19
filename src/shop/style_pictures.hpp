@@ -39,6 +39,8 @@ void style_pictures_tick(uint32_t player_model);
 bool style_picture_exists(uint32_t kit);
 // Script thread: keeps a taken picture (rows of blue, green, red, alpha, kStylePictureSide square) and loads it.
 bool style_picture_save(uint32_t kit, const std::vector<uint8_t>& bgra);
+// Whether the picture of this style for the played character is in the texture store (its tile can show it).
+bool style_picture_ready(uint32_t kit);
 // Pictures taken in this session and how many are on disk for the played character (menu line and log).
 uint32_t style_pictures_taken();
 uint32_t style_pictures_on_disk();

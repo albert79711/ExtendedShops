@@ -70,33 +70,59 @@ Framing framing_of(uint32_t kit)
     }
 }
 
-int32_t bone_index_by_name(const vise::Host& host, EntityHandle ped, uint32_t name)
+// A bone of the ped by its name (joaat), else by its classic tag (GET_PED_BONE_INDEX).
+struct Bone {
+    uint32_t name;
+    int32_t tag;
+};
+constexpr Bone kHeadBone{0x34C53E77u, 31086}, kLeftHand{0xA49BBD43u, 18905}, kRightHand{0xB35ABA83u, 57005},
+    kLeftFoot{0x3EC3BB37u, 14201}, kRightFoot{0xAFCE3373u, 52301};
+
+int32_t bone_index(const vise::Host& host, EntityHandle ped, const Bone& bone)
 {
-    static const uint64_t by_name = native_of(host, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME");
-    if (!by_name)
-        return -1;
-    vise::NativeCall c;
-    c.push_handle({ped.lo, ped.hi});
-    c.push_u32(name);
-    return invoke_marked(host, "styles", by_name, c) == VISE_OK ? c.return_i32() : -1;
+    static const uint64_t by_name = native_of(host, "ENTITY::GET_ENTITY_BONE_INDEX_BY_NAME"),
+                          by_tag = native_of(host, "PED::GET_PED_BONE_INDEX");
+    for (const uint64_t native : {by_name, by_tag}) {
+        if (!native)
+            continue;
+        vise::NativeCall c;
+        c.push_handle({ped.lo, ped.hi});
+        if (native == by_name)
+            c.push_u32(bone.name);
+        else
+            c.push_i32(bone.tag);
+        if (invoke_marked(host, "styles", native, c) == VISE_OK && c.return_i32() > 0)
+            return c.return_i32();
+    }
+    return -1;
 }
 
-bool bone_at(const vise::Host& host, EntityHandle ped, uint32_t name, vise::Vec3& out)
-{
-    return bone_position(host, ped, bone_index_by_name(host, ped, name), out);
-}
+// Where the style was or was not placed, for the log line of a picture not taken.
+struct Placing {
+    const char* failed = "";
+};
 
-// Bones by name (joaat): SKEL_Head, SKEL_L_Hand / SKEL_R_Hand, SKEL_L_Foot / SKEL_R_Foot.
-constexpr uint32_t kHeadBone = 0x34C53E77u, kLeftHand = 0xA49BBD43u, kRightHand = 0xB35ABA83u, kLeftFoot = 0x3EC3BB37u,
-                   kRightFoot = 0xAFCE3373u;
+bool bone_at(const vise::Host& host, EntityHandle ped, const Bone& bone, vise::Vec3& out, Placing& p)
+{
+    const int32_t index = bone_index(host, ped, bone);
+    if (index <= 0) {
+        p.failed = "the bone was not found on the ped";
+        return false;
+    }
+    if (!bone_position(host, ped, index, out)) {
+        p.failed = "the bone has no position";
+        return false;
+    }
+    return true;
+}
 
 // The middle of the style on the body and half the side of the picture around it, in metres.
-bool style_spot(const vise::Host& host, EntityHandle ped, Framing framing, vise::Vec3& middle, float& half)
+bool style_spot(const vise::Host& host, EntityHandle ped, Framing framing, vise::Vec3& middle, float& half, Placing& p)
 {
     vise::Vec3 a{}, b{};
     switch (framing) {
     case Framing::Head:
-        if (!bone_at(host, ped, kHeadBone, a))
+        if (!bone_at(host, ped, kHeadBone, a, p))
             return false;
         middle = {a.x, a.y, a.z + 0.06f};
         half = 0.2f;
@@ -104,8 +130,8 @@ bool style_spot(const vise::Host& host, EntityHandle ped, Framing framing, vise:
     case Framing::Hands:
     case Framing::Feet: {
         const bool hands = framing == Framing::Hands;
-        if (!bone_at(host, ped, hands ? kLeftHand : kLeftFoot, a) ||
-            !bone_at(host, ped, hands ? kRightHand : kRightFoot, b))
+        if (!bone_at(host, ped, hands ? kLeftHand : kLeftFoot, a, p) ||
+            !bone_at(host, ped, hands ? kRightHand : kRightFoot, b, p))
             return false;
         middle = {(a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f, (a.z + b.z) * 0.5f};
         const float apart =
@@ -119,8 +145,8 @@ bool style_spot(const vise::Host& host, EntityHandle ped, Framing framing, vise:
     return false;
 }
 
-// A point of the world on the screen, 0..1 each way; false when it is not on the screen.
-bool on_screen(const vise::Host& host, const vise::Vec3& at, float& x, float& y)
+// A point of the world on the screen through the game's own projection, 0..1 each way.
+bool on_screen_by_game(const vise::Host& host, const vise::Vec3& at, float& x, float& y)
 {
     static const uint64_t project = native_of(host, "GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD");
     if (!project)
@@ -137,29 +163,80 @@ bool on_screen(const vise::Host& host, const vise::Vec3& at, float& x, float& y)
     return x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f;
 }
 
-// The square of the window to take: around the style when it can be placed on the screen, else the middle.
-RECT picture_area(const vise::Host& host, EntityHandle ped, Framing framing, const char*& how)
+// The same from the rendered camera's place, rotation (degrees: pitch x, yaw z) and vertical field of view.
+bool on_screen_by_camera(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y)
+{
+    static const uint64_t coord = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_COORD"),
+                          rot = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_ROT"),
+                          fov = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_FOV");
+    if (!coord || !rot || !fov)
+        return false;
+    vise::NativeCall c, r, f;
+    r.push_i32(2);
+    if (invoke_marked(host, "styles", coord, c) != VISE_OK || invoke_marked(host, "styles", rot, r) != VISE_OK ||
+        invoke_marked(host, "styles", fov, f) != VISE_OK)
+        return false;
+    const vise::Vec3 eye = c.return_vec3(), angles = r.return_vec3();
+    const float view = f.return_f32();
+    if (view <= 1.0f || view >= 170.0f || aspect <= 0.0f)
+        return false;
+    constexpr float kRad = 3.14159265f / 180.0f;
+    const float px = angles.x * kRad, pz = angles.z * kRad;
+    const float fx = -std::sin(pz) * std::cos(px), fy = std::cos(pz) * std::cos(px), fz = std::sin(px);
+    const float rx = std::cos(pz), ry = std::sin(pz);                // right: level, across the view
+    const float ux = ry * fz, uy = -rx * fz, uz = rx * fy - ry * fx; // up = right x forward
+    const float dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+    const float ahead = dx * fx + dy * fy + dz * fz;
+    if (ahead <= 0.05f)
+        return false;
+    const float scale = 1.0f / std::tan(view * kRad * 0.5f);
+    const float ndc_x = (dx * rx + dy * ry) * scale / (ahead * aspect);
+    const float ndc_y = (dx * ux + dy * uy + dz * uz) * scale / ahead;
+    x = 0.5f + ndc_x * 0.5f;
+    y = 0.5f - ndc_y * 0.5f;
+    return x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f;
+}
+
+bool on_screen(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y, Placing& p)
+{
+    if (on_screen_by_game(host, at, x, y))
+        return true;
+    if (on_screen_by_camera(host, at, aspect, x, y))
+        return true;
+    p.failed = "the style's place could not be put on the screen";
+    return false;
+}
+
+// The square of the window to take around the style; for tattoos below the head the middle of the window, where
+// the studio's camera looks. False when a style that has its place on the body could not be placed: a picture of
+// the window's middle showed the barber's wall (dev.2231 round).
+bool picture_area(const vise::Host& host, EntityHandle ped, Framing framing, RECT& area, Placing& p)
 {
     const RECT window = game_client_area();
     const long width = window.right - window.left, height = window.bottom - window.top;
+    if (width <= 0 || height <= 0)
+        return false;
     long cx = window.left + width / 2, cy = window.top + height / 2, half = height * 3 / 10;
-    how = "the middle of the window";
-    vise::Vec3 middle{};
-    float metres = 0.0f, x = 0.0f, y = 0.0f, top_x = 0.0f, top_y = 0.0f;
-    if (style_spot(host, ped, framing, middle, metres) && on_screen(host, middle, x, y) &&
-        on_screen(host, {middle.x, middle.y, middle.z + metres}, top_x, top_y)) {
-        const long side = std::lround(std::fabs(y - top_y) * height);
-        if (side >= 32) {
-            cx = window.left + std::lround(x * width);
-            cy = window.top + std::lround(y * height);
-            half = side;
-            how = "around the style";
+    if (framing != Framing::Body) {
+        const float aspect = static_cast<float>(width) / static_cast<float>(height);
+        vise::Vec3 middle{};
+        float metres = 0.0f, x = 0.0f, y = 0.0f, top_x = 0.0f, top_y = 0.0f;
+        if (!style_spot(host, ped, framing, middle, metres, p) || !on_screen(host, middle, aspect, x, y, p) ||
+            !on_screen(host, {middle.x, middle.y, middle.z + metres}, aspect, top_x, top_y, p))
+            return false;
+        half = std::lround(std::fabs(y - top_y) * height);
+        if (half < 32) {
+            p.failed = "the style is too small on the screen";
+            return false;
         }
+        cx = window.left + std::lround(x * width);
+        cy = window.top + std::lround(y * height);
     }
     half = std::min<long>(half, std::min(width, height) / 2);
     cx = std::clamp(cx, window.left + half, window.right - half);
     cy = std::clamp(cy, window.top + half, window.bottom - half);
-    return RECT{cx - half, cy - half, cx + half, cy + half};
+    area = RECT{cx - half, cy - half, cx + half, cy + half};
+    return true;
 }
 
 struct Focus {
@@ -169,6 +246,14 @@ struct Focus {
 };
 
 Focus g_focus;
+
+// A picture just taken: once it is in the store, one tile hop makes the menu draw its tile anew.
+struct Redraw {
+    uint32_t tile = 0;
+    uint64_t since_ms = 0;
+};
+Redraw g_redraw;
+constexpr uint64_t kRedrawGiveUpMs = 5000;
 int g_blank = 0; // pictures in a row that came out blank
 bool g_window_unreadable = false;
 
@@ -237,8 +322,16 @@ void say_why_not_taken(uint32_t tile, const char* why, uint64_t now)
 
 void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
 {
-    const char* how = "";
-    const RECT area = picture_area(host, ped, framing_of(tile), how);
+    const Framing framing = framing_of(tile);
+    RECT area{};
+    Placing placing;
+    if (!picture_area(host, ped, framing, area, placing)) {
+        static int lines = 0;
+        if (lines++ < 30)
+            log_pictures("style pictures: no picture of %08X: %s", tile, placing.failed);
+        return;
+    }
+    const char* how = framing == Framing::Body ? "the middle of the window" : "around the style";
     std::vector<uint8_t> pixels;
     const auto side = static_cast<uint32_t>(area.right - area.left);
     if (!grab_screen_area(area, pixels) || side < 16) {
@@ -257,9 +350,11 @@ void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
         return;
     }
     g_blank = 0;
-    if (style_picture_save(tile, scale_square(pixels, side, kStylePictureSide)))
-        log_pictures("style pictures: picture of %08X taken (%ld x %ld pixels %s), %u this session", tile,
-                     area.right - area.left, area.bottom - area.top, how, style_pictures_taken());
+    if (!style_picture_save(tile, scale_square(pixels, side, kStylePictureSide)))
+        return;
+    g_redraw = {tile, GetTickCount64()};
+    log_pictures("style pictures: picture of %08X taken (%ld x %ld pixels %s), %u this session", tile,
+                 area.right - area.left, area.bottom - area.top, how, style_pictures_taken());
 }
 
 // ---- the walk through a tab -----------------------------------------------------------------------------------
@@ -349,6 +444,22 @@ void walk_tick(uint32_t tile, bool tile_waits, uint64_t now)
     send_walk_key(VK_RIGHT, now);
 }
 
+// The walk moves on anyway, and a tile the player left is drawn anew when it comes back into view.
+void redraw_when_loaded(uint32_t tile, uint64_t now)
+{
+    if (!g_redraw.tile)
+        return;
+    if (g_walk.running || tile != g_redraw.tile || now - g_redraw.since_ms > kRedrawGiveUpMs) {
+        g_redraw = {};
+        return;
+    }
+    if (!style_picture_ready(tile))
+        return;
+    g_redraw = {};
+    menu_rehop(true);
+    log_pictures("style pictures: tile %08X drawn anew with its picture", tile);
+}
+
 } // namespace
 
 void style_pictures_walk_request()
@@ -392,6 +503,7 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
         say_why_not_taken(tile, why, now);
     }
     walk_tick(tile, wait && !g_focus.done, now);
+    redraw_when_loaded(tile, now);
 }
 
 } // namespace extshops
