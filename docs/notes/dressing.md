@@ -208,10 +208,13 @@ before that build.
   place; scaling any float of the ped's own 0x100 bytes (the next 0x100 are another entity's) and of the blocks one and
   two pointers away; the model data's factor (ped `+0x20` -> `+0x1CC`), not even over a save load. Two copies of the
   lead's own factor three pointers away, ped `+0x38` -> `+0x8` -> `+0x158` -> `+0x298` and `+0x20` -> `+0x358`, brought
-  Cal's feet down to 0.097 and 0.091 m while written (dev.3443, found by a walk for 1.027); play as writes them with
-  the factor. The game takes them up at the lead's first step: as Cal the feet then stand 0.086 m and the origin
-  0.945 m above the ground (dev.3445). Writing many places three pointers away and putting them back crashed the game (blocks freed and used
-  again): only these two, looked up anew at each write and only while they hold a height factor.
+  Cal's feet down to 0.097 and 0.091 m while written (dev.3443, found by a walk for 1.027); with them at Cal's factor
+  the feet stand 0.086 m and the origin 0.945 m above the ground from the lead's first step (dev.3445). That way
+  through the blocks differs from one game start to the next (dev.3592: one pointer led nowhere, the other to a 0), so
+  play as finds the copies by value (`kept_styles_play_as_stance.cpp`): every float up to three pointers from the ped
+  that holds exactly a factor of the lead (its own or the character's), walked a little each tick, kept and checked by
+  value before each write. Writing many places three pointers away and putting old values back crashed the game
+  (blocks freed and used again): nothing is put back by address.
 - A kit record is 0x58 bytes, a part 184: `+0` variant tag (`44E21C90` "base" = worn alone, other tags are picked
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes
