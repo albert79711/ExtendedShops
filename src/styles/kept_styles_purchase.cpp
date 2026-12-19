@@ -393,6 +393,33 @@ UnfittedCheck g_unfitted_check;
 std::atomic<uint32_t> g_refit_kit{0};
 std::atomic<uint64_t> g_refit_ms{0};
 constexpr const char* kUnfittedNotice = "tile_unfitted";
+// Kits the converter was asked to fit while their tile was looked at, not yet drawn again (game thread). The player
+// may move on before the fit is done (round of 12-19: NPC Hairstyle 16 was fitted a second after the next tile was
+// looked at); the shop keeps the look it built for the tile, so the tile is drawn again once it is looked at again.
+std::vector<uint32_t> g_fitting_kits;
+constexpr size_t kFittingKitsKept = 64;
+
+void note_fitting_kit(uint32_t kit)
+{
+    if (std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit) != g_fitting_kits.end())
+        return;
+    if (g_fitting_kits.size() >= kFittingKitsKept)
+        g_fitting_kits.erase(g_fitting_kits.begin());
+    g_fitting_kits.push_back(kit);
+}
+
+bool take_fitting_kit(uint32_t kit)
+{
+    const auto it = std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit);
+    if (it == g_fitting_kits.end())
+        return false;
+    g_fitting_kits.erase(it);
+    return true;
+}
+
+// A shop menu the player is in: a preview within the last seconds, or the shop's item list within minutes while its
+// ped is still there (one tile looked at for longer brings no new preview, and its fit must not be given up then)
+bool shop_visit_goes_on() { return shop_menu_open() || in_style_shop(); }
 
 void take_down_unfitted_notice(UnfittedCheck& c)
 {
@@ -413,9 +440,10 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     static uint64_t polled = 0;
     const uint64_t now = GetTickCount64();
     UnfittedCheck& c = g_unfitted_check;
-    if (!shop_menu_open() || g_in_loading || !player.valid()) {
+    if (!shop_visit_goes_on() || g_in_loading || !player.valid()) {
         take_down_unfitted_notice(c);
         c = {};
+        g_fitting_kits.clear();
         return;
     }
     if (now - polled < 100)
@@ -442,7 +470,7 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     // 1.2.2-dev.2091 (Nico: fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
     // now; once it fits, the shop draws it again with one tile hop
     constexpr uint64_t kFitAfterMs = 250;
-    if (fit == KitFit::Fits && c.fitting) {
+    if (fit == KitFit::Fits && take_fitting_kit(kit)) {
         take_down_unfitted_notice(c);
         c.done = true;
         g_refit_kit = kit;
@@ -452,8 +480,13 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     const bool looked_long = now - c.since_ms >= kFitAfterMs;
-    if (fit == KitFit::NotForBody && !c.fitting && looked_long)
-        c.fitting = convert_want_kit(kit);
+    if (fit == KitFit::NotForBody && !c.fitting && looked_long) {
+        // asked once per session: a tile looked at again while its fit runs is still being fitted
+        c.fitting = convert_want_kit(kit) ||
+                    std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit) != g_fitting_kits.end();
+        if (c.fitting)
+            note_fitting_kit(kit);
+    }
     // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
     // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
     c.done = fit == KitFit::Fits || (fit == KitFit::NotForBody && looked_long && !c.fitting);
@@ -474,6 +507,16 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     c.said = fit;
     c.said_fitting = c.fitting;
     c.shown = true;
+}
+
+// Hot reload: the kits being fitted for tiles looked at in this visit
+void fitting_kits_hand_over(std::vector<uint64_t>& out) { out.assign(g_fitting_kits.begin(), g_fitting_kits.end()); }
+
+size_t fitting_kits_take_over(const std::vector<uint64_t>& in)
+{
+    for (uint64_t kit : in)
+        note_fitting_kit(static_cast<uint32_t>(kit));
+    return g_fitting_kits.size();
 }
 
 bool last_tile_refit(uint32_t& kit, uint64_t& rehop_ms)

@@ -349,7 +349,6 @@ extern std::unordered_map<uint32_t, uint64_t> g_previewed_ms;
 bool previewed_since_removal(uint32_t kit);
 uint32_t last_previewed_kit(uint64_t* at_ms);
 extern std::atomic<uint64_t> g_shop_list_ms;
-bool in_style_shop();
 
 // What the mod did to an outfit collection the game is filling, so that it can be undone: a shop's preview holds
 // styles only, a whole look (the other character standing by, a portrait, a cutscene) holds clothes too and is
@@ -415,6 +414,8 @@ void show_tile_again_once_its_kit_is_in(const vise::Host& host, EntityHandle pla
 void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle player);
 void tiles_without_kit_hand_over(std::vector<uint64_t>& out);        // hot reload: those looks
 size_t tiles_without_kit_take_over(const std::vector<uint64_t>& in); // ... taken over, returns how many
+void fitting_kits_hand_over(std::vector<uint64_t>& out);             // hot reload: kits fitted for tiles looked at
+size_t fitting_kits_take_over(const std::vector<uint64_t>& in);      // ... taken over, returns how many
 void note_booked_purchase();
 extern std::atomic<bool> g_other_mod;
 extern char g_other_mod_name[64];

@@ -61,6 +61,7 @@ void shop_visit_state(std::map<std::string, std::vector<uint64_t>>& out)
     just_taken_off_hand_over(out["just_taken_off"]);
     worn_before_visit_hand_over(out["worn_before_visit"]);
     tiles_without_kit_hand_over(out["tiles_without_kit"]);
+    fitting_kits_hand_over(out["fitting_kits"]);
     skin_probe_hand_over(out["skin_probe"]);
     look_as_hand_over(out["look_as"]);
     {
@@ -117,23 +118,24 @@ std::string take_shop_visit_state(const std::map<std::string, std::vector<uint64
     const size_t just_off = just_taken_off_take_over(list("just_taken_off"));
     const size_t worn_before = worn_before_visit_take_over(list("worn_before_visit"));
     const size_t without_kit = tiles_without_kit_take_over(list("tiles_without_kit"));
+    const size_t fitting = fitting_kits_take_over(list("fitting_kits"));
     const size_t skin_probe = skin_probe_take_over(list("skin_probe"));
     const size_t look_as = look_as_take_over(list("look_as"));
     char line[832];
     const auto seconds = [](uint64_t age) { return age == kNever ? -1.0 : age / 1000.0; };
-    std::snprintf(line, sizeof line,
-                  "shop visit: shop ped %016llX %016llX (seen %.1f s ago, -1 = never), last preview %08X %.1f s ago, "
-                  "shop ped gone %.1f s ago, bought make-up %08X, nails %08X, %zu taken off by the shop's remove, "
-                  "%zu previewed, %zu own hair kits of a tied-back visit, "
-                  "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
-                  "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
-                  "%zu skin probe head to put back, %zu look-as probe kits to take off",
-                  static_cast<unsigned long long>(visit[kOtherPedLo]),
-                  static_cast<unsigned long long>(visit[kOtherPedHi]), seconds(visit[kOtherPedAge]),
-                  static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]), seconds(visit[kShopPedGoneAge]),
-                  static_cast<unsigned>(visit[kBoughtMakeup]), static_cast<unsigned>(visit[kBoughtNails]),
-                  removed.size(), previewed.size() / 2, own_hair, preview_off, owed, just_off, without_kit, studio,
-                  worn_before, skin_probe, look_as);
+    std::snprintf(
+        line, sizeof line,
+        "shop visit: shop ped %016llX %016llX (seen %.1f s ago, -1 = never), last preview %08X %.1f s ago, "
+        "shop ped gone %.1f s ago, bought make-up %08X, nails %08X, %zu taken off by the shop's remove, "
+        "%zu previewed, %zu own hair kits of a tied-back visit, "
+        "%zu kits a remove tile's preview took off, %zu own hair kits owed, %zu styles taken off just now, "
+        "%zu tile looks built before their kit, %zu tattoo studio list, %zu kits worn as the visit began, "
+        "%zu skin probe head to put back, %zu look-as probe kits to take off, %zu styles being fitted for tiles",
+        static_cast<unsigned long long>(visit[kOtherPedLo]), static_cast<unsigned long long>(visit[kOtherPedHi]),
+        seconds(visit[kOtherPedAge]), static_cast<unsigned>(visit[kLastKit]), seconds(visit[kLastKitAge]),
+        seconds(visit[kShopPedGoneAge]), static_cast<unsigned>(visit[kBoughtMakeup]),
+        static_cast<unsigned>(visit[kBoughtNails]), removed.size(), previewed.size() / 2, own_hair, preview_off, owed,
+        just_off, without_kit, studio, worn_before, skin_probe, look_as, fitting);
     return line;
 }
 

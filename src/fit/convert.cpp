@@ -807,7 +807,9 @@ bool convert_want_kit(uint32_t kit)
 static void keep_hold_file()
 {
     static uint64_t touched = 0;
-    const bool in_shop = shop_menu_open();
+    // a preview within seconds, or one tile looked at longer while the shop's ped is still there (12-19 round: the
+    // hold went off 8 s after the last preview and the short run ended while its tile was still looked at)
+    const bool in_shop = shop_menu_open() || in_style_shop();
     const uint64_t now = GetTickCount64();
     if (in_shop && (!g_holding || now - touched >= 2000)) {
         if (FILE* f = _wfopen((g_dir + kHoldFile).c_str(), L"w")) {
