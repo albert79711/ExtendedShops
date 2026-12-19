@@ -35,7 +35,11 @@ void* convert_start_into(const std::wstring& out_dir, const std::wstring& extra)
 // The first line(s) of a run's progress message: "120 of 5000 models, 40 MB" and the time left (from `time`, which
 // this feeds), or "reading the game files" before the run converts. Shared by the full runs and the face runs.
 std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft& time);
-bool esconvert_running_elsewhere();     // an esconvert of this or an earlier copy of the mod is at work
+bool esconvert_running_elsewhere(); // an esconvert of this or an earlier copy of the mod is at work
+// 1.2.2-dev.2091 (Nico: fit styles on demand): the kit's models that are not fitted to the played body yet are fitted
+// next (worn styles, the tile looked at in a shop), before the rest of a full run. Any thread. False when nothing will
+// fit them: fitting is off for their kind, the setting "Fitted to your body" is off or the game folder is unknown.
+bool convert_want_kit(uint32_t kit);
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
 // Nico 12-17: a run was asked for while the game folder is unknown: the mod window asks the player to pick it.

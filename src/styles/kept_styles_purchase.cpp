@@ -9,6 +9,7 @@
 #include "styles/kept_styles_internal.hpp"
 
 #include "fit/body_fit.hpp"
+#include "fit/convert.hpp"
 #include "fit/face_sets.hpp"
 #include "game/play_stats.hpp"
 #include "shop/remove_prompt.hpp"
@@ -384,8 +385,13 @@ struct UnfittedCheck {
     bool done = false;
     bool shown = false; // the notice is up (it stays while the player looks at such tiles)
     KitFit said = KitFit::Unknown;
+    bool fitting = false; // the converter was asked to fit it now (on demand): the tile is drawn again once it fits
+    bool said_fitting = false;
 };
 UnfittedCheck g_unfitted_check;
+// The last focused tile that became fitted while it was looked at, and when its redraw (a tile hop) started
+std::atomic<uint32_t> g_refit_kit{0};
+std::atomic<uint64_t> g_refit_ms{0};
 constexpr const char* kUnfittedNotice = "tile_unfitted";
 
 void take_down_unfitted_notice(UnfittedCheck& c)
@@ -433,11 +439,28 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
         return;
     }
+    // 1.2.2-dev.2091 (Nico: fit styles on demand): a tile looked at for a moment (not passed while scrolling) is fitted
+    // now; once it fits, the shop draws it again with one tile hop
+    constexpr uint64_t kFitAfterMs = 250;
+    if (fit == KitFit::Fits && c.fitting) {
+        take_down_unfitted_notice(c);
+        c.done = true;
+        g_refit_kit = kit;
+        g_refit_ms = now;
+        menu_rehop();
+        log("shop: tile %08X (kit %08X): fitted now, the shop draws it again", tile, kit);
+        return;
+    }
+    const bool looked_long = now - c.since_ms >= kFitAfterMs;
+    if (fit == KitFit::NotForBody && !c.fitting && looked_long)
+        c.fitting = convert_want_kit(kit);
     // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
-    // slot lets go some time: both are looked at again while the tile is focused
-    c.done = fit == KitFit::Fits || fit == KitFit::NotForBody;
+    // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
+    c.done = fit == KitFit::Fits || (fit == KitFit::NotForBody && looked_long && !c.fitting);
     std::string text;
-    if (fit == KitFit::NotForBody)
+    if (fit == KitFit::NotForBody && c.fitting)
+        text = "Being fitted to this body: it changes in a moment.";
+    else if (fit == KitFit::NotForBody)
         text = "Not fitted to this body yet: this style may look broken.";
     else if (fit == KitFit::NotForFace)
         text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
@@ -446,10 +469,18 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     show_while_it_holds(kUnfittedNotice, text);
-    if (!c.shown || c.said != fit)
+    if (!c.shown || c.said != fit || c.said_fitting != c.fitting)
         log("shop: tile %08X (kit %08X): %s", tile, kit, text.c_str());
     c.said = fit;
+    c.said_fitting = c.fitting;
     c.shown = true;
+}
+
+bool last_tile_refit(uint32_t& kit, uint64_t& rehop_ms)
+{
+    kit = g_refit_kit.load();
+    rehop_ms = g_refit_ms.load();
+    return kit != 0;
 }
 
 // Hot reload: the looks built without their kit, as coll, kit, age

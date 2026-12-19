@@ -138,6 +138,33 @@ std::string compact_priority_list(const std::wstring& dir)
            " reported styles kept";
 }
 
+long long reported_lines_bytes(const std::wstring& dir)
+{
+    FILE* f = _wfopen((dir + L"convert_priority.txt").c_str(), L"rb");
+    if (!f)
+        return 0;
+    long long bytes = 0;
+    char line[128];
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long model = 0;
+        unsigned kit = 0;
+        const size_t n = strlen(line);
+        if (n == 0 || line[n - 1] != '\n' || sscanf(line, "%llx %x", &model, &kit) != 2 || kit == 0)
+            break;
+        bytes += static_cast<long long>(n);
+    }
+    fclose(f);
+    return bytes;
+}
+
+long long file_bytes(const std::wstring& path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a))
+        return 0;
+    return (static_cast<long long>(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+}
+
 FitStatus read_fit_status(const std::wstring& dir)
 {
     FitStatus st;

@@ -702,27 +702,50 @@ bool body_fit_model_seen(uint32_t model)
 // (Nico 2026-12-17: a female pixie on Jason with no fitted files looked torn; the shop tells it on that tile)
 // Nico 12-17: the notice must say exactly whether THIS style is there for THIS look. A face another mod gave the lead
 // has its own set: a part with a copy needs that face's copy too (the run fits them one by one).
+namespace {
+// The played body (1 Lucia, 2 Jason), 0 while unknown or the list is busy
+int played_rig_now()
+{
+    std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
+    return l.owns_lock() ? g_rig : 0;
+}
+bool needs_fitted_copy(uint64_t model, int rig)
+{
+    return convert_body_needing_copy(model) == rig && !copies_has_copy(model, 4, rig) &&
+           !stand_in_model(model, rig, false, true);
+}
+} // namespace
+
 KitFit body_fit_kit_fit(uint32_t kit)
 {
     const std::vector<uint64_t> models = body_fit_kit_models(kit);
     if (models.empty())
         return KitFit::Unknown; // not in the kit store yet
-    int rig = 0;
-    {
-        std::unique_lock<std::mutex> l(g_mx, std::try_to_lock);
-        if (!l.owns_lock() || !g_rig)
-            return KitFit::Unknown;
-        rig = g_rig;
-    }
+    const int rig = played_rig_now();
+    if (!rig)
+        return KitFit::Unknown;
     const int face = face_sets_worn_state(rig);
     for (uint64_t m : models) {
-        const bool has_copy = copies_has_copy(m, 4, rig);
-        if (convert_body_needing_copy(m) == rig && !has_copy && !stand_in_model(m, rig, false, true))
+        if (needs_fitted_copy(m, rig))
             return KitFit::NotForBody;
-        if (face && has_copy && !copies_copy_is_from_face_set(m, rig))
+        if (face && copies_has_copy(m, 4, rig) && !copies_copy_is_from_face_set(m, rig))
             return KitFit::NotForFace;
     }
     return KitFit::Fits;
 }
+
+std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit)
+{
+    std::vector<uint64_t> out;
+    const int rig = played_rig_now();
+    if (!rig)
+        return out;
+    for (uint64_t m : body_fit_kit_models(kit))
+        if (needs_fitted_copy(m, rig))
+            out.push_back(m);
+    return out;
+}
+
+bool body_fit_on() { return g_on.load() && g_base; }
 
 } // namespace extshops

@@ -309,6 +309,10 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 - **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
   the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
   priority, and picks up where it stopped after a restart
+- **What you need first:** the styles your character wears and the style you look at in a shop are fitted before
+  the rest, in a few seconds. The shop tile says "Being fitted to this body" and shows the fitted style by itself
+  once it is ready. While you are in a shop the rest of the fitting waits, so the shop runs smoothly; it goes on
+  where it stopped when you leave
 - **Fitting before you play:** on a slower PC the fitting can take a long while and costs the game frames. The Setup
   offers "Fit styles now" after the install; later, `ExtendedShops Converter.exe` in `plugins\ExtendedShops\converter\`
   (or a double click on `esconvert.exe` there) opens the same page. It shows the progress and the time left. You can

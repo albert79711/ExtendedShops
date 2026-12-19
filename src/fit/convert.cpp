@@ -13,6 +13,7 @@
 #include "game/thread_stop.hpp"
 #include "game/log.hpp"
 #include "game/state_file.hpp"
+#include "game/safe_lock.hpp"
 #include "game/text.hpp"
 #include "dev/dev_triggers.hpp"
 
@@ -53,6 +54,23 @@ double g_poll = 0.0, g_since_start = 0.0;
 bool g_only = false;         // g_proc is a short run for reported styles (--only-priority)
 bool g_prio_pending = false; // a style was reported while a short run was ending: one more short run
 long long g_live_off = 0;    // bytes of convert_live.txt handed to body_fit
+// 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start). A full run stops while the player is in a
+// shop menu (convert_hold.txt, esconvert exit code kExitPaused) and goes on once the player has left; meanwhile short
+// runs fit the styles the player wears or looks at. A short run waits kServeSeconds for the next one in a shop.
+constexpr int kExitPaused = 4;
+constexpr const wchar_t* kHoldFile = L"convert_hold.txt";
+constexpr int kServeSeconds = 60;
+bool g_full_paused = false;   // a full run stopped for a shop visit or a wanted style: started again outside shops
+bool g_holding = false;       // the player is in a shop menu (the hold file is kept fresh)
+bool g_report_run = false;    // the short run under way was started for a reported style (its own messages)
+bool g_want_unserved = false; // wanted lines were written and no run has read them yet
+long long g_prio_served = 0;  // bytes of convert_priority.txt a finished run of this session has fitted
+SafeMutex g_want_mutex;
+std::vector<uint64_t> g_wanted;       // models wanted on demand, not written yet (g_want_mutex)
+std::unordered_set<uint64_t> g_asked; // models written to convert_priority.txt this session (g_want_mutex)
+std::unordered_map<uint64_t, int> g_model_kind_of_hash; // listed model -> kind (filled at the configure)
+std::atomic<bool> g_game_known{false};                  // g_game is set (read by convert_want_kit on any thread)
+long long g_resume_prio_from = 0; // the next full run goes on in this session: the lines it need not read again
 // 1.2.2 (Nico: guard against a hanging converter): whether the run under way stands still, and how often a run was
 // restarted this session because it did
 StallWatch g_stall;
@@ -323,14 +341,16 @@ static bool g_run_after_pick = false, g_fresh_after_pick = false;
 static bool g_folder_lost = false; // the folder "converted" was gone at the start: a fresh run follows
 static void forget_conversion_of_lost_folder();
 
-static void note_listed_model_body(const char* name, int body)
+static void note_listed_model(const char* name, int body, int kind)
 {
     if (body != 1 && body != 2)
         return;
     std::string lower(name);
     for (char& c : lower)
         c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    g_model_body[model_hash(lower)] = body;
+    const uint64_t h = model_hash(lower);
+    g_model_body[h] = body;
+    g_model_kind_of_hash[h] = kind;
 }
 
 void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr_t image_base,
@@ -358,13 +378,15 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
                     if (!strcmp(kind, kKindName[k])) {
                         ++g_count[k];
                         g_model_kind[name] = k;
-                        note_listed_model_body(name, body);
+                        note_listed_model(name, body, k);
                     }
         }
         fclose(f);
     }
     if (!g_game_mutex)
         g_game_mutex = CreateMutexW(nullptr, FALSE, kGameMutex);
+    DeleteFileW((g_dir + kHoldFile).c_str()); // left by a crash in a shop: a run must not stop for it
+    g_prio_served = reported_lines_bytes(g_dir);
     write_game_folder_for_the_window();
     take_over_window_run();
     forget_conversion_of_lost_folder();
@@ -480,10 +502,16 @@ void convert_start(bool fresh)
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     log("kit models for the converter: " + std::to_string(km));
     g_stall.clear();
+    g_live_off = 0; // the new run writes its live list from the start
+    g_full_paused = false;
+    const long long prio_from = std::exchange(g_resume_prio_from, 0);
     g_proc = launch(L"--kinds " + kinds + (fresh ? L" --fresh" : L"") +
+                        (prio_from > 0 ? L" --prio-from " + std::to_wstring(prio_from) : L"") +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
     g_since_start = 0.0;
+    if (g_proc)
+        g_want_unserved = false; // a full run reads the wanted styles first
     log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     // No word when it starts (1.0.2, Nico): the progress window comes up at once and says the same
     if (!g_proc)
@@ -645,6 +673,7 @@ void convert_early_cleanup(const std::wstring& dir, void (*logf)(const std::stri
 void convert_shutdown()
 {
     stop_conversion();
+    DeleteFileW((g_dir + kHoldFile).c_str());
     stop_measuring();
     if (g_game_mutex) {
         CloseHandle(g_game_mutex);
@@ -715,7 +744,9 @@ static std::wstring all_kinds()
         k += (k.empty() ? L"" : L",") + std::wstring(kKindKey[i]);
     return k;
 }
-// a short run for the reported styles only (no full conversion running)
+// A short run for the styles in convert_priority.txt (reported, worn or looked at), when no full run reads them. In a
+// shop it waits a while for the next tile looked at (--serve); the lines an earlier run of this session fitted are
+// not done again (--prio-from).
 static void start_priority_run()
 {
     if (!has_packs(g_game))
@@ -725,14 +756,18 @@ static void start_priority_run()
     DeleteFileW((g_dir + L"convert_progress.txt").c_str());
     const size_t km = body_fit_dump_kit_models(g_dir + L"kit_models.txt");
     g_stall.clear();
-    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority" +
+    g_live_off = 0;
+    g_proc = launch(L"--kinds " + all_kinds() + L" --only-priority --serve " + std::to_wstring(kServeSeconds) +
+                        L" --prio-from " + std::to_wstring(g_prio_served) +
                         (km ? L" --kitmodels \"" + g_dir + L"kit_models.txt\"" : L""),
                     false);
     g_only = g_proc != nullptr;
-    if (g_proc)
-        log("short run for reported styles started");
-    else
+    if (g_proc) {
+        g_want_unserved = false;
+        log(std::string("short run started for ") + (g_report_run ? "a reported style" : "styles worn or looked at"));
+    } else {
         log_warn(LogArea::Convert, "CONV-W03", "short run for reported styles could not start");
+    }
 }
 // The models in convert_priority.txt are converted: by the run under way, else by a short run now.
 static void convert_priority_models_soon()
@@ -740,11 +775,90 @@ static void convert_priority_models_soon()
     if (g_proc) {
         g_prio_pending = true; // the run may be past its last look at the file: one short run after it
     } else if (!esconvert_running_elsewhere()) {
-        if (exists(g_dir + L"convert_running.txt"))
-            convert_start(); // a cut-off full run goes on, the listed models first
+        // a cut-off full run goes on, the listed models first; in a shop a short run fits them (the full run would
+        // stop again at once)
+        if (exists(g_dir + L"convert_running.txt") && !g_holding)
+            convert_start();
         else
             start_priority_run();
     }
+}
+
+bool convert_want_kit(uint32_t kit)
+{
+    if (!body_fit_on() || !g_game_known.load())
+        return false;
+    const std::vector<uint64_t> models = body_fit_unfitted_models(kit);
+    bool any = false;
+    std::lock_guard<SafeMutex> g(g_want_mutex);
+    for (uint64_t m : models) {
+        const auto k = g_model_kind_of_hash.find(m);
+        if (k == g_model_kind_of_hash.end() || !g_want[k->second])
+            continue;
+        any = true;
+        if (!g_asked.count(m) && std::find(g_wanted.begin(), g_wanted.end(), m) == g_wanted.end())
+            g_wanted.push_back(m);
+    }
+    return any;
+}
+
+// The player is in a shop menu: convert_hold.txt is written every 2 s (esconvert takes an older one for a crash's
+// leftover); a full run stops for the visit and short runs wait in it for the next tile looked at.
+static void keep_hold_file()
+{
+    static uint64_t touched = 0;
+    const bool in_shop = shop_menu_open();
+    const uint64_t now = GetTickCount64();
+    if (in_shop && (!g_holding || now - touched >= 2000)) {
+        if (FILE* f = _wfopen((g_dir + kHoldFile).c_str(), L"w")) {
+            fputs("the player is in a shop menu\n", f);
+            fclose(f);
+        }
+        touched = now;
+    } else if (!in_shop && g_holding) {
+        DeleteFileW((g_dir + kHoldFile).c_str());
+    }
+    g_holding = in_shop;
+}
+
+// The models wanted since the last tick go to convert_priority.txt (kit 0: fitted the normal way) and a run reads them
+static void write_wanted_models()
+{
+    std::vector<uint64_t> wanted;
+    {
+        std::lock_guard<SafeMutex> g(g_want_mutex);
+        wanted.swap(g_wanted);
+        for (uint64_t m : wanted)
+            g_asked.insert(m);
+    }
+    if (wanted.empty()) {
+        if (g_want_unserved && !g_proc && !esconvert_running_elsewhere())
+            convert_priority_models_soon(); // no run could start when they were written (another esconvert ran)
+        return;
+    }
+    if (FILE* f = _wfopen((g_dir + L"convert_priority.txt").c_str(), L"a")) {
+        for (uint64_t m : wanted)
+            fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(m), 0u);
+        fclose(f);
+    }
+    log("on demand: " + std::to_string(wanted.size()) + " models of styles worn or looked at are fitted next");
+    const bool had_run = g_proc != nullptr;
+    g_want_unserved = true;
+    convert_priority_models_soon();
+    if (had_run)
+        g_want_unserved = false; // the run under way reads them (or one short run after it)
+}
+
+// A full run that stopped for a shop visit goes on where it stopped once the player has left the shop
+static void go_on_with_paused_run()
+{
+    if (!g_full_paused || g_proc || g_holding || esconvert_running_elsewhere())
+        return;
+    log("the player left the shop: fitting the remaining styles goes on where it stopped");
+    const double since = g_since_start; // convert_start counts from a start by the player
+    g_resume_prio_from = g_prio_served;
+    convert_start();
+    g_since_start = since;
 }
 
 // 1.0.34 (audit item 2): body fit found listed converted files missing or empty; their models go into
@@ -820,6 +934,8 @@ static void report_style()
         fclose(f);
     }
     log(std::string("style ") + kit + " reported as wrong: " + std::to_string(models.size()) + " models fitted first");
+    if (!g_proc || g_only)
+        g_report_run = true; // the short run says when the reported style is fitted
     convert_priority_models_soon();
     notify(Notice::Action, "convert_report",
            std::string("Style ") + kit +
@@ -954,9 +1070,12 @@ std::string fitting_progress_line(bool have, const ConvertProgress& p, TimeLeft&
 // is finished (half of a style's parts fitted, the rest not yet). 1.2.2 (Nico): the time left in it.
 static void show_progress(bool have, const ConvertProgress& p)
 {
-    const std::string line = g_only ? std::string("Fitting the reported style\x01You can keep playing")
-                                    : fitting_progress_line(have, p, g_time_left) +
-                                          "\x01Until this is finished, more styles can look broken";
+    if (g_only && !g_report_run)
+        return; // styles worn or looked at: the shop's tile says it (kept_styles_purchase.cpp), no window
+    // 1.2.2-dev.2091: styles worn or looked at in a shop are fitted first, the run stops while the player is in a shop
+    const std::string line =
+        g_only ? std::string("Fitting the reported style\x01You can keep playing")
+               : fitting_progress_line(have, p, g_time_left) + "\x01Styles you wear or look at in a shop come first";
     overlay_busy(kProgressKey, g_only ? "Fitting the reported style" : "Fitting styles for Jason and Lucia",
                  line); // both bodies in one run
 }
@@ -992,6 +1111,16 @@ void convert_tick(double dt)
     if ((g_poll += dt) < 1.0)
         return;
     g_poll = 0.0;
+    g_game_known = !g_game.empty();
+    keep_hold_file();
+    static double worn = 0.0;
+    if ((worn += 1.0) >= 5.0) {
+        worn = 0.0;
+        for (uint32_t kit : body_fit_played_kept())
+            convert_want_kit(kit); // the played character's own styles first, also at load and after a switch
+    }
+    write_wanted_models();
+    go_on_with_paused_run();
     refresh_old_conversion();
     static double tail = 0.0;
     if ((tail += 1.0) >= 2.0) {
@@ -1083,20 +1212,35 @@ void convert_tick(double dt)
     g_proc = nullptr;
     const bool was_only = g_only;
     g_only = false;
+    const bool was_report = std::exchange(g_report_run, false);
     live_tail(); // the last lines (esconvert removes the file at the end; the list covers the rest)
     if (code == kExitAlreadyRunning) {
         overlay_busy_clear(kProgressKey);
+        g_want_unserved = true; // asked again once that run has ended
         log("esconvert ended at once: another esconvert is running (a second game copy?)");
         return;
     }
-    if (code == 0 && !g_prio_pending)
+    if (code == kExitPaused) {
+        overlay_busy_clear(kProgressKey);
+        g_full_paused = true;
+        log("fitting paused at " + std::to_string(done) + " of " + std::to_string(total) + " (" +
+            (g_holding ? "shop visit" : "a style is wanted now") + "): it goes on outside shops where it stopped");
+        if (std::exchange(g_prio_pending, false))
+            start_priority_run();
+        return;
+    }
+    if (code == 0 && !g_prio_pending) {
         if (const std::string tidy = compact_priority_list(g_dir); !tidy.empty())
             log(tidy);
+        g_prio_served = file_bytes(g_dir + L"convert_priority.txt"); // all read by this run
+    }
     if (was_only) {
-        log("short run for reported styles ended with " + std::to_string(code));
+        log(std::string("short run for ") + (was_report ? "a reported style" : "styles worn or looked at") +
+            " ended with " + std::to_string(code));
         merge_converted_list();
-        overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
-                     OverlayTone::Done);
+        if (was_report)
+            overlay_show("Reported style fitted", "It takes the new shape in a moment", 5.0f, kProgressKey,
+                         OverlayTone::Done);
         if (g_prio_pending) {
             g_prio_pending = false;
             start_priority_run();

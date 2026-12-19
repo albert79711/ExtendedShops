@@ -51,6 +51,11 @@ std::vector<uint32_t> body_fit_kits_with_model(uint64_t model); // developer res
 // that face
 enum class KitFit { Unknown, Fits, NotForBody, NotForFace };
 KitFit body_fit_kit_fit(uint32_t kit);
+// The kit's part models that make it NotForBody (made for the other body, no fitted copy for the played body yet):
+// what the converter is asked to fit on demand (fit/convert.hpp). Empty while unknown. Any thread.
+std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit);
+std::vector<uint32_t> body_fit_played_kept(); // the played character's kept styles (body_fit_set_played_kept)
+bool body_fit_on();                           // the setting "Fitted to your body" is on and the game's code fits
 // The streaming index of a model in the drawable dictionary store (0xFFFFFFFF: no slot); research (store trace)
 uint32_t body_fit_str_index(uint64_t hash);
 uint32_t body_fit_str_index(uint64_t hash, uint32_t type); // type 4 models, 88 hair strands

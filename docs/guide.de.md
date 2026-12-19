@@ -322,6 +322,10 @@ vollständigen Listen stehen in [`docs/styles`](styles).
 - **NPC-Style-Umwandlung:** viele NPC-Styles sind nur für einen Körper gemacht und würden am anderen schweben oder
   falsch sitzen. Der Mod formt sie aus deinen eigenen Spieldateien auf Jasons und Lucias Kopf um, im Hintergrund mit
   niedriger Priorität, und macht nach einem Neustart dort weiter, wo er aufgehört hat
+- **Was du zuerst brauchst:** die Styles, die deine Figur trägt, und der Style, den du dir im Shop ansiehst, werden
+  vor dem Rest angepasst, in wenigen Sekunden. Die Kachel im Shop sagt "Being fitted to this body" und zeigt den
+  angepassten Style von selbst, sobald er fertig ist. Solange du in einem Shop bist, wartet der Rest der Anpassung,
+  damit der Shop flüssig läuft; danach geht sie dort weiter, wo sie aufgehört hat
 - **Anpassen vor dem Spielen:** auf einem langsameren PC dauert das Anpassen lange und kostet das Spiel Bilder. Der
   Setup bietet nach der Installation "Fit styles now" an; später öffnet `ExtendedShops Converter.exe` in
   `plugins\ExtendedShops\converter\` (oder ein Doppelklick auf `esconvert.exe` dort) dieselbe Seite. Sie zeigt den

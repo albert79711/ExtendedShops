@@ -604,7 +604,15 @@ void copies_add_lines(const std::vector<std::string>& lines)
     g_worn_waiting.clear();
     // a kit asked for before its copies were listed was noted as drawing none: asked anew
     g_ready_generation.fetch_add(1, std::memory_order_acq_rel);
-    log_line(std::to_string(mine.size()) + " copies added by the conversion");
+    // 1.2.2-dev.2091: styles fitted on demand bring their copies while the run goes (every 2 s): one sum a minute
+    static size_t added = 0;
+    static uint64_t said_ms = 0;
+    added += mine.size();
+    if (const uint64_t now = GetTickCount64(); !said_ms || now - said_ms >= 60000) {
+        log_line(std::to_string(added) + " copies added by the conversion");
+        added = 0;
+        said_ms = now;
+    }
 }
 
 bool copies_copy_is_from_face_set(uint64_t model, int rig)

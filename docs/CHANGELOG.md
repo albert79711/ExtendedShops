@@ -28,6 +28,8 @@ Restart needed: yes
 - ExtendedShops Converter.exe in the mod's converter folder (or a double click on esconvert.exe) opens the same page later
 - The fitting message in the game shows a spinner and the time left
 - Fitting does the quick styles first, so many styles are ready early
+- Styles you wear or look at in a shop are fitted first, in a few seconds
+- Fitting pauses while you are in a shop and goes on when you leave
 - Starting the game during the fitting is fine: the game takes it over where it stopped
 - A fitting that stands still for 15 minutes is started again, also in ExtendedShops Converter and for other mods' faces
 - The fitting count never goes past its total

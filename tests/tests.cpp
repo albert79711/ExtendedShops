@@ -888,6 +888,18 @@ void converter_folder_is_read_the_same_by_game_and_window()
     CHECK(read_all(dir + L"convert_priority.txt") == "00000000000000BB 1234ABCD\n");
     CHECK(compact_priority_list(dir).empty()); // nothing left to drop
 
+    // the short runs of a new session start behind the reported styles at the top (dev.2091)
+    // the compacted list is written in text mode (CRLF): the whole file is the one reported line
+    CHECK(reported_lines_bytes(dir) > 0 && reported_lines_bytes(dir) == file_bytes(dir + L"convert_priority.txt"));
+    write_text(dir + L"convert_priority.txt",
+               "00000000000000BB 1234ABCD\n00000000000000AA 00000000\n00000000000000CC 1234ABCD\n");
+    CHECK(reported_lines_bytes(dir) == 26);
+    CHECK(file_bytes(dir + L"convert_priority.txt") == 78);
+    write_text(dir + L"convert_priority.txt", "00000000000000AA 00000000\n");
+    CHECK(reported_lines_bytes(dir) == 0);
+    DeleteFileW((dir + L"convert_priority.txt").c_str());
+    CHECK(reported_lines_bytes(dir) == 0 && file_bytes(dir + L"convert_priority.txt") == 0);
+
     TimeLeft t;
     CHECK(t.seconds_left() < 0);
     t.add(0, 0, 1000);

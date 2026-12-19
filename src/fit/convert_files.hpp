@@ -55,6 +55,10 @@ bool read_convert_progress(const std::wstring& dir, ConvertProgress& p);
 // Once a run has ended: drops the lines for missing files (kit 0) and repeated models from convert_priority.txt.
 // Returns a line for the log, empty when nothing changed.
 std::string compact_priority_list(const std::wstring& dir);
+// The bytes of the reported styles (kit not 0) at the top of convert_priority.txt: a run fitted them when they were
+// reported, so the short runs of a new session start behind them (esconvert --prio-from). 1.2.2-dev.2091.
+long long reported_lines_bytes(const std::wstring& dir);
+long long file_bytes(const std::wstring& path); // 0 when it is not there
 
 // What a converter folder holds: nothing fitted yet, a run cut off, an older fit, or fitted
 enum class FitState { kNone, kCutOff, kOlder, kFitted };

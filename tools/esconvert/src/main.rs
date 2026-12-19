@@ -171,7 +171,24 @@ const FIXES: &[(&str, u32)] = &[
 ];
 // Raised with every change of what the converter writes (the mod and the copies' names follow it). What changed
 // when is in the commits.
-const CONVERTER_BUILD: u32 = 1291;
+const CONVERTER_BUILD: u32 = 1292;
+// 1.2.2-dev.2091 (Nico: fit styles on demand, nobody waits at the start): a full run stops while the player is in a
+// shop menu or when the mod wants a style fitted while the strand pass runs, with this exit code; started again it goes
+// on where it stopped (journal, convert_running.txt). Meanwhile short runs fit the styles the player wears or looks at.
+const EXIT_PAUSED: i32 = 4;
+// Written by the mod every 2 s while the player is in a shop menu; an older one is left from a crash and does not count
+const HOLD_FILE: &str = "convert_hold.txt";
+const HOLD_FRESH_SECS: u64 = 10;
+fn hold_is_on(out: &Path) -> bool {
+    std::fs::metadata(out.join(HOLD_FILE))
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.elapsed().ok())
+        .is_some_and(|age| age.as_secs() < HOLD_FRESH_SECS)
+}
+// The strand parts no style names, with the style each belongs to (tools/gen_unnamed_strand_owners.py): a short run
+// has no strand pass and fits them with their style
+const UNNAMED_STRAND_OWNERS: &str = include_str!("unnamed_strand_owners.txt");
 fn rules_for(key: &str) -> u32 {
     let base = match key.as_bytes().first() {
         Some(b'm') => RULES_M,
@@ -2240,6 +2257,18 @@ fn run() -> Result<()> {
     // without a running esconvert (the run was cut off: a file may be half written) and converts again
     // 0.32.210: --only-priority = a short run for styles reported in a shop (convert_priority.txt): no marker
     let only = args.iter().any(|a| a == "--only-priority");
+    // --serve <seconds> (1.2.2-dev.2091): a short run waits for more wanted styles while the player is in a shop menu,
+    // so each tile looked at is fitted without the start of a new run (about 5 s); it ends after that many seconds
+    // without work or when the player leaves the shop
+    let serve = arg(&args, "--serve")
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|_| only)
+        .map(std::time::Duration::from_secs);
+    // --prio-from <bytes>: the lines of convert_priority.txt before that offset were fitted by an earlier run of this
+    // session (a short run does not do the reported styles again each time)
+    let prio_from: usize = arg(&args, "--prio-from")
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     // 1.2.2: one run at a time. A second esconvert (a second game copy, a run the mod lost track of) ends at once
     // with exit code 3 instead of writing the same files and journal as the first one.
     #[cfg(windows)]
@@ -2832,7 +2861,7 @@ fn run() -> Result<()> {
         }
     }
     let prio_path = out.join("convert_priority.txt");
-    let mut prio_read = 0usize;
+    let mut prio_read = prio_from;
     let mut queue: std::collections::VecDeque<usize> = Default::default();
     let mut taken = vec![false; total];
     let mut next = 0usize;
@@ -2871,7 +2900,7 @@ fn run() -> Result<()> {
                     if in_shop {
                         "reported in a shop"
                     } else {
-                        "file missing"
+                        "wanted (worn, looked at or file missing)"
                     }
                 );
                 continue;
@@ -2954,13 +2983,50 @@ fn run() -> Result<()> {
         0
     };
     let mut work = (0u64, work_of_unit.iter().sum::<u64>() + work_all88);
+    let mut idle_since = std::time::Instant::now();
+    let mut said_waiting = false;
+    // 1.2.2-dev.2091: a style fitted on demand (every unit of a short run, a unit the mod asked for in a full run) gets
+    // its per-character copies at once, so the mod can draw it before the run ends; the rest get theirs at the end
+    let mut unit_copies = copies::Counts::default();
+    let add_copies = |lines: &mut Vec<String>, l0: usize, c: &mut copies::Counts| {
+        let new: Vec<String> = lines[l0..]
+            .iter()
+            .filter_map(|l| copies::copy_line(l, &out, &|h| index.contains_key(&h), c))
+            .collect();
+        lines.extend(new);
+    };
+    let mut unnamed_owned: HashMap<&str, Vec<(u64, u8)>> = HashMap::new();
+    for l in UNNAMED_STRAND_OWNERS.lines() {
+        let mut w = l.split_whitespace();
+        if let (Some(Ok(h)), Some(Ok(b)), Some(owner)) = (
+            w.next().map(|x| u64::from_str_radix(x, 16)),
+            w.next().map(|x| x.parse::<u8>()),
+            w.next(),
+        ) {
+            unnamed_owned.entry(owner).or_default().push((h, b));
+        }
+    }
     loop {
         poll_prio(&mut queue, &mut reported, &mut forced, &mut queued);
         let u = if let Some(u) = queue.pop_front() {
+            idle_since = std::time::Instant::now();
+            said_waiting = false;
             u
         } else if only {
+            if serve.is_some_and(|s| idle_since.elapsed() < s) && hold_is_on(&out) {
+                if !std::mem::replace(&mut said_waiting, true) {
+                    progress_work(&prog, step, grand, bytes, "waiting", "", work);
+                }
+                std::thread::sleep(std::time::Duration::from_millis(150));
+                continue;
+            }
             break;
         } else {
+            if hold_is_on(&out) {
+                eprintln!("paused: the player is in a shop (goes on where it stopped)");
+                progress_work(&prog, step, grand, bytes, "paused", "", work);
+                std::process::exit(EXIT_PAUSED);
+            }
             while next < total && taken[order[next]] {
                 next += 1;
             }
@@ -3122,6 +3188,9 @@ fn run() -> Result<()> {
                     }
                 }
             }
+            if only || force {
+                add_copies(&mut lines, l0, &mut unit_copies);
+            }
             jwrite(
                 &key,
                 &lines,
@@ -3203,6 +3272,53 @@ fn run() -> Result<()> {
                         eprintln!("{part}: {e:#}");
                     }
                 }
+            }
+            // 1.2.2-dev.2091: a short run has no strand pass: the parts of this style that no name points to come from
+            // the table of a complete run and are fitted the way that pass fits them (same move, same sink test)
+            if only && rig == *body {
+                for &(h, owner_body) in unnamed_owned.get(b.as_str()).map_or(&[][..], |v| &v[..]) {
+                    if owner_body != *body {
+                        continue;
+                    }
+                    let Some(f) = index.get(&h) else { continue };
+                    let (a, e) = (&arcs[f.arc], &arcs[f.arc].entries[f.entry]);
+                    if e.ty != Some(88) {
+                        continue;
+                    }
+                    let file = format!("{b}__{h:016X}.strands");
+                    let res = (|| -> Result<Option<u64>> {
+                        let mut d = a.read(&exe, e)?;
+                        let virt = e.virt as usize;
+                        let (sb, sa) = retarget_strands(&mut d, virt, &t, fit_for(*body))?;
+                        let after: Vec<V3> = sa
+                            .iter()
+                            .step_by((sa.len() / 300).max(1))
+                            .cloned()
+                            .collect();
+                        if fit_for(*body).map_or(0.0, |f| f.dst_inside(&after, 0.01)) > 0.25 {
+                            return Ok(None); // as in the strand pass: a part mostly inside the head stays as it is
+                        }
+                        check_line(&format!("{h:016X}"), *body, &sb, &sa, &t);
+                        write_whole(&dir.join(&file), &rsc8v(virt, d.len() - virt, 0x6A), &d)?;
+                        Ok(Some(d.len() as u64 + 16))
+                    })();
+                    match res {
+                        Ok(Some(z)) => {
+                            bytes += z;
+                            lines.push(format!(
+                                "replacet 88 {h:016X} {rig} converted\\r{rig}\\{file}"
+                            ));
+                        }
+                        Ok(None) => {}
+                        Err(e) => {
+                            failed += 1;
+                            eprintln!("{file}: {e:#}");
+                        }
+                    }
+                }
+            }
+            if only || force {
+                add_copies(&mut lines, l0, &mut unit_copies);
             }
             jwrite(
                 &key,
@@ -3373,6 +3489,22 @@ fn run() -> Result<()> {
         let mut pending: Vec<(usize, usize, Vec<V3>, String)> = Vec::new();
         let all = todo.len();
         for (ti, (ai, ei)) in todo.into_iter().enumerate() {
+            // 1.2.2-dev.2091: the strand pass looks at no wanted styles: for a shop visit or a style wanted now the run
+            // stops here and goes on later where it stopped (a short run fits the wanted style meanwhile)
+            let wanted_now =
+                std::fs::metadata(&prio_path).is_ok_and(|m| m.len() as usize > prio_read);
+            if hold_is_on(&out) || wanted_now {
+                eprintln!(
+                    "paused in the strand pass: {} (goes on where it stopped)",
+                    if wanted_now {
+                        "a style is wanted now"
+                    } else {
+                        "the player is in a shop"
+                    }
+                );
+                progress_work(&prog, first + ti, grand, bytes, "paused", "", work);
+                std::process::exit(EXIT_PAUSED);
+            }
             if ti % 50 == 0 {
                 progress_work(
                     &prog,
@@ -3634,7 +3766,13 @@ fn run() -> Result<()> {
     // again from an earlier run get their copies here too
     {
         let (copy_lines, c) = copies::copy_lines(&txt, &out, &|h| index.contains_key(&h));
-        for l in &copy_lines {
+        // units fitted on demand brought their copy lines along (1.2.2-dev.2091): each line once
+        let have: std::collections::HashSet<String> = txt
+            .lines()
+            .filter(|l| l.starts_with("copy"))
+            .map(str::to_string)
+            .collect();
+        for l in copy_lines.iter().filter(|l| !have.contains(*l)) {
             txt.push_str(l);
             txt.push('\n');
         }

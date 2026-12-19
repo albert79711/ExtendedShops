@@ -289,6 +289,9 @@ bool shop_closed_since_preview();                   // The shop's ped left after
 // The kit a shop last previewed (any kind of style; kit hash == item key) and how long ago, in milliseconds.
 uint32_t last_previewed_kit();
 uint64_t ms_since_last_preview();
+// The last focused shop tile whose style became fitted while it was looked at (fitted on demand, 1.2.2-dev.2091) and
+// the GetTickCount64 time its redraw started (one tile hop, about 800 ms). False until there is one.
+bool last_tile_refit(uint32_t& kit, uint64_t& rehop_ms);
 
 // The ped model of an NPC near the player who wears this kit (0: none of them): the outfit to load for a hairstyle
 // the mod does not list yet. Game script thread.
