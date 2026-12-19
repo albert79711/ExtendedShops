@@ -67,6 +67,7 @@ struct FitStatus {
     size_t files = 0;  // replace lines of converted.txt
     unsigned done = 0; // a cut-off run: where it stood
     unsigned total = 0;
+    bool all = false; // a run of all styles finished here (convert_done.txt); else only styles fitted as needed
 };
 FitStatus read_fit_status(const std::wstring& dir);
 

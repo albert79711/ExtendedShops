@@ -485,7 +485,9 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
         return;
     }
     const bool looked_long = now - c.since_ms >= kFitAfterMs;
-    if (fit == KitFit::NotForBody && !c.fitting && looked_long) {
+    // 1.2.2: also to another mod's face the lead wears (its set fitted as needed)
+    const bool unfitted = fit == KitFit::NotForBody || fit == KitFit::NotForFace;
+    if (unfitted && !c.fitting && looked_long) {
         // asked once per session: a tile looked at again while its fit runs is still being fitted
         c.fitting = convert_want_kit(kit) ||
                     std::find(g_fitting_kits.begin(), g_fitting_kits.end(), kit) != g_fitting_kits.end();
@@ -494,12 +496,16 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     }
     // Nico 12-17: said exactly for this style and this look. A face set's parts come in while its run goes, a held
     // slot lets go some time, a style fitted on demand comes in a moment: looked at again while the tile is focused
-    c.done = fit == KitFit::Fits || (fit == KitFit::NotForBody && looked_long && !c.fitting);
+    c.done = fit == KitFit::Fits || (unfitted && looked_long && !c.fitting);
     std::string text;
+    const Lead played = lead_of_model(g_player_model.load(std::memory_order_relaxed));
+    const std::string lead = played == Lead::None ? std::string("this character") : lead_name(played);
     if (fit == KitFit::NotForBody && c.fitting)
-        text = "Being fitted to this body: it changes in a moment.";
+        text = "Being fitted to " + lead + ": it changes in a moment.";
     else if (fit == KitFit::NotForBody)
-        text = "Not fitted to this body yet: this style may look broken.";
+        text = "Not fitted to " + lead + " yet: this style may look broken.";
+    else if (fit == KitFit::NotForFace && c.fitting)
+        text = "Being fitted to " + face_sets_worn_name() + ": it changes in a moment.";
     else if (fit == KitFit::NotForFace)
         text = "Not fitted to " + face_sets_worn_name() + " yet: this style may sit a little off.";
     if (text.empty()) {

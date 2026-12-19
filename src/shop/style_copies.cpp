@@ -70,6 +70,21 @@ uint32_t original_of_copy(uint32_t kit)
     return it != g_marked.end() ? it->second : 0;
 }
 
+std::vector<uint32_t> copies_of_original(uint32_t original)
+{
+    std::vector<uint32_t> copies;
+    if (!original)
+        return copies;
+    for (const ProvenCopy& c : kProvenCopies)
+        if (c.original == original)
+            copies.push_back(c.kit);
+    std::lock_guard<SafeMutex> g(g_mutex);
+    for (const auto& [kit, kept] : g_marked)
+        if (kept == original)
+            copies.push_back(kit);
+    return copies;
+}
+
 size_t marked_copy_count()
 {
     std::lock_guard<SafeMutex> g(g_mutex);

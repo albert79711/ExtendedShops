@@ -30,6 +30,7 @@
 #include <atomic>
 #include <cstdio>
 #include <mutex>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -66,7 +67,11 @@ bool g_report_run = false;    // the short run under way was started for a repor
 bool g_want_unserved = false; // wanted lines were written and no run has read them yet
 long long g_prio_served = 0;  // bytes of convert_priority.txt a finished run of this session has fitted
 SafeMutex g_want_mutex;
-std::vector<uint64_t> g_wanted;       // models wanted on demand, not written yet (g_want_mutex)
+std::vector<uint64_t> g_wanted; // models wanted on demand, not written yet (g_want_mutex)
+// 1.2.2: models wanted for another mod's face the played lead wears (fit/face_sets.cpp), with the face they were asked
+// for this session (g_want_mutex)
+std::vector<uint64_t> g_face_wanted;
+std::set<std::pair<uint32_t, uint64_t>> g_face_asked;
 std::unordered_set<uint64_t> g_asked; // models written to convert_priority.txt this session (g_want_mutex)
 std::unordered_map<uint64_t, int> g_model_kind_of_hash; // listed model -> kind (filled at the configure)
 std::atomic<bool> g_game_known{false};                  // g_game is set (read by convert_want_kit on any thread)
@@ -349,6 +354,13 @@ bool take_over_window_run()
 
 } // namespace
 
+// 1.2.2 (Nico 12-19): how NPC styles are fitted. As needed (default): only the styles worn or looked at in a shop, by
+// short runs. All: every style in the background, and again after a converter update. [Convert] fit_mode; an ini
+// without it (every install before 1.2.2) is set to as needed once.
+static bool g_fit_all = false;
+static bool g_window_run_taken = false;
+static bool g_tell_fit_mode =
+    false; // an update set the mode to as needed: said once the world is up // the player started fitting all in the converter window: it goes on here
 static bool g_folder_question = false; // a run was asked for with no game folder known: the player picks it
 static bool g_run_after_pick = false, g_fresh_after_pick = false;
 static bool g_folder_lost = false; // the folder "converted" was gone at the start: a fresh run follows
@@ -364,6 +376,36 @@ static void note_listed_model(const char* name, int body, int kind)
     const uint64_t h = model_hash(lower);
     g_model_body[h] = body;
     g_model_kind_of_hash[h] = kind;
+}
+
+static void read_fit_mode()
+{
+    wchar_t mode[32] = {};
+    GetPrivateProfileStringW(L"Convert", L"fit_mode", L"", mode, 32, g_ini.c_str());
+    if (!mode[0]) {
+        ini_set(L"fit_mode", L"as_needed");
+        log("fit mode: as needed (set once for this install; [Convert] fit_mode=all fits every style)");
+        // an update from a version that fitted every style: say once what changed
+        g_tell_fit_mode = exists(g_dir + L"converted.txt") || exists(g_dir + L"convert_running.txt");
+    }
+    g_fit_all = wcscmp(mode, L"all") == 0;
+    log(std::string("fit mode: ") + (g_fit_all ? "all styles in the background" : "as needed"));
+}
+
+bool convert_fit_all() { return g_fit_all; }
+
+void convert_set_fit_all(bool all)
+{
+    if (g_fit_all == all)
+        return;
+    g_fit_all = all;
+    ini_set(L"fit_mode", all ? L"all" : L"as_needed");
+    log(std::string("fit mode set to ") + (all ? "all" : "as needed"));
+    if (!all || g_proc || esconvert_running_elsewhere())
+        return;
+    const FitStatus st = read_fit_status(g_dir);
+    if (st.state != FitState::kFitted || !st.all)
+        convert_start(); // goes on where a cut-off run stopped, refreshes an older fit, or fits what is missing
 }
 
 void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr_t image_base,
@@ -401,7 +443,8 @@ void convert_configure(const std::wstring& dir, const std::wstring& ini, uintptr
     DeleteFileW((g_dir + kHoldFile).c_str()); // left by a crash in a shop: a run must not stop for it
     g_prio_served = reported_lines_bytes(g_dir);
     write_game_folder_for_the_window();
-    take_over_window_run();
+    read_fit_mode();
+    g_window_run_taken = take_over_window_run(); // the player chose to fit all there: it goes on here in any mode
     forget_conversion_of_lost_folder();
     load_done_stats();
     log("game folder " + narrow(g_game) + ", models listed: hair " + std::to_string(g_count[0]) + ", piercings " +
@@ -492,12 +535,12 @@ void convert_start(bool fresh)
 {
     face_sets_stop_run(); // a run of all styles goes first; the face's set goes on where it stopped later
     if (g_proc || esconvert_running_elsewhere()) {
-        notify(Notice::Action, "convert", "Fitting styles to the body is already running");
+        notify(Notice::Action, "convert", "Fitting NPC styles is already running");
         return;
     }
     const std::wstring kinds = chosen_kinds();
     if (kinds.empty()) {
-        notify(Notice::Action, "convert", "Fitting styles: no kind chosen (hair, piercings, grillz, make-up)");
+        notify(Notice::Action, "convert", "Fitting NPC styles: no kind chosen (hair, piercings, grillz, make-up)");
         return;
     }
     if (!has_packs(g_game))
@@ -528,7 +571,7 @@ void convert_start(bool fresh)
     log(std::string("started for ") + narrow(kinds) + (fresh ? " (fresh: nothing used again)" : ""));
     // No word when it starts (1.0.2, Nico): the progress window comes up at once and says the same
     if (!g_proc)
-        notify(Notice::Problem, "convert", "Fitting styles could not start (see the log)");
+        notify(Notice::Problem, "convert", "Fitting NPC styles could not start (see the log)");
 }
 
 // The list of converted models with nothing in it: the game's own models are used again.
@@ -790,7 +833,7 @@ static void convert_priority_models_soon()
     } else if (!esconvert_running_elsewhere()) {
         // a cut-off full run goes on, the listed models first; in a shop a short run fits them (the full run would
         // stop again at once)
-        if (exists(g_dir + L"convert_running.txt") && !g_holding)
+        if (exists(g_dir + L"convert_running.txt") && !g_holding && g_fit_all)
             convert_start();
         else
             start_priority_run();
@@ -802,6 +845,9 @@ bool convert_want_kit(uint32_t kit)
     if (!body_fit_on() || !g_game_known.load())
         return false;
     const std::vector<uint64_t> models = body_fit_unfitted_models(kit);
+    // fitted to the lead's own face, not yet to the face another mod gave the lead (1.2.2: as needed for faces too)
+    const std::vector<uint64_t> face_models = models.empty() ? body_fit_unfitted_face_models(kit) : models;
+    const uint32_t face = models.empty() && !face_models.empty() ? face_sets_worn_head() : 0;
     bool any = false;
     std::lock_guard<SafeMutex> g(g_want_mutex);
     for (uint64_t m : models) {
@@ -812,6 +858,15 @@ bool convert_want_kit(uint32_t kit)
         if (!g_asked.count(m) && std::find(g_wanted.begin(), g_wanted.end(), m) == g_wanted.end())
             g_wanted.push_back(m);
     }
+    if (face)
+        for (uint64_t m : face_models) {
+            const auto k = g_model_kind_of_hash.find(m);
+            if (k == g_model_kind_of_hash.end() || !g_want[k->second])
+                continue;
+            any = true;
+            if (g_face_asked.insert({face, m}).second)
+                g_face_wanted.push_back(m);
+        }
     return any;
 }
 
@@ -839,13 +894,16 @@ static void keep_hold_file()
 // The models wanted since the last tick go to convert_priority.txt (kit 0: fitted the normal way) and a run reads them
 static void write_wanted_models()
 {
-    std::vector<uint64_t> wanted;
+    std::vector<uint64_t> wanted, for_face;
     {
         std::lock_guard<SafeMutex> g(g_want_mutex);
         wanted.swap(g_wanted);
+        for_face.swap(g_face_wanted);
         for (uint64_t m : wanted)
             g_asked.insert(m);
     }
+    if (!for_face.empty())
+        face_sets_fit_on_demand(for_face);
     if (wanted.empty()) {
         if (g_want_unserved && !g_proc && !esconvert_running_elsewhere())
             convert_priority_models_soon(); // no run could start when they were written (another esconvert ran)
@@ -1027,11 +1085,27 @@ static void refresh_old_conversion()
         if (!ready)
             return;
     }
+    if (std::exchange(g_tell_fit_mode, false))
+        notify(Notice::Action, "fit_mode",
+               "NPC styles are now fitted when you wear or look at them. To fit every style at once: mod menu, Fit "
+               "NPC styles, Fit all now");
     if (g_folder_lost) {
         g_folder_lost = false;
         redone = checked = true;
+        if (!g_fit_all) {
+            log("the folder \"converted\" was missing at the start: styles are fitted again as they are needed");
+            return;
+        }
         log("the folder \"converted\" was missing at the start: converting everything anew");
         convert_start(true);
+        return;
+    }
+    // As needed (1.2.2): a run of all styles cut off earlier is left; only one the player started in the converter
+    // window goes on. Its parts fitted so far are used, the rest is fitted when it is worn or looked at.
+    if (marker && !g_fit_all && !g_window_run_taken) {
+        if (!checked)
+            log("a run of all styles was cut off earlier: left as it is (fit mode as needed)");
+        checked = true;
         return;
     }
     if (marker) {
@@ -1041,7 +1115,7 @@ static void refresh_old_conversion()
             return;
         redone = checked = true;
         log("the last conversion did not finish: it goes on where it stopped");
-        notify(Notice::Action, "convert", "Fitting styles goes on where it stopped (in the background)");
+        notify(Notice::Action, "convert", "Fitting all NPC styles goes on where it stopped (in the background)");
         convert_start();
         return;
     }
@@ -1064,9 +1138,15 @@ static void refresh_old_conversion()
     fclose(f);
     if (fit2 || !any || esconvert_running_elsewhere())
         return;
+    if (!g_fit_all) {
+        // the older files stay in use; worn and looked-at styles not fitted yet come as needed ("Fit all again" in the
+        // menu brings every style the newest fit)
+        log("converted styles are from an older converter: kept in use (fit mode as needed)");
+        return;
+    }
     log("converted styles are from an older converter: converting them again (face fit, all strand parts, all kit "
         "models)");
-    notify(Notice::Action, "convert", "Fitting styles again: improved fit, more parts (one time, in the background)");
+    notify(Notice::Action, "convert", "Refreshing fitted NPC styles: improved fit (once, in the background)");
     convert_start();
 }
 
@@ -1091,7 +1171,7 @@ static void show_progress(bool have, const ConvertProgress& p)
     const std::string line =
         g_only ? std::string("Fitting the reported style\x01You can keep playing")
                : fitting_progress_line(have, p, g_time_left) + "\x01Styles you wear or look at in a shop come first";
-    overlay_busy(kProgressKey, g_only ? "Fitting the reported style" : "Fitting styles for Jason and Lucia",
+    overlay_busy(kProgressKey, g_only ? "Fitting the reported style" : "Fitting NPC styles for Jason and Lucia",
                  line); // both bodies in one run
 }
 
@@ -1110,7 +1190,7 @@ static bool restart_stuck_run(bool have, const ConvertProgress& p)
              {{"minutes", std::to_string(int(kStallSeconds / 60.0))},
               {"at", std::to_string(p.done) + " of " + std::to_string(p.total) + " " + p.current}});
     if (++g_hang_restarts > 2) {
-        notify(Notice::Problem, "convert", "Fitting styles stood still and was stopped (see the log)");
+        notify(Notice::Problem, "convert", "Fitting NPC styles stood still and was stopped (see the log)");
         return true;
     }
     if (short_run)
@@ -1279,7 +1359,7 @@ void convert_tick(double dt)
         // 0.32.378 (Nico): one clear message that the run is finished, in the small window. No restart: files
         // are replaced whole (esconvert writes a copy and swaps it in), and worn styles whose models the game still
         // holds go off and on again once those slots are free (body_fit fresh)
-        overlay_show("Fitting styles finished",
+        overlay_show("Fitting NPC styles finished",
                      std::to_string(total) + " models fitted (" + mb(bytes) + ")" +
                          (state == "done" ? "" : ", a few could not be converted (convert_errors.txt)") +
                          "\x01Worn styles take the fitted shape in a moment, no restart needed",
@@ -1287,7 +1367,7 @@ void convert_tick(double dt)
         log("fitting finished: the success message is shown");
     } else {
         overlay_busy_clear(kProgressKey);
-        notify(Notice::Problem, "convert", "Fitting styles stopped with an error (convert_errors.txt)");
+        notify(Notice::Problem, "convert", "Fitting NPC styles stopped with an error (convert_errors.txt)");
         log_error(LogArea::Convert, "CONV-E03", "fitting styles stopped with an error (convert_errors.txt)",
                   {{"state", state}});
     }

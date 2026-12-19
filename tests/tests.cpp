@@ -702,6 +702,12 @@ void copies_leave_one_style_of_each_look()
     CHECK(extshops::original_of_copy(0x207B02A2u) == 0x100FFEBAu);
     CHECK(extshops::original_of_copy(0x331C43CEu) == 0x100FFEBAu);
     CHECK(!extshops::is_left_out_copy(0x2E8DF06Du));
+    // A save of an older version holds the copy: the kept original finds it (1.2.1 -> 1.2.2 piercing copies)
+    const auto marked = extshops::copies_of_original(0x100FFEBAu);
+    CHECK(marked.size() == 2);
+    const auto proven = extshops::copies_of_original(0x000E713Eu);
+    CHECK(std::find(proven.begin(), proven.end(), 0x01277490u) != proven.end());
+    CHECK(extshops::copies_of_original(0x2E8DF06Du).empty());
 }
 
 // The problem report's zip (plugin/plugin_report.cpp): CRC-32 as zip wants it, text shrinks, the archive's frame

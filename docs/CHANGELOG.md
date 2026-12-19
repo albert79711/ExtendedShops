@@ -12,7 +12,7 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 ### Highlights
 
 - New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
-- Styles can be fitted without the game: in the Setup or with ExtendedShops Converter
+- NPC styles are fitted as you need them; fitting all is optional, also in the Setup
 - NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
 - Brows and lashes of all NPCs at the barber
 - 32 new two-tone grillz
@@ -20,24 +20,29 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 Restart needed: yes
 
-### Fitting Styles
+### Fitting NPC Styles
 
+- <details><summary>NPC styles are fitted as you need them</summary>
+  <sub><i>Fitting reshapes NPC hair, beards, piercings and grillz to Jason's or Lucia's head (clothes are not part of
+  it). New setting Fit styles: As needed (default) fits a style when you wear it or look at it in a shop, in a few
+  seconds; All in the background fits every style once. The update sets As needed once for everyone. The menu page
+  Conversion is now Fit NPC styles, with Fit all now, Fit all again and Delete fitted files.</i></sub>
+  </details>
 - <details><summary>Styles can be fitted without the game running</summary>
-  <sub><i>The Setup offers it right after the install; ExtendedShops Converter.exe in the mod's converter folder (or a
-  double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes over where fitting
-  stopped.</i></sub>
+  <sub><i>Optional: the Setup's last page offers Fit all NPC styles now; ExtendedShops Converter.exe in the mod's
+  converter folder (or a double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes
+  over where fitting stopped.</i></sub>
   </details>
 - <details><summary>Worn and looked-at styles are fitted first</summary>
-  <sub><i>Styles you wear or look at in a shop are fitted in a few seconds, then the quick ones. Fitting pauses while
-  you are in a shop. The game's message shows a spinner and the time left.</i></sub>
+  <sub><i>Fitting all pauses while you are in a shop. The game's message shows a spinner and the time left.</i></sub>
   </details>
 - <details><summary>Styles are fitted to faces from other mods</summary>
-  <sub><i>The mod asks once whether to fit the styles to a new face, then fits them in the background; each style is
-  worn as soon as it is done. The Setup and the converter can fit them before playing. The Faces page under
-  Conversion lists every face, its state and a start.</i></sub>
+  <sub><i>Styles you wear or look at are fitted to the new face as needed. With All in the background the mod asks
+  once whether to fit all of them. The Setup and the converter can fit them before playing. Fit NPC styles lists
+  every face, its state and a start.</i></sub>
   </details>
 - <details><summary>Fitting asks for the game folder if not found</summary>
-  <sub><i>When the mod does not find the game folder, it asks for it in a folder window; the Conversion page can
+  <sub><i>When the mod does not find the game folder, it asks for it in a folder window; the page Fit NPC styles can
   change it.</i></sub>
   </details>
 - <details><summary>Fitted styles come only from each character's copy</summary>
@@ -108,9 +113,9 @@ Restart needed: yes
 - <details><summary>Added Menu shade setting</summary>
   <sub><i>Settings > Menu shade: light, normal or dark sides.</i></sub>
   </details>
-- <details><summary>Pages regrouped into Start, Settings, Controls, Conversion, Styles, Help</summary>
-  <sub><i>Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and Sort &
-  check to Styles, Status, Logs and About to Help. Settings holds all update rows.</i></sub>
+- <details><summary>Pages regrouped into Start, Settings, Controls, Fit NPC styles, Styles, Help</summary>
+  <sub><i>Start, Settings, Controls, Fit NPC styles, Styles and Help: Faces moved to Fit NPC styles, Remove styles and
+  Sort & check to Styles, Status, Logs and About to Help. Settings holds all update rows.</i></sub>
   </details>
 - <details><summary>Ctrl+M or R3 + D-pad right opens the menu</summary>
   <sub><i>Ctrl+M or R3 + D-pad right; each combo can be switched off on the Controls page. Opening the menu from the
@@ -146,6 +151,13 @@ Restart needed: yes
   update.</i></sub>
   </details>
 - Setup checks its own files before installing them
+- <details><summary>Setup says what an update keeps</summary>
+  <sub><i>Bought styles, settings and fitted NPC styles stay. Fitting all NPC styles is no longer a step of its own:
+  the last page offers it, Done is enough.</i></sub>
+  </details>
+- <details><summary>Auto-update also updates an old VISE</summary>
+  <sub><i>When the game closes, the update installs VISE 0.7.1 or newer too if the runner has an older one.</i></sub>
+  </details>
 
 ### Bug Fixes
 
@@ -191,6 +203,10 @@ Restart needed: yes
 - **Hair**
   - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
 - **Fitting styles**
+  - <details><summary>Fixed some bought piercings gone after the update</summary>
+    <sub><i>Piercings bought in 1.2.1 that are now listed only once (copies of another piercing) stayed off after
+    loading a save.</i></sub>
+    </details>
   - Fixed crashes in shops on runners such as CNF
   - Fixed "game folder not found" when the runner sits inside the game folder (e.g. LarpCity)
   - <details><summary>Fixed fitting not finishing</summary>

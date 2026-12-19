@@ -49,7 +49,7 @@ how it works inside. For the short version, see the [README](../README.md).
 | **Runner** | A larp-based runner: LarpCity (tested with CNF / LarpCity v1.2.6) or [Vodka](https://github.com/Viztay/vodka-Copia) (tested with 0.4.14). The setup also finds other larp forks and marks them as untested |
 | **[VISE](https://github.com/letilav0/VISE)** | **0.7.1** or newer. An older VISE still loads the mod, but its install check asks you at every start to update. The setup program installs or updates VISE for you |
 | **Optional** | `vise-menu.asi` (comes with VISE): its <kbd>F4</kbd> menu has an entry that opens the mod's menu too |
-| **Disk space** | For the conversion: room for the fitted copies (the menu shows the size per kind before you start) |
+| **Disk space** | For fitting NPC styles: room for the fitted copies (the menu shows the size per kind before you start) |
 
 ### Install
 
@@ -306,27 +306,32 @@ can't tell, because their look goes by the kit's name. The full lists are in [`d
 
 - **Each body its own copy:** a style fitted to the other body becomes a model of its own. Jason, Lucia and NPCs can
   wear the same hairstyle, beard, brows or lashes at the same time, and each shows the version made for their body.
-  After an update that brings new copies the conversion runs once more in the background
-- **NPC style conversion:** many NPC styles are made for one body only and would float or sit in the wrong place on
-  the other. The mod reshapes them from your own game files to Jason's and Lucia's heads, in the background at low
-  priority, and picks up where it stopped after a restart
-- **What you need first:** the styles your character wears and the style you look at in a shop are fitted before
-  the rest, in a few seconds. The shop tile says "Being fitted to this body" and shows the fitted style by itself
-  once it is ready. While you are in a shop the rest of the fitting waits, so the shop runs smoothly; it goes on
-  where it stopped when you leave
-- **Fitting before you play:** on a slower PC the fitting can take a long while and costs the game frames. The Setup
-  offers "Fit styles now" after the install; later, `ExtendedShops Converter.exe` in `plugins\ExtendedShops\converter\`
+  With "Fit styles: All in the background", an update that brings new copies fits them once more in the background
+- **Fit NPC styles:** many NPC hairstyles, beards, piercings and grillz are made for one head only and would float or
+  sit in the wrong place on the other character. The mod reshapes them from your own game files to Jason's and
+  Lucia's heads. Clothes are not part of this: when you play as another character, your clothes are fitted to that
+  body by themselves
+- **As needed (default):** a style your character wears and the style you look at in a shop are fitted then, in a
+  few seconds. The shop tile says "Being fitted to Jason" (or Lucia) and shows the fitted style by itself once it is
+  ready. Every update sets this once; mod menu > Fit NPC styles > "Fit styles" switches it
+- **All in the background:** every chosen style is fitted once, in the background at low priority; it picks up where
+  it stopped after a restart and runs once more after an update that improves the fitting. "Fit all now" on the page
+  starts it. While you are in a shop the fitting waits, so the shop runs smoothly; it goes on when you leave
+- **Faces from other mods:** when another mod gives Jason or Lucia another face, the styles worn or looked at are
+  fitted to that face as needed too. The page lists every face; pressing one fits all styles to it
+- **Fitting before you play:** on a slower PC fitting every style can take a long while and costs the game frames.
+  The Setup offers "Fit all NPC styles now" on its last page (optional); later, `ExtendedShops Converter.exe` in `plugins\ExtendedShops\converter\`
   (or a double click on `esconvert.exe` there) opens the same page. It shows the progress and the time left. You can
   close it at any time, and if you start the game during the fitting, the game takes it over where it stopped. The
   game folder comes from the mod (it notes it in `game_folder.txt` when the game runs), from `[Convert] game_folder=`
   or the usual install places; "Game folder" on the page picks it by hand. Faces another mod gave Jason or Lucia
   are listed below the runner once the game has seen them, each with its own set to fit
-- **You choose what is converted:** hairstyles, piercings, grillz, and make-up, brows, nails and beards
+- **You choose what is fitted:** hairstyles, piercings, grillz, and make-up, brows, nails and beards
 - **Report a wrong style:** a style that still looks wrong can be reported in the shop (<kbd>R3</kbd> + D-pad down,
   or <kbd>Ctrl</kbd> + <kbd>Shift</kbd> + <kbd>C</kbd>); it is fitted again with more care
 - **After a crash:** if the game crashed while it was loading a converted style, the next start switches converted
   styles off for this version of the mod and says so in the small window. Switch them on again in the mod window
-  under Conversion, "Use the game's own model for this body first"; the next mod version also switches them on
+  under Fit NPC styles, "Use the game's own model for this body first"; the next mod version also switches them on
   again. A crash anywhere else leaves them on, and the window says where it happened
 
 ### Random look
@@ -413,7 +418,7 @@ cursor with its recommended value.
 <table>
   <tr>
     <td width="50%"><img src="screenshots/pause-menu.jpg" alt="The ExtendedShops row in the game's pause menu"><br><sub>The ExtendedShops row in the game's pause menu</sub></td>
-    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="The Conversion page"><br><sub>The Conversion page</sub></td>
+    <td width="50%"><img src="screenshots/menu-conversion.jpg?v=3" alt="The page Fit NPC styles"><br><sub>The page Fit NPC styles</sub></td>
   </tr>
 </table>
 
@@ -422,7 +427,7 @@ cursor with its recommended value.
 | **Start** | The four presets: Immersive, Complete, Lite, Custom. Right: the Random look and its combos, your play stats (play time in total and as Jason and as Lucia, styles bought, random looks, the kind of shop you buy most in) |
 | **Settings** | Left: what the barbers, tattoo studios and nail salons sell (locked styles, NPC styles, the other character's styles, prices, every shop or a range per shop). Right: how many messages the mod shows and where (in a small window of the mod's own), button symbols, menu sounds, updates (look for them, download, install) |
 | **Controls** | The keys and controller buttons of the mod: the combos that open this menu and Random look, reporting a wrong style in a shop, the keys in the shops and inside the Random look panel |
-| **Conversion** | Left: why and what, which kinds are fitted to your body. Right: start, switch off, convert again or delete, the progress, and the faces another mod (e.g. Modmee) gave Jason or Lucia with a start for each |
+| **Fit NPC styles** | Left: why and how, "Fit styles" (As needed or All in the background) and which kinds are fitted. Right: Fit all now, use the game's own models, fit all again or delete the fitted files, the progress, and the faces another mod (e.g. Modmee) gave Jason or Lucia with a start for each |
 | **Styles** | Left: take off all styles of the mod, or one kind, without a shop. Right: put NPC styles into the right tabs, find styles that look the same, export your sorting (see [Help sort the styles](#help-sorting)) |
 | **Help** | **Report a problem on GitHub** (logs as a zip, opens the bug report form), the guide, the website; version, problems of this session, what runs right now, whether the mod is installed so that it runs; the newest log lines, the log files, clearing them; mod info, worn styles panel, **Open the mod folder**, reset to the recommended settings |
 
@@ -525,9 +530,10 @@ Changes in the ini are read at the next game start.
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | How long an NPC outfit stays loaded after its styles were last shown, and how many at most |
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
-buttons), and `[Convert] game_folder=` names the game folder for the conversion. Should the mod not find it by itself, starting the
-fitting asks you to pick it in a folder window and keeps it here; "Pick the game folder" on the Conversion page
-changes it.
+buttons), and `[Convert] game_folder=` names the game folder for fitting NPC styles. Should the mod not find it by itself, starting the
+fitting asks you to pick it in a folder window and keeps it here; "Pick the game folder" on the page Fit NPC styles
+changes it. `[Convert] fit_mode=` is `as_needed` (styles worn or looked at are fitted then; every update sets it once)
+or `all` (every style in the background, again after an update that improves the fitting).
 `[Random] keys_off=` lists the keys switched off on the Controls tab (for example `panel_hide,tie_hair`); the random
 look's controller combo is off with `pad_toggle=none`.
 
@@ -638,8 +644,9 @@ its F5 menu, under the character:
 Bought styles, the mod's and the game's, go onto the picked character and stay on through saving and loading: they
 belong to Jason or Lucia, whoever you play. The barber's remove tiles give the played character their own
 hairstyle, beard and make-up back. When the
-character has a face of their own, ExtendedShops asks once whether to fit its styles to that face (the **Faces**
-page of the mod's menu).
+character has a face of their own, ExtendedShops fits the styles worn or looked at to that face as needed (with "Fit
+styles: All in the background" it asks once whether to fit all of them); the faces are listed on the page **Fit NPC
+styles** of the mod's menu.
 
 <p align="center">
   <img src="images/shots/other-mods-raul.jpg" alt="Raul from Protagonist Swap with an NPC hair colour" width="49%">
@@ -663,8 +670,9 @@ saved look back on, so a style bought while it dresses you can come off again. E
 
 When the barber shows no hairstyle previews with a Modmee character on Lucia, add the line `dress_gate=0` to
 Modmee's `modmee.ini`: otherwise Modmee replaces every outfit the game puts on the shop's preview copy. When the
-character has a face of its own, ExtendedShops asks once whether to fit its styles to that face (the **Faces** page
-of the mod's menu).
+character has a face of its own, ExtendedShops fits the styles worn or looked at to that face as needed (with "Fit
+styles: All in the background" it asks once whether to fit all of them); the faces are listed on the page **Fit NPC
+styles** of the mod's menu.
 
 <a name="other-mods"></a>
 

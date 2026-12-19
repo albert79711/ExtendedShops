@@ -40,6 +40,10 @@ bool esconvert_running_elsewhere(); // an esconvert of this or an earlier copy o
 // next (worn styles, the tile looked at in a shop), before the rest of a full run. Any thread. False when nothing will
 // fit them: fitting is off for their kind, the setting "Fitted to your body" is off or the game folder is unknown.
 bool convert_want_kit(uint32_t kit);
+// 1.2.2 (Nico 12-19): fit mode. False = as needed (default; worn and looked-at styles only), true = every style in the
+// background and again after a converter update. Setting it to all starts a run when not everything is fitted.
+bool convert_fit_all();
+void convert_set_fit_all(bool all);
 void convert_start(bool fresh = false); // converts the chosen kinds; parts done by the last complete run with the same
                                         // settings are used again unless fresh (0.32.320)
 // Nico 12-17: a run was asked for while the game folder is unknown: the mod window asks the player to pick it.

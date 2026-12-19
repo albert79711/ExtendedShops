@@ -298,6 +298,18 @@ bool is_being_booked_back(uint32_t model, uint32_t kit)
     return it != g_booked_back.end() && GetTickCount64() < it->second.second &&
            std::find(it->second.first.begin(), it->second.first.end(), kit) != it->second.first.end();
 }
+
+// How often the save holds `kit`. A save of an older version can hold a style that is now left out as a copy of it
+// (the kept list reads it as the original, kept_in_place_of_copy): that copy counts for the original, else the bought
+// style would leave the look at the first load after the update.
+uint32_t count_in_save(uint32_t inv, uint32_t kit)
+{
+    uint32_t n = inventory_item_count(inv, kit);
+    if (!n)
+        for (uint32_t copy : copies_of_original(kit))
+            n += inventory_item_count(inv, copy);
+    return n;
+}
 } // namespace
 
 namespace kept_styles_parts {
@@ -326,7 +338,7 @@ void filter_by_save(uint32_t model, std::vector<uint32_t>& kits, bool tell)
                              g_grill_check_due.exchange(false);
     std::vector<uint32_t> grill_off;
     for (uint32_t kit : kits) {
-        const uint32_t n = inventory_item_count(inv, kit);
+        const uint32_t n = count_in_save(inv, kit);
         if (AppearanceItem a{};
             grill_check && n && describe(kit, a) && a.group == StyleGroup::Grills && !inventory_item_worn(inv, kit)) {
             grill_off.push_back(kit);

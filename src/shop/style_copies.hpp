@@ -20,12 +20,16 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace extshops {
 
 // The style `kit` copies (the one the shops keep), or 0 when it is no copy. Any thread.
 uint32_t original_of_copy(uint32_t kit);
 inline bool is_left_out_copy(uint32_t kit) { return original_of_copy(kit) != 0; }
+// The styles left out as copies of `original` (proven and marked). Any thread. A save of an older version can hold
+// one of them where the mod now keeps the original (1.2.2: 90 piercing copies were left out after 1.2.1).
+std::vector<uint32_t> copies_of_original(uint32_t original);
 // Proven copies only (the generated table): the copy check leaves these out, as there is nothing left to check.
 bool is_proven_copy(uint32_t kit);
 size_t marked_copy_count();

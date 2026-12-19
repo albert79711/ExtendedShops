@@ -188,6 +188,7 @@ FitStatus read_fit_status(const std::wstring& dir)
     fclose(f);
     if (st.files)
         st.state = current ? FitState::kFitted : FitState::kOlder;
+    st.all = GetFileAttributesW((dir + L"convert_done.txt").c_str()) != INVALID_FILE_ATTRIBUTES;
     return st;
 }
 

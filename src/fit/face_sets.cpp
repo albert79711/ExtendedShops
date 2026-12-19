@@ -44,7 +44,13 @@ std::set<uint32_t> g_failed;  // sets whose run ended with an error this session
 HANDLE g_run = nullptr;
 uint32_t g_run_head = 0;
 int g_run_rig = 0;
-bool g_run_only = false;           // the run fits only the styles reported in a shop (the set's convert_priority.txt)
+bool g_run_only = false;   // the run fits only the styles reported in a shop (the set's convert_priority.txt)
+bool g_run_demand = false; // ... or only the styles worn or looked at (fit mode as needed, 1.2.2)
+// Bytes of a set's convert_priority.txt fitted by earlier short runs (taken as fitted from an earlier session), and the
+// size it had when the run under way started
+std::map<uint32_t, long long> g_prio_served;
+long long g_run_prio_end = 0;
+bool g_demand_waiting = false;     // styles wanted for the worn face wait for a short run
 std::atomic<int> g_settled_rig{0}; // the played lead's body and head at the last face check
 std::atomic<uint32_t> g_settled_head{0};
 long long g_live_off = 0; // bytes of the running set's convert_live.txt handed to body fit
@@ -80,6 +86,8 @@ std::wstring own_face_file(int rig) { return faces_dir() + L"own_" + std::to_wst
 // reuses every part it has and adds the new ones. 2: the lead's own piercings fitted to the face too (Nico 12-17:
 // most piercings did nothing on Modmee's Vicki, they sat in Lucia's face shape)
 constexpr const char* kSetContent = "face set 2";
+// A set that holds only the styles fitted as they were needed: a short run ending well does not make it done
+constexpr const wchar_t* kOnDemandMark = L"on_demand.txt";
 
 void mark_set_done(uint32_t head, const char* how)
 {
@@ -107,7 +115,8 @@ bool set_content_current(uint32_t head)
 // still in a pause menu: Vicki's set, CNF 12-17 16:37) is taken as done: esconvert writes "done" last
 bool ended_well_unseen(uint32_t head)
 {
-    if ((g_run && g_run_head == head) || !exists(set_dir(head) + L"converted.txt"))
+    if ((g_run && g_run_head == head) || !exists(set_dir(head) + L"converted.txt") ||
+        exists(set_dir(head) + kOnDemandMark))
         return false;
     ConvertProgress p;
     if (!read_convert_progress(set_dir(head), p) || p.state != "done" || !p.total || p.done != p.total)
@@ -247,38 +256,77 @@ void use_set(int rig, uint32_t head)
         " (copies for the other body registered before keep their shape until the next start)");
 }
 
-// only: a short run for the styles reported in a shop (the set stays done, its other files stay as they are)
-void start_run(int rig, uint32_t head, bool only = false)
+long long file_size(const std::wstring& path)
+{
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a))
+        return 0;
+    return (static_cast<long long>(a.nFileSizeHigh) << 32) | a.nFileSizeLow;
+}
+
+std::wstring priority_file(uint32_t head) { return set_dir(head) + L"convert_priority.txt"; }
+
+// The lines an earlier session wrote were fitted then (or are wanted again when still unfitted): a short run starts
+// after them
+long long prio_served(uint32_t head)
+{
+    const auto it = g_prio_served.find(head);
+    if (it != g_prio_served.end())
+        return it->second;
+    return g_prio_served[head] = file_size(priority_file(head));
+}
+
+// only: a short run for the styles reported in a shop (the set stays done, its other files stay as they are);
+// demand: a short run for the styles worn or looked at while the set is not done (fit mode as needed)
+void start_run(int rig, uint32_t head, bool only = false, bool demand = false)
 {
     CreateDirectoryW(set_dir(head).c_str(), nullptr);
-    if (!only)
+    if (!only) {
         DeleteFileW((set_dir(head) + L"set_done.txt").c_str());
-    g_run = convert_start_into(set_dir(head), L"--rig " + std::to_wstring(rig) + L" --face \"" + face_file(head) +
-                                                  L"\" --face-own \"" + own_face_file(rig) + L"\"" +
-                                                  (only ? L" --only-priority" : L""));
+        DeleteFileW((set_dir(head) + kOnDemandMark).c_str()); // a run of all styles makes the set whole
+    } else if (demand && !set_done(head)) {
+        if (FILE* f = _wfopen((set_dir(head) + kOnDemandMark).c_str(), L"w")) {
+            std::fputs("styles fitted as they are needed: not every style of the set is fitted\n", f);
+            std::fclose(f);
+        }
+    }
+    const long long from = only ? prio_served(head) : 0;
+    const long long end = file_size(priority_file(head));
+    g_run = convert_start_into(set_dir(head),
+                               L"--rig " + std::to_wstring(rig) + L" --face \"" + face_file(head) +
+                                   L"\" --face-own \"" + own_face_file(rig) + L"\"" +
+                                   (only ? L" --only-priority --prio-from " + std::to_wstring(from) : std::wstring()));
     if (!g_run)
         return; // another run is going: tried again at the next settled face check
+    g_run_prio_end = end;
     g_run_head = head;
     g_run_rig = rig;
     g_run_only = only;
+    g_run_demand = demand;
+    if (demand)
+        g_demand_waiting = false;
     g_live_off = 0;
     if (head == g_head)
         use_set(rig, head); // its parts are used as they come (Nico 12-17)
     g_shown = 0.0;
     g_stall.clear();
-    log(std::string(only ? "fitting the reported style to face " : "fitting the styles to face ") + narrow(hex(head)) +
-        " started");
+    log(std::string(demand ? "fitting styles worn or looked at to face "
+                    : only ? "fitting the reported style to face "
+                           : "fitting the styles to face ") +
+        narrow(hex(head)) + " started");
 }
 
 void tell_progress(bool have, const ConvertProgress& p)
 {
     // a spinner and the time left like the run of all styles; the title names whose face it is (Nico 12-17)
+    if (g_run_demand)
+        return; // styles worn or looked at: the shop's tile says it, no window (as for the lead's own face)
     if (g_run_only) {
         overlay_busy(kProgressKey, "Fitting the reported style for " + face_title_name(g_run_head, g_run_rig),
                      "You can keep playing");
         return;
     }
-    const std::string title = "Fitting styles for " + face_title_name(g_run_head, g_run_rig);
+    const std::string title = "Fitting NPC styles for " + face_title_name(g_run_head, g_run_rig);
     overlay_busy(kProgressKey, title,
                  fitting_progress_line(have, p, g_time_left) +
                      "\x01You can keep playing, the styles change when it is done");
@@ -331,6 +379,13 @@ void finish_run()
         log("another esconvert was running: tried again later");
         return;
     }
+    if (code != 0 && g_run_demand) {
+        log_warn(LogArea::Convert, "CONV-W05",
+                 "fitting styles to a face another mod gave the lead stopped with an error: the normal set stays",
+                 {{"face", narrow(hex(head))}, {"code", std::to_string(code)}, {"run", "as needed"}});
+        g_run_demand = g_run_only = false;
+        return; // asked again when the styles are worn or looked at in the next session
+    }
     if (code != 0) {
         g_failed.insert(head);
         log_warn(LogArea::Convert, "CONV-W05",
@@ -338,10 +393,18 @@ void finish_run()
                  {{"face", narrow(hex(head))}, {"code", std::to_string(code)}});
         return;
     }
-    mark_set_done(head, "esconvert ended well");
+    if (g_run_only)
+        g_prio_served[head] = g_run_prio_end;
+    if (g_run_demand) {
+        log("styles worn or looked at are fitted to face " + narrow(hex(head)));
+        g_run_demand = g_run_only = false;
+        return;
+    }
+    if (!exists(set_dir(head) + kOnDemandMark))
+        mark_set_done(head, "esconvert ended well");
     log(std::string(g_run_only ? "the reported style is fitted to face " : "the styles are fitted to face ") +
         narrow(hex(head)));
-    overlay_show(std::string(g_run_only ? "Reported style fitted to " : "Styles fitted to ") +
+    overlay_show(std::string(g_run_only ? "Reported style fitted to " : "NPC styles fitted to ") +
                      face_title_name(head, g_run_rig),
                  "Worn styles take the new shape in a moment", 8.0f, kProgressKey, OverlayTone::Done);
     g_run_only = false;
@@ -555,7 +618,7 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     // Nico 12-17: the run is for the face worn; another face (or the own one) ends it, the new face's run follows
     if (g_run && g_run_head != head) {
         stop_run("the played lead wears another face now");
-        overlay_show("Fitting styles to this face", "Stopped: another face is worn now", 4.0f);
+        overlay_show("Fitting NPC styles to this face", "Stopped: another face is worn now", 4.0f);
     }
     g_worn_unfitted = 0;
     if (head == own_head_of(rig == 1 ? Lead::Lucia : Lead::Jason)) {
@@ -585,6 +648,10 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
     g_worn_rig = rig;
     if (g_run || g_failed.count(head))
         return;
+    // 1.2.2 (Nico 12-19): fit mode as needed asks nothing and fits no whole set; worn and looked-at styles are fitted to
+    // the face by short runs (face_sets_fit_on_demand). The mod menu still fits the whole set on request.
+    if (!convert_fit_all())
+        return;
     // Nico 12-17: asked also when the run cannot start yet (loaded straight into the face, own face never seen):
     // a yes waits until it can, looked at again every 30 s
     const int choice = choice_of(head);
@@ -592,6 +659,20 @@ void on_settled_face(EntityHandle ped, uint32_t model, int rig, uint32_t head)
         g_question = head;
     else if (choice == 1 && can_run(rig, head))
         start_run(rig, head);
+}
+
+// Styles wanted for the worn face wait while another run goes (the set's run, a run of the lead's own styles)
+void start_waiting_demand_run()
+{
+    const int rig = g_settled_rig.load();
+    const uint32_t head = g_settled_head.load();
+    if (!g_demand_waiting || g_run || (rig != 1 && rig != 2) || !head || !can_run(rig, head))
+        return;
+    if (file_size(priority_file(head)) <= prio_served(head)) {
+        g_demand_waiting = false;
+        return;
+    }
+    start_run(rig, head, true, true);
 }
 
 // A lead's own face the mod has not read itself (the player loaded straight into another face) comes from the
@@ -655,7 +736,7 @@ std::vector<FaceListEntry> face_sets_list()
         own.own = true;
         own.name = rig == 1 ? "Lucia's own face" : "Jason's own face";
         own.worn = own.head == g_head;
-        own.state = exists(g_dir + L"converted.txt") ? "Fitted (Conversion page)" : "Not fitted (Conversion page)";
+        own.state = exists(g_dir + L"converted.txt") ? "Fitted (Fit NPC styles)" : "Not fitted yet (Fit NPC styles)";
         out.push_back(own);
     }
     WIN32_FIND_DATAW fd;
@@ -706,7 +787,7 @@ void face_sets_start(uint32_t head)
     save_choice(head, true);
     g_failed.erase(head);
     const int rig = rig_of_face_file(face_file(head));
-    const std::string title = "Fitting styles for " + face_title_name(head, rig);
+    const std::string title = "Fitting NPC styles for " + face_title_name(head, rig);
     if (g_run && g_run_head == head)
         return;
     // a fitted face is not run again from the menu: the run would take the set away while it goes (Nico 12-17)
@@ -743,6 +824,8 @@ std::string face_sets_worn_name()
     const std::string name = face_sets_name(g_settled_head);
     return name.empty() ? std::string("this face") : name + "'s face";
 }
+
+uint32_t face_sets_worn_head() { return g_settled_head.load(); }
 
 std::string face_sets_lead_name() { return g_worn_rig == 1 ? "Lucia" : "Jason"; }
 
@@ -781,6 +864,7 @@ void face_sets_tick(EntityHandle ped, uint32_t model)
             }
         }
     }
+    start_waiting_demand_run();
     const Lead lead = lead_of_model(model);
     if (lead == Lead::None || !ped.valid() || g_skin_probe_holds_head.load())
         return;
@@ -852,12 +936,38 @@ void face_sets_answer(uint32_t head, bool fit)
     if (can_run(g_worn_rig, head))
         start_run(g_worn_rig, head);
     else if (!face_file_ready(own_face_file(g_worn_rig)))
-        overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig),
+        overlay_show("Fitting NPC styles for " + face_title_name(head, g_worn_rig),
                      std::string("Starts once ") + (g_worn_rig == 1 ? "Lucia has worn her" : "Jason has worn his") +
                          " own face in the game",
                      8.0f);
     else
-        overlay_show("Fitting styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
+        overlay_show("Fitting NPC styles for " + face_title_name(head, g_worn_rig), "Starts in a moment", 4.0f);
+}
+
+bool face_sets_fit_on_demand(const std::vector<uint64_t>& models)
+{
+    const int rig = g_settled_rig.load();
+    const uint32_t head = g_settled_head.load();
+    if (models.empty() || (rig != 1 && rig != 2) || face_sets_worn_state(rig) != 2)
+        return false;
+    if (convert_fit_all() && choice_of(head) == 0)
+        return false; // fit mode all: the player chose not to fit styles to this face
+    CreateDirectoryW(faces_dir().c_str(), nullptr);
+    CreateDirectoryW(set_dir(head).c_str(), nullptr);
+    prio_served(head); // before the new lines: they are the ones still to fit
+    FILE* f = _wfopen(priority_file(head).c_str(), L"a");
+    if (!f)
+        return false;
+    for (uint64_t m : models)
+        std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(m), 0u);
+    std::fclose(f);
+    log("face " + narrow(hex(head)) + ": " + std::to_string(models.size()) +
+        " models of styles worn or looked at are fitted to it next");
+    g_demand_waiting = true;
+    if (g_run && g_run_head == head && !g_run_only)
+        return true; // the set's run reads them first
+    start_waiting_demand_run();
+    return true;
 }
 
 bool face_sets_report(const std::vector<uint64_t>& models, uint32_t kit)
@@ -885,8 +995,12 @@ void face_sets_hand_over(std::vector<uint64_t>& out)
     if (!g_run)
         return;
     // the process handle stays valid in the same game process: the next copy watches the run to its end
-    out = {reinterpret_cast<uint64_t>(g_run), g_run_head, uint64_t(g_run_rig), uint64_t(g_live_off),
-           uint64_t(g_run_only)};
+    out = {reinterpret_cast<uint64_t>(g_run),
+           g_run_head,
+           uint64_t(g_run_rig),
+           uint64_t(g_live_off),
+           uint64_t(g_run_only),
+           uint64_t(g_run_demand)};
     g_run = nullptr;
     g_run_head = 0;
 }
@@ -899,6 +1013,7 @@ size_t face_sets_take_over(const std::vector<uint64_t>& in)
     g_run_head = static_cast<uint32_t>(in[1]);
     g_run_rig = static_cast<int>(in[2]);
     g_run_only = in.size() > 4 && in[4];
+    g_run_demand = in.size() > 5 && in[5];
     g_live_off = 0; // the set is read whole again when the face is checked
     log("the run fitting styles to face " + narrow(hex(g_run_head)) + " goes on (handed over by the copy before)");
     return 1;

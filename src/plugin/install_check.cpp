@@ -274,8 +274,8 @@ void check_fitted_files_step()
 
 void add_fitted_result()
 {
-    const std::string help = "Styles made for the other body, fitted to Jason and Lucia (menu page \"Fit styles to "
-                             "the body\"). Missing files: start the fitting again there.";
+    const std::string help = "NPC styles made for the other body, fitted to Jason and Lucia (menu page \"Fit NPC "
+                             "styles\"). Missing files: \"Fit all again\" there.";
     if (!g_setup.fitting_on)
         add_check(true, "Fitted styles", "off (body_fit=0)", help);
     else if (g_fitted.empty())

@@ -163,7 +163,7 @@ const GuiSwitch kGuiSwitches[] = {
      true},
     {"cross", &extshops::RuleSettings::cross_character, "Shops sell the other character's styles",
      "Jason's styles in Lucia's shops and the other way round. A few are made for one body and can look a bit off "
-     "(see Conversion).",
+     "(see Fit NPC styles).",
      true},
     {"prices", &extshops::RuleSettings::prices, "NPC styles have prices",
      "On: an NPC style costs as much as a similar shop item. Off: NPC styles are free. The game's own styles always "
@@ -200,19 +200,18 @@ const char* kReportKeys[] = {"Ctrl + Shift + C", "Ctrl + Shift + X", "Ctrl + Shi
 
 const GuiPreset kPresets[] = {
     {"Immersive",
-     "Everything on, NPC styles fitted to your body (converted from your game files in the background). Styles cost "
-     "money "
-     "and every shop sells its own part of them, like in the game. No styles of the other character. Play as "
-     "only characters you have met.",
+     "Everything on, NPC styles fitted to your character as you need them. Styles cost money and every shop sells "
+     "its own part of them, like in the game. No styles of the other character. Play as only characters you have "
+     "met.",
      true, true, false, true, false, true, true},
     {"Complete",
-     "Everything on, NPC styles fitted to your body. Every shop sells everything and the other character's styles are "
-     "in the shops too. NPC styles cost money, as much as the game's own style they are based on.",
+     "Everything on, NPC styles fitted to your character as you need them. Every shop sells everything and the other "
+     "character's styles are in the shops too. NPC styles cost money, as much as the game's own style they are based "
+     "on.",
      true, true, true, true, true, true, false},
     {"Lite",
-     "Without fitting NPC styles to the body (nothing is converted, no extra disk space). Everything in every shop, "
-     "free, "
-     "the other character's styles included.",
+     "Without fitting NPC styles (nothing is fitted, no extra disk space). Everything in every shop, free, the other "
+     "character's styles included.",
      true, true, true, false, true, false, false},
 };
 
@@ -571,12 +570,12 @@ extshops::GuiPage face_popup_page()
               "'s own face, so on this one they can sit a little off. The mod can fit them to this face in the "
               "background while you play.";
     page.rows.push_back(t);
-    page.rows.push_back(action_row("face_fit_yes", "Fit styles to this face",
-                                   "Converts the styles once for this face from your game files, in the background. "
+    page.rows.push_back(action_row("face_fit_yes", "Fit NPC styles to this face",
+                                   "Fits all NPC styles once for this face from your game files, in the background. "
                                    "Worn styles take the new shape when it is done."));
     page.rows.push_back(action_row("face_fit_no", "No, not for this face",
-                                   "Nothing is converted for this face, also not after a restart. You can still "
-                                   "start it later on the Conversion page of this menu or in ExtendedShops "
+                                   "Nothing is fitted for this face, also not after a restart. You can still "
+                                   "start it later on the page Fit NPC styles of this menu or in ExtendedShops "
                                    "Converter."));
     return page;
 }
@@ -600,8 +599,8 @@ extshops::GuiPage game_folder_popup_page()
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
     t.label = (g_wrong_folder.empty()
-                   ? std::string("To fit the styles to your body, the mod reads them from your game files (packs.rpf) "
-                                 "and could not find the folder they are in.")
+                   ? std::string("To fit NPC styles to your character, the mod reads them from your game files "
+                                 "(packs.rpf) and could not find the folder they are in.")
                    : "There is no packs.rpf in " + g_wrong_folder + " or in the folders around it.") +
               " Pick the folder GTA VI is installed in: the one with packs.rpf or the folder \"game\" in it. It is "
               "kept, and fitting starts right after.";
@@ -610,7 +609,7 @@ extshops::GuiPage game_folder_popup_page()
                                    "Opens the Windows folder picker over the game. Use the mouse or the keyboard "
                                    "there."));
     page.rows.push_back(action_row("game_folder_later", "Not now",
-                                   "Nothing is fitted. \"Start fitting\" on the Conversion page asks again."));
+                                   "Nothing is fitted. \"Fit all now\" on the page Fit NPC styles asks again."));
     return page;
 }
 
@@ -858,11 +857,13 @@ void add_face_rows(extshops::GuiPage& page)
     const std::vector<extshops::FaceListEntry> faces = extshops::face_sets_list();
     extshops::GuiRow t;
     t.kind = extshops::GuiKind::Text;
-    t.label = faces.size() <= 2
-                  ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
-                    "shows up here."
-                  : "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
-                    "Press on a face to fit the styles to it.";
+    t.label = faces.size() <= 2 ? "No face from another mod seen yet. When a mod gives Jason or Lucia another face, it "
+                                  "shows up here."
+              : extshops::convert_fit_all()
+                  ? "NPC hairstyles, beards and piercings are fitted to each face once, in the background. "
+                    "Press on a face to fit all styles to it."
+                  : "NPC hairstyles, beards and piercings are fitted to the face worn as you need them. Press on a "
+                    "face to fit all styles to it now.";
     page.rows.push_back(t);
     for (int rig = 2; rig >= 1; --rig) {
         bool section = false;
@@ -884,48 +885,44 @@ void add_face_rows(extshops::GuiPage& page)
                 r.kind = extshops::GuiKind::Info;
                 r.value = f.state;
                 r.focus = true;
-                r.help = "The styles are fitted to this face on the Conversion page.";
+                r.help = "The styles are fitted to this face as set above (Fit styles).";
                 page.rows.push_back(r);
                 continue;
             }
             r.value = f.state;
             r.help = f.can_start
-                         ? "Fits the styles to this face once, in the background. Head kit " + std::string(kit) + "."
+                         ? "Fits all styles to this face once, in the background. Head kit " + std::string(kit) + "."
                          : "Head kit " + std::string(kit) + ".";
             page.rows.push_back(r);
         }
     }
 }
 
-// The Conversion page (the old "NPC style conversion"), dev.152 in two columns: why, what and the kinds on the left,
-// the buttons and the progress on the right, at the top where they are seen at once, the faces under them
+// The page "Fit NPC styles" (the old "Conversion", named so in 1.2.2: Nico 12-19, it is no clothes fitting), in two
+// columns: why, the fit mode and the kinds on the left, the buttons and the progress on the right, the faces under them
 extshops::GuiPage conversion_page(bool setup)
 {
-    extshops::GuiPage fit{"Conversion", "Makes NPC styles made for the other body fit Jason or Lucia.", {}};
+    extshops::GuiPage fit{
+        "Fit NPC styles", "Hair, beards, piercings and grillz made for the other body, fitted to Jason or Lucia.", {}};
     {
         extshops::GuiRow t;
         t.kind = extshops::GuiKind::Text;
         t.label =
-            "Why: many NPC hairstyles, piercings and grillz exist only for a man's or a woman's body. On the other "
-            "character they float, clip or sit in the wrong place.";
+            "Why: many NPC hairstyles, beards, piercings and grillz exist only for a man's or a woman's head. On the "
+            "other character they float, clip or sit in the wrong place.";
         fit.rows.push_back(t);
-        t.label = "What: the mod converts these models to your character's body from your own game files, once, in the "
-                  "background. Nothing is downloaded or shared.";
+        t.label = "How: the mod fits them from your own game files, in the background. Nothing is downloaded or "
+                  "shared. Clothes are not part of this: when you play as another character, your clothes are "
+                  "fitted to that body by themselves.";
         fit.rows.push_back(t);
     }
-    if (const uint32_t face = extshops::face_sets_worn_unfitted()) {
-        fit.rows.push_back(section_row("Face from another mod"));
-        char label[64];
-        const std::string name = extshops::face_sets_name(face);
-        if (name.empty())
-            std::snprintf(label, sizeof label, "Fit styles to this face (%08X)", face);
-        else
-            std::snprintf(label, sizeof label, "Fit styles to %s's face", name.c_str());
-        fit.rows.push_back(action_row("face_fit_now", label,
-                                      "Your character wears a face from another mod that the styles are not fitted "
-                                      "to. Converts them once for it, in the background."));
-    }
-    fit.rows.push_back(section_row("Convert from your game files"));
+    fit.rows.push_back(section_row("Fit NPC styles"));
+    fit.rows.push_back(choice_row(
+        "fit_mode", "Fit styles",
+        "As needed: a style you wear or look at in a shop is fitted then, it takes a few seconds. All in the "
+        "background: every style is fitted once (takes a while, needs more disk space), and again after an update "
+        "that improves the fitting.",
+        extshops::convert_fit_all() ? "All in the background" : "As needed", "As needed"));
     {
         const char* names[extshops::kConvKinds] = {"Hairstyles", "Piercings", "Grillz",
                                                    "Make-up, brows, nails & beards"};
@@ -933,9 +930,9 @@ extshops::GuiPage conversion_page(bool setup)
         for (int k = 0; k < extshops::kConvKinds; ++k)
             fit.rows.push_back(toggle_row(
                 ids[k], names[k],
-                std::string("On: \"Start fitting\" converts the ") + names[k] +
-                    " made for the other body too. The size is the disk space the fitted copies "
-                    "need (plugins\\ExtendedShops\\converted).",
+                std::string("On: the ") + names[k] +
+                    " made for the other body are fitted too. The size is the disk space the fitted copies need "
+                    "(plugins\\ExtendedShops\\converter).",
                 extshops::convert_kind_wanted(k), true,
                 extshops::convert_sizes_real()
                     ? std::to_string(extshops::convert_count(k)) + " fitted, " +
@@ -954,11 +951,10 @@ extshops::GuiPage conversion_page(bool setup)
         r.progress = g_convert_frac;
         fit.rows.push_back(r);
     } else {
-        fit.rows.push_back(
-            action_row("conv_start", "Start fitting the chosen styles",
-                       "Converts the chosen styles from your own game files in the background at low "
-                       "priority; you can keep playing. Progress shows here and in the small window. Run it "
-                       "again after a game update."));
+        fit.rows.push_back(action_row("conv_start", "Fit all now",
+                                      "Fits every chosen style from your game files in the background at low "
+                                      "priority; you can keep playing. Sets \"Fit styles\" to \"All in the "
+                                      "background\". Progress shows here and in the small window."));
     }
     {
         const std::wstring game = extshops::convert_game_folder();
@@ -967,21 +963,21 @@ extshops::GuiPage conversion_page(bool setup)
                                           (game.empty() ? std::string("not found") : extshops::narrow(game)) +
                                           ". Opens the Windows folder picker over the game."));
     }
-    fit.rows.push_back(action_row("conv_off", "Switch the fitted styles off",
-                                  "The game's own models are used again. The fitted files stay: \"Start fitting\" uses "
-                                  "them again at once and only converts what is missing."));
-    fit.rows.push_back(action_row("conv_redo", "Delete fitted styles and convert again",
-                                  "Deletes every fitted style and converts all chosen styles anew from your game files "
-                                  "(e.g. after a game or mod update). Runs in the background."));
+    fit.rows.push_back(action_row("conv_off", "Use the game's own models",
+                                  "Switches the fitted styles off; the game's own models are used again. The fitted "
+                                  "files stay: \"Fit all now\" or a style you wear uses them again at once."));
+    fit.rows.push_back(action_row("conv_redo", "Fit all again",
+                                  "Deletes every fitted style and fits all chosen styles anew from your game files "
+                                  "(e.g. after a game update). Runs in the background."));
     fit.rows.push_back(
-        action_row("conv_wipe", "Delete fitted styles",
-                   "Deletes every fitted style; the game's own models are used. The files on disk go at the "
-                   "next game start."));
+        action_row("conv_wipe", "Delete fitted files",
+                   "Deletes every fitted style; the game's own models are used. The files on disk go at the next "
+                   "game start. With \"As needed\" styles are fitted again when you wear or look at them."));
     fit.rows.push_back(section_row("The game's own models"));
     fit.rows.push_back(
         toggle_row("body_fit", "Use the game's own model for this body first",
                    "Where the game already has the same style for your body (every grill, some piercings and "
-                   "hairstyles), that one is used at once, no conversion needed.",
+                   "hairstyles), that one is used at once, no fitting needed.",
                    g_body_fit != 0, true));
     if (!setup)
         add_face_rows(fit);
@@ -1244,9 +1240,11 @@ void apply_preset(int i)
     log_line(std::string("menu window: preset ") + p.name);
 }
 
+// 1.2.2 (Nico 12-19): with "Fit styles: As needed" a preset starts no run of all styles; the styles worn or looked at
+// are fitted then
 void start_fitting_if_needed()
 {
-    if (!extshops::convert_running() && !converted_files_present()) {
+    if (extshops::convert_fit_all() && !extshops::convert_running() && !converted_files_present()) {
         log_line("menu window: the preset wants the styles fitted, starting");
         extshops::convert_start();
     }
@@ -1428,8 +1426,12 @@ void gui_do(const extshops::GuiInput& in)
     } else if (id.rfind("conv", 0) == 0 && id.size() == 5) {
         const int k = id[4] - '0';
         extshops::convert_set_kind(k, flip(extshops::convert_kind_wanted(k)));
+    } else if (id == "fit_mode") {
+        extshops::convert_set_fit_all(flip(extshops::convert_fit_all()));
     } else if (id == "conv_start") {
-        extshops::convert_start();
+        extshops::convert_set_fit_all(true); // starts the run when not everything is fitted
+        if (!extshops::convert_running())
+            extshops::convert_start();
     } else if (id == "conv_off") {
         extshops::convert_delete();
     } else if (id == "conv_redo") {

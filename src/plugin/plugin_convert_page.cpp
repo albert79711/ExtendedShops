@@ -17,7 +17,12 @@ void VISE_CALL on_convert_kind(void* user, int32_t on)
     extshops::convert_set_kind(static_cast<int>(reinterpret_cast<intptr_t>(user)), on != 0);
 }
 
-void VISE_CALL on_convert_start(void*) { extshops::convert_start(); }
+void VISE_CALL on_convert_start(void*)
+{
+    extshops::convert_set_fit_all(true); // starts the run when not everything is fitted
+    if (!extshops::convert_running())
+        extshops::convert_start();
+}
 
 void VISE_CALL on_convert_delete(void*) { extshops::convert_delete(); }
 
@@ -53,23 +58,22 @@ void register_convert_items()
                     convert_size_text(extshops::convert_bytes(k));
         g_convert_items.push_back(0);
         g_menu_ext->register_toggle(cp, labels[k].c_str(),
-                                    "On: Start converts these too. The disk size is what the converted copies need in "
-                                    "plugins\\ExtendedShops\\converted",
+                                    "On: these are fitted too. The disk size is what the fitted copies need in "
+                                    "plugins\\ExtendedShops\\converter",
                                     extshops::convert_kind_wanted(k) ? 1 : 0, &on_convert_kind,
                                     reinterpret_cast<void*>(static_cast<intptr_t>(k)), &g_convert_items.back());
     }
     g_convert_items_bytes = sum;
     g_convert_items.push_back(0);
     g_menu_ext->register_action(
-        cp, "Start fitting the chosen styles",
-        "Converts the chosen NPC styles made for the other body from your own game files, in the "
-        "background at low priority (progress in the small window). Run it again after a game update",
+        cp, "Fit all now",
+        "Fits every chosen NPC style made for the other body from your own game files, in the background at low "
+        "priority (progress in the small window). Without it styles are fitted when you wear or look at them",
         &on_convert_start, nullptr, &g_convert_items.back());
     g_convert_items.push_back(0);
-    g_menu_ext->register_action(
-        cp, "Switch the fitted styles off",
-        "The game's own models are used again (the converted files are replaced by the next Start)", &on_convert_delete,
-        nullptr, &g_convert_items.back());
+    g_menu_ext->register_action(cp, "Use the game's own models",
+                                "Switches the fitted styles off (the fitted files are used again by the next fitting)",
+                                &on_convert_delete, nullptr, &g_convert_items.back());
 }
 
 // The loader can unload this copy while the game runs: vise-menu must not keep callbacks into it.
@@ -162,10 +166,10 @@ void try_register_menu(double dt)
                               &g_menu_tags_page) != VISE_OK)
         g_menu_tags_page = 0;
     {
-        const std::string convert_title = std::string("ExtendedShops ") + kVersion + " - Fit styles to the body";
+        const std::string convert_title = std::string("ExtendedShops ") + kVersion + " - Fit NPC styles";
         if (ext->register_submenu("extendedshops_convert", convert_title.c_str(),
-                                  "NPC hair, piercings and grillz made for the other body, fitted to Jason or Lucia "
-                                  "from your own game files",
+                                  "NPC hair, beards, piercings and grillz made for the other body, fitted to Jason or "
+                                  "Lucia from your own game files (no clothes)",
                                   &g_menu_convert_page) != VISE_OK)
             g_menu_convert_page = 0;
     }
@@ -249,7 +253,7 @@ void try_register_menu(double dt)
     g_random_loop_item = g_menu_items.size() - 1;
 
     ext->register_toggle(
-        page, "Fit styles to the body",
+        page, "Use the game's own model for this body first",
         "NPC styles made for the other body (a man's grill on Lucia ...) use the model for this body where "
         "the game has one: every grill, some piercings and hairstyles",
         g_body_fit != 0, &on_body_fit, nullptr, next_handle());

@@ -54,6 +54,9 @@ KitFit body_fit_kit_fit(uint32_t kit);
 // The kit's part models that make it NotForBody (made for the other body, no fitted copy for the played body yet):
 // what the converter is asked to fit on demand (fit/convert.hpp). Empty while unknown. Any thread.
 std::vector<uint64_t> body_fit_unfitted_models(uint32_t kit);
+// The kit's models fitted to the played lead's own face only while the lead wears another mod's face whose set is not
+// done (fit mode as needed fits them to that face, fit/face_sets.hpp). Any thread.
+std::vector<uint64_t> body_fit_unfitted_face_models(uint32_t kit);
 std::vector<uint32_t> body_fit_played_kept(); // the played character's kept styles (body_fit_set_played_kept)
 bool body_fit_on();                           // the setting "Fitted to your body" is on and the game's code fits
 // The streaming index of a model in the drawable dictionary store (0xFFFFFFFF: no slot); research (store trace)

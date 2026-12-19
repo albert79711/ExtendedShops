@@ -1815,10 +1815,13 @@ bool install_into(Runner r, bool want_vise, bool update_vise, const RunnerList& 
             report(InstallStep{false, L"VISE is switched off here (xinput1_4.dll.off), so it was left alone"});
         } else {
             report(InstallStep{true, L"Getting the newest VISE from GitHub"});
+            const bool had_vise = r.vise;  // an older VISE still loads the mod: its update failing is no failed install
             std::wstring err = install_vise(r.dir);
             read_status(r);
             if (err.empty()) report(InstallStep{true, L"VISE " + widen(r.vise_version) + L" installed (by VISE's own installer)"});
-            else {
+            else if (had_vise && r.vise) {
+                report(InstallStep{false, L"VISE could not be updated (" + err + L"). The mod still loads; the Setup can update VISE later", true});
+            } else {
                 report(InstallStep{false, L"VISE: " + err});
                 all_ok = false;
             }
@@ -2346,6 +2349,7 @@ struct App {
     bool install_vise = true;  // get VISE from GitHub where it is missing or too old
     bool folder_details = false;  // Runner folders: rows with saves and path (Show details)
     bool update_vise = true;   // also replace a VISE that works but is older than the newest (Overview tick, on by default)
+    bool is_update = false;  // a ticked runner holds an older ExtendedShops (the overview and check say what stays)
     bool overview_blocked = false;  // the Overview found something that stops the install (game running, no access)
     bool uninstall = false;    // the window removes the mod instead of installing it
     bool keep_settings = true; // uninstall: leave the ini, lists and converted styles
@@ -2889,9 +2893,9 @@ void draw_sidebar(Graphics& gc, float H) {
                                          {PAGE_OVERVIEW, L"Overview", ICON_LIST},
                                          {PAGE_INSTALL, L"Install", ICON_DOWNLOAD},
                                          {PAGE_CHECK, L"Check", ICON_CHECK},
-                                         {PAGE_FIT, L"Fit styles", ICON_FIT}};
+                                         {PAGE_FIT, L"Fit NPC styles", ICON_FIT}};
     static const Step remove_steps[] = {{PAGE_FOLDER, L"Folder", ICON_FOLDER}, {PAGE_INSTALL, L"Remove", ICON_REMOVE}};
-    static const Step fit_steps[] = {{PAGE_FIT, L"Fit styles", ICON_FIT}};
+    static const Step fit_steps[] = {{PAGE_FIT, L"Fit NPC styles", ICON_FIT}};
     const Step* steps = kIsConverterApp ? fit_steps : g.uninstall ? remove_steps : install_steps;
     int count = kIsConverterApp ? 1 : g.uninstall ? 2 : 6;
     float y = lr.Y + lr.Height + g.s(30);
@@ -3307,7 +3311,9 @@ void draw_check(Graphics& gc, float W, float H) {
                          failed ? kBad : kTeal, L"Check",
                          failed ? L"The red crosses keep the mod from working. Each line says what to do"
                          : warned ? L"The mod is in place. The yellow lines are worth reading before you play"
-                                  : L"Start the game. The mod opens its setup window on the first start");
+                         : g.is_update
+                             ? L"Start the game: your styles and settings are kept. NPC styles are fitted as you need them"
+                             : L"Start the game. The mod opens its setup window on the first start");
     draw_lines(gc, RectF(c.x, y, c.w, c.y + c.h - y), STAGE_CHECK);
 }
 
@@ -3390,8 +3396,9 @@ void draw_bar(Graphics& gc, float W, float H) {
         return;
     }
     if (g.page == PAGE_CHECK) {
-        right(L"Fit styles now", HOT_FIT_OPEN, true, true);
-        right(L"Close", HOT_CANCEL, false, true);
+        // Nico 2026-12-19: fitting is done as needed in the game; fitting every style here is a choice, not a step
+        right(L"Done", HOT_CANCEL, true, true);
+        right(L"Fit all NPC styles now", HOT_FIT_OPEN, false, true);
         if (need) right(L"Get VISE", HOT_VISE, false, true);
         else right(L"Open plugins folder", HOT_OPEN, false, true);
         right(L"Save backups", HOT_BACKUPS, false, true);
@@ -3901,7 +3908,7 @@ FitTarget fit_target_for(const std::wstring& runner, const std::wstring& name) {
     t.conv = t.dir = converter_dir_of(t.runner);
     t.game = game_folder_of(t);
     t.status = extshops::read_fit_status(t.dir);
-    t.ticked = t.status.state != extshops::FitState::kFitted;
+    t.ticked = t.status.state != extshops::FitState::kFitted || !t.status.all;
     return t;
 }
 
@@ -4134,10 +4141,13 @@ void finish_fit_run(DWORD code) {
     extshops::read_convert_progress(t.dir, t.progress);
     t.status = extshops::read_fit_status(t.dir);
     if (code == 0 && t.face) {
+        // as the game writes it (fit/face_sets.cpp kSetContent first): the set is used while that face is worn; a set
+        // that held only styles fitted as needed is whole now
         if (FILE* f = _wfopen(join(t.dir, L"set_done.txt").c_str(), L"w")) {
-            fputs("esconvert ended well\n", f);  // as the game writes it: the set is used while that face is worn
+            fputs("face set 2\nesconvert ended well (converter window)\n", f);
             fclose(f);
         }
+        DeleteFileW(join(t.dir, L"on_demand.txt").c_str());
         t.status.state = extshops::FitState::kFitted;
         t.outcome = FitOutcome::kDone;
         t.ticked = false;
@@ -4216,7 +4226,9 @@ std::wstring fit_status_text(const FitTarget& t) {
     if (t.face && t.status.state == extshops::FitState::kNone && face_choice_of(t) == 0)
         return L"You chose not to fit this face: tick it to fit it anyway";
     switch (t.status.state) {
-    case extshops::FitState::kFitted: return L"Fitted (" + std::to_wstring(t.status.files) + L" files)";
+    case extshops::FitState::kFitted:
+        return t.status.all ? L"All fitted (" + std::to_wstring(t.status.files) + L" files)"
+                            : L"Fitted as needed so far (" + std::to_wstring(t.status.files) + L" files)";
     case extshops::FitState::kOlder: return L"Fitted by an older version: fitting again makes them fit better";
     case extshops::FitState::kCutOff:
         return t.status.total ? L"The last fitting stopped at " + std::to_wstring(t.status.done) + L" of " +
@@ -4252,14 +4264,15 @@ void draw_fit(Graphics& gc, float W, float H) {
     Content c = content_area(W, H);
     bool running = g_fit.running >= 0;
     std::wstring status = running ? L"Fitting" : g_fit.game_running ? L"The game is running" : L"";
-    float y = page_title(gc, c, status, running ? kAccent : kWarn, L"Fit styles",
-                         L"NPC hair, beards, piercings and grills made for the other body are reshaped to Jason's and "
-                         L"Lucia's heads. Done here, before you play, the game stays fast.");
+    float y = page_title(gc, c, status, running ? kAccent : kWarn, L"Fit NPC styles",
+                         L"NPC hair, beards, piercings and grillz made for the other body, reshaped to Jason's and "
+                         L"Lucia's heads. Clothes are not part of this.");
     std::wstring hint = g_fit.game_running
                             ? L"The game fits the styles itself while it runs. Close the game to fit them here."
-                            : L"This takes a while on slower PCs. You can close this window or start the game at any "
-                              L"time: the next start goes on where it stopped, and the game takes over a running fitting.";
-    y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y - g.s(8), c.w, g.s(40))) + g.s(10);
+                            : L"Optional: without it the game fits each style when you wear or look at it (a few seconds). "
+                              L"Fitting all here takes a while on slower PCs; you can close this window or start the game "
+                              L"at any time, the game takes over and goes on where it stopped.";
+    y += text(gc, hint, g_fonts.small.get(), g_fit.game_running ? kWarn : kMuted, RectF(c.x, y - g.s(8), c.w, g.s(60))) + g.s(10);
     if (g_fit.targets.empty()) {
         text(gc, L"No runner with ExtendedShops was found.", g_fonts.body.get(), kWarn, RectF(c.x, y, c.w, g.s(24)));
         return;
@@ -4288,7 +4301,7 @@ void draw_fit(Graphics& gc, float W, float H) {
              StringAlignmentFar, StringAlignmentNear, true);
         float ny = row.Y + g.s(98);
         if (t.face) {  // the runner and its game are those of the row above
-            text(gc, std::wstring(L"The styles for a face another mod gave ") + (t.rig == 2 ? L"Jason" : L"Lucia"),
+            text(gc, std::wstring(L"NPC styles for a face another mod gave ") + (t.rig == 2 ? L"Jason" : L"Lucia"),
                  g_fonts.meta.get(), kMuted, RectF(x, row.Y + g.s(48), w, g.s(18)), StringAlignmentNear, StringAlignmentNear, true);
             ny = row.Y + g.s(76);
         } else {
@@ -4323,7 +4336,7 @@ void draw_fit_bar(Graphics& gc, float rx, float y, float bh) {
         return;
     }
     bool can = fit_ticked_count() > 0 && !g_fit.game_running && !g_fit.other_running;
-    right(L"Start fitting", HOT_FIT_START, true, can);
+    right(L"Fit all now", HOT_FIT_START, true, can);
     right(L"Close", HOT_CANCEL, false, true);
     if (!kIsConverterApp) right(L"Back to the check", HOT_BACK, false, true);
 }
@@ -4907,6 +4920,7 @@ void fill_overview() {
     std::erase_if(g.lines, [](const InstallLine& l) { return l.stage == STAGE_OVERVIEW; });
     g.blockers.clear();
     g.overview_blocked = false;
+    g.is_update = false;
     auto programs = running_programs();
     for (int idx : g.install_targets) {
         Runner& r = g.runners[idx];
@@ -4931,6 +4945,12 @@ void fill_overview() {
         }
         // 2. Write access and room on the drives.
         std::wstring problem = write_problem(r.dir);
+        // An update (Nico 2026-12-19: say what it keeps): the install copies only the mod's own files
+        if (r.es_installed && !r.es_newer && !r.es_version.empty() && r.es_version != narrow(kVersion)) {
+            g.is_update = true;
+            line(true, L"Update " + widen(r.es_version) + L" \u2192 " + kVersion +
+                           L": bought styles, settings and fitted NPC styles stay");
+        }
         if (!problem.empty()) block(problem);
         problem = space_problem(r);
         if (!problem.empty()) block(problem);
@@ -5602,13 +5622,14 @@ int install_from_cli(const std::wstring& folder, const std::wstring& log, bool w
 
 // The mod's auto-update (src/plugin/auto_update.cpp) starts the Setup while the game runs, after the player chose
 // "Install when the game closes": it waits here, without a window, until that game process has ended, then installs.
+// A VISE older than the mod needs is updated too: the game is closed now, so VISE's installer can replace it.
 int update_after_game(DWORD pid, const std::wstring& folder, const std::wstring& log) {
     if (HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, pid)) {
         WaitForSingleObject(game, INFINITE);
         CloseHandle(game);
         Sleep(3000);  // the runner and VISE let go of the plugin files
     }
-    return install_from_cli(folder, log, false);
+    return install_from_cli(folder, log, true);
 }
 
 int run_cli(int argc, wchar_t** argv) {
