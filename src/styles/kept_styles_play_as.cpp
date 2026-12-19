@@ -869,14 +869,18 @@ int write_body_quietly(EntityHandle ped, const Played& p)
     return written;
 }
 
+// Written once per shop ped; again only at a later dressing of that ped while some of the character's controls were
+// not in its table yet (the studio's ped had 146 of 164 at the first write, dev.4026: its table grows with the look).
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
     static EntityHandle checked{}, given{};
-    static bool is_lead_copy = false;
+    static bool is_lead_copy = false, complete = false;
+    static uint64_t given_at_dressing = 0;
     if (!g_shop_ped_alive_ms.load(std::memory_order_relaxed))
         return;
     const EntityHandle shop = shop_ped();
-    if (shop == given)
+    const uint64_t dressed = g_other_ped_ms.load(std::memory_order_relaxed);
+    if (shop == given && (complete || dressed == given_at_dressing))
         return;
     const Played* p = played(model);
     if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
@@ -891,9 +895,14 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
         return; // its control table is not made yet: the next tick looks again
-    log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written, p->controls.size(),
-        p->name.c_str(), static_cast<unsigned long long>(shop.lo), static_cast<unsigned long long>(shop.hi));
+    const bool now_complete = size_t(written) >= p->controls.size();
+    if (!(shop == given) || now_complete)
+        log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
+            p->controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),
+            static_cast<unsigned long long>(shop.hi));
     given = shop;
+    complete = now_complete;
+    given_at_dressing = dressed;
 }
 
 } // namespace
