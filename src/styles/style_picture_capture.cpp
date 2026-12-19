@@ -27,6 +27,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdarg>
+#include <cstdio>
 #include <unordered_set>
 #include <vector>
 
@@ -103,6 +104,7 @@ struct Placing {
     const char* by = "";        // which projection placed it
     float x = -1.0f, y = -1.0f; // the style's middle on the window, 0..1 each way
     long width = 0, height = 0; // the window's client area in screen pixels
+    char detail[192] = "";      // where it was in the world and where the camera was, when it could not be placed
 };
 
 bool bone_at(const vise::Host& host, EntityHandle ped, const Bone& bone, vise::Vec3& out, Placing& p)
@@ -167,7 +169,8 @@ bool on_screen_by_game(const vise::Host& host, const vise::Vec3& at, float& x, f
 }
 
 // The same from the rendered camera's place, rotation (degrees: pitch x, yaw z) and vertical field of view.
-bool on_screen_by_camera(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y)
+// Also off the window (x or y outside 0..1): the size of a style whose top is above the window's edge.
+bool project_by_camera(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y)
 {
     static const uint64_t coord = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_COORD"),
                           rot = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_ROT"),
@@ -197,7 +200,29 @@ bool on_screen_by_camera(const vise::Host& host, const vise::Vec3& at, float asp
     const float ndc_y = (dx * ux + dy * uy + dz * uz) * scale / ahead;
     x = 0.5f + ndc_x * 0.5f;
     y = 0.5f - ndc_y * 0.5f;
-    return x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f;
+    return true;
+}
+
+bool on_screen_by_camera(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y)
+{
+    return project_by_camera(host, at, aspect, x, y) && x >= 0.0f && x <= 1.0f && y >= 0.0f && y <= 1.0f;
+}
+
+// For the log line of a style not placed: the point and the rendered camera.
+void describe_place(const vise::Host& host, const vise::Vec3& at, Placing& p)
+{
+    static const uint64_t coord = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_COORD"),
+                          rot = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_ROT"),
+                          fov = native_of(host, "CAMERA::GET_FINAL_RENDERED_CAM_FOV");
+    vise::NativeCall c, r, f;
+    r.push_i32(2);
+    const bool camera = coord && rot && fov && invoke_marked(host, "styles", coord, c) == VISE_OK &&
+                        invoke_marked(host, "styles", rot, r) == VISE_OK &&
+                        invoke_marked(host, "styles", fov, f) == VISE_OK;
+    const vise::Vec3 eye = camera ? c.return_vec3() : vise::Vec3{}, angles = camera ? r.return_vec3() : vise::Vec3{};
+    std::snprintf(p.detail, sizeof p.detail,
+                  "; style at %.2f %.2f %.2f, camera at %.2f %.2f %.2f turned %.1f %.1f %.1f, fov %.1f", at.x, at.y,
+                  at.z, eye.x, eye.y, eye.z, angles.x, angles.y, angles.z, camera ? f.return_f32() : 0.0f);
 }
 
 bool on_screen(const vise::Host& host, const vise::Vec3& at, float aspect, float& x, float& y, Placing& p)
@@ -211,6 +236,22 @@ bool on_screen(const vise::Host& host, const vise::Vec3& at, float aspect, float
         return true;
     }
     p.failed = "the style's place could not be put on the screen";
+    describe_place(host, at, p);
+    return false;
+}
+
+// How far `metres` above the style's middle is on the window, in window heights. The top may be above the window's
+// edge when the camera is close (dev.2492 round, the barber's close camera on the lead): then the point as far
+// below, then the camera's projection, which also gives points off the window.
+bool size_on_screen(const vise::Host& host, const vise::Vec3& middle, float metres, float aspect, float y, float& size)
+{
+    float ox = 0.0f, oy = 0.0f;
+    if (on_screen_by_game(host, {middle.x, middle.y, middle.z + metres}, ox, oy) ||
+        on_screen_by_game(host, {middle.x, middle.y, middle.z - metres}, ox, oy) ||
+        project_by_camera(host, {middle.x, middle.y, middle.z + metres}, aspect, ox, oy)) {
+        size = std::fabs(y - oy);
+        return true;
+    }
     return false;
 }
 
@@ -229,13 +270,17 @@ bool picture_area(const vise::Host& host, EntityHandle ped, Framing framing, REC
     if (framing != Framing::Body) {
         const float aspect = static_cast<float>(width) / static_cast<float>(height);
         vise::Vec3 middle{};
-        float metres = 0.0f, x = 0.0f, y = 0.0f, top_x = 0.0f, top_y = 0.0f;
-        if (!style_spot(host, ped, framing, middle, metres, p) || !on_screen(host, middle, aspect, x, y, p) ||
-            !on_screen(host, {middle.x, middle.y, middle.z + metres}, aspect, top_x, top_y, p))
+        float metres = 0.0f, x = 0.0f, y = 0.0f, size = 0.0f;
+        if (!style_spot(host, ped, framing, middle, metres, p) || !on_screen(host, middle, aspect, x, y, p))
             return false;
+        if (!size_on_screen(host, middle, metres, aspect, y, size)) {
+            p.failed = "the style's size on the screen is not known";
+            describe_place(host, middle, p);
+            return false;
+        }
         p.x = x;
         p.y = y;
-        half = std::lround(std::fabs(y - top_y) * height);
+        half = std::lround(size * height);
         if (half < 32) {
             p.failed = "the style is too small on the screen";
             return false;
@@ -340,7 +385,7 @@ void take_picture(const vise::Host& host, uint32_t tile, EntityHandle ped)
     if (!picture_area(host, ped, framing, area, placing)) {
         static int lines = 0;
         if (lines++ < 30)
-            log_pictures("style pictures: no picture of %08X: %s", tile, placing.failed);
+            log_pictures("style pictures: no picture of %08X: %s%s", tile, placing.failed, placing.detail);
         return;
     }
     const char* how = framing == Framing::Body ? "the middle of the window" : "around the style";
