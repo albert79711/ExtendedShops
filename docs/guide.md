@@ -503,7 +503,7 @@ Changes in the ini are read at the next game start.
 | `remove_alert` | 0 | In test: the message after a removal is the game's alert screen with a button instead of a message card |
 | `logo` | 1 | Tiles of NPC styles show `logo.png` |
 | `mod_symbol` | 0 | Lays `symbol.png` over the logo's bottom right corner |
-| `style_pictures` | 0 | Test: a picture of an NPC style is taken when a shop shows it on your character and shown on its tile instead of the logo (kept in `cache\pictures\`, game in a window or borderless window) |
+| `tile_numbers` | 1 | Tiles of the mod's styles show their place in the tab in the bottom right corner |
 | `random_beard` | 0 | Random look also gives Jason a random beard with a random colour |
 | `start_message` | 1 | A message a few seconds after loading that says the mod is loaded (not on the first start, when the setup opens) |
 | `ready_message` | 1 | With `preload_npc_outfits=1`: a second message once all NPC styles are loaded |
@@ -529,7 +529,7 @@ Changes in the ini are read at the next game start.
 | `auto_update` | 0 | 1: a newer release's Setup is downloaded at game start and checked against GitHub's SHA-256. It is installed only when you pick **Install when the game closes** (mod window > Settings > Updates) |
 | `pause_icon` | 1 | The ExtendedShops row in the pause menu shows the mod's logo |
 | `tattoo_hair` | 1 | The Head & Neck previews of the mod's tattoos and piercings can tie the hair back |
-| `logo_size` | 75 | Size of the logo on the tiles, in percent |
+| `logo_size` | 100 | Size of the logo on the tiles, in percent |
 | `npc_outfit_keep_seconds`, `npc_outfits_max` | 90, 60 | How long an NPC outfit stays loaded after its styles were last shown, and how many at most |
 
 Section `[Random]` holds what the random look panel sets (style, loop time, sound volume, categories, the controller
@@ -923,7 +923,6 @@ scripts in `tools/`).
 | `process_end.cpp` | Tells a normal close of the game from a crash (hook on the process end), so converted styles stay on after a close |
 | `log.cpp`, `log_codes.hpp`, `plugin_log_pages.cpp` | The one logger (levels, areas, codes, rotation, summary), its code table, the status and log rows of the Help page |
 | `mod_picture.cpp`, `hud_card.cpp`, `start_message.cpp` | Logo on the tiles, the start message card |
-| `style_pictures.cpp`, `style_picture_capture.cpp`, `picture_pixels.cpp` | Pictures of NPC styles on their tiles (`style_pictures`): taken from the shop's preview, kept as PNG, put into the game's picture store |
 | `game_calls.cpp`, `game_image.cpp`, `game_window.cpp`, `text.cpp`, `title_imports.cpp` | Finding the game image and its imports, calling native handlers directly, the game's window, text conversion |
 | `hook_target.hpp` | What stands where a hook goes: the game's code, another mod's jump with the game's code behind it (hooked over, both run), or an unknown build (left alone) |
 | `hook_code.hpp` | Puts a hook on a game function once its first bytes are checked |
