@@ -181,7 +181,7 @@ before that build.
 - The mod uses this since 1.2.2-dev.981 (`src/fit/face_sets.cpp`): a head kit other than the lead's own (Jason
   `1FFA54DC`, Lucia `144E6EE3`) gets a set of the lead's styles fitted to its face (esconvert `--rig --face --face-own`).
 
-## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2071)
+## Playing as another character (2026-12-18 and 19, 1.2.2-dev.1941 to dev.2311)
 
 - The lead keeps its model, character, inventory and save; only kits change. A character's face is its eyes kit
   (category `EA24B45E`), head kit (`F87BA513`; the leads' heads are `378AD10C`), brows and lashes; its body is the
@@ -201,6 +201,21 @@ before that build.
   by the game from the other garments worn: a T-shirt's model for under a jacket), `+8` model, `+0x40` its layer,
   `+0x60` the zones of other layers it hides, `+0x78` items per detail level. Byte dumps in logs show layer hashes
   reversed.
-- Not known yet: whether the body controls stay after one write when the game builds the look anew, and what sets
-  a character's voice.
+- The look and the save keep the lead's own face and body kits. The game dresses the lead from the inventory after
+  a load and a teleport: a character's kits put into the look itself were gone then. So the own record of each of
+  the lead's kits is built from the character's kit record (`copies_set_lead_aliases`, pairs "own = theirs"). The
+  pairs are kept in `data\play_as.txt` (line `pairs`, only when every kit of the character is in the kit store), so a
+  copy after a hot reload can map the own hashes worn back to their kits.
+- A character's kits leave the kit store with its last ped: `npc_outfit_hold_model` holds the model's first outfit
+  while the character is played.
+- The mark of a big body in a look is the lead's own torso kit. The game swaps a look's entry to the own hash once
+  its kit object is made, so the mark is looked for under both hashes (`rig_of_look`); with the game hash alone every
+  garment made after the torso was drawn unconverted (holes at the straps and the back).
+- After a hot reload the body copies are listed, but not registered for some seconds. A garment asked for in that
+  time gets a placeholder record with its own name (it stays on, drawn as the game has it); a placeholder is never
+  answered from the cache, own hashes of a big-body look are asked as their game kits, and once the copies are
+  registered the look is built anew (`redress_for_registered_copies`, at most three times a minute).
+- The body controls stay after one write: seen over a load, a teleport, a hot reload, a barber and a tattoo studio
+  visit (dev.2235 to dev.2311).
+- Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 

@@ -56,6 +56,8 @@ struct KeptStylesOptions {
     uint32_t tattoo_hair_lucia = 0xBF6FF707u; // Sleek Bun (the High Top Ponytail had strands over the face)
     bool lucia_beards = false; // cross_character + missing_tabs give Lucia the beard tabs: the random look too
     bool play_as_body = true;  // playing as another character takes its body shape and height too
+    // [Developer] play_as_beside_modmee: playing as a character works although Modmee is loaded (test machines)
+    bool play_as_beside_modmee = false;
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and

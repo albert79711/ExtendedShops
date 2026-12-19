@@ -100,6 +100,25 @@ Fn game_fn(Fn hooked, uint32_t rva)
 std::atomic<uint32_t> g_lead_marker{0};
 std::atomic<int> g_lead_body{0};
 std::atomic<bool> g_body_copy_missing{false}; // a look of the lead's big body held a model without a copy
+std::atomic<bool> g_body_copy_waited{false};  // ... or one whose copy was listed and not registered yet
+// The lead plays as a character (copies_set_lead_aliases): a look that asks for one of the lead's own face or body
+// kits gets the character's kit object in its place. The look's list and the save keep the lead's own kits.
+SafeMutex g_alias_mutex;
+std::vector<std::pair<uint32_t, uint32_t>> g_lead_aliases;
+std::atomic<bool> g_has_aliases{false};
+std::atomic<bool> g_aliases_drawn{false}; // false: only looks built before still name them (the way back)
+std::atomic<int> g_alias_rig{0};          // the lead's own body (1 female, 2 male) while it plays as a character
+
+uint32_t lead_alias_of(uint32_t kit)
+{
+    if (!g_has_aliases.load(std::memory_order_relaxed))
+        return 0;
+    std::lock_guard<SafeMutex> g(g_alias_mutex);
+    for (const auto& [own, theirs] : g_lead_aliases)
+        if (own == kit)
+            return theirs;
+    return 0;
+}
 
 // The look's items (u32 count at +0x350, blocks of 16 8-byte entries from +0x358; kind 4 = a kit): what the build
 // makes the kit list from, so a kit put on just now is there before the list names it (round 21: the list still held
@@ -134,13 +153,33 @@ bool look_lists_kit(const uint8_t* look, uint32_t kit)
     return false;
 }
 
+uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
+
+// The lead's own look names no body while it is built. A lead that plays as a character of its own body type has
+// no marker either: the look is known by one of the lead's kits that draw the character, under its game hash or its
+// own hash, and is of the lead's body.
+int rig_of_alias_look(const uint8_t* look)
+{
+    const int rig = g_alias_rig.load(std::memory_order_relaxed);
+    if (!rig || !g_has_aliases.load(std::memory_order_relaxed))
+        return 0;
+    std::lock_guard<SafeMutex> g(g_alias_mutex);
+    for (const auto& [own, theirs] : g_lead_aliases)
+        if (look_lists_kit(look, own) || look_lists_kit(look, own_kit_hash(own, rig)))
+            return rig;
+    return 0;
+}
+
 int rig_of_look(const uint8_t* look)
 {
     const uint64_t key = *reinterpret_cast<const uint64_t*>(look + 0xB0);
     const int rig = key == kFemaleLookKey ? 1 : key == kMaleLookKey ? 2 : 0;
     const int body = g_lead_body.load(std::memory_order_relaxed);
-    if (!body || !look_lists_kit(look, g_lead_marker.load()))
-        return rig;
+    // the marker is one of the lead's own kits while it plays as a character: its entry is swapped for the own kit
+    // of the body once its kit object is made, and the look is still the lead's
+    const uint32_t marker = g_lead_marker.load();
+    if (!body || (!look_lists_kit(look, marker) && !look_lists_kit(look, own_kit_hash(marker, body))))
+        return rig ? rig : rig_of_alias_look(look);
     // developer research (round 21): which body key the lead's look carries with the character's kits on
     static std::atomic<uint64_t> told{0};
     if (told.exchange(key) != key && log_wants(LogLevel::Debug, LogArea::Fit)) {
@@ -153,8 +192,6 @@ int rig_of_look(const uint8_t* look)
     // character's look named one), so the marker alone decides there
     return !rig || base_rig(body) == rig ? body : rig;
 }
-
-uint32_t own_kit_hash(uint32_t kit, int rig) { return kit ^ kOwnKitBits[rig]; }
 
 // ---- own kits ----------------------------------------------------------------------------------------------------
 // A game kit of a body whose parts draw ready copies gets an own record: the game's record with the copies in its
@@ -531,7 +568,11 @@ const uint8_t* game_record(uint32_t store, uint32_t kit)
 // g_own_mutex held. `waiting`: the kit has copies that are not registered yet.
 uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, int rig, int depth, bool* waiting)
 {
-    const uint8_t* const game = game_record(store, kit);
+    // The lead plays as a character: the own record of the lead's kit is made from the character's kit, so the look
+    // draws the character and still names the lead's kit (as an own kit, like every kit that draws copies).
+    const uint32_t alias = depth == 0 ? lead_alias_of(kit) : 0;
+    const uint8_t* const drawn_as = alias ? game_record(store, alias) : nullptr;
+    const uint8_t* const game = drawn_as ? drawn_as : game_record(store, kit);
     if (!game)
         return nullptr;
     const uint64_t key = uint64_t(store) << 40 | uint64_t(rig) << 32 | kit;
@@ -539,7 +580,9 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     OwnKit before;
     if (const auto it = g_own.find(key); it != g_own.end()) {
         const OwnKit& e = it->second;
-        if (e.game == game && e.generation == generation && !std::memcmp(e.seen, game, kRecordSize)) {
+        // a record made while copies were not registered yet is made anew at every ask: it may draw the game's
+        // models, and nothing else says when the last of its copies was registered
+        if (e.game == game && e.generation == generation && !e.waiting && !std::memcmp(e.seen, game, kRecordSize)) {
             if (waiting)
                 *waiting = e.waiting;
             return e.own;
@@ -548,7 +591,26 @@ uint8_t* own_record_locked(const CopyList& list, uint32_t store, uint32_t kit, i
     }
     bool still_waiting = false;
     // made before the entry is written: the base kit's entry may be added meanwhile (the map then moves its entries)
-    uint8_t* const own = make_own_record(list, store, kit, rig, game, before, still_waiting, depth);
+    uint8_t* own = make_own_record(list, store, drawn_as ? alias : kit, rig, game, before, still_waiting, depth);
+    if (drawn_as) {
+        // the character's record as it is where none of its parts draws a copy; it answers for the lead's kit
+        if (!own && (own = lasting_bytes(kRecordSize)) != nullptr)
+            std::memcpy(own, game, kRecordSize);
+        if (own) {
+            const uint32_t own_name = own_kit_hash(kit, rig);
+            std::memcpy(own, &own_name, 4);
+        }
+    }
+    // A garment of a big body whose copies are listed and not registered yet (the first look of this copy of the
+    // mod after a hot reload names the own kit an earlier copy made): the game's record under the own kit's name, so
+    // the garment stays on, drawn as the game holds it until the copies are registered and the look is built anew.
+    // Without it the lookup of the own kit found nothing and the garment was gone (2026-12-19).
+    if (!own && !drawn_as && rig > 2 && still_waiting && (own = lasting_bytes(kRecordSize)) != nullptr) {
+        std::memcpy(own, game, kRecordSize);
+        const uint32_t own_name = own_kit_hash(kit, rig);
+        std::memcpy(own, &own_name, 4);
+        g_body_copy_waited.store(true, std::memory_order_relaxed);
+    }
     OwnKit& e = g_own[key];
     e.game = game;
     e.generation = generation;
@@ -692,8 +754,12 @@ uint32_t own_kit_for(const CopyList& list, uint32_t store, uint32_t kit, int rig
         std::lock_guard<SafeMutex> g(g_own_mutex);
         made = own_record_locked(list, store, kit, rig, 0, &waiting) != nullptr;
     }
-    if (waiting)
+    if (waiting) {
         note_kit_waiting(kit, rig);
+        // a look of the big body drew the game's own garment: play as builds it anew once the copy is registered
+        if (rig > 2)
+            g_body_copy_waited.store(true, std::memory_order_relaxed);
+    }
     if (tell_kit_outcome(kit, rig, made, waiting))
         tell_kit_parts(list, store, kit, rig);
     return made ? own_kit_hash(kit, rig) : 0;
@@ -964,7 +1030,15 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
     // Lucia without its copy, the female hidden head poly across his cheeks, 1.2.2-dev.1965)
     if (t_look && t_look_rig <= 0)
         t_look_rig = rig_of_look(t_look);
-    if (t_look)
+    // A look of a big body built from what the ped wears names the own kits: each is asked as its game kit, so its
+    // own record is made from the copies registered by now (the store may still hold one made while they were not,
+    // which draws the game's models: the holes of 2026-12-19 after a hot reload and after a shop visit).
+    const uint32_t asked = kit;
+    if (t_look && t_look_rig > 2 && game_record(store & 0xFF, kit ^ kOwnKitBits[t_look_rig]))
+        kit ^= kOwnKitBits[t_look_rig];
+    // on the way back from a character the lead's kits are drawn as the game holds them again
+    const bool plain = !g_aliases_drawn.load(std::memory_order_relaxed) && lead_alias_of(kit);
+    if (t_look && !plain)
         if (const CopyList* list = list_now())
             if (t_look_rig > 0)
                 own = own_kit_for(*list, store & 0xFF, kit, t_look_rig);
@@ -985,10 +1059,14 @@ uint64_t detour_fill_kit_object(uint32_t store, uint32_t kit, uint32_t part, uin
             log_write(LogLevel::Debug, LogArea::Fit, nullptr, line);
         }
     }
-    if (!own)
+    if (!own) {
+        if (kit != asked)
+            swap_look_list_entry(t_look, asked, part, kit);
         return g_orig_fill_kit_object(store, kit, part, kit_object);
+    }
     (base_rig(t_look_rig) == 1 ? g_counts.female : g_counts.male).fetch_add(1, std::memory_order_relaxed);
-    swap_look_list_entry(t_look, kit, part, own);
+    if (own != asked)
+        swap_look_list_entry(t_look, asked, part, own);
     return g_orig_fill_kit_object(store, own, part, kit_object);
 }
 
@@ -1130,6 +1208,12 @@ uint32_t copies_game_kit_of(uint32_t kit)
         std::vector<uint64_t> models;
         if (!kit_models(game, models))
             continue;
+        if (copies_parts::lead_alias_of(game))
+            return game; // the lead's kit that draws the character it plays as
+        // a garment of the lead on a big body: its copies are listed only once the body's list is read, which can be
+        // after the first dressing of the new copy; a hash that is a kit of the store under a big body's bits is one
+        if (rig > 2)
+            return game;
         for (uint64_t m : models)
             if (list->copy_rig(m, rig) || stand_in_model(m, base_rig(rig), false, true))
                 return game;
@@ -1139,10 +1223,21 @@ uint32_t copies_game_kit_of(uint32_t kit)
 
 bool copies_take_body_copy_missing() { return copies_parts::g_body_copy_missing.exchange(false); }
 
+bool copies_take_body_copy_waited() { return copies_parts::g_body_copy_waited.exchange(false); }
+
 void copies_set_lead_body(uint32_t marker_kit, int body)
 {
     copies_parts::g_lead_marker.store(body ? marker_kit : 0);
     copies_parts::g_lead_body.store(body > 2 && body < copies_parts::kRigs ? body : 0);
+}
+
+void copies_set_lead_aliases(const std::vector<std::pair<uint32_t, uint32_t>>& aliases, bool drawn, int lead_rig)
+{
+    std::lock_guard<SafeMutex> g(copies_parts::g_alias_mutex);
+    copies_parts::g_lead_aliases = aliases;
+    copies_parts::g_alias_rig.store(aliases.empty() ? 0 : lead_rig);
+    copies_parts::g_has_aliases.store(!aliases.empty());
+    copies_parts::g_aliases_drawn.store(drawn && !aliases.empty());
 }
 
 void copies_show_layers(const std::vector<uint32_t>& layers)

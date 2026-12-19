@@ -55,3 +55,6 @@ feature (`styles/kept_styles_play_as.cpp`) reads the character's face and body k
 them in `data\play_as.txt` and puts them on with the mod's next dressing; the probe ends and deletes its character.
 From then on the look comes back at every dressing of the mod (load, character switch). `look_as_leave.request`
 gives the lead its own face and body back.
+
+The feature rests while Modmee is loaded. On a test machine that has Modmee, `[Developer] play_as_beside_modmee=1`
+(with `developer=1`) lets it work all the same.

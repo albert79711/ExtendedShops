@@ -42,7 +42,7 @@
 namespace es_plugin {
 
 // The version. The release workflow and the installer read it from this line.
-constexpr const char* kVersion = "1.2.2-dev.2471";
+constexpr const char* kVersion = "1.2.2-dev.2491";
 
 std::string g_mod_name = "ExtendedShops", g_removed_text;
 
@@ -72,6 +72,8 @@ bool g_wheel_look = true; // [Developer] wheel_look=0
 
 bool g_makeup_replace = true; // [Developer] makeup_replace=0
 
+bool g_play_as_beside_modmee = false; // [Developer] play_as_beside_modmee=1: see kept_styles_play_as.cpp
+
 bool g_outfit_repair = false; // [Developer] outfit_repair=1: see kept_styles repair_other_characters_outfit
 
 } // namespace
@@ -99,7 +101,8 @@ extshops::KeptStylesOptions kept_options(const extshops::RuleSettings& s)
             g_tattoo_hair_jason,
             g_tattoo_hair_lucia,
             s.enabled && s.cross_character && s.missing_tabs,
-            s.play_as_body};
+            s.play_as_body,
+            s.developer && g_play_as_beside_modmee};
 }
 
 namespace {
@@ -981,6 +984,7 @@ void read_developer_switches()
     extshops::portrait_refresh_configure(GetPrivateProfileIntW(L"Developer", L"wheel_portrait", 1, g_ini.c_str()) != 0,
                                          &log_styles);
     g_outfit_repair = GetPrivateProfileIntW(L"Developer", L"outfit_repair", 0, g_ini.c_str()) != 0;
+    g_play_as_beside_modmee = GetPrivateProfileIntW(L"Developer", L"play_as_beside_modmee", 0, g_ini.c_str()) != 0;
 }
 
 void load_catalog()
@@ -1028,6 +1032,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
     // dev.2141 (Nico 12-19: shop tiles as a grid): the whole menu trees, read only, to find the shop's tile row
     const bool trees = s.developer && GetPrivateProfileIntW(L"Developer", L"ui_trees", 1, g_ini.c_str()) != 0;
     extshops::shop_layout_configure(trees ? extshops::mod_place(extshops::ModPlace::Dev) : std::wstring());
+    extshops::tile_row_configure(
+        trees, s.developer && GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) != 0);
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;

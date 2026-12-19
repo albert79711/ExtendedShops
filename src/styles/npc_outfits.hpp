@@ -47,6 +47,10 @@ void npc_outfit_wanted(uint32_t kit);
 // The same for the style a shop previews (the tile the player is on): its outfit is asked for before the others.
 void npc_outfit_wanted_first(uint32_t kit);
 
+// A character the lead plays as: the first outfit of its model is asked for and held for the session, so that its
+// face and body kits stay in the kit store without the character around. Script thread.
+void npc_outfit_hold_model(uint64_t model);
+
 // Where the mod keeps its files (held_outfits.txt). Before the first tick.
 void npc_outfits_configure(const std::wstring& dir);
 // From the plugin tick (game script thread).

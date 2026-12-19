@@ -159,6 +159,16 @@ std::atomic<uint8_t> g_holding[std::size(kNpcKitModels)];
 std::atomic<uint8_t> g_first[std::size(kNpcKitModels)];
 std::wstring g_dir; // the mod's folder (held_outfits.txt)
 
+// Script thread only: whole characters held for the session (npc_outfit_hold_model), in no table of the mod.
+struct HeldCharacter {
+    uint64_t model = 0;
+    Request request{};
+    bool held = false;
+    int asks = 0;
+    uint64_t asked_ms = 0;
+};
+std::vector<HeldCharacter> g_characters;
+
 void hold_request(size_t i, const Request& taken)
 {
     g_held[i].push_back(taken);
@@ -583,7 +593,36 @@ void give_back_what_the_last_copy_held(void (*log)(const std::string&))
             " outfit requests of the mod's last copy (hot reload) given back to the game");
 }
 
+// The outfits of the characters a lead plays as: asked for until the game takes the request, a few times at most.
+void ask_for_held_characters(uintptr_t base, uint64_t now_ms, void (*log)(const std::string&))
+{
+    for (HeldCharacter& c : g_characters) {
+        if (c.held || c.asks >= kMostAsksPerModel || now_ms - c.asked_ms < 2000)
+            continue;
+        c.asked_ms = now_ms;
+        ++c.asks;
+        c.held = request_outfit(base, c.model, &c.request);
+        if (log && (c.held || c.asks == kMostAsksPerModel)) {
+            char line[160];
+            std::snprintf(line, sizeof line, "NPC outfits: the outfit of character model %016llX %s",
+                          static_cast<unsigned long long>(c.model),
+                          c.held ? "is asked for and held for the session" : "is not taken by the game");
+            log(line);
+        }
+    }
+}
+
 } // namespace
+
+void npc_outfit_hold_model(uint64_t model)
+{
+    for (const HeldCharacter& c : g_characters)
+        if (c.model == model)
+            return;
+    HeldCharacter c;
+    c.model = model;
+    g_characters.push_back(c);
+}
 
 void npc_outfits_configure(const std::wstring& dir) { g_dir = dir; }
 
@@ -594,6 +633,8 @@ void npc_outfits_shutdown()
     size_t requests = 0;
     for (const auto& h : g_held)
         requests += h.size();
+    for (const HeldCharacter& c : g_characters)
+        requests += c.held ? 1 : 0;
     if (!requests) {
         DeleteFileW(held_file().c_str());
         return;
@@ -605,6 +646,9 @@ void npc_outfits_shutdown()
     for (const auto& h : g_held)
         for (const Request& r : h)
             std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(r.lo), r.hi);
+    for (const HeldCharacter& c : g_characters)
+        if (c.held)
+            std::fprintf(f, "%016llX %08X\n", static_cast<unsigned long long>(c.request.lo), c.request.hi);
     put_new_version(f, held_file());
 }
 
@@ -616,7 +660,7 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
     static int asks[kModels];
     static size_t last_count = SIZE_MAX, last_face = SIZE_MAX;
     static TabLoad tab_load;
-    if ((!wishes.all && !wishes.face_tattoos) || !base || code_ok == 0)
+    if (!base || code_ok == 0 || (!wishes.all && !wishes.face_tattoos && g_characters.empty()))
         return;
     if (code_ok < 0) {
         code_ok = code_matches(base, kModelInfoRva, kModelInfoCode, sizeof kModelInfoCode) &&
@@ -635,6 +679,9 @@ void npc_outfits_tick(uintptr_t base, double dt, NpcOutfitWishes wishes, void (*
         give_back_what_the_last_copy_held(log);
     }
     const uint64_t now_ms = GetTickCount64();
+    ask_for_held_characters(base, now_ms, log);
+    if (!wishes.all && !wishes.face_tattoos)
+        return;
     clock += dt;
     since_check += dt;
     ask_for_kept_styles_first(base, dt, clock, now_ms, wishes, log);

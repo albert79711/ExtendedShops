@@ -22,6 +22,7 @@
 #include <atomic>
 #include <cstdio>
 #include <cstring>
+#include <algorithm>
 #include <set>
 
 namespace extshops::copies_parts {
@@ -126,17 +127,21 @@ void take_run_lines(DWORD code)
             }
         fclose(f);
     }
+    const std::vector<std::string> before = listed_lines();
     const bool is_new = GetFileAttributesW(wide(body_dir() + "body_copies.txt").c_str()) == INVALID_FILE_ATTRIBUTES;
     if (FILE* f = fopen((body_dir() + "body_copies.txt").c_str(), "a")) {
         if (is_new)
             fprintf(f, "%s\n", kBodyFitHeader);
         for (const std::vector<std::string>* lines : {&added, &none})
             for (const std::string& line : *lines)
-                fputs(line.c_str(), f);
+                if (std::find(before.begin(), before.end(), line) == before.end())
+                    fputs(line.c_str(), f);
         fclose(f);
     }
-    // a run that was cut off told nothing about some models: they are asked for again at the next event
+    // a run that was cut off told nothing about some models: they are asked for again at the next event. What the
+    // list held before stays tried (dev.2073 test: forgotten, every run asked for all models again, without end).
     std::erase_if(g_tried, [&](const std::pair<uint64_t, int>& t) { return t.second == g_run.body; });
+    note_tried(before);
     note_tried(added);
     note_tried(none);
     copies_add_lines(added);
@@ -189,6 +194,18 @@ int copies_big_body_of_kit(uint32_t kit)
         for (uint64_t m : models)
             if (m == kBigFemaleTorso || m == kBigMaleTorso)
                 return m == kBigFemaleTorso ? 3 : 4;
+    // developer research: what a body kit draws that is of no big body known here (said twice per kit)
+    static std::atomic<int> told{0};
+    if (log_wants(LogLevel::Debug, LogArea::Fit) && told.fetch_add(1) < 16) {
+        char text[24];
+        std::snprintf(text, sizeof text, "%08X", kit);
+        std::string line = std::string("dev: copies: kit ") + text + " is of no big body, it draws";
+        for (uint64_t m : models) {
+            std::snprintf(text, sizeof text, " %016llX", static_cast<unsigned long long>(m));
+            line += text;
+        }
+        log_write(LogLevel::Debug, LogArea::Fit, nullptr, line.c_str());
+    }
     return 0;
 }
 
