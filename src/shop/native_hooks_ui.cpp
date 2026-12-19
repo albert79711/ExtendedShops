@@ -318,8 +318,10 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
     const GameCallMark mark("shop hook", "detour_layout_parse_pause");
     // The parser calls itself for nested lists: only the outermost call's tree is the whole screen.
     static thread_local int depth = 0;
-    if (depth == 0)
+    if (depth == 0) {
+        tile_row_note_outer_call(parser, destination);
         shop_layout_research(element);
+    }
     tile_row_before_parse(element);
     pause_icon_before_parse(element);
     pause_research(element, false);
