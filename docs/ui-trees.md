@@ -70,6 +70,12 @@ mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it 
 written. Once changed, the row keeps the change until the game restarts, also with `tile_grid_test=0`.
 The menu is read at every shop visit, so the switch takes effect at the next visit.
 
+**Switching list and grid in an open shop (research):** the layout is read only when a shop opens (browsing tabs and
+tiles reads nothing), so a switch needs the menu screen built anew. To find out whether that can happen while the
+shop, its own ped and its camera stay, the parse that holds the tile row writes one Debug line per shop open to
+`logs\ui.log`: `dev: menu with the tile row built on thread N, parser vtable ..., destination vtable ..., callers ...`
+(game offsets `+RVA`; the vtables with their first six slots). It needs `tile_grid_test` or the tile row dump on.
+
 **Crash of 1.2.2-dev.2261 and the fix:** the first test only changed the panel and stopped the game (breakpoint
 exception) inside the layout parse. The attribute records (`attrs @...`, 24 bytes: name, value, kind in the low byte
 of the third word: 2 a decimal number, 3 yes/no) carry no hash, so the type comes from its text; elements are matched

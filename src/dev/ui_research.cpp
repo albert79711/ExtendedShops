@@ -1240,6 +1240,68 @@ void tile_row_configure(bool dump, int grid_test, int grid_width, int grid_heigh
     g_tile_grid_test = grid_test;
 }
 
+namespace {
+// The outermost parser call of this thread, for the line of the call that holds the tile row.
+struct OuterParseCall {
+    void* frames[24]{};
+    unsigned short count = 0;
+    void* parser = nullptr;
+    void* destination = nullptr;
+    bool told = false;
+};
+thread_local OuterParseCall t_outer_call;
+
+// An address as "+rva" in the game, else as an absolute one.
+std::string game_offset(uintptr_t at)
+{
+    static const uintptr_t base = find_game_image();
+    char text[24];
+    if (base && at >= base && at - base < 0x10000000u)
+        std::snprintf(text, sizeof text, " +%llX", static_cast<unsigned long long>(at - base));
+    else
+        std::snprintf(text, sizeof text, " %llX", static_cast<unsigned long long>(at));
+    return text;
+}
+
+// The first entries of the vtable of `object`, as game offsets.
+std::string vtable_text(const void* object)
+{
+    uintptr_t table = 0;
+    if (!rd(object, &table, sizeof table) || !table)
+        return " (none)";
+    uintptr_t slots[6]{};
+    if (!rd(reinterpret_cast<const void*>(table), slots, sizeof slots))
+        return game_offset(table) + " (slots not readable)";
+    std::string text = game_offset(table) + " slots";
+    for (const uintptr_t slot : slots)
+        text += game_offset(slot);
+    return text;
+}
+
+void tell_outer_call()
+{
+    OuterParseCall& c = t_outer_call;
+    if (c.told)
+        return;
+    c.told = true;
+    std::string line = "dev: menu with the tile row built on thread " + std::to_string(GetCurrentThreadId()) +
+                       ", parser vtable" + vtable_text(c.parser) + ", destination vtable" + vtable_text(c.destination) +
+                       ", callers";
+    for (unsigned short i = 0; i < c.count; ++i)
+        line += game_offset(reinterpret_cast<uintptr_t>(c.frames[i]));
+    log_debug(LogArea::Ui, line);
+}
+} // namespace
+
+void tile_row_note_outer_call(void* parser, void* destination)
+{
+    OuterParseCall& c = t_outer_call;
+    c.count = RtlCaptureStackBackTrace(2, 24, c.frames, nullptr);
+    c.parser = parser;
+    c.destination = destination;
+    c.told = false;
+}
+
 void tile_row_before_parse(void* element)
 {
     if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
@@ -1257,6 +1319,7 @@ void tile_row_before_parse(void* element)
     const void* const panel = scroll ? item_named(child_called(scroll, "Children"), "SP_List") : nullptr;
     if (!panel)
         return;
+    tell_outer_call();
     std::lock_guard<SafeMutex> g(g_tile_row_mutex);
     if (g_tile_row_dump.load() && g_tile_row_lines < 6) {
         std::string f;
