@@ -1037,7 +1037,8 @@ void configure_layout_research(const extshops::RuleSettings& s)
         trees,
         s.developer ? static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_test", 0, g_ini.c_str()) & 63)
                     : 0,
-        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())));
+        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_width", 0, g_ini.c_str())),
+        static_cast<int>(GetPrivateProfileIntW(L"Developer", L"tile_grid_height", 0, g_ini.c_str())));
     // The mod's pause row shows the mod's logo instead of the Settings icon
     const bool icon = GetPrivateProfileIntW(L"ExtendedShops", L"pause_icon", 1, g_ini.c_str()) != 0;
     g_pause_return = GetPrivateProfileIntW(L"Developer", L"pause_return", 0, g_ini.c_str()) != 0;
