@@ -62,10 +62,34 @@ def releases(changelog):
     return found
 
 
+DETAILS = re.compile(r"<details><summary>(.*?)</summary>(.*?)(?:</details>|$)", re.S)
+
+
+def joined_details(markdown):
+    """A changelog item "- <details><summary>short</summary>" with its indented explanation lines as one line."""
+    out = []
+    for line in markdown.splitlines():
+        if out and "<details>" in out[-1] and "</details>" not in out[-1] and line.startswith("  "):
+            out[-1] += " " + line.strip()
+        else:
+            out.append(line)
+    return out
+
+
+def item_html(text):
+    """A list item; a <details> item becomes its short text with the explanation folded under it."""
+    found = DETAILS.search(text)
+    if not found:
+        return inline_markdown(text)
+    explanation = re.sub(r"</?(?:sub|i|em)>", "", found.group(2)).strip()
+    return (f'<details><summary class="cursor-pointer select-none">{inline_markdown(found.group(1))}'
+            f'</summary><p class="mt-0.5 text-xs italic text-zinc-500">{inline_markdown(explanation)}</p></details>')
+
+
 def notes_html(markdown):
     """A release section's ### groups and (nested) bullets as HTML."""
     out, depth = [], 0
-    for line in markdown.splitlines():
+    for line in joined_details(markdown):
         if not line.strip() or line.startswith("Restart needed"):
             continue
         if line.startswith("### "):
@@ -85,7 +109,7 @@ def notes_html(markdown):
         while depth > level:
             out.append("</ul>")
             depth -= 1
-        out.append(f"<li>{inline_markdown(bullet.group(2))}</li>")
+        out.append(f"<li>{item_html(bullet.group(2))}</li>")
     out.append("</ul>" * depth)
     return "\n".join(out)
 

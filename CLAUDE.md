@@ -108,8 +108,9 @@ when the work touches one of them.
 - `kVersion` between releases is `X.Y.Z-dev.N`; every change that ships raises N by one (docs, CI, tools only: no).
   Merge the newest `main` first; numbers only go up (SemVer order, `game/semver.hpp`). Releases only when the
   maintainer says so.
-- What a player notices: one short line under `## [Unreleased]` in `docs/CHANGELOG.md` (patch-notes form, see
-  maintaining.md). A new setting, log code, area or file the mod writes: its line in the guide, `docs/logging.md` or
+- What a player notices: an entry of a few words under `## [Unreleased]` in `docs/CHANGELOG.md`, an explanation
+  folded under it where needed; related entries grouped, duplicates merged (patch-notes form, see maintaining.md). A new setting, log code, area or file
+  the mod writes: its line in the guide, `docs/logging.md` or
   `docs/notes/log-codes.md`.
   README and guide in both languages change together; never edit the wiki.
 - Converter changes raise `CONVERTER_BUILD` (and `RULES_*` / `FIXES`) in `tools/esconvert/src/main.rs`.

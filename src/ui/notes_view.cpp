@@ -246,6 +246,13 @@ void draw_list_item(Ctx& c, const MarkdownBlock& b, int x0, int x1)
     c.y += flow(c, b.spans, left, x1, c.y, kBody, false, kText) + c.u * 4 / 10;
 }
 
+// The explanation under a list item: smaller, in italics and muted, under the item's text.
+void draw_note(Ctx& c, const MarkdownBlock& b, int x0, int x1)
+{
+    const int left = x0 + c.u * 32 / 10 * (b.level + 1);
+    c.y += flow(c, b.spans, left, x1, c.y, kBody * 8 / 10, false, kMuted) + c.u * 4 / 10;
+}
+
 void draw_code(Ctx& c, const MarkdownBlock& b, int x0, int x1)
 {
     HFONT f = c.fonts.get(kBody * 85 / 100, false, false, false, true);
@@ -383,6 +390,9 @@ int draw_markdown(HDC dc, int u, const RECT& area, int scroll, const std::vector
         case MarkdownKind::ListItem:
             draw_list_item(c, b, x0, x1);
             break;
+        case MarkdownKind::Note:
+            draw_note(c, b, x0, x1);
+            break;
         case MarkdownKind::Code:
             draw_code(c, b, x0, x1);
             break;
@@ -399,7 +409,10 @@ int draw_markdown(HDC dc, int u, const RECT& area, int scroll, const std::vector
             break;
         }
         // a list ends: the space of a paragraph before what follows
-        if (b.kind == MarkdownKind::ListItem && (&b == &doc.back() || (&b + 1)->kind != MarkdownKind::ListItem))
+        const auto in_list = [](const MarkdownBlock& m) {
+            return m.kind == MarkdownKind::ListItem || m.kind == MarkdownKind::Note;
+        };
+        if (in_list(b) && (&b == &doc.back() || !in_list(*(&b + 1))))
             c.y += u * 12 / 10;
         first = false;
     }

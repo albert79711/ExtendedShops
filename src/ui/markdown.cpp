@@ -146,6 +146,21 @@ void parse_into(const std::string& s, unsigned style, MarkdownLine& out)
     flush();
 }
 
+// "<details><summary>short</summary>explanation</details>": the short text and the explanation (tags are left
+// in; the inline parser drops them). False when the text is not such an item.
+bool split_details(const std::string& text, std::string& summary, std::string& explanation)
+{
+    const size_t open = text.find("<summary>");
+    const size_t shut = text.find("</summary>");
+    if (text.find("<details>") == std::string::npos || open == std::string::npos || shut == std::string::npos ||
+        shut < open)
+        return false;
+    summary = trim(text.substr(open + 9, shut - open - 9));
+    const size_t end = text.find("</details>", shut);
+    explanation = trim(text.substr(shut + 10, end == std::string::npos ? std::string::npos : end - shut - 10));
+    return true;
+}
+
 bool is_rule(const std::string& t)
 {
     if (t.size() < 3)
@@ -254,6 +269,20 @@ std::vector<MarkdownBlock> parse_markdown(const std::string& text)
     std::string para; // the paragraph, list item or quote being collected
     MarkdownBlock* open = nullptr;
     auto close = [&] {
+        std::string summary, explanation;
+        if (open && open->kind == MarkdownKind::ListItem && split_details(para, summary, explanation)) {
+            open->spans = parse_inline_markdown(summary);
+            if (!explanation.empty()) {
+                MarkdownBlock note;
+                note.kind = MarkdownKind::Note;
+                note.level = open->level;
+                parse_into(explanation, kSpanItalic, note.spans);
+                out.push_back(note);
+            }
+            open = nullptr;
+            para.clear();
+            return;
+        }
         if (open && !para.empty())
             open->spans = parse_inline_markdown(para);
         if (open && para.empty() && open->kind == MarkdownKind::Paragraph)

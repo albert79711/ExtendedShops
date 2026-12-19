@@ -30,7 +30,9 @@ struct MarkdownSpan {
 };
 using MarkdownLine = std::vector<MarkdownSpan>;
 
-enum class MarkdownKind : unsigned char { Heading, Paragraph, ListItem, Code, Table, Quote, Rule };
+// Note: the explanation under a list item written as <details><summary>short</summary>explanation</details>
+// (the changelog's form, Nico 2026-12-19): shown smaller and in italics under the item, at the item's depth.
+enum class MarkdownKind : unsigned char { Heading, Paragraph, ListItem, Code, Table, Quote, Rule, Note };
 
 struct MarkdownBlock {
     MarkdownKind kind = MarkdownKind::Paragraph;

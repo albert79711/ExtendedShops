@@ -174,12 +174,20 @@ std::string json_text(const std::string& body, const char* key)
 
 namespace {
 
-// "**bold**", "`code`" and "[text](link)" as plain text.
+// "**bold**", "`code`", "[text](link)" and HTML tags (<details><summary>) as plain text.
 std::string without_markup(const std::string& line)
 {
     std::string out;
     for (size_t i = 0; i < line.size(); ++i) {
         const char c = line[i];
+        if (c == '<' && i + 1 < line.size() &&
+            (std::isalpha(static_cast<unsigned char>(line[i + 1])) || line[i + 1] == '/')) {
+            const size_t end = line.find('>', i);
+            if (end != std::string::npos) {
+                i = end;
+                continue;
+            }
+        }
         const bool italic = c == '_' && (i == 0 || i + 1 == line.size() || line[i - 1] == ' ' || line[i + 1] == ' ');
         if (c == '*' || c == '`' || italic)
             continue;
@@ -231,7 +239,7 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
         paragraph.clear();
         indent.clear();
     };
-    bool in_comment = false, in_code = false;
+    bool in_comment = false, in_code = false, in_details = false; // a <details> explanation: only its short text shows
     size_t at = 0;
     while (at <= markdown.size()) {
         size_t nl = markdown.find('\n', at);
@@ -255,6 +263,10 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
             in_comment = line.find("-->") == std::string::npos;
             continue;
         }
+        if (in_details) {
+            in_details = line.find("</details>") == std::string::npos;
+            continue;
+        }
         const size_t lead = line.find_first_not_of(' ');
         if (lead == std::string::npos || line[lead] == '|' || line.compare(lead, 2, "![") == 0 || line[lead] == '<') {
             flush();
@@ -273,6 +285,7 @@ std::vector<std::string> release_notes_lines(const std::string& markdown, size_t
             const std::string nest(lead, ' ');
             paragraph = nest + "\xE2\x80\xA2 " + text.substr(2);
             indent = nest + "   ";
+            in_details = line.find("<details>") != std::string::npos && line.find("</details>") == std::string::npos;
         } else if (paragraph.empty()) {
             paragraph = text;
         } else {

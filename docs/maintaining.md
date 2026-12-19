@@ -21,9 +21,14 @@ version, the README, the guide, the wiki, the mod's page, the pictures or the li
 - What a player notices goes under `## [Unreleased]` in `docs/CHANGELOG.md`, written like game patch notes
   (Nico 2026-12-15, the 1.1.0 section is the model): groups by area, `### General`, `### Shops`, `### Mod Menu`,
   `### Updates and Setup` (a new area only when none fits), then `### Bug Fixes` with bold area bullets and the fixes
-  indented under them ("Fixed ..."). One short, factual line per change, no catchy names or slogans, no causes,
-  numbers only where they matter: the game shows the notes full screen and a player skims them; details belong in the
-  guide. A fix of a bug that only a test build ever had is not listed. Each section opens with
+  indented under them ("Fixed ..."). Each entry is a few factual words, no catchy names or slogans; where it needs
+  more, the explanation is folded under it, smaller and in italics (Nico 2026-12-19):
+  `- <details><summary>Short</summary>`, then `  <sub><i>Explanation.</i></sub>` and `  </details>` on their own
+  indented lines (plain text inside, no Markdown links). GitHub folds it, the game's changelog window shows the
+  explanation small under the entry (`ui/markdown.cpp`), the page folds it (`tools/build_site.py`), the update
+  notice shows only the short text. Related entries go under one heading as one entry, duplicates are merged: a player
+  skims the notes; details belong in the guide. A fix of a bug that only a test build ever had is not listed. Each
+  section opens with
   `### Highlights`, three to six short lines of what matters most; keep it current with each entry. No emojis.
   Under the Highlights stands `Restart needed: yes` or `no`: whether the update can be swapped in by hot reload
   (no: only code that hot reload hands over; yes: new shop tabs or menu entries, game data, the converter, anything

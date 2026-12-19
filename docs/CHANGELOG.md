@@ -11,167 +11,200 @@ entry of their own: what they change waits under [Unreleased] for the next relea
 
 ### Highlights
 
-- No bald preview on the first NPC hairstyle looked at
-- "Loading hairstyle..." notice while an NPC hairstyle loads for its preview
-- Less stutter in shop tabs
-- Styles can be fitted to the body without the game running: after the install or later with ExtendedShops Converter
-- NPC hairstyles, beards and piercings fit a face that another mod (e.g. Modmee) gives Jason or Lucia
-- 32 new two-tone Grillz in the studio: gold with coloured stones, and white with gold stones
-- The brows and lashes of all NPCs at the barber, in the Brows and Lashes tabs
-- New mod menu with the game visible in the middle; Ctrl+M or R3 + D-pad right opens it anywhere
+- New mod menu: game visible in the middle, opens anywhere with Ctrl+M or R3 + D-pad right
+- Styles can be fitted without the game: in the Setup or with ExtendedShops Converter
+- NPC hairstyles, beards and piercings fit faces from other mods such as Modmee
+- Brows and lashes of all NPCs at the barber
+- 32 new two-tone grillz
+- Less stutter in shop tabs, no bald first preview
 
 Restart needed: yes
 
 ### Fitting Styles
 
-- The Setup offers to fit the styles right after the install, with progress and the time left
-- ExtendedShops Converter.exe in the mod's converter folder (or a double click on esconvert.exe) opens the same page later
-- The fitting message in the game shows a spinner and the time left
-- Fitting does the quick styles first, so many styles are ready early
-- Styles you wear or look at in a shop are fitted first, in a few seconds
-- Fitting pauses while you are in a shop and goes on when you leave
-- Starting the game during the fitting is fine: the game takes it over where it stopped
-- A fitting that stands still for 15 minutes is started again, also in ExtendedShops Converter and for other mods' faces
-- The fitting count never goes past its total
-- Faces another mod gave Jason or Lucia are listed there too, so their styles can be fitted before playing
-- A face from another mod: the mod asks once whether to fit the styles to it, then does it in the background;
-  the new Faces page of the mod menu lists every face, its state and a start
-- Styles fitted to a new face are worn as soon as each is done, not only at the end; a shop tile says when its
-  style is not fitted to the face you wear yet
-- Shop previews keep their hairstyles while a face's styles are being fitted (the new shapes come once you leave)
-- A face's fitting that ends during a mod update is no longer started again
-- The face fitting names the character picked in Protagonist Swap (e.g. "for Raul")
-- Make-up and nails another mod put on you are no longer taken off in a shop
-- A style reported in a shop while you wear another mod's face is fitted again to that face
-- Toenail previews no longer show the feet in the floor when another mod makes you taller
-- Bought styles go back on when a swap mod (e.g. Protagonist Swap) gives Jason or Lucia another character's look
-- After a swap, the game's hairstyle, make-up and other styles you wore go onto the new character too
-- A remove tile no longer gives you the hairstyle of a character you played before with a swap mod
-- With a swap mod, the remove tiles give the played character their own hairstyle, beard and make-up back
-- Only looking at a remove tile no longer leaves you without your bought NPC hairstyle after the shop
-- NPC hairstyles with a fitted copy no longer say "Not fitted to this body yet" in the shop
-- Fitted styles now come only from each character's own copy: NPCs nearby keep their styles while you shop, and
-  Jason and Lucia can wear the same style at the same time everywhere
-- Brows and lashes made for Lucia show Jason's own on him (and the other way round) without changing them on NPCs
-- A crash while a fitted style loads no longer switches fitted styles off; the log notes it
-- Piercings fit a face that another mod gives Jason or Lucia
-- When the mod does not find the game folder, fitting asks you to pick it in a folder window and starts
-  right after; the Conversion page can change it later
+- <details><summary>Styles can be fitted without the game running</summary>
+  <sub><i>The Setup offers it right after the install; ExtendedShops Converter.exe in the mod's converter folder (or a
+  double click on esconvert.exe) opens it later. Starting the game meanwhile is fine: it takes over where fitting
+  stopped.</i></sub>
+  </details>
+- <details><summary>Worn and looked-at styles are fitted first</summary>
+  <sub><i>Styles you wear or look at in a shop are fitted in a few seconds, then the quick ones. Fitting pauses while
+  you are in a shop. The game's message shows a spinner and the time left.</i></sub>
+  </details>
+- <details><summary>Styles are fitted to faces from other mods</summary>
+  <sub><i>The mod asks once whether to fit the styles to a new face, then fits them in the background; each style is
+  worn as soon as it is done. The Setup and the converter can fit them before playing. The Faces page under
+  Conversion lists every face, its state and a start.</i></sub>
+  </details>
+- <details><summary>Fitting asks for the game folder if not found</summary>
+  <sub><i>When the mod does not find the game folder, it asks for it in a folder window; the Conversion page can
+  change it.</i></sub>
+  </details>
+- <details><summary>Fitted styles come only from each character's copy</summary>
+  <sub><i>NPCs nearby keep their styles while you shop.</i></sub>
+  </details>
+- <details><summary>A crash no longer switches fitted styles off</summary>
+  <sub><i>Fitted styles are no longer switched off; the log notes it.</i></sub>
+  </details>
 
 ### Shops
 
-- <details><summary>Pictures of NPC styles on their tiles (test, off by default)</summary>
-
-  <sub><i>Setting "Pictures of NPC styles on their tiles". When a shop shows an NPC style on your character, the mod
-  takes a picture of it and shows it on the style's tile instead of the logo. The mod menu can step through a shop tab
-  to take all of its pictures. Needs the game in a window or borderless window.</i></sub>
+- <details><summary>Optional pictures of NPC styles on their tiles (test, off by default)</summary>
+  <sub><i>Setting "Pictures of NPC styles on their tiles": the tile shows a picture of the style on your character
+  instead of the logo. The mod menu can take a whole tab's pictures. Needs the game in a window or borderless
+  window.</i></sub>
   </details>
-- The brows and lashes of all NPCs are in the barber: the make-up tab Brow Makeup is now Brows, and Brows and
-  Lashes hold them beside the brow and lash make-ups (one brows and one lashes worn at a time)
-- A notice with a spinner shows while an NPC style loads for its preview
-- A short notice on NPC styles not yet fitted to the played body, as they may look broken until fitted
-- NPC Grillz in the studio show the open mouth with the grill camera
-- Grill colours list only the designs of the character played (the other character's all looked alike)
-- The Piercing Sets tab lists each set once (79 sets were copies of six others and looked the same)
-- Piercing sets that showed nothing in the studio now show their piercings (10 of them were copies of other sets and are gone)
-- NPC piercings that showed black are coloured like the studio's own piercings
-- NPC Grillz 12 is left out: it looked exactly like the grill colour Beige Bejeweled
+- <details><summary>Added the brows and lashes of all NPCs at the barber</summary>
+  <sub><i>At the barber: the make-up tab Brow Makeup is now Brows, and the Brows and Lashes tabs hold them beside the
+  brow and lash make-ups. One brows and one lashes are worn at a time; those made for Lucia show Jason's own on him
+  and the other way round.</i></sub>
+  </details>
+- <details><summary>Added 32 two-tone grillz</summary>
+  <sub><i>Gold with coloured stones, and white with gold stones, in the studio.</i></sub>
+  </details>
+- <details><summary>NPC grillz shown with the grill camera, colours per character</summary>
+  <sub><i>NPC grillz show the open mouth with the grill camera. Grill colours list only the designs of the character
+  played. Every grill shows its own name and its set. NPC Grillz 12 is gone (same as
+  Beige Bejeweled).</i></sub>
+  </details>
+- <details><summary>Notices while a style loads or is not fitted yet</summary>
+  <sub><i>A notice with a spinner while an NPC style loads for its preview; a short notice on styles not yet fitted
+  to the body or face you wear.</i></sub>
+  </details>
+- <details><summary>Piercing Sets tab lists each set once</summary>
+  <sub><i>79 sets were copies of six others.</i></sub>
+  </details>
+- <details><summary>Remove Mod Piercings / Grillz only take off what you wear</summary>
+  <sub><i>Only take off what you wear; owned pieces can be put on again with EQUIP.</i></sub>
+  </details>
+
+### Other Mods
+
+- <details><summary>Bought styles stay on after a swap mod changes the character</summary>
+  <sub><i>With Protagonist Swap and similar mods, bought styles go back on when Jason or Lucia gets another
+  character's look, the styles you wore move to the new character, and the face fitting names the character (e.g.
+  "for Raul").</i></sub>
+  </details>
+- <details><summary>Mod API: other mods can read bought and worn styles</summary>
+  <sub><i>Other mods can ask for style names and kinds, the styles bought and worn, whether two items take the same
+  spot and whether anything changed, and can take over a spot the player cleared in their menu
+  (guide: Mod API).</i></sub>
+  </details>
 
 ### Mod Menu
 
-- New menu layout: pages in a bar on the left, the game stays visible in the middle, help for each row at the
-  bottom right
-- Pages are now Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and
-  Sort & check to Styles, Status, Logs and About to Help
-- Ctrl+M or R3 + D-pad right opens the menu anywhere in the game (Controls page)
-- Opening the menu from the pause menu closes the pause menu
-- The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer used in the menu
-- Start shows your play stats: play time in total and as Jason and as Lucia, styles bought, random looks, favourite shop
-- Settings holds all update rows
-- The menu uses Roboto for all its text, and slanted edges are smoother
-- Every key and controller combo on the Controls tab can be switched off one by one
-- The menu plays the game's own menu sounds when it opens and closes and when you move, switch tabs, pick or go
-  back; Settings > Menu sounds turns them off
-
-### Messages
-
-- The notice "New underwear set found" is gone; new sets are still learned in shops, for every character
-- The mod's name in its messages is easier to read: written like the logo, in white over the pink brush
+- <details><summary>Menu shows the game in the middle, pages on the left</summary>
+  <sub><i>Pages in a bar on the left, the game visible in the middle, help for each row at the bottom right, Roboto
+  for all text.</i></sub>
+  </details>
+- <details><summary>Pages regrouped into Start, Settings, Controls, Conversion, Styles, Help</summary>
+  <sub><i>Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and Sort &
+  check to Styles, Status, Logs and About to Help. Settings holds all update rows.</i></sub>
+  </details>
+- <details><summary>Ctrl+M or R3 + D-pad right opens the menu</summary>
+  <sub><i>Ctrl+M or R3 + D-pad right; each combo can be switched off on the Controls page. Opening the menu from the
+  pause menu closes the pause menu.</i></sub>
+  </details>
+- <details><summary>Menu is moved with the D-pad only</summary>
+  <sub><i>The D-pad moves through rows, columns and the page bar; LB / RB and the column button are no longer
+  used.</i></sub>
+  </details>
+- <details><summary>Start page shows play stats</summary>
+  <sub><i>Play time in total and per character, styles bought, random looks, favourite shop.</i></sub>
+  </details>
+- <details><summary>Menu plays the game's menu sounds</summary>
+  <sub><i>The game's own menu sounds; Settings > Menu sounds turns them off.</i></sub>
+  </details>
+- <details><summary>"New underwear set found" notice removed</summary>
+  <sub><i>Sets are still learned in shops. The mod's name in its messages is written like the logo.</i></sub>
+  </details>
 
 ### Updates and Setup
 
-- The Setup shows where it found each runner's saves, and **Change save folder** lets you pick another folder
-- The Setup shows an Overview before it installs: every other mod in the runner folder and whether it works with
-  ExtendedShops, and what is in the way (the game still running, no write access, too little space)
-- The Setup shows when a newer VISE is out and can update it
-- The Setup checks its own files before it installs them
-- The Setup shows each runner's own save folder: where AmericasLauncher, the Vodka launcher or VILauncher keep it, not the shared larp folder
-
-### For Mod Authors
-
-- Other mods can ask ExtendedShops for the names and kinds of its styles and the styles bought, so look editors can
-  show and save them by name ([mod API](guide.md#mod-api))
-- Other mods can also ask which bought styles are worn right now, whether two items take the same spot and whether
-  anything changed, and can take over a spot the player cleared or changed in their menu, plus a guide on how to
-  work together with ExtendedShops ([mod API](guide.md#mod-api))
+- <details><summary>Setup lists other mods and problems before installing</summary>
+  <sub><i>Other mods in the runner folder and whether they work with ExtendedShops, and what is in the way (game
+  running, no write access, too little space).</i></sub>
+  </details>
+- <details><summary>Setup shows each runner's own save folder</summary>
+  <sub><i>Each runner's own save folder (AmericasLauncher, Vodka launcher, VILauncher); Change save folder in every
+  row. Rows are shorter; Show details opens the rest.</i></sub>
+  </details>
+- Setup can update VISE
+- Setup checks its own files before installing them
 
 ### Bug Fixes
 
-- Fixed "Underwear only" sometimes not switching when pressed while a new random look was still loading
-- Fixed Lucia leaving the tattoo studio bald when a kept hairstyle was not in the current save
-- Fixed NPC piercings and grillz reading "Owned" right after their purchase and coming off at the next removal
-- Fixed a hairstyle bought while it was still loading being paid for but not received
-- Fixed leaving the barber bald after looking at several remove tiles without buying one
-- Fixed hairstyles of the other character's tabs showing strands shaped for the wrong body
-- Fixed styles flickering off and on while resting on a remove tile
-- Fixed Remove Mod Tattoos taking a piercing off in its preview
-- Fixed flat pieces of hair floating above the head on hairstyles of the other character
-- Fixed grillz and piercings of the other body sitting off the teeth or face close up; styles are fitted again once
-- Fixed EQUIP on an owned NPC piercing or grill not putting it on
-- Fixed a worn style of the other body reading "Owned" instead of "Applied" in the tattoo studio
-- Fixed putting on an owned NPC piercing or grill taking the other owned one of its slot out of the save
-- Fixed the character's own eyebrows and lashes missing after buying and removing a brow or lash style at the barber
-- Fixed the Remove Makeup prompt disappearing from a worn make-up tile after a purchase
-- Grillz added by the mod no longer all read "Gold & Pink Bejeweled": every grill shows its own name and its set
-- Remove Mod Piercings and Remove Mod Grillz now only take off what you wear; pieces you own stay owned and can be put on again with EQUIP
-- Fixed some beards from the game's own list (such as Pencil Mustache or Half Horseshoe Mustache) being paid for but not applied
-- Fixed the character's own lashes flickering off and on after a barber visit
-- Fixed Lucia's grill colours of Panels, Bejeweled, Window Frame and Canine Panels all looking the same gold
-
-- **Fitting Styles**
-  - Fixed the game crashing in shops on runners that load the game another way (e.g. CNF): after such a crash the
-    copies for the other character pause instead
-  - Fixed "game folder not found" when the runner sits in a folder inside the game folder (e.g. LarpCity's
-    larpmod\bin): fitting could not start
-- **Other mods**
-  - Fixed a face from another mod (e.g. Modmee) being saved as Jason's or Lucia's own look, so that mod could not switch back
-  - Fixed Jason ending up naked after switching back from another mod's look (e.g. Modmee) that had lent him its
-    clothes
 - **Shops**
-  - Fixed a bald preview on the first NPC hairstyle looked at in a session, until the next tile
-  - Fixed stutter while a shop tab builds the previews of its tiles
-  - Fixed every barber offering every NPC hairstyle model with "Every shop has every style" off; each barber now
-    has its own part of them
-  - Tattoo studio: the own hair no longer pops in between tiles when the hair is tied back for Head & Neck, also on
-    the first tile and on the first tile after switching between tied-back and own hair
-  - Tattoo studio: the tied-back hair panel no longer disappears when the mod updates during a visit
-  - Tattoo studio: the tied-back hair no longer stays on after standing up from the chair
-  - Fixed two pairs of brows or lashes with some NPC make-ups and brows that bring their own, such as those of named
-    characters
-  - Fixed an NPC's own brows staying on under bought brows or make-up when another mod makes you that NPC
-  - Fixed NPC make-up previews taking your own lashes away (brow make-ups showed without lashes)
+  - <details><summary>Fixed bald first preview</summary>
+    <sub><i>The first NPC hairstyle looked at in a session showed bald until the next tile.</i></sub>
+    </details>
+  - Fixed stutter while a tab builds its previews
+  - <details><summary>Fixed every barber having every NPC hairstyle</summary>
+    <sub><i>With "Every shop has every style" off; each barber now has its own part.</i></sub>
+    </details>
+  - <details><summary>Fixed paid styles not being applied</summary>
+    <sub><i>A hairstyle bought while still loading, and some beards of the game's list (e.g. Pencil Mustache, Half
+    Horseshoe Mustache).</i></sub>
+    </details>
+  - <details><summary>Fixed remove tiles taking off or flickering styles</summary>
+    <sub><i>Looking at remove tiles without buying no longer leaves you bald or without your bought NPC hairstyle;
+    styles no longer flicker while resting on one; the Remove Makeup prompt stays after a purchase.</i></sub>
+    </details>
+  - <details><summary>Fixed own brows and lashes missing, doubled or flickering</summary>
+    <sub><i>Missing after buying and removing a brow or lash style, flickering after a barber visit, doubled with NPC
+    make-ups and brows that bring their own, taken away in NPC make-up previews.</i></sub>
+    </details>
+- **Tattoo studio**
+  - <details><summary>Fixed tied-back hair popping, flickering or staying on</summary>
+    <sub><i>Own hair popping in between Head & Neck tiles, piercings flickering in the Piercings tab, the tied hair
+    staying on after standing up, the panel disappearing when the mod updated during a visit.</i></sub>
+    </details>
+  - Fixed Lucia leaving bald when a kept hairstyle was not in the save
+  - Fixed Remove Mod Tattoos taking a piercing off in its preview
+  - Fixed the other character's worn styles reading "Owned" instead of "Applied"
+- **Piercings and grillz**
+  - <details><summary>Fixed owned NPC piercings and grillz not staying on</summary>
+    <sub><i>"Owned" right after the purchase and gone at the next removal; EQUIP not putting them on; putting one on
+    taking the other of its slot out of the save.</i></sub>
+    </details>
+  - <details><summary>Fixed wrong grill names and colours</summary>
+    <sub><i>Mod grillz all read "Gold & Pink Bejeweled"; Lucia's Panels, Bejeweled, Window Frame and Canine Panels all
+    looked the same gold.</i></sub>
+    </details>
+  - Fixed piercing sets that showed nothing, and NPC piercings showing black
+  - Fixed the other character's grillz and piercings sitting off close up
+- **Hair**
+  - Fixed the other character's hairstyles with strands of the wrong body or flat pieces floating above the head
+- **Fitting styles**
+  - Fixed crashes in shops on runners such as CNF
+  - Fixed "game folder not found" when the runner sits inside the game folder (e.g. LarpCity)
+  - <details><summary>Fixed fitting not finishing</summary>
+    <sub><i>The same styles were fitted again at every start; the counter could pass the total; two runs could start
+    at once. A fitting that stands still for 15 minutes is started again, also in the converter and for other mods'
+    faces.</i></sub>
+    </details>
+  - Fixed the fitted files' folders growing with every run
 - **Other mods**
-  - Fixed the ExtendedShops row missing from the pause menu in LarpCity, which adds a "Settings PC" row of its own
-  - Fixed bought hairstyles and other styles coming off when another mod's menu puts an item on, such as glasses
-  - Fixed bought styles no longer being put on for the rest of the session once another mod changed the look (the
-    setting `other_look_mods` is gone)
-  - A spot another mod fills with its own item (hair, beard, make-up ...) now stays with that mod, also after loading,
-    until you put a style on there in a shop again
-- **Fitting styles to the body**
-  - Fixed the counter going past the total (e.g. 2702 of 2564); it is full only when fitting is done
-  - Fixed fitting that never finished because the same styles were fitted again every game start
-  - Fixed the fitted files' folders growing with every run: files no longer used are deleted
-  - Fitting can no longer run twice at once; a run that stands still is restarted
+  - Fixed the ExtendedShops row missing from LarpCity's pause menu
+  - <details><summary>Fixed bought styles coming off</summary>
+    <sub><i>When another mod's menu puts an item on (such as glasses), or for the rest of the session once another
+    mod changed the look (the setting other_look_mods is gone).</i></sub>
+    </details>
+  - <details><summary>Slots filled by another mod stay with that mod</summary>
+    <sub><i>A spot another mod fills with its own item (hair, beard, make-up ...) stays with that mod, also after
+    loading, until you put a style there in a shop.</i></sub>
+    </details>
+  - <details><summary>Fixed looks of other mods (e.g. Modmee) being changed</summary>
+    <sub><i>Their face saved as Jason's or Lucia's own look; Jason naked after switching back from a look that lent
+    him its clothes; their make-up and nails taken off in a shop; an NPC's own brows under bought ones; toenail
+    previews in the floor when the mod makes you taller.</i></sub>
+    </details>
+  - <details><summary>Fixed remove tiles giving a previous character's hairstyle</summary>
+    <sub><i>They gave you the hairstyle of a character played before; now they give the played character their own
+    hairstyle, beard and make-up back.</i></sub>
+    </details>
+- **Random look**
+  - Fixed "Underwear only" sometimes not switching while a look was still loading
 
 ## [1.2.1] - 2026-12-16
 

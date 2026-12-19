@@ -450,6 +450,19 @@ void markdown_reads_like_github()
     CHECK(parse_inline_markdown("a ~~b~~ *c* ![pic](x.png)") ==
           MarkdownLine(
               {{"a ", kSpanPlain}, {"b", kSpanStrike}, {" ", kSpanPlain}, {"c", kSpanItalic}, {" ", kSpanPlain}}));
+    // the changelog's form: a short item, its explanation smaller and in italics under it
+    const std::vector<MarkdownBlock> notes = parse_markdown(
+        "- <details><summary>No bald preview</summary>\n  <sub><i>The first tile showed bald.</i></sub>\n  </details>\n"
+        "- Plain item\n");
+    CHECK(notes.size() == 3);
+    if (notes.size() == 3) {
+        CHECK(notes[0].kind == MarkdownKind::ListItem && notes[0].spans.size() == 1 &&
+              notes[0].spans[0].text == "No bald preview");
+        CHECK(notes[1].kind == MarkdownKind::Note && notes[1].level == 0 && !notes[1].spans.empty() &&
+              notes[1].spans[0].style == kSpanItalic &&
+              notes[1].spans[0].text.find("The first tile showed bald.") != std::string::npos);
+        CHECK(notes[2].kind == MarkdownKind::ListItem && notes[2].spans[0].text == "Plain item");
+    }
 }
 
 void release_notes_become_plain_lines()
@@ -475,6 +488,13 @@ void release_notes_become_plain_lines()
         CHECK(l.find('|') == std::string::npos && l.find("hidden") == std::string::npos);
         CHECK(l.size() <= 21 + 2); // the tab, the bullet's extra bytes
     }
+    // a changelog item with an explanation: only the short text in the plain view
+    const std::vector<std::string> short_only =
+        release_notes_lines("- <details><summary>No bald preview</summary>\n  <sub><i>The first tile\n  showed "
+                            "bald.</i></sub>\n  </details>\n- Next\n",
+                            40);
+    CHECK(short_only.size() == 2 && short_only[0] == "\t\xE2\x80\xA2 No bald preview" &&
+          short_only[1] == "\t\xE2\x80\xA2 Next");
 }
 
 void model_hash_matches_the_games_names()
