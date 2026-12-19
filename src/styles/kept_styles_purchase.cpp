@@ -462,6 +462,11 @@ void tell_when_focused_style_is_unfitted(const vise::Host& host, EntityHandle pl
     const uint32_t kit = hair_variant_chosen(tile);
     const KitFit fit = body_fit_kit_fit(kit);
     constexpr uint64_t kGiveUpMs = 20000; // a kit that does not come into the store
+    // A style being fitted keeps its notice and its check through a poll without an answer (the fit's lock is held
+    // while the converter's new lines come in, the kit may leave the store for a moment): round of 12-19, three
+    // tiles fitted more than 20 s after they were first looked at were given up here and never drawn again
+    if (fit == KitFit::Unknown && c.fitting)
+        return;
     if (fit == KitFit::Unknown) {
         c.done = now - c.since_ms > kGiveUpMs;
         take_down_unfitted_notice(c); // not known yet: the notice said it of the tile before
