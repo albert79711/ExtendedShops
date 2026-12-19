@@ -320,7 +320,7 @@ void detour_layout_parse_pause(void* parser, void* element, void* destination)
     static thread_local int depth = 0;
     if (depth == 0)
         shop_layout_research(element);
-    tile_row_before_parse(element);
+    tile_row_before_parse(element, depth == 0);
     pause_icon_before_parse(element);
     pause_research(element, false);
     ++depth;

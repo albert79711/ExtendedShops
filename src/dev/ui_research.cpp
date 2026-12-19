@@ -1095,10 +1095,27 @@ bool swap_elements(const void* first, const void* second)
     return true;
 }
 
-// Remembers the game's full-list grid viewer when its tree is read (before or after the row's).
+// The Item called `name` anywhere below `element` (at most `budget` elements are looked at).
+const void* find_item_below(const void* element, const char* name, int depth, int& budget)
+{
+    uint8_t e[kElementBytes];
+    if (!element || depth > 12 || --budget < 0 || !rd(element, e, sizeof e))
+        return nullptr;
+    for (const void* child : children_of(e)) {
+        if (row_name(child) == name)
+            return child;
+        if (const void* const found = find_item_below(child, name, depth + 1, budget))
+            return found;
+    }
+    return nullptr;
+}
+
+// Remembers the game's full-list grid viewer when its tree is read (round 8: its tree comes to the parser whole, a
+// Children list holding a grid whose own Children hold GRD_List_and_ScrollBar, so the search goes down the tree).
 void note_grid_view(const void* element)
 {
-    const void* const holder = item_named(element, "GRD_List_and_ScrollBar");
+    int budget = 800;
+    const void* const holder = find_item_below(element, "GRD_List_and_ScrollBar", 0, budget);
     if (const void* const scroll = holder ? item_named(child_called(holder, "Children"), "SV_List") : nullptr)
         g_grid_scroll = scroll;
 }
@@ -1209,7 +1226,7 @@ void tile_row_configure(bool dump, int grid_test, int grid_width)
     g_tile_grid_test = grid_test;
 }
 
-void tile_row_before_parse(void* element)
+void tile_row_before_parse(void* element, bool top)
 {
     if (!element || !(g_tile_row_dump.load(std::memory_order_relaxed) || g_tile_grid_test.load()))
         return;
@@ -1217,7 +1234,7 @@ void tile_row_before_parse(void* element)
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
-    if (g_tile_grid_test.load() & kGridGraft)
+    if (top && (g_tile_grid_test.load() & kGridGraft) && !g_grid_scroll.load())
         note_grid_view(element);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
