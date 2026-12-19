@@ -525,6 +525,43 @@ void redraw_when_loaded(uint64_t now)
     log_pictures("style pictures: tile %08X drawn anew with its picture", tile);
 }
 
+// Pictures from disk load only once a tile asks for them, and the tile is drawn with the logo meanwhile; the menu
+// draws a tile again only when it comes back into view, so a picture on disk showed only at a second visit of its
+// tile. One hop once the loads have ended draws the visible tiles anew.
+struct LoadedRedraw {
+    bool owed = false;
+    uint64_t last_load_ms = 0;
+    int lines = 0;
+};
+LoadedRedraw g_loaded_redraw;
+constexpr uint64_t kLoadsQuietMs = 300;    // no hop per picture while a page of tiles loads
+constexpr uint64_t kLoadedGiveUpMs = 5000; // the menu closed meanwhile: its next opening draws the tiles anyway
+
+// Every tick, menu or not: when the last picture a tile asked for came into the store.
+void note_pictures_loaded_for_tiles(uint64_t now)
+{
+    if (!style_pictures_take_loaded_for_tiles())
+        return;
+    g_loaded_redraw.owed = true;
+    g_loaded_redraw.last_load_ms = now;
+}
+
+void redraw_tiles_whose_pictures_loaded(uint64_t now)
+{
+    if (!g_loaded_redraw.owed || g_walk.running || g_redraw.tile)
+        return; // the walk and a taken picture's redraw hop anyway
+    const uint64_t since = now > g_loaded_redraw.last_load_ms ? now - g_loaded_redraw.last_load_ms : 0;
+    if (since > kLoadedGiveUpMs) {
+        g_loaded_redraw.owed = false;
+        return;
+    }
+    if (since < kLoadsQuietMs || !menu_rehop(true))
+        return;
+    g_loaded_redraw.owed = false;
+    if (g_loaded_redraw.lines++ < 10)
+        log_pictures("style pictures: tiles drawn anew with the pictures loaded from disk");
+}
+
 } // namespace
 
 void style_pictures_walk_request()
@@ -540,6 +577,7 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
 {
     g_walk_key.release_tick();
     style_pictures_tick(player_model);
+    note_pictures_loaded_for_tiles(GetTickCount64());
     if (!style_pictures_on() || g_window_unreadable)
         return;
     const bool menu = shop_menu_open() && !in_loading && player.valid() && !gui_is_open();
@@ -569,6 +607,7 @@ void style_picture_tick(const vise::Host& host, EntityHandle player, uint32_t pl
     }
     walk_tick(tile, wait && !g_focus.done, now);
     redraw_when_loaded(now);
+    redraw_tiles_whose_pictures_loaded(now);
 }
 
 } // namespace extshops
