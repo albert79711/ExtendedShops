@@ -100,7 +100,7 @@ void change_look_in_menu(void (*change)(), const std::string& to)
     g_changing_to = to;
     g_changing_since = GetTickCount64();
     change();
-    extshops::gui_set_busy("Changing to " + to);
+    extshops::gui_set_busy("Play as\n" + to);
 }
 
 // The lead played now ("Jason" / "Lucia"), from the log's character name; None outside the game
@@ -132,14 +132,17 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
     const std::vector<extshops::PlayAsPerson> people = people_for(lead);
     const size_t met = static_cast<size_t>(
         std::count_if(people.begin(), people.end(), [](const extshops::PlayAsPerson& p) { return p.met; }));
-    page.rows.push_back(
-        section_row("Characters \xc2\xb7 " + std::to_string(met) + " of " + std::to_string(people.size()) + " met"));
+    // Nico 2026-12-19: the lead itself is the normal case, set apart at the top; the one played now stands out
+    page.rows.push_back(section_row("Your character"));
     extshops::GuiRow self = action_row(
         "play_as_self", own,
         playing.empty() ? "You play as " + own + " now."
-                        : "Back to " + own + "'s own face and body. The menu closes, the look changes a moment later.");
-    self.value = playing.empty() ? "yourself" : "back to yourself";
+                        : "Back to " + own + "'s own face and body. The look changes in a moment, right here.");
+    self.value = playing.empty() ? "" : "back to yourself";
+    self.active = playing.empty();
     page.rows.push_back(std::move(self));
+    page.rows.push_back(
+        section_row("Characters \xc2\xb7 " + std::to_string(met) + " of " + std::to_string(people.size()) + " met"));
     extshops::GuiRow search;
     search.kind = extshops::GuiKind::Choice;
     search.id = "play_as_search";
@@ -151,7 +154,12 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
     page.rows.push_back(std::move(search));
     const uint64_t picking = extshops::play_as_picking();
     size_t shown = 0;
-    for (size_t i = 0; i < people.size(); ++i) {
+    // the people met first (only they can be picked), each group in the list's own order; the row ids keep the index
+    std::vector<size_t> order(people.size());
+    for (size_t i = 0; i < order.size(); ++i)
+        order[i] = i;
+    std::stable_partition(order.begin(), order.end(), [&](size_t i) { return people[i].met; });
+    for (const size_t i : order) {
         const extshops::PlayAsPerson& p = people[i];
         // the search finds met people by name; the ones not met have none to find
         if (!g_search.empty() && (!p.met || !matches_search(p.name)))
@@ -167,7 +175,8 @@ void add_people_rows(extshops::GuiPage& page, extshops::Lead lead, const std::st
                                             "'s, with Body shape on the body and height too. " +
                                             "Clothes, hair, bought styles, weapons, money and save stay " + own +
                                             "'s. The look changes in a moment, right here.");
-        r.value = picking == p.model ? "getting ready ..." : p.name == playing ? "playing now" : "";
+        r.value = picking == p.model ? "getting ready ..." : "";
+        r.active = picking != p.model && p.name == playing;
         page.rows.push_back(std::move(r));
     }
     if (!shown && !g_search.empty())

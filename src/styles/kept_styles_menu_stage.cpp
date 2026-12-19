@@ -9,8 +9,8 @@
 // game in its middle, a script camera holds the view: on foot it swings round to the front of the character, who turns
 // to it and idles there, placed so that they stand in the menu's free middle, and the player turns the view round them
 // and zooms; in a car the view does the same round the car; in water or falling it is held where it was (Nico 12-18:
-// open anyway with another view). With ini menu_slow_world the world runs slower around the character. On close the
-// camera blends back.
+// open anyway with another view). On close the camera blends
+// back.
 #include "styles/kept_styles_internal.hpp"
 #include "game/game_call_mark.hpp"
 #include "ui/mod_gui.hpp"
@@ -26,17 +26,14 @@ namespace {
 constexpr wchar_t kMenuCamMark[] = L"EXTSHOPS_MENU_CAM";
 // Nico 2026-12-19: opening and closing must be quick
 constexpr int kBlendInMs = 350, kBlendOutMs = 250;
-// Nico 2026-12-19: the world around the character slows down while the menu is open, the character moves on at
-// normal speed (their animations run faster by the same factor)
-constexpr float kWorldSpeed = 0.35f;
+// A copy before 1.2.2-dev.3201 could leave the world slowed (the slow-world test, removed: the time scale slowed
+// the character too, Nico 2026-12-19); the copy after a hot reload sets it back
 constexpr wchar_t kMenuSlowMark[] = L"EXTSHOPS_MENU_SLOW";
 constexpr float kFov = 45.0f;
 
 int32_t g_menu_cam = 0;
 int32_t g_leaving_cam = 0;    // blending back to the game's camera, destroyed at g_leaving_until
 uint64_t g_leaving_until = 0; // GetTickCount64
-uint64_t g_slow_from = 0;     // the world slows down once the camera has arrived (a slowed world may slow the blend)
-bool g_slowed = false;
 
 bool ask_ped(const vise::Host& host, const char* name, EntityHandle ped, int extra = -1)
 {
@@ -356,54 +353,16 @@ void blend_back(const vise::Host& host)
 }
 
 // The world at `speed` (1 = normal), the character's animations at 1 / speed so they look normal
-void set_world_speed(const vise::Host& host, EntityHandle ped, float speed)
+void reset_world_speed(const vise::Host& host)
 {
-    static const uint64_t scale = native_of(host, "MISC::SET_TIME_SCALE"),
-                          rate = native_of(host, "TASK::SET_ANIM_RATE");
+    static const uint64_t scale = native_of(host, "MISC::SET_TIME_SCALE");
     if (!scale)
         return;
     vise::NativeCall c;
-    c.push_f32(speed);
-    const bool ok = invoke_marked(host, "styles", scale, c) == VISE_OK;
-    bool rate_ok = false;
-    if (rate && ped.valid()) {
-        vise::NativeCall r;
-        r.push_handle({ped.lo, ped.hi});
-        r.push_f32(1.0f / speed);
-        r.push_i32(0);
-        r.push_bool(false);
-        rate_ok = invoke_marked(host, "styles", rate, r) == VISE_OK;
-    }
-    SetEnvironmentVariableW(kMenuSlowMark, speed < 1.0f && ok ? L"1" : nullptr);
-    log("mod menu stage: world speed %.2f (%s), character's animations %s", speed, ok ? "set" : "NOT set",
-        rate_ok ? "sped up to match" : "not sped up (no call)");
-}
-
-// (Nico 2026-12-19, 11:28: with the world slowed Jason was slow too; SET_ANIM_RATE went through but changed
-// nothing): the game's move rate override speeds up the character's own motion; the game forgets it after a frame,
-// so it is set every tick while the world is slowed and cleared when it ends.
-void keep_character_speed(const vise::Host& host, EntityHandle ped, float speed)
-{
-    static const uint64_t set = native_of(host, "PED::SET_PED_MOVE_RATE_OVERRIDE"),
-                          clear = native_of(host, "PED::_CLEAR_PED_MOVE_RATE_OVERRIDE");
-    static bool told = false;
-    if (!ped.valid())
-        return;
-    vise::NativeCall c;
-    c.push_handle({ped.lo, ped.hi});
-    vise_status_t st = VISE_OK;
-    if (speed < 1.0f && set) {
-        c.push_f32(1.0f / speed);
-        st = invoke_marked(host, "styles", set, c);
-    } else if (speed >= 1.0f && clear) {
-        st = invoke_marked(host, "styles", clear, c);
-    }
-    if (!told && speed < 1.0f) {
-        told = true;
-        log("mod menu stage: character's move rate %s", !set            ? "not kept (no call)"
-                                                        : st == VISE_OK ? "kept at 1/world speed"
-                                                                        : "NOT kept (call failed)");
-    }
+    c.push_f32(1.0f);
+    invoke_marked(host, "styles", scale, c);
+    SetEnvironmentVariableW(kMenuSlowMark, nullptr);
+    log("mod menu stage: world speed of the copy before the reload set back");
 }
 
 void finish_leaving(const vise::Host& host, bool now)
@@ -426,16 +385,10 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
             log("mod menu stage: camera of the instance before the reload switched off");
         }
         if (GetEnvironmentVariableW(kMenuSlowMark, nullptr, 0))
-            set_world_speed(host, player, 1.0f);
+            reset_world_speed(host);
     }
     const bool want = gui_shows_game_middle() && in_game && player.valid() && !shop_menu_open();
     if (!want) {
-        if (g_slowed) {
-            set_world_speed(host, player, 1.0f);
-            keep_character_speed(host, player, 1.0f);
-        }
-        g_slowed = false;
-        g_slow_from = 0;
         g_orbit = Orbit{};
         if (g_menu_cam > 0)
             blend_back(host);
@@ -444,20 +397,12 @@ void menu_stage_tick(const vise::Host& host, EntityHandle player, bool in_game)
         return;
     }
     hide_hud(host);
-    if (g_menu_cam > 0 && !g_slowed && g_slow_from && GetTickCount64() >= g_slow_from && g_options.menu_slow_world) {
-        g_slowed = true;
-        set_world_speed(host, player, kWorldSpeed);
-    }
-    if (g_slowed)
-        keep_character_speed(host, player, kWorldSpeed);
     if (g_menu_cam) {
         move_orbit(host, player);
         return;
     }
     finish_leaving(host, true); // opened again while blending back
     put_camera(host, player);
-    if (g_menu_cam > 0)
-        g_slow_from = GetTickCount64() + kBlendInMs;
 }
 
 } // namespace extshops

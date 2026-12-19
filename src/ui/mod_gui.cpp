@@ -360,7 +360,7 @@ void keep_above_other_windows()
     }
 }
 
-constexpr uint64_t kSpinStepMs = 100;
+constexpr uint64_t kSpinStepMs = 66; // the loading bar's step: one run in 18 steps, 1.2 s
 
 void ui_update()
 {
@@ -1014,7 +1014,9 @@ bool open_window(int req, bool vise_menu_open, uint64_t now_ms)
             g_state.info_open = false;
             g_state.notes_open = false;
             g_state.editing = false;
-            g_state.in_bar = false;
+            // Nico 2026-12-19: the menu always opens with the cursor on START in the page bar (not in the setup)
+            g_state.in_bar = !g_state.setup;
+            g_state.bar_cursor = 0;
             g_state.hidden = false;
             // over the game's pause menu the middle stays covered (its list and hints would show through)
             g_state.see_through = !g_open_without_look.load();

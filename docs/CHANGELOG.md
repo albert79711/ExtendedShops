@@ -103,8 +103,7 @@ Restart needed: yes
   further. H or Y / triangle hides the menu for a screenshot.</i></sub>
   </details>
 - <details><summary>Added Menu shade setting</summary>
-  <sub><i>Settings > Menu shade: light, normal or dark sides. "Slow world while this menu is open" (test, off by
-  default) slows the world around your character.</i></sub>
+  <sub><i>Settings > Menu shade: light, normal or dark sides.</i></sub>
   </details>
 - <details><summary>Pages regrouped into Start, Settings, Controls, Conversion, Styles, Help</summary>
   <sub><i>Start, Settings, Controls, Conversion, Styles and Help: Faces moved to Conversion, Remove styles and Sort &

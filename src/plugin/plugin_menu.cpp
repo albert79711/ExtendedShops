@@ -847,10 +847,6 @@ void add_message_rows(extshops::GuiPage& page)
                                    "How dark this menu's sides are over the game. Light shows more of the game, dark "
                                    "makes the text stand out more.",
                                    kMenuShadeNames[menu_shade_level()], "Normal"));
-    page.rows.push_back(toggle_row("menu_slow", "Slow world while this menu is open (test)",
-                                   "On: while this menu is open the world around your character runs slower; your "
-                                   "character moves on at normal speed.",
-                                   g_rules.settings().menu_slow_world, false));
 }
 
 // Nico 12-17: every face from another mod the mod has seen, the state of its fitting, and a start for it
@@ -1420,10 +1416,6 @@ void gui_do(const extshops::GuiInput& in)
         const int level = (menu_shade_level() + (dir < 0 ? 2 : 1)) % 3;
         ini_write(L"ExtendedShops", L"menu_shade", std::to_wstring(level));
         extshops::gui_set_shade(level);
-    } else if (id == "menu_slow") {
-        auto s = g_rules.settings();
-        s.menu_slow_world = flip(s.menu_slow_world);
-        apply_settings(s);
     } else if (id == "pad_symbols") {
         g_pad_symbols = (g_pad_symbols + (dir < 0 ? 2 : 1)) % 3;
         extshops::set_pad_symbols(g_pad_symbols);

@@ -59,7 +59,6 @@ struct KeptStylesOptions {
     // [Developer] play_as_beside_modmee: playing as a character works although Modmee or Protagonist Swap is loaded
     // (test machines)
     bool play_as_beside_modmee = false;
-    bool menu_slow_world = false; // ini menu_slow_world: the world slower around the character while the menu is open
 };
 
 // The random look (vise-menu action "Random look"): a random hairstyle and hair colour, a random number of tattoos and
