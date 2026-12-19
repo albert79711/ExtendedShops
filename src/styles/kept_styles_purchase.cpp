@@ -1678,14 +1678,19 @@ std::vector<uint32_t> g_shop_look_kits;
 
 bool g_shop_look_ok = false;
 
-void read_shop_look()
+// g_shop_look_mutex held. The player's own look for make-up, nails, brows and lashes (`own`), else the shop ped's.
+// The shop ped wears the focused tile's preview, which takes the place of the worn make-up of that category: a worn
+// make-up read "Applied" only when the tab opened on its own tile (round 25, 2026-12-19 23:20:40 and 23:21:19).
+void read_shop_look(bool own = false)
 {
     static uint64_t read_ms = 0;
+    static bool read_own = false;
     const uint64_t now = GetTickCount64();
-    if (now - read_ms <= 400)
+    if (now - read_ms <= 400 && read_own == own)
         return;
     read_ms = now;
-    EntityHandle ped = shop_ped();
+    read_own = own;
+    EntityHandle ped = own ? EntityHandle{} : shop_ped();
     if (!ped.valid())
         ped = current_player_ped();
     std::vector<uint32_t> parts;
@@ -1790,8 +1795,12 @@ int npc_style_applied(uint32_t kit)
                 return 0;
         return 1;
     }
+    AppearanceItem layer{};
+    const bool face_layer =
+        describe_layer(kit, layer) &&
+        (layer.group == StyleGroup::Makeup || layer.group == StyleGroup::Nails || layer.group == StyleGroup::Brows);
     std::lock_guard<SafeMutex> g(g_shop_look_mutex);
-    read_shop_look();
+    read_shop_look(face_layer);
     if (!g_shop_look_ok)
         return -1;
     return std::find(g_shop_look_kits.begin(), g_shop_look_kits.end(), kit) != g_shop_look_kits.end() ? 1 : 0;
