@@ -856,7 +856,7 @@ namespace {
 // own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). They are written once to each new shop ped,
 // as soon as its control table is there; the game does not set them back when it draws a new look on it (developer
 // probe, dev.4014). The flashes of Jason's body seen at the studio tiles were his own kits put into the look copies
-// (put_game_kits_into_copy), not a reset, so nothing writes them again (no fighting the game every tick, Nico
+// (fit/copies_hooks.cpp, now only in the stored outfit), not a reset, so nothing writes them again (no fighting the game every tick, Nico
 // 2026-12-19).
 // The character's controls and the ped's own four height places, without a line. The stance places are left alone:
 // behind a shop's ped they are the lead's, and the lead's follow at settle_look.

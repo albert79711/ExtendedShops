@@ -508,7 +508,6 @@ void store_players_look(EntityHandle ped, uint32_t model)
         return;
     }
     const bool was_dressing = g_dressing.exchange(true);
-    const CopyWithGameKits for_the_save; // the stored outfit goes into the save: no own kits of playing as someone
     const uint32_t coll = request_outfit_collection();
     const bool copied = coll && copy_ped_to_collection(ped, coll);
     const bool written = copied && copy_collection_to_stored_outfit(who, coll, outfit);

@@ -399,10 +399,6 @@ uint32_t hair_look_of(EntityHandle who, const std::vector<uint32_t>& want, const
     // looks made anew every 8 s kept the studio "open" after leaving it, so the tied hair and the beard stayed off
     // (Nico 2026-12-19 15:27, log 15:26:54 on: "shop preview" of the player's whole look every 8 s).
     const bool was = g_dressing.exchange(true);
-    // These looks go on the studio's ped and stay loaded while it is there. With the own kits of playing as a
-    // character in them the game crashed in a kit lookup 4 s after leaving the barber (dev.4019, 2026-12-19 16:21:05):
-    // the looks the shop's ped took with it named the mod's own kit records. They get the game's kits, as before.
-    const CopyWithGameKits game_kits;
     if (!copy_ped_to_collection(who, coll)) {
         g_dressing = was;
         release_outfit_collection(coll);

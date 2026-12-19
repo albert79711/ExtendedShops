@@ -261,10 +261,13 @@ before that build.
   the copy hook above: the studio copies its ped's look for every tile, the mod copies the player's look for each of
   its dressings, and every copy got the game's kits in place of the own kits. A look built from such a copy draws the
   lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
-  the street at each of the mod's dressings (2026-12-19). Now only copies of the player's ped that are not the mod's
-  copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
-  inside `CopyWithGameKits`. The tied-back hair's ready looks for the studio's ped are made inside it too: with
-  the own kits in them the game crashed in a kit lookup 4 s after leaving the barber (dev.4019).
+  the street at each of the mod's dressings (2026-12-19). A barber copies the player's appearance for every tile
+  (`_COPY_APPEARANCE_OF_PED_TO_OUTFIT_COLLECTION`, 450 copies in a minute): limited to copies of the player
+  (dev.4022) the body still popped at each barber tile, and the game crashed three times shortly after leaving or
+  opening the barber as Cal (dev.4019, 4021, 4022; kit lookup, model data). Now no copy of a look gets the game's
+  kits; only the collection handed to `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT` (the stored outfit, the one that
+  goes into the save) has them for that copy and its own kits back right after (`detour_copy_to_stored`, fit.log
+  "stored as the game's kits").
 - Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
   the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
   them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
@@ -274,8 +277,8 @@ before that build.
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then
   `_COPY_OUTFIT_COLLECTION_TO_PERSCHAR_OUTFIT`), and the look names own kits (the shop preview log of 2026-12-19
-  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): both copy natives
-  are hooked and the own kits of playing as someone go back to the game's kits there. Not checked in the game yet:
+  08:44 showed `310B9A72` / `6C6B1AE4` = Lucia's head and torso under the big female body's bits): the copy into the
+  stored outfit is hooked and the own kits of playing as someone go in as the game's kits (see above). Not checked in the game yet:
   whether the game also writes the stored outfit another way (`PERSCHAR::_UPDATE_PERSCHAR_FROM_PED`).
 - Not known yet: what sets a character's voice. Not tried yet: a character switch, a respawn, a big male body.
 
