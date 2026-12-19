@@ -253,14 +253,11 @@ before that build.
   visit (dev.2235 to dev.2311).
 - A shop shows its previews on a ped of its own with the lead's model (a clothes shop too; the other lead standing by
   has another model and is left alone). Its looks draw the character's kits through the aliases, but its body
-  controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). Each time the
-  game draws a new look on that ped it sets them back to the model's own: written once 250 ms after each dressing,
-  Jason's body showed for a moment at every tile (dev.3933); written every tick for 1.5 s after each dressing the
-  game names, it still did at the tattoo studio (dev.3937), whose tiles and the tied-back hair put ready looks on the
-  ped another way. So while a shop shows previews (one in the last 8 s and its ped still there) the character's
-  controls and the ped's own four height places are written every tick (the stance places stay the lead's;
-  `play_as_shop_ped_tick`, log line "written to the shop's ped" once per ped).
-- That was not all of it: a probe (dev.4016) never saw the controls of the studio's ped set back. The flash came from
+  controls and height are the model's own: the preview showed Jason's or Lucia's body (2026-12-19). The character's
+  controls and the ped's own four height places are written once to each new shop ped, as soon as its control table
+  is made (the stance places stay the lead's; `play_as_shop_ped_tick`, log line "written to the shop's ped").
+  Writes every tick while a shop showed previews (dev.4014) are gone again: the game does not set them back.
+- What looked like a reset was not one: a probe (dev.4016) never saw the controls of the studio's ped set back. The flash came from
   the copy hook above: the studio copies its ped's look for every tile, the mod copies the player's look for each of
   its dressings, and every copy got the game's kits in place of the own kits. A look built from such a copy draws the
   lead's own body and head until the game swaps its entries to the own kits: Jason for a moment at every tile, and in
@@ -268,10 +265,11 @@ before that build.
   copies to wear get the game's kits (`is_copy_of_player`, `is_mods_copy_to_wear`); the stored outfit is written
   inside `CopyWithGameKits`. The tied-back hair's ready looks for the studio's ped are made inside it too: with
   the own kits in them the game crashed in a kit lookup 4 s after leaving the barber (dev.4019).
-- A dressing of the mod puts the lead's look on anew and the body showed the lead's own until `settle_look` wrote it
-  1.5 s later (standing as Cal, dev.4019: twice in 7 s, both from the face tattoo redress of `npc_outfits.cpp`, which
-  fired whenever the set of face tattoo kits changed with all of them there). The body is now held every tick from
-  the dressing to `settle_look` (`hold_lead_body_while_settling`), and that redress comes only when a kit was missing.
+- Standing as Cal the body turned to Jason's for a moment at the mod's dressings (dev.4019: twice in 7 s, both from
+  the face tattoo redress of `npc_outfits.cpp`, which fired whenever the set of face tattoo kits changed with all of
+  them there). Cause: the own kits in the mod's copies (above). That redress now comes only when a kit was missing;
+  the body is written once at `settle_look`, never held every tick (Nico 2026-12-19: nothing works against the game
+  on a timer).
 - Who a lead plays as is kept per save (2026-12-19, 1.2.2-dev.2361): the character's model per lead in VISE's save
   data (`ExtendedShops.play_as`, one line `lead <model> <character>`), the rest per character in `data\play_as.txt`.
   The save's stored outfit is a copy of the ped's look (`_COPY_PED_OUTFIT_TO_COLLECTION`, then

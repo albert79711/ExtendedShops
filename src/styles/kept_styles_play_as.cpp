@@ -853,14 +853,13 @@ namespace {
 
 // The ped a clothes shop, barber or studio shows its previews on is a ped of the lead's model of its own: the looks
 // it gets draw the character's kits (the aliases answer any look), but its body controls and height are the model's
-// own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). The game sets them back to the model's own
-// when it draws a new look on it: written once 250 ms after a dressing, Jason's body showed for a moment at every
-// tile (dev.3933); written for 1.5 s after each dressing the game names, it still did at the tattoo studio (dev.3937):
-// the studio and the tied-back hair put ready looks on its ped by ways that are no dressing event here. So while a
-// shop shows its previews (one lately and its ped still there) they are written every tick: one control table and a
-// few hundred floats a tick, only in a shop menu.
-// The character's controls and the ped's own four height places, without a line (every tick while it lasts). The
-// stance places are left alone: behind a shop's ped they are the lead's, and the lead's follow at settle_look.
+// own, so the preview showed Jason's or Lucia's body (Nico 2026-12-19). They are written once to each new shop ped,
+// as soon as its control table is there; the game does not set them back when it draws a new look on it (developer
+// probe, dev.4014). The flashes of Jason's body seen at the studio tiles were his own kits put into the look copies
+// (put_game_kits_into_copy), not a reset, so nothing writes them again (no fighting the game every tick, Nico
+// 2026-12-19).
+// The character's controls and the ped's own four height places, without a line. The stance places are left alone:
+// behind a shop's ped they are the lead's, and the lead's follow at settle_look.
 int write_body_quietly(EntityHandle ped, const Played& p)
 {
     const int written = set_ped_body_controls(ped, p.controls);
@@ -870,29 +869,16 @@ int write_body_quietly(EntityHandle ped, const Played& p)
     return written;
 }
 
-// The mod's own dressing puts the lead's look on anew, and the body showed the lead's own until settle_look wrote it
-// 1.5 s later: standing as Cal, the body turned to Jason's for a moment at each dressing (twice in 7 s when face
-// tattoo kits came into the kit store; Nico 2026-12-19, dev.4019). From the dressing on the body is held every tick
-// until settle_look, which still writes it once with its lines, the stance and the clothes fit.
-void hold_lead_body_while_settling(EntityHandle ped, uint32_t model)
-{
-    if (!g_settle_at || g_settle_model != model || !g_options.play_as_body || !g_look_drawn)
-        return;
-    const Played* p = played(model);
-    if (!p || p->leaving || p->controls.empty())
-        return;
-    const GameCallMark mark("styles", "play as: body held while the look settles");
-    write_body_quietly(ped, *p);
-}
-
 void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
 {
     static EntityHandle checked{}, given{};
     static bool is_lead_copy = false;
-    if (ms_since_last_preview() >= kShopQuietMs || !g_shop_ped_alive_ms.load(std::memory_order_relaxed))
+    if (!g_shop_ped_alive_ms.load(std::memory_order_relaxed))
+        return;
+    const EntityHandle shop = shop_ped();
+    if (shop == given)
         return;
     const Played* p = played(model);
-    const EntityHandle shop = shop_ped();
     if (!p || p->leaving || !g_options.play_as_body || !g_look_drawn || p->controls.empty() || !shop.valid())
         return;
     if (!(shop == checked)) {
@@ -904,11 +890,9 @@ void give_shop_ped_the_body(const vise::Host& host, uint32_t model)
     const GameCallMark mark("styles", "play as: shop ped's body");
     const int written = write_body_quietly(shop, *p);
     if (written <= 0)
-        return; // its control table is not there yet: the next tick tries again
-    if (!(shop == given))
-        log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written,
-            p->controls.size(), p->name.c_str(), static_cast<unsigned long long>(shop.lo),
-            static_cast<unsigned long long>(shop.hi));
+        return; // its control table is not made yet: the next tick looks again
+    log("play as: %d of %zu body controls of %s written to the shop's ped %016llX %016llX", written, p->controls.size(),
+        p->name.c_str(), static_cast<unsigned long long>(shop.lo), static_cast<unsigned long long>(shop.hi));
     given = shop;
 }
 
@@ -1002,10 +986,8 @@ void play_as_tick(EntityHandle ped, uint32_t model, bool loading)
         ask_for_dressing("play as: clothes were fitted");
     if (redress_for_registered_copies(model))
         ask_for_dressing("play as: fitted clothes were registered");
-    if (!g_settle_at || GetTickCount64() < g_settle_at) {
-        hold_lead_body_while_settling(ped, model);
+    if (!g_settle_at || GetTickCount64() < g_settle_at)
         return;
-    }
     g_settle_at = 0;
     if (g_settle_model != model)
         return;
