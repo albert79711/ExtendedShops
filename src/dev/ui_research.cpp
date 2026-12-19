@@ -1144,13 +1144,14 @@ const void* find_grid_viewer_below(const void* element, int depth, int& budget, 
     return nullptr;
 }
 
-// Remembers the game's full-list grid viewer when its tree is read (its tree comes to the parser whole, so the search
-// goes down the tree).
-void note_grid_view(const void* element)
+// Remembers the game's full-list grid viewer when its tree is read. Round 8c: the tree that holds it (196 elements,
+// GRD_List_and_ScrollBar right under its root) came to the parser inside another parse (not a top call), so every
+// call checks its own items; only a top call searches down the whole tree.
+void note_grid_view(const void* element, bool top)
 {
-    int budget = 800;
+    int budget = top ? 800 : 1;
     int lists_seen = 0;
-    if (const void* const scroll = find_grid_viewer_below(element, 0, budget, lists_seen))
+    if (const void* const scroll = find_grid_viewer_below(element, top ? 0 : 12, budget, lists_seen))
         g_grid_scroll = scroll;
     g_grid_lists_seen += lists_seen;
 }
@@ -1243,8 +1244,8 @@ void tile_row_before_parse(void* element, bool top)
         std::lock_guard<SafeMutex> g(g_tile_row_mutex);
         write_grid_view_raw(element);
     }
-    if (top && (g_tile_grid_test.load() & kGridGraft) && !g_grid_scroll.load())
-        note_grid_view(element);
+    if ((g_tile_grid_test.load() & kGridGraft) && !g_grid_scroll.load())
+        note_grid_view(element, top);
     const void* const holder = item_named(element, "SP_List_And_ScrollBar");
     if (!holder)
         return;
