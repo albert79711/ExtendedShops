@@ -78,6 +78,7 @@ Restart needed: yes
   <sub><i>A notice with a spinner while an NPC style loads for its preview; a short notice on styles not yet fitted
   to the body or face you wear.</i></sub>
   </details>
+- Pencil Mustache, Half Horseshoe Mustache and Horseshoe & Growth no longer also offered as NPC beards
 - <details><summary>Piercing Sets tab lists each set once</summary>
   <sub><i>79 sets were copies of six others.</i></sub>
   </details>
