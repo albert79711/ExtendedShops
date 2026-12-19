@@ -50,7 +50,11 @@ upwards off the screen (the row sits at the bottom of the product panel): the vi
 the description and counter grid above the row (`GRD_Description_And_Counter_Container`) the grid's width, so the
 counter sits above the grid's right edge instead of the row's. `256` renames the row's `hScrollBarVisibility` to `vScrollBarVisibility` (same length and text, hash
 `AAE66720`) instead of part `1`: without it the viewer did not scroll down, and the barber's list stopped at 19 of 51
-(round 12, 4 columns). `511` does all (part `1` is then left out); a session that already ran part `1` needs a restart. `[Developer] tile_grid_height` sets
+(round 12, 4 columns). Alone that left sideways scrolling on: one long row again and a stop (80000003) seconds later
+(round 13). So part `256` also turns it off with a second leaf the row lacks: the left arrow's numeric
+`IgnoreWidthConstraintOnRawSize` leaf is renamed to `scrollHorizontally`, set to no and moved (relinked) under the
+viewer's `ScrollViewerParams`. `511` does all (part `1` is then left out); a session that already ran part `1` or
+`256` needs a restart. `[Developer] tile_grid_height` sets
 the height (0 = 708, three rows; 472 showed two). With `63` (1.2.2-dev.4018) the grid showed in all three shops, 3 x 2,
 but down went to the next tile and the counter stayed at the row's right edge. Up and down also switch a tile's
 variants (hair variants, the game's own variant groups), so `191` (all but `64`) is the set to test first. With `31`

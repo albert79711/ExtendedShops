@@ -29,7 +29,10 @@ namespace {
 constexpr size_t kAttributes = 0x08;     // array of 24-byte attributes
 constexpr size_t kAttributeCount = 0x10; // u16
 constexpr size_t kFlags = 0x1A;          // bit 0x20: children are an array
+constexpr size_t kParent = 0x28;
 constexpr size_t kNextSibling = 0x30;
+constexpr size_t kPreviousSibling = 0x38;
+constexpr size_t kLastChild = 0x40;
 constexpr size_t kFirstChild = 0x48;
 constexpr size_t kChildArray = 0x50;
 constexpr size_t kChildArrayCount = 0x58;
@@ -863,7 +866,7 @@ namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
 // kGridPanel, kGridParams, kGridFixedWidth, kGridStretch, kGridHeight, kGridUpDown, kGridCounter,
-// kGridDownScroll (or-ed, 511 = all; kGridDownScroll takes the leaf kGridSideScroll would change).
+// kGridDownScroll (or-ed, 511 = all; kGridDownScroll does kGridSideScroll its own way).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
@@ -1098,6 +1101,69 @@ bool swap_elements(const void* first, const void* second)
     return true;
 }
 
+bool write_pointer(const void* element, size_t at, const void* value)
+{
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + at, &value,
+                              sizeof value, &done) &&
+           done == sizeof value;
+}
+
+// Takes `element` out of its parent's linked children and puts it last under `parent` (+0x48 first child, +0x40
+// last, +0x30 next, +0x38 previous, +0x28 parent). Both stay the game's own blocks, freed once with the tree.
+bool move_element(const void* element, const void* parent)
+{
+    uint8_t e[kElementBytes], p[kElementBytes], old[kElementBytes];
+    if (!element || !parent || !rd(element, e, sizeof e) || !rd(parent, p, sizeof p) ||
+        read<const void*>(p, kChildArray) != nullptr)
+        return false;
+    const auto* const old_parent = read<const void*>(e, kParent);
+    if (!old_parent || !rd(old_parent, old, sizeof old) || read<const void*>(old, kChildArray) != nullptr)
+        return false;
+    const auto* const next = read<const void*>(e, kNextSibling);
+    const auto* const previous = read<const void*>(e, kPreviousSibling);
+    const bool out =
+        (previous ? write_pointer(previous, kNextSibling, next) : write_pointer(old_parent, kFirstChild, next)) &&
+        (next ? write_pointer(next, kPreviousSibling, previous) : write_pointer(old_parent, kLastChild, previous));
+    const auto* const last = read<const void*>(p, kLastChild);
+    return out && write_pointer(element, kParent, parent) && write_pointer(element, kNextSibling, nullptr) &&
+           write_pointer(element, kPreviousSibling, last) &&
+           (last ? write_pointer(last, kNextSibling, element) : write_pointer(parent, kFirstChild, element)) &&
+           write_pointer(parent, kLastChild, element);
+}
+
+// Round 13: vScrollBarVisibility alone (part 256 without part 1) left sideways scrolling on: one long row again, and
+// the game stopped (80000003) seconds later, as in rounds 2 and 4. The viewer needs both leaves the game's grid has,
+// but the row has one. The other comes from the left arrow beside the row (it only shows when tiles lie to the left):
+// its numeric IgnoreWidthConstraintOnRawSize leaf has a long enough name and a 24-byte attribute; it is renamed to
+// scrollHorizontally, set to no (kind 3, value 0) and moved under the viewer's parameters.
+std::string scroll_down_only(const void* scroll_params, const void* bar, const void* row_items)
+{
+    if (child_called(scroll_params, "vScrollBarVisibility") && child_called(scroll_params, kNoSideScroll))
+        return ", down scroll on already";
+    const void* const left = item_named(row_items, "IMG_LeftArrow");
+    const void* const right = item_named(row_items, "IMG_RightArrow");
+    const void* const donor = child_called(left, "IgnoreWidthConstraintOnRawSize");
+    const void* const other = child_called(right, "IgnoreWidthConstraintOnRawSize");
+    uint8_t d[kElementBytes], o[kElementBytes];
+    Attribute a{};
+    auto* const attribute = donor && rd(donor, d, sizeof d) && read<uint16_t>(d, kAttributeCount) == 1
+                                ? read<Attribute*>(d, kAttributes)
+                                : nullptr;
+    // a name shared with the right arrow's leaf would be renamed there too
+    const bool shared = other && rd(other, o, sizeof o) && read<const char*>(o, 0) == read<const char*>(d, 0);
+    if (!bar || !attribute || shared || !rd(attribute, &a, sizeof a))
+        return ", down scroll NOT changed (no leaf to move)";
+    a.value = 0;
+    a.kind = kBoolValue;
+    SIZE_T done = 0;
+    const bool ok = rename_leaf(bar, "hScrollBarVisibility", "vScrollBarVisibility", kDownScrollBarHash) &&
+                    rename_leaf(donor, "IgnoreWidthConstraintOnRawSize", kNoSideScroll, kNoSideScrollHash) &&
+                    WriteProcessMemory(GetCurrentProcess(), attribute, &a, sizeof a, &done) && done == sizeof a &&
+                    move_element(donor, scroll_params);
+    return std::string(", down scroll ") + (ok ? "on, side scroll off" : "NOT changed (moving failed)");
+}
+
 std::string bound_grid_height(const void* scroll, const void* holder)
 {
     const void* const layout = child_called(scroll, "LayoutParams");
@@ -1241,13 +1307,10 @@ void tile_row_before_parse(void* element)
         std::string done;
         // round 12: with 4 columns the barber's list stopped at 19 of 51: the viewer had no vScrollBarVisibility (the
         // game's grid has SCROLLBAR_VISIBILITY_AUTO), so it never scrolled down and the panel made no tiles past the
-        // first rows. The row's hScrollBarVisibility (same length, same text) becomes it; sideways scrolling stays on
-        // then, which the fixed width should make harmless.
+        // first rows. The row's hScrollBarVisibility (same length, same text) becomes it, and a moved leaf turns
+        // sideways scrolling off (scroll_down_only).
         if (parts & kGridDownScroll)
-            done += std::string(", down scroll ") +
-                    (rename_leaf(bar, "hScrollBarVisibility", "vScrollBarVisibility", kDownScrollBarHash)
-                         ? "on"
-                         : (child_called(scroll_params, "vScrollBarVisibility") ? "on already" : "NOT changed"));
+            done += scroll_down_only(scroll_params, bar, element);
         if ((parts & kGridSideScroll) && !(parts & kGridDownScroll)) {
             const bool off = bar ? make_no_side_scroll_leaf(bar, leaf_value_name(max_width))
                                  : child_called(scroll_params, kNoSideScroll) != nullptr;
