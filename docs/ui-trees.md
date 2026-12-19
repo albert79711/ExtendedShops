@@ -38,8 +38,9 @@ items (`shop_controller_menu.ItemSource`) in a `rage__fwuiVirtualizingWrapPanel`
 With `developer=1` the row's elements are also written raw (all 0x60 bytes each, numbers are no text leaves) under
 `# ... tile row SV_List raw`, and `ui.log` gets `dev: tile row found`. `[Developer] tile_grid_test` changes the row
 before the game reads the tree, in parts that can be tried one by one (add them up): `1` turns the row's sideways
-scrolling off, `2` gives the panel the wrap panel's type, `4` gives its parameters the wrap parameters' type, `7` does
-all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
+scrolling off, `2` gives the panel the wrap panel's type, `4` gives its parameters the wrap parameters' type, `8` gives
+the row's scroll viewer a fixed width as the game's own grid has it (`maxWidth` becomes `width`, `widthContentMode`
+becomes `CONTENT_MODE_RAW`; without it the wrap panel wraps after every tile, one column), `15` does all. The line then ends with `grid test N`, and for each part `side scroll off`, `panel wrap`, `parameters wrap` (or
 `NOT changed` for a part that was not found). Every change is written into the game's own buffers (a shorter text over the old one; the
 yes/no leaf's attribute in the old text's buffer): the game frees the menu source's strings itself, and a copy on the
 mod's heap that it was handed (1.2.2-dev.3032, part 4) stopped the game when it freed it. Shared strings are never
@@ -54,6 +55,6 @@ leaves `scrollHorizontally` out, which means on), and a panel that wraps sideway
 The game's own grid sets `scrollHorizontally` 0, so part `1` turns the row's only scroll parameter
 (`hScrollBarVisibility`) into that yes/no leaf (name, hash `454894AE`, flags, one `value` of kind 3 whose name is the
 game's own `value` string, as the game's grid has it). 1.2.2-dev.2971 with all parts still stopped the game the same
-way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels, 0 = the
-game's 1432) sets the row's `maxWidth`, which decides how many columns fit. The `ui.log` line then also
-says `width N`.
+way, so the parts are now tried one at a time. `[Developer] tile_grid_width` (pixels) sets that fixed
+width with part `8` (0 = 424, about three tiles), without it the row's `maxWidth` (0 = the game's 1432). Part 1 alone
+and parts 4 and 7 ran without a crash in 1.2.2-dev.3411; 7 put the tiles into one column.

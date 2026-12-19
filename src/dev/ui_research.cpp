@@ -862,11 +862,14 @@ namespace extshops {
 namespace {
 std::atomic<bool> g_tile_row_dump{false};
 // Which parts of the grid test are written, so a crash can be put down to one of them: kGridSideScroll,
-// kGridPanel, kGridParams (or-ed, 7 = all).
+// kGridPanel, kGridParams, kGridFixedWidth (or-ed, 15 = all).
 std::atomic<int> g_tile_grid_test{0};
 constexpr int kGridSideScroll = 1;
 constexpr int kGridPanel = 2;
 constexpr int kGridParams = 4;
+constexpr int kGridFixedWidth = 8;
+constexpr int kGridDefaultWidth = 424;       // about three tiles of the row (1432 holds about ten) with their padding
+constexpr uint32_t kWidthHash = 0x96BEECA0u; // joaat "width", as the game's own grid view has it
 std::atomic<int> g_tile_grid_width{0};
 SafeMutex g_tile_row_mutex;
 int g_tile_row_lines = 0;
@@ -973,6 +976,43 @@ bool make_no_side_scroll_leaf(const void* element, const char* value_name)
     put(0x50, 0);
     put(0x58, 0);
     return WriteProcessMemory(GetCurrentProcess(), const_cast<void*>(element), e, sizeof e, &done) && done == sizeof e;
+}
+
+// Writes a leaf's new, not longer name over its old one and sets the name hash the game matches it by.
+bool rename_leaf(const void* element, const char* old_name, const char* name, uint32_t hash)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e))
+        return false;
+    const auto* const at = read<const char*>(e, 0x00);
+    const std::string now = safe_text(at);
+    if (now != old_name || !overwrite_text(at, now, name))
+        return false;
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + 0x20, &hash,
+                              sizeof hash, &done) &&
+           done == sizeof hash;
+}
+
+// Writes a text leaf's new, not longer text over `old` (already changed counts as done). The low half of +0x58 is
+// the text's length plus 2, as the game keeps it; it shrinks with the text.
+bool set_text_leaf(const void* element, const char* old, const char* text)
+{
+    uint8_t e[kElementBytes];
+    if (!element || !rd(element, e, sizeof e) || !(read<uint32_t>(e, 0x18) & kTextNode))
+        return false;
+    const auto* const at = read<const char*>(e, kChildArray);
+    const std::string now = safe_text(at);
+    if (now == text)
+        return true;
+    const uint32_t length = read<uint32_t>(e, kChildArrayCount);
+    if (now != old || length != now.size() + 2 || !overwrite_text(at, now, text))
+        return false;
+    const uint32_t shorter = static_cast<uint32_t>(std::strlen(text) + 2);
+    SIZE_T done = 0;
+    return WriteProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(const_cast<void*>(element)) + kChildArrayCount,
+                              &shorter, sizeof shorter, &done) &&
+           done == sizeof shorter;
 }
 
 // The name string of a leaf's one attribute (`value`), or null.
@@ -1113,10 +1153,23 @@ void tile_row_before_parse(void* element)
                     (retype(child_called(panel, "SpecializedLayoutParams"), "rage__StackPanelParams", kWrapParamsType)
                          ? "wrap"
                          : "NOT changed");
-        const int width = g_tile_grid_width.load();
-        if (width > 0)
+        // a wrap panel in a viewer sized to its content wraps after one tile; the game's grid gives the viewer a
+        // fixed width (width + CONTENT_MODE_RAW), so maxWidth becomes that width
+        const int width = g_tile_grid_width.load() > 0 ? g_tile_grid_width.load() : kGridDefaultWidth;
+        if (parts & kGridFixedWidth) {
+            const void* const layout = child_called(scroll, "LayoutParams");
+            const void* fixed = child_called(layout, "width");
+            if (!fixed && rename_leaf(max_width, "maxWidth", "width", kWidthHash))
+                fixed = max_width;
+            const bool raw =
+                set_text_leaf(child_called(layout, "widthContentMode"), "CONTENT_MODE_AUTO", "CONTENT_MODE_RAW");
+            done += std::string(", fixed width ") +
+                    (fixed && set_number_leaf(fixed, width) ? std::to_string(width) : "NOT changed") +
+                    (raw ? " raw" : " NOT raw");
+        } else if (g_tile_grid_width.load() > 0) {
             done +=
                 std::string(", width ") + (set_number_leaf(max_width, width) ? std::to_string(width) : "NOT changed");
+        }
         line += ", grid test " + std::to_string(parts) + done;
     }
     if (g_tile_row_lines++ < 40)
